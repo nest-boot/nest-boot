@@ -8,7 +8,7 @@ import { graphql } from "@/gql";
 import { ConnectionNavigation } from "../../../components/connection-navigation";
 import { workspaceRequest } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
-import { useIssueStateName } from "../../components/use-issue-state-name";
+import { useIssueStatusName } from "../../components/use-issue-status-name";
 import { IssueRelationForm } from "./issue-relation-form";
 import { toRelationPerspective } from "./issue-relation-perspective";
 import type { EditableRelationItem } from "./issue-relation-form";
@@ -27,7 +27,7 @@ const issueRelationsQuery = graphql(`
               id
               number
               title
-              state {
+              status {
                 id
                 name
                 type
@@ -49,7 +49,7 @@ const issueRelationsQuery = graphql(`
               id
               number
               title
-              state {
+              status {
                 id
                 name
                 type
@@ -82,7 +82,7 @@ export function IssueRelations({
   onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation("issue");
-  const stateName = useIssueStateName();
+  const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
@@ -197,7 +197,7 @@ export function IssueRelations({
                 >
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="text-muted-foreground text-xs">
-                      {item.label} · {stateName(item.target.state)}
+                      {item.label} · {statusName(item.target.status)}
                     </div>
                     <Link
                       className="block truncate hover:underline"

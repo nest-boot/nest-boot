@@ -153,20 +153,20 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
   }
 
   /**
-   * Loads the workspace states using the example GraphQL endpoint.
+   * Loads the workspace statuses using the example GraphQL endpoint.
    * @param scope - Workspace and authentication for the request.
-   * @returns The ordered workflow states.
+   * @returns The ordered issue statuses.
    */
-  async function workspaceStates(
+  async function workspaceIssueStatuses(
     scope: Parameters<PostgresE2eContext['gql']>[1],
   ) {
     const response = await ctx.gql(
-      'query { selectedWorkspace { states(first: 30) { edges { node { id name type } } } } }',
+      'query { selectedWorkspace { issueStatuses(first: 30) { edges { node { id name type } } } } }',
       scope,
     );
     expectNoGraphQLErrors(response);
     return (
-      response.body.data.selectedWorkspace.states.edges as {
+      response.body.data.selectedWorkspace.issueStatuses.edges as {
         node: { id: string; name: string; type: string };
       }[]
     ).map(({ node }) => node);
@@ -568,7 +568,7 @@ export function createWorkspaceAuthHelpers(ctx: PostgresE2eContext) {
     verifyEmail,
     createAuthenticatedUser,
     createWorkspace,
-    workspaceStates,
+    workspaceIssueStatuses,
     addWorkspaceMember,
     readWorkspaceMember,
     setWorkspaceMemberRoles,

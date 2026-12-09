@@ -9,7 +9,7 @@ import { graphql } from "@/gql";
 import { ConnectionNavigation } from "../../../components/connection-navigation";
 import { workspaceRequest } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
-import { useIssueStateName } from "../../components/use-issue-state-name";
+import { useIssueStatusName } from "../../components/use-issue-status-name";
 import { SubIssueCreator } from "./sub-issue-creator";
 import type { MoveIssueInput } from "@/gql/graphql";
 
@@ -21,7 +21,7 @@ const subIssuesQuery = graphql(`
         edges {
           node {
             id
-            state {
+            status {
               type
             }
           }
@@ -33,7 +33,7 @@ const subIssuesQuery = graphql(`
             id
             number
             title
-            state {
+            status {
               id
               name
               type
@@ -77,7 +77,7 @@ export function IssueSubIssues({
   onChanged: () => Promise<void>;
 }) {
   const { t } = useTranslation("issue");
-  const stateName = useIssueStateName();
+  const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
@@ -101,7 +101,7 @@ export function IssueSubIssues({
   const summaryEdges = data?.issue.summaryChildren.edges;
   const totalCount = summaryEdges?.length ?? 0;
   const completedCount =
-    summaryEdges?.filter(({ node }) => node.state.type === "COMPLETED")
+    summaryEdges?.filter(({ node }) => node.status.type === "COMPLETED")
       .length ?? 0;
   const actionPending = unlinking || reordering;
 
@@ -236,7 +236,7 @@ export function IssueSubIssues({
                     {node.title}
                   </Link>
                   <span className="text-muted-foreground text-xs">
-                    {stateName(node.state)}
+                    {statusName(node.status)}
                   </span>
                   {editable && page.edges.length > 1 && (
                     <div className="flex items-center gap-1">

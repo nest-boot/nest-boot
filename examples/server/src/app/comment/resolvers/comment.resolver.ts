@@ -56,7 +56,7 @@ export class CommentResolver extends mixinAuditResolver() {
   async issue(@Parent() comment: Comment) {
     return await comment.issue.loadOrFail({
       dataloader: true,
-      populate: ['state', 'project'],
+      populate: ['status', 'project'],
     });
   }
 

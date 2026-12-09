@@ -12,7 +12,7 @@ import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-c
 import { usePriorityOptions } from "../../hooks/use-priority-options";
 
 export interface IssueFilterState {
-  stateId: string | null;
+  statusId: string | null;
   priority: string | null;
   assignee: string | null;
   project: string | null;
@@ -76,14 +76,14 @@ const labelsQuery = graphql(`
 export function IssueListFilters({
   search,
   filters,
-  stateOptions,
+  statusOptions,
   onSearch,
   onFiltersChange,
   onClear,
 }: {
   search: string;
   filters: IssueFilterState;
-  stateOptions: Array<{ value: string; label: string }>;
+  statusOptions: Array<{ value: string; label: string }>;
   onSearch: (search: string) => void;
   onFiltersChange: (next: IssueFilterState) => void;
   onClear: () => void;
@@ -198,7 +198,7 @@ export function IssueListFilters({
 
   const hasActiveFilter =
     Boolean(search) ||
-    filters.stateId !== null ||
+    filters.statusId !== null ||
     filters.priority !== null ||
     filters.assignee !== null ||
     filters.project !== null ||
@@ -231,13 +231,13 @@ export function IssueListFilters({
         <Select<string>
           className="w-auto min-w-40"
           label={t("filter_status")}
-          value={filters.stateId ?? "all"}
-          items={[{ value: "all", label: t("all_statuses") }, ...stateOptions]}
+          value={filters.statusId ?? "all"}
+          items={[{ value: "all", label: t("all_statuses") }, ...statusOptions]}
           onValueChange={(value) => {
             if (value) {
               onFiltersChange({
                 ...filters,
-                stateId: value === "all" ? null : value,
+                statusId: value === "all" ? null : value,
               });
             }
           }}

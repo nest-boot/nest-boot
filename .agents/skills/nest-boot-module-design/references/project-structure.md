@@ -75,7 +75,7 @@ import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { LoggerModule } from "@nest-boot/logger";
 import { Module } from "@nestjs/common";
 
-import { WorkflowStateModule } from "@/app/workflow-state/workflow-state.module.js";
+import { IssueStatusModule } from "@/app/issue-status/issue-status.module.js";
 
 import { IssueRepository } from "./repositories/issue.repository.js";
 import { IssueResolver } from "./resolvers/issue.resolver.js";
@@ -88,7 +88,7 @@ import { IssueService } from "./services/issue.service.js";
     AuthModule,
     GraphQLConnectionModule,
     LoggerModule,
-    WorkflowStateModule,
+    IssueStatusModule,
   ],
   // Never put IssueRepository in providers; DatabaseModule.forFeature registers it
   providers: [IssueService, IssueResolver],

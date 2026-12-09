@@ -7,7 +7,7 @@ Declare every enum in `enums/<kebab>.enum.ts` and register its GraphQL type imme
 ```ts
 import { registerEnumType } from "@nest-boot/graphql";
 
-export enum WorkflowStateType {
+export enum IssueStatusType {
   TRIAGE = "TRIAGE",
   BACKLOG = "BACKLOG",
   UNSTARTED = "UNSTARTED",
@@ -17,9 +17,9 @@ export enum WorkflowStateType {
   DUPLICATE = "DUPLICATE",
 }
 
-registerEnumType(WorkflowStateType, {
-  name: "WorkflowStateType",
-  description: "Lifecycle category of a workflow state.",
+registerEnumType(IssueStatusType, {
+  name: "IssueStatusType",
+  description: "Lifecycle category of an issue status.",
   valuesMap: {
     TRIAGE: { description: "Awaiting triage before entering backlog." },
     BACKLOG: { description: "Accepted into the backlog." },
@@ -46,9 +46,9 @@ export class CreateIssueInput {
   @ZodField((z) => z.string().trim().min(1).max(240))
   title!: string;
 
-  @Field(() => ID, { description: "Workflow state ID assigned to the issue." })
+  @Field(() => ID, { description: "Issue status ID assigned to the issue." })
   @ZodField((z) => z.uuid())
-  stateId!: string;
+  statusId!: string;
 
   @Field(() => ID, {
     nullable: true,
@@ -78,7 +78,7 @@ export class UpdateIssueInput extends ZodPartialType(
 
 Entities declare to-one associations as `Ref<Target>` (`ref: true`) without exposing raw `Ref` wrappers directly as `@Field` on the entity class. Expose the GraphQL field in `@Resolver(() => Entity)`:
 
-- If the parent query always populates the relation (`populate: ["state"]`), return `issue.state.getEntity()`.
+- If the parent query always populates the relation (`populate: ["status"]`), return `issue.status.getEntity()`.
 - If the association is loaded on demand across list edges, call `load({ dataloader: true })` so concurrent field resolutions batch into one `$in` query:
 
 ```ts
@@ -100,7 +100,7 @@ export class IssueResolver {
     }
     const parent = await issue.parent.load({
       dataloader: true,
-      populate: ["state", "project"],
+      populate: ["status", "project"],
     });
     return parent && !parent.trashedAt ? parent : null;
   }

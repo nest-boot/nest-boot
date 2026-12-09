@@ -273,7 +273,7 @@ export class IssueService {
 
 `DatabaseModuleOptions` 已移除 MikroORM 根配置中的 `subscribers` 选项，以确保订阅器与根模块解耦并完整支持 NestJS 依赖注入。请将 `EventSubscriber` 类放在 `subscribers/<name>.subscriber.ts` 中，添加 `@Injectable()`，在构造函数中注入 `EntityManager`（以及所需的其他单例业务服务）并调用 `em.getEventManager().registerSubscriber(this)`。订阅器及其直接/间接依赖都必须保持默认单例作用域（不可依赖请求作用域 Provider），否则 NestJS 在启动阶段不会实例化该订阅器，钩子将静默失效：
 
-```typescript title="src/app/workflow-state/subscribers/workspace-states.subscriber.ts"
+```typescript title="src/app/issue-status/subscribers/workspace-issue-statuses.subscriber.ts"
 import {
   ChangeSetType,
   EntityManager,
@@ -283,10 +283,10 @@ import {
 import { Workspace } from "@nest-boot/auth";
 import { Injectable } from "@nestjs/common";
 
-import { WorkflowState } from "../entities/workflow-state.entity.js";
+import { IssueStatus } from "../entities/issue-status.entity.js";
 
 @Injectable()
-export class WorkspaceStatesSubscriber implements EventSubscriber {
+export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
   constructor(em: EntityManager) {
     em.getEventManager().registerSubscriber(this);
   }
@@ -296,11 +296,11 @@ export class WorkspaceStatesSubscriber implements EventSubscriber {
       if (type !== ChangeSetType.CREATE || !(entity instanceof Workspace)) {
         continue;
       }
-      const state = em.create(WorkflowState, {
+      const status = em.create(IssueStatus, {
         name: "Backlog",
         workspace: entity,
       });
-      uow.computeChangeSet(state);
+      uow.computeChangeSet(status);
     }
   }
 }
@@ -308,20 +308,20 @@ export class WorkspaceStatesSubscriber implements EventSubscriber {
 
 将订阅器加入领域模块的 `providers` 数组即可（`DatabaseModule.forFeature(...)` 已自动导出 `EntityManager`）：
 
-```typescript title="src/app/workflow-state/workflow-state.module.ts"
+```typescript title="src/app/issue-status/issue-status.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
 import { Module } from "@nestjs/common";
 
-import { WorkflowStateRepository } from "./repositories/workflow-state.repository.js";
-import { WorkspaceStatesSubscriber } from "./subscribers/workspace-states.subscriber.js";
+import { IssueStatusRepository } from "./repositories/issue-status.repository.js";
+import { WorkspaceIssueStatusesSubscriber } from "./subscribers/workspace-issue-statuses.subscriber.js";
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ repositories: [WorkflowStateRepository] }),
+    DatabaseModule.forFeature({ repositories: [IssueStatusRepository] }),
   ],
-  providers: [WorkspaceStatesSubscriber],
+  providers: [WorkspaceIssueStatusesSubscriber],
 })
-export class WorkflowStateModule {}
+export class IssueStatusModule {}
 ```
 
 ## `nb database` CLI 命令参考

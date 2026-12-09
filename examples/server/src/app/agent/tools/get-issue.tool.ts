@@ -18,7 +18,7 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 @Injectable()
 export class GetIssueTool extends BaseTool({
   description:
-    'Get an issue by ID, including its description, state, project, and parentId.',
+    'Get an issue by ID, including its description, status, project, and parentId.',
   inputSchema,
   outputSchema: issueToolResultSchema.extend({
     description: z.string().nullable(),

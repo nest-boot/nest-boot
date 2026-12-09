@@ -5,18 +5,18 @@ import {
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
 /**
- * Selects a workflow state matching the requested lifecycle category.
- * @param states - Available workspace workflow states.
- * @param type - Desired `WorkflowStateType` string.
- * @returns Matching workflow state summary.
+ * Selects an issue status matching the requested lifecycle category.
+ * @param statuses - Available workspace issue statuses.
+ * @param type - Desired `IssueStatusType` string.
+ * @returns Matching issue status summary.
  */
-function requireStateByType(
-  states: readonly { id: string; name: string; type: string }[],
+function requireStatusByType(
+  statuses: readonly { id: string; name: string; type: string }[],
   type: string,
 ) {
-  const match = states.find((state) => state.type === type);
+  const match = statuses.find((status) => status.type === type);
   if (!match) {
-    throw new Error(`Missing workflow state of type ${type}`);
+    throw new Error(`Missing issue status of type ${type}`);
   }
   return match;
 }
@@ -24,7 +24,7 @@ function requireStateByType(
 describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
   const ctx = createPostgresE2eContext();
   const { gql, runRetentionSchedules } = ctx;
-  const { createAuthenticatedUser, createWorkspace, workspaceStates } =
+  const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
     createWorkspaceAuthHelpers(ctx);
 
   const createIssue = async (
@@ -40,7 +40,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
           position
           subIssuePosition
           parent { id }
-          state { id type }
+          status { id type }
         }
       }`,
       { ...scope, variables: { input } },
@@ -53,7 +53,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       position: string;
       subIssuePosition: string | null;
       parent: { id: string } | null;
-      state: { id: string; type: string };
+      status: { id: string; type: string };
     };
   };
 
@@ -64,35 +64,35 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
     const scope = { cookies: owner.cookies, workspaceId: home.id };
     const foreignScope = { cookies: owner.cookies, workspaceId: foreign.id };
 
-    const states = await workspaceStates(scope);
-    const [foreignState] = await workspaceStates(foreignScope);
-    const todoState = requireStateByType(states, 'UNSTARTED');
-    const startedState = requireStateByType(states, 'STARTED');
-    const doneState = requireStateByType(states, 'COMPLETED');
-    const canceledState = requireStateByType(states, 'CANCELED');
+    const statuses = await workspaceIssueStatuses(scope);
+    const [foreignStatus] = await workspaceIssueStatuses(foreignScope);
+    const todoStatus = requireStatusByType(statuses, 'UNSTARTED');
+    const startedStatus = requireStatusByType(statuses, 'STARTED');
+    const doneStatus = requireStatusByType(statuses, 'COMPLETED');
+    const canceledStatus = requireStatusByType(statuses, 'CANCELED');
 
     const parent = await createIssue(scope, {
       title: 'Parent epic',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       priority: 1,
     });
     expect(parent.subIssuePosition).toBeNull();
 
     const child1 = await createIssue(scope, {
       title: 'Child task 1',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       parentId: parent.id,
       priority: 2,
     });
     const child2 = await createIssue(scope, {
       title: 'Child task 2',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       parentId: parent.id,
       priority: 2,
     });
     const child3 = await createIssue(scope, {
       title: 'Child task 3',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       parentId: parent.id,
       priority: 2,
     });
@@ -108,13 +108,13 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
 
     const grandchild = await createIssue(scope, {
       title: 'Grandchild task',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       parentId: child1.id,
       priority: 3,
     });
     const foreignIssue = await createIssue(foreignScope, {
       title: 'Foreign issue',
-      stateId: foreignState.id,
+      statusId: foreignStatus.id,
       priority: 0,
     });
 
@@ -124,12 +124,12 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
           parent: issue(id: $parentId) {
             id
             children(first: 10) {
-              edges { node { id title position subIssuePosition state { type } } }
+              edges { node { id title position subIssuePosition status { type } } }
             }
           }
           child: issue(id: $childId) {
             id
-            parent { id number state { type } }
+            parent { id number status { type } }
           }
           globalByPosition: issues(
             first: 10
@@ -153,7 +153,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
     expect(initial.child.parent).toEqual({
       id: parent.id,
       number: parent.number,
-      state: { type: 'UNSTARTED' },
+      status: { type: 'UNSTARTED' },
     });
     const initialGlobalOrder = initial.globalByPosition.edges.map(
       ({ node }: { node: { id: string } }) => node.id,
@@ -271,23 +271,23 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
       );
     }
 
-    // State transitions reflect on parent.children state categories
-    for (const [nextState, expectedType] of [
-      [startedState, 'STARTED'],
-      [doneState, 'COMPLETED'],
-      [canceledState, 'CANCELED'],
+    // State transitions reflect on parent.children status categories
+    for (const [nextStatus, expectedType] of [
+      [startedStatus, 'STARTED'],
+      [doneStatus, 'COMPLETED'],
+      [canceledStatus, 'CANCELED'],
     ] as const) {
       const updated = await gql(
         'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
         {
           ...scope,
-          variables: { id: child1.id, input: { stateId: nextState.id } },
+          variables: { id: child1.id, input: { statusId: nextStatus.id } },
         },
       );
       expectNoGraphQLErrors(updated);
       const afterState = await inspectHierarchy();
       expect(afterState.parent.children.edges).toMatchObject([
-        { node: { id: child1.id, state: { type: expectedType } } },
+        { node: { id: child1.id, status: { type: expectedType } } },
       ]);
     }
 
@@ -342,7 +342,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
         variables: {
           input: {
             title: 'Rejected child',
-            stateId: todoState.id,
+            statusId: todoStatus.id,
             parentId: parent.id,
             priority: 0,
           },
@@ -367,7 +367,7 @@ describe('Issue sub-issues hierarchy and ordering (e2e)', () => {
           variables: {
             input: {
               title: 'Concurrent child',
-              stateId: todoState.id,
+              statusId: todoStatus.id,
               parentId: parent.id,
               priority: 0,
             },

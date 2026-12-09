@@ -115,7 +115,7 @@ export class IssueLifecycleService {
     const issue = await this.issueRepository.findOne(
       { id, workspace: workspaceId },
       {
-        populate: ['state', 'project'],
+        populate: ['status', 'project'],
         strategy: LoadStrategy.SELECT_IN,
         lockMode: LockMode.PESSIMISTIC_WRITE,
       },

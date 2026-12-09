@@ -16,7 +16,7 @@ describe('Files (e2e)', () => {
     imageFixtures,
     temporaryImageTokens,
   } = ctx;
-  const { createAuthenticatedUser, createWorkspace, workspaceStates } =
+  const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
     createWorkspaceAuthHelpers(ctx);
 
   it.each(['reference', 'deletion'] as const)(
@@ -25,10 +25,10 @@ describe('Files (e2e)', () => {
       const owner = await createAuthenticatedUser('File concurrency');
       const workspace = await createWorkspace(owner, 'Concurrent file updates');
       const scope = { cookies: owner.cookies, workspaceId: workspace.id };
-      const [state] = await workspaceStates(scope);
+      const [status] = await workspaceIssueStatuses(scope);
       const issue = await gql(
-        'mutation ($state: ID!) { createIssue(input: { title: "Concurrent attachment", stateId: $state, priority: 0 }) { id } }',
-        { ...scope, variables: { state: state.id } },
+        'mutation ($status: ID!) { createIssue(input: { title: "Concurrent attachment", statusId: $status, priority: 0 }) { id } }',
+        { ...scope, variables: { status: status.id } },
       );
       expectNoGraphQLErrors(issue);
 
@@ -126,7 +126,7 @@ describe('Files (e2e)', () => {
       'Failed attachment transaction',
     );
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
-    const [state] = await workspaceStates(scope);
+    const [status] = await workspaceIssueStatuses(scope);
     const upload = await gql(
       'mutation { createTemporaryFileUploads(input: [{name: "rollback.png", mimeType: "image/png", fileSize: 1}]) { resourceUrl fields { name value } } }',
       scope,
@@ -151,7 +151,7 @@ describe('Files (e2e)', () => {
         variables: {
           input: {
             title: 'Rejected attachment',
-            stateId: state.id,
+            statusId: status.id,
             priority: 0,
             description: `![file](${staged.resourceUrl})`,
           },

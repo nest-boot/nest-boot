@@ -30,7 +30,7 @@ const scriptedScenario = z.object({
 });
 const modelScenario = z.object({
   resource: z.enum(['issue', 'project']),
-  stateId: uuidIdSchema,
+  statusId: uuidIdSchema,
   title: z.string(),
   lookup: z.boolean(),
 });
@@ -100,16 +100,16 @@ export async function startWorkspaceAgentModel() {
           });
           calls = scenario.calls.slice(tools.length, tools.length + 1);
         } else {
-          const { resource, stateId, title, lookup } = scenario;
+          const { resource, statusId, title, lookup } = scenario;
           calls =
             lookup && tools.length === 0
-              ? [{ name: 'list_workflow_states', arguments: {} }]
+              ? [{ name: 'list_issue_statuses', arguments: {} }]
               : tools.length === (lookup ? 1 : 0)
                 ? Array.from({ length: lookup ? 2 : 1 }, () =>
                     resource === 'issue'
                       ? {
                           name: 'create_issue',
-                          arguments: { stateId, title },
+                          arguments: { statusId, title },
                         }
                       : {
                           name: 'create_project',

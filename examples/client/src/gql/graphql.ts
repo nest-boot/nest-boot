@@ -61,7 +61,7 @@ export type Scalars = {
   DateTime: { input: any; output: any };
   /**
    * A filter for Issue that accepts MongoDB query syntax.
-   * Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, state_id, state_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
+   * Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
    */
   IssueFilter: { input: any; output: any };
   /**
@@ -74,6 +74,8 @@ export type Scalars = {
    * Supported fields: type, created_at, updated_at
    */
   IssueRelationFilter: { input: any; output: any };
+  /** A filter for IssueStatus that accepts MongoDB query syntax. */
+  IssueStatusFilter: { input: any; output: any };
   /** The `JSON` scalar type represents JSON values as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf). */
   JSON: { input: unknown; output: unknown };
   /** The `JSONObject` scalar type represents JSON objects as specified by [ECMA-404](http://www.ecma-international.org/publications/files/ECMA-ST/ECMA-404.pdf). */
@@ -116,8 +118,6 @@ export type Scalars = {
    * Supported fields: name, email, created_at
    */
   UserFilter: { input: any; output: any };
-  /** A filter for WorkflowState that accepts MongoDB query syntax. */
-  WorkflowStateFilter: { input: any; output: any };
   /**
    * A filter for WorkspaceApiKey that accepts MongoDB query syntax.
    * Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
@@ -791,13 +791,13 @@ export type CreateIssueInput = {
   priority?: InputMaybe<Scalars["Int"]["input"]>;
   /** The UUID of an active project in the workspace to associate the issue with, or null for no project. */
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
-  /** The UUID of the workflow state for the issue. */
-  stateId: Scalars["ID"]["input"];
+  /** The UUID of the issue status for the issue. */
+  statusId: Scalars["ID"]["input"];
   /** The issue title, trimmed and between 1 and 240 characters. */
   title: Scalars["String"]["input"];
 };
 
-/** The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled workflow state. */
+/** The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled issue status. */
 export type CreateIssueRelationInput = {
   /** UUID of the source issue. For `BLOCKS`, this issue blocks `relatedIssueId`; for `DUPLICATE`, this is the duplicate issue. */
   issueId: Scalars["ID"]["input"];
@@ -805,6 +805,18 @@ export type CreateIssueRelationInput = {
   relatedIssueId: Scalars["ID"]["input"];
   /** How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`. */
   type: IssueRelationType;
+};
+
+/** The name, color, and immutable category for creating a new issue status in the workspace (up to 50 statuses per workspace). */
+export type CreateIssueStatusInput = {
+  /** The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update. */
+  color?: InputMaybe<Scalars["String"]["input"]>;
+  /** Optional description of when to use this issue status, up to 5,000 characters. Pass null to clear. */
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  /** The human-readable name of the issue status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace. */
+  name: Scalars["String"]["input"];
+  /** The lifecycle category for the new issue status. Cannot be changed after creation. */
+  type: IssueStatusType;
 };
 
 /** The details for creating a new workspace issue label. */
@@ -910,18 +922,6 @@ export type CreateUserPayload = {
   __typename?: "CreateUserPayload";
   /** UUID of the newly created user account. */
   id: Scalars["ID"]["output"];
-};
-
-/** The name, color, and immutable category for creating a new workflow state in the workspace (up to 50 states per workspace). */
-export type CreateWorkflowStateInput = {
-  /** The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update. */
-  color?: InputMaybe<Scalars["String"]["input"]>;
-  /** Optional description of when to use this workflow state, up to 5,000 characters. Pass null to clear. */
-  description?: InputMaybe<Scalars["String"]["input"]>;
-  /** The human-readable name of the workflow state, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace. */
-  name: Scalars["String"]["input"];
-  /** The lifecycle category for the new workflow state. Cannot be changed after creation. */
-  type: WorkflowStateType;
 };
 
 /** Owning member, metadata, optional expiration, prefix, and scoped permissions for issuing a new workspace API key. */
@@ -1182,7 +1182,7 @@ export type HasCustomFieldsCustomFieldsArgs = {
   keys: Array<Scalars["String"]["input"]>;
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type Issue = HasCustomFields & {
   __typename?: "Issue";
   /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true. */
@@ -1191,13 +1191,13 @@ export type Issue = HasCustomFields & {
   archivedBy?: Maybe<WorkspaceMember>;
   /** The workspace member assigned to the issue. Null if unassigned or if the member is no longer visible in the workspace. */
   assignee?: Maybe<WorkspaceMember>;
-  /** When the issue entered a canceled or duplicate workflow state, in UTC. Cleared when moved out of those state categories. */
+  /** When the issue entered a canceled or duplicate issue status, in UTC. Cleared when moved out of those status categories. */
   canceledAt?: Maybe<Scalars["DateTime"]["output"]>;
   /** Direct sub-issues under this issue, ordered by `subIssuePosition` ascending by default. Read each child’s `children` connection to traverse deeper levels. */
   children: IssueConnection;
   /** Comments posted on this issue, ordered chronologically by `createdAt` ascending by default. */
   comments: CommentConnection;
-  /** When the issue entered a completed workflow state, in UTC. Null when the issue is not in a completed state. */
+  /** When the issue entered a completed issue status, in UTC. Null when the issue is not in a completed status. */
   completedAt?: Maybe<Scalars["DateTime"]["output"]>;
   /** When the resource was created, in UTC. */
   createdAt: Scalars["DateTime"]["output"];
@@ -1237,10 +1237,10 @@ export type Issue = HasCustomFields & {
   project?: Maybe<Project>;
   /** Outgoing issue relations where this issue is the source `issue` and the target issue is not in the trash. Also read `inverseRelations` to find incoming and symmetric `RELATED` links. */
   relations: IssueRelationConnection;
-  /** When the issue first entered a started or completed workflow state, in UTC. Cleared when moved back to triage, backlog, or an unstarted state. */
+  /** When the issue first entered a started or completed issue status, in UTC. Cleared when moved back to triage, backlog, or an unstarted status. */
   startedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** The issue’s current workflow state in the workspace. Its `type` determines lifecycle category and timestamps. */
-  state: WorkflowState;
+  /** The issue’s current issue status in the workspace. Its `type` determines lifecycle category and timestamps. */
+  status: IssueStatus;
   /** Lexicographical sort key ordering this issue among direct sub-issues of the same parent, with lower values first. Null for top-level issues. */
   subIssuePosition?: Maybe<Scalars["String"]["output"]>;
   /** The issue title shown in lists and headers. */
@@ -1253,7 +1253,7 @@ export type Issue = HasCustomFields & {
   updatedAt: Scalars["DateTime"]["output"];
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueChildrenArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
@@ -1266,7 +1266,7 @@ export type IssueChildrenArgs = {
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueCommentsArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
@@ -1277,17 +1277,17 @@ export type IssueCommentsArgs = {
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueCustomFieldArgs = {
   key: Scalars["String"]["input"];
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueCustomFieldsArgs = {
   keys: Array<Scalars["String"]["input"]>;
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
@@ -1298,7 +1298,7 @@ export type IssueFilesArgs = {
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueInverseRelationsArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
@@ -1309,7 +1309,7 @@ export type IssueInverseRelationsArgs = {
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueLabelsArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
@@ -1320,7 +1320,7 @@ export type IssueLabelsArgs = {
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
-/** A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields. */
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueRelationsArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
@@ -1513,7 +1513,7 @@ export type IssueRelationOrderField =
 export const IssueRelationType = {
   /** Directed dependency where the source `issue` blocks progress on the target `relatedIssue`. */
   BLOCKS: "BLOCKS",
-  /** Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue into a duplicate or canceled workflow state. */
+  /** Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue into a duplicate or canceled issue status. */
   DUPLICATE: "DUPLICATE",
   /** Symmetric non-directional link between two related issues, stored canonically by UUID order. */
   RELATED: "RELATED",
@@ -1521,6 +1521,100 @@ export const IssueRelationType = {
 
 export type IssueRelationType =
   (typeof IssueRelationType)[keyof typeof IssueRelationType];
+/** An issue status in a workspace’s workflow, such as Backlog, Todo, In progress, or Done. Names and colors are customizable, while `type` determines lifecycle behavior and timestamps. */
+export type IssueStatus = {
+  __typename?: "IssueStatus";
+  /** When the issue status was archived, in UTC. Null while the issue status is active. */
+  archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  /** The display color of the issue status as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. */
+  color: Scalars["String"]["output"];
+  /** When the resource was created, in UTC. */
+  createdAt: Scalars["DateTime"]["output"];
+  /** Optional description explaining when issues belong in this issue status. Null if none is set. */
+  description?: Maybe<Scalars["String"]["output"]>;
+  /** The resource's unique UUIDv7 identifier, stable across updates and renames. */
+  id: Scalars["ID"]["output"];
+  /** Issues currently in this issue status, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested. */
+  issues: IssueConnection;
+  /** The human-readable name of the issue status, case-insensitively unique within the workspace. */
+  name: Scalars["String"]["output"];
+  /** Lexicographical display position of the issue status within its `type` category, with lower values first. */
+  position: Scalars["String"]["output"];
+  /** The immutable workflow category of this status (`TRIAGE`, `BACKLOG`, `UNSTARTED`, `STARTED`, `COMPLETED`, `CANCELED`, or `DUPLICATE`). */
+  type: IssueStatusType;
+  /** When the resource record was last updated, in UTC. */
+  updatedAt: Scalars["DateTime"]["output"];
+};
+
+/** An issue status in a workspace’s workflow, such as Backlog, Todo, In progress, or Done. Names and colors are customizable, while `type` determines lifecycle behavior and timestamps. */
+export type IssueStatusIssuesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  includeArchived?: Scalars["Boolean"]["input"];
+  includeTrashed?: Scalars["Boolean"]["input"];
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<IssueOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** A paginated connection of workspace issue statuses and pagination metadata. */
+export type IssueStatusConnection = {
+  __typename?: "IssueStatusConnection";
+  /** A list of edges. */
+  edges: Array<IssueStatusEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one IssueStatus and a cursor during pagination. */
+export type IssueStatusEdge = {
+  __typename?: "IssueStatusEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of IssueStatusEdge. */
+  node: IssueStatus;
+};
+
+/** Ordering options for issue status connections. */
+export type IssueStatusOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order issue statuses by. */
+  field: IssueStatusOrderField;
+};
+
+/** Properties by which issue status connections can be ordered. */
+export const IssueStatusOrderField = {
+  /** Order issue statuses by unique identifier. */
+  ID: "ID",
+  /** Order issue statuses by `position`. */
+  POSITION: "POSITION",
+} as const;
+
+export type IssueStatusOrderField =
+  (typeof IssueStatusOrderField)[keyof typeof IssueStatusOrderField];
+/** The lifecycle category of an issue status, determining how issue timestamps and duplicate relations behave. */
+export const IssueStatusType = {
+  /** Deferred open category for accepted issues that are not yet scheduled for active work. */
+  BACKLOG: "BACKLOG",
+  /** Closed category for work that will not be completed; records `canceledAt` and clears `completedAt`. */
+  CANCELED: "CANCELED",
+  /** Closed finished category for resolved work; records `completedAt` (and `startedAt` if not already set) and clears `canceledAt`. */
+  COMPLETED: "COMPLETED",
+  /** Closed category for issues marked as duplicates of another issue; records `canceledAt` and clears `completedAt`. */
+  DUPLICATE: "DUPLICATE",
+  /** Active in-progress category; records `startedAt` when an issue first enters it and clears `completedAt` and `canceledAt`. */
+  STARTED: "STARTED",
+  /** Incoming intake category for newly reported issues awaiting review before entering the backlog or active queue. */
+  TRIAGE: "TRIAGE",
+  /** Planned open category for issues ready to be picked up next; clears `startedAt`, `completedAt`, and `canceledAt`. */
+  UNSTARTED: "UNSTARTED",
+} as const;
+
+export type IssueStatusType =
+  (typeof IssueStatusType)[keyof typeof IssueStatusType];
 /** Payload returned after the current user leaves the selected workspace. */
 export type LeaveWorkspacePayload = {
   __typename?: "LeaveWorkspacePayload";
@@ -1536,11 +1630,11 @@ export type MoveIssueInput = {
   beforeId?: InputMaybe<Scalars["ID"]["input"]>;
 };
 
-/** Relative anchor for reordering a workflow state within its `type` category. Supply exactly one of `beforeId` or `afterId`. */
-export type MoveWorkflowStateInput = {
-  /** UUID of another workflow state in the same `type` category after which the state should be placed. */
+/** Relative anchor for reordering an issue status within its `type` category. Supply exactly one of `beforeId` or `afterId`. */
+export type MoveIssueStatusInput = {
+  /** UUID of another issue status in the same `type` category after which the status should be placed. */
   afterId?: InputMaybe<Scalars["ID"]["input"]>;
-  /** UUID of another workflow state in the same `type` category before which the state should be placed. */
+  /** UUID of another issue status in the same `type` category before which the status should be placed. */
   beforeId?: InputMaybe<Scalars["ID"]["input"]>;
 };
 
@@ -1574,6 +1668,8 @@ export type Mutation = {
   createIssue: Issue;
   /** Creates a typed relationship between two distinct active issues in the workspace. */
   createIssueRelation: IssueRelation;
+  /** Creates a new issue status in the current workspace. Requires workspace update permission. */
+  createIssueStatus: IssueStatus;
   /** Creates a new issue label in the current workspace. */
   createLabel: IssueLabel;
   /** Creates a new project in the current workspace. */
@@ -1590,8 +1686,6 @@ export type Mutation = {
   createUserApiKey: CreateUserApiKeyResult;
   /** Imports a staged source URL into a user-owned managed file and schedules background ingestion. */
   createUserFile: UserFile;
-  /** Creates a new workflow state in the current workspace. Requires workspace update permission. */
-  createWorkflowState: WorkflowState;
   /** Creates a new workspace with the current authenticated user as its initial owner. */
   createWorkspace: CreateWorkspacePayload;
   /** Issues a new workspace API key in the selected workspace and returns its plaintext token once. */
@@ -1610,7 +1704,7 @@ export type Mutation = {
   deleteCustomFieldDefinition: Scalars["ID"]["output"];
   /** Moves an issue to the trash for 30-day retention, or permanently deletes it immediately when `permanentlyDelete` is true (requires workspace update permission) and detaches direct sub-issues to top-level. Returns the UUID of the deleted issue. */
   deleteIssue: Scalars["ID"]["output"];
-  /** Removes an issue relation by UUID without reverting the workflow state of either issue, and returns the deleted relation UUID. */
+  /** Removes an issue relation by UUID without reverting the issue status of either issue, and returns the deleted relation UUID. */
   deleteIssueRelation: Scalars["ID"]["output"];
   /** Permanently deletes an issue label from the workspace, removing it from any assigned issues, and returns the deleted label UUID. */
   deleteLabel: Scalars["ID"]["output"];
@@ -1636,10 +1730,10 @@ export type Mutation = {
   linkCurrentUserAccount: AuthLinkSocialAccountResultType;
   /** Reorders an active issue in manually sorted workspace lists relative to another active issue. */
   moveIssue: Issue;
+  /** Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission. */
+  moveIssueStatus: IssueStatus;
   /** Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`. */
   moveSubIssue: Issue;
-  /** Reorders a workflow state relative to another workflow state in the same `type` category. Requires workspace update permission. */
-  moveWorkflowState: WorkflowState;
   /** Declines a pending workspace invitation addressed to the current user's email. */
   rejectWorkspaceInvitation: RejectWorkspaceInvitationPayload;
   /** Removes a member or deletes a service account from the selected workspace. */
@@ -1706,10 +1800,12 @@ export type Mutation = {
   updateCurrentUser: Scalars["Boolean"]["output"];
   /** Updates an existing custom field definition in the current workspace. */
   updateCustomFieldDefinition: CustomFieldDefinition;
-  /** Updates an active issue by UUID and returns its updated state. Omitted fields keep their current values. */
+  /** Updates an active issue by UUID and returns its updated status. Omitted fields keep their current values. */
   updateIssue: Issue;
   /** Updates an existing issue relation’s type or connected issues. Omitted fields remain unchanged. */
   updateIssueRelation: IssueRelation;
+  /** Updates an issue status’s name, color, or description. Requires workspace update permission. */
+  updateIssueStatus: IssueStatus;
   /** Updates an existing issue label by UUID. Omitted fields keep their current values. */
   updateLabel: IssueLabel;
   /** Administratively updates any workspace across the platform by UUID. Requires platform `workspace:update-any` permission. */
@@ -1726,8 +1822,6 @@ export type Mutation = {
   updateUserApiKey: UserApiKey;
   /** Updates the display filename or alternative text of a user-owned file. */
   updateUserFile: UserFile;
-  /** Updates a workflow state’s name, color, or description. Requires workspace update permission. */
-  updateWorkflowState: WorkflowState;
   /** Updates the display name or URL slug of the selected workspace. */
   updateWorkspace: UpdateWorkspacePayload;
   /** Updates the display name, expiration, or permissions of an active workspace API key. */
@@ -1791,6 +1885,10 @@ export type MutationCreateIssueRelationArgs = {
   input: CreateIssueRelationInput;
 };
 
+export type MutationCreateIssueStatusArgs = {
+  input: CreateIssueStatusInput;
+};
+
 export type MutationCreateLabelArgs = {
   input: CreateLabelInput;
 };
@@ -1821,10 +1919,6 @@ export type MutationCreateUserApiKeyArgs = {
 
 export type MutationCreateUserFileArgs = {
   input: CreateUserFileInput;
-};
-
-export type MutationCreateWorkflowStateArgs = {
-  input: CreateWorkflowStateInput;
 };
 
 export type MutationCreateWorkspaceArgs = {
@@ -1913,14 +2007,14 @@ export type MutationMoveIssueArgs = {
   input: MoveIssueInput;
 };
 
+export type MutationMoveIssueStatusArgs = {
+  id: Scalars["ID"]["input"];
+  input: MoveIssueStatusInput;
+};
+
 export type MutationMoveSubIssueArgs = {
   id: Scalars["ID"]["input"];
   input: MoveIssueInput;
-};
-
-export type MutationMoveWorkflowStateArgs = {
-  id: Scalars["ID"]["input"];
-  input: MoveWorkflowStateInput;
 };
 
 export type MutationRejectWorkspaceInvitationArgs = {
@@ -2057,6 +2151,11 @@ export type MutationUpdateIssueRelationArgs = {
   input: UpdateIssueRelationInput;
 };
 
+export type MutationUpdateIssueStatusArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateIssueStatusInput;
+};
+
 export type MutationUpdateLabelArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateLabelInput;
@@ -2095,11 +2194,6 @@ export type MutationUpdateUserApiKeyArgs = {
 export type MutationUpdateUserFileArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateUserFileInput;
-};
-
-export type MutationUpdateWorkflowStateArgs = {
-  id: Scalars["ID"]["input"];
-  input: UpdateWorkflowStateInput;
 };
 
 export type MutationUpdateWorkspaceArgs = {
@@ -3005,8 +3099,8 @@ export type UpdateIssueInput = {
   priority?: InputMaybe<Scalars["Int"]["input"]>;
   /** The UUID of an active project in the workspace to associate the issue with, or null for no project. */
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
-  /** The UUID of the workflow state for the issue. */
-  stateId?: InputMaybe<Scalars["ID"]["input"]>;
+  /** The UUID of the issue status for the issue. */
+  statusId?: InputMaybe<Scalars["ID"]["input"]>;
   /** The issue title, trimmed and between 1 and 240 characters. */
   title?: InputMaybe<Scalars["String"]["input"]>;
 };
@@ -3019,6 +3113,16 @@ export type UpdateIssueRelationInput = {
   relatedIssueId?: InputMaybe<Scalars["ID"]["input"]>;
   /** How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`. */
   type?: InputMaybe<IssueRelationType>;
+};
+
+/** The changes to apply to an existing issue status. Omitted fields keep their current values; the status’s `type` cannot be changed. */
+export type UpdateIssueStatusInput = {
+  /** The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update. */
+  color?: InputMaybe<Scalars["String"]["input"]>;
+  /** Optional description of when to use this issue status, up to 5,000 characters. Pass null to clear. */
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  /** The human-readable name of the issue status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace. */
+  name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** The changes to apply to an existing workspace issue label. Omit a field to keep its current value; pass null on `description` to clear it. */
@@ -3098,16 +3202,6 @@ export type UpdateUserPayload = {
   __typename?: "UpdateUserPayload";
   /** UUID of the updated user account. */
   id: Scalars["ID"]["output"];
-};
-
-/** The changes to apply to an existing workflow state. Omitted fields keep their current values; the state’s `type` cannot be changed. */
-export type UpdateWorkflowStateInput = {
-  /** The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update. */
-  color?: InputMaybe<Scalars["String"]["input"]>;
-  /** Optional description of when to use this workflow state, up to 5,000 characters. Pass null to clear. */
-  description?: InputMaybe<Scalars["String"]["input"]>;
-  /** The human-readable name of the workflow state, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace. */
-  name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** Changes to apply to an active workspace API key. Omit a field to keep its current value. */
@@ -3636,100 +3730,6 @@ export type UserRoleOption = {
   role: UserRole;
 };
 
-/** An issue status in a workspace’s workflow, such as Backlog, Todo, In progress, or Done. Names and colors are customizable, while `type` determines lifecycle behavior and timestamps. */
-export type WorkflowState = {
-  __typename?: "WorkflowState";
-  /** When the workflow state was archived, in UTC. Null while the workflow state is active. */
-  archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** The display color of the workflow state as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. */
-  color: Scalars["String"]["output"];
-  /** When the resource was created, in UTC. */
-  createdAt: Scalars["DateTime"]["output"];
-  /** Optional description explaining when issues belong in this workflow state. Null if none is set. */
-  description?: Maybe<Scalars["String"]["output"]>;
-  /** The resource's unique UUIDv7 identifier, stable across updates and renames. */
-  id: Scalars["ID"]["output"];
-  /** Issues currently in this workflow state, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested. */
-  issues: IssueConnection;
-  /** The human-readable name of the workflow state, case-insensitively unique within the workspace. */
-  name: Scalars["String"]["output"];
-  /** Lexicographical display position of the workflow state within its `type` category, with lower values first. */
-  position: Scalars["String"]["output"];
-  /** The immutable workflow category of this state (`TRIAGE`, `BACKLOG`, `UNSTARTED`, `STARTED`, `COMPLETED`, `CANCELED`, or `DUPLICATE`). */
-  type: WorkflowStateType;
-  /** When the resource record was last updated, in UTC. */
-  updatedAt: Scalars["DateTime"]["output"];
-};
-
-/** An issue status in a workspace’s workflow, such as Backlog, Todo, In progress, or Done. Names and colors are customizable, while `type` determines lifecycle behavior and timestamps. */
-export type WorkflowStateIssuesArgs = {
-  after?: InputMaybe<Scalars["String"]["input"]>;
-  before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
-  first?: InputMaybe<Scalars["Int"]["input"]>;
-  includeArchived?: Scalars["Boolean"]["input"];
-  includeTrashed?: Scalars["Boolean"]["input"];
-  last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<IssueOrder>;
-  query?: InputMaybe<Scalars["String"]["input"]>;
-};
-
-/** A paginated connection of workspace workflow states and pagination metadata. */
-export type WorkflowStateConnection = {
-  __typename?: "WorkflowStateConnection";
-  /** A list of edges. */
-  edges: Array<WorkflowStateEdge>;
-  /** Information to aid in pagination. */
-  pageInfo: PageInfo;
-};
-
-/** An auto-generated type which holds one WorkflowState and a cursor during pagination. */
-export type WorkflowStateEdge = {
-  __typename?: "WorkflowStateEdge";
-  /** A cursor for use in pagination. */
-  cursor: Scalars["String"]["output"];
-  /** The item at the end of WorkflowStateEdge. */
-  node: WorkflowState;
-};
-
-/** Ordering options for workflow state connections. */
-export type WorkflowStateOrder = {
-  /** The ordering direction. */
-  direction: OrderDirection;
-  /** The field to order workflow states by. */
-  field: WorkflowStateOrderField;
-};
-
-/** Properties by which workflow state connections can be ordered. */
-export const WorkflowStateOrderField = {
-  /** Order workflow states by unique identifier. */
-  ID: "ID",
-  /** Order workflow states by `position`. */
-  POSITION: "POSITION",
-} as const;
-
-export type WorkflowStateOrderField =
-  (typeof WorkflowStateOrderField)[keyof typeof WorkflowStateOrderField];
-/** The lifecycle category of a workflow state, determining how issue timestamps and duplicate relations behave. */
-export const WorkflowStateType = {
-  /** Deferred open category for accepted issues that are not yet scheduled for active work. */
-  BACKLOG: "BACKLOG",
-  /** Closed category for work that will not be completed; records `canceledAt` and clears `completedAt`. */
-  CANCELED: "CANCELED",
-  /** Closed finished category for resolved work; records `completedAt` (and `startedAt` if not already set) and clears `canceledAt`. */
-  COMPLETED: "COMPLETED",
-  /** Closed category for issues marked as duplicates of another issue; records `canceledAt` and clears `completedAt`. */
-  DUPLICATE: "DUPLICATE",
-  /** Active in-progress category; records `startedAt` when an issue first enters it and clears `completedAt` and `canceledAt`. */
-  STARTED: "STARTED",
-  /** Incoming intake category for newly reported issues awaiting review before entering the backlog or active queue. */
-  TRIAGE: "TRIAGE",
-  /** Planned open category for issues ready to be picked up next; clears `startedAt`, `completedAt`, and `canceledAt`. */
-  UNSTARTED: "UNSTARTED",
-} as const;
-
-export type WorkflowStateType =
-  (typeof WorkflowStateType)[keyof typeof WorkflowStateType];
 /** An isolated multi-tenant workspace containing members, invitations, files, and domain resources. */
 export type Workspace = {
   __typename?: "Workspace";
@@ -3747,6 +3747,8 @@ export type Workspace = {
   id: Scalars["ID"]["output"];
   /** Email invitations issued for this workspace and visible to the current caller. */
   invitations: WorkspaceInvitationConnection;
+  /** Issue statuses configured in this workspace, ordered by category progression and `position` ascending by default. */
+  issueStatuses: IssueStatusConnection;
   /** Members (users and service accounts) belonging to this workspace. */
   members: WorkspaceMemberConnection;
   /** Bounded count of members in this workspace matching the supplied filter criteria. */
@@ -3755,8 +3757,6 @@ export type Workspace = {
   name: Scalars["String"]["output"];
   /** Unique URL-safe slug identifying the workspace in URLs and headers. */
   slug: Scalars["String"]["output"];
-  /** Workflow states configured in this workspace, ordered by category progression and `position` ascending by default. */
-  states: WorkflowStateConnection;
   /** When the workspace record was last updated, in UTC. */
   updatedAt: Scalars["DateTime"]["output"];
 };
@@ -3806,6 +3806,17 @@ export type WorkspaceInvitationsArgs = {
 };
 
 /** An isolated multi-tenant workspace containing members, invitations, files, and domain resources. */
+export type WorkspaceIssueStatusesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["IssueStatusFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<IssueStatusOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** An isolated multi-tenant workspace containing members, invitations, files, and domain resources. */
 export type WorkspaceMembersArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
@@ -3819,17 +3830,6 @@ export type WorkspaceMembersArgs = {
 /** An isolated multi-tenant workspace containing members, invitations, files, and domain resources. */
 export type WorkspaceMembersCountArgs = {
   filter?: InputMaybe<Scalars["WorkspaceMemberFilter"]["input"]>;
-  query?: InputMaybe<Scalars["String"]["input"]>;
-};
-
-/** An isolated multi-tenant workspace containing members, invitations, files, and domain resources. */
-export type WorkspaceStatesArgs = {
-  after?: InputMaybe<Scalars["String"]["input"]>;
-  before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["WorkflowStateFilter"]["input"]>;
-  first?: InputMaybe<Scalars["Int"]["input"]>;
-  last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<WorkflowStateOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -5500,6 +5500,61 @@ export type CreateFormCustomFieldsQuery = {
   };
 };
 
+export type WorkspaceIssueStatusesForSettingsQueryVariables = Exact<{
+  [key: string]: never;
+}>;
+
+export type WorkspaceIssueStatusesForSettingsQuery = {
+  __typename?: "Query";
+  selectedWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    issueStatuses: {
+      __typename?: "IssueStatusConnection";
+      edges: Array<{
+        __typename?: "IssueStatusEdge";
+        node: {
+          __typename?: "IssueStatus";
+          id: string;
+          name: string;
+          color: string;
+          description?: string | null;
+          type: IssueStatusType;
+        };
+      }>;
+    };
+  } | null;
+};
+
+export type CreateIssueStatusMutationVariables = Exact<{
+  input: CreateIssueStatusInput;
+}>;
+
+export type CreateIssueStatusMutation = {
+  __typename?: "Mutation";
+  createIssueStatus: { __typename?: "IssueStatus"; id: string };
+};
+
+export type UpdateIssueStatusMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateIssueStatusInput;
+}>;
+
+export type UpdateIssueStatusMutation = {
+  __typename?: "Mutation";
+  updateIssueStatus: { __typename?: "IssueStatus"; id: string };
+};
+
+export type MoveIssueStatusMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: MoveIssueStatusInput;
+}>;
+
+export type MoveIssueStatusMutation = {
+  __typename?: "Mutation";
+  moveIssueStatus: { __typename?: "IssueStatus"; id: string };
+};
+
 export type IssueCommentsQueryVariables = Exact<{
   issueId: Scalars["ID"]["input"];
   after?: InputMaybe<Scalars["String"]["input"]>;
@@ -5733,11 +5788,11 @@ export type IssueRelationsQuery = {
             id: string;
             number: number;
             title: string;
-            state: {
-              __typename?: "WorkflowState";
+            status: {
+              __typename?: "IssueStatus";
               id: string;
               name: string;
-              type: WorkflowStateType;
+              type: IssueStatusType;
             };
           };
         };
@@ -5761,11 +5816,11 @@ export type IssueRelationsQuery = {
             id: string;
             number: number;
             title: string;
-            state: {
-              __typename?: "WorkflowState";
+            status: {
+              __typename?: "IssueStatus";
               id: string;
               name: string;
-              type: WorkflowStateType;
+              type: IssueStatusType;
             };
           };
         };
@@ -5805,7 +5860,7 @@ export type IssueSubIssuesQuery = {
         node: {
           __typename?: "Issue";
           id: string;
-          state: { __typename?: "WorkflowState"; type: WorkflowStateType };
+          status: { __typename?: "IssueStatus"; type: IssueStatusType };
         };
       }>;
     };
@@ -5818,11 +5873,11 @@ export type IssueSubIssuesQuery = {
           id: string;
           number: number;
           title: string;
-          state: {
-            __typename?: "WorkflowState";
+          status: {
+            __typename?: "IssueStatus";
             id: string;
             name: string;
-            type: WorkflowStateType;
+            type: IssueStatusType;
           };
         };
       }>;
@@ -5855,23 +5910,23 @@ export type MoveSubIssueMutation = {
   moveSubIssue: { __typename?: "Issue"; id: string };
 };
 
-export type SubIssueWorkspaceStatesQueryVariables = Exact<{
+export type SubIssueWorkspaceIssueStatusesQueryVariables = Exact<{
   [key: string]: never;
 }>;
 
-export type SubIssueWorkspaceStatesQuery = {
+export type SubIssueWorkspaceIssueStatusesQuery = {
   __typename?: "Query";
   selectedWorkspace?: {
     __typename?: "Workspace";
     id: string;
-    states: {
-      __typename?: "WorkflowStateConnection";
+    issueStatuses: {
+      __typename?: "IssueStatusConnection";
       edges: Array<{
-        __typename?: "WorkflowStateEdge";
+        __typename?: "IssueStatusEdge";
         node: {
-          __typename?: "WorkflowState";
+          __typename?: "IssueStatus";
           id: string;
-          type: WorkflowStateType;
+          type: IssueStatusType;
           name: string;
         };
       }>;
@@ -5935,11 +5990,11 @@ export type IssueDetailsQuery = {
       id: string;
       name: string;
     } | null;
-    state: {
-      __typename?: "WorkflowState";
+    status: {
+      __typename?: "IssueStatus";
       id: string;
       name: string;
-      type: WorkflowStateType;
+      type: IssueStatusType;
     };
   };
 };
@@ -6054,23 +6109,23 @@ export type IssueParentChoicesQuery = {
   };
 };
 
-export type IssueWorkspaceStatesQueryVariables = Exact<{
+export type IssueWorkspaceIssueStatusesQueryVariables = Exact<{
   [key: string]: never;
 }>;
 
-export type IssueWorkspaceStatesQuery = {
+export type IssueWorkspaceIssueStatusesQuery = {
   __typename?: "Query";
   selectedWorkspace?: {
     __typename?: "Workspace";
     id: string;
-    states: {
-      __typename?: "WorkflowStateConnection";
+    issueStatuses: {
+      __typename?: "IssueStatusConnection";
       edges: Array<{
-        __typename?: "WorkflowStateEdge";
+        __typename?: "IssueStatusEdge";
         node: {
-          __typename?: "WorkflowState";
+          __typename?: "IssueStatus";
           id: string;
-          type: WorkflowStateType;
+          type: IssueStatusType;
           name: string;
         };
       }>;
@@ -6110,10 +6165,10 @@ export type WorkspaceIssueListQuery = {
           id: string;
           name: string;
         } | null;
-        state: {
-          __typename?: "WorkflowState";
+        status: {
+          __typename?: "IssueStatus";
           id: string;
-          type: WorkflowStateType;
+          type: IssueStatusType;
           name: string;
         };
         parent?: {
@@ -6724,59 +6779,6 @@ export type LeaveWorkspaceFromSettingsRouteMutationVariables = Exact<{
 export type LeaveWorkspaceFromSettingsRouteMutation = {
   __typename?: "Mutation";
   leaveWorkspace: { __typename?: "LeaveWorkspacePayload"; memberId: string };
-};
-
-export type WorkspaceWorkflowQueryVariables = Exact<{ [key: string]: never }>;
-
-export type WorkspaceWorkflowQuery = {
-  __typename?: "Query";
-  selectedWorkspace?: {
-    __typename?: "Workspace";
-    id: string;
-    states: {
-      __typename?: "WorkflowStateConnection";
-      edges: Array<{
-        __typename?: "WorkflowStateEdge";
-        node: {
-          __typename?: "WorkflowState";
-          id: string;
-          name: string;
-          color: string;
-          description?: string | null;
-          type: WorkflowStateType;
-        };
-      }>;
-    };
-  } | null;
-};
-
-export type CreateWorkflowStateMutationVariables = Exact<{
-  input: CreateWorkflowStateInput;
-}>;
-
-export type CreateWorkflowStateMutation = {
-  __typename?: "Mutation";
-  createWorkflowState: { __typename?: "WorkflowState"; id: string };
-};
-
-export type UpdateWorkflowStateMutationVariables = Exact<{
-  id: Scalars["ID"]["input"];
-  input: UpdateWorkflowStateInput;
-}>;
-
-export type UpdateWorkflowStateMutation = {
-  __typename?: "Mutation";
-  updateWorkflowState: { __typename?: "WorkflowState"; id: string };
-};
-
-export type MoveWorkflowStateMutationVariables = Exact<{
-  id: Scalars["ID"]["input"];
-  input: MoveWorkflowStateInput;
-}>;
-
-export type MoveWorkflowStateMutation = {
-  __typename?: "Mutation";
-  moveWorkflowState: { __typename?: "WorkflowState"; id: string };
 };
 
 export type GetFirstWorkspaceFromWorkspacesRouteQueryVariables = Exact<{
@@ -13164,6 +13166,285 @@ export const CreateFormCustomFieldsDocument = {
   CreateFormCustomFieldsQuery,
   CreateFormCustomFieldsQueryVariables
 >;
+export const WorkspaceIssueStatusesForSettingsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceIssueStatusesForSettings" },
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "selectedWorkspace" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "issueStatuses" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "50" },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "color" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: {
+                                      kind: "Name",
+                                      value: "description",
+                                    },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "type" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceIssueStatusesForSettingsQuery,
+  WorkspaceIssueStatusesForSettingsQueryVariables
+>;
+export const CreateIssueStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateIssueStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateIssueStatusInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createIssueStatus" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateIssueStatusMutation,
+  CreateIssueStatusMutationVariables
+>;
+export const UpdateIssueStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateIssueStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateIssueStatusInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateIssueStatus" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UpdateIssueStatusMutation,
+  UpdateIssueStatusMutationVariables
+>;
+export const MoveIssueStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "MoveIssueStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "MoveIssueStatusInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "moveIssueStatus" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  MoveIssueStatusMutation,
+  MoveIssueStatusMutationVariables
+>;
 export const IssueCommentsDocument = {
   kind: "Document",
   definitions: [
@@ -14323,7 +14604,7 @@ export const IssueRelationsDocument = {
                                           kind: "Field",
                                           name: {
                                             kind: "Name",
-                                            value: "state",
+                                            value: "status",
                                           },
                                           selectionSet: {
                                             kind: "SelectionSet",
@@ -14450,7 +14731,7 @@ export const IssueRelationsDocument = {
                                           kind: "Field",
                                           name: {
                                             kind: "Name",
-                                            value: "state",
+                                            value: "status",
                                           },
                                           selectionSet: {
                                             kind: "SelectionSet",
@@ -14638,7 +14919,7 @@ export const IssueSubIssuesDocument = {
                                   },
                                   {
                                     kind: "Field",
-                                    name: { kind: "Name", value: "state" },
+                                    name: { kind: "Name", value: "status" },
                                     selectionSet: {
                                       kind: "SelectionSet",
                                       selections: [
@@ -14705,7 +14986,7 @@ export const IssueSubIssuesDocument = {
                                   },
                                   {
                                     kind: "Field",
-                                    name: { kind: "Name", value: "state" },
+                                    name: { kind: "Name", value: "status" },
                                     selectionSet: {
                                       kind: "SelectionSet",
                                       selections: [
@@ -14898,13 +15179,13 @@ export const MoveSubIssueDocument = {
   MoveSubIssueMutation,
   MoveSubIssueMutationVariables
 >;
-export const SubIssueWorkspaceStatesDocument = {
+export const SubIssueWorkspaceIssueStatusesDocument = {
   kind: "Document",
   definitions: [
     {
       kind: "OperationDefinition",
       operation: "query",
-      name: { kind: "Name", value: "SubIssueWorkspaceStates" },
+      name: { kind: "Name", value: "SubIssueWorkspaceIssueStatuses" },
       selectionSet: {
         kind: "SelectionSet",
         selections: [
@@ -14917,7 +15198,7 @@ export const SubIssueWorkspaceStatesDocument = {
                 { kind: "Field", name: { kind: "Name", value: "id" } },
                 {
                   kind: "Field",
-                  name: { kind: "Name", value: "states" },
+                  name: { kind: "Name", value: "issueStatuses" },
                   arguments: [
                     {
                       kind: "Argument",
@@ -14969,8 +15250,8 @@ export const SubIssueWorkspaceStatesDocument = {
     },
   ],
 } as unknown as DocumentNode<
-  SubIssueWorkspaceStatesQuery,
-  SubIssueWorkspaceStatesQueryVariables
+  SubIssueWorkspaceIssueStatusesQuery,
+  SubIssueWorkspaceIssueStatusesQueryVariables
 >;
 export const CreateSubIssueDocument = {
   kind: "Document",
@@ -15189,7 +15470,7 @@ export const IssueDetailsDocument = {
                 },
                 {
                   kind: "Field",
-                  name: { kind: "Name", value: "state" },
+                  name: { kind: "Name", value: "status" },
                   selectionSet: {
                     kind: "SelectionSet",
                     selections: [
@@ -15744,13 +16025,13 @@ export const IssueParentChoicesDocument = {
   IssueParentChoicesQuery,
   IssueParentChoicesQueryVariables
 >;
-export const IssueWorkspaceStatesDocument = {
+export const IssueWorkspaceIssueStatusesDocument = {
   kind: "Document",
   definitions: [
     {
       kind: "OperationDefinition",
       operation: "query",
-      name: { kind: "Name", value: "IssueWorkspaceStates" },
+      name: { kind: "Name", value: "IssueWorkspaceIssueStatuses" },
       selectionSet: {
         kind: "SelectionSet",
         selections: [
@@ -15763,7 +16044,7 @@ export const IssueWorkspaceStatesDocument = {
                 { kind: "Field", name: { kind: "Name", value: "id" } },
                 {
                   kind: "Field",
-                  name: { kind: "Name", value: "states" },
+                  name: { kind: "Name", value: "issueStatuses" },
                   arguments: [
                     {
                       kind: "Argument",
@@ -15815,8 +16096,8 @@ export const IssueWorkspaceStatesDocument = {
     },
   ],
 } as unknown as DocumentNode<
-  IssueWorkspaceStatesQuery,
-  IssueWorkspaceStatesQueryVariables
+  IssueWorkspaceIssueStatusesQuery,
+  IssueWorkspaceIssueStatusesQueryVariables
 >;
 export const WorkspaceIssueListDocument = {
   kind: "Document",
@@ -16027,7 +16308,7 @@ export const WorkspaceIssueListDocument = {
                             },
                             {
                               kind: "Field",
-                              name: { kind: "Name", value: "state" },
+                              name: { kind: "Name", value: "status" },
                               selectionSet: {
                                 kind: "SelectionSet",
                                 selections: [
@@ -19139,285 +19420,6 @@ export const LeaveWorkspaceFromSettingsRouteDocument = {
 } as unknown as DocumentNode<
   LeaveWorkspaceFromSettingsRouteMutation,
   LeaveWorkspaceFromSettingsRouteMutationVariables
->;
-export const WorkspaceWorkflowDocument = {
-  kind: "Document",
-  definitions: [
-    {
-      kind: "OperationDefinition",
-      operation: "query",
-      name: { kind: "Name", value: "WorkspaceWorkflow" },
-      selectionSet: {
-        kind: "SelectionSet",
-        selections: [
-          {
-            kind: "Field",
-            name: { kind: "Name", value: "selectedWorkspace" },
-            selectionSet: {
-              kind: "SelectionSet",
-              selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-                {
-                  kind: "Field",
-                  name: { kind: "Name", value: "states" },
-                  arguments: [
-                    {
-                      kind: "Argument",
-                      name: { kind: "Name", value: "first" },
-                      value: { kind: "IntValue", value: "50" },
-                    },
-                  ],
-                  selectionSet: {
-                    kind: "SelectionSet",
-                    selections: [
-                      {
-                        kind: "Field",
-                        name: { kind: "Name", value: "edges" },
-                        selectionSet: {
-                          kind: "SelectionSet",
-                          selections: [
-                            {
-                              kind: "Field",
-                              name: { kind: "Name", value: "node" },
-                              selectionSet: {
-                                kind: "SelectionSet",
-                                selections: [
-                                  {
-                                    kind: "Field",
-                                    name: { kind: "Name", value: "id" },
-                                  },
-                                  {
-                                    kind: "Field",
-                                    name: { kind: "Name", value: "name" },
-                                  },
-                                  {
-                                    kind: "Field",
-                                    name: { kind: "Name", value: "color" },
-                                  },
-                                  {
-                                    kind: "Field",
-                                    name: {
-                                      kind: "Name",
-                                      value: "description",
-                                    },
-                                  },
-                                  {
-                                    kind: "Field",
-                                    name: { kind: "Name", value: "type" },
-                                  },
-                                ],
-                              },
-                            },
-                          ],
-                        },
-                      },
-                    ],
-                  },
-                },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<
-  WorkspaceWorkflowQuery,
-  WorkspaceWorkflowQueryVariables
->;
-export const CreateWorkflowStateDocument = {
-  kind: "Document",
-  definitions: [
-    {
-      kind: "OperationDefinition",
-      operation: "mutation",
-      name: { kind: "Name", value: "CreateWorkflowState" },
-      variableDefinitions: [
-        {
-          kind: "VariableDefinition",
-          variable: {
-            kind: "Variable",
-            name: { kind: "Name", value: "input" },
-          },
-          type: {
-            kind: "NonNullType",
-            type: {
-              kind: "NamedType",
-              name: { kind: "Name", value: "CreateWorkflowStateInput" },
-            },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: "SelectionSet",
-        selections: [
-          {
-            kind: "Field",
-            name: { kind: "Name", value: "createWorkflowState" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "input" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "input" },
-                },
-              },
-            ],
-            selectionSet: {
-              kind: "SelectionSet",
-              selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<
-  CreateWorkflowStateMutation,
-  CreateWorkflowStateMutationVariables
->;
-export const UpdateWorkflowStateDocument = {
-  kind: "Document",
-  definitions: [
-    {
-      kind: "OperationDefinition",
-      operation: "mutation",
-      name: { kind: "Name", value: "UpdateWorkflowState" },
-      variableDefinitions: [
-        {
-          kind: "VariableDefinition",
-          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
-          type: {
-            kind: "NonNullType",
-            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
-          },
-        },
-        {
-          kind: "VariableDefinition",
-          variable: {
-            kind: "Variable",
-            name: { kind: "Name", value: "input" },
-          },
-          type: {
-            kind: "NonNullType",
-            type: {
-              kind: "NamedType",
-              name: { kind: "Name", value: "UpdateWorkflowStateInput" },
-            },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: "SelectionSet",
-        selections: [
-          {
-            kind: "Field",
-            name: { kind: "Name", value: "updateWorkflowState" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "id" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "id" },
-                },
-              },
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "input" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "input" },
-                },
-              },
-            ],
-            selectionSet: {
-              kind: "SelectionSet",
-              selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<
-  UpdateWorkflowStateMutation,
-  UpdateWorkflowStateMutationVariables
->;
-export const MoveWorkflowStateDocument = {
-  kind: "Document",
-  definitions: [
-    {
-      kind: "OperationDefinition",
-      operation: "mutation",
-      name: { kind: "Name", value: "MoveWorkflowState" },
-      variableDefinitions: [
-        {
-          kind: "VariableDefinition",
-          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
-          type: {
-            kind: "NonNullType",
-            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
-          },
-        },
-        {
-          kind: "VariableDefinition",
-          variable: {
-            kind: "Variable",
-            name: { kind: "Name", value: "input" },
-          },
-          type: {
-            kind: "NonNullType",
-            type: {
-              kind: "NamedType",
-              name: { kind: "Name", value: "MoveWorkflowStateInput" },
-            },
-          },
-        },
-      ],
-      selectionSet: {
-        kind: "SelectionSet",
-        selections: [
-          {
-            kind: "Field",
-            name: { kind: "Name", value: "moveWorkflowState" },
-            arguments: [
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "id" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "id" },
-                },
-              },
-              {
-                kind: "Argument",
-                name: { kind: "Name", value: "input" },
-                value: {
-                  kind: "Variable",
-                  name: { kind: "Name", value: "input" },
-                },
-              },
-            ],
-            selectionSet: {
-              kind: "SelectionSet",
-              selections: [
-                { kind: "Field", name: { kind: "Name", value: "id" } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<
-  MoveWorkflowStateMutation,
-  MoveWorkflowStateMutationVariables
 >;
 export const GetFirstWorkspaceFromWorkspacesRouteDocument = {
   kind: "Document",

@@ -8,8 +8,8 @@ import { AgentSkill } from '@/app/agent-skill/entities/agent-skill.entity.js';
 import { Comment } from '@/app/comment/entities/comment.entity.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
+import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
-import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
 const memberPermissions = [
   'project-management:read',
@@ -49,7 +49,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             Issue,
             Project,
             AgentSkill,
-            WorkflowState,
+            IssueStatus,
             IssueLabel,
             Comment,
             WorkspaceFile,

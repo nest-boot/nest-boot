@@ -35,8 +35,8 @@ To manage issues, create a workspace and open **Issues** in its
 sidebar. Auth generates the workspace slug, which owners can edit in **Settings**.
 Create issues directly in the workspace. Numbers start at `#1` and increase
 within the workspace. Each new workspace has Backlog, Todo, In progress, Done,
-and Canceled states. Open **Workflow** to customize them. The issue editor
-reads them from `Workspace.states`.
+and Canceled statuses. Open **Issue statuses** to customize them. The issue
+editor reads them from `Workspace.issueStatuses`.
 
 Open **Projects** to create a project. Choose a project in the issue editor to
 associate the issue with it. The project page lists its issues.

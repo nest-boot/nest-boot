@@ -24,8 +24,8 @@ import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util
 import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
 import { resolveWorkspaceMemberActor } from '@/app/common/utils/resolve-workspace-member-actor.util.js';
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
+import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
-import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
 import { CreateIssueInput } from '../dtos/create-issue.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
@@ -94,12 +94,12 @@ export class IssueResolver extends mixinTrashResolver(
     return issue.position;
   }
 
-  @ResolveField(() => WorkflowState, {
+  @ResolveField(() => IssueStatus, {
     description:
-      'The issue’s current workflow state in the workspace. Its `type` determines lifecycle category and timestamps.',
+      'The issue’s current issue status in the workspace. Its `type` determines lifecycle category and timestamps.',
   })
-  state(@Parent() issue: Issue): WorkflowState {
-    return issue.state.getEntity();
+  status(@Parent() issue: Issue): IssueStatus {
+    return issue.status.getEntity();
   }
 
   @ResolveField(() => Project, {
@@ -123,7 +123,7 @@ export class IssueResolver extends mixinTrashResolver(
     }
     const parent = await issue.parent.load({
       dataloader: true,
-      populate: ['state', 'project'],
+      populate: ['status', 'project'],
     });
     return parent && !parent.trashedAt ? parent : null;
   }
@@ -231,7 +231,7 @@ export class IssueResolver extends mixinTrashResolver(
   @PreAuthorize('update', Issue)
   @Mutation(() => Issue, {
     description:
-      'Updates an active issue by UUID and returns its updated state. Omitted fields keep their current values.',
+      'Updates an active issue by UUID and returns its updated status. Omitted fields keep their current values.',
   })
   async updateIssue(
     @AuthWorkspace() workspace: Workspace | null,

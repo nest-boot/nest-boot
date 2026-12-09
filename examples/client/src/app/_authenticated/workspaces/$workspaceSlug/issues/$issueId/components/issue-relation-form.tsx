@@ -12,7 +12,7 @@ import { workspaceRequest } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
 import { toDirectedRelationInput } from "./issue-relation-perspective";
 import type { RelationPerspective } from "./issue-relation-perspective";
-import type { WorkflowStateType } from "@/gql/graphql";
+import type { IssueStatusType } from "@/gql/graphql";
 
 export interface EditableRelationItem {
   id: string;
@@ -22,10 +22,10 @@ export interface EditableRelationItem {
     id: string;
     number: number;
     title: string;
-    state: {
+    status: {
       id: string;
       name: string;
-      type: WorkflowStateType;
+      type: IssueStatusType;
     };
   };
 }

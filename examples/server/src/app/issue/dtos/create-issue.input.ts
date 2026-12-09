@@ -24,10 +24,10 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
   description?: string | null;
 
   @Field(() => ID, {
-    description: 'The UUID of the workflow state for the issue.',
+    description: 'The UUID of the issue status for the issue.',
   })
   @ZodField(uuidIdSchema)
-  stateId!: string;
+  statusId!: string;
 
   @Field(() => ID, {
     nullable: true,

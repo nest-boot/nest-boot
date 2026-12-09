@@ -109,10 +109,12 @@ test("issue and project pagination only requests the list", async ({
   const workspace = await createWorkspaceByApi(page, "Count and pagination");
   const headers = { "x-workspace": workspace.slug };
   const { selectedWorkspace } = await graphqlRequest<{
-    selectedWorkspace: { states: { edges: Array<{ node: { id: string } }> } };
+    selectedWorkspace: {
+      issueStatuses: { edges: Array<{ node: { id: string } }> };
+    };
   }>(
     page.request,
-    "query { selectedWorkspace { states(first: 1) { edges { node { id } } } } }",
+    "query { selectedWorkspace { issueStatuses(first: 1) { edges { node { id } } } } }",
     {},
     headers,
   );
@@ -127,7 +129,7 @@ test("issue and project pagination only requests the list", async ({
         project: { name: `${name} project` },
         issue: {
           title: `${name} issue`,
-          stateId: selectedWorkspace.states.edges[0].node.id,
+          statusId: selectedWorkspace.issueStatuses.edges[0].node.id,
           priority: 0,
         },
       },

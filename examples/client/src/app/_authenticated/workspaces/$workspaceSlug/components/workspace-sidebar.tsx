@@ -100,13 +100,13 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
               },
             ]
           : []),
-        ...(ability.can("read", "WorkflowState")
+        ...(ability.can("read", "IssueStatus")
           ? [
               {
-                title: t("issue:workflow.title"),
+                title: t("issue:status_settings.title"),
                 icon: Workflow,
                 link: linkOptions({
-                  to: "/workspaces/$workspaceSlug/workflow",
+                  to: "/workspaces/$workspaceSlug/issue-statuses",
                   params: { workspaceSlug },
                 }),
               },

@@ -5,18 +5,18 @@ import {
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
 /**
- * Selects a workflow state matching the requested lifecycle category.
- * @param states - Available workspace workflow states.
- * @param type - Desired `WorkflowStateType` string.
- * @returns Matching workflow state summary.
+ * Selects an issue status matching the requested lifecycle category.
+ * @param statuses - Available workspace issue statuses.
+ * @param type - Desired `IssueStatusType` string.
+ * @returns Matching issue status summary.
  */
-function requireStateByType(
-  states: readonly { id: string; name: string; type: string }[],
+function requireStatusByType(
+  statuses: readonly { id: string; name: string; type: string }[],
   type: string,
 ) {
-  const match = states.find((state) => state.type === type);
+  const match = statuses.find((status) => status.type === type);
   if (!match) {
-    throw new Error(`Missing workflow state of type ${type}`);
+    throw new Error(`Missing issue status of type ${type}`);
   }
   return match;
 }
@@ -24,7 +24,7 @@ function requireStateByType(
 describe('Typed issue relations (e2e)', () => {
   const ctx = createPostgresE2eContext();
   const { gql } = ctx;
-  const { createAuthenticatedUser, createWorkspace, workspaceStates } =
+  const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
     createWorkspaceAuthHelpers(ctx);
 
   const createIssue = async (
@@ -37,7 +37,7 @@ describe('Typed issue relations (e2e)', () => {
           id
           number
           title
-          state { id type }
+          status { id type }
         }
       }`,
       { ...scope, variables: { input } },
@@ -47,7 +47,7 @@ describe('Typed issue relations (e2e)', () => {
       id: string;
       number: number;
       title: string;
-      state: { id: string; type: string };
+      status: { id: string; type: string };
     };
   };
 
@@ -59,40 +59,39 @@ describe('Typed issue relations (e2e)', () => {
     const foreignScope = { cookies: owner.cookies, workspaceId: foreign.id };
 
     const createDupState = await gql(
-      'mutation { createWorkflowState(input: { type: DUPLICATE, name: "Duplicate" }) { id type } }',
+      'mutation { createIssueStatus(input: { type: DUPLICATE, name: "Duplicate" }) { id type } }',
       scope,
     );
     expectNoGraphQLErrors(createDupState);
-    const dupStateId = createDupState.body.data.createWorkflowState
-      .id as string;
+    const dupStatusId = createDupState.body.data.createIssueStatus.id as string;
 
-    const states = await workspaceStates(scope);
-    const [foreignState] = await workspaceStates(foreignScope);
-    const todoState = requireStateByType(states, 'UNSTARTED');
+    const statuses = await workspaceIssueStatuses(scope);
+    const [foreignStatus] = await workspaceIssueStatuses(foreignScope);
+    const todoStatus = requireStatusByType(statuses, 'UNSTARTED');
 
     const issueA = await createIssue(scope, {
       title: 'Issue A',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       priority: 1,
     });
     const issueB = await createIssue(scope, {
       title: 'Issue B',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       priority: 2,
     });
     const issueC = await createIssue(scope, {
       title: 'Issue C',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       priority: 3,
     });
     const issueD = await createIssue(scope, {
       title: 'Issue D',
-      stateId: todoState.id,
+      statusId: todoStatus.id,
       priority: 3,
     });
     const foreignIssue = await createIssue(foreignScope, {
       title: 'Foreign Issue',
-      stateId: foreignState.id,
+      statusId: foreignStatus.id,
       priority: 1,
     });
 
@@ -100,8 +99,8 @@ describe('Typed issue relations (e2e)', () => {
       createIssueRelation(input: $input) {
         id
         type
-        issue { id state { id type } canceledAt }
-        relatedIssue { id state { id type } }
+        issue { id status { id type } canceledAt }
+        relatedIssue { id status { id type } }
       }
     }`;
 
@@ -109,8 +108,8 @@ describe('Typed issue relations (e2e)', () => {
       updateIssueRelation(id: $id, input: $input) {
         id
         type
-        issue { id state { id type } canceledAt }
-        relatedIssue { id state { id type } }
+        issue { id status { id type } canceledAt }
+        relatedIssue { id status { id type } }
       }
     }`;
 
@@ -269,7 +268,7 @@ describe('Typed issue relations (e2e)', () => {
       type: 'DUPLICATE',
       issue: {
         id: issueD.id,
-        state: { id: dupStateId, type: 'DUPLICATE' },
+        status: { id: dupStatusId, type: 'DUPLICATE' },
         canceledAt: expect.any(String),
       },
       relatedIssue: { id: issueA.id },
@@ -278,7 +277,7 @@ describe('Typed issue relations (e2e)', () => {
     const dupInspect = await gql(
       `query ($idD: ID!, $idA: ID!, $blocksFilter: IssueRelationFilter, $dupFilter: IssueRelationFilter) {
         d: issue(id: $idD) {
-          state { type }
+          status { type }
           canceledAt
           relations(first: 10, filter: $dupFilter) {
             edges { node { id type relatedIssue { id number } } }
@@ -305,7 +304,7 @@ describe('Typed issue relations (e2e)', () => {
     );
     expectNoGraphQLErrors(dupInspect);
     expect(dupInspect.body.data.d).toMatchObject({
-      state: { type: 'DUPLICATE' },
+      status: { type: 'DUPLICATE' },
       relations: {
         edges: [
           {
@@ -367,18 +366,18 @@ describe('Typed issue relations (e2e)', () => {
       'BAD_USER_INPUT',
     );
 
-    // Reopening a duplicate issue into a non-duplicate state clears its DUPLICATE relation
+    // Reopening a duplicate issue into a non-duplicate status clears its DUPLICATE relation
     expectNoGraphQLErrors(
       await gql(
         'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
         {
           ...scope,
-          variables: { id: issueD.id, input: { stateId: todoState.id } },
+          variables: { id: issueD.id, input: { statusId: todoStatus.id } },
         },
       ),
     );
     const reopenedInspect = await gql(
-      'query ($id: ID!, $dupFilter: IssueRelationFilter) { issue(id: $id) { state { type } canceledAt relations(first: 10, filter: $dupFilter) { edges { node { id } } } } }',
+      'query ($id: ID!, $dupFilter: IssueRelationFilter) { issue(id: $id) { status { type } canceledAt relations(first: 10, filter: $dupFilter) { edges { node { id } } } } }',
       {
         ...scope,
         variables: {
@@ -389,7 +388,7 @@ describe('Typed issue relations (e2e)', () => {
     );
     expectNoGraphQLErrors(reopenedInspect);
     expect(reopenedInspect.body.data.issue).toEqual({
-      state: { type: 'UNSTARTED' },
+      status: { type: 'UNSTARTED' },
       canceledAt: null,
       relations: { edges: [] },
     });

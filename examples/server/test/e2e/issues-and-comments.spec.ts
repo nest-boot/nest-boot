@@ -13,7 +13,7 @@ describe('Issues and comments (e2e)', () => {
   const {
     createAuthenticatedUser,
     createWorkspace,
-    workspaceStates,
+    workspaceIssueStatuses,
     addWorkspaceMember,
   } = createWorkspaceAuthHelpers(ctx);
 
@@ -23,13 +23,13 @@ describe('Issues and comments (e2e)', () => {
     const beta = await createWorkspace(owner, 'Foreign label workspace');
     const alphaScope = { cookies: owner.cookies, workspaceId: alpha.id };
     const betaScope = { cookies: owner.cookies, workspaceId: beta.id };
-    const [state] = await workspaceStates(alphaScope);
+    const [status] = await workspaceIssueStatuses(alphaScope);
     const issue = await gql(
       'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
       {
         ...alphaScope,
         variables: {
-          input: { title: 'Labelled issue', stateId: state.id, priority: 0 },
+          input: { title: 'Labelled issue', statusId: status.id, priority: 0 },
         },
       },
     );
@@ -142,7 +142,7 @@ describe('Issues and comments (e2e)', () => {
     const authorScope = { cookies: author.cookies, workspaceId: workspace.id };
     const peerScope = { cookies: peer.cookies, workspaceId: workspace.id };
     const foreignScope = { cookies: author.cookies, workspaceId: foreign.id };
-    const [state] = await workspaceStates(ownerScope);
+    const [status] = await workspaceIssueStatuses(ownerScope);
     const issue = await gql(
       'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
       {
@@ -150,7 +150,7 @@ describe('Issues and comments (e2e)', () => {
         variables: {
           input: {
             title: 'Issue with comments',
-            stateId: state.id,
+            statusId: status.id,
             priority: 0,
           },
         },
@@ -160,7 +160,7 @@ describe('Issues and comments (e2e)', () => {
     const issueId = issue.body.data.createIssue.id as string;
     const create = (scope: typeof ownerScope) =>
       gql(
-        'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id body createdBy { id } issue { id state { id } } } }',
+        'mutation ($input: CreateCommentInput!) { createComment(input: $input) { id body createdBy { id } issue { id status { id } } } }',
         {
           ...scope,
           variables: { input: { issueId, body: '**Initial comment**' } },
@@ -174,7 +174,7 @@ describe('Issues and comments (e2e)', () => {
     expect(created.body.data.createComment).toMatchObject({
       body: '**Initial comment**',
       createdBy: { id: member.id },
-      issue: { id: issueId, state: { id: state.id } },
+      issue: { id: issueId, status: { id: status.id } },
     });
     const id = created.body.data.createComment.id as string;
     const edit = (scope: typeof ownerScope) =>
@@ -234,12 +234,12 @@ describe('Issues and comments (e2e)', () => {
     const otherScope = { ...scope, workspaceId: foreign.id };
 
     const create = async (workspaceScope: typeof scope, title: string) => {
-      const [state] = await workspaceStates(workspaceScope);
+      const [status] = await workspaceIssueStatuses(workspaceScope);
       const result = await gql(
         'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id number position } }',
         {
           ...workspaceScope,
-          variables: { input: { title, stateId: state.id, priority: 0 } },
+          variables: { input: { title, statusId: status.id, priority: 0 } },
         },
       );
       expectNoGraphQLErrors(result);
@@ -341,7 +341,7 @@ describe('Issues and comments (e2e)', () => {
     const foreign = await createWorkspace(owner, 'Other issue lifecycle');
     await addWorkspaceMember(owner, workspace.id, member.email);
     const options = { workspaceId: workspace.id, cookies: owner.cookies };
-    const [{ id: stateId }] = await workspaceStates(options);
+    const [{ id: statusId }] = await workspaceIssueStatuses(options);
     const project = await gql(
       'mutation { createProject(input: { name: "Lifecycle" }) { id } }',
       options,
@@ -355,7 +355,7 @@ describe('Issues and comments (e2e)', () => {
         {
           ...options,
           variables: {
-            input: { stateId, projectId, title, priority: 0 },
+            input: { statusId, projectId, title, priority: 0 },
           },
         },
       );
@@ -367,7 +367,7 @@ describe('Issues and comments (e2e)', () => {
     const archive =
       'mutation ($id: ID!) { archiveIssue(id: $id) { archivedAt } }';
     const restore =
-      'mutation ($id: ID!) { unarchiveIssue(id: $id) { id archivedAt trashedAt state { id } project { id } } }';
+      'mutation ($id: ID!) { unarchiveIssue(id: $id) { id archivedAt trashedAt status { id } project { id } } }';
     const trash = 'mutation ($id: ID!) { deleteIssue(id: $id) }';
     const purge =
       'mutation ($id: ID!) { deleteIssue(id: $id, permanentlyDelete: true) }';
@@ -456,7 +456,7 @@ describe('Issues and comments (e2e)', () => {
       id,
       archivedAt: null,
       trashedAt: null,
-      state: { id: stateId },
+      status: { id: statusId },
       project: { id: projectId },
     });
     expect((await list()).body.data.issues.edges).toEqual([node]);
@@ -538,7 +538,8 @@ describe('Issues and comments (e2e)', () => {
     const foreign = await createWorkspace(owner, 'Other project association');
     const scope = { workspaceId: workspace.id, cookies: owner.cookies };
     const otherScope = { ...scope, workspaceId: foreign.id };
-    const [{ id: stateId }, { id: nextStateId }] = await workspaceStates(scope);
+    const [{ id: statusId }, { id: nextStatusId }] =
+      await workspaceIssueStatuses(scope);
     const createProject =
       'mutation { createProject(input: { name: "Release" }) { id } }';
     const project = await gql(createProject, scope);
@@ -547,7 +548,7 @@ describe('Issues and comments (e2e)', () => {
     expectNoGraphQLErrors(otherProject);
     const projectId = project.body.data.createProject.id as string;
     const otherId = otherProject.body.data.createProject.id as string;
-    const issueInput = { stateId, priority: 0, title: 'Release issue' };
+    const issueInput = { statusId, priority: 0, title: 'Release issue' };
     const createIssue = (id: string) =>
       gql(
         'mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id project { id } } }',
@@ -595,16 +596,19 @@ describe('Issues and comments (e2e)', () => {
         .project.issues.edges,
     ).toEqual([]);
     const reassigned = await gql(
-      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { project { id } state { id } } }',
+      'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { project { id } status { id } } }',
       {
         ...scope,
-        variables: { id: issueId, input: { projectId, stateId: nextStateId } },
+        variables: {
+          id: issueId,
+          input: { projectId, statusId: nextStatusId },
+        },
       },
     );
     expectNoGraphQLErrors(reassigned);
     expect(reassigned.body.data.updateIssue).toEqual({
       project: { id: projectId },
-      state: { id: nextStateId },
+      status: { id: nextStatusId },
     });
   });
 });

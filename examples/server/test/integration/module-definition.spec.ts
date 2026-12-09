@@ -35,8 +35,8 @@ describe('Nest module definitions', () => {
     ['app/app.module.ts', declaration('AppModule')],
     ['app/issue/issue.module.ts', declaration('IssueModule')],
     [
-      'app/workflow-state/workflow-state.module.ts',
-      declaration('WorkflowStateModule'),
+      'app/issue-status/issue-status.module.ts',
+      declaration('IssueStatusModule'),
     ],
     [
       'app/modules/auth.module.ts',
@@ -195,15 +195,15 @@ describe('application class definitions', () => {
   });
 
   it.each([
-    ['dtos/workflow-state-connection.args.ts', true],
-    ['dtos/workflow-state.args.ts', false],
-    ['dtos/workflow-state.connection.args.ts', false],
-    ['connections/workflow-state-connection.args.ts', false],
-  ])('checks the WorkflowStateConnectionArgs path %s', async (path, valid) => {
+    ['dtos/issue-status-connection.args.ts', true],
+    ['dtos/issue-status.args.ts', false],
+    ['dtos/issue-status.connection.args.ts', false],
+    ['connections/issue-status-connection.args.ts', false],
+  ])('checks the IssueStatusConnectionArgs path %s', async (path, valid) => {
     const [result] = await lint.lintText(
       gql +
-        '@gql.ArgsType() export class WorkflowStateConnectionArgs extends definition.ConnectionArgs {}',
-      { filePath: `src/app/workflow-state/${path}` },
+        '@gql.ArgsType() export class IssueStatusConnectionArgs extends definition.ConnectionArgs {}',
+      { filePath: `src/app/issue-status/${path}` },
     );
     if (valid) {
       expect(result.messages).toEqual([]);
@@ -214,9 +214,9 @@ describe('application class definitions', () => {
 
   it.each([
     [
-      'dtos/workflow-state.args.ts',
+      'dtos/issue-status.args.ts',
       gql +
-        '@gql.ArgsType() export class WorkflowStateArgs extends definition.ConnectionArgs {}',
+        '@gql.ArgsType() export class IssueStatusArgs extends definition.ConnectionArgs {}',
       'ending in ConnectionArgs',
     ],
     [

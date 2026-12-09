@@ -132,20 +132,20 @@ describe('domain file locations', () => {
   });
   it.each([
     [
-      'connections/workflow-state.connection.ts',
+      'connections/issue-status.connection.ts',
       'check-file/folder-match-with-fex',
     ],
     [
-      'connections/workflow-state-connection.args.ts',
+      'connections/issue-status-connection.args.ts',
       'check-file/folder-match-with-fex',
     ],
     [
-      'dtos/workflow-state.connection-definition.ts',
+      'dtos/issue-status.connection-definition.ts',
       'check-file/folder-match-with-fex',
     ],
   ])('rejects %s', async (path, ruleId) => {
     const [result] = await lint.lintText('export {};', {
-      filePath: `src/app/workflow-state/${path}`,
+      filePath: `src/app/issue-status/${path}`,
     });
     expect(result.messages).toContainEqual(expect.objectContaining({ ruleId }));
   });
@@ -184,7 +184,7 @@ describe('domain file locations', () => {
 
   it('rejects enum declarations in an entity file', async () => {
     const [result] = await typedLint.lintText('export enum Example { FIRST }', {
-      filePath: 'src/app/workflow-state/entities/workflow-state.entity.ts',
+      filePath: 'src/app/issue-status/entities/issue-status.entity.ts',
     });
     expect(result.messages).toContainEqual(
       expect.objectContaining({ ruleId: 'no-restricted-syntax' }),
@@ -271,13 +271,13 @@ describe('application layers', () => {
       'Delegate persistence to a domain service',
     ],
     [
-      'src/app/workflow-state/services/workflow-state.service.ts',
-      "import { WorkspaceStatesSubscriber } from '../subscribers/workspace-states.subscriber.js';",
+      'src/app/issue-status/services/issue-status.service.ts',
+      "import { WorkspaceIssueStatusesSubscriber } from '../subscribers/workspace-issue-statuses.subscriber.js';",
       'A service cannot import a subscriber',
     ],
     [
-      'src/app/workflow-state/subscribers/workspace-states.subscriber.ts',
-      "import { WorkflowStateResolver } from '../resolvers/workflow-state.resolver.js';",
+      'src/app/issue-status/subscribers/workspace-issue-statuses.subscriber.ts',
+      "import { IssueStatusResolver } from '../resolvers/issue-status.resolver.js';",
       'A subscriber cannot import',
     ],
   ])('enforces layer direction in %s', async (filePath, source, message) => {

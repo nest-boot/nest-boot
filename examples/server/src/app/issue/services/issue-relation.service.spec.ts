@@ -3,8 +3,8 @@ import { authorize, Workspace } from '@nest-boot/auth';
 import type { ConnectionManager } from '@nest-boot/graphql-connection';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
-import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
-import type { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
+import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
+import type { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 
 import type { Issue } from '../entities/issue.entity.js';
 import type { IssueRelation } from '../entities/issue-relation.entity.js';
@@ -33,7 +33,7 @@ describe('IssueRelationService', () => {
 
   const makeIssue = (
     id: string,
-    stateType: WorkflowStateType = WorkflowStateType.UNSTARTED,
+    statusType: IssueStatusType = IssueStatusType.UNSTARTED,
     overrides: Partial<Issue> = {},
   ) =>
     ({
@@ -43,8 +43,8 @@ describe('IssueRelationService', () => {
       startedAt: null,
       completedAt: null,
       canceledAt: null,
-      state: {
-        getEntity: () => ({ id: `state-${stateType}`, type: stateType }),
+      status: {
+        getEntity: () => ({ id: `status-${statusType}`, type: statusType }),
       },
       ...overrides,
     }) as unknown as Issue;
@@ -72,7 +72,7 @@ describe('IssueRelationService', () => {
     const issueSequenceRepository = {
       lockWorkspace: vi.fn().mockResolvedValue(true),
     };
-    const workflowStateService = {
+    const issueStatusService = {
       findFirstByTypes: vi.fn(),
     };
     const service = new IssueRelationService(
@@ -81,14 +81,14 @@ describe('IssueRelationService', () => {
       issueRelationRepository as unknown as IssueRelationRepository,
       issueSequenceRepository as unknown as IssueSequenceRepository,
       {} as ConnectionManager,
-      workflowStateService as unknown as WorkflowStateService,
+      issueStatusService as unknown as IssueStatusService,
     );
     return {
       service,
       em,
       issueRepository,
       issueRelationRepository,
-      workflowStateService,
+      issueStatusService,
     };
   };
 
@@ -134,23 +134,23 @@ describe('IssueRelationService', () => {
     expect(issueRelationRepository.assign).not.toHaveBeenCalled();
   });
 
-  it('falls back to CANCELED state when marking DUPLICATE in a workspace without a DUPLICATE state', async () => {
+  it('falls back to CANCELED status when marking DUPLICATE in a workspace without a DUPLICATE status', async () => {
     const {
       service,
       issueRepository,
       issueRelationRepository,
-      workflowStateService,
+      issueStatusService,
     } = createHarness();
-    const issueA = makeIssue(issueAId, WorkflowStateType.STARTED);
-    const issueB = makeIssue(issueBId, WorkflowStateType.UNSTARTED);
-    const canceledState = {
-      id: 'state-canceled',
-      type: WorkflowStateType.CANCELED,
+    const issueA = makeIssue(issueAId, IssueStatusType.STARTED);
+    const issueB = makeIssue(issueBId, IssueStatusType.UNSTARTED);
+    const canceledStatus = {
+      id: 'status-canceled',
+      type: IssueStatusType.CANCELED,
     };
 
     issueRepository.find.mockResolvedValueOnce([issueA, issueB]);
     issueRelationRepository.findOne.mockResolvedValue(null);
-    workflowStateService.findFirstByTypes.mockResolvedValueOnce(canceledState);
+    issueStatusService.findFirstByTypes.mockResolvedValueOnce(canceledStatus);
 
     await service.createIssueRelation(workspace, {
       issueId: issueAId,
@@ -161,7 +161,7 @@ describe('IssueRelationService', () => {
     expect(issueRepository.assign).toHaveBeenCalledWith(
       issueA,
       expect.objectContaining({
-        state: canceledState,
+        status: canceledStatus,
         canceledAt: expect.any(Date),
       }),
     );
@@ -169,7 +169,7 @@ describe('IssueRelationService', () => {
 
   it('authorizes against the active endpoint on deleteIssueRelation when one endpoint is archived and rejects when both are inactive', async () => {
     const { service, em, issueRelationRepository } = createHarness();
-    const archivedSource = makeIssue(issueAId, WorkflowStateType.UNSTARTED, {
+    const archivedSource = makeIssue(issueAId, IssueStatusType.UNSTARTED, {
       archivedAt: new Date(),
     });
     const activeTarget = makeIssue(issueBId);
@@ -185,7 +185,7 @@ describe('IssueRelationService', () => {
     expect(authorize).toHaveBeenCalledExactlyOnceWith('update', activeTarget);
     expect(em.remove).toHaveBeenCalledOnce();
 
-    const trashedTarget = makeIssue(issueBId, WorkflowStateType.UNSTARTED, {
+    const trashedTarget = makeIssue(issueBId, IssueStatusType.UNSTARTED, {
       trashedAt: new Date(),
     });
     issueRelationRepository.findOne.mockResolvedValueOnce({

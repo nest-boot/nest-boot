@@ -31,7 +31,7 @@ export class IssueRelationResolver extends mixinAuditResolver() {
   async issue(@Parent() relation: IssueRelation) {
     return await relation.issue.loadOrFail({
       dataloader: true,
-      populate: ['state', 'project'],
+      populate: ['status', 'project'],
     });
   }
 
@@ -43,7 +43,7 @@ export class IssueRelationResolver extends mixinAuditResolver() {
   async relatedIssue(@Parent() relation: IssueRelation) {
     return await relation.relatedIssue.loadOrFail({
       dataloader: true,
-      populate: ['state', 'project'],
+      populate: ['status', 'project'],
     });
   }
 
@@ -96,7 +96,7 @@ export class IssueRelationResolver extends mixinAuditResolver() {
   @PreAuthorize('update', Issue)
   @Mutation(() => ID, {
     description:
-      'Removes an issue relation by UUID without reverting the workflow state of either issue, and returns the deleted relation UUID.',
+      'Removes an issue relation by UUID without reverting the issue status of either issue, and returns the deleted relation UUID.',
   })
   async deleteIssueRelation(
     @AuthWorkspace() workspace: Workspace | null,

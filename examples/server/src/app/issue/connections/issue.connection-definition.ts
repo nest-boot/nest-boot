@@ -72,14 +72,14 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     filterable: true,
   })
   .addField({
-    field: 'state_id',
-    replacement: 'state.id',
+    field: 'status_id',
+    replacement: 'status.id',
     type: 'string',
     filterable: true,
   })
   .addField({
-    field: 'state_type',
-    replacement: 'state.type',
+    field: 'status_type',
+    replacement: 'status.type',
     type: 'string',
     filterable: true,
   })

@@ -1,4 +1,4 @@
-import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
+import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 
 import { resolveIssueLifecycleTimestamps } from './resolve-issue-lifecycle-timestamps.util.js';
 
@@ -7,31 +7,31 @@ describe('resolveIssueLifecycleTimestamps', () => {
   const laterNow = new Date('2026-12-07T09:00:00.000Z');
   const empty = { startedAt: null, completedAt: null, canceledAt: null };
 
-  it('initializes timestamps for all workflow state categories on creation', () => {
+  it('initializes timestamps for all issue status categories on creation', () => {
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.TRIAGE,
+        IssueStatusType.TRIAGE,
         empty,
         initialNow,
       ),
     ).toEqual(empty);
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.BACKLOG,
+        IssueStatusType.BACKLOG,
         empty,
         initialNow,
       ),
     ).toEqual(empty);
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.UNSTARTED,
+        IssueStatusType.UNSTARTED,
         empty,
         initialNow,
       ),
     ).toEqual(empty);
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.STARTED,
+        IssueStatusType.STARTED,
         empty,
         initialNow,
       ),
@@ -42,7 +42,7 @@ describe('resolveIssueLifecycleTimestamps', () => {
     });
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.COMPLETED,
+        IssueStatusType.COMPLETED,
         empty,
         initialNow,
       ),
@@ -53,7 +53,7 @@ describe('resolveIssueLifecycleTimestamps', () => {
     });
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.CANCELED,
+        IssueStatusType.CANCELED,
         empty,
         initialNow,
       ),
@@ -64,7 +64,7 @@ describe('resolveIssueLifecycleTimestamps', () => {
     });
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.DUPLICATE,
+        IssueStatusType.DUPLICATE,
         empty,
         initialNow,
       ),
@@ -77,13 +77,13 @@ describe('resolveIssueLifecycleTimestamps', () => {
 
   it('preserves existing timestamps within active, completed, or canceled categories and clears on reopening or resetting', () => {
     const started = resolveIssueLifecycleTimestamps(
-      WorkflowStateType.STARTED,
+      IssueStatusType.STARTED,
       empty,
       initialNow,
     );
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.STARTED,
+        IssueStatusType.STARTED,
         started,
         laterNow,
       ),
@@ -94,7 +94,7 @@ describe('resolveIssueLifecycleTimestamps', () => {
     });
 
     const completed = resolveIssueLifecycleTimestamps(
-      WorkflowStateType.COMPLETED,
+      IssueStatusType.COMPLETED,
       started,
       laterNow,
     );
@@ -105,7 +105,7 @@ describe('resolveIssueLifecycleTimestamps', () => {
     });
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.COMPLETED,
+        IssueStatusType.COMPLETED,
         completed,
         new Date('2026-12-07T10:00:00.000Z'),
       ),
@@ -113,7 +113,7 @@ describe('resolveIssueLifecycleTimestamps', () => {
 
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.STARTED,
+        IssueStatusType.STARTED,
         completed,
         new Date('2026-12-07T10:00:00.000Z'),
       ),
@@ -124,7 +124,7 @@ describe('resolveIssueLifecycleTimestamps', () => {
     });
 
     const canceledAfterStart = resolveIssueLifecycleTimestamps(
-      WorkflowStateType.CANCELED,
+      IssueStatusType.CANCELED,
       started,
       laterNow,
     );
@@ -135,20 +135,20 @@ describe('resolveIssueLifecycleTimestamps', () => {
     });
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.DUPLICATE,
+        IssueStatusType.DUPLICATE,
         canceledAfterStart,
         new Date('2026-12-07T10:00:00.000Z'),
       ),
     ).toEqual(canceledAfterStart);
 
     const directCanceled = resolveIssueLifecycleTimestamps(
-      WorkflowStateType.CANCELED,
+      IssueStatusType.CANCELED,
       empty,
       initialNow,
     );
     expect(
       resolveIssueLifecycleTimestamps(
-        WorkflowStateType.STARTED,
+        IssueStatusType.STARTED,
         directCanceled,
         laterNow,
       ),
@@ -158,23 +158,23 @@ describe('resolveIssueLifecycleTimestamps', () => {
       canceledAt: null,
     });
 
-    for (const resetState of [
-      WorkflowStateType.UNSTARTED,
-      WorkflowStateType.BACKLOG,
-      WorkflowStateType.TRIAGE,
+    for (const resetStatus of [
+      IssueStatusType.UNSTARTED,
+      IssueStatusType.BACKLOG,
+      IssueStatusType.TRIAGE,
     ]) {
       expect(
-        resolveIssueLifecycleTimestamps(resetState, completed, laterNow),
+        resolveIssueLifecycleTimestamps(resetStatus, completed, laterNow),
       ).toEqual(empty);
       expect(
         resolveIssueLifecycleTimestamps(
-          resetState,
+          resetStatus,
           canceledAfterStart,
           laterNow,
         ),
       ).toEqual(empty);
       expect(
-        resolveIssueLifecycleTimestamps(resetState, started, laterNow),
+        resolveIssueLifecycleTimestamps(resetStatus, started, laterNow),
       ).toEqual(empty);
     }
   });

@@ -20,8 +20,8 @@ describe('assertValidFilterUuids', () => {
           $and: [{ priority: { $eq: 1 } }],
         },
         ['state.id', 'assignee.id', 'project.id', 'createdBy.id'],
-        `stateId:${validId} assigneeId:null projectId:"${secondValidId}" "stateId:plain text"`,
-        ['stateId', 'assigneeId', 'projectId', 'createdById'],
+        `statusId:${validId} assigneeId:null projectId:"${secondValidId}" "statusId:plain text"`,
+        ['statusId', 'assigneeId', 'projectId', 'createdById'],
       );
     }).not.toThrow();
   });
@@ -59,16 +59,16 @@ describe('assertValidFilterUuids', () => {
     }
 
     for (const badQuery of [
-      'stateId:not-a-uuid',
+      'statusId:not-a-uuid',
       '-assigneeId:"bad"',
       '(createdById:abc)',
-      'stateId:"null"',
-      `stateId:"${validId}\\"not-a-uuid"`,
-      `stateId:${validId},bad`,
+      'statusId:"null"',
+      `statusId:"${validId}\\"not-a-uuid"`,
+      `statusId:${validId},bad`,
     ]) {
       expect(() => {
         assertValidFilterUuids(null, ['state.id'], badQuery, [
-          'stateId',
+          'statusId',
           'assigneeId',
           'createdById',
         ]);

@@ -39,13 +39,13 @@ describe('prepareIssueArgs', () => {
       prepareIssueArgs({
         includeArchived: false,
         includeTrashed: false,
-        filter: { state: { id: validId } },
+        filter: { status: { id: validId } },
         query: `label_id:${validId}`,
       }),
     ).toEqual({
       includeArchived: false,
       includeTrashed: false,
-      filter: { state: { id: validId } },
+      filter: { status: { id: validId } },
       query: `label_id:${validId}`,
     });
     expect(authorize).toHaveBeenCalledExactlyOnceWith('read', IssueLabel);
@@ -53,12 +53,12 @@ describe('prepareIssueArgs', () => {
 
   it('rejects invalid relation UUIDs, filter values, and query clauses', () => {
     const invalidCases: Partial<IssueCountArgs>[] = [
-      { filter: { state: { id: 'not-a-uuid' } } },
+      { filter: { status: { id: 'not-a-uuid' } } },
       { filter: { parent: { id: 'not-a-uuid' } } },
       { query: 'parent_id:not-a-uuid' },
       {
         filter: {
-          state: { type: 'INVALID' },
+          status: { type: 'INVALID' },
         } as unknown as IssueCountArgs['filter'],
       },
       { query: 'priority:999999999999' },
