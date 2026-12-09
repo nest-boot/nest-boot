@@ -230,6 +230,10 @@ export class StatusModule {
 }
 ```
 
+如果模块按配置启用 resolver，可以在模块的 `providers` 中展开 `createDynamicResolverProviders(BaseResolver, options)`。配置工厂可以注入模块选项，返回 `{ enabled: false }` 时，该 resolver 的字段不会出现在当前应用的 schema 中。启用时，resolver 保留原有 DI token，请求级全局 guard 也会执行。字段声明依赖当前应用注册的资源时，可通过 `extend(base)` 返回带有这些字段的子类。
+
+Nest 的 preview 模式会跳过配置工厂，只读取基类声明。要查看功能开关生效后的 schema，请从已初始化的应用生成。
+
 ## 游标分页
 
 关于遵循 Relay 规范的游标分页（`first` / `after` / `last` / `before`）、`snake_case` `ConnectionBuilder` 定义、MongoDB 风格 `filter` 过滤标量、`search-syntax` 自由文本 `query` 搜索以及有界独立 `Count` 计数查询，请参阅 [GraphQL 游标连接 (GraphQL Connection)](/docs/graphql-connection)。

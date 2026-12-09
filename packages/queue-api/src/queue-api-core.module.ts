@@ -1,9 +1,6 @@
 import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
-import {
-  createDynamicResolver,
-  type DynamicResolverOptions,
-} from "@nest-boot/graphql";
+import { createDynamicResolverProviders } from "@nest-boot/graphql";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { QueueModule } from "@nest-boot/queue";
 import { RequestContextModule } from "@nest-boot/request-context";
@@ -19,11 +16,6 @@ import { JobResolver } from "./resolvers/job.resolver.js";
 import { JobService } from "./services/job.service.js";
 import { resolveQueueApiOptions } from "./utils/resolve-queue-api-options.util.js";
 
-const jobResolver = createDynamicResolver(JobResolver, {
-  inject: [MODULE_OPTIONS_TOKEN],
-  useFactory: (options: Required<DynamicResolverOptions>) => options,
-});
-
 /** Singleton core module hosting job queue, processor, service, and dynamic GraphQL resolver. */
 @Module({
   imports: [
@@ -37,18 +29,15 @@ const jobResolver = createDynamicResolver(JobResolver, {
     {
       provide: MODULE_OPTIONS_TOKEN,
       inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
-      useFactory: (
-        options?: QueueApiModuleOptions,
-      ): Required<DynamicResolverOptions> => resolveQueueApiOptions(options),
+      useFactory: resolveQueueApiOptions,
     },
     JobQueue,
     JobProcessor,
     JobService,
-    {
-      provide: JobResolver,
-      useClass: jobResolver.resolver,
-    },
-    jobResolver.provider,
+    ...createDynamicResolverProviders(JobResolver, {
+      inject: [MODULE_OPTIONS_TOKEN],
+      useFactory: (options: Required<QueueApiModuleOptions>) => options,
+    }),
   ],
   exports: [JobService, JobResolver],
 })

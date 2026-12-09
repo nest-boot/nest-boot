@@ -230,6 +230,10 @@ export class StatusModule {
 }
 ```
 
+For feature-gated resolvers, spread `createDynamicResolverProviders(BaseResolver, options)` into the module’s `providers`. The options factory can inject module configuration and return `{ enabled: false }` to omit the resolver’s fields from this application’s schema. Enabled resolvers retain their original DI token and participate in request-scoped global guards. Use `extend(base)` when the GraphQL field declarations depend on the application’s feature registrations.
+
+Nest preview mode skips configuration factories and shows the base resolver declarations. Generate the schema from an initialized application to see the configured features.
+
 ## Cursor Pagination
 
 For Relay-style cursor pagination (`first` / `after` / `last` / `before`), `snake_case` `ConnectionBuilder` definitions, MongoDB-style `filter` scalars, `search-syntax` free-text `query` parsing, and bounded standalone `Count` queries, see [GraphQL Connection](/docs/graphql-connection).

@@ -5,8 +5,8 @@ import type { AuthModuleOptions } from "../../core/interfaces/auth-module-option
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 
 /**
- * Registers an injectable token while omitting disabled resolver instances from schema discovery.
- * @param token - Service or resolver token.
+ * Registers a service that resolves to null when its feature is disabled.
+ * @param token - Service token.
  * @param feature - Required feature.
  * @param inject - Factory dependencies after authentication options.
  * @param factory - Constructor for the enabled implementation.

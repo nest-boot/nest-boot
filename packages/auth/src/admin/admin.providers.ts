@@ -3,9 +3,9 @@ import { HashService } from "@nest-boot/hash";
 import type { Provider } from "@nestjs/common";
 
 import { featureProvider } from "../common/utils/feature-provider.util.js";
+import { featureResolverProviders } from "../common/utils/feature-resolver-providers.util.js";
 import { AuthContextService } from "../core/services/auth-context.service.js";
 import { SessionService } from "../core/services/session.service.js";
-import { UserService } from "../core/services/user.service.js";
 import { UserDeletionService } from "../core/services/user-deletion.service.js";
 import { AdminSessionResolver } from "./resolvers/admin-session.resolver.js";
 import { AdminUserResolver } from "./resolvers/admin-user.resolver.js";
@@ -70,25 +70,7 @@ export const adminProviders: Provider[] = [
         moderation,
       ),
   ),
-  featureProvider(
-    SystemAccountResolver,
-    "admin",
-    [SystemAccountService],
-    (_options, accounts: SystemAccountService) =>
-      new SystemAccountResolver(accounts),
-  ),
-  featureProvider(
-    AdminUserResolver,
-    "admin",
-    [AdminUserService, UserService],
-    (_options, adminUsers: AdminUserService, users: UserService) =>
-      new AdminUserResolver(adminUsers, users),
-  ),
-  featureProvider(
-    AdminSessionResolver,
-    "admin",
-    [SessionService, AdminUserService],
-    (_options, sessions: SessionService, adminUsers: AdminUserService) =>
-      new AdminSessionResolver(sessions, adminUsers),
-  ),
+  ...featureResolverProviders(SystemAccountResolver, "admin"),
+  ...featureResolverProviders(AdminUserResolver, "admin"),
+  ...featureResolverProviders(AdminSessionResolver, "admin"),
 ];

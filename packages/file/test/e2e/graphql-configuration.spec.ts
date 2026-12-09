@@ -14,6 +14,7 @@ import {
   type ExecutionContext,
   Injectable,
   Module,
+  Scope,
   SetMetadata,
 } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
@@ -314,7 +315,10 @@ describe("FileModule GraphQL registration", () => {
         FileModule.forFeature([DisabledWorkspaceNote, EnabledUserNote]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
-      providers: [MixedScopeResolver],
+      providers: [
+        MixedScopeResolver,
+        { provide: APP_GUARD, scope: Scope.REQUEST, useClass: UploadMetaGuard },
+      ],
     }).compile();
     const scopedApp = scopedRef.createNestApplication();
     try {

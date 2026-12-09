@@ -67,7 +67,7 @@ export function createDynamicResolver<
   TArgs extends unknown[] = [],
 >(
   baseResolver: Type<TResolver>,
-  factoryOptions: DynamicResolverFactoryOptions<TArgs>,
+  factoryOptions: DynamicResolverFactoryOptions<TArgs, TResolver>,
 ): DynamicResolver<TResolver> {
   ensureSchemaFactoryHook();
   ensureContainerReplaceHook();
@@ -173,14 +173,38 @@ export function createDynamicResolver<
         ? (rawEnhancerCache as EnhancerCacheEntry[])
         : undefined;
 
-      const { decorators } = validateDynamicResolverOptions(
-        await factoryOptions.useFactory(...args),
-      );
+      const { enabled, decorators, extend } =
+        validateDynamicResolverOptions<TResolver>(
+          await factoryOptions.useFactory(...args),
+        );
+
+      if (!enabled) {
+        // Keep the DI token resolvable as null. GraphQL scans the static
+        // instance even for request-scoped entries, so clear its prototype too.
+        DiscoverableMetaHostCollection.removeInstanceWrappers(
+          modulesContainer,
+          [originalWrapper],
+        );
+        originalWrapper.metatype = () => null;
+        originalWrapper.inject = [];
+        originalWrapper.getInstanceByContextId(STATIC_CONTEXT).instance = null;
+        invalidateModuleRefCaches(modulesContainer);
+        return resolver;
+      }
 
       // Leave `resolver` unmutated as a compile-time registration placeholder so shared
       // dynamic modules never leak decorators across containers.
+      const HandlerBase = extend?.(resolver) ?? resolver;
+      if (
+        HandlerBase !== resolver &&
+        !(HandlerBase.prototype instanceof resolver)
+      ) {
+        throw new Error(
+          "Dynamic resolver extend must return the supplied base or a subclass",
+        );
+      }
       const runtimeResolver =
-        class extends (resolver as Type<object>) {} as Type<TResolver>;
+        class extends (HandlerBase as Type<object>) {} as Type<TResolver>;
       Object.defineProperty(runtimeResolver, "name", {
         value: baseResolver.name,
       });

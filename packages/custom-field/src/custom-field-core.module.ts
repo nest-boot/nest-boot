@@ -1,5 +1,6 @@
 import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
+import { createDynamicResolverProviders } from "@nest-boot/graphql";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { ValidatorModule } from "@nest-boot/validator";
@@ -13,6 +14,7 @@ import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.
 import { CustomFieldRetentionScheduler } from "./schedulers/custom-field-retention.scheduler.js";
 import { CustomFieldService } from "./services/custom-field.service.js";
 import { CustomFieldRetentionService } from "./services/custom-field-retention.service.js";
+import type { CustomFieldOwnerClass } from "./types/custom-field-owner-class.type.js";
 import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.util.js";
 import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-resolver.util.js";
 
@@ -32,11 +34,13 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
       inject: [DiscoveryService],
       useFactory: collectCustomFieldOwners,
     },
-    {
-      provide: CustomFieldRootResolver,
-      inject: [CUSTOM_FIELD_OWNERS, CustomFieldService],
-      useFactory: createCustomFieldRootResolver,
-    },
+    ...createDynamicResolverProviders(CustomFieldRootResolver, {
+      inject: [CUSTOM_FIELD_OWNERS],
+      useFactory: (owners: ReadonlyMap<string, CustomFieldOwnerClass>) => ({
+        enabled: owners.size > 0,
+        extend: (base) => createCustomFieldRootResolver(owners, base),
+      }),
+    }),
     CustomFieldOwnerResolver,
     CustomFieldRetentionScheduler,
     CustomFieldRetentionService,

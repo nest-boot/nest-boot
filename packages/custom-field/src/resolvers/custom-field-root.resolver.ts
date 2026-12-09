@@ -5,7 +5,7 @@ import { CustomFieldDefinition } from "../entities/custom-field-definition.entit
 import { CustomFieldService } from "../services/custom-field.service.js";
 
 @Resolver({ isAbstract: true })
-export abstract class CustomFieldRootResolver {
+export class CustomFieldRootResolver {
   constructor(protected readonly customFieldService: CustomFieldService) {}
   @Query(() => CustomFieldDefinition, {
     nullable: true,

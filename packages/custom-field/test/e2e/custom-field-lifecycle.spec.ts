@@ -20,6 +20,7 @@ import { RequestContext } from "@nest-boot/request-context";
 
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import { CustomFieldType } from "../../src/enums/custom-field-type.enum.js";
+import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldRetentionScheduler } from "../../src/schedulers/custom-field-retention.scheduler.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import { CustomFieldRetentionService } from "../../src/services/custom-field-retention.service.js";
@@ -98,16 +99,17 @@ async function createFixture() {
   };
   const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
   const service = new CustomFieldService(new ConnectionManager(em), em, owners);
-  const resolver = createCustomFieldRootResolver(owners, service) as ReturnType<
-    typeof createCustomFieldRootResolver
-  > & {
+  const RootResolver = createCustomFieldRootResolver(
+    owners,
+    CustomFieldRootResolver,
+  );
+  const resolver = new RootResolver(service) as CustomFieldRootResolver & {
     createCustomFieldDefinition: CustomFieldService["createDefinition"];
     customFieldDefinitions: CustomFieldService["listDefinitions"];
     ownerType: (definition: CustomFieldDefinition) => string;
     readRoles: (definition: CustomFieldDefinition) => WorkspaceRole[] | null;
     writeRoles: (definition: CustomFieldDefinition) => WorkspaceRole[] | null;
   };
-  assert(resolver);
   const fields = new (createCustomFieldResolver(Issue))(service);
   const definitionInput = {
     ownerType: "Issue",

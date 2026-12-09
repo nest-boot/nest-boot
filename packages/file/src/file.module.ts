@@ -35,7 +35,7 @@ export class FileModule extends ConfigurableModuleClass {
             (owner) =>
               owner !== User && owner !== Workspace && objectTypes.has(owner),
           )
-          .map(createFileOwnerResolver),
+          .flatMap(createFileOwnerResolver),
       ],
     };
   }

@@ -1,5 +1,3 @@
-import type { DynamicResolverOptions } from "@nest-boot/graphql";
-
 import type { QueueApiModuleOptions } from "../interfaces/queue-api-module-options.interface.js";
 
 /**
@@ -9,7 +7,7 @@ import type { QueueApiModuleOptions } from "../interfaces/queue-api-module-optio
  */
 export function resolveQueueApiOptions(
   options: QueueApiModuleOptions = {},
-): Required<DynamicResolverOptions> {
+): Required<QueueApiModuleOptions> {
   if (
     typeof options !== "object" ||
     options === null ||

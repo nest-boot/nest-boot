@@ -1,5 +1,3 @@
-import type { DynamicResolverOptions } from "@nest-boot/graphql";
-
 import type { FileUploadOptions } from "../interfaces/file-upload-options.interface.js";
 import { assertClassDecorators } from "./assert-class-decorators.util.js";
 
@@ -10,7 +8,7 @@ import { assertClassDecorators } from "./assert-class-decorators.util.js";
  */
 export function resolveUploadResolverOptions(
   options: FileUploadOptions = {},
-): Required<DynamicResolverOptions> {
+): Required<Pick<FileUploadOptions, "decorators">> {
   if (
     typeof options !== "object" ||
     options === null ||

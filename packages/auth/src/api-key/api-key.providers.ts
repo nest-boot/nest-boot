@@ -3,7 +3,7 @@ import type { Provider } from "@nestjs/common";
 
 import { SystemAccountService } from "../admin/services/system-account.service.js";
 import { featureProvider } from "../common/utils/feature-provider.util.js";
-import { UserService } from "../core/services/user.service.js";
+import { featureResolverProviders } from "../common/utils/feature-resolver-providers.util.js";
 import { WorkspaceMemberService } from "../workspace/services/workspace-member.service.js";
 import { SystemApiKeyResolver } from "./resolvers/system-api-key.resolver.js";
 import { SystemApiKeyRelationResolver } from "./resolvers/system-api-key-relation.resolver.js";
@@ -48,51 +48,20 @@ export const apiKeyProviders: Provider[] = [
       accounts: SystemAccountService,
     ) => new SystemApiKeyService(em, options, apiKeys, accounts),
   ),
-  featureProvider(
-    UserApiKeyResolver,
-    "userApiKey",
-    [UserApiKeyService],
-    (_options, keys: UserApiKeyService) => new UserApiKeyResolver(keys),
-  ),
-  featureProvider(
-    WorkspaceApiKeyResolver,
-    "workspaceApiKey",
-    [WorkspaceApiKeyService],
-    (_options, keys: WorkspaceApiKeyService) =>
-      new WorkspaceApiKeyResolver(keys),
-  ),
-  featureProvider(
+  ...featureResolverProviders(UserApiKeyResolver, "userApiKey"),
+  ...featureResolverProviders(WorkspaceApiKeyResolver, "workspaceApiKey"),
+  ...featureResolverProviders(
     WorkspaceApiKeyConnectionResolver,
     "workspaceApiKey",
-    [WorkspaceApiKeyService],
-    (_options, keys: WorkspaceApiKeyService) =>
-      new WorkspaceApiKeyConnectionResolver(keys),
   ),
-  featureProvider(
-    SystemApiKeyResolver,
-    "systemApiKeyManagement",
-    [SystemApiKeyService],
-    (_options, keys: SystemApiKeyService) => new SystemApiKeyResolver(keys),
-  ),
-  featureProvider(
-    UserApiKeyRelationResolver,
-    "userApiKey",
-    [UserService],
-    (_options, identities: UserService) =>
-      new UserApiKeyRelationResolver(identities),
-  ),
-  featureProvider(
+  ...featureResolverProviders(SystemApiKeyResolver, "systemApiKeyManagement"),
+  ...featureResolverProviders(UserApiKeyRelationResolver, "userApiKey"),
+  ...featureResolverProviders(
     WorkspaceApiKeyRelationResolver,
     "workspaceApiKey",
-    [WorkspaceMemberService],
-    (_options, identities: WorkspaceMemberService) =>
-      new WorkspaceApiKeyRelationResolver(identities),
   ),
-  featureProvider(
+  ...featureResolverProviders(
     SystemApiKeyRelationResolver,
     "systemApiKeyManagement",
-    [SystemAccountService, UserService],
-    (_options, identities: SystemAccountService, users: UserService) =>
-      new SystemApiKeyRelationResolver(identities, users),
   ),
 ];

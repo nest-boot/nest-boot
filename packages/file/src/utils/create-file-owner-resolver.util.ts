@@ -1,7 +1,12 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { WorkspaceService } from "@nest-boot/auth";
-import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
-import type { FactoryProvider } from "@nestjs/common";
+import {
+  Args,
+  createDynamicResolverProviders,
+  Parent,
+  ResolveField,
+  Resolver,
+} from "@nest-boot/graphql";
+import type { Provider } from "@nestjs/common";
 
 import { ReferencedUserFileConnectionArgs } from "../dtos/referenced-user-file-connection.args.js";
 import { ReferencedWorkspaceFileConnectionArgs } from "../dtos/referenced-workspace-file-connection.args.js";
@@ -10,6 +15,7 @@ import { WorkspaceFileConnection } from "../dtos/workspace-file.connection.js";
 import { UserFileService } from "../services/user-file.service.js";
 import { WorkspaceFileService } from "../services/workspace-file.service.js";
 import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
+import { fileResolverProviders } from "./file-resolver-providers.util.js";
 import { resolveFileOwnerScope } from "./resolve-file-owner-scope.util.js";
 
 /**
@@ -19,7 +25,7 @@ import { resolveFileOwnerScope } from "./resolve-file-owner-scope.util.js";
  */
 export function createFileOwnerResolver(
   entity: EntityCtor<FileReferenceOwner>,
-): FactoryProvider {
+): Provider[] {
   const scope = resolveFileOwnerScope(entity);
 
   if (scope === "user") {
@@ -40,12 +46,10 @@ export function createFileOwnerResolver(
       }
     }
 
-    return {
-      provide: UserFileOwnerResolver,
+    return createDynamicResolverProviders(UserFileOwnerResolver, {
       inject: [UserFileService],
-      useFactory: (files: UserFileService | null) =>
-        files ? new UserFileOwnerResolver(files) : null,
-    };
+      useFactory: (files: UserFileService | null) => ({ enabled: !!files }),
+    });
   }
 
   @Resolver(() => entity)
@@ -68,12 +72,5 @@ export function createFileOwnerResolver(
     }
   }
 
-  return {
-    provide: WorkspaceFileOwnerResolver,
-    inject: [WorkspaceFileService, WorkspaceService],
-    useFactory: (
-      files: WorkspaceFileService | null,
-      workspaces: WorkspaceService | null,
-    ) => (files && workspaces ? new WorkspaceFileOwnerResolver(files) : null),
-  };
+  return fileResolverProviders(WorkspaceFileOwnerResolver, "workspace");
 }

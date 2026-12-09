@@ -10,31 +10,28 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
+import type { Type } from "@nestjs/common";
 import { underscore } from "inflection";
 
 import { CustomFieldDefinitionConnection } from "../dtos/custom-field-definition.connection.js";
 import { CustomFieldDefinitionInput } from "../dtos/custom-field-definition.input.js";
 import { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-definition-connection.args.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
-import { CustomFieldRootResolver } from "../resolvers/custom-field-root.resolver.js";
+import type { CustomFieldRootResolver } from "../resolvers/custom-field-root.resolver.js";
 import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.schema.js";
-import { CustomFieldService } from "../services/custom-field.service.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
 import { getActiveWorkspaceRoles } from "./get-active-workspace-roles.util.js";
 
 /**
  * Builds the enum and dependent GraphQL types for this application's owners.
  * @param owners - Registrations from the imported feature modules.
- * @param customFieldService - Service for the current application.
- * @returns The root resolver, or null when there are no registered owners.
+ * @param Base - Resolver base providing the shared handlers and service.
+ * @returns The decorated class for this application.
  */
 export function createCustomFieldRootResolver(
   owners: ReadonlyMap<string, CustomFieldOwnerClass>,
-  customFieldService: CustomFieldService,
-): CustomFieldRootResolver | null {
-  if (!owners.size) {
-    return null;
-  }
+  Base: Type<CustomFieldRootResolver>,
+): Type<CustomFieldRootResolver> {
   const ownerTypeEnum: Record<string, string> = {};
   const ownerTypeValuesMap: Record<string, { description: string }> = {};
   for (const name of owners.keys()) {
@@ -68,7 +65,7 @@ export function createCustomFieldRootResolver(
     ownerType!: string;
   }
   @Resolver(() => CustomFieldDefinition)
-  class CustomFieldResolver extends CustomFieldRootResolver {
+  class CustomFieldResolver extends Base {
     @ResolveField(() => ownerTypeEnum, {
       description:
         "The domain resource type that owns values for this custom field definition.",
@@ -124,5 +121,5 @@ export function createCustomFieldRootResolver(
       return this.customFieldService.createDefinition(input);
     }
   }
-  return new CustomFieldResolver(customFieldService);
+  return CustomFieldResolver;
 }

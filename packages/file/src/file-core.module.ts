@@ -1,9 +1,9 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { AuthModule, UserService, WorkspaceService } from "@nest-boot/auth";
+import { AuthModule } from "@nest-boot/auth";
 import { createDynamicController } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { DatabaseModule } from "@nest-boot/database";
-import { createDynamicResolver } from "@nest-boot/graphql";
+import { createDynamicResolverProviders } from "@nest-boot/graphql";
 import { JwtModule } from "@nest-boot/jwt";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
@@ -37,18 +37,9 @@ import { UserFileService } from "./services/user-file.service.js";
 import { WorkspaceFileService } from "./services/workspace-file.service.js";
 import type { FileReferenceOwner } from "./types/file-reference-owner.type.js";
 import { createFileMapping } from "./utils/create-file-mapping.util.js";
+import { fileResolverProviders } from "./utils/file-resolver-providers.util.js";
 import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
 import { resolveFileOwnerScope } from "./utils/resolve-file-owner-scope.util.js";
-
-const temporaryUploadResolver = createDynamicResolver(
-  TemporaryFileUploadResolver,
-  {
-    inject: [MODULE_OPTIONS_TOKEN],
-    useFactory: (options: FileModuleOptions) => ({
-      decorators: options.upload?.decorators ?? [],
-    }),
-  },
-);
 
 const redirectController = createDynamicController(FileRedirectController, {
   inject: [MODULE_OPTIONS_TOKEN],
@@ -133,39 +124,16 @@ const redirectController = createDynamicController(FileRedirectController, {
           ? null
           : new WorkspaceFileService(files),
     },
-    {
-      provide: UserFileResolver,
-      inject: [UserFileService, UserService],
-      useFactory: (files: UserFileService | null, users: UserService | null) =>
-        files && users ? new UserFileResolver(files, users) : null,
-    },
-    {
-      provide: UserFilesResolver,
-      inject: [UserFileService, UserService],
-      useFactory: (files: UserFileService | null, users: UserService | null) =>
-        files && users ? new UserFilesResolver(files) : null,
-    },
-    {
-      provide: WorkspaceFileResolver,
-      inject: [WorkspaceFileService, WorkspaceService],
-      useFactory: (
-        files: WorkspaceFileService | null,
-        workspaces: WorkspaceService | null,
-      ) => (files && workspaces ? new WorkspaceFileResolver(files) : null),
-    },
-    {
-      provide: WorkspaceFilesResolver,
-      inject: [WorkspaceFileService, WorkspaceService],
-      useFactory: (
-        files: WorkspaceFileService | null,
-        workspaces: WorkspaceService | null,
-      ) => (files && workspaces ? new WorkspaceFilesResolver(files) : null),
-    },
-    {
-      provide: TemporaryFileUploadResolver,
-      useClass: temporaryUploadResolver.resolver,
-    },
-    temporaryUploadResolver.provider,
+    ...fileResolverProviders(UserFileResolver, "user"),
+    ...fileResolverProviders(UserFilesResolver, "user"),
+    ...fileResolverProviders(WorkspaceFileResolver, "workspace"),
+    ...fileResolverProviders(WorkspaceFilesResolver, "workspace"),
+    ...createDynamicResolverProviders(TemporaryFileUploadResolver, {
+      inject: [MODULE_OPTIONS_TOKEN],
+      useFactory: (options: FileModuleOptions) => ({
+        decorators: options.upload?.decorators ?? [],
+      }),
+    }),
     redirectController.provider,
   ],
   exports: [FileService, UserFileService, WorkspaceFileService],

@@ -3,20 +3,30 @@ import { AuthAbility, AuthModule, Workspace } from "@nest-boot/auth";
 import {
   Args,
   Field,
+  GraphQLModule,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
+  GraphQLSchemaHost,
   ID,
   InputType,
   Mutation,
   ObjectType,
+  Query,
   Resolver,
 } from "@nest-boot/graphql";
 import { RequestContext } from "@nest-boot/request-context";
 import { ScheduleModule } from "@nest-boot/schedule";
-import { type DynamicModule, Module } from "@nestjs/common";
+import {
+  type DynamicModule,
+  type ExecutionContext,
+  Module,
+  Scope,
+} from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import {
   getNamedType,
+  graphql,
   isEnumType,
   isInputObjectType,
   isObjectType,
@@ -56,6 +66,7 @@ function compile(...modules: (typeof CustomFieldModule | DynamicModule)[]) {
     .overrideProvider(MikroORM)
     .useValue({
       em: {
+        fork: vi.fn().mockReturnThis(),
         getConnection: () => ({}),
         getRepository: vi.fn(),
         getContext: vi.fn().mockReturnThis(),
@@ -95,6 +106,7 @@ it("starts with an empty registry when the application imports no features", asy
   const app = await compile(CustomFieldModule);
   try {
     expect(app.get(CUSTOM_FIELD_OWNERS)).toEqual(new Map());
+    expect(app.get(CustomFieldRootResolver)).toBeNull();
   } finally {
     await app.close();
   }
@@ -353,6 +365,61 @@ it("exposes field reads and optional value patches on the resource schema", asyn
     const change = schema.getType("CustomFieldValueInput");
     assert(isInputObjectType(change));
     expect(String(change.getFields().value.type)).toBe("String");
+  } finally {
+    await app.close();
+  }
+});
+
+it("exposes registered custom-field operations to a request-scoped global guard", async () => {
+  @ObjectType({ implements: () => [HasCustomFields] })
+  class Ticket extends Owner {
+    @Field(() => ID) declare id: string;
+  }
+  @Resolver()
+  class TicketResolver {
+    @Query(() => Ticket)
+    ticket() {
+      return new Ticket();
+    }
+  }
+  const guarded = vi.fn((_context: ExecutionContext) => true);
+  @Module({
+    providers: [
+      TicketResolver,
+      {
+        provide: APP_GUARD,
+        scope: Scope.REQUEST,
+        useFactory: () => ({ canActivate: guarded }),
+      },
+    ],
+  })
+  class TicketModule {}
+  const module = await compile(
+    { module: TicketModule },
+    GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+    CustomFieldModule.forFeature([Ticket]),
+  );
+  const app = module.createNestApplication();
+  try {
+    await app.init();
+    const schema = app.get(GraphQLSchemaHost).schema;
+    expect(
+      schema.getMutationType()?.getFields().createCustomFieldDefinition,
+    ).toBeDefined();
+    const lookup = vi
+      .spyOn(app.get(CustomFieldService), "getDefinition")
+      .mockResolvedValue(null);
+    expect(
+      await graphql({
+        schema,
+        contextValue: { req: {} },
+        source: '{ customFieldDefinition(id: "missing") { id } }',
+      }),
+    ).toEqual({ data: { customFieldDefinition: null } });
+    expect(lookup).toHaveBeenCalledWith("missing");
+    expect(
+      guarded.mock.calls.map(([context]) => context.getHandler().name),
+    ).toContain("customFieldDefinition");
   } finally {
     await app.close();
   }
