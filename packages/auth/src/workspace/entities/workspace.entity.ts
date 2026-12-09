@@ -9,6 +9,10 @@ import {
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
+import {
+  DEFAULT_LANGUAGE,
+  DEFAULT_TIMEZONE,
+} from "../../common/schemas/regional-preferences.schema.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { urlIdentifierCheckExpression } from "../../common/utils/url-identifier-check-expression.util.js";
 // eslint-disable-next-line library-structure/no-runtime-cycle -- MikroORM resolves both sides of this bidirectional relation through deferred class callbacks.
@@ -61,6 +65,21 @@ export class Workspace extends BaseEntity {
     description: "Human-readable display name of the workspace.",
   })
   name!: string;
+
+  /** Time zone for workspace-wide date and time rules. */
+  @Property({ type: t.text, default: DEFAULT_TIMEZONE })
+  @Field(() => String, {
+    description: "The workspace's IANA time zone. Defaults to UTC.",
+  })
+  timezone: Opt<string> = DEFAULT_TIMEZONE;
+
+  /** Default language for this workspace. */
+  @Property({ type: t.text, default: DEFAULT_LANGUAGE })
+  @Field(() => String, {
+    description:
+      "The workspace's default ISO 639-1 language code. Defaults to en.",
+  })
+  language: Opt<string> = DEFAULT_LANGUAGE;
 
   /** Unique workspace identifier for URL paths. */
   @Property({ type: t.text, unique: true, onCreate: generateUrlIdentifier })

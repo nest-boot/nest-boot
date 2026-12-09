@@ -86,8 +86,8 @@ describe("createUserConfig", () => {
   });
 
   it("does not enable change-email implicitly", () => {
-    expect(createUserConfig({} as Mailer, undefined)).toBeUndefined();
-    expect(createUserConfig({} as Mailer, {})).toBeUndefined();
+    expect(createUserConfig({} as Mailer).changeEmail).toBeUndefined();
+    expect(createUserConfig({} as Mailer, {}).changeEmail).toBeUndefined();
   });
 
   it("does not pass Nest Boot authorization options to Better Auth", () => {
@@ -98,6 +98,6 @@ describe("createUserConfig", () => {
       roles: { admin: ["user:read"] },
     });
 
-    expect(config).toBeUndefined();
+    expect(config).toEqual({ additionalFields: expect.any(Object) });
   });
 });

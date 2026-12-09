@@ -143,7 +143,12 @@ describe("auth input contracts", () => {
     },
     {
       name: "AuthUpdateUserInput",
-      values: { name: "User", image: "/avatar.png" },
+      values: {
+        name: "User",
+        image: "/avatar.png",
+        language: "ja",
+        timezone: "Asia/Singapore",
+      },
       required: [],
       nullable: ["image"],
     },
@@ -197,7 +202,12 @@ describe("auth input contracts", () => {
     },
     {
       name: "CreateWorkspaceInput",
-      values: { name: "Workspace", slug: "workspace" },
+      values: {
+        name: "Workspace",
+        slug: "workspace",
+        language: "en",
+        timezone: "UTC",
+      },
       required: ["name"],
     },
     {
@@ -264,7 +274,12 @@ describe("auth input contracts", () => {
     },
     {
       name: "UpdateWorkspaceInput",
-      values: { name: "Workspace", slug: "workspace" },
+      values: {
+        name: "Workspace",
+        slug: "workspace",
+        language: "zh",
+        timezone: "America/Los_Angeles",
+      },
       required: [],
     },
     { name: "UserIdInput", values: { id: "opaque-id" }, required: ["id"] },

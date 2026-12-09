@@ -26,6 +26,8 @@ const currentUser = {
   id: "user-1",
   name: "Grace Hopper",
   email: "grace@example.com",
+  language: "en",
+  timezone: "UTC",
   updatedAt: "2026-01-01T00:00:00.000Z",
   permissions: [],
 };

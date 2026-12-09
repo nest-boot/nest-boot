@@ -92,7 +92,7 @@ export function resolveBetterAuthOptions(
     secret,
     emailAndPassword: emailAndPasswordConfig,
     emailVerification: emailVerificationConfig,
-    ...(userConfig ? { user: userConfig } : {}),
+    user: userConfig,
     ...(socialProvidersConfig
       ? { socialProviders: socialProvidersConfig }
       : {}),

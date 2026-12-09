@@ -116,6 +116,8 @@ mutation AcceptInvitation($id: ID!) {
 
 ## Built-In Workspace GraphQL Operations
 
+`createWorkspace` and `updateWorkspace` accept `language` and `timezone`. The database defaults are `en` for the ISO 639-1 language code and `UTC` for the IANA time zone. Omit either field in an update to preserve the current setting.
+
 > For cross-tenant platform workspace queries and mutations (`workspaces`, `workspacesCount`, `platformWorkspace`, `updatePlatformWorkspace`, `deletePlatformWorkspace`), see [Administration](/docs/auth/admin).
 
 | Operation                            | Kind     | Permission / Requirement                                      | Arguments                                             | Return Type                             | Description                                                                             |

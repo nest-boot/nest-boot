@@ -390,7 +390,12 @@ describe("AuthModule lifecycle", () => {
         },
       ),
     );
-    expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("user");
+    expect(mockBetterAuth.mock.calls[0]?.[0]?.user).toEqual({
+      additionalFields: {
+        timezone: expect.objectContaining({ defaultValue: "UTC" }),
+        language: expect.objectContaining({ defaultValue: "en" }),
+      },
+    });
     expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("entities");
     expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("apiKey");
     expect(mockBetterAuth.mock.calls[0]?.[0]).not.toHaveProperty("middleware");

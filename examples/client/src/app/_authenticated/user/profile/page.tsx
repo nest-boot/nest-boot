@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/card";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 import { graphql } from "@/gql";
+import { RegionalPreferenceSelect } from "@/components/form/regional-preference-select";
 import { SubmitButton } from "@/components/form/submit-button";
 import { getFormErrorMessage } from "@/lib/form-errors";
 import { useAuthUserContext } from "../../contexts/auth-user-context";
@@ -92,6 +93,8 @@ function UserProfile() {
   const profileChanges = useFormChanges(
     {
       name: currentUser.name.trim(),
+      language: currentUser.language,
+      timezone: currentUser.timezone,
     },
     {
       revision: currentUser.updatedAt,
@@ -103,6 +106,8 @@ function UserProfile() {
     defaultValues: profileChanges.defaultValues,
     validators: {
       onDynamic: z.object({
+        language: z.string(),
+        timezone: z.string(),
         name: z
           .string()
           .trim()
@@ -263,6 +268,28 @@ function UserProfile() {
                           error={getFormErrorMessage(field.state.meta.errors)}
                           id="name"
                           label={t("user:profile.form.name.label")}
+                        />
+                      )}
+                    </form.Field>
+                  </FormLayoutItem>
+                  <FormLayoutItem>
+                    <form.Field name="language">
+                      {(field) => (
+                        <RegionalPreferenceSelect
+                          preference="language"
+                          value={field.state.value}
+                          onChange={field.handleChange}
+                        />
+                      )}
+                    </form.Field>
+                  </FormLayoutItem>
+                  <FormLayoutItem>
+                    <form.Field name="timezone">
+                      {(field) => (
+                        <RegionalPreferenceSelect
+                          preference="timezone"
+                          value={field.state.value}
+                          onChange={field.handleChange}
                         />
                       )}
                     </form.Field>

@@ -2,6 +2,10 @@ import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
+import {
+  languageSchema,
+  timezoneSchema,
+} from "../../common/schemas/regional-preferences.schema.js";
 
 /**
  * Input for creating a workspace.
@@ -26,4 +30,21 @@ export class CreateWorkspaceInput {
       "Optional unique URL-safe workspace slug. Generated automatically when omitted.",
   })
   slug?: string;
+
+  /** IANA time zone for workspace-wide dates. */
+  @ZodField(timezoneSchema.optional())
+  @Field(() => String, {
+    nullable: true,
+    description: "IANA time zone for the new workspace. Defaults to UTC.",
+  })
+  timezone?: string;
+
+  /** Default ISO 639-1 language. */
+  @ZodField(languageSchema.optional())
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "ISO 639-1 language code for the new workspace. Defaults to en.",
+  })
+  language?: string;
 }

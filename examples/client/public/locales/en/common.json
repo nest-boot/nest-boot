@@ -1,4 +1,8 @@
 {
+  "preferences": {
+    "language": "Language",
+    "timezone": "Time zone"
+  },
   "action": {
     "load_more": "Load more",
     "cancel": "Cancel",

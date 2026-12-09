@@ -48,6 +48,7 @@ import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 
 import { graphql } from "@/gql";
 import { createAbilitySubject } from "@/lib/ability";
+import { RegionalPreferenceSelect } from "@/components/form/regional-preference-select";
 import { SubmitButton } from "@/components/form/submit-button";
 import { Input } from "@/components/thread-ui/input";
 import { getFormErrorMessage } from "@/lib/form-errors";
@@ -123,6 +124,8 @@ function SettingsComponent() {
     {
       name: workspace.name.trim(),
       slug: workspace.slug,
+      language: workspace.language,
+      timezone: workspace.timezone,
     },
     {
       revision: workspace.updatedAt,
@@ -138,6 +141,8 @@ function SettingsComponent() {
     defaultValues: workspaceChanges.defaultValues,
     validators: {
       onDynamic: z.object({
+        language: z.string(),
+        timezone: z.string(),
         name: z
           .string()
           .trim()
@@ -292,6 +297,30 @@ function SettingsComponent() {
                           title={t("workspace:settings.form.slug.format")}
                           required
                           {...urlIdentifierInput}
+                        />
+                      )}
+                    </form.Field>
+                  </FormLayoutItem>
+                  <FormLayoutItem>
+                    <form.Field name="language">
+                      {(field) => (
+                        <RegionalPreferenceSelect
+                          preference="language"
+                          value={field.state.value}
+                          disabled={!canUpdateWorkspace}
+                          onChange={field.handleChange}
+                        />
+                      )}
+                    </form.Field>
+                  </FormLayoutItem>
+                  <FormLayoutItem>
+                    <form.Field name="timezone">
+                      {(field) => (
+                        <RegionalPreferenceSelect
+                          preference="timezone"
+                          value={field.state.value}
+                          disabled={!canUpdateWorkspace}
+                          onChange={field.handleChange}
                         />
                       )}
                     </form.Field>
