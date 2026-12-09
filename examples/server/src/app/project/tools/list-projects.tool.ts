@@ -11,6 +11,7 @@ import { ProjectService } from '../services/project.service.js';
 
 const inputSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),
+  statusId: uuidIdSchema.optional(),
   query: z.string().trim().min(1).max(240).optional(),
   includeArchived: z.boolean().default(false),
   includeTrashed: z.boolean().default(false),
@@ -22,7 +23,7 @@ const inputSchema = z.strictObject({
 @Injectable()
 export class ListProjectsTool extends BaseTool({
   description:
-    'List one page of projects in the workspace. Optionally search full-text across name/description or filter by exact project name.',
+    'List one page of projects in the workspace. Optionally search by name or description, or filter by exact project name or status ID.',
   inputSchema,
   outputSchema: z.object({
     projects: z.array(
@@ -30,6 +31,7 @@ export class ListProjectsTool extends BaseTool({
         id: uuidIdSchema,
         name: z.string(),
         priority: prioritySchema.nullable(),
+        statusId: uuidIdSchema,
         archivedAt: z.iso.datetime().nullable(),
         trashedAt: z.iso.datetime().nullable(),
       }),
@@ -42,16 +44,22 @@ export class ListProjectsTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const { name, ...pagination } = input;
+    const { name, statusId, ...pagination } = input;
     const page = await this.projectService.list(getAgentWorkspace(), {
       ...pagination,
-      filter: name === undefined ? undefined : { name: { $eq: name } },
+      filter: {
+        ...(name === undefined ? {} : { name: { $eq: name } }),
+        ...(statusId === undefined
+          ? {}
+          : { status: { id: { $eq: statusId } } }),
+      },
     });
     return {
       projects: page.edges.map(({ node }) => ({
         id: node.id,
         name: node.name,
         priority: node.priority,
+        statusId: node.status.id,
         archivedAt: node.archivedAt?.toISOString() ?? null,
         trashedAt: node.trashedAt?.toISOString() ?? null,
       })),

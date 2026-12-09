@@ -230,3 +230,60 @@ test("searches projects by full-text across name and description", async ({
     page.getByRole("link", { name: "Billing Portal", exact: true }),
   ).toHaveCount(0);
 });
+
+test("configures project statuses and uses them to edit and filter projects", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Project status settings");
+  await page.goto(`/workspaces/${workspace.slug}/projects`);
+  await page
+    .getByRole("link", { name: "Project statuses", exact: true })
+    .click();
+  await page.getByRole("button", { name: "New status" }).click();
+  await page
+    .getByRole("textbox", { name: "Status name" })
+    .fill("Ready for review");
+  await page
+    .getByRole("checkbox", {
+      name: "Projects can stay in this status indefinitely",
+    })
+    .check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByText("Ready for review", { exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Status project");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByText("Backlog", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit project" }).click();
+  await page.getByRole("combobox", { name: "Status", exact: true }).click();
+  await page
+    .getByRole("option", { name: "Ready for review", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Edit project" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Ready for review", { exact: true }),
+  ).toBeVisible();
+
+  await page.goto(`/workspaces/${workspace.slug}/projects`);
+  const filter = page.getByRole("combobox", { name: "Filter by status" });
+  await filter.click();
+  await page.getByRole("option", { name: "Backlog", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Status project" })).toHaveCount(
+    0,
+  );
+  await filter.click();
+  await page
+    .getByRole("option", { name: "Ready for review", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Status project" }),
+  ).toBeVisible();
+});

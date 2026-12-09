@@ -21,6 +21,7 @@ import {
   workspaceRequest,
 } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+import { useProjectStatusOptions } from "./use-project-status-options";
 
 const createProject = graphql(`
   mutation CreateProject($input: CreateProjectInput!) {
@@ -48,12 +49,14 @@ export function ProjectForm({
     name: string;
     description?: string | null;
     priority?: number | null;
+    status: { id: string };
   };
   onCancel: () => void;
   onSaved: (projectId: string) => Promise<unknown>;
 }) {
   const { t } = useTranslation(["project", "common"]);
   const priority = usePriorityOptions();
+  const statuses = useProjectStatusOptions();
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const fields = useCustomFieldForm(workspace.slug, "PROJECT", !!project);
@@ -66,10 +69,17 @@ export function ProjectForm({
       className="max-w-xl rounded-md border p-4"
       onSubmit={(event) =>
         void submit(event, async (data) => {
+          const statusId = formValue(data, "statusId");
           const input = {
             name: formValue(data, "name"),
             description: formValue(data, "description") || null,
             priority: priorityFromSelection(formValue(data, "priority")),
+            statusId:
+              statusId &&
+              statusId !== "default" &&
+              statusId !== project?.status.id
+                ? statusId
+                : undefined,
           };
           if (project) {
             await update({ variables: { id: project.id, input } });
@@ -107,6 +117,25 @@ export function ProjectForm({
               name="description"
               maxLength={5000}
               defaultValue={project?.description ?? ""}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Select<string>
+              label={t("status")}
+              name="statusId"
+              defaultValue={project?.status.id ?? "default"}
+              disabled={statuses.loading || Boolean(statuses.error)}
+              error={
+                statuses.error ? t("status_settings.load_failed") : undefined
+              }
+              items={
+                project
+                  ? statuses.options
+                  : [
+                      { value: "default", label: t("default_status") },
+                      ...statuses.options,
+                    ]
+              }
             />
           </FormLayoutItem>
           <FormLayoutItem>

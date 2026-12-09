@@ -1,7 +1,7 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261209073600 extends Migration {
-  override name = 'Migration20261209073600';
+export class Migration20261209075554 extends Migration {
+  override name = 'Migration20261209075554';
 
   override up(): void | Promise<void> {
     this.addSql(
@@ -69,6 +69,13 @@ export class Migration20261209073600 extends Migration {
     );
     this.addSql(
       `create index "workspace_created_at_index" on "workspace" ("created_at");`,
+    );
+
+    this.addSql(
+      `create table "project_status" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "indefinite" boolean not null default false, "archived_at" timestamptz null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "project_status" add constraint "project_status_workspace_id_id_unique" unique ("workspace_id", "id");`,
     );
 
     this.addSql(
@@ -170,7 +177,7 @@ export class Migration20261209073600 extends Migration {
     );
 
     this.addSql(
-      `create table "project" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "archived_at" timestamptz null, "archived_by_id" uuid null, "trashed_at" timestamptz null, "trashed_by_id" uuid null, "custom_fields" jsonb not null default '{}', "name" text not null, "description" text null, "priority" int null, "searchable_text" tsvector null, primary key ("id"));`,
+      `create table "project" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null, "archived_at" timestamptz null, "archived_by_id" uuid null, "trashed_at" timestamptz null, "trashed_by_id" uuid null, "custom_fields" jsonb not null default '{}', "name" text not null, "description" text null, "priority" int null, "status_id" uuid not null, "searchable_text" tsvector null, primary key ("id"));`,
     );
     this.addSql(
       `create index "project_trashed_at_index" on "project" ("trashed_at");`,
@@ -180,6 +187,9 @@ export class Migration20261209073600 extends Migration {
     );
     this.addSql(
       `create index "project_searchable_text_index" on "public"."project" using gin("searchable_text");`,
+    );
+    this.addSql(
+      `create index "project_workspace_id_status_id_index" on "project" ("workspace_id", "status_id");`,
     );
     this.addSql(
       `alter table "project" add constraint "project_workspace_id_id_unique" unique ("workspace_id", "id");`,
@@ -471,6 +481,32 @@ export class Migration20261209073600 extends Migration {
     );
 
     this.addSql(
+      `alter table "project_status" add constraint "project_status_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "project_status" add constraint "project_status_position_check" check (position ~ '^[!-~]*["-~]\$');`,
+    );
+    this.addSql(
+      `alter table "project_status" add constraint "project_status_type_check" check ("type" in ('BACKLOG', 'PLANNED', 'STARTED', 'COMPLETED', 'CANCELED'));`,
+    );
+    this.addSql(
+      `create or replace function "project_status_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "project_status" for each ROW execute function "project_status_set_updated_at_fn"();`,
+    );
+    this.addSql(
+      `create or replace function "project_status_set_workspace_fn"() returns trigger as \$\$ begin if new."workspace_id" is null then new."workspace_id" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_workspace" BEFORE INSERT on "project_status" for each ROW execute function "project_status_set_workspace_fn"();`,
+    );
+    this.addSql(`alter table "project_status" enable row level security;`);
+    this.addSql(
+      `create policy "project_status_all_policy" on "project_status" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+
+    this.addSql(
       `alter table "issue_status" add constraint "issue_status_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
     );
     this.addSql(
@@ -672,6 +708,9 @@ export class Migration20261209073600 extends Migration {
     );
     this.addSql(
       `alter table "project" add constraint "project_trashed_by_id_foreign" foreign key ("trashed_by_id") references "workspace_member" ("id") on delete set null;`,
+    );
+    this.addSql(
+      `alter table "project" add constraint "project_workspace_status_foreign" foreign key ("status_id", "workspace_id") references "project_status" ("id", "workspace_id") on update no action;`,
     );
     this.addSql(
       `alter table "project" add constraint "project_priority_check" check (priority between 0 and 3);`,
@@ -1162,6 +1201,9 @@ export class Migration20261209073600 extends Migration {
       `alter table "api_key" drop constraint "api_key_owner_system_account_id_foreign";`,
     );
     this.addSql(
+      `alter table "project_status" drop constraint "project_status_workspace_id_foreign";`,
+    );
+    this.addSql(
       `alter table "issue_status" drop constraint "issue_status_workspace_id_foreign";`,
     );
     this.addSql(
@@ -1211,6 +1253,9 @@ export class Migration20261209073600 extends Migration {
     );
     this.addSql(
       `alter table "agent_skill" drop constraint "agent_skill_workspace_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "project" drop constraint "project_workspace_status_foreign";`,
     );
     this.addSql(
       `alter table "issue" drop constraint "issue_workspace_status_foreign";`,
@@ -1344,6 +1389,13 @@ export class Migration20261209073600 extends Migration {
     this.addSql(`drop trigger if exists "set_updated_at" on "workspace";`);
     this.addSql(`drop function if exists "workspace_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "workspace" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "project_status";`);
+    this.addSql(
+      `drop function if exists "project_status_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop trigger if exists "set_workspace" on "project_status";`);
+    this.addSql(`drop function if exists "project_status_set_workspace_fn"();`);
+    this.addSql(`drop table if exists "project_status" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "issue_status";`);
     this.addSql(`drop function if exists "issue_status_set_updated_at_fn"();`);
     this.addSql(`drop trigger if exists "set_workspace" on "issue_status";`);

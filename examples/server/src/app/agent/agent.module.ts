@@ -12,6 +12,7 @@ import { IssueModule } from '@/app/issue/issue.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
+import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-file-tools.module.js';
 
 import { WorkspaceAgent } from './agents/workspace.agent.js';
@@ -44,6 +45,7 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
     IssueLabelModule,
     IssueModule,
     ProjectModule,
+    ProjectStatusModule,
     IssueStatusModule,
     WorkspaceFileToolsModule,
   ],

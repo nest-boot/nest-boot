@@ -15,7 +15,7 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 @Injectable()
 export class GetProjectTool extends BaseTool({
   description:
-    'Get a project by ID, including its description, priority, and trash status.',
+    'Get a project by ID, including its lifecycle status ID, description, priority, and trash status.',
   inputSchema,
   outputSchema: z
     .object({
@@ -23,6 +23,7 @@ export class GetProjectTool extends BaseTool({
       name: z.string(),
       description: z.string().nullable(),
       priority: prioritySchema.nullable(),
+      statusId: uuidIdSchema,
       archivedAt: z.iso.datetime().nullable(),
       trashedAt: z.iso.datetime().nullable(),
     })
@@ -45,6 +46,7 @@ export class GetProjectTool extends BaseTool({
       name: project.name,
       description: project.description,
       priority: project.priority,
+      statusId: project.status.id,
       archivedAt: project.archivedAt?.toISOString() ?? null,
       trashedAt: project.trashedAt?.toISOString() ?? null,
     };

@@ -128,10 +128,17 @@ type Documents = {
   "\n  mutation createWorkspaceInvitationFromInviteWorkspaceMemberRoute(\n    $input: CreateWorkspaceInvitationInput!\n  ) {\n    createWorkspaceInvitation(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceInvitationFromInviteWorkspaceMemberRouteDocument;
   "\n  query getWorkspaceMembersFromWorkspaceMembersRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $filter: WorkspaceMemberFilter\n    $orderBy: WorkspaceMemberOrder\n    $query: String\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n    $invitationFilter: WorkspaceInvitationFilter\n    $includeWorkspaceInvitations: Boolean! = false\n  ) {\n    selectedWorkspace {\n      members(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        filter: $filter\n        query: $query\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            status\n            type\n            createdAt\n            name\n            email\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    selectedWorkspace {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        filter: $invitationFilter\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) @include(if: $includeWorkspaceInvitations) {\n        edges {\n          node {\n            workspaceId\n            id\n            email\n            roles\n            status\n            expiresAt\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspaceMembersFromWorkspaceMembersRouteDocument;
   "\n  mutation cancelWorkspaceInvitationFromWorkspaceMembersRoute($id: ID!) {\n    cancelWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n": typeof types.CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument;
-  "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceProjectDocument;
+  "\n  query WorkspaceProjectStatusesForSettings {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: true) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n            indefinite\n            archivedAt\n          }\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceProjectStatusesForSettingsDocument;
+  "\n  mutation CreateProjectStatus($input: CreateProjectStatusInput!) {\n    createProjectStatus(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateProjectStatusDocument;
+  "\n  mutation UpdateProjectStatus($id: ID!, $input: UpdateProjectStatusInput!) {\n    updateProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateProjectStatusDocument;
+  "\n  mutation MoveProjectStatus($id: ID!, $input: MoveProjectStatusInput!) {\n    moveProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.MoveProjectStatusDocument;
+  "\n  mutation ArchiveProjectStatus($id: ID!) {\n    archiveProjectStatus(id: $id) {\n      id\n    }\n  }\n": typeof types.ArchiveProjectStatusDocument;
+  "\n  mutation RestoreProjectStatus($id: ID!) {\n    unarchiveProjectStatus(id: $id) {\n      id\n    }\n  }\n": typeof types.RestoreProjectStatusDocument;
+  "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      status {\n        id\n        name\n        color\n        type\n      }\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceProjectDocument;
   "\n  mutation CreateProject($input: CreateProjectInput!) {\n    createProject(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateProjectDocument;
   "\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateProjectDocument;
-  "\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceProjectsDocument;
+  "\n  query WorkspaceProjectStatusOptions($includeArchived: Boolean!) {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: $includeArchived) {\n        edges {\n          node {\n            id\n            name\n            type\n          }\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceProjectStatusOptionsDocument;
+  "\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          status {\n            id\n            name\n            color\n            type\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceProjectsDocument;
   "\n  query WorkspaceProjectCount(\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projectsCount(\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      count\n      precision\n    }\n  }\n": typeof types.WorkspaceProjectCountDocument;
   "\n  mutation ArchiveProject($id: ID!) {\n    archiveProject(id: $id) {\n      id\n    }\n  }\n": typeof types.ArchiveProjectDocument;
   "\n  mutation DeleteProject($id: ID!) {\n    deleteProject(id: $id)\n  }\n": typeof types.DeleteProjectDocument;
@@ -399,13 +406,27 @@ const documents: Documents = {
     types.GetWorkspaceMembersFromWorkspaceMembersRouteDocument,
   "\n  mutation cancelWorkspaceInvitationFromWorkspaceMembersRoute($id: ID!) {\n    cancelWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n":
     types.CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument,
-  "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
+  "\n  query WorkspaceProjectStatusesForSettings {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: true) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n            indefinite\n            archivedAt\n          }\n        }\n      }\n    }\n  }\n":
+    types.WorkspaceProjectStatusesForSettingsDocument,
+  "\n  mutation CreateProjectStatus($input: CreateProjectStatusInput!) {\n    createProjectStatus(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateProjectStatusDocument,
+  "\n  mutation UpdateProjectStatus($id: ID!, $input: UpdateProjectStatusInput!) {\n    updateProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.UpdateProjectStatusDocument,
+  "\n  mutation MoveProjectStatus($id: ID!, $input: MoveProjectStatusInput!) {\n    moveProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.MoveProjectStatusDocument,
+  "\n  mutation ArchiveProjectStatus($id: ID!) {\n    archiveProjectStatus(id: $id) {\n      id\n    }\n  }\n":
+    types.ArchiveProjectStatusDocument,
+  "\n  mutation RestoreProjectStatus($id: ID!) {\n    unarchiveProjectStatus(id: $id) {\n      id\n    }\n  }\n":
+    types.RestoreProjectStatusDocument,
+  "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      status {\n        id\n        name\n        color\n        type\n      }\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n":
     types.WorkspaceProjectDocument,
   "\n  mutation CreateProject($input: CreateProjectInput!) {\n    createProject(input: $input) {\n      id\n    }\n  }\n":
     types.CreateProjectDocument,
   "\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.UpdateProjectDocument,
-  "\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+  "\n  query WorkspaceProjectStatusOptions($includeArchived: Boolean!) {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: $includeArchived) {\n        edges {\n          node {\n            id\n            name\n            type\n          }\n        }\n      }\n    }\n  }\n":
+    types.WorkspaceProjectStatusOptionsDocument,
+  "\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          status {\n            id\n            name\n            color\n            type\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
     types.WorkspaceProjectsDocument,
   "\n  query WorkspaceProjectCount(\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projectsCount(\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      count\n      precision\n    }\n  }\n":
     types.WorkspaceProjectCountDocument,
@@ -1185,8 +1206,44 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n"];
+  source: "\n  query WorkspaceProjectStatusesForSettings {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: true) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n            indefinite\n            archivedAt\n          }\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceProjectStatusesForSettings {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: true) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n            indefinite\n            archivedAt\n          }\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateProjectStatus($input: CreateProjectStatusInput!) {\n    createProjectStatus(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateProjectStatus($input: CreateProjectStatusInput!) {\n    createProjectStatus(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UpdateProjectStatus($id: ID!, $input: UpdateProjectStatusInput!) {\n    updateProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UpdateProjectStatus($id: ID!, $input: UpdateProjectStatusInput!) {\n    updateProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation MoveProjectStatus($id: ID!, $input: MoveProjectStatusInput!) {\n    moveProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation MoveProjectStatus($id: ID!, $input: MoveProjectStatusInput!) {\n    moveProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation ArchiveProjectStatus($id: ID!) {\n    archiveProjectStatus(id: $id) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation ArchiveProjectStatus($id: ID!) {\n    archiveProjectStatus(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation RestoreProjectStatus($id: ID!) {\n    unarchiveProjectStatus(id: $id) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation RestoreProjectStatus($id: ID!) {\n    unarchiveProjectStatus(id: $id) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      status {\n        id\n        name\n        color\n        type\n      }\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      status {\n        id\n        name\n        color\n        type\n      }\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1203,8 +1260,14 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: "\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
-): (typeof documents)["\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+  source: "\n  query WorkspaceProjectStatusOptions($includeArchived: Boolean!) {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: $includeArchived) {\n        edges {\n          node {\n            id\n            name\n            type\n          }\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceProjectStatusOptions($includeArchived: Boolean!) {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: $includeArchived) {\n        edges {\n          node {\n            id\n            name\n            type\n          }\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          status {\n            id\n            name\n            color\n            type\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          status {\n            id\n            name\n            color\n            type\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

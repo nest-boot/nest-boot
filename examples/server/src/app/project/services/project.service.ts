@@ -13,11 +13,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { assertValidFilterUuids } from '@/app/common/utils/assert-valid-filter-uuids.util.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
+import { ProjectStatusService } from '@/app/project-status/services/project-status.service.js';
 
 import type { CreateProjectInput } from '../dtos/create-project.input.js';
 import { ProjectConnection } from '../dtos/project.connection.js';
@@ -34,6 +36,7 @@ export class ProjectService {
     private readonly em: EntityManager,
     private readonly projectRepository: ProjectRepository,
     private readonly customFieldService: CustomFieldService,
+    private readonly projectStatusService: ProjectStatusService,
     private readonly cm: ConnectionManager,
   ) {}
 
@@ -45,6 +48,9 @@ export class ProjectService {
       includeArchived,
     });
     assertValidProjectPriorityFilters(args);
+    assertValidFilterUuids(args.filter, ['status.id'], args.query, [
+      'status_id',
+    ]);
 
     return await this.cm.find(
       ProjectConnection,
@@ -63,6 +69,9 @@ export class ProjectService {
   async count(workspace: Workspace | null, args: ProjectCountArgs) {
     const where = this.projectsWhere(workspace, args);
     assertValidProjectPriorityFilters(args);
+    assertValidFilterUuids(args.filter, ['status.id'], args.query, [
+      'status_id',
+    ]);
     return await this.cm.count(ProjectConnection, args, {
       where,
     });
@@ -97,9 +106,17 @@ export class ProjectService {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await this.em.transactional(async (em) => {
       const actor = getAuditActor();
-      const { customFields, ...fields } = input;
+      const { customFields, statusId, ...fields } = input;
+      const status =
+        statusId === undefined
+          ? await this.projectStatusService.requireFirstActive(workspaceId)
+          : await this.projectStatusService.requireAssignable(
+              workspaceId,
+              statusId,
+            );
       const project = this.projectRepository.create({
         ...fields,
+        status,
         workspace: workspaceId,
         createdBy: actor,
         lastModifiedAt: new Date(),
@@ -133,7 +150,14 @@ export class ProjectService {
               'Restore this project before editing it',
             );
           }
-          const { customFields, ...fields } = input;
+          const { customFields, statusId, ...fields } = input;
+          if (statusId !== undefined) {
+            const status = await this.projectStatusService.requireAssignable(
+              workspaceId,
+              statusId,
+            );
+            this.projectRepository.assign(project, { status });
+          }
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
               em,
@@ -205,6 +229,11 @@ export class ProjectService {
         throw new ConflictException('The project recovery period has expired');
       }
       if (project.trashedAt || project.archivedAt) {
+        const status = await this.projectStatusService.statusForRestore(
+          workspaceId,
+          project.status.id,
+        );
+        this.projectRepository.assign(project, { status });
         project.trashedAt = null;
         project.trashedBy = null;
         project.archivedAt = null;

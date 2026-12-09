@@ -1,5 +1,6 @@
 import {
   FileText,
+  Flag,
   FolderKanban,
   KeyRound,
   LayoutDashboard,
@@ -107,6 +108,18 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
                 icon: Workflow,
                 link: linkOptions({
                   to: "/workspaces/$workspaceSlug/issue-statuses",
+                  params: { workspaceSlug },
+                }),
+              },
+            ]
+          : []),
+        ...(ability.can("read", "ProjectStatus")
+          ? [
+              {
+                title: t("project:status_settings.title"),
+                icon: Flag,
+                link: linkOptions({
+                  to: "/workspaces/$workspaceSlug/project-statuses",
                   params: { workspaceSlug },
                 }),
               },

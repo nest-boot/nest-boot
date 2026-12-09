@@ -18,6 +18,18 @@ export const projectConnectionDefinition = new ConnectionBuilder(Project)
     filterable: true,
   })
   .addField({
+    field: 'status_id',
+    replacement: 'status.id',
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
+    field: 'status_type',
+    replacement: 'status.type',
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
     field: 'created_at',
     replacement: 'createdAt',
     type: 'date',

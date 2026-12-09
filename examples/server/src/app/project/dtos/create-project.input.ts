@@ -1,8 +1,9 @@
 import { mixinCustomFieldsInput } from '@nest-boot/custom-field';
-import { Field, InputType, Int } from '@nest-boot/graphql';
+import { Field, ID, InputType, Int } from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 
 import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 @InputType({
   description:
@@ -30,4 +31,12 @@ export class CreateProjectInput extends mixinCustomFieldsInput() {
   })
   @ZodField(() => prioritySchema.nullish())
   priority?: number | null;
+
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.',
+  })
+  @ZodField(uuidIdSchema.optional())
+  statusId?: string;
 }

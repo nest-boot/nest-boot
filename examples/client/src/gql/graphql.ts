@@ -85,9 +85,11 @@ export type Scalars = {
   };
   /**
    * A filter for Project that accepts MongoDB query syntax.
-   * Supported fields: name, priority, created_at, updated_at, archived_at, trashed_at
+   * Supported fields: name, priority, status_id, status_type, created_at, updated_at, archived_at, trashed_at
    */
   ProjectFilter: { input: any; output: any };
+  /** A filter for ProjectStatus that accepts MongoDB query syntax. */
+  ProjectStatusFilter: { input: any; output: any };
   /**
    * A filter for Session that accepts MongoDB query syntax.
    * Supported fields: created_at
@@ -839,6 +841,22 @@ export type CreateProjectInput = {
   name: Scalars["String"]["input"];
   /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it. */
   priority?: InputMaybe<Scalars["Int"]["input"]>;
+  /** UUID of an active project status in this workspace. On creation, omission uses the first active backlog status. */
+  statusId?: InputMaybe<Scalars["ID"]["input"]>;
+};
+
+/** The name, color, and immutable category for creating a new project status in the workspace (up to 50 statuses per workspace). */
+export type CreateProjectStatusInput = {
+  /** The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update. */
+  color?: InputMaybe<Scalars["String"]["input"]>;
+  /** Optional description of when to use this project status, up to 5,000 characters. Pass null to clear. */
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  /** Whether projects may remain in this status without a planned end. Defaults to false on creation. */
+  indefinite?: InputMaybe<Scalars["Boolean"]["input"]>;
+  /** The human-readable name of the project status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace. */
+  name: Scalars["String"]["input"];
+  /** The lifecycle category for the new project status. Cannot be changed after creation. */
+  type: ProjectStatusType;
 };
 
 /** Display name and platform permission ceiling for creating a non-interactive system account. */
@@ -1638,6 +1656,14 @@ export type MoveIssueStatusInput = {
   beforeId?: InputMaybe<Scalars["ID"]["input"]>;
 };
 
+/** Relative anchor for reordering a project status within its `type` category. Supply exactly one of `beforeId` or `afterId`. */
+export type MoveProjectStatusInput = {
+  /** UUID of another project status in the same `type` category after which the status should be placed. */
+  afterId?: InputMaybe<Scalars["ID"]["input"]>;
+  /** UUID of another project status in the same `type` category before which the status should be placed. */
+  beforeId?: InputMaybe<Scalars["ID"]["input"]>;
+};
+
 export type Mutation = {
   __typename?: "Mutation";
   /** Accepts a pending workspace invitation addressed to the current user's email and creates their membership. */
@@ -1648,6 +1674,8 @@ export type Mutation = {
   archiveIssue: Issue;
   /** Archives an active project so it is hidden from default project lists while remaining restorable via `unarchiveProject`. Fails if the project is currently in the trash. */
   archiveProject: Project;
+  /** Archives a project status with no active projects assigned. Each category must retain an active status. */
+  archiveProjectStatus: ProjectStatus;
   /** Bans a user account from authenticating and revokes all of their active sessions. */
   banUser: BanUserPayload;
   /** Revokes a pending workspace invitation in the selected workspace before it is accepted. */
@@ -1674,6 +1702,8 @@ export type Mutation = {
   createLabel: IssueLabel;
   /** Creates a new project in the current workspace. */
   createProject: Project;
+  /** Creates a new project status in the current workspace. Requires workspace update permission. */
+  createProjectStatus: ProjectStatus;
   /** Creates a new non-interactive platform system account owned independently of individual users. */
   createSystemAccount: SystemAccount;
   /** Issues a new system-account API key and returns its plaintext token once. */
@@ -1732,6 +1762,8 @@ export type Mutation = {
   moveIssue: Issue;
   /** Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission. */
   moveIssueStatus: IssueStatus;
+  /** Reorders a project status relative to another project status in the same `type` category. Requires workspace update permission. */
+  moveProjectStatus: ProjectStatus;
   /** Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`. */
   moveSubIssue: Issue;
   /** Declines a pending workspace invitation addressed to the current user's email. */
@@ -1788,6 +1820,8 @@ export type Mutation = {
   unarchiveIssue: Issue;
   /** Restores an archived project or a trashed project still within the 30-day retention period back to active project lists. */
   unarchiveProject: Project;
+  /** Restores an archived project status so projects can be assigned to it again. */
+  unarchiveProjectStatus: ProjectStatus;
   /** Lifts an active ban on a platform user account. */
   unbanUser: UnbanUserPayload;
   /** Unlinks a connected authentication provider account from the current user. */
@@ -1812,6 +1846,8 @@ export type Mutation = {
   updatePlatformWorkspace: Workspace;
   /** Updates an active project by UUID and returns its updated state. Omitted fields keep their current values. */
   updateProject: Project;
+  /** Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission. */
+  updateProjectStatus: ProjectStatus;
   /** Updates the name, enabled state, or platform permission ceiling of a system account. */
   updateSystemAccount: SystemAccount;
   /** Updates the display name, expiration, or permissions of an active system-account API key. */
@@ -1845,6 +1881,10 @@ export type MutationArchiveIssueArgs = {
 };
 
 export type MutationArchiveProjectArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationArchiveProjectStatusArgs = {
   id: Scalars["ID"]["input"];
 };
 
@@ -1895,6 +1935,10 @@ export type MutationCreateLabelArgs = {
 
 export type MutationCreateProjectArgs = {
   input: CreateProjectInput;
+};
+
+export type MutationCreateProjectStatusArgs = {
+  input: CreateProjectStatusInput;
 };
 
 export type MutationCreateSystemAccountArgs = {
@@ -2012,6 +2056,11 @@ export type MutationMoveIssueStatusArgs = {
   input: MoveIssueStatusInput;
 };
 
+export type MutationMoveProjectStatusArgs = {
+  id: Scalars["ID"]["input"];
+  input: MoveProjectStatusInput;
+};
+
 export type MutationMoveSubIssueArgs = {
   id: Scalars["ID"]["input"];
   input: MoveIssueInput;
@@ -2115,6 +2164,10 @@ export type MutationUnarchiveProjectArgs = {
   id: Scalars["ID"]["input"];
 };
 
+export type MutationUnarchiveProjectStatusArgs = {
+  id: Scalars["ID"]["input"];
+};
+
 export type MutationUnbanUserArgs = {
   id: Scalars["ID"]["input"];
 };
@@ -2169,6 +2222,11 @@ export type MutationUpdatePlatformWorkspaceArgs = {
 export type MutationUpdateProjectArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateProjectInput;
+};
+
+export type MutationUpdateProjectStatusArgs = {
+  id: Scalars["ID"]["input"];
+  input: UpdateProjectStatusInput;
 };
 
 export type MutationUpdateSystemAccountArgs = {
@@ -2277,6 +2335,8 @@ export type Project = HasCustomFields & {
   name: Scalars["String"]["output"];
   /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority. */
   priority?: Maybe<Scalars["Int"]["output"]>;
+  /** The current lifecycle status of the project. */
+  status: ProjectStatus;
   /** When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period. */
   trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
   /** The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace. */
@@ -2350,6 +2410,83 @@ export const ProjectOrderField = {
 
 export type ProjectOrderField =
   (typeof ProjectOrderField)[keyof typeof ProjectOrderField];
+/** A named, workspace-scoped stage in a project’s lifecycle. Each stage belongs to a lifecycle category and has a customizable name, color, and order. */
+export type ProjectStatus = {
+  __typename?: "ProjectStatus";
+  /** When the project status was archived, in UTC. Null while the project status is active. */
+  archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
+  /** The display color of the project status as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. */
+  color: Scalars["String"]["output"];
+  /** When the resource was created, in UTC. */
+  createdAt: Scalars["DateTime"]["output"];
+  /** Optional explanation of when to use this project status. Null if none is set. */
+  description?: Maybe<Scalars["String"]["output"]>;
+  /** The resource's unique UUIDv7 identifier, stable across updates and renames. */
+  id: Scalars["ID"]["output"];
+  /** Whether projects may remain in this status without a planned end. */
+  indefinite: Scalars["Boolean"]["output"];
+  /** The human-readable name of the project status, case-insensitively unique within the workspace. */
+  name: Scalars["String"]["output"];
+  /** Lexicographical display position within the lifecycle category, with lower values first. */
+  position: Scalars["String"]["output"];
+  /** The immutable lifecycle category of this status. */
+  type: ProjectStatusType;
+  /** When the resource record was last updated, in UTC. */
+  updatedAt: Scalars["DateTime"]["output"];
+};
+
+/** A paginated connection of workspace project statuses and pagination metadata. */
+export type ProjectStatusConnection = {
+  __typename?: "ProjectStatusConnection";
+  /** A list of edges. */
+  edges: Array<ProjectStatusEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one ProjectStatus and a cursor during pagination. */
+export type ProjectStatusEdge = {
+  __typename?: "ProjectStatusEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of ProjectStatusEdge. */
+  node: ProjectStatus;
+};
+
+/** Ordering options for project status connections. */
+export type ProjectStatusOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order project statuses by. */
+  field: ProjectStatusOrderField;
+};
+
+/** Properties by which project status connections can be ordered. */
+export const ProjectStatusOrderField = {
+  /** Order project statuses by unique identifier. */
+  ID: "ID",
+  /** Order project statuses by `position`. */
+  POSITION: "POSITION",
+} as const;
+
+export type ProjectStatusOrderField =
+  (typeof ProjectStatusOrderField)[keyof typeof ProjectStatusOrderField];
+/** The lifecycle category of a project status. */
+export const ProjectStatusType = {
+  /** Work being considered for future planning. */
+  BACKLOG: "BACKLOG",
+  /** Work that will not be completed. */
+  CANCELED: "CANCELED",
+  /** Work that has been finished. */
+  COMPLETED: "COMPLETED",
+  /** Work planned but not yet started. */
+  PLANNED: "PLANNED",
+  /** Work in progress. */
+  STARTED: "STARTED",
+} as const;
+
+export type ProjectStatusType =
+  (typeof ProjectStatusType)[keyof typeof ProjectStatusType];
 export type Query = {
   __typename?: "Query";
   /** Finds one of the current caller’s AI assistant conversations by UUID, or returns null if not found. */
@@ -3145,6 +3282,20 @@ export type UpdateProjectInput = {
   name?: InputMaybe<Scalars["String"]["input"]>;
   /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it. */
   priority?: InputMaybe<Scalars["Int"]["input"]>;
+  /** UUID of an active project status in this workspace. On creation, omission uses the first active backlog status. */
+  statusId?: InputMaybe<Scalars["ID"]["input"]>;
+};
+
+/** The changes to apply to an existing project status. Omitted fields keep their current values; the status’s `type` cannot be changed. */
+export type UpdateProjectStatusInput = {
+  /** The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update. */
+  color?: InputMaybe<Scalars["String"]["input"]>;
+  /** Optional description of when to use this project status, up to 5,000 characters. Pass null to clear. */
+  description?: InputMaybe<Scalars["String"]["input"]>;
+  /** Whether projects may remain in this status without a planned end. Defaults to false on creation. */
+  indefinite?: InputMaybe<Scalars["Boolean"]["input"]>;
+  /** The human-readable name of the project status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace. */
+  name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** Changes to apply to an existing platform system account. Omit a field to keep its current value. */
@@ -3755,6 +3906,8 @@ export type Workspace = {
   membersCount: Count;
   /** Human-readable display name of the workspace. */
   name: Scalars["String"]["output"];
+  /** Project statuses configured in this workspace, ordered by category progression and `position` ascending by default. */
+  projectStatuses: ProjectStatusConnection;
   /** Unique URL-safe slug identifying the workspace in URLs and headers. */
   slug: Scalars["String"]["output"];
   /** When the workspace record was last updated, in UTC. */
@@ -3830,6 +3983,18 @@ export type WorkspaceMembersArgs = {
 /** An isolated multi-tenant workspace containing members, invitations, files, and domain resources. */
 export type WorkspaceMembersCountArgs = {
   filter?: InputMaybe<Scalars["WorkspaceMemberFilter"]["input"]>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** An isolated multi-tenant workspace containing members, invitations, files, and domain resources. */
+export type WorkspaceProjectStatusesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["ProjectStatusFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  includeArchived?: InputMaybe<Scalars["Boolean"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<ProjectStatusOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -6627,6 +6792,81 @@ export type CancelWorkspaceInvitationFromWorkspaceMembersRouteMutation = {
   };
 };
 
+export type WorkspaceProjectStatusesForSettingsQueryVariables = Exact<{
+  [key: string]: never;
+}>;
+
+export type WorkspaceProjectStatusesForSettingsQuery = {
+  __typename?: "Query";
+  selectedWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    projectStatuses: {
+      __typename?: "ProjectStatusConnection";
+      edges: Array<{
+        __typename?: "ProjectStatusEdge";
+        node: {
+          __typename?: "ProjectStatus";
+          id: string;
+          name: string;
+          color: string;
+          description?: string | null;
+          type: ProjectStatusType;
+          indefinite: boolean;
+          archivedAt?: any | null;
+        };
+      }>;
+    };
+  } | null;
+};
+
+export type CreateProjectStatusMutationVariables = Exact<{
+  input: CreateProjectStatusInput;
+}>;
+
+export type CreateProjectStatusMutation = {
+  __typename?: "Mutation";
+  createProjectStatus: { __typename?: "ProjectStatus"; id: string };
+};
+
+export type UpdateProjectStatusMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: UpdateProjectStatusInput;
+}>;
+
+export type UpdateProjectStatusMutation = {
+  __typename?: "Mutation";
+  updateProjectStatus: { __typename?: "ProjectStatus"; id: string };
+};
+
+export type MoveProjectStatusMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+  input: MoveProjectStatusInput;
+}>;
+
+export type MoveProjectStatusMutation = {
+  __typename?: "Mutation";
+  moveProjectStatus: { __typename?: "ProjectStatus"; id: string };
+};
+
+export type ArchiveProjectStatusMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type ArchiveProjectStatusMutation = {
+  __typename?: "Mutation";
+  archiveProjectStatus: { __typename?: "ProjectStatus"; id: string };
+};
+
+export type RestoreProjectStatusMutationVariables = Exact<{
+  id: Scalars["ID"]["input"];
+}>;
+
+export type RestoreProjectStatusMutation = {
+  __typename?: "Mutation";
+  unarchiveProjectStatus: { __typename?: "ProjectStatus"; id: string };
+};
+
 export type WorkspaceProjectQueryVariables = Exact<{
   projectId: Scalars["ID"]["input"];
   after?: InputMaybe<Scalars["String"]["input"]>;
@@ -6642,6 +6882,13 @@ export type WorkspaceProjectQuery = {
     priority?: number | null;
     archivedAt?: any | null;
     trashedAt?: any | null;
+    status: {
+      __typename?: "ProjectStatus";
+      id: string;
+      name: string;
+      color: string;
+      type: ProjectStatusType;
+    };
     issues: {
       __typename?: "IssueConnection";
       edges: Array<{
@@ -6681,6 +6928,30 @@ export type UpdateProjectMutation = {
   updateProject: { __typename?: "Project"; id: string };
 };
 
+export type WorkspaceProjectStatusOptionsQueryVariables = Exact<{
+  includeArchived: Scalars["Boolean"]["input"];
+}>;
+
+export type WorkspaceProjectStatusOptionsQuery = {
+  __typename?: "Query";
+  selectedWorkspace?: {
+    __typename?: "Workspace";
+    id: string;
+    projectStatuses: {
+      __typename?: "ProjectStatusConnection";
+      edges: Array<{
+        __typename?: "ProjectStatusEdge";
+        node: {
+          __typename?: "ProjectStatus";
+          id: string;
+          name: string;
+          type: ProjectStatusType;
+        };
+      }>;
+    };
+  } | null;
+};
+
 export type WorkspaceProjectsQueryVariables = Exact<{
   after?: InputMaybe<Scalars["String"]["input"]>;
   includeTrashed: Scalars["Boolean"]["input"];
@@ -6700,6 +6971,13 @@ export type WorkspaceProjectsQuery = {
         id: string;
         name: string;
         description?: string | null;
+        status: {
+          __typename?: "ProjectStatus";
+          id: string;
+          name: string;
+          color: string;
+          type: ProjectStatusType;
+        };
       };
     }>;
     pageInfo: {
@@ -18588,6 +18866,394 @@ export const CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument = {
   CancelWorkspaceInvitationFromWorkspaceMembersRouteMutation,
   CancelWorkspaceInvitationFromWorkspaceMembersRouteMutationVariables
 >;
+export const WorkspaceProjectStatusesForSettingsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceProjectStatusesForSettings" },
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "selectedWorkspace" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "projectStatuses" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "50" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "includeArchived" },
+                      value: { kind: "BooleanValue", value: true },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "color" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: {
+                                      kind: "Name",
+                                      value: "description",
+                                    },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "type" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "indefinite" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "archivedAt" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceProjectStatusesForSettingsQuery,
+  WorkspaceProjectStatusesForSettingsQueryVariables
+>;
+export const CreateProjectStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "CreateProjectStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "CreateProjectStatusInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "createProjectStatus" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  CreateProjectStatusMutation,
+  CreateProjectStatusMutationVariables
+>;
+export const UpdateProjectStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "UpdateProjectStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "UpdateProjectStatusInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "updateProjectStatus" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  UpdateProjectStatusMutation,
+  UpdateProjectStatusMutationVariables
+>;
+export const MoveProjectStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "MoveProjectStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "input" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "MoveProjectStatusInput" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "moveProjectStatus" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "input" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "input" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  MoveProjectStatusMutation,
+  MoveProjectStatusMutationVariables
+>;
+export const ArchiveProjectStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "ArchiveProjectStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "archiveProjectStatus" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  ArchiveProjectStatusMutation,
+  ArchiveProjectStatusMutationVariables
+>;
+export const RestoreProjectStatusDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "mutation",
+      name: { kind: "Name", value: "RestoreProjectStatus" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: { kind: "Variable", name: { kind: "Name", value: "id" } },
+          type: {
+            kind: "NonNullType",
+            type: { kind: "NamedType", name: { kind: "Name", value: "ID" } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "unarchiveProjectStatus" },
+            arguments: [
+              {
+                kind: "Argument",
+                name: { kind: "Name", value: "id" },
+                value: {
+                  kind: "Variable",
+                  name: { kind: "Name", value: "id" },
+                },
+              },
+            ],
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  RestoreProjectStatusMutation,
+  RestoreProjectStatusMutationVariables
+>;
 export const WorkspaceProjectDocument = {
   kind: "Document",
   definitions: [
@@ -18639,6 +19305,19 @@ export const WorkspaceProjectDocument = {
                 { kind: "Field", name: { kind: "Name", value: "name" } },
                 { kind: "Field", name: { kind: "Name", value: "description" } },
                 { kind: "Field", name: { kind: "Name", value: "priority" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "status" },
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      { kind: "Field", name: { kind: "Name", value: "id" } },
+                      { kind: "Field", name: { kind: "Name", value: "name" } },
+                      { kind: "Field", name: { kind: "Name", value: "color" } },
+                      { kind: "Field", name: { kind: "Name", value: "type" } },
+                    ],
+                  },
+                },
                 { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "trashedAt" } },
                 {
@@ -18847,6 +19526,104 @@ export const UpdateProjectDocument = {
   UpdateProjectMutation,
   UpdateProjectMutationVariables
 >;
+export const WorkspaceProjectStatusOptionsDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "WorkspaceProjectStatusOptions" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "includeArchived" },
+          },
+          type: {
+            kind: "NonNullType",
+            type: {
+              kind: "NamedType",
+              name: { kind: "Name", value: "Boolean" },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "selectedWorkspace" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "id" } },
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "projectStatuses" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "50" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "includeArchived" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "includeArchived" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "type" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  WorkspaceProjectStatusOptionsQuery,
+  WorkspaceProjectStatusOptionsQueryVariables
+>;
 export const WorkspaceProjectsDocument = {
   kind: "Document",
   definitions: [
@@ -18990,6 +19767,31 @@ export const WorkspaceProjectsDocument = {
                             {
                               kind: "Field",
                               name: { kind: "Name", value: "description" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "status" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "color" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "type" },
+                                  },
+                                ],
+                              },
                             },
                           ],
                         },

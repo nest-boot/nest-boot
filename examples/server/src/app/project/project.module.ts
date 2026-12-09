@@ -5,6 +5,8 @@ import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
+import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
+
 import { Project } from './entities/project.entity.js';
 import { ProjectRepository } from './repositories/project.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
@@ -37,6 +39,7 @@ const tools = [
     CustomFieldModule.forFeature([Project]),
     AuthModule,
     GraphQLConnectionModule,
+    ProjectStatusModule,
     ScheduleModule,
   ],
   providers: [
