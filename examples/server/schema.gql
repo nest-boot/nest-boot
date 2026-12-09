@@ -1036,15 +1036,15 @@ input CreateIssueInput {
   """
   projectId: ID
 
-  """The UUID of the workflow state for the issue."""
-  stateId: ID!
+  """The UUID of the issue status for the issue."""
+  statusId: ID!
 
   """The issue title, trimmed and between 1 and 240 characters."""
   title: String!
 }
 
 """
-The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled workflow state.
+The relationship to establish between two distinct active issues in the workspace. Creating a `DUPLICATE` relation also transitions the source issue into a duplicate or canceled issue status.
 """
 input CreateIssueRelationInput {
   """
@@ -1061,6 +1061,31 @@ input CreateIssueRelationInput {
   How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
   """
   type: IssueRelationType!
+}
+
+"""
+The name, color, and immutable category for creating a new issue status in the workspace (up to 50 statuses per workspace).
+"""
+input CreateIssueStatusInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
+  color: String
+
+  """
+  Optional description of when to use this issue status, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The human-readable name of the issue status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
+  name: String!
+
+  """
+  The lifecycle category for the new issue status. Cannot be changed after creation.
+  """
+  type: IssueStatusType!
 }
 
 """The details for creating a new workspace issue label."""
@@ -1240,31 +1265,6 @@ Payload returned after administratively creating a platform user account.
 type CreateUserPayload {
   """UUID of the newly created user account."""
   id: ID!
-}
-
-"""
-The name, color, and immutable category for creating a new workflow state in the workspace (up to 50 states per workspace).
-"""
-input CreateWorkflowStateInput {
-  """
-  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
-  """
-  color: String
-
-  """
-  Optional description of when to use this workflow state, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The human-readable name of the workflow state, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
-  """
-  name: String!
-
-  """
-  The lifecycle category for the new workflow state. Cannot be changed after creation.
-  """
-  type: WorkflowStateType!
 }
 
 """
@@ -1649,7 +1649,7 @@ interface HasCustomFields {
 }
 
 """
-A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields.
+A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields.
 """
 type Issue implements HasCustomFields {
   """
@@ -1668,7 +1668,7 @@ type Issue implements HasCustomFields {
   assignee: WorkspaceMember
 
   """
-  When the issue entered a canceled or duplicate workflow state, in UTC. Cleared when moved out of those state categories.
+  When the issue entered a canceled or duplicate issue status, in UTC. Cleared when moved out of those status categories.
   """
   canceledAt: DateTime
 
@@ -1711,7 +1711,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -1751,7 +1751,7 @@ type Issue implements HasCustomFields {
   ): CommentConnection!
 
   """
-  When the issue entered a completed workflow state, in UTC. Null when the issue is not in a completed state.
+  When the issue entered a completed issue status, in UTC. Null when the issue is not in a completed status.
   """
   completedAt: DateTime
 
@@ -1963,14 +1963,14 @@ type Issue implements HasCustomFields {
   ): IssueRelationConnection!
 
   """
-  When the issue first entered a started or completed workflow state, in UTC. Cleared when moved back to triage, backlog, or an unstarted state.
+  When the issue first entered a started or completed issue status, in UTC. Cleared when moved back to triage, backlog, or an unstarted status.
   """
   startedAt: DateTime
 
   """
-  The issue’s current workflow state in the workspace. Its `type` determines lifecycle category and timestamps.
+  The issue’s current issue status in the workspace. Its `type` determines lifecycle category and timestamps.
   """
-  state: WorkflowState!
+  status: IssueStatus!
 
   """
   Lexicographical sort key ordering this issue among direct sub-issues of the same parent, with lower values first. Null for top-level issues.
@@ -2016,7 +2016,7 @@ type IssueEdge {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, state_id, state_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
+Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
 """
 scalar IssueFilter
 
@@ -2262,7 +2262,7 @@ enum IssueRelationType {
   BLOCKS
 
   """
-  Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue into a duplicate or canceled workflow state.
+  Directed link marking the source `issue` as a duplicate of the canonical target `relatedIssue`, transitioning the source issue into a duplicate or canceled issue status.
   """
   DUPLICATE
 
@@ -2270,6 +2270,179 @@ enum IssueRelationType {
   Symmetric non-directional link between two related issues, stored canonically by UUID order.
   """
   RELATED
+}
+
+"""
+An issue status in a workspace’s workflow, such as Backlog, Todo, In progress, or Done. Names and colors are customizable, while `type` determines lifecycle behavior and timestamps.
+"""
+type IssueStatus {
+  """
+  When the issue status was archived, in UTC. Null while the issue status is active.
+  """
+  archivedAt: DateTime
+
+  """
+  The display color of the issue status as a 6-digit hexadecimal CSS color, such as `#5E6AD2`.
+  """
+  color: String!
+
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """
+  Optional description explaining when issues belong in this issue status. Null if none is set.
+  """
+  description: String
+
+  """
+  The resource's unique UUIDv7 identifier, stable across updates and renames.
+  """
+  id: ID!
+
+  """
+  Issues currently in this issue status, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested.
+  """
+  issues(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issues using MongoDB query syntax."""
+    filter: IssueFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Includes archived issues alongside active ones. Defaults to false, which excludes archived issues.
+    """
+    includeArchived: Boolean! = false
+
+    """
+    Includes trashed issues still within the 30-day retention period. Defaults to false, which excludes trashed issues.
+    """
+    includeTrashed: Boolean! = false
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issues."""
+    orderBy: IssueOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    """
+    query: String
+  ): IssueConnection!
+
+  """
+  The human-readable name of the issue status, case-insensitively unique within the workspace.
+  """
+  name: String!
+
+  """
+  Lexicographical display position of the issue status within its `type` category, with lower values first.
+  """
+  position: String!
+
+  """
+  The immutable workflow category of this status (`TRIAGE`, `BACKLOG`, `UNSTARTED`, `STARTED`, `COMPLETED`, `CANCELED`, or `DUPLICATE`).
+  """
+  type: IssueStatusType!
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""
+A paginated connection of workspace issue statuses and pagination metadata.
+"""
+type IssueStatusConnection {
+  """A list of edges."""
+  edges: [IssueStatusEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one IssueStatus and a cursor during pagination.
+"""
+type IssueStatusEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueStatusEdge."""
+  node: IssueStatus!
+}
+
+"""A filter for IssueStatus that accepts MongoDB query syntax."""
+scalar IssueStatusFilter
+
+"""Ordering options for issue status connections."""
+input IssueStatusOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issue statuses by."""
+  field: IssueStatusOrderField!
+}
+
+"""Properties by which issue status connections can be ordered."""
+enum IssueStatusOrderField {
+  """Order issue statuses by unique identifier."""
+  ID
+
+  """Order issue statuses by `position`."""
+  POSITION
+}
+
+"""
+The lifecycle category of an issue status, determining how issue timestamps and duplicate relations behave.
+"""
+enum IssueStatusType {
+  """
+  Deferred open category for accepted issues that are not yet scheduled for active work.
+  """
+  BACKLOG
+
+  """
+  Closed category for work that will not be completed; records `canceledAt` and clears `completedAt`.
+  """
+  CANCELED
+
+  """
+  Closed finished category for resolved work; records `completedAt` (and `startedAt` if not already set) and clears `canceledAt`.
+  """
+  COMPLETED
+
+  """
+  Closed category for issues marked as duplicates of another issue; records `canceledAt` and clears `completedAt`.
+  """
+  DUPLICATE
+
+  """
+  Active in-progress category; records `startedAt` when an issue first enters it and clears `completedAt` and `canceledAt`.
+  """
+  STARTED
+
+  """
+  Incoming intake category for newly reported issues awaiting review before entering the backlog or active queue.
+  """
+  TRIAGE
+
+  """
+  Planned open category for issues ready to be picked up next; clears `startedAt`, `completedAt`, and `canceledAt`.
+  """
+  UNSTARTED
 }
 
 """
@@ -2304,16 +2477,16 @@ input MoveIssueInput {
 }
 
 """
-Relative anchor for reordering a workflow state within its `type` category. Supply exactly one of `beforeId` or `afterId`.
+Relative anchor for reordering an issue status within its `type` category. Supply exactly one of `beforeId` or `afterId`.
 """
-input MoveWorkflowStateInput {
+input MoveIssueStatusInput {
   """
-  UUID of another workflow state in the same `type` category after which the state should be placed.
+  UUID of another issue status in the same `type` category after which the status should be placed.
   """
   afterId: ID
 
   """
-  UUID of another workflow state in the same `type` category before which the state should be placed.
+  UUID of another issue status in the same `type` category before which the status should be placed.
   """
   beforeId: ID
 }
@@ -2431,6 +2604,14 @@ type Mutation {
     input: CreateIssueRelationInput!
   ): IssueRelation!
 
+  """
+  Creates a new issue status in the current workspace. Requires workspace update permission.
+  """
+  createIssueStatus(
+    """The issue status details to create."""
+    input: CreateIssueStatusInput!
+  ): IssueStatus!
+
   """Creates a new issue label in the current workspace."""
   createLabel(
     """The label details to create."""
@@ -2496,14 +2677,6 @@ type Mutation {
     """The source URL and optional display metadata for the file."""
     input: CreateUserFileInput!
   ): UserFile!
-
-  """
-  Creates a new workflow state in the current workspace. Requires workspace update permission.
-  """
-  createWorkflowState(
-    """The workflow state details to create."""
-    input: CreateWorkflowStateInput!
-  ): WorkflowState!
 
   """
   Creates a new workspace with the current authenticated user as its initial owner.
@@ -2587,7 +2760,7 @@ type Mutation {
   ): ID!
 
   """
-  Removes an issue relation by UUID without reverting the workflow state of either issue, and returns the deleted relation UUID.
+  Removes an issue relation by UUID without reverting the issue status of either issue, and returns the deleted relation UUID.
   """
   deleteIssueRelation(
     """The UUID of the issue relation to delete."""
@@ -2689,6 +2862,17 @@ type Mutation {
   ): Issue!
 
   """
+  Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission.
+  """
+  moveIssueStatus(
+    """The UUID of the issue status to move."""
+    id: ID!
+
+    """Same-category anchor specifying either `beforeId` or `afterId`."""
+    input: MoveIssueStatusInput!
+  ): IssueStatus!
+
+  """
   Reorders an active sub-issue among its parent’s direct sub-issues without changing its workspace-wide `position`.
   """
   moveSubIssue(
@@ -2698,17 +2882,6 @@ type Mutation {
     """Sibling sub-issue anchor specifying either `beforeId` or `afterId`."""
     input: MoveIssueInput!
   ): Issue!
-
-  """
-  Reorders a workflow state relative to another workflow state in the same `type` category. Requires workspace update permission.
-  """
-  moveWorkflowState(
-    """The UUID of the workflow state to move."""
-    id: ID!
-
-    """Same-category anchor specifying either `beforeId` or `afterId`."""
-    input: MoveWorkflowStateInput!
-  ): WorkflowState!
 
   """
   Declines a pending workspace invitation addressed to the current user's email.
@@ -2981,7 +3154,7 @@ type Mutation {
   ): CustomFieldDefinition!
 
   """
-  Updates an active issue by UUID and returns its updated state. Omitted fields keep their current values.
+  Updates an active issue by UUID and returns its updated status. Omitted fields keep their current values.
   """
   updateIssue(
     """The UUID of the issue to update."""
@@ -3001,6 +3174,17 @@ type Mutation {
     """The partial changes to apply to the issue relation."""
     input: UpdateIssueRelationInput!
   ): IssueRelation!
+
+  """
+  Updates an issue status’s name, color, or description. Requires workspace update permission.
+  """
+  updateIssueStatus(
+    """The UUID of the issue status to update."""
+    id: ID!
+
+    """The partial fields to update on the issue status."""
+    input: UpdateIssueStatusInput!
+  ): IssueStatus!
 
   """
   Updates an existing issue label by UUID. Omitted fields keep their current values.
@@ -3087,17 +3271,6 @@ type Mutation {
     """The partial metadata fields to update on the user file."""
     input: UpdateUserFileInput!
   ): UserFile!
-
-  """
-  Updates a workflow state’s name, color, or description. Requires workspace update permission.
-  """
-  updateWorkflowState(
-    """The UUID of the workflow state to update."""
-    id: ID!
-
-    """The partial fields to update on the workflow state."""
-    input: UpdateWorkflowStateInput!
-  ): WorkflowState!
 
   """Updates the display name or URL slug of the selected workspace."""
   updateWorkspace(
@@ -3274,7 +3447,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -3574,7 +3747,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -3599,7 +3772,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -4744,8 +4917,8 @@ input UpdateIssueInput {
   """
   projectId: ID
 
-  """The UUID of the workflow state for the issue."""
-  stateId: ID
+  """The UUID of the issue status for the issue."""
+  statusId: ID
 
   """The issue title, trimmed and between 1 and 240 characters."""
   title: String
@@ -4769,6 +4942,26 @@ input UpdateIssueRelationInput {
   How `issueId` relates to `relatedIssueId`: `BLOCKS`, `DUPLICATE`, or `RELATED`.
   """
   type: IssueRelationType
+}
+
+"""
+The changes to apply to an existing issue status. Omitted fields keep their current values; the status’s `type` cannot be changed.
+"""
+input UpdateIssueStatusInput {
+  """
+  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
+  """
+  color: String
+
+  """
+  Optional description of when to use this issue status, up to 5,000 characters. Pass null to clear.
+  """
+  description: String
+
+  """
+  The human-readable name of the issue status, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
+  """
+  name: String
 }
 
 """
@@ -4900,26 +5093,6 @@ Payload returned after administratively updating a platform user account.
 type UpdateUserPayload {
   """UUID of the updated user account."""
   id: ID!
-}
-
-"""
-The changes to apply to an existing workflow state. Omitted fields keep their current values; the state’s `type` cannot be changed.
-"""
-input UpdateWorkflowStateInput {
-  """
-  The display color as a 6-digit hexadecimal CSS color, such as `#5E6AD2`. Defaults to `#64748b` on creation, or keeps the current color when omitted on update.
-  """
-  color: String
-
-  """
-  Optional description of when to use this workflow state, up to 5,000 characters. Pass null to clear.
-  """
-  description: String
-
-  """
-  The human-readable name of the workflow state, trimmed and between 1 and 120 characters, case-insensitively unique within the workspace.
-  """
-  name: String
 }
 
 """
@@ -5787,179 +5960,6 @@ type UserRoleOption {
 }
 
 """
-An issue status in a workspace’s workflow, such as Backlog, Todo, In progress, or Done. Names and colors are customizable, while `type` determines lifecycle behavior and timestamps.
-"""
-type WorkflowState {
-  """
-  When the workflow state was archived, in UTC. Null while the workflow state is active.
-  """
-  archivedAt: DateTime
-
-  """
-  The display color of the workflow state as a 6-digit hexadecimal CSS color, such as `#5E6AD2`.
-  """
-  color: String!
-
-  """When the resource was created, in UTC."""
-  createdAt: DateTime!
-
-  """
-  Optional description explaining when issues belong in this workflow state. Null if none is set.
-  """
-  description: String
-
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
-  id: ID!
-
-  """
-  Issues currently in this workflow state, with cursor pagination and optional filters. Archived and trashed issues are excluded unless requested.
-  """
-  issues(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter issues using MongoDB query syntax."""
-    filter: IssueFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Includes archived issues alongside active ones. Defaults to false, which excludes archived issues.
-    """
-    includeArchived: Boolean! = false
-
-    """
-    Includes trashed issues still within the 30-day retention period. Defaults to false, which excludes trashed issues.
-    """
-    includeTrashed: Boolean! = false
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned issues."""
-    orderBy: IssueOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `state_id`, `state_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
-    """
-    query: String
-  ): IssueConnection!
-
-  """
-  The human-readable name of the workflow state, case-insensitively unique within the workspace.
-  """
-  name: String!
-
-  """
-  Lexicographical display position of the workflow state within its `type` category, with lower values first.
-  """
-  position: String!
-
-  """
-  The immutable workflow category of this state (`TRIAGE`, `BACKLOG`, `UNSTARTED`, `STARTED`, `COMPLETED`, `CANCELED`, or `DUPLICATE`).
-  """
-  type: WorkflowStateType!
-
-  """When the resource record was last updated, in UTC."""
-  updatedAt: DateTime!
-}
-
-"""
-A paginated connection of workspace workflow states and pagination metadata.
-"""
-type WorkflowStateConnection {
-  """A list of edges."""
-  edges: [WorkflowStateEdge!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-"""
-An auto-generated type which holds one WorkflowState and a cursor during pagination.
-"""
-type WorkflowStateEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of WorkflowStateEdge."""
-  node: WorkflowState!
-}
-
-"""A filter for WorkflowState that accepts MongoDB query syntax."""
-scalar WorkflowStateFilter
-
-"""Ordering options for workflow state connections."""
-input WorkflowStateOrder {
-  """The ordering direction."""
-  direction: OrderDirection!
-
-  """The field to order workflow states by."""
-  field: WorkflowStateOrderField!
-}
-
-"""Properties by which workflow state connections can be ordered."""
-enum WorkflowStateOrderField {
-  """Order workflow states by unique identifier."""
-  ID
-
-  """Order workflow states by `position`."""
-  POSITION
-}
-
-"""
-The lifecycle category of a workflow state, determining how issue timestamps and duplicate relations behave.
-"""
-enum WorkflowStateType {
-  """
-  Deferred open category for accepted issues that are not yet scheduled for active work.
-  """
-  BACKLOG
-
-  """
-  Closed category for work that will not be completed; records `canceledAt` and clears `completedAt`.
-  """
-  CANCELED
-
-  """
-  Closed finished category for resolved work; records `completedAt` (and `startedAt` if not already set) and clears `canceledAt`.
-  """
-  COMPLETED
-
-  """
-  Closed category for issues marked as duplicates of another issue; records `canceledAt` and clears `completedAt`.
-  """
-  DUPLICATE
-
-  """
-  Active in-progress category; records `startedAt` when an issue first enters it and clears `completedAt` and `canceledAt`.
-  """
-  STARTED
-
-  """
-  Incoming intake category for newly reported issues awaiting review before entering the backlog or active queue.
-  """
-  TRIAGE
-
-  """
-  Planned open category for issues ready to be picked up next; clears `startedAt`, `completedAt`, and `canceledAt`.
-  """
-  UNSTARTED
-}
-
-"""
 An isolated multi-tenant workspace containing members, invitations, files, and domain resources.
 """
 type Workspace {
@@ -6092,6 +6092,38 @@ type Workspace {
     query: String
   ): WorkspaceInvitationConnection!
 
+  """
+  Issue statuses configured in this workspace, ordered by category progression and `position` ascending by default.
+  """
+  issueStatuses(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issue statuses using MongoDB query syntax."""
+    filter: IssueStatusFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issue statuses."""
+    orderBy: IssueStatusOrder
+
+    """
+    Optional search query string for issue statuses (no search filter parameters are configured on this connection).
+    """
+    query: String
+  ): IssueStatusConnection!
+
   """Members (users and service accounts) belonging to this workspace."""
   members(
     """Returns the elements that come after the specified cursor."""
@@ -6144,38 +6176,6 @@ type Workspace {
 
   """Unique URL-safe slug identifying the workspace in URLs and headers."""
   slug: String!
-
-  """
-  Workflow states configured in this workspace, ordered by category progression and `position` ascending by default.
-  """
-  states(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter workflow states using MongoDB query syntax."""
-    filter: WorkflowStateFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned workflow states."""
-    orderBy: WorkflowStateOrder
-
-    """
-    Optional search query string for workflow states (no search filter parameters are configured on this connection).
-    """
-    query: String
-  ): WorkflowStateConnection!
 
   """When the workspace record was last updated, in UTC."""
   updatedAt: DateTime!

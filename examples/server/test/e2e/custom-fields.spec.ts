@@ -11,7 +11,7 @@ describe('Custom fields (e2e)', () => {
   const {
     createAuthenticatedUser,
     createWorkspace,
-    workspaceStates,
+    workspaceIssueStatuses,
     addWorkspaceMember,
     createWorkspaceApiKey,
   } = createWorkspaceAuthHelpers(ctx);
@@ -388,7 +388,7 @@ describe('Custom fields (e2e)', () => {
         )
       ).body.errors,
     ).toBeDefined();
-    const [state] = await workspaceStates(scope);
+    const [status] = await workspaceIssueStatuses(scope);
     const createProject =
       'mutation($input: CreateProjectInput!) { createProject(input:$input) { id customField(key:"estimate") { jsonValue } } }';
     expect(
@@ -408,7 +408,7 @@ describe('Custom fields (e2e)', () => {
       {
         input: {
           title: 'Sized issue',
-          stateId: state.id,
+          statusId: status.id,
           priority: 0,
           customFields: [{ key: 'estimate', value: '5' }],
         },

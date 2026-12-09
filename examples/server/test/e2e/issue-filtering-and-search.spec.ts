@@ -7,13 +7,13 @@ import {
 } from '../postgres-server.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
-describe('Issue filtering, search, estimates, and workflow states (e2e)', () => {
+describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
   const ctx = createPostgresE2eContext();
   const { gql } = ctx;
   const {
     createAuthenticatedUser,
     createWorkspace,
-    workspaceStates,
+    workspaceIssueStatuses,
     addWorkspaceMember,
     createWorkspaceApiKey,
   } = createWorkspaceAuthHelpers(ctx);
@@ -32,11 +32,11 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
     );
     const foreignId = foreignMembership.body.data.currentWorkspaceMember
       .id as string;
-    const states = await workspaceStates(scope);
-    const todo = states.find((state) => state.type === 'UNSTARTED');
-    assert.ok(todo, 'Expected the default Todo workflow state');
+    const statuses = await workspaceIssueStatuses(scope);
+    const todo = statuses.find((status) => status.type === 'UNSTARTED');
+    assert.ok(todo, 'Expected the default Todo issue status');
     const createState =
-      'mutation ($input: CreateWorkflowStateInput!) { createWorkflowState(input: $input) { id name type color description createdAt updatedAt archivedAt } }';
+      'mutation ($input: CreateIssueStatusInput!) { createIssueStatus(input: $input) { id name type color description createdAt updatedAt archivedAt } }';
     const input = {
       type: 'UNSTARTED',
       name: 'Ready for review',
@@ -51,8 +51,8 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
     expect(refused.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
     const created = await gql(createState, { ...scope, variables: { input } });
     expectNoGraphQLErrors(created);
-    const stateId = created.body.data.createWorkflowState.id as string;
-    expect(created.body.data.createWorkflowState).toMatchObject({
+    const statusId = created.body.data.createIssueStatus.id as string;
+    expect(created.body.data.createIssueStatus).toMatchObject({
       color: input.color,
       description: input.description,
       createdAt: expect.any(String),
@@ -60,85 +60,88 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       archivedAt: null,
     });
     const updateState =
-      'mutation ($id: ID!, $input: UpdateWorkflowStateInput!) { updateWorkflowState(id: $id, input: $input) { id name color description createdAt updatedAt } }';
-    const rename = { id: stateId, input: { name: 'Ready', description: null } };
+      'mutation ($id: ID!, $input: UpdateIssueStatusInput!) { updateIssueStatus(id: $id, input: $input) { id name color description createdAt updatedAt } }';
+    const rename = {
+      id: statusId,
+      input: { name: 'Ready', description: null },
+    };
     expect(
       (await gql(updateState, { ...outside, variables: rename })).body
         .errors?.[0].extensions.code,
     ).toBe('NOT_FOUND');
     const renamed = await gql(updateState, { ...scope, variables: rename });
     expectNoGraphQLErrors(renamed);
-    expect(renamed.body.data.updateWorkflowState).toMatchObject({
+    expect(renamed.body.data.updateIssueStatus).toMatchObject({
       color: input.color,
       description: null,
-      createdAt: created.body.data.createWorkflowState.createdAt,
+      createdAt: created.body.data.createIssueStatus.createdAt,
     });
     expect(
-      Date.parse(renamed.body.data.updateWorkflowState.updatedAt),
+      Date.parse(renamed.body.data.updateIssueStatus.updatedAt),
     ).toBeGreaterThan(
-      Date.parse(created.body.data.createWorkflowState.updatedAt),
+      Date.parse(created.body.data.createIssueStatus.updatedAt),
     );
     const move =
-      'mutation ($id: ID!, $input: MoveWorkflowStateInput!) { moveWorkflowState(id: $id, input: $input) { id position } }';
+      'mutation ($id: ID!, $input: MoveIssueStatusInput!) { moveIssueStatus(id: $id, input: $input) { id position } }';
     const moved = await gql(move, {
       ...scope,
-      variables: { id: stateId, input: { beforeId: todo.id } },
+      variables: { id: statusId, input: { beforeId: todo.id } },
     });
     expectNoGraphQLErrors(moved);
-    expect(moved.body.data.moveWorkflowState).toEqual({
-      id: stateId,
+    expect(moved.body.data.moveIssueStatus).toEqual({
+      id: statusId,
       position: expect.any(String),
     });
-    const otherType = states.find(({ type }) => type === 'BACKLOG');
+    const otherType = statuses.find(({ type }) => type === 'BACKLOG');
     const invalidMove = await gql(move, {
       ...scope,
-      variables: { id: stateId, input: { beforeId: otherType?.id } },
+      variables: { id: statusId, input: { beforeId: otherType?.id } },
     });
     expect(invalidMove.body.errors?.[0].extensions.code).toBe('BAD_REQUEST');
     expect(
-      (await workspaceStates(scope))
+      (await workspaceIssueStatuses(scope))
         .filter(({ type }) => type === 'UNSTARTED')
         .map(({ name }) => name),
     ).toEqual(['Ready', 'Todo']);
     const repeatedMove = await gql(move, {
       ...scope,
-      variables: { id: stateId, input: { beforeId: todo.id } },
+      variables: { id: statusId, input: { beforeId: todo.id } },
     });
     expectNoGraphQLErrors(repeatedMove);
-    expect(repeatedMove.body.data.moveWorkflowState).toEqual(
-      moved.body.data.moveWorkflowState,
+    expect(repeatedMove.body.data.moveIssueStatus).toEqual(
+      moved.body.data.moveIssueStatus,
     );
     const movedAfter = await gql(move, {
       ...scope,
-      variables: { id: stateId, input: { afterId: todo.id } },
+      variables: { id: statusId, input: { afterId: todo.id } },
     });
     expectNoGraphQLErrors(movedAfter);
     expect(
-      (await workspaceStates(scope))
+      (await workspaceIssueStatuses(scope))
         .filter(({ type }) => type === 'UNSTARTED')
         .map(({ name }) => name),
     ).toEqual(['Todo', 'Ready']);
 
     // Adjacent Base 94 digits require an extra character between them.
     await ctx.migrationOrm.em.execute(
-      'update workflow_state set position = ? where workspace_id = ? and id = ?',
+      'update issue_status set position = ? where workspace_id = ? and id = ?',
       ['!"', home.id, otherType?.id],
     );
     await ctx.migrationOrm.em.execute(
-      'update workflow_state set position = ? where workspace_id = ? and id = ?',
-      ['!#', home.id, stateId],
+      'update issue_status set position = ? where workspace_id = ? and id = ?',
+      ['!#', home.id, statusId],
     );
     const positionsQuery =
-      'select id::text, position from workflow_state where workspace_id = ? order by id';
+      'select id::text, position from issue_status where workspace_id = ? order by id';
     const beforeMove = await ctx.migrationOrm.em.execute<
       { id: string; position: string }[]
     >(positionsQuery, [home.id]);
     const movedBetween = await gql(move, {
       ...scope,
-      variables: { id: todo.id, input: { beforeId: stateId } },
+      variables: { id: todo.id, input: { beforeId: statusId } },
     });
     expectNoGraphQLErrors(movedBetween);
-    expect(movedBetween.body.data.moveWorkflowState).toEqual({
+    expect(movedBetween.body.data.moveIssueStatus).toEqual({
       id: todo.id,
       position: '!"P',
     });
@@ -149,31 +152,26 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
         item.id === todo.id ? { ...item, position: '!"P' } : item,
       ),
     );
-    expect((await workspaceStates(scope)).map(({ name }) => name)).toEqual([
-      'Backlog',
-      'Todo',
-      'Ready',
-      'In progress',
-      'Done',
-      'Canceled',
-    ]);
+    expect(
+      (await workspaceIssueStatuses(scope)).map(({ name }) => name),
+    ).toEqual(['Backlog', 'Todo', 'Ready', 'In progress', 'Done', 'Canceled']);
     const firstPage = await gql(
-      'query { selectedWorkspace { states(first: 2, orderBy: { field: POSITION, direction: ASC }) { edges { node { name position } } pageInfo { endCursor } } } }',
+      'query { selectedWorkspace { issueStatuses(first: 2, orderBy: { field: POSITION, direction: ASC }) { edges { node { name position } } pageInfo { endCursor } } } }',
       scope,
     );
     expectNoGraphQLErrors(firstPage);
-    const page = firstPage.body.data.selectedWorkspace.states;
+    const page = firstPage.body.data.selectedWorkspace.issueStatuses;
     expect(page.edges).toEqual([
       { node: { name: 'Backlog', position: '!"' } },
       { node: { name: 'Todo', position: '!"P' } },
     ]);
     const nextPage = await gql(
-      'query ($after: String!) { selectedWorkspace { states(first: 2, after: $after, orderBy: { field: POSITION, direction: ASC }) { edges { node { name } } } } }',
+      'query ($after: String!) { selectedWorkspace { issueStatuses(first: 2, after: $after, orderBy: { field: POSITION, direction: ASC }) { edges { node { name } } } } }',
       { ...scope, variables: { after: page.pageInfo.endCursor } },
     );
     expectNoGraphQLErrors(nextPage);
     expect(
-      nextPage.body.data.selectedWorkspace.states.edges.map(
+      nextPage.body.data.selectedWorkspace.issueStatuses.edges.map(
         ({ node }: { node: { name: string } }) => node.name,
       ),
     ).toEqual(['Ready', 'In progress']);
@@ -187,22 +185,28 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
         variables: { input: { type, name } },
       });
       expectNoGraphQLErrors(response);
-      expect(response.body.data.createWorkflowState).toMatchObject({
+      expect(response.body.data.createIssueStatus).toMatchObject({
         type,
         name,
       });
     }
-    const orderedTypes = (await workspaceStates(scope)).map(({ type }) => type);
+    const orderedTypes = (await workspaceIssueStatuses(scope)).map(
+      ({ type }) => type,
+    );
     expect(orderedTypes.at(0)).toBe('TRIAGE');
     expect(orderedTypes.at(-1)).toBe('DUPLICATE');
 
-    const backlogState = states.find((state) => state.type === 'BACKLOG');
-    const inProgressState = states.find((state) => state.type === 'STARTED');
-    const doneState = states.find((state) => state.type === 'COMPLETED');
-    const canceledState = states.find((state) => state.type === 'CANCELED');
+    const backlogStatus = statuses.find((status) => status.type === 'BACKLOG');
+    const inProgressStatus = statuses.find(
+      (status) => status.type === 'STARTED',
+    );
+    const doneStatus = statuses.find((status) => status.type === 'COMPLETED');
+    const canceledStatus = statuses.find(
+      (status) => status.type === 'CANCELED',
+    );
     assert.ok(
-      backlogState && inProgressState && doneState && canceledState,
-      'Expected default workflow states',
+      backlogStatus && inProgressStatus && doneStatus && canceledStatus,
+      'Expected default issue statuses',
     );
     const project = await gql(
       'mutation { createProject(input: { name: "Launch" }) { id } }',
@@ -217,7 +221,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       priority: 0,
       estimate: 5,
       dueAt: '2027-02-28T23:30:45.123-08:00',
-      stateId,
+      statusId,
       projectId,
     };
     for (const badEstimate of [0, -1, 101]) {
@@ -259,7 +263,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
       {
         ...scope,
-        variables: { id: issueId, input: { stateId: inProgressState.id } },
+        variables: { id: issueId, input: { statusId: inProgressStatus.id } },
       },
     );
     expectNoGraphQLErrors(started);
@@ -274,7 +278,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { estimate startedAt completedAt canceledAt } }',
       {
         ...scope,
-        variables: { id: issueId, input: { stateId: doneState.id } },
+        variables: { id: issueId, input: { statusId: doneStatus.id } },
       },
     );
     expectNoGraphQLErrors(completed);
@@ -288,7 +292,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
       {
         ...scope,
-        variables: { id: issueId, input: { stateId: inProgressState.id } },
+        variables: { id: issueId, input: { statusId: inProgressStatus.id } },
       },
     );
     expectNoGraphQLErrors(reopened);
@@ -301,7 +305,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
       {
         ...scope,
-        variables: { id: issueId, input: { stateId: canceledState.id } },
+        variables: { id: issueId, input: { statusId: canceledStatus.id } },
       },
     );
     expectNoGraphQLErrors(canceled);
@@ -314,7 +318,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
       {
         ...scope,
-        variables: { id: issueId, input: { stateId: backlogState.id } },
+        variables: { id: issueId, input: { statusId: backlogStatus.id } },
       },
     );
     expectNoGraphQLErrors(resetBacklog);
@@ -327,7 +331,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
       'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
       {
         ...scope,
-        variables: { id: issueId, input: { stateId: canceledState.id } },
+        variables: { id: issueId, input: { statusId: canceledStatus.id } },
       },
     );
     expectNoGraphQLErrors(directCanceled);
@@ -363,7 +367,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
         'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { startedAt completedAt canceledAt } }',
         {
           ...scope,
-          variables: { id: issueId, input: { stateId } },
+          variables: { id: issueId, input: { statusId } },
         },
       ),
     );
@@ -390,25 +394,26 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
         },
       ),
     );
-    const stateIssues = await gql(
-      'query ($filter: IssueFilter, $query: String) { selectedWorkspace { states(first: 10) { edges { node { id issues(first: 1, filter: $filter, query: $query) { edges { node { id } } } } } } } }',
+    const statusIssues = await gql(
+      'query ($filter: IssueFilter, $query: String) { selectedWorkspace { issueStatuses(first: 10) { edges { node { id issues(first: 1, filter: $filter, query: $query) { edges { node { id } } } } } } } }',
       {
         ...scope,
         variables: { filter: { label_id: labelId }, query: '100%' },
       },
     );
-    expectNoGraphQLErrors(stateIssues);
-    const statePages = stateIssues.body.data.selectedWorkspace.states.edges as {
+    expectNoGraphQLErrors(statusIssues);
+    const statusPages = statusIssues.body.data.selectedWorkspace.issueStatuses
+      .edges as {
       node: { id: string; issues: { edges: { node: { id: string } }[] } };
     }[];
     expect(
-      statePages.flatMap(({ node }) =>
+      statusPages.flatMap(({ node }) =>
         node.issues.edges.map((edge) => ({
-          stateId: node.id,
+          statusId: node.id,
           issueId: edge.node.id,
         })),
       ),
-    ).toEqual([{ stateId, issueId }]);
+    ).toEqual([{ statusId, issueId }]);
     const filter =
       'query ($filter: IssueFilter, $query: String) { issues(first: 10, filter: $filter, query: $query) { edges { node { id } } } issuesCount(filter: $filter, query: $query) { count } }';
     for (const [query, issueFilter, ids] of [
@@ -439,7 +444,7 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
           priority: 1,
           estimate: 8,
           dueAt: '2027-01-15T12:00:00.000Z',
-          stateId: inProgressState.id,
+          statusId: inProgressStatus.id,
           projectId: null,
           assigneeId: null,
         },
@@ -450,15 +455,18 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
 
     for (const [variables, expectedIds] of [
       [{ query: 'failover' }, [secondIssueId]],
-      [{ query: 'state_type:"STARTED" failover' }, [secondIssueId]],
+      [{ query: 'status_type:"STARTED" failover' }, [secondIssueId]],
       [{ query: 'priority: 1' }, [secondIssueId]],
       [{ query: 'estimate:>=8' }, [secondIssueId]],
-      [{ filter: { state_type: { $in: ['STARTED'] } } }, [secondIssueId]],
+      [{ filter: { status_type: { $in: ['STARTED'] } } }, [secondIssueId]],
       [
         { filter: { assignee_id: { $eq: null } } },
         [secondIssueId, rollout100xId],
       ],
-      [{ filter: { assignee_id: assignee.id, state_id: stateId } }, [issueId]],
+      [
+        { filter: { assignee_id: assignee.id, status_id: statusId } },
+        [issueId],
+      ],
       [{ filter: { project_id: { $eq: null }, priority: 1 } }, [secondIssueId]],
       [{ filter: { estimate: { $gte: 8 } } }, [secondIssueId]],
       [
@@ -496,16 +504,16 @@ describe('Issue filtering, search, estimates, and workflow states (e2e)', () => 
     ).toBe(secondIssueId);
 
     for (const badVars of [
-      { filter: { state_id: 'not-a-uuid' } },
-      { filter: { state_type: 'INVALID_CATEGORY' } },
+      { filter: { status_id: 'not-a-uuid' } },
+      { filter: { status_type: 'INVALID_CATEGORY' } },
       { filter: { priority: 999999999999 } },
       { filter: { label_id: 'not-a-uuid' } },
-      { query: 'state_type:"INVALID_CATEGORY"' },
+      { query: 'status_type:"INVALID_CATEGORY"' },
       { query: 'priority:1.5' },
       { query: 'number:1e20' },
       { query: 'priority:"999999999999"' },
-      { query: 'state_id:"null"' },
-      { query: `state_id:"${issueId}\\"not-a-uuid"` },
+      { query: 'status_id:"null"' },
+      { query: `status_id:"${issueId}\\"not-a-uuid"` },
     ]) {
       const invalidFilterRes = await gql(filter, {
         ...scope,

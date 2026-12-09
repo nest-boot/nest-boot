@@ -1,9 +1,9 @@
-import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
+import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 
 import { buildIssueToolFilter } from './build-issue-tool-filter.util.js';
 
 describe('buildIssueToolFilter', () => {
-  const stateId = '01900000-0000-7000-8000-000000000001';
+  const statusId = '01900000-0000-7000-8000-000000000001';
   const assigneeId = '01900000-0000-7000-8000-000000000002';
   const projectId = '01900000-0000-7000-8000-000000000003';
   const labelId = '01900000-0000-7000-8000-000000000004';
@@ -20,8 +20,8 @@ describe('buildIssueToolFilter', () => {
   it('maps scalar, nullable, relation, and label filters through Issue filter schema', () => {
     const parsed = buildIssueToolFilter({
       number: 12,
-      stateId,
-      stateType: WorkflowStateType.STARTED,
+      statusId,
+      statusType: IssueStatusType.STARTED,
       assigneeId: null,
       projectId,
       parentId,
@@ -33,7 +33,7 @@ describe('buildIssueToolFilter', () => {
 
     expect(parsed).toEqual({
       number: { $eq: 12 },
-      state: { id: { $eq: stateId }, type: { $eq: WorkflowStateType.STARTED } },
+      status: { id: { $eq: statusId }, type: { $eq: IssueStatusType.STARTED } },
       assignee: { id: { $eq: null } },
       project: { id: { $eq: projectId } },
       parent: { id: { $eq: parentId } },

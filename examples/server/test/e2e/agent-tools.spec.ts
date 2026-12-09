@@ -43,7 +43,7 @@ describe('Agent tools (e2e)', () => {
   const {
     createAuthenticatedUser,
     createWorkspace,
-    workspaceStates,
+    workspaceIssueStatuses,
     createWorkspaceApiKey,
   } = createWorkspaceAuthHelpers(ctx);
 
@@ -54,12 +54,18 @@ describe('Agent tools (e2e)', () => {
       const workspace = await createWorkspace(owner, `Agent ${resource} home`);
       const foreign = await createWorkspace(owner, `Agent ${resource} foreign`);
       const [homeStates, foreignStates] = await Promise.all([
-        workspaceStates({ workspaceId: workspace.id, cookies: owner.cookies }),
-        workspaceStates({ workspaceId: foreign.id, cookies: owner.cookies }),
+        workspaceIssueStatuses({
+          workspaceId: workspace.id,
+          cookies: owner.cookies,
+        }),
+        workspaceIssueStatuses({
+          workspaceId: foreign.id,
+          cookies: owner.cookies,
+        }),
       ]);
       const scenario = {
         resource,
-        stateId: homeStates[0].id,
+        statusId: homeStates[0].id,
         title: 'Automate the deployment checklist',
         lookup: true,
       };
@@ -158,7 +164,7 @@ describe('Agent tools (e2e)', () => {
           (result) => result.resource === resource,
         ),
       );
-      expect(lookups).toContain(scenario.stateId);
+      expect(lookups).toContain(scenario.statusId);
       expect(lookups).not.toContain(foreignStates[0].id);
 
       if (resource === 'issue') {
@@ -170,7 +176,7 @@ describe('Agent tools (e2e)', () => {
             agentChatBody(
               JSON.stringify({
                 ...scenario,
-                stateId: foreignStates[0].id,
+                statusId: foreignStates[0].id,
                 title: 'Cross-workspace attempt',
                 lookup: false,
               }),
@@ -216,7 +222,7 @@ describe('Agent tools (e2e)', () => {
      */
     async function seed(workspaceId: string, title: string) {
       const options = { workspaceId, cookies: owner.cookies };
-      const [{ id: stateId }] = await workspaceStates(options);
+      const [{ id: statusId }] = await workspaceIssueStatuses(options);
       const project = await gql(
         'mutation($input: CreateProjectInput!) { createProject(input: $input) { id } }',
         {
@@ -231,7 +237,7 @@ describe('Agent tools (e2e)', () => {
         {
           ...options,
           variables: {
-            input: { title, stateId, projectId, priority: 0 },
+            input: { title, statusId, projectId, priority: 0 },
           },
         },
       );
@@ -301,7 +307,7 @@ describe('Agent tools (e2e)', () => {
       expect.arrayContaining([
         'get_issue',
         'get_project',
-        'list_workflow_states',
+        'list_issue_statuses',
       ]),
     );
     expect(read.available).not.toContain('update_issue');
@@ -309,7 +315,7 @@ describe('Agent tools (e2e)', () => {
     expect(read.available).not.toContain('delete_issue');
     expect(read.available).not.toContain('archive_project');
     expect(read.available).not.toContain('update_project');
-    expect(read.available).not.toContain('create_workflow_state');
+    expect(read.available).not.toContain('create_issue_status');
     expect(read.outputs).toEqual([
       {
         issues: [
@@ -425,8 +431,8 @@ describe('Agent tools (e2e)', () => {
       workspaceId: workspace.id,
       cookies: owner.cookies,
     };
-    const [{ id: stateId }, , , { id: doneStateId }] =
-      await workspaceStates(workspaceScope);
+    const [{ id: statusId }, , , { id: doneStatusId }] =
+      await workspaceIssueStatuses(workspaceScope);
     const update = await runTools(
       [
         {
@@ -446,7 +452,7 @@ describe('Agent tools (e2e)', () => {
           name: 'update_issue',
           arguments: {
             id: home.issueId,
-            input: { stateId: doneStateId },
+            input: { statusId: doneStatusId },
           },
         },
       ],
@@ -476,7 +482,7 @@ describe('Agent tools (e2e)', () => {
       }),
       expect.objectContaining({
         id: home.issueId,
-        stateId: doneStateId,
+        statusId: doneStatusId,
         estimate: 5,
         startedAt: expect.any(String),
         completedAt: expect.any(String),
@@ -487,7 +493,9 @@ describe('Agent tools (e2e)', () => {
       'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
       {
         ...workspaceScope,
-        variables: { input: { title: 'Reorder anchor', stateId, priority: 0 } },
+        variables: {
+          input: { title: 'Reorder anchor', statusId, priority: 0 },
+        },
       },
     );
     expectNoGraphQLErrors(anchor);
@@ -522,7 +530,7 @@ describe('Agent tools (e2e)', () => {
           name: 'list_issues',
           arguments: {
             query: '#1',
-            stateType: 'COMPLETED',
+            statusType: 'COMPLETED',
             labelId,
             assigneeId: null,
             priority: 0,
@@ -532,7 +540,7 @@ describe('Agent tools (e2e)', () => {
         },
         {
           name: 'count_issues',
-          arguments: { stateType: 'COMPLETED', labelId, estimate: 5 },
+          arguments: { statusType: 'COMPLETED', labelId, estimate: 5 },
         },
         { name: 'list_projects', arguments: { query: 'release' } },
         { name: 'count_projects', arguments: { query: 'release' } },
@@ -629,12 +637,12 @@ describe('Agent tools (e2e)', () => {
         nextCursor: null,
       },
     ]);
-    const states = await runTools([
-      { name: 'list_workflow_states', arguments: {} },
+    const statuses = await runTools([
+      { name: 'list_issue_statuses', arguments: {} },
     ]);
-    expect(states.outputs).toEqual([
+    expect(statuses.outputs).toEqual([
       {
-        states: expect.arrayContaining([
+        statuses: expect.arrayContaining([
           expect.objectContaining({ name: 'Backlog' }),
         ]),
       },
@@ -646,7 +654,7 @@ describe('Agent tools (e2e)', () => {
           name: 'create_issue',
           arguments: {
             title: 'Agent sub-issue 1',
-            stateId,
+            statusId,
             parentId: home.issueId,
             priority: 0,
           },
@@ -660,7 +668,7 @@ describe('Agent tools (e2e)', () => {
           name: 'create_issue',
           arguments: {
             title: 'Agent sub-issue 2',
-            stateId,
+            statusId,
             parentId: home.issueId,
             priority: 0,
           },

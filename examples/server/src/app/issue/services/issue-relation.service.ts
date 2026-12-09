@@ -14,8 +14,8 @@ import {
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
-import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
-import { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
+import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
+import { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 
 import type { CreateIssueRelationInput } from '../dtos/create-issue-relation.input.js';
 import { IssueRelationConnection } from '../dtos/issue-relation.connection.js';
@@ -39,7 +39,7 @@ export class IssueRelationService {
     private readonly issueRelationRepository: IssueRelationRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
     private readonly cm: ConnectionManager,
-    private readonly workflowStateService: WorkflowStateService,
+    private readonly issueStatusService: IssueStatusService,
   ) {}
 
   @PreAuthorize('read', Issue)
@@ -239,7 +239,7 @@ export class IssueRelationService {
         id: { $in: [issueId, relatedIssueId] },
       },
       {
-        populate: ['state', 'project'],
+        populate: ['status', 'project'],
         lockMode: LockMode.PESSIMISTIC_WRITE,
         orderBy: { id: 'asc' },
       },
@@ -323,22 +323,22 @@ export class IssueRelationService {
         );
       }
 
-      const targetState = await this.workflowStateService.findFirstByTypes(
+      const targetStatus = await this.issueStatusService.findFirstByTypes(
         workspaceId,
-        [WorkflowStateType.DUPLICATE, WorkflowStateType.CANCELED],
+        [IssueStatusType.DUPLICATE, IssueStatusType.CANCELED],
       );
-      const currentStateType = sourceIssue.state.getEntity().type;
+      const currentStatusType = sourceIssue.status.getEntity().type;
       if (
-        targetState &&
-        currentStateType !== WorkflowStateType.DUPLICATE &&
-        (targetState.type === WorkflowStateType.DUPLICATE ||
-          currentStateType !== WorkflowStateType.CANCELED)
+        targetStatus &&
+        currentStatusType !== IssueStatusType.DUPLICATE &&
+        (targetStatus.type === IssueStatusType.DUPLICATE ||
+          currentStatusType !== IssueStatusType.CANCELED)
       ) {
         const now = new Date();
         this.issueRepository.assign(sourceIssue, {
-          state: targetState,
+          status: targetStatus,
           ...resolveIssueLifecycleTimestamps(
-            targetState.type,
+            targetStatus.type,
             sourceIssue,
             now,
           ),

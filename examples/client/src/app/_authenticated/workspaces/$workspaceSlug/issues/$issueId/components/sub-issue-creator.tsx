@@ -15,13 +15,13 @@ import {
 } from "../../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../../contexts/selected-workspace-context";
 import { useCustomFieldForm } from "../../../hooks/use-custom-field-form";
-import { useIssueStateName } from "../../components/use-issue-state-name";
+import { useIssueStatusName } from "../../components/use-issue-status-name";
 
-const workspaceStatesForSubIssueQuery = graphql(`
-  query SubIssueWorkspaceStates {
+const workspaceIssueStatusesForSubIssueQuery = graphql(`
+  query SubIssueWorkspaceIssueStatuses {
     selectedWorkspace {
       id
-      states(first: 100) {
+      issueStatuses(first: 100) {
         edges {
           node {
             id
@@ -52,27 +52,30 @@ export function SubIssueCreator({
   onCancel: () => void;
 }) {
   const { t } = useTranslation(["issue", "common"]);
-  const stateName = useIssueStateName();
+  const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const fields = useCustomFieldForm(workspace.slug, "ISSUE", false);
   const { pending, failed, submit } = useFormRequest();
   const [create] = useMutation(createSubIssueMutation, { context });
-  const workspaceStates = useQuery(workspaceStatesForSubIssueQuery, {
-    context,
-    fetchPolicy: "no-cache",
-  });
-  const states =
-    workspaceStates.data?.selectedWorkspace?.states.edges.map(
+  const workspaceIssueStatuses = useQuery(
+    workspaceIssueStatusesForSubIssueQuery,
+    {
+      context,
+      fetchPolicy: "no-cache",
+    },
+  );
+  const statuses =
+    workspaceIssueStatuses.data?.selectedWorkspace?.issueStatuses.edges.map(
       ({ node }) => node,
     ) ?? [];
-  const stateOptions = states.map((state) => ({
-    value: state.id,
-    label: stateName(state),
+  const statusOptions = statuses.map((status) => ({
+    value: status.id,
+    label: statusName(status),
   }));
-  const defaultStateId =
-    states.find(({ type }) => type === "UNSTARTED")?.id ??
-    stateOptions[0]?.value;
+  const defaultStatusId =
+    statuses.find(({ type }) => type === "UNSTARTED")?.id ??
+    statusOptions[0]?.value;
 
   return (
     <form
@@ -89,7 +92,7 @@ export function SubIssueCreator({
             variables: {
               input: {
                 title: formValue(values, "title"),
-                stateId: formValue(values, "stateId"),
+                statusId: formValue(values, "statusId"),
                 parentId,
                 customFields,
               },
@@ -99,7 +102,7 @@ export function SubIssueCreator({
         });
       }}
     >
-      <FieldSet disabled={pending || workspaceStates.loading}>
+      <FieldSet disabled={pending || workspaceIssueStatuses.loading}>
         <FormLayout>
           <FormLayoutItem>
             <Input
@@ -109,13 +112,13 @@ export function SubIssueCreator({
               maxLength={240}
             />
           </FormLayoutItem>
-          {stateOptions.length > 0 && (
+          {statusOptions.length > 0 && (
             <FormLayoutItem>
               <Select<string>
                 label={t("status")}
-                name="stateId"
-                defaultValue={defaultStateId}
-                items={stateOptions}
+                name="statusId"
+                defaultValue={defaultStatusId}
+                items={statusOptions}
               />
             </FormLayoutItem>
           )}
@@ -129,7 +132,9 @@ export function SubIssueCreator({
             <div className="flex gap-2">
               <Button
                 type="submit"
-                disabled={pending || stateOptions.length === 0 || !fields.ready}
+                disabled={
+                  pending || statusOptions.length === 0 || !fields.ready
+                }
               >
                 {t("common:action.save")}
               </Button>

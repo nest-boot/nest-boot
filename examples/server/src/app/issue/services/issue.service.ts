@@ -30,11 +30,11 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
+import type { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
+import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
+import { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
 import type { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
-import type { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
-import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
-import { WorkflowStateService } from '@/app/workflow-state/services/workflow-state.service.js';
 
 import type { CreateIssueInput } from '../dtos/create-issue.input.js';
 import { IssueConnection } from '../dtos/issue.connection.js';
@@ -62,7 +62,7 @@ export class IssueService {
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
     private readonly projectService: ProjectService,
-    private readonly workflowStateService: WorkflowStateService,
+    private readonly issueStatusService: IssueStatusService,
   ) {}
 
   @PreAuthorize('read', Issue)
@@ -102,9 +102,9 @@ export class IssueService {
   }
 
   @PreAuthorize('read', Issue)
-  async listStateIssues(
+  async listStatusIssues(
     workspace: Workspace | null,
-    state: WorkflowState,
+    status: IssueStatus,
     args: IssueConnectionArgs,
   ) {
     const { id: workspaceId } = requireWorkspace(workspace);
@@ -113,7 +113,7 @@ export class IssueService {
       {
         $and: [
           this.issuesWhere(workspace, prepared),
-          { state: { id: state.id, workspace: workspaceId } },
+          { status: { id: status.id, workspace: workspaceId } },
         ],
       },
       prepared,
@@ -158,7 +158,7 @@ export class IssueService {
       this.em.transactional(
         async (em) => {
           const {
-            stateId,
+            statusId,
             projectId,
             parentId,
             assigneeId,
@@ -166,9 +166,9 @@ export class IssueService {
             customFields,
             ...fields
           } = input;
-          const state = await this.workflowStateService.requireInWorkspace(
+          const status = await this.issueStatusService.requireInWorkspace(
             id,
-            stateId,
+            statusId,
           );
           const project = await this.projectService.requireAssignable(
             id,
@@ -192,7 +192,7 @@ export class IssueService {
           const actor = getAuditActor();
           const now = new Date();
           const lifecycle = resolveIssueLifecycleTimestamps(
-            state.type,
+            status.type,
             { startedAt: null, completedAt: null, canceledAt: null },
             now,
           );
@@ -205,7 +205,7 @@ export class IssueService {
             ...lifecycle,
             description: content.markdown,
             workspace: id,
-            state,
+            status,
             project,
             parent,
             subIssuePosition,
@@ -257,7 +257,7 @@ export class IssueService {
           }
 
           const {
-            stateId,
+            statusId,
             projectId,
             parentId,
             assigneeId,
@@ -265,12 +265,12 @@ export class IssueService {
             customFields,
             ...fields
           } = input;
-          const nextState =
-            stateId === undefined
-              ? issue.state.getEntity()
-              : await this.workflowStateService.requireInWorkspace(
+          const nextStatus =
+            statusId === undefined
+              ? issue.status.getEntity()
+              : await this.issueStatusService.requireInWorkspace(
                   current.id,
-                  stateId,
+                  statusId,
                 );
           const project =
             projectId === undefined || projectId === (issue.project?.id ?? null)
@@ -314,7 +314,7 @@ export class IssueService {
               : await this.fileMarkdownService.persist(description);
           const now = new Date();
           const lifecycle = resolveIssueLifecycleTimestamps(
-            nextState.type,
+            nextStatus.type,
             issue,
             now,
           );
@@ -324,7 +324,7 @@ export class IssueService {
               ...fields,
               ...lifecycle,
               description: content.markdown,
-              state: nextState,
+              status: nextStatus,
               project,
               parent: parentChanged ? resolvedParent : issue.parent,
               subIssuePosition,
@@ -335,9 +335,9 @@ export class IssueService {
             { ignoreUndefined: true },
           );
           if (
-            stateId !== undefined &&
-            nextState.type !== WorkflowStateType.DUPLICATE &&
-            nextState.type !== WorkflowStateType.CANCELED
+            statusId !== undefined &&
+            nextStatus.type !== IssueStatusType.DUPLICATE &&
+            nextStatus.type !== IssueStatusType.CANCELED
           ) {
             await this.issueRelationRepository.nativeDelete({
               workspace: current.id,
@@ -388,7 +388,7 @@ export class IssueService {
   ) {
     return await this.cm.find(IssueConnection, args, {
       where,
-      populate: ['state', 'project'],
+      populate: ['status', 'project'],
     });
   }
 
@@ -400,7 +400,7 @@ export class IssueService {
     const issue = await this.issueRepository.findOne(
       { id, workspace: workspaceId },
       {
-        populate: ['state', 'project'],
+        populate: ['status', 'project'],
         strategy: LoadStrategy.SELECT_IN,
         lockMode,
       },

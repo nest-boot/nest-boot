@@ -22,7 +22,7 @@ describe('hasIssueLabelFilter', () => {
   it('ignores non-label filters', () => {
     expect(
       hasIssueLabelFilter({
-        $and: [{ state: { id: labelId } }, { priority: { $eq: 1 } }],
+        $and: [{ status: { id: labelId } }, { priority: { $eq: 1 } }],
       }),
     ).toBe(false);
     expect(hasIssueLabelFilter(null)).toBe(false);

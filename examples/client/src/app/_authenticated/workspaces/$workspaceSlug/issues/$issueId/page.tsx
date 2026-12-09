@@ -13,7 +13,7 @@ import { graphql } from "@/gql";
 import { Markdown } from "../../components/markdown";
 import { workspaceRequest } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
-import { useIssueStateName } from "../components/use-issue-state-name";
+import { useIssueStatusName } from "../components/use-issue-status-name";
 import { IssueComments } from "./components/issue-comments";
 import { IssueFiles } from "./components/issue-files";
 import { IssueLabels } from "./components/issue-labels";
@@ -57,7 +57,7 @@ const issueQuery = graphql(`
         id
         name
       }
-      state {
+      status {
         id
         name
         type
@@ -80,7 +80,7 @@ function IssuePage() {
 
 function IssueDetails({ issueId }: { issueId: string }) {
   const { t, i18n } = useTranslation("issue");
-  const stateName = useIssueStateName();
+  const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const canRead = ability.can("read", "Issue");
@@ -115,7 +115,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
             <dl className="flex flex-wrap gap-4 text-sm">
               <div>
                 <dt className="text-muted-foreground">{t("status")}</dt>
-                <dd>{stateName(issue.state)}</dd>
+                <dd>{statusName(issue.status)}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">{t("assignee")}</dt>

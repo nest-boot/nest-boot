@@ -7,8 +7,8 @@ import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
+import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
-import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.js';
 
 import { Issue } from './entities/issue.entity.js';
 import { IssueRepository } from './repositories/issue.repository.js';
@@ -16,8 +16,8 @@ import { IssueRelationRepository } from './repositories/issue-relation.repositor
 import { IssueSequenceRepository } from './repositories/issue-sequence.repository.js';
 import { IssueResolver } from './resolvers/issue.resolver.js';
 import { IssueRelationResolver } from './resolvers/issue-relation.resolver.js';
+import { IssueStatusIssuesResolver } from './resolvers/issue-status-issues.resolver.js';
 import { ProjectIssuesResolver } from './resolvers/project-issues.resolver.js';
-import { WorkflowStateIssuesResolver } from './resolvers/workflow-state-issues.resolver.js';
 import { IssueRetentionScheduler } from './schedulers/issue-retention.scheduler.js';
 import { IssueService } from './services/issue.service.js';
 import { IssueLifecycleService } from './services/issue-lifecycle.service.js';
@@ -41,7 +41,7 @@ import { IssueRelationService } from './services/issue-relation.service.js';
     GraphQLConnectionModule,
     ProjectModule,
     ScheduleModule,
-    WorkflowStateModule,
+    IssueStatusModule,
   ],
   providers: [
     IssueService,
@@ -51,7 +51,7 @@ import { IssueRelationService } from './services/issue-relation.service.js';
     IssueResolver,
     IssueRelationResolver,
     ProjectIssuesResolver,
-    WorkflowStateIssuesResolver,
+    IssueStatusIssuesResolver,
     IssueRetentionScheduler,
   ],
   exports: [

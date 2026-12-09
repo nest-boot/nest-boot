@@ -20,11 +20,11 @@ import { CommentModule } from '@/app/comment/comment.module.js';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
+import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { AuthDynamicModule } from '@/app/modules/auth.module.js';
 import { DatabaseDynamicModule } from '@/app/modules/database.module.js';
 import { GraphQLRateLimitDynamicModule } from '@/app/modules/graphql-rate-limit.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
-import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.js';
 
 /** Root application composition module for the example server. */
 @Module({
@@ -47,7 +47,7 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
     ScheduleModule,
     ValidatorModule,
     FileMarkdownModule,
-    WorkflowStateModule,
+    IssueStatusModule,
     ProjectModule,
     IssueModule,
     IssueLabelModule,

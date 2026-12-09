@@ -25,13 +25,13 @@ import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
 import type { IssueLabelAssignment } from '@/app/issue-label/entities/issue-label-assignment.entity.js';
+import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
-import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.entity.js';
 
 @ObjectType({
   implements: () => [HasCustomFields],
   description:
-    'A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields.',
+    'A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields.',
 })
 @Entity()
 @Check({ name: 'issue_priority_check', expression: 'priority between 0 and 3' })
@@ -116,7 +116,7 @@ export class Issue extends mixinCustomFields(
   @Field(() => Date, {
     nullable: true,
     description:
-      'When the issue first entered a started or completed workflow state, in UTC. Cleared when moved back to triage, backlog, or an unstarted state.',
+      'When the issue first entered a started or completed issue status, in UTC. Cleared when moved back to triage, backlog, or an unstarted status.',
   })
   @Property({ type: t.datetime, length: 3, nullable: true })
   startedAt: Date | null = null;
@@ -124,7 +124,7 @@ export class Issue extends mixinCustomFields(
   @Field(() => Date, {
     nullable: true,
     description:
-      'When the issue entered a completed workflow state, in UTC. Null when the issue is not in a completed state.',
+      'When the issue entered a completed issue status, in UTC. Null when the issue is not in a completed status.',
   })
   @Property({ type: t.datetime, length: 3, nullable: true })
   completedAt: Date | null = null;
@@ -132,7 +132,7 @@ export class Issue extends mixinCustomFields(
   @Field(() => Date, {
     nullable: true,
     description:
-      'When the issue entered a canceled or duplicate workflow state, in UTC. Cleared when moved out of those state categories.',
+      'When the issue entered a canceled or duplicate issue status, in UTC. Cleared when moved out of those status categories.',
   })
   @Property({ type: t.datetime, length: 3, nullable: true })
   canceledAt: Date | null = null;
@@ -151,10 +151,10 @@ export class Issue extends mixinCustomFields(
   })
   project: Ref<Project> | null = null;
 
-  @WorkspaceManyToOne(() => WorkflowState, {
-    foreignKeyName: 'issue_workspace_state_foreign',
+  @WorkspaceManyToOne(() => IssueStatus, {
+    foreignKeyName: 'issue_workspace_status_foreign',
   })
-  state!: Ref<WorkflowState>;
+  status!: Ref<IssueStatus>;
 
   @WorkspaceManyToOne(() => Issue, {
     foreignKeyName: 'issue_workspace_parent_foreign',

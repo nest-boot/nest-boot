@@ -23,7 +23,7 @@ describe('File Markdown (e2e)', () => {
   const {
     createAuthenticatedUser,
     createWorkspace,
-    workspaceStates,
+    workspaceIssueStatuses,
     createWorkspaceApiKey,
   } = createWorkspaceAuthHelpers(ctx);
 
@@ -31,7 +31,7 @@ describe('File Markdown (e2e)', () => {
     const owner = await createAuthenticatedUser('Issue image reader');
     const workspace = await createWorkspace(owner, 'Private issue images');
     const scope = { cookies: owner.cookies, workspaceId: workspace.id };
-    const [state] = await workspaceStates(scope);
+    const [status] = await workspaceIssueStatuses(scope);
     const image = Buffer.from(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP9sAAAAASUVORK5CYII=',
       'base64',
@@ -122,7 +122,7 @@ describe('File Markdown (e2e)', () => {
       variables: {
         input: {
           title: 'Private screenshot',
-          stateId: state.id,
+          statusId: status.id,
           priority: 0,
           description: body,
         },
@@ -532,13 +532,13 @@ describe('File Markdown (e2e)', () => {
     });
     expectNoGraphQLErrors(foreignFile);
     expect(foreignFile.body.data.currentWorkspace.file).toBeNull();
-    const [otherState] = await workspaceStates(otherScope);
+    const [otherState] = await workspaceIssueStatuses(otherScope);
     const otherAttachment = await gql(createIssueMutation, {
       ...otherScope,
       variables: {
         input: {
           title: 'Second attachment',
-          stateId: otherState.id,
+          statusId: otherState.id,
           priority: 0,
           description: `![Screenshot](${(await createImage(otherScope)).url})\n`,
         },
@@ -608,7 +608,7 @@ describe('File Markdown (e2e)', () => {
         variables: {
           input: {
             title: 'Foreign image',
-            stateId: otherState.id,
+            statusId: otherState.id,
             priority: 0,
             description: foreignImage,
           },

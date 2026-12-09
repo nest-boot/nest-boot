@@ -1,8 +1,8 @@
 import { GraphQLBadUserInputError } from '@nest-boot/graphql';
 
-import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
+import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 
-const WORKFLOW_STATE_TYPES = new Set<string>(Object.values(WorkflowStateType));
+const ISSUE_STATUS_TYPES = new Set<string>(Object.values(IssueStatusType));
 const INT32_FIELDS = ['number', 'priority', 'estimate'] as const;
 const MIN_POSTGRES_INT4 = -2_147_483_648;
 const MAX_POSTGRES_INT4 = 2_147_483_647;
@@ -45,18 +45,16 @@ function visit(node: unknown): void {
     return;
   }
   const record = node as Record<string, unknown>;
-  const state = record.state;
+  const status = record.status;
   if (
-    state &&
-    typeof state === 'object' &&
-    !Array.isArray(state) &&
-    Object.hasOwn(state, 'type')
+    status &&
+    typeof status === 'object' &&
+    !Array.isArray(status) &&
+    Object.hasOwn(status, 'type')
   ) {
-    assertOperands((state as Record<string, unknown>).type, (value) => {
-      if (typeof value !== 'string' || !WORKFLOW_STATE_TYPES.has(value)) {
-        throw new GraphQLBadUserInputError(
-          'Invalid workflow state type filter',
-        );
+    assertOperands((status as Record<string, unknown>).type, (value) => {
+      if (typeof value !== 'string' || !ISSUE_STATUS_TYPES.has(value)) {
+        throw new GraphQLBadUserInputError('Invalid issue status type filter');
       }
     });
   }
@@ -88,7 +86,7 @@ function visit(node: unknown): void {
 }
 
 /**
- * Validates `state.type` enum values and PostgreSQL int4 bounds on numeric issue filters.
+ * Validates `status.type` enum values and PostgreSQL int4 bounds on numeric issue filters.
  * @param filter - Parsed connection filter object.
  */
 export function assertValidIssueFilterValues(filter: unknown): void {

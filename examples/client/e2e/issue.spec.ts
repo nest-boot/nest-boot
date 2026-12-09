@@ -146,18 +146,18 @@ test("searches, filters across dimensions, and sorts issues", async ({
   const headers = { "x-workspace": workspace.slug };
   const { selectedWorkspace } = await graphqlRequest<{
     selectedWorkspace: {
-      states: { edges: Array<{ node: { id: string; type: string } }> };
+      issueStatuses: { edges: Array<{ node: { id: string; type: string } }> };
     };
   }>(
     page.request,
-    "query { selectedWorkspace { states(first: 20) { edges { node { id type } } } } }",
+    "query { selectedWorkspace { issueStatuses(first: 20) { edges { node { id type } } } } }",
     {},
     headers,
   );
-  const todoStateId = selectedWorkspace.states.edges.find(
+  const todoStatusId = selectedWorkspace.issueStatuses.edges.find(
     ({ node }) => node.type === "UNSTARTED",
   )!.node.id;
-  const startedStateId = selectedWorkspace.states.edges.find(
+  const startedStatusId = selectedWorkspace.issueStatuses.edges.find(
     ({ node }) => node.type === "STARTED",
   )!.node.id;
 
@@ -186,7 +186,7 @@ test("searches, filters across dimensions, and sorts issues", async ({
       input: {
         title: "Alpha API task",
         description: "Configure PostgreSQL fulltext index",
-        stateId: todoStateId,
+        statusId: todoStatusId,
         priority: 3,
         estimate: 2,
         projectId: createProject.id,
@@ -201,7 +201,7 @@ test("searches, filters across dimensions, and sorts issues", async ({
       input: {
         title: "Beta urgent fix",
         description: "Repair webhook signature verifier",
-        stateId: startedStateId,
+        statusId: startedStatusId,
         priority: 0,
         estimate: 8,
       },
@@ -293,21 +293,21 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
 
   await graphqlRequest(
     page.request,
-    "mutation ($input: CreateWorkflowStateInput!) { createWorkflowState(input: $input) { id } }",
+    "mutation ($input: CreateIssueStatusInput!) { createIssueStatus(input: $input) { id } }",
     { input: { type: "DUPLICATE", name: "Duplicate" } },
     headers,
   );
   const { selectedWorkspace } = await graphqlRequest<{
     selectedWorkspace: {
-      states: { edges: Array<{ node: { id: string; type: string } }> };
+      issueStatuses: { edges: Array<{ node: { id: string; type: string } }> };
     };
   }>(
     page.request,
-    "query { selectedWorkspace { states(first: 20) { edges { node { id type } } } } }",
+    "query { selectedWorkspace { issueStatuses(first: 20) { edges { node { id type } } } } }",
     {},
     headers,
   );
-  const todoStateId = selectedWorkspace.states.edges.find(
+  const todoStatusId = selectedWorkspace.issueStatuses.edges.find(
     ({ node }) => node.type === "UNSTARTED",
   )!.node.id;
 
@@ -316,7 +316,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
   }>(
     page.request,
     "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
-    { input: { title: "Parent epic", stateId: todoStateId, priority: 1 } },
+    { input: { title: "Parent epic", statusId: todoStatusId, priority: 1 } },
     headers,
   );
   const { createIssue: dupCandidate } = await graphqlRequest<{
@@ -327,7 +327,7 @@ test("manages sub-issues and typed issue relations", async ({ page }) => {
     {
       input: {
         title: "Duplicate candidate",
-        stateId: todoStateId,
+        statusId: todoStatusId,
         priority: 2,
       },
     },

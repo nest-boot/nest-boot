@@ -36,15 +36,15 @@ import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-cont
 import { IssueAssigneeSelect } from "./components/issue-assignee-select";
 import { IssueListFilters } from "./components/issue-list-filters";
 import { IssueParentSelect } from "./components/issue-parent-select";
-import { useIssueStateName } from "./components/use-issue-state-name";
+import { useIssueStatusName } from "./components/use-issue-status-name";
 import type { IssueFilterState } from "./components/issue-list-filters";
 import type { MoveIssueInput, WorkspaceIssueListQuery } from "@/gql/graphql";
 
-const workspaceStatesQuery = graphql(`
-  query IssueWorkspaceStates {
+const workspaceIssueStatusesQuery = graphql(`
+  query IssueWorkspaceIssueStatuses {
     selectedWorkspace {
       id
-      states(first: 100) {
+      issueStatuses(first: 100) {
         edges {
           node {
             id
@@ -90,7 +90,7 @@ const issuesQuery = graphql(`
             id
             name
           }
-          state {
+          status {
             id
             type
             name
@@ -231,7 +231,7 @@ type IssueSortField =
   | "CREATED_AT";
 
 const emptyFilterState: IssueFilterState = {
-  stateId: null,
+  statusId: null,
   priority: null,
   assignee: null,
   project: null,
@@ -256,7 +256,7 @@ const issueViewFilters = {
 
 function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
   const { t, i18n } = useTranslation("issue");
-  const stateName = useIssueStateName();
+  const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const [editing, setEditing] = useState<ListedIssue | null>();
@@ -270,14 +270,14 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
   const [actionPending, setActionPending] = useState(false);
   const [actionFailed, setActionFailed] = useState(false);
   const request = workspaceRequest(workspaceSelector);
-  const workspaceStates = useQuery(workspaceStatesQuery, {
+  const workspaceIssueStatuses = useQuery(workspaceIssueStatusesQuery, {
     context: request,
     fetchPolicy: "no-cache",
   });
   const mergedFilter: Record<string, unknown> = {
     ...(issueViewFilters[view] ?? {}),
-    ...(filterState.stateId !== null && {
-      state_id: { $eq: filterState.stateId },
+    ...(filterState.statusId !== null && {
+      status_id: { $eq: filterState.statusId },
     }),
     ...(filterState.priority !== null && {
       priority: { $eq: priorityFromSelection(filterState.priority) },
@@ -387,15 +387,15 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
     dateStyle: "medium",
     timeStyle: "short",
   });
-  const states =
-    workspaceStates.data?.selectedWorkspace?.states.edges.map(
+  const statuses =
+    workspaceIssueStatuses.data?.selectedWorkspace?.issueStatuses.edges.map(
       ({ node }) => node,
     ) ?? [];
-  const stateOptions = states.map((state) => ({
-    value: state.id,
-    label: stateName(state),
+  const statusOptions = statuses.map((status) => ({
+    value: status.id,
+    label: statusName(status),
   }));
-  const defaultStateId = states.find(({ type }) => type === "UNSTARTED")?.id;
+  const defaultStatusId = statuses.find(({ type }) => type === "UNSTARTED")?.id;
   const page = data?.issues;
 
   return (
@@ -439,7 +439,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
         />
         {view === "ACTIVE" && ability.can("create", "Issue") && (
           <Button
-            disabled={stateOptions.length === 0}
+            disabled={statusOptions.length === 0}
             onClick={() => setEditing(null)}
           >
             {t("new_issue")}
@@ -449,7 +449,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
       <IssueListFilters
         search={search}
         filters={filterState}
-        stateOptions={stateOptions}
+        statusOptions={statusOptions}
         onSearch={(value) => {
           setSearch(value);
           setCursors([null]);
@@ -464,13 +464,13 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
           setCursors([null]);
         }}
       />
-      {workspaceStates.error && (
+      {workspaceIssueStatuses.error && (
         <div role="alert" className="space-y-2">
           <p>{t("load_failed")}</p>
           <Button
             variant="outline"
             onClick={() =>
-              void workspaceStates.refetch().catch(() => undefined)
+              void workspaceIssueStatuses.refetch().catch(() => undefined)
             }
           >
             {t("retry")}
@@ -493,8 +493,8 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
           key={editing?.id ?? "new"}
           issue={editing}
           workspaceSelector={workspaceSelector}
-          stateOptions={stateOptions}
-          defaultStateId={defaultStateId}
+          statusOptions={statusOptions}
+          defaultStatusId={defaultStatusId}
           onClose={() => setEditing(undefined)}
           onSaved={async () => {
             setEditing(undefined);
@@ -587,7 +587,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                       {node.title}
                     </Link>
                     <span className="text-muted-foreground">
-                      {stateName(node.state)}
+                      {statusName(node.status)}
                     </span>
                     {node.estimate != null && (
                       <span className="text-muted-foreground">
@@ -667,7 +667,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                     )}
                     {view === "ACTIVE" &&
                       canUpdate &&
-                      stateOptions.length > 0 && (
+                      statusOptions.length > 0 && (
                         <Button
                           variant="ghost"
                           onClick={() => setEditing(node)}
@@ -752,15 +752,15 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
 function IssueEditor({
   issue,
   workspaceSelector,
-  stateOptions,
-  defaultStateId,
+  statusOptions,
+  defaultStatusId,
   onClose,
   onSaved,
 }: {
   issue: ListedIssue | null;
   workspaceSelector: string;
-  stateOptions: Array<{ value: string; label: string }>;
-  defaultStateId: string | undefined;
+  statusOptions: Array<{ value: string; label: string }>;
+  defaultStatusId: string | undefined;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
@@ -835,7 +835,7 @@ function IssueEditor({
           const input = {
             title: formValue(values, "title"),
             description: formValue(values, "description") || null,
-            stateId: formValue(values, "stateId"),
+            statusId: formValue(values, "statusId"),
             projectId: projectId || null,
             parentId: issue ? parentId : (parentId ?? null),
             assigneeId,
@@ -882,12 +882,12 @@ function IssueEditor({
           <FormLayoutItem span="1/2">
             <Select<string>
               label={t("status")}
-              name="stateId"
+              name="statusId"
               disabled={pending}
               defaultValue={
-                issue?.state.id ?? defaultStateId ?? stateOptions[0]?.value
+                issue?.status.id ?? defaultStatusId ?? statusOptions[0]?.value
               }
-              items={stateOptions}
+              items={statusOptions}
             />
           </FormLayoutItem>
           <FormLayoutItem span="1/2">

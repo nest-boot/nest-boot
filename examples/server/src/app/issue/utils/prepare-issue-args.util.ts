@@ -10,7 +10,7 @@ import { hasIssueLabelFilter } from './has-issue-label-filter.util.js';
 import { normalizeIssueSearchQuery } from './normalize-issue-search-query.util.js';
 
 const ISSUE_RELATION_UUID_PATHS = [
-  'state.id',
+  'status.id',
   'assignee.id',
   'project.id',
   'parent.id',
@@ -18,7 +18,7 @@ const ISSUE_RELATION_UUID_PATHS = [
 ] as const;
 
 const ISSUE_QUERY_UUID_FIELDS = [
-  'state_id',
+  'status_id',
   'assignee_id',
   'project_id',
   'parent_id',

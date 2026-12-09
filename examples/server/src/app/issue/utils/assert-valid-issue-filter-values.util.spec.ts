@@ -1,18 +1,18 @@
 import { GraphQLBadUserInputError } from '@nest-boot/graphql';
 
-import { WorkflowStateType } from '@/app/workflow-state/enums/workflow-state-type.enum.js';
+import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 
 import { assertValidIssueFilterValues } from './assert-valid-issue-filter-values.util.js';
 
 describe('assertValidIssueFilterValues', () => {
-  it('accepts valid state types and int32 bounds across nested filter branches', () => {
+  it('accepts valid status types and int32 bounds across nested filter branches', () => {
     expect(() => {
       assertValidIssueFilterValues({
-        state: { type: WorkflowStateType.STARTED },
+        status: { type: IssueStatusType.STARTED },
         number: { $eq: 1 },
         priority: { $in: [0, 4] },
         $and: [{ estimate: { $gte: -2_147_483_648, $lte: 2_147_483_647 } }],
-        $or: [{ state: { type: { $in: [WorkflowStateType.COMPLETED] } } }],
+        $or: [{ status: { type: { $in: [IssueStatusType.COMPLETED] } } }],
         $not: { priority: { $ne: null } },
       });
     }).not.toThrow();
@@ -21,10 +21,10 @@ describe('assertValidIssueFilterValues', () => {
     }).not.toThrow();
   });
 
-  it('rejects invalid state types and non-int32 numbers', () => {
+  it('rejects invalid status types and non-int32 numbers', () => {
     for (const invalid of [
-      { state: { type: 'INVALID' } },
-      { state: { type: { $in: [WorkflowStateType.STARTED, 'INVALID'] } } },
+      { status: { type: 'INVALID' } },
+      { status: { type: { $in: [IssueStatusType.STARTED, 'INVALID'] } } },
       { number: 9_999_999_999 },
       { priority: 1.5 },
       { $and: [{ estimate: -2_147_483_649 }] },

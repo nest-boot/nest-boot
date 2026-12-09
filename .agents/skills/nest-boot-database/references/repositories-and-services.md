@@ -117,10 +117,10 @@ import {
 import { Workspace } from "@nest-boot/auth";
 import { Injectable } from "@nestjs/common";
 
-import { WorkflowState } from "../entities/workflow-state.entity.js";
+import { IssueStatus } from "../entities/issue-status.entity.js";
 
 @Injectable()
-export class WorkspaceStatesSubscriber implements EventSubscriber {
+export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
   constructor(em: EntityManager) {
     em.getEventManager().registerSubscriber(this);
   }
@@ -130,11 +130,11 @@ export class WorkspaceStatesSubscriber implements EventSubscriber {
       if (type !== ChangeSetType.CREATE || !(entity instanceof Workspace)) {
         continue;
       }
-      const state = em.create(WorkflowState, {
+      const status = em.create(IssueStatus, {
         name: "Backlog",
         workspace: entity,
       });
-      uow.computeChangeSet(state);
+      uow.computeChangeSet(status);
     }
   }
 }

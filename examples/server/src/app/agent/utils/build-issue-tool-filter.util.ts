@@ -13,8 +13,8 @@ type IssueQueryToolFilterInput = Omit<
 
 const TOOL_FILTER_FIELD_MAP = [
   ['number', 'number'],
-  ['stateId', 'state_id'],
-  ['stateType', 'state_type'],
+  ['statusId', 'status_id'],
+  ['statusType', 'status_type'],
   ['assigneeId', 'assignee_id'],
   ['parentId', 'parent_id'],
   ['labelId', 'label_id'],

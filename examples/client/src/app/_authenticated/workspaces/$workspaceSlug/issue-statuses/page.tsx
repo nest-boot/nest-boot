@@ -1,0 +1,353 @@
+import { useMutation, useQuery } from "@apollo/client/react";
+import { createFileRoute } from "@tanstack/react-router";
+import { GripVertical } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/thread-ui/button";
+import { Input } from "@/components/thread-ui/input";
+import { Page } from "@/components/thread-ui/page";
+import {
+  PageLayout,
+  PageLayoutSection,
+} from "@/components/thread-ui/page-layout";
+import { Select } from "@/components/thread-ui/select";
+import { Textarea } from "@/components/thread-ui/textarea";
+import { FieldSet } from "@/components/ui/field";
+import { useAbility } from "@/contexts/ability-context";
+import { graphql } from "@/gql";
+import { IssueStatusType } from "@/gql/graphql";
+import { createAbilitySubject } from "@/lib/ability";
+import {
+  formValue,
+  useFormRequest,
+  workspaceRequest,
+} from "../components/workspace-form";
+import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-context";
+import type { MoveIssueStatusInput } from "@/gql/graphql";
+
+const issueStatusesQuery = graphql(`
+  query WorkspaceIssueStatusesForSettings {
+    selectedWorkspace {
+      id
+      issueStatuses(first: 50) {
+        edges {
+          node {
+            id
+            name
+            color
+            description
+            type
+          }
+        }
+      }
+    }
+  }
+`);
+
+const createStatus = graphql(`
+  mutation CreateIssueStatus($input: CreateIssueStatusInput!) {
+    createIssueStatus(input: $input) {
+      id
+    }
+  }
+`);
+
+const updateStatus = graphql(`
+  mutation UpdateIssueStatus($id: ID!, $input: UpdateIssueStatusInput!) {
+    updateIssueStatus(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+const moveStatusMutation = graphql(`
+  mutation MoveIssueStatus($id: ID!, $input: MoveIssueStatusInput!) {
+    moveIssueStatus(id: $id, input: $input) {
+      id
+    }
+  }
+`);
+
+export const Route = createFileRoute(
+  "/_authenticated/workspaces/$workspaceSlug/issue-statuses/",
+)({
+  component: IssueStatusesPage,
+});
+
+function IssueStatusesPage() {
+  const { t } = useTranslation("issue");
+  const ability = useAbility();
+  const workspace = useSelectedWorkspaceContext();
+
+  return (
+    <Page title={t("status_settings.title")}>
+      <PageLayout>
+        <PageLayoutSection>
+          {ability.can("read", "IssueStatus") ? (
+            <WorkspaceIssueStatusSettings
+              key={workspace.id}
+              canEdit={ability.can(
+                "update",
+                createAbilitySubject("Workspace", workspace),
+              )}
+            />
+          ) : (
+            <p>{t("status_settings.read_denied")}</p>
+          )}
+        </PageLayoutSection>
+      </PageLayout>
+    </Page>
+  );
+}
+
+function WorkspaceIssueStatusSettings({ canEdit }: { canEdit: boolean }) {
+  const { t } = useTranslation(["issue", "common"]);
+  const workspace = useSelectedWorkspaceContext();
+  const context = workspaceRequest(workspace.slug);
+  const { data, error, loading, refetch } = useQuery(issueStatusesQuery, {
+    context,
+    fetchPolicy: "no-cache",
+  });
+  const [create] = useMutation(createStatus, { context });
+  const [update] = useMutation(updateStatus, { context });
+  const [moveStatus] = useMutation(moveStatusMutation, { context });
+  const [editing, setEditing] = useState<string | null>();
+  const [category, setCategory] = useState<IssueStatusType>("UNSTARTED");
+  const [moving, setMoving] = useState(false);
+  const [dragging, setDragging] = useState<{
+    id: string;
+    type: IssueStatusType;
+  }>();
+  const [reorderFailed, setReorderFailed] = useState(false);
+  const { pending, failed, submit } = useFormRequest();
+  const categories = [
+    { value: IssueStatusType.TRIAGE, label: t("status_triage") },
+    { value: IssueStatusType.BACKLOG, label: t("status_backlog") },
+    { value: IssueStatusType.UNSTARTED, label: t("status_todo") },
+    { value: IssueStatusType.STARTED, label: t("status_in_progress") },
+    { value: IssueStatusType.COMPLETED, label: t("status_done") },
+    { value: IssueStatusType.CANCELED, label: t("status_canceled") },
+    { value: IssueStatusType.DUPLICATE, label: t("status_duplicate") },
+  ];
+  const statuses =
+    data?.selectedWorkspace?.issueStatuses.edges.map(({ node }) => node) ?? [];
+  const editedStatus = statuses.find((status) => status.id === editing);
+
+  async function move(id: string, input: MoveIssueStatusInput) {
+    setMoving(true);
+    setReorderFailed(false);
+    try {
+      await moveStatus({ variables: { id, input } });
+      await refetch();
+    } catch {
+      setReorderFailed(true);
+    } finally {
+      setMoving(false);
+    }
+  }
+
+  return (
+    <div className="max-w-3xl space-y-4">
+      {loading && <p role="status">{t("loading")}</p>}
+      {error && <p role="alert">{t("status_settings.load_failed")}</p>}
+      {reorderFailed && <p role="alert">{t("status_settings.save_failed")}</p>}
+      {canEdit && data && editing === undefined && (
+        <Button
+          disabled={statuses.length >= 50}
+          onClick={() => setEditing(null)}
+        >
+          {t("status_settings.new_status")}
+        </Button>
+      )}
+      {canEdit && editing !== undefined && (
+        <form
+          key={editing ?? "new"}
+          className="rounded-md border p-4"
+          onSubmit={(event) =>
+            void submit(event, async (values) => {
+              const input = {
+                name: formValue(values, "name"),
+                color: formValue(values, "color"),
+                description: formValue(values, "description").trim() || null,
+              };
+              if (editedStatus)
+                await update({
+                  variables: { id: editedStatus.id, input },
+                });
+              else
+                await create({
+                  variables: { input: { ...input, type: category } },
+                });
+              setEditing(undefined);
+              await refetch();
+            })
+          }
+        >
+          <FieldSet disabled={pending}>
+            <Input
+              name="name"
+              label={t("status_settings.name")}
+              defaultValue={editedStatus?.name}
+              maxLength={120}
+              required
+            />
+            <Input
+              name="color"
+              label={t("status_settings.color")}
+              type="color"
+              className="w-24"
+              defaultValue={editedStatus?.color ?? "#64748b"}
+            />
+            <Textarea
+              name="description"
+              label={t("status_settings.description")}
+              defaultValue={editedStatus?.description ?? ""}
+              maxLength={5000}
+            />
+            {!editedStatus && (
+              <Select<IssueStatusType>
+                label={t("status_settings.category")}
+                items={categories}
+                value={category}
+                onValueChange={(value) => {
+                  if (value) setCategory(value);
+                }}
+              />
+            )}
+            {failed && <p role="alert">{t("status_settings.save_failed")}</p>}
+            <div className="flex gap-2">
+              <Button type="submit">{t("common:action.save")}</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditing(undefined)}
+              >
+                {t("common:action.cancel")}
+              </Button>
+            </div>
+          </FieldSet>
+        </form>
+      )}
+      {data &&
+        categories.map(({ value: type, label }) => {
+          const group = statuses.filter((status) => status.type === type);
+          if (group.length === 0) return null;
+          return (
+            <section key={type} className="space-y-2" aria-label={label}>
+              <h2 className="font-medium">{label}</h2>
+              <ul className="divide-y rounded-md border">
+                {group.map((status, index) => (
+                  <li
+                    key={status.id}
+                    className="flex flex-wrap items-center justify-between gap-2 p-2"
+                    onDragOver={(event) => {
+                      if (
+                        !moving &&
+                        dragging?.type === type &&
+                        dragging.id !== status.id
+                      ) {
+                        event.preventDefault();
+                        event.dataTransfer.dropEffect = "move";
+                      }
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (
+                        moving ||
+                        dragging?.type !== type ||
+                        dragging.id === status.id
+                      )
+                        return;
+                      const row = event.currentTarget.getBoundingClientRect();
+                      const before = event.clientY < row.top + row.height / 2;
+                      void move(
+                        dragging.id,
+                        before
+                          ? { beforeId: status.id }
+                          : { afterId: status.id },
+                      );
+                      setDragging(undefined);
+                    }}
+                  >
+                    <div className="min-w-0 space-y-1 px-2">
+                      <span className="flex items-center gap-2">
+                        {canEdit && group.length > 1 && (
+                          <span
+                            draggable={!moving && !pending}
+                            className="cursor-grab active:cursor-grabbing"
+                            title={t("status_settings.drag_to_reorder")}
+                            onDragStart={(event) => {
+                              event.dataTransfer.effectAllowed = "move";
+                              event.dataTransfer.setData(
+                                "text/plain",
+                                status.id,
+                              );
+                              setDragging({ id: status.id, type });
+                            }}
+                            onDragEnd={() => setDragging(undefined)}
+                          >
+                            <GripVertical
+                              className="text-muted-foreground size-4"
+                              aria-hidden
+                            />
+                          </span>
+                        )}
+                        <svg aria-hidden className="size-3" viewBox="0 0 8 8">
+                          <circle cx="4" cy="4" r="4" fill={status.color} />
+                        </svg>
+                        {status.name}
+                      </span>
+                      {status.description && (
+                        <p className="text-muted-foreground text-sm wrap-anywhere">
+                          {status.description}
+                        </p>
+                      )}
+                    </div>
+                    {canEdit && (
+                      <div className="flex flex-wrap gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={moving || pending}
+                          onClick={() => setEditing(status.id)}
+                        >
+                          {t("common:action.edit")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={index === 0 || moving || pending}
+                          onClick={() =>
+                            void move(status.id, {
+                              beforeId: group[index - 1].id,
+                            })
+                          }
+                        >
+                          {t("status_settings.move_up")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={
+                            index === group.length - 1 || moving || pending
+                          }
+                          onClick={() =>
+                            void move(status.id, {
+                              afterId: group[index + 1].id,
+                            })
+                          }
+                        >
+                          {t("status_settings.move_down")}
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+    </div>
+  );
+}

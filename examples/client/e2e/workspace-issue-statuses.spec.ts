@@ -1,0 +1,160 @@
+import { expect, test } from "@playwright/test";
+
+import { signInAsE2eAdministrator } from "./utils/auth";
+import { graphqlRequest } from "./utils/graphql";
+import { createWorkspaceByApi } from "./utils/workspace";
+
+test.use({ timezoneId: "America/Los_Angeles" });
+
+test("customizes issue statuses, assigns a dated issue, and filters by content and label", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Issue status workspace");
+  const base = `/workspaces/${workspace.slug}`;
+  const { currentWorkspaceMember } = await graphqlRequest<{
+    currentWorkspaceMember: { id: string; name: string };
+  }>(
+    page.request,
+    "query { currentWorkspaceMember { id name } }",
+    {},
+    { "x-workspace": workspace.slug },
+  );
+
+  await page.goto(`${base}/workflow`);
+  await expect(page).toHaveURL(`${base}/issue-statuses`);
+  await page.getByRole("button", { name: "New status" }).click();
+  await page.getByLabel("Status name").fill("Needs review");
+  await page.getByLabel("Color", { exact: true }).fill("#2563eb");
+  await page.getByLabel("Status description").fill("Awaiting a reviewer.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const original = page
+    .getByRole("listitem")
+    .filter({ hasText: "Needs review" });
+  await original.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Color", { exact: true })).toHaveValue(
+    "#2563eb",
+  );
+  await expect(page.getByLabel("Status description")).toHaveValue(
+    "Awaiting a reviewer.",
+  );
+  await page.getByLabel("Status name").fill("Ready for review");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const ready = page
+    .getByRole("listitem")
+    .filter({ hasText: "Ready for review" });
+  const todo = page.getByRole("region", { name: "Todo", exact: true });
+  const target = todo.getByRole("listitem").filter({ hasText: /^Todo/ });
+  await ready.getByTitle("Drag to reorder").dragTo(target, {
+    targetPosition: { x: 20, y: 3 },
+  });
+  await expect(todo.getByRole("listitem").first()).toContainText(
+    "Ready for review",
+  );
+  await expect(ready.getByText("Awaiting a reviewer.")).toBeVisible();
+  await expect(ready.locator("circle[fill]")).toHaveAttribute(
+    "fill",
+    "#2563eb",
+  );
+
+  for (const category of ["Triage", "Duplicate"]) {
+    await page.getByRole("button", { name: "New status" }).click();
+    await page.getByLabel("Status name").fill(category);
+    await page.getByRole("combobox", { name: "Category", exact: true }).click();
+    await page.getByRole("option", { name: category, exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(
+      page
+        .getByRole("region", { name: category, exact: true })
+        .getByRole("listitem"),
+    ).toContainText(category);
+  }
+
+  await page.goto(`${base}/issues`);
+  await page.getByRole("button", { name: "New issue" }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Review release notes");
+  const deadline = page.getByLabel("Deadline (America/Los_Angeles)");
+  await deadline.fill("2027-03-14T02:30");
+  await expect(deadline).toHaveJSProperty(
+    "validationMessage",
+    "This local time does not exist in your time zone.",
+  );
+  await deadline.fill("2027-02-28T23:30:45.123");
+  await page.getByRole("combobox", { name: "Assignee", exact: true }).click();
+  await page
+    .getByRole("option", { name: currentWorkspaceMember.name, exact: true })
+    .click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const issue = page
+    .getByRole("listitem")
+    .filter({ hasText: "Review release notes" });
+  await expect(issue).toContainText("Ready for review");
+  await expect(issue).toContainText(currentWorkspaceMember.name);
+  await expect(issue.locator("time")).toHaveAttribute(
+    "datetime",
+    "2027-03-01T07:30:45.123Z",
+  );
+  await issue.getByRole("button", { name: "Edit #1" }).click();
+  await expect(deadline).toHaveValue("2027-02-28T23:30:45.123");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const { issues } = await graphqlRequest<{
+    issues: { edges: Array<{ node: { id: string } }> };
+  }>(
+    page.request,
+    "query { issues(first: 1) { edges { node { id } } } }",
+    {},
+    { "x-workspace": workspace.slug },
+  );
+  const { createLabel } = await graphqlRequest<{ createLabel: { id: string } }>(
+    page.request,
+    'mutation { createLabel(input: { name: "Release", color: "#2563eb" }) { id } }',
+    {},
+    { "x-workspace": workspace.slug },
+  );
+  await graphqlRequest(
+    page.request,
+    "mutation ($input: SetIssueLabelsInput!) { setIssueLabels(input: $input) { id } }",
+    {
+      input: { issueId: issues.edges[0].node.id, labelIds: [createLabel.id] },
+    },
+    { "x-workspace": workspace.slug },
+  );
+  await page.reload();
+
+  await page.getByRole("combobox", { name: "Filter by label" }).click();
+  await page.getByRole("option", { name: "Release", exact: true }).click();
+  await page.getByLabel("Search issues").fill("no match");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(issue).toHaveCount(0);
+  await page.getByLabel("Search issues").fill("release notes");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(issue).toBeVisible();
+  await expect(page.getByText("1 issue", { exact: true })).toBeVisible();
+
+  await page.evaluate(() => localStorage.setItem("i18nextLng", "zh"));
+  await page.goto(`${base}/issue-statuses`);
+  await expect(
+    page.getByRole("heading", { name: "任务状态", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "新建状态", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Ready for review", { exact: true }),
+  ).toBeVisible();
+  await page.goto(`${base}/issues`);
+  await page.getByRole("button", { name: "新建任务", exact: true }).click();
+  await page.getByRole("combobox", { name: "状态", exact: true }).click();
+  await expect(
+    page.getByRole("option", { name: "待处理", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "Ready for review", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "待分流", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("option", { name: "重复", exact: true }),
+  ).toBeVisible();
+});

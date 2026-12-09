@@ -273,7 +273,7 @@ export class IssueService {
 
 `DatabaseModuleOptions` omits MikroORM's root `subscribers` option so subscribers stay decoupled from the root module and participate in NestJS DI. Place `EventSubscriber` classes in `subscribers/<name>.subscriber.ts`, decorate them with `@Injectable()`, inject `EntityManager` (plus any singleton NestJS services you need), and register the instance via `em.getEventManager().registerSubscriber(this)` in the constructor. Keep subscribers default-scoped singletons with no direct or transitive request-scoped dependencies—otherwise NestJS defers instantiation and the constructor never runs at bootstrap:
 
-```typescript title="src/app/workflow-state/subscribers/workspace-states.subscriber.ts"
+```typescript title="src/app/issue-status/subscribers/workspace-issue-statuses.subscriber.ts"
 import {
   ChangeSetType,
   EntityManager,
@@ -283,10 +283,10 @@ import {
 import { Workspace } from "@nest-boot/auth";
 import { Injectable } from "@nestjs/common";
 
-import { WorkflowState } from "../entities/workflow-state.entity.js";
+import { IssueStatus } from "../entities/issue-status.entity.js";
 
 @Injectable()
-export class WorkspaceStatesSubscriber implements EventSubscriber {
+export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
   constructor(em: EntityManager) {
     em.getEventManager().registerSubscriber(this);
   }
@@ -296,11 +296,11 @@ export class WorkspaceStatesSubscriber implements EventSubscriber {
       if (type !== ChangeSetType.CREATE || !(entity instanceof Workspace)) {
         continue;
       }
-      const state = em.create(WorkflowState, {
+      const status = em.create(IssueStatus, {
         name: "Backlog",
         workspace: entity,
       });
-      uow.computeChangeSet(state);
+      uow.computeChangeSet(status);
     }
   }
 }
@@ -308,20 +308,20 @@ export class WorkspaceStatesSubscriber implements EventSubscriber {
 
 Add the subscriber to the domain module's `providers` array (the module's `DatabaseModule.forFeature(...)` import already exposes `EntityManager`):
 
-```typescript title="src/app/workflow-state/workflow-state.module.ts"
+```typescript title="src/app/issue-status/issue-status.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
 import { Module } from "@nestjs/common";
 
-import { WorkflowStateRepository } from "./repositories/workflow-state.repository.js";
-import { WorkspaceStatesSubscriber } from "./subscribers/workspace-states.subscriber.js";
+import { IssueStatusRepository } from "./repositories/issue-status.repository.js";
+import { WorkspaceIssueStatusesSubscriber } from "./subscribers/workspace-issue-statuses.subscriber.js";
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ repositories: [WorkflowStateRepository] }),
+    DatabaseModule.forFeature({ repositories: [IssueStatusRepository] }),
   ],
-  providers: [WorkspaceStatesSubscriber],
+  providers: [WorkspaceIssueStatusesSubscriber],
 })
-export class WorkflowStateModule {}
+export class IssueStatusModule {}
 ```
 
 ## `nb database` CLI Reference

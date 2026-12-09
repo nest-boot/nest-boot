@@ -9,19 +9,21 @@ test("reorders issues by dragging or using row controls", async ({ page }) => {
   const workspace = await createWorkspaceByApi(page, "Issue order workspace");
   const headers = { "x-workspace": workspace.slug };
   const { selectedWorkspace } = await graphqlRequest<{
-    selectedWorkspace: { states: { edges: Array<{ node: { id: string } }> } };
+    selectedWorkspace: {
+      issueStatuses: { edges: Array<{ node: { id: string } }> };
+    };
   }>(
     page.request,
-    "query { selectedWorkspace { states(first: 1) { edges { node { id } } } } }",
+    "query { selectedWorkspace { issueStatuses(first: 1) { edges { node { id } } } } }",
     {},
     headers,
   );
-  const stateId = selectedWorkspace.states.edges[0].node.id;
+  const statusId = selectedWorkspace.issueStatuses.edges[0].node.id;
   for (const title of ["First task", "Second task", "Third task"]) {
     await graphqlRequest(
       page.request,
       "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
-      { input: { title, stateId, priority: 0 } },
+      { input: { title, statusId, priority: 0 } },
       headers,
     );
   }

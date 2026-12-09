@@ -6,7 +6,7 @@
   },
   "project_management_read": {
     "name": "View Projects and Issues",
-    "description": "View workflow states, projects, and issues in the current workspace"
+    "description": "View issue statuses, projects, and issues in the current workspace"
   },
   "project_management_write": {
     "name": "Create Projects and Issues",
