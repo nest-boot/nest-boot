@@ -45,6 +45,7 @@ const roles = new Map<
   ["object", { directory: "dtos", suffix: "" }],
   ["repository", { directory: "repositories", suffix: "Repository" }],
   ["service", { directory: "services", suffix: "Service" }],
+  ["subscriber", { directory: "subscribers", suffix: "Subscriber" }],
 ]);
 
 type ClassNode = TSESTree.ClassDeclaration | TSESTree.ClassExpression;

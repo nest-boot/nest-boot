@@ -7,6 +7,7 @@ import { WorkflowStateRepository } from './repositories/workflow-state.repositor
 import { WorkflowStateResolver } from './resolvers/workflow-state.resolver.js';
 import { WorkspaceStatesResolver } from './resolvers/workspace-states.resolver.js';
 import { WorkflowStateService } from './services/workflow-state.service.js';
+import { WorkspaceStatesSubscriber } from './subscribers/workspace-states.subscriber.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { WorkflowStateService } from './services/workflow-state.service.js';
     WorkflowStateService,
     WorkspaceStatesResolver,
     WorkflowStateResolver,
+    WorkspaceStatesSubscriber,
   ],
   exports: [WorkflowStateService],
 })

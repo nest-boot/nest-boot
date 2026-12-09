@@ -102,3 +102,42 @@ export class IssueLabelService {
 ```
 
 - When locking multiple rows with `LockMode.PESSIMISTIC_WRITE`, acquire locks in deterministic sorted ID order (`orderBy: { id: "asc" }`) or under a workspace sequence mutex row to prevent deadlocks.
+
+## Event Subscribers
+
+`DatabaseModuleOptions` omits MikroORM's root `subscribers` option so subscribers stay decoupled from the root module and support NestJS DI. Place `EventSubscriber` classes in `subscribers/<name>.subscriber.ts`, decorate with `@Injectable()`, inject `EntityManager` (plus only singleton NestJS dependencies—never direct or transitive request-scoped providers, which would defer instantiation and skip registration at bootstrap), and register in the constructor:
+
+```ts
+import {
+  ChangeSetType,
+  EntityManager,
+  type EventSubscriber,
+  type FlushEventArgs,
+} from "@mikro-orm/core";
+import { Workspace } from "@nest-boot/auth";
+import { Injectable } from "@nestjs/common";
+
+import { WorkflowState } from "../entities/workflow-state.entity.js";
+
+@Injectable()
+export class WorkspaceStatesSubscriber implements EventSubscriber {
+  constructor(em: EntityManager) {
+    em.getEventManager().registerSubscriber(this);
+  }
+
+  onFlush({ em, uow }: FlushEventArgs): void {
+    for (const { entity, type } of uow.getChangeSets()) {
+      if (type !== ChangeSetType.CREATE || !(entity instanceof Workspace)) {
+        continue;
+      }
+      const state = em.create(WorkflowState, {
+        name: "Backlog",
+        workspace: entity,
+      });
+      uow.computeChangeSet(state);
+    }
+  }
+}
+```
+
+Add the subscriber to the owning module's `providers` array (`DatabaseModule.forFeature(...)` already exposes `EntityManager`). Avoid calling `em.flush()` inside subscriber hooks; use `args.em` / `uow.computeChangeSet(...)` instead.

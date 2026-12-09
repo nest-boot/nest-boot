@@ -1,10 +1,14 @@
 import type { ForkOptions } from "@mikro-orm/core";
 import { MikroOrmModuleOptions as BaseDatabaseModuleOptions } from "@mikro-orm/nestjs";
 
-/** Configuration options for the MikroORM module (excludes context management handled internally). */
+/**
+ * Configuration options for the MikroORM module (excludes context management handled internally
+ * and root `subscribers`, which should be registered as `@Injectable()` providers via
+ * `em.getEventManager().registerSubscriber(this)`).
+ */
 export type DatabaseModuleOptions = Omit<
   BaseDatabaseModuleOptions,
-  "registerRequestContext" | "context" | "forRoutesPath"
+  "registerRequestContext" | "context" | "forRoutesPath" | "subscribers"
 > & {
   /**
    * Creates the native database session for each request-scoped EntityManager.
@@ -18,4 +22,11 @@ export type DatabaseModuleOptions = Omit<
    * defaulting to `true`.
    */
   healthCheck?: boolean;
+
+  /**
+   * Disallowed in root options; register `EventSubscriber` classes as singleton
+   * `@Injectable()` providers in their owning module and call
+   * `em.getEventManager().registerSubscriber(this)` in the constructor.
+   */
+  subscribers?: never;
 };

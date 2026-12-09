@@ -14,13 +14,13 @@ type DecoratedNode =
  * Resolves a named or namespace member import without matching local lookalikes.
  * @param reference - Expression referencing the imported value.
  * @param sourceCode - Source used to look up lexical bindings.
- * @param source - Module that exports the value.
+ * @param source - Module specifier or predicate matching the exporting module.
  * @returns The imported name, when the reference is bound to that module.
  */
 export function importedReferenceName(
   reference: TSESTree.Expression,
   sourceCode: Readonly<TSESLint.SourceCode>,
-  source: string,
+  source: string | ((moduleSpecifier: string) => boolean),
 ): string | undefined {
   const property =
     reference.type === AST_NODE_TYPES.MemberExpression &&
@@ -35,6 +35,11 @@ export function importedReferenceName(
   if (identifier.type !== AST_NODE_TYPES.Identifier) {
     return;
   }
+
+  const matchesSource =
+    typeof source === "function"
+      ? source
+      : (moduleSpecifier: string) => moduleSpecifier === source;
 
   for (
     let scope: ReturnType<TSESLint.SourceCode["getScope"]> | null =
@@ -51,7 +56,7 @@ export function importedReferenceName(
       if (
         definition.type !== Scope.DefinitionType.ImportBinding ||
         definition.parent.type !== AST_NODE_TYPES.ImportDeclaration ||
-        definition.parent.source.value !== source
+        !matchesSource(definition.parent.source.value)
       ) {
         continue;
       }

@@ -451,4 +451,240 @@ describe("@nest-boot/eslint/app", () => {
       rmSync(cwd, { recursive: true, force: true });
     }
   });
+
+  it("enforces subscribers/*.subscriber.ts naming and layer boundaries", async () => {
+    const packageRoot = resolve(import.meta.dirname, "..");
+    const cwd = mkdtempSync(join(packageRoot, ".eslint-app-subscribers-"));
+    try {
+      for (const dir of [
+        "src/app/issue/controllers",
+        "src/app/issue/entities",
+        "src/app/issue/repositories",
+        "src/app/issue/services",
+        "src/app/issue/subscribers",
+        "src/app/issue/tools",
+      ]) {
+        mkdirSync(join(cwd, dir), { recursive: true });
+      }
+
+      writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ private: true, type: "module" }),
+      );
+      writeFileSync(
+        join(cwd, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            experimentalDecorators: true,
+            paths: { "@/*": ["./src/*"] },
+          },
+          include: ["src/**/*.ts"],
+        }),
+      );
+
+      writeFileSync(
+        join(cwd, "src/app/issue/entities/issue.entity.ts"),
+        'import { BaseEntity } from "@nest-boot/database";\nexport class Issue extends BaseEntity {}\n',
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/repositories/issue.repository.ts"),
+        [
+          'import { EntityRepository, Repository } from "@nest-boot/database";',
+          "",
+          'import { Issue } from "../entities/issue.entity.js";',
+          "",
+          "@Repository(Issue)",
+          "export class IssueRepository extends EntityRepository<Issue> {}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/services/issue.service.ts"),
+        "export class IssueService {}\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/controllers/issue.controller.ts"),
+        "export class IssueController {}\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/tools/create-issue.tool.ts"),
+        "export class CreateIssueTool {}\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/subscribers/issue-audit.subscriber.ts"),
+        [
+          'import { EntityManager, type EventSubscriber } from "@mikro-orm/core";',
+          'import { Injectable } from "@nestjs/common";',
+          "",
+          'import { Issue } from "../entities/issue.entity.js";',
+          'import { IssueRepository } from "../repositories/issue.repository.js";',
+          'import { IssueService } from "../services/issue.service.js";',
+          "",
+          "@Injectable()",
+          "export class IssueAuditSubscriber implements EventSubscriber {",
+          "  constructor(",
+          "    em: EntityManager,",
+          "    private readonly issueRepository: IssueRepository,",
+          "    private readonly issueService: IssueService,",
+          "  ) {",
+          "    em.getEventManager().registerSubscriber(this);",
+          "  }",
+          "",
+          "  getSubscribedEntities() {",
+          "    return [Issue];",
+          "  }",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/subscribers/bad-subscriber.ts"),
+        [
+          'import type { EventSubscriber } from "@mikro-orm/core";',
+          "",
+          "export class BadSubscriber implements EventSubscriber {}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/subscribers/bad-layer.subscriber.ts"),
+        [
+          'import type { EventSubscriber } from "@mikro-orm/core";',
+          "",
+          'import { IssueController } from "../controllers/issue.controller.js";',
+          'import { CreateIssueTool } from "../tools/create-issue.tool.js";',
+          "",
+          "export class BadLayerSubscriber implements EventSubscriber {",
+          "  readonly controller?: IssueController;",
+          "  readonly tool?: CreateIssueTool;",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/subscribers/plain.subscriber.ts"),
+        "export class PlainSubscriber {}\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/reexport-layer.ts"),
+        [
+          'export { IssueController } from "./controllers/issue.controller.js";',
+          'export { IssueAuditSubscriber } from "./subscribers/issue-audit.subscriber.js";',
+          'export { CreateIssueTool } from "./tools/create-issue.tool.js";',
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/subscribers/bad-reexport.subscriber.ts"),
+        [
+          'import { IssueController, CreateIssueTool } from "../reexport-layer.js";',
+          "",
+          "export class BadReexportSubscriber {",
+          "  readonly controller?: IssueController;",
+          "  readonly tool?: CreateIssueTool;",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/controllers/bad-reexport.controller.ts"),
+        [
+          'import { IssueAuditSubscriber } from "../reexport-layer.js";',
+          "",
+          "export class BadReexportController {",
+          "  readonly subscriber?: IssueAuditSubscriber;",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/services/misplaced-subscriber.service.ts"),
+        [
+          'import type { EventSubscriber } from "@mikro-orm/core";',
+          "",
+          'import { IssueAuditSubscriber } from "../subscribers/issue-audit.subscriber.js";',
+          "",
+          "export class MisplacedSubscriber implements EventSubscriber {",
+          "  readonly existing?: IssueAuditSubscriber;",
+          "}",
+        ].join("\n") + "\n",
+      );
+
+      const eslint = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: app,
+      });
+
+      const results = await eslint.lintFiles([
+        "src/app/issue/subscribers/issue-audit.subscriber.ts",
+        "src/app/issue/subscribers/plain.subscriber.ts",
+        "src/app/issue/subscribers/bad-subscriber.ts",
+        "src/app/issue/subscribers/bad-layer.subscriber.ts",
+        "src/app/issue/subscribers/bad-reexport.subscriber.ts",
+        "src/app/issue/controllers/bad-reexport.controller.ts",
+        "src/app/issue/services/misplaced-subscriber.service.ts",
+      ]);
+      const byRel = Object.fromEntries(
+        results.map((res) => [
+          res.filePath.slice(cwd.length + 1),
+          res.messages,
+        ]),
+      );
+
+      expect(
+        byRel["src/app/issue/subscribers/issue-audit.subscriber.ts"]?.filter(
+          (m) =>
+            (m.ruleId?.startsWith("app-structure/") ?? false) ||
+            (m.ruleId?.startsWith("check-file/") ?? false),
+        ),
+      ).toEqual([]);
+      expect(byRel["src/app/issue/subscribers/plain.subscriber.ts"]).toEqual(
+        [],
+      );
+
+      const badSubscriberRules =
+        byRel["src/app/issue/subscribers/bad-subscriber.ts"]?.map(
+          (m) => m.ruleId,
+        ) ?? [];
+      expect(badSubscriberRules).toContain(
+        "check-file/filename-naming-convention",
+      );
+      expect(badSubscriberRules).toContain("app-structure/class-definition");
+
+      const badLayerMessages =
+        byRel["src/app/issue/subscribers/bad-layer.subscriber.ts"]?.filter(
+          (m) => m.ruleId === "app-structure/dependencies",
+        ) ?? [];
+      expect(badLayerMessages).toHaveLength(2);
+
+      expect(
+        byRel["src/app/issue/subscribers/bad-reexport.subscriber.ts"],
+      ).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/reexported-dependencies",
+        }),
+      );
+      expect(
+        byRel["src/app/issue/controllers/bad-reexport.controller.ts"],
+      ).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/reexported-dependencies",
+        }),
+      );
+
+      const misplacedMessages =
+        byRel["src/app/issue/services/misplaced-subscriber.service.ts"] ?? [];
+      expect(misplacedMessages).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/class-definition",
+          message: expect.stringContaining(
+            "subscribers/misplaced.subscriber.ts",
+          ),
+        }),
+      );
+      expect(misplacedMessages).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/dependencies",
+        }),
+      );
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });

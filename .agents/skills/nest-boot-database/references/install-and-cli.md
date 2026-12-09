@@ -19,7 +19,7 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/req
 
 Built-in defaults include `dataloader: DataloaderType.ALL`, `entityRepository: EntityRepository`, `findOneOrFailHandler` throwing NestJS `NotFoundException`, `timezone: "UTC"`, `metadataProvider: TsMorphMetadataProvider`, `metadataCache: { enabled: false }` (required when using RLS `policies` callbacks), `autoLoadEntities: true`, and `healthCheck: true`.
 
-When customizing root options asynchronously (for example, injecting RLS `session` callbacks or subscribers), pass `driver` at the top level of `forRootAsync`:
+When customizing root options asynchronously (for example, configuring RLS `session` callbacks), pass `driver` at the top level of `forRootAsync`:
 
 ```ts
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";

@@ -37,7 +37,13 @@ const supportRoles = new Set([
 export function createLayerDependencyRule(
   preset: "app" | "library",
 ): TSESLint.RuleModule<
-  "entry" | "mastra" | "service" | "repository" | "model" | "support"
+  | "entry"
+  | "mastra"
+  | "service"
+  | "subscriber"
+  | "repository"
+  | "model"
+  | "support"
 > {
   return {
     meta: {
@@ -45,15 +51,17 @@ export function createLayerDependencyRule(
       schema: [],
       messages: {
         entry:
-          "Access persistence through a domain service instead of depending on a repository in an entry class.",
+          "Access persistence through a domain service instead of depending on a repository or subscriber in an entry class.",
         mastra:
-          "Delegate persistence to a domain service; a Mastra provider cannot depend on a repository or an application entry.",
+          "Delegate persistence to a domain service; a Mastra provider cannot depend on a repository, subscriber, or application entry.",
         service:
-          "A service cannot depend on a controller, resolver, command, processor, or scheduler; move shared domain logic into a service.",
+          "A service cannot depend on a subscriber, controller, resolver, command, processor, or scheduler; move shared domain logic into a service.",
+        subscriber:
+          "A subscriber cannot depend on a Mastra provider or application entry; keep domain logic in services and persistence hooks in subscribers.",
         repository:
-          "A repository cannot depend on a service, Mastra provider, or application entry; keep orchestration in services and persistence queries in repositories.",
+          "A repository cannot depend on a service, subscriber, Mastra provider, or application entry; keep orchestration in services and persistence queries in repositories.",
         model:
-          "An entity or DTO cannot depend on a repository, service, Mastra provider, or application entry.",
+          "An entity or DTO cannot depend on a repository, service, subscriber, Mastra provider, or application entry.",
         support:
           "Keep utilities, connection definitions, enums, schemas, interfaces, and types pure; move persistence queries to a custom EntityRepository and orchestration to a domain service.",
       },
@@ -68,6 +76,7 @@ export function createLayerDependencyRule(
       const isEntry = preset === "app" && entryRoles.has(currentRole);
       const isMastra = preset === "app" && mastraRoles.has(currentRole);
       const isService = currentRole === "service";
+      const isSubscriber = preset === "app" && currentRole === "subscriber";
       const isRepository = currentRole === "repository";
       const isSupport = supportRoles.has(currentRole);
       const currentMessageId = isEntry
@@ -76,11 +85,13 @@ export function createLayerDependencyRule(
           ? "mastra"
           : isService
             ? "service"
-            : isRepository
-              ? "repository"
-              : isSupport
-                ? "support"
-                : "model";
+            : isSubscriber
+              ? "subscriber"
+              : isRepository
+                ? "repository"
+                : isSupport
+                  ? "support"
+                  : "model";
       const { program, esTreeNodeToTSNodeMap } =
         ESLintUtils.getParserServices(context);
       const checker = program.getTypeChecker();
@@ -102,23 +113,36 @@ export function createLayerDependencyRule(
               return false;
             }
             const isTargetMastra = preset === "app" && mastraRoles.has(role);
+            const isTargetSubscriber =
+              preset === "app" && role === "subscriber";
             if (isEntry) {
-              return role === "repository";
+              return role === "repository" || isTargetSubscriber;
             }
             if (isMastra) {
-              return role === "repository" || entryRoles.has(role);
+              return (
+                role === "repository" ||
+                isTargetSubscriber ||
+                entryRoles.has(role)
+              );
             }
             if (isService) {
-              return entryRoles.has(role);
+              return entryRoles.has(role) || isTargetSubscriber;
+            }
+            if (isSubscriber) {
+              return isTargetMastra || entryRoles.has(role);
             }
             if (isRepository) {
               return (
-                role === "service" || isTargetMastra || entryRoles.has(role)
+                role === "service" ||
+                isTargetSubscriber ||
+                isTargetMastra ||
+                entryRoles.has(role)
               );
             }
             return (
               role === "repository" ||
               role === "service" ||
+              isTargetSubscriber ||
               isTargetMastra ||
               entryRoles.has(role)
             );

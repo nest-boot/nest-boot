@@ -363,6 +363,23 @@ describe("DatabaseModule", () => {
     expect(session).not.toHaveBeenCalled();
   });
 
+  it("rejects subscribers passed via DatabaseModuleOptions at runtime", async () => {
+    await expect(
+      runResolveDatabaseOptions({
+        dbName: "memory://",
+        subscribers: [],
+      } as Parameters<typeof DatabaseModule.forRoot>[0]),
+    ).rejects.toThrow(
+      'DatabaseModuleOptions does not support "subscribers". Register EventSubscriber classes as @Injectable() providers in their owning module and call em.getEventManager().registerSubscriber(this) in the constructor.',
+    );
+
+    const config = await runResolveDatabaseOptions({
+      dbName: "memory://",
+      subscribers: undefined,
+    } as Parameters<typeof DatabaseModule.forRoot>[0]);
+    expect(config).not.toHaveProperty("subscribers");
+  });
+
   it("evaluates the session factory separately inside each request context", async () => {
     const fork = vi.fn(() => ({}) as EntityManager);
     const orm = { em: { fork } } as unknown as MikroORM;

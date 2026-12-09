@@ -161,6 +161,8 @@ describe('application class definitions', () => {
     gql + '@gql.Resolver() export class ProjectIssuesResolver {}';
   const repository = db + '@Repository(Issue) export class IssueRepository {}';
   const service = 'export class IssueService {}';
+  const subscriber =
+    "import type { EventSubscriber } from '@mikro-orm/core'; export class IssueAuditSubscriber implements EventSubscriber {}";
   const object = gql + '@gql.ObjectType() export class IssueSummary {}';
   const storedIssue =
     entity + gql + '@Stored() @gql.ObjectType() export class Issue {}';
@@ -168,6 +170,7 @@ describe('application class definitions', () => {
   it.each([
     ['repositories/issue.repository.ts', repository],
     ['services/issue.service.ts', service],
+    ['subscribers/issue-audit.subscriber.ts', subscriber],
     ['entities/issue.entity.ts', storedIssue],
     [
       'entities/issue.entity.ts',
@@ -228,6 +231,21 @@ describe('application class definitions', () => {
     ],
     ['services/other.service.ts', service, 'services/issue.service.ts'],
     ['services/issue.service.ts', 'export class Unrelated {}', 'IssueService'],
+    [
+      'subscribers/other.subscriber.ts',
+      subscriber,
+      'subscribers/issue-audit.subscriber.ts',
+    ],
+    [
+      'subscribers/issue-audit.subscriber.ts',
+      'export class Unrelated {}',
+      'IssueAuditSubscriber',
+    ],
+    [
+      'services/issue-audit.service.ts',
+      subscriber,
+      'subscribers/issue-audit.subscriber.ts',
+    ],
     ['entities/other.entity.ts', storedIssue, 'entities/issue.entity.ts'],
     ['misc.ts', object, 'dtos/issue-summary.object.ts'],
     ['dtos/summary.object.ts', object, 'dtos/issue-summary.object.ts'],

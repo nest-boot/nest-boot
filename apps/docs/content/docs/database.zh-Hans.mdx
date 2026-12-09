@@ -52,7 +52,7 @@ export class AppModule {}
 
 ### 自定义配置（`forRoot` 与 `forRootAsync`）
 
-需要在根模块自定义 RLS `session` 工厂或事件订阅器时，使用 `DatabaseModule.forRoot(...)` 或 `DatabaseModule.forRootAsync(...)`。调用 `forRootAsync` 时，请在顶层传入 `driver`，以便 Nest 在执行异步工厂前提前注册对应驱动的依赖提供者：
+需要在根模块自定义 RLS `session` 工厂或连接默认项时，使用 `DatabaseModule.forRoot(...)` 或 `DatabaseModule.forRootAsync(...)`。调用 `forRootAsync` 时，请在顶层传入 `driver`，以便 Nest 在执行异步工厂前提前注册对应驱动的依赖提供者：
 
 ```typescript title="src/app/modules/database.module.ts"
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
@@ -267,6 +267,61 @@ export class IssueService {
     });
   }
 }
+```
+
+### 事件订阅器（`EventSubscriber`）
+
+`DatabaseModuleOptions` 已移除 MikroORM 根配置中的 `subscribers` 选项，以确保订阅器与根模块解耦并完整支持 NestJS 依赖注入。请将 `EventSubscriber` 类放在 `subscribers/<name>.subscriber.ts` 中，添加 `@Injectable()`，在构造函数中注入 `EntityManager`（以及所需的其他单例业务服务）并调用 `em.getEventManager().registerSubscriber(this)`。订阅器及其直接/间接依赖都必须保持默认单例作用域（不可依赖请求作用域 Provider），否则 NestJS 在启动阶段不会实例化该订阅器，钩子将静默失效：
+
+```typescript title="src/app/workflow-state/subscribers/workspace-states.subscriber.ts"
+import {
+  ChangeSetType,
+  EntityManager,
+  type EventSubscriber,
+  type FlushEventArgs,
+} from "@mikro-orm/core";
+import { Workspace } from "@nest-boot/auth";
+import { Injectable } from "@nestjs/common";
+
+import { WorkflowState } from "../entities/workflow-state.entity.js";
+
+@Injectable()
+export class WorkspaceStatesSubscriber implements EventSubscriber {
+  constructor(em: EntityManager) {
+    em.getEventManager().registerSubscriber(this);
+  }
+
+  onFlush({ em, uow }: FlushEventArgs): void {
+    for (const { entity, type } of uow.getChangeSets()) {
+      if (type !== ChangeSetType.CREATE || !(entity instanceof Workspace)) {
+        continue;
+      }
+      const state = em.create(WorkflowState, {
+        name: "Backlog",
+        workspace: entity,
+      });
+      uow.computeChangeSet(state);
+    }
+  }
+}
+```
+
+将订阅器加入领域模块的 `providers` 数组即可（`DatabaseModule.forFeature(...)` 已自动导出 `EntityManager`）：
+
+```typescript title="src/app/workflow-state/workflow-state.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { WorkflowStateRepository } from "./repositories/workflow-state.repository.js";
+import { WorkspaceStatesSubscriber } from "./subscribers/workspace-states.subscriber.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [WorkflowStateRepository] }),
+  ],
+  providers: [WorkspaceStatesSubscriber],
+})
+export class WorkflowStateModule {}
 ```
 
 ## `nb database` CLI 命令参考
