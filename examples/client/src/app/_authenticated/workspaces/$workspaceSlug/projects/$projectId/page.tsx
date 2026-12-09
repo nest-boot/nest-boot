@@ -13,6 +13,7 @@ import {
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { ProjectForm } from "../components/project-form";
+import { ProjectLabels } from "../components/project-labels";
 import { ProjectStatusLabel } from "../components/project-status-label";
 import { ConnectionNavigation } from "../../components/connection-navigation";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
@@ -159,6 +160,16 @@ function ProjectDetails({
                     </Button>
                   </div>
                 ))}
+              {ability.can("read", "ProjectLabel") && (
+                <ProjectLabels
+                  projectId={project.id}
+                  editable={
+                    !project.archivedAt &&
+                    !project.trashedAt &&
+                    ability.can("update", "Project")
+                  }
+                />
+              )}
               <h2 className="font-medium">{t("issues")}</h2>
               {project.issues.edges.length === 0 ? (
                 <p>{t("no_issues")}</p>

@@ -6,12 +6,14 @@ import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
 
+import { projectConnectionDefinition } from '../connections/project.connection-definition.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectService } from '../services/project.service.js';
 
 const inputSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),
   statusId: uuidIdSchema.optional(),
+  labelId: uuidIdSchema.nullish(),
   query: z.string().trim().min(1).max(240).optional(),
   includeArchived: z.boolean().default(false),
   includeTrashed: z.boolean().default(false),
@@ -23,7 +25,7 @@ const inputSchema = z.strictObject({
 @Injectable()
 export class ListProjectsTool extends BaseTool({
   description:
-    'List one page of projects in the workspace. Optionally search by name or description, or filter by exact project name or status ID.',
+    'List one page of projects in the workspace. Filter by exact name, status ID, or label ID, or search across name and description. Use null labelId to find unlabeled projects.',
   inputSchema,
   outputSchema: z.object({
     projects: z.array(
@@ -44,15 +46,14 @@ export class ListProjectsTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const { name, statusId, ...pagination } = input;
+    const { name, statusId, labelId, ...pagination } = input;
     const page = await this.projectService.list(getAgentWorkspace(), {
       ...pagination,
-      filter: {
+      filter: projectConnectionDefinition.filterQuerySchema.parse({
         ...(name === undefined ? {} : { name: { $eq: name } }),
-        ...(statusId === undefined
-          ? {}
-          : { status: { id: { $eq: statusId } } }),
-      },
+        ...(statusId === undefined ? {} : { status_id: { $eq: statusId } }),
+        ...(labelId === undefined ? {} : { label_id: { $eq: labelId } }),
+      }),
     });
     return {
       projects: page.edges.map(({ node }) => ({

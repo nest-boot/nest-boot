@@ -287,3 +287,62 @@ test("configures project statuses and uses them to edit and filter projects", as
     page.getByRole("link", { name: "Status project" }),
   ).toBeVisible();
 });
+
+test("manages project labels and uses them to filter the project list", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Project label settings");
+  const projectsUrl = `/workspaces/${workspace.slug}/projects`;
+  await page.goto(projectsUrl);
+  const settings = page.getByRole("link", {
+    name: "Project labels",
+    exact: true,
+  });
+  await settings.click();
+  await page.getByRole("button", { name: "New label", exact: true }).click();
+  await page.getByLabel("Label name", { exact: true }).fill("Platform team");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Platform team", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await page.getByRole("button", { name: "New project" }).click();
+  await page
+    .getByLabel("Project name", { exact: true })
+    .fill("Platform release");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Edit labels", exact: true }).click();
+  await page
+    .getByRole("checkbox", { name: "Platform team", exact: true })
+    .check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Edit labels", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Platform team", { exact: true })).toBeVisible();
+
+  await page.goto(projectsUrl);
+  const filter = page.getByRole("combobox", {
+    name: "Filter by project label",
+  });
+  await filter.click();
+  await page.getByRole("option", { name: "No label", exact: true }).click();
+  await expect(
+    page.getByText("No projects yet.", { exact: true }),
+  ).toBeVisible();
+  await filter.click();
+  await page
+    .getByRole("option", { name: "Platform team", exact: true })
+    .click();
+  await expect(
+    page.getByRole("link", { name: "Platform release", exact: true }),
+  ).toBeVisible();
+
+  await settings.click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("Platform team", { exact: true })).toHaveCount(0);
+});

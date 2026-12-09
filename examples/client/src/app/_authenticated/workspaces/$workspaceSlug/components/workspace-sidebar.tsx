@@ -125,6 +125,18 @@ export const WorkspaceSidebar: FC<ComponentProps<typeof AppSidebar>> = ({
               },
             ]
           : []),
+        ...(ability.can("read", "ProjectLabel")
+          ? [
+              {
+                title: t("project:label_settings.title"),
+                icon: Tags,
+                link: linkOptions({
+                  to: "/workspaces/$workspaceSlug/project-labels",
+                  params: { workspaceSlug },
+                }),
+              },
+            ]
+          : []),
         ...(ability.can("read", "WorkspaceFile")
           ? [
               {

@@ -128,6 +128,10 @@ type Documents = {
   "\n  mutation createWorkspaceInvitationFromInviteWorkspaceMemberRoute(\n    $input: CreateWorkspaceInvitationInput!\n  ) {\n    createWorkspaceInvitation(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceInvitationFromInviteWorkspaceMemberRouteDocument;
   "\n  query getWorkspaceMembersFromWorkspaceMembersRoute(\n    $after: String\n    $before: String\n    $first: Int\n    $last: Int\n    $filter: WorkspaceMemberFilter\n    $orderBy: WorkspaceMemberOrder\n    $query: String\n    $invitationFirst: Int\n    $invitationLast: Int\n    $invitationAfter: String\n    $invitationBefore: String\n    $invitationFilter: WorkspaceInvitationFilter\n    $includeWorkspaceInvitations: Boolean! = false\n  ) {\n    selectedWorkspace {\n      members(\n        after: $after\n        before: $before\n        first: $first\n        last: $last\n        orderBy: $orderBy\n        filter: $filter\n        query: $query\n      ) {\n        edges {\n          node {\n            workspaceId\n            id\n            roles\n            status\n            type\n            createdAt\n            name\n            email\n          }\n        }\n        pageInfo {\n          endCursor\n          hasNextPage\n          hasPreviousPage\n          startCursor\n        }\n      }\n    }\n    selectedWorkspace {\n      invitations(\n        first: $invitationFirst\n        last: $invitationLast\n        after: $invitationAfter\n        before: $invitationBefore\n        filter: $invitationFilter\n        orderBy: { field: CREATED_AT, direction: DESC }\n      ) @include(if: $includeWorkspaceInvitations) {\n        edges {\n          node {\n            workspaceId\n            id\n            email\n            roles\n            status\n            expiresAt\n          }\n        }\n        pageInfo {\n          endCursor\n          startCursor\n          hasNextPage\n          hasPreviousPage\n        }\n      }\n    }\n  }\n": typeof types.GetWorkspaceMembersFromWorkspaceMembersRouteDocument;
   "\n  mutation cancelWorkspaceInvitationFromWorkspaceMembersRoute($id: ID!) {\n    cancelWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n": typeof types.CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument;
+  "\n  query WorkspaceProjectLabels($after: String) {\n    labels: projectLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceProjectLabelsDocument;
+  "\n  mutation CreateWorkspaceProjectLabel($input: CreateProjectLabelInput!) {\n    createProjectLabel(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateWorkspaceProjectLabelDocument;
+  "\n  mutation UpdateWorkspaceProjectLabel(\n    $id: ID!\n    $input: UpdateProjectLabelInput!\n  ) {\n    updateProjectLabel(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateWorkspaceProjectLabelDocument;
+  "\n  mutation DeleteWorkspaceProjectLabel($id: ID!) {\n    deleteProjectLabel(id: $id)\n  }\n": typeof types.DeleteWorkspaceProjectLabelDocument;
   "\n  query WorkspaceProjectStatusesForSettings {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: true) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n            indefinite\n            archivedAt\n          }\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceProjectStatusesForSettingsDocument;
   "\n  mutation CreateProjectStatus($input: CreateProjectStatusInput!) {\n    createProjectStatus(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateProjectStatusDocument;
   "\n  mutation UpdateProjectStatus($id: ID!, $input: UpdateProjectStatusInput!) {\n    updateProjectStatus(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateProjectStatusDocument;
@@ -137,6 +141,9 @@ type Documents = {
   "\n  query WorkspaceProject($projectId: ID!, $after: String) {\n    project(id: $projectId) {\n      id\n      name\n      description\n      priority\n      status {\n        id\n        name\n        color\n        type\n      }\n      archivedAt\n      trashedAt\n      issues(first: 30, after: $after) {\n        edges {\n          node {\n            id\n            number\n            title\n          }\n        }\n        pageInfo {\n          hasNextPage\n          endCursor\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceProjectDocument;
   "\n  mutation CreateProject($input: CreateProjectInput!) {\n    createProject(input: $input) {\n      id\n    }\n  }\n": typeof types.CreateProjectDocument;
   "\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n": typeof types.UpdateProjectDocument;
+  "\n  query AssignedProjectLabels($projectId: ID!) {\n    project(id: $projectId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n": typeof types.AssignedProjectLabelsDocument;
+  "\n  query ProjectLabelChoices($after: String) {\n    labels: projectLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.ProjectLabelChoicesDocument;
+  "\n  mutation AssignProjectLabels($input: SetProjectLabelsInput!) {\n    setProjectLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n": typeof types.AssignProjectLabelsDocument;
   "\n  query WorkspaceProjectStatusOptions($includeArchived: Boolean!) {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: $includeArchived) {\n        edges {\n          node {\n            id\n            name\n            type\n          }\n        }\n      }\n    }\n  }\n": typeof types.WorkspaceProjectStatusOptionsDocument;
   "\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          status {\n            id\n            name\n            color\n            type\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n": typeof types.WorkspaceProjectsDocument;
   "\n  query WorkspaceProjectCount(\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projectsCount(\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      count\n      precision\n    }\n  }\n": typeof types.WorkspaceProjectCountDocument;
@@ -406,6 +413,14 @@ const documents: Documents = {
     types.GetWorkspaceMembersFromWorkspaceMembersRouteDocument,
   "\n  mutation cancelWorkspaceInvitationFromWorkspaceMembersRoute($id: ID!) {\n    cancelWorkspaceInvitation(id: $id) {\n      id\n    }\n  }\n":
     types.CancelWorkspaceInvitationFromWorkspaceMembersRouteDocument,
+  "\n  query WorkspaceProjectLabels($after: String) {\n    labels: projectLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.WorkspaceProjectLabelsDocument,
+  "\n  mutation CreateWorkspaceProjectLabel($input: CreateProjectLabelInput!) {\n    createProjectLabel(input: $input) {\n      id\n    }\n  }\n":
+    types.CreateWorkspaceProjectLabelDocument,
+  "\n  mutation UpdateWorkspaceProjectLabel(\n    $id: ID!\n    $input: UpdateProjectLabelInput!\n  ) {\n    updateProjectLabel(id: $id, input: $input) {\n      id\n    }\n  }\n":
+    types.UpdateWorkspaceProjectLabelDocument,
+  "\n  mutation DeleteWorkspaceProjectLabel($id: ID!) {\n    deleteProjectLabel(id: $id)\n  }\n":
+    types.DeleteWorkspaceProjectLabelDocument,
   "\n  query WorkspaceProjectStatusesForSettings {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: true) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n            indefinite\n            archivedAt\n          }\n        }\n      }\n    }\n  }\n":
     types.WorkspaceProjectStatusesForSettingsDocument,
   "\n  mutation CreateProjectStatus($input: CreateProjectStatusInput!) {\n    createProjectStatus(input: $input) {\n      id\n    }\n  }\n":
@@ -424,6 +439,12 @@ const documents: Documents = {
     types.CreateProjectDocument,
   "\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n":
     types.UpdateProjectDocument,
+  "\n  query AssignedProjectLabels($projectId: ID!) {\n    project(id: $projectId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n":
+    types.AssignedProjectLabelsDocument,
+  "\n  query ProjectLabelChoices($after: String) {\n    labels: projectLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
+    types.ProjectLabelChoicesDocument,
+  "\n  mutation AssignProjectLabels($input: SetProjectLabelsInput!) {\n    setProjectLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n":
+    types.AssignProjectLabelsDocument,
   "\n  query WorkspaceProjectStatusOptions($includeArchived: Boolean!) {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: $includeArchived) {\n        edges {\n          node {\n            id\n            name\n            type\n          }\n        }\n      }\n    }\n  }\n":
     types.WorkspaceProjectStatusOptionsDocument,
   "\n  query WorkspaceProjects(\n    $after: String\n    $includeTrashed: Boolean!\n    $includeArchived: Boolean!\n    $filter: ProjectFilter\n    $query: String\n  ) {\n    projects(\n      first: 30\n      after: $after\n      includeTrashed: $includeTrashed\n      includeArchived: $includeArchived\n      filter: $filter\n      query: $query\n    ) {\n      edges {\n        node {\n          id\n          name\n          description\n          status {\n            id\n            name\n            color\n            type\n          }\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n":
@@ -1206,6 +1227,30 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
+  source: "\n  query WorkspaceProjectLabels($after: String) {\n    labels: projectLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query WorkspaceProjectLabels($after: String) {\n    labels: projectLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n          description\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation CreateWorkspaceProjectLabel($input: CreateProjectLabelInput!) {\n    createProjectLabel(input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation CreateWorkspaceProjectLabel($input: CreateProjectLabelInput!) {\n    createProjectLabel(input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation UpdateWorkspaceProjectLabel(\n    $id: ID!\n    $input: UpdateProjectLabelInput!\n  ) {\n    updateProjectLabel(id: $id, input: $input) {\n      id\n    }\n  }\n",
+): (typeof documents)["\n  mutation UpdateWorkspaceProjectLabel(\n    $id: ID!\n    $input: UpdateProjectLabelInput!\n  ) {\n    updateProjectLabel(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation DeleteWorkspaceProjectLabel($id: ID!) {\n    deleteProjectLabel(id: $id)\n  }\n",
+): (typeof documents)["\n  mutation DeleteWorkspaceProjectLabel($id: ID!) {\n    deleteProjectLabel(id: $id)\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
   source: "\n  query WorkspaceProjectStatusesForSettings {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: true) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n            indefinite\n            archivedAt\n          }\n        }\n      }\n    }\n  }\n",
 ): (typeof documents)["\n  query WorkspaceProjectStatusesForSettings {\n    selectedWorkspace {\n      id\n      projectStatuses(first: 50, includeArchived: true) {\n        edges {\n          node {\n            id\n            name\n            color\n            description\n            type\n            indefinite\n            archivedAt\n          }\n        }\n      }\n    }\n  }\n"];
 /**
@@ -1256,6 +1301,24 @@ export function graphql(
 export function graphql(
   source: "\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n",
 ): (typeof documents)["\n  mutation UpdateProject($id: ID!, $input: UpdateProjectInput!) {\n    updateProject(id: $id, input: $input) {\n      id\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query AssignedProjectLabels($projectId: ID!) {\n    project(id: $projectId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query AssignedProjectLabels($projectId: ID!) {\n    project(id: $projectId) {\n      id\n      labels(first: 100) {\n        edges {\n          node {\n            id\n            name\n            color\n          }\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  query ProjectLabelChoices($after: String) {\n    labels: projectLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n",
+): (typeof documents)["\n  query ProjectLabelChoices($after: String) {\n    labels: projectLabels(first: 20, after: $after) {\n      edges {\n        node {\n          id\n          name\n          color\n        }\n      }\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: "\n  mutation AssignProjectLabels($input: SetProjectLabelsInput!) {\n    setProjectLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n",
+): (typeof documents)["\n  mutation AssignProjectLabels($input: SetProjectLabelsInput!) {\n    setProjectLabels(input: $input) {\n      id\n      name\n      color\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

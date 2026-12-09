@@ -309,6 +309,7 @@ describe('Agent tools (e2e)', () => {
         'get_project',
         'list_issue_statuses',
         'list_project_statuses',
+        'list_project_labels',
       ]),
     );
     expect(read.available).not.toContain('update_issue');
@@ -317,6 +318,7 @@ describe('Agent tools (e2e)', () => {
     expect(read.available).not.toContain('archive_project');
     expect(read.available).not.toContain('update_project');
     expect(read.available).not.toContain('create_issue_status');
+    expect(read.available).not.toContain('set_project_labels');
     expect(read.outputs).toEqual([
       {
         issues: [
@@ -366,6 +368,36 @@ describe('Agent tools (e2e)', () => {
       ],
       reader.apiKey,
     );
+    const projectLabel = await gql(
+      'mutation { createProjectLabel(input: { name: "Delivery", color: "#5e6ad2" }) { id name color description } }',
+      { cookies: owner.cookies, workspaceId: workspace.id },
+    );
+    expectNoGraphQLErrors(projectLabel);
+    const delivery = projectLabel.body.data.createProjectLabel;
+    const projectLabels = await runTools(
+      [
+        {
+          name: 'set_project_labels',
+          arguments: { projectId: home.projectId, labelIds: [delivery.id] },
+        },
+        {
+          name: 'list_project_labels',
+          arguments: { projectId: home.projectId },
+        },
+        { name: 'list_projects', arguments: { labelId: delivery.id } },
+        { name: 'count_projects', arguments: { labelId: delivery.id } },
+      ],
+      writer.apiKey,
+    );
+    expect(projectLabels.outputs).toEqual([
+      [delivery],
+      { labels: [delivery], nextCursor: null },
+      {
+        projects: [expect.objectContaining({ id: home.projectId })],
+        nextCursor: null,
+      },
+      { count: 1, precision: 'EXACT' },
+    ]);
     expect(isolated.outputs).toEqual([
       { issues: [], nextCursor: null },
       null,

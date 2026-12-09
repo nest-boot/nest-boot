@@ -1,5 +1,7 @@
 import { ConnectionBuilder } from '@nest-boot/graphql-connection';
 
+import { createLabelAssignmentFilter } from '@/app/common/utils/create-label-assignment-filter.util.js';
+
 import { Project } from '../entities/project.entity.js';
 
 export const projectConnectionDefinition = new ConnectionBuilder(Project)
@@ -26,6 +28,12 @@ export const projectConnectionDefinition = new ConnectionBuilder(Project)
   .addField({
     field: 'status_type',
     replacement: 'status.type',
+    type: 'string',
+    filterable: true,
+  })
+  .addField({
+    field: 'label_id',
+    replacement: createLabelAssignmentFilter,
     type: 'string',
     filterable: true,
   })

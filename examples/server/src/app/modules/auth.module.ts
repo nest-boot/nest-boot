@@ -10,6 +10,7 @@ import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { Project } from '@/app/project/entities/project.entity.js';
+import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
 const memberPermissions = [
@@ -44,7 +45,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
         }
         if (permissions.includes('project:manage')) {
           builder.can('manage', Project);
-          builder.can('read', ProjectStatus);
+          builder.can('read', [ProjectLabel, ProjectStatus]);
         }
         if (permissions.includes('project-management:read')) {
           builder.can('read', [
@@ -53,6 +54,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             AgentSkill,
             IssueStatus,
             ProjectStatus,
+            ProjectLabel,
             IssueLabel,
             Comment,
             WorkspaceFile,
@@ -64,6 +66,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             Project,
             AgentSkill,
             IssueLabel,
+            ProjectLabel,
             Comment,
             WorkspaceFile,
           ]);
@@ -72,6 +75,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             Project,
             AgentSkill,
             IssueLabel,
+            ProjectLabel,
             Comment,
             WorkspaceFile,
           ]);
@@ -80,6 +84,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             Project,
             AgentSkill,
             IssueLabel,
+            ProjectLabel,
             Comment,
             WorkspaceFile,
           ]);

@@ -1,5 +1,11 @@
-import { type Ref, t } from '@mikro-orm/core';
-import { Check, Entity, Index, Property } from '@mikro-orm/decorators/legacy';
+import { Collection, type EntityName, type Ref, t } from '@mikro-orm/core';
+import {
+  Check,
+  Entity,
+  Index,
+  OneToMany,
+  Property,
+} from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, SearchableProperty } from '@nest-boot/database';
@@ -8,6 +14,7 @@ import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
+import type { ProjectLabelAssignment } from '@/app/project-label/entities/project-label-assignment.entity.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
 @ObjectType({
@@ -50,6 +57,14 @@ export class Project extends mixinCustomFields(
     foreignKeyName: 'project_workspace_status_foreign',
   })
   status!: Ref<ProjectStatus>;
+
+  @OneToMany(
+    () =>
+      'ProjectLabelAssignment' as unknown as EntityName<ProjectLabelAssignment>,
+    (assignment) => assignment.project,
+    { hidden: true },
+  )
+  labelAssignments = new Collection<ProjectLabelAssignment>(this);
 
   @SearchableProperty({
     properties: ['name', 'description'],

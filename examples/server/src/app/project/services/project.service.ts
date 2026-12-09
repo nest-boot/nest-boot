@@ -15,10 +15,12 @@ import {
 
 import { assertValidFilterUuids } from '@/app/common/utils/assert-valid-filter-uuids.util.js';
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
+import { hasLabelAssignmentFilter } from '@/app/common/utils/has-label-assignment-filter.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
+import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectStatusService } from '@/app/project-status/services/project-status.service.js';
 
 import type { CreateProjectInput } from '../dtos/create-project.input.js';
@@ -47,10 +49,7 @@ export class ProjectService {
       includeTrashed,
       includeArchived,
     });
-    assertValidProjectPriorityFilters(args);
-    assertValidFilterUuids(args.filter, ['status.id'], args.query, [
-      'status_id',
-    ]);
+    this.validateFilters(args);
 
     return await this.cm.find(
       ProjectConnection,
@@ -68,13 +67,20 @@ export class ProjectService {
   @PreAuthorize('read', Project)
   async count(workspace: Workspace | null, args: ProjectCountArgs) {
     const where = this.projectsWhere(workspace, args);
+    this.validateFilters(args);
+    return await this.cm.count(ProjectConnection, args, {
+      where,
+    });
+  }
+
+  private validateFilters(args: ProjectCountArgs): void {
+    if (hasLabelAssignmentFilter(args.filter, args.query)) {
+      authorize('read', ProjectLabel);
+    }
     assertValidProjectPriorityFilters(args);
     assertValidFilterUuids(args.filter, ['status.id'], args.query, [
       'status_id',
     ]);
-    return await this.cm.count(ProjectConnection, args, {
-      where,
-    });
   }
 
   private projectsWhere(
@@ -143,13 +149,7 @@ export class ProjectService {
     return await retryOnDeadlock(() =>
       this.em.transactional(
         async (em) => {
-          const project = await this.findForWrite(workspaceId, id);
-          authorize('update', project);
-          if (project.archivedAt || project.trashedAt) {
-            throw new ConflictException(
-              'Restore this project before editing it',
-            );
-          }
+          const project = await this.requireWritableProject(workspaceId, id);
           const { customFields, statusId, ...fields } = input;
           if (statusId !== undefined) {
             const status = await this.projectStatusService.requireAssignable(
@@ -289,6 +289,18 @@ export class ProjectService {
     );
     if (!project) {
       throw new NotFoundException('Project not found');
+    }
+    return project;
+  }
+
+  async requireWritableProject(
+    workspaceId: string,
+    id: string,
+  ): Promise<Project> {
+    const project = await this.findForWrite(workspaceId, id);
+    authorize('update', project);
+    if (project.archivedAt || project.trashedAt) {
+      throw new ConflictException('Restore this project before editing it');
     }
     return project;
   }

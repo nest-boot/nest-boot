@@ -1,0 +1,55 @@
+import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { z } from 'zod';
+
+import { toolPaginationSchema } from '@/app/common/schemas/tool-pagination.schema.js';
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
+import { getAgentWorkspace } from '@/app/common/utils/get-agent-workspace.util.js';
+import { ProjectService } from '@/app/project/services/project.service.js';
+
+import { ProjectLabel } from '../entities/project-label.entity.js';
+import { projectLabelToolResultSchema } from '../schemas/project-label-tool-result.schema.js';
+import { ProjectLabelService } from '../services/project-label.service.js';
+
+const inputSchema = toolPaginationSchema.extend({
+  projectId: uuidIdSchema.optional(),
+});
+
+@MastraAuthorize('read', ProjectLabel)
+@Injectable()
+export class ListProjectLabelsTool extends BaseTool({
+  description:
+    'List a page of project labels in the current workspace. Filter by project ID to see labels already assigned to that project.',
+  inputSchema,
+  outputSchema: z.object({
+    labels: z.array(projectLabelToolResultSchema),
+    nextCursor: z.string().nullable(),
+  }),
+}) {
+  constructor(
+    private readonly projectLabelService: ProjectLabelService,
+    private readonly projectService: ProjectService,
+  ) {
+    super();
+  }
+
+  async execute(input: z.output<typeof inputSchema>) {
+    const workspace = getAgentWorkspace();
+    const { projectId, ...args } = input;
+    const project = projectId
+      ? await this.projectService.get(workspace, projectId)
+      : undefined;
+    if (project === null) {
+      throw new NotFoundException('Project not found');
+    }
+    const page = await this.projectLabelService.list(workspace, args, project);
+    return {
+      labels: page.edges.map(({ node }) =>
+        projectLabelToolResultSchema.parse(node),
+      ),
+      nextCursor: page.pageInfo.hasNextPage
+        ? (page.pageInfo.endCursor ?? null)
+        : null,
+    };
+  }
+}
