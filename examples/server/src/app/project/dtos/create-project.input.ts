@@ -1,5 +1,12 @@
 import { mixinCustomFieldsInput } from '@nest-boot/custom-field';
-import { Field, ID, InputType, Int } from '@nest-boot/graphql';
+import {
+  calendarDateSchema,
+  Field,
+  GraphQLDate,
+  ID,
+  InputType,
+  Int,
+} from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 
 import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
@@ -23,6 +30,22 @@ export class CreateProjectInput extends mixinCustomFieldsInput() {
   })
   @ZodField((z) => z.string().trim().max(5000).nullable().optional())
   description?: string | null;
+
+  @Field(() => GraphQLDate, {
+    nullable: true,
+    description:
+      'The planned start date in YYYY-MM-DD format. Pass null to clear it.',
+  })
+  @ZodField(calendarDateSchema.nullish())
+  startDate?: string | null;
+
+  @Field(() => GraphQLDate, {
+    nullable: true,
+    description:
+      'The target completion date in YYYY-MM-DD format. Pass null to clear it.',
+  })
+  @ZodField(calendarDateSchema.nullish())
+  targetDate?: string | null;
 
   @Field(() => Int, {
     nullable: true,

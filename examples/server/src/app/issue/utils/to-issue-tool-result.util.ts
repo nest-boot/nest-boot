@@ -1,3 +1,4 @@
+import { calendarDateSchema } from '@nest-boot/graphql';
 import { z } from 'zod';
 
 import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
@@ -18,7 +19,7 @@ export const issueToolResultSchema = z.object({
   projectId: uuidIdSchema.nullable(),
   parentId: uuidIdSchema.nullable(),
   assigneeId: uuidIdSchema.nullable(),
-  dueAt: z.iso.datetime({ offset: true }).nullable(),
+  dueDate: calendarDateSchema.nullable(),
   startedAt: z.iso.datetime().nullable(),
   completedAt: z.iso.datetime().nullable(),
   canceledAt: z.iso.datetime().nullable(),
@@ -47,7 +48,7 @@ export function toIssueToolResult(
     projectId: issue.project?.id ?? null,
     parentId: issue.parent?.id ?? null,
     assigneeId: issue.assignee?.id ?? null,
-    dueAt: issue.dueAt?.toISOString() ?? null,
+    dueDate: issue.dueDate,
     startedAt: issue.startedAt?.toISOString() ?? null,
     completedAt: issue.completedAt?.toISOString() ?? null,
     canceledAt: issue.canceledAt?.toISOString() ?? null,

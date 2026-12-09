@@ -1019,8 +1019,8 @@ input CreateIssueInput {
   """
   description: String
 
-  """When the issue is due, in UTC, or null for no due date."""
-  dueAt: DateTime
+  """The issue due date in YYYY-MM-DD format. Pass null to clear it."""
+  dueDate: Date
 
   """
   Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
@@ -1130,10 +1130,18 @@ input CreateProjectInput {
   """
   priority: Int
 
+  """The planned start date in YYYY-MM-DD format. Pass null to clear it."""
+  startDate: Date
+
   """
   UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
   """
   statusId: ID
+
+  """
+  The target completion date in YYYY-MM-DD format. Pass null to clear it.
+  """
+  targetDate: Date
 }
 
 """The details for creating a new workspace project label."""
@@ -1652,6 +1660,11 @@ input CustomFieldValueInput {
 }
 
 """
+A Gregorian calendar date in YYYY-MM-DD format, with no time or timezone.
+"""
+scalar Date
+
+"""
 A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format.
 """
 scalar DateTime
@@ -1774,7 +1787,7 @@ type Issue implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -1847,8 +1860,8 @@ type Issue implements HasCustomFields {
   """
   description: String
 
-  """When the issue is due, in UTC. Null if no due date is set."""
-  dueAt: DateTime
+  """The issue due date in YYYY-MM-DD format, or null if unset."""
+  dueDate: Date
 
   """
   Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated.
@@ -2079,7 +2092,7 @@ type IssueEdge {
 
 """
 A filter for Issue that accepts MongoDB query syntax.
-Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
+Supported fields: number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
 """
 scalar IssueFilter
 
@@ -2193,8 +2206,8 @@ enum IssueOrderField {
   """Order issues by `created_at`."""
   CREATED_AT
 
-  """Order issues by `due_at`."""
-  DUE_AT
+  """Order issues by `due_date`."""
+  DUE_DATE
 
   """Order issues by `estimate`."""
   ESTIMATE
@@ -2401,7 +2414,7 @@ type IssueStatus {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -3604,7 +3617,7 @@ type Project implements HasCustomFields {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -3661,8 +3674,14 @@ type Project implements HasCustomFields {
   """
   priority: Int
 
+  """The planned start date in YYYY-MM-DD format, or null if unset."""
+  startDate: Date
+
   """The current lifecycle status of the project."""
   status: ProjectStatus!
+
+  """The target completion date in YYYY-MM-DD format, or null if unset."""
+  targetDate: Date
 
   """
   When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.
@@ -4139,7 +4158,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): IssueConnection!
@@ -4164,7 +4183,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `number`, `title`, `priority`, `estimate`, `due_at`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
+    `number`, `title`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `status_id`, `status_type`, `assignee_id`, `project_id`, `parent_id`, `label_id`, `created_by_id`, `created_at`, `updated_at`, `last_modified_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -5323,7 +5342,7 @@ input UpdateCustomFieldDefinitionInput {
 }
 
 """
-The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`, `priority`) to clear them.
+The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them.
 """
 input UpdateIssueInput {
   """
@@ -5341,8 +5360,8 @@ input UpdateIssueInput {
   """
   description: String
 
-  """When the issue is due, in UTC, or null for no due date."""
-  dueAt: DateTime
+  """The issue due date in YYYY-MM-DD format. Pass null to clear it."""
+  dueDate: Date
 
   """
   Estimated effort in positive integer points from 1 to 100, or null to leave unestimated.
@@ -5430,7 +5449,7 @@ input UpdateLabelInput {
 }
 
 """
-The changes to apply to an active project. Omit a field to keep its current value; pass null on `description` or `priority` to clear it.
+The changes to apply to an active project. Omit a field to keep its current value; pass null on `description`, `startDate`, `targetDate`, or `priority` to clear it.
 """
 input UpdateProjectInput {
   """
@@ -5451,10 +5470,18 @@ input UpdateProjectInput {
   """
   priority: Int
 
+  """The planned start date in YYYY-MM-DD format. Pass null to clear it."""
+  startDate: Date
+
   """
   UUID of an active project status in this workspace. On creation, omission uses the first active backlog status.
   """
   statusId: ID
+
+  """
+  The target completion date in YYYY-MM-DD format. Pass null to clear it.
+  """
+  targetDate: Date
 }
 
 """

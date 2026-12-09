@@ -12,6 +12,12 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await signInAsE2eAdministrator(page);
   const workspace = await createWorkspaceByApi(page, "Issue status workspace");
   const base = `/workspaces/${workspace.slug}`;
+  await graphqlRequest(
+    page.request,
+    'mutation ($id: ID!) { updateWorkspace(id: $id, input: { timezone: "Asia/Singapore" }) { id } }',
+    { id: workspace.id },
+    { "x-workspace": workspace.slug },
+  );
   const { currentWorkspaceMember } = await graphqlRequest<{
     currentWorkspaceMember: { id: string; name: string };
   }>(
@@ -73,13 +79,11 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
   await page.goto(`${base}/issues`);
   await page.getByRole("button", { name: "New issue" }).click();
   await page.getByLabel("Title", { exact: true }).fill("Review release notes");
-  const deadline = page.getByLabel("Deadline (America/Los_Angeles)");
-  await deadline.fill("2027-03-14T02:30");
-  await expect(deadline).toHaveJSProperty(
-    "validationMessage",
-    "This local time does not exist in your time zone.",
-  );
-  await deadline.fill("2027-02-28T23:30:45.123");
+  const deadline = page.getByLabel("Due date", { exact: true });
+  await page.clock.setFixedTime(new Date("2027-03-14T16:30:00Z"));
+  await page.getByRole("button", { name: "Set Due date to today" }).click();
+  await expect(deadline).toHaveValue("2027-03-15");
+  await deadline.fill("2027-03-14");
   await page.getByRole("combobox", { name: "Assignee", exact: true }).click();
   await page
     .getByRole("option", { name: currentWorkspaceMember.name, exact: true })
@@ -90,12 +94,10 @@ test("customizes issue statuses, assigns a dated issue, and filters by content a
     .filter({ hasText: "Review release notes" });
   await expect(issue).toContainText("Ready for review");
   await expect(issue).toContainText(currentWorkspaceMember.name);
-  await expect(issue.locator("time")).toHaveAttribute(
-    "datetime",
-    "2027-03-01T07:30:45.123Z",
-  );
+  await expect(issue.locator("time")).toHaveAttribute("datetime", "2027-03-14");
+  await expect(issue.getByText("Overdue", { exact: true })).toBeVisible();
   await issue.getByRole("button", { name: "Edit #1" }).click();
-  await expect(deadline).toHaveValue("2027-02-28T23:30:45.123");
+  await expect(deadline).toHaveValue("2027-03-14");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const { issues } = await graphqlRequest<{
     issues: { edges: Array<{ node: { id: string } }> };

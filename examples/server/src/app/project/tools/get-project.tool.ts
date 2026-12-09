@@ -1,3 +1,4 @@
+import { calendarDateSchema } from '@nest-boot/graphql';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
@@ -15,13 +16,15 @@ const inputSchema = z.strictObject({ id: uuidIdSchema });
 @Injectable()
 export class GetProjectTool extends BaseTool({
   description:
-    'Get a project by ID, including its lifecycle status ID, description, priority, and trash status.',
+    'Get a project by ID, including its lifecycle status ID, description, planned dates, priority, and trash status.',
   inputSchema,
   outputSchema: z
     .object({
       id: uuidIdSchema,
       name: z.string(),
       description: z.string().nullable(),
+      startDate: calendarDateSchema.nullable(),
+      targetDate: calendarDateSchema.nullable(),
       priority: prioritySchema.nullable(),
       statusId: uuidIdSchema,
       archivedAt: z.iso.datetime().nullable(),
@@ -45,6 +48,8 @@ export class GetProjectTool extends BaseTool({
       id: project.id,
       name: project.name,
       description: project.description,
+      startDate: project.startDate,
+      targetDate: project.targetDate,
       priority: project.priority,
       statusId: project.status.id,
       archivedAt: project.archivedAt?.toISOString() ?? null,

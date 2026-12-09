@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
@@ -19,6 +18,9 @@ import { Select } from "@/components/thread-ui/select";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
+import { WorkspaceDate } from "../components/workspace-date";
+import { WorkspaceDateField } from "../components/workspace-date-field";
+import { useWorkspaceToday } from "../hooks/use-workspace-today";
 import { CustomFieldInputs } from "../components/custom-field-inputs";
 import { useCustomFieldForm } from "../hooks/use-custom-field-form";
 import {
@@ -81,7 +83,7 @@ const issuesQuery = graphql(`
           number
           title
           description
-          dueAt
+          dueDate
           estimate
           startedAt
           completedAt
@@ -226,7 +228,7 @@ type IssueSortField =
   | "POSITION"
   | "PRIORITY"
   | "ESTIMATE"
-  | "DUE_AT"
+  | "DUE_DATE"
   | "UPDATED_AT"
   | "CREATED_AT";
 
@@ -243,7 +245,7 @@ const sortDirections: Record<IssueSortField, "ASC" | "DESC"> = {
   POSITION: "ASC",
   PRIORITY: "ASC",
   ESTIMATE: "DESC",
-  DUE_AT: "ASC",
+  DUE_DATE: "ASC",
   UPDATED_AT: "DESC",
   CREATED_AT: "DESC",
 };
@@ -256,6 +258,7 @@ const issueViewFilters = {
 
 function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
   const { t, i18n } = useTranslation("issue");
+  const today = useWorkspaceToday();
   const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
@@ -383,10 +386,6 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
     }
   }
 
-  const dateFormat = new Intl.DateTimeFormat(i18n.resolvedLanguage, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
   const statuses =
     workspaceIssueStatuses.data?.selectedWorkspace?.issueStatuses.edges.map(
       ({ node }) => node,
@@ -424,7 +423,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
             { value: "POSITION", label: t("sort_manually") },
             { value: "PRIORITY", label: t("sort_by_priority") },
             { value: "ESTIMATE", label: t("sort_by_estimate") },
-            { value: "DUE_AT", label: t("sort_by_due_at") },
+            { value: "DUE_DATE", label: t("sort_by_due_date") },
             { value: "UPDATED_AT", label: t("sort_by_updated_at") },
             { value: "CREATED_AT", label: t("sort_by_created_at") },
           ]}
@@ -609,13 +608,17 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
                       </Link>
                     )}
                     {node.assignee && <span>{node.assignee.name}</span>}
-                    {node.dueAt && (
-                      <time
-                        className="text-muted-foreground"
-                        dateTime={node.dueAt}
-                      >
-                        {dateFormat.format(new Date(node.dueAt))}
-                      </time>
+                    {node.dueDate && (
+                      <WorkspaceDate
+                        value={node.dueDate}
+                        overdue={
+                          view === "ACTIVE" &&
+                          node.dueDate < today &&
+                          !["CANCELED", "COMPLETED", "DUPLICATE"].includes(
+                            node.status.type,
+                          )
+                        }
+                      />
                     )}
                     {node.project && (
                       <Link
@@ -814,10 +817,6 @@ function IssueEditor({
       setProjectLoadFailed(true);
     }
   }
-  const originalDueAt: string | null = issue?.dueAt ?? null;
-  const localDueAt = originalDueAt
-    ? formatLocalDateTime(new Date(originalDueAt))
-    : "";
   const priority = usePriorityOptions();
 
   return (
@@ -829,7 +828,6 @@ function IssueEditor({
           return;
         }
         void submit(event, async (values) => {
-          const deadline = formValue(values, "dueAt");
           const rawEstimate = formValue(values, "estimate").trim();
           const estimate = rawEstimate === "" ? null : Number(rawEstimate);
           const input = {
@@ -840,12 +838,7 @@ function IssueEditor({
             parentId: issue ? parentId : (parentId ?? null),
             assigneeId,
             estimate,
-            dueAt:
-              deadline === localDueAt
-                ? originalDueAt
-                : deadline
-                  ? new Date(deadline).toISOString()
-                  : null,
+            dueDate: formValue(values, "dueDate") || null,
             priority: priorityFromSelection(formValue(values, "priority")),
           };
           if (issue) await update({ variables: { id: issue.id, input } });
@@ -922,21 +915,10 @@ function IssueEditor({
             />
           </FormLayoutItem>
           <FormLayoutItem span="1/2">
-            <Input
-              label={t("due_at_local", {
-                timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-              })}
-              name="dueAt"
-              type="datetime-local"
-              step="0.001"
-              defaultValue={localDueAt}
-              onChange={(event) => {
-                const field = event.currentTarget;
-                const value = field.value;
-                const invalid =
-                  value && formatLocalDateTime(new Date(value)) !== value;
-                field.setCustomValidity(invalid ? t("invalid_local_time") : "");
-              }}
+            <WorkspaceDateField
+              label={t("due_date")}
+              name="dueDate"
+              initialValue={issue?.dueDate}
             />
           </FormLayoutItem>
           <FormLayoutItem>
@@ -991,12 +973,4 @@ function IssueEditor({
       </FieldSet>
     </form>
   );
-}
-
-// Match the HTML datetime-local serialization, including fractional seconds when present.
-function formatLocalDateTime(date: Date) {
-  return format(date, "yyyy-MM-dd'T'HH:mm:ss.SSS")
-    .replace(/0+$/, "")
-    .replace(/\.$/, "")
-    .replace(/:00$/, "");
 }

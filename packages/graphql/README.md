@@ -2,6 +2,10 @@
 
 Apollo-backed `GraphQLModule`, field complexity defaults, standard GraphQL error classes, and dynamic resolver helpers for Nest Boot applications.
 
+## Calendar Dates
+
+Use `@Field(() => GraphQLDate, { description: "The planned start date." })` to expose a date-only field. The GraphQL `Date` scalar accepts and returns valid `YYYY-MM-DD` strings. `calendarDateSchema` validates the same format in Zod inputs and non-GraphQL callers.
+
 ## Dynamic Resolvers
 
 Use `withDynamicResolver` (or the lower-level `createDynamicResolver`) when a GraphQL extension module configures class `decorators` (including `@Public()`, `@SkipThrottle()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, and `@UseFilters()`) dynamically via synchronous or asynchronous module options:

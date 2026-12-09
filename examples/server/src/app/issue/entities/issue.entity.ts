@@ -19,7 +19,13 @@ import {
   mixinPosition,
   SearchableProperty,
 } from '@nest-boot/database';
-import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
+import {
+  Field,
+  GraphQLDate,
+  HideField,
+  Int,
+  ObjectType,
+} from '@nest-boot/graphql';
 
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
@@ -106,12 +112,12 @@ export class Issue extends mixinCustomFields(
   @Property({ type: t.integer, nullable: true })
   estimate: number | null = null;
 
-  @Field(() => Date, {
+  @Field(() => GraphQLDate, {
     nullable: true,
-    description: 'When the issue is due, in UTC. Null if no due date is set.',
+    description: 'The issue due date in YYYY-MM-DD format, or null if unset.',
   })
-  @Property({ type: t.datetime, length: 3, nullable: true })
-  dueAt: Date | null = null;
+  @Property({ type: t.date, nullable: true })
+  dueDate: string | null = null;
 
   @Field(() => Date, {
     nullable: true,

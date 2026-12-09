@@ -273,6 +273,7 @@ export class IssueResolver {
 
 - 客户端可在 HTTP 请求头中携带 `X-Timezone-Offset`，取值为 `[-840, 840]` 区间内的整数分钟偏移量 `UTC - local`（与浏览器 `new Date().getTimezoneOffset()` 返回值完全一致，例如 `UTC+8` 传 `-480`、`UTC-5` 传 `300`；未传时默认为 `0`）。
 - `{ due_at: { $eq: "2026-12-08" } }` 会自动归一化为 `{ dueAt: { $gte: 本地当日零点UTC, $lt: 本地次日零点UTC } }`，`$lte`、`$gt` 与 `$between` 也会同步对齐到本地自然日边界。
+- 对于 PostgreSQL `date` 列，在连接字段上同时配置 `type: "date"` 和 `calendarDate: true`。等值和范围筛选会保留日历日期作为比较值。
 - 若需要按精确毫秒时刻比较，请直接传入完整的 ISO-8601 时间戳（如 `"2026-12-08T15:30:00Z"`）。
 
 ## 自由文本 `query`（`search-syntax`）与结构化 `filter` 的分工

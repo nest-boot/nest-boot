@@ -5,7 +5,7 @@ import { CreateIssueInput } from './create-issue.input.js';
 
 @InputType({
   description:
-    'The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`, `priority`) to clear them.',
+    'The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them.',
 })
 export class UpdateIssueInput extends ZodPartialType(
   CreateIssueInput,

@@ -1,4 +1,6 @@
 {
+  "start_date": "开始日期",
+  "target_date": "目标日期",
   "result_count_other": "{{formatted}} 个项目",
   "result_count_at_least": "至少 {{formatted}} 个项目",
   "cancel": "取消",

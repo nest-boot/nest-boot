@@ -57,11 +57,13 @@ export type Scalars = {
    * Supported fields: key, name, type, created_at, updated_at
    */
   CustomFieldDefinitionFilter: { input: any; output: any };
+  /** A Gregorian calendar date in YYYY-MM-DD format, with no time or timezone. */
+  Date: { input: string; output: string };
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
   DateTime: { input: any; output: any };
   /**
    * A filter for Issue that accepts MongoDB query syntax.
-   * Supported fields: number, title, priority, estimate, due_at, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
+   * Supported fields: number, title, priority, estimate, due_date, started_at, completed_at, canceled_at, status_id, status_type, assignee_id, project_id, parent_id, label_id, created_by_id, created_at, updated_at, last_modified_at, archived_at, trashed_at
    */
   IssueFilter: { input: any; output: any };
   /**
@@ -792,8 +794,8 @@ export type CreateIssueInput = {
   customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   /** The issue description in Markdown, up to 100,000 characters. Pass null to clear the description. */
   description?: InputMaybe<Scalars["String"]["input"]>;
-  /** When the issue is due, in UTC, or null for no due date. */
-  dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
+  /** The issue due date in YYYY-MM-DD format. Pass null to clear it. */
+  dueDate?: InputMaybe<Scalars["Date"]["input"]>;
   /** Estimated effort in positive integer points from 1 to 100, or null to leave unestimated. */
   estimate?: InputMaybe<Scalars["Int"]["input"]>;
   /** The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue. */
@@ -850,8 +852,12 @@ export type CreateProjectInput = {
   name: Scalars["String"]["input"];
   /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it. */
   priority?: InputMaybe<Scalars["Int"]["input"]>;
+  /** The planned start date in YYYY-MM-DD format. Pass null to clear it. */
+  startDate?: InputMaybe<Scalars["Date"]["input"]>;
   /** UUID of an active project status in this workspace. On creation, omission uses the first active backlog status. */
   statusId?: InputMaybe<Scalars["ID"]["input"]>;
+  /** The target completion date in YYYY-MM-DD format. Pass null to clear it. */
+  targetDate?: InputMaybe<Scalars["Date"]["input"]>;
 };
 
 /** The details for creating a new workspace project label. */
@@ -1250,8 +1256,8 @@ export type Issue = HasCustomFields & {
   customFields: Array<Maybe<CustomField>>;
   /** The issue description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored. */
   description?: Maybe<Scalars["String"]["output"]>;
-  /** When the issue is due, in UTC. Null if no due date is set. */
-  dueAt?: Maybe<Scalars["DateTime"]["output"]>;
+  /** The issue due date in YYYY-MM-DD format, or null if unset. */
+  dueDate?: Maybe<Scalars["Date"]["output"]>;
   /** Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated. */
   estimate?: Maybe<Scalars["Int"]["output"]>;
   /** Managed workspace files actively referenced by this resource. */
@@ -1465,8 +1471,8 @@ export const IssueOrderField = {
   COMPLETED_AT: "COMPLETED_AT",
   /** Order issues by `created_at`. */
   CREATED_AT: "CREATED_AT",
-  /** Order issues by `due_at`. */
-  DUE_AT: "DUE_AT",
+  /** Order issues by `due_date`. */
+  DUE_DATE: "DUE_DATE",
   /** Order issues by `estimate`. */
   ESTIMATE: "ESTIMATE",
   /** Order issues by unique identifier. */
@@ -2385,8 +2391,12 @@ export type Project = HasCustomFields & {
   name: Scalars["String"]["output"];
   /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority. */
   priority?: Maybe<Scalars["Int"]["output"]>;
+  /** The planned start date in YYYY-MM-DD format, or null if unset. */
+  startDate?: Maybe<Scalars["Date"]["output"]>;
   /** The current lifecycle status of the project. */
   status: ProjectStatus;
+  /** The target completion date in YYYY-MM-DD format, or null if unset. */
+  targetDate?: Maybe<Scalars["Date"]["output"]>;
   /** When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period. */
   trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
   /** The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace. */
@@ -3364,7 +3374,7 @@ export type UpdateCustomFieldDefinitionInput = {
   writeRoles?: InputMaybe<Array<WorkspaceRole>>;
 };
 
-/** The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`, `priority`) to clear them. */
+/** The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueDate`, `estimate`, `priority`) to clear them. */
 export type UpdateIssueInput = {
   /** The UUID of an active user workspace member assigned to the issue, or null if unassigned. */
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -3372,8 +3382,8 @@ export type UpdateIssueInput = {
   customFields?: InputMaybe<Array<CustomFieldValueInput>>;
   /** The issue description in Markdown, up to 100,000 characters. Pass null to clear the description. */
   description?: InputMaybe<Scalars["String"]["input"]>;
-  /** When the issue is due, in UTC, or null for no due date. */
-  dueAt?: InputMaybe<Scalars["DateTime"]["input"]>;
+  /** The issue due date in YYYY-MM-DD format. Pass null to clear it. */
+  dueDate?: InputMaybe<Scalars["Date"]["input"]>;
   /** Estimated effort in positive integer points from 1 to 100, or null to leave unestimated. */
   estimate?: InputMaybe<Scalars["Int"]["input"]>;
   /** The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue. */
@@ -3418,7 +3428,7 @@ export type UpdateLabelInput = {
   name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
-/** The changes to apply to an active project. Omit a field to keep its current value; pass null on `description` or `priority` to clear it. */
+/** The changes to apply to an active project. Omit a field to keep its current value; pass null on `description`, `startDate`, `targetDate`, or `priority` to clear it. */
 export type UpdateProjectInput = {
   /** Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates. */
   customFields?: InputMaybe<Array<CustomFieldValueInput>>;
@@ -3428,8 +3438,12 @@ export type UpdateProjectInput = {
   name?: InputMaybe<Scalars["String"]["input"]>;
   /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it. */
   priority?: InputMaybe<Scalars["Int"]["input"]>;
+  /** The planned start date in YYYY-MM-DD format. Pass null to clear it. */
+  startDate?: InputMaybe<Scalars["Date"]["input"]>;
   /** UUID of an active project status in this workspace. On creation, omission uses the first active backlog status. */
   statusId?: InputMaybe<Scalars["ID"]["input"]>;
+  /** The target completion date in YYYY-MM-DD format. Pass null to clear it. */
+  targetDate?: InputMaybe<Scalars["Date"]["input"]>;
 };
 
 /** The changes to apply to an existing workspace project label. Omit a field to keep its current value; pass null on `description` to clear it. */
@@ -6293,7 +6307,7 @@ export type IssueDetailsQuery = {
     description?: string | null;
     archivedAt?: any | null;
     trashedAt?: any | null;
-    dueAt?: any | null;
+    dueDate?: string | null;
     estimate?: number | null;
     startedAt?: any | null;
     completedAt?: any | null;
@@ -6489,7 +6503,7 @@ export type WorkspaceIssueListQuery = {
         number: number;
         title: string;
         description?: string | null;
-        dueAt?: any | null;
+        dueDate?: string | null;
         estimate?: number | null;
         startedAt?: any | null;
         completedAt?: any | null;
@@ -7105,6 +7119,8 @@ export type WorkspaceProjectQuery = {
     id: string;
     name: string;
     description?: string | null;
+    startDate?: string | null;
+    targetDate?: string | null;
     priority?: number | null;
     archivedAt?: any | null;
     trashedAt?: any | null;
@@ -15929,7 +15945,7 @@ export const IssueDetailsDocument = {
                 { kind: "Field", name: { kind: "Name", value: "description" } },
                 { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "trashedAt" } },
-                { kind: "Field", name: { kind: "Name", value: "dueAt" } },
+                { kind: "Field", name: { kind: "Name", value: "dueDate" } },
                 { kind: "Field", name: { kind: "Name", value: "estimate" } },
                 { kind: "Field", name: { kind: "Name", value: "startedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "completedAt" } },
@@ -16840,7 +16856,7 @@ export const WorkspaceIssueListDocument = {
                             },
                             {
                               kind: "Field",
-                              name: { kind: "Name", value: "dueAt" },
+                              name: { kind: "Name", value: "dueDate" },
                             },
                             {
                               kind: "Field",
@@ -19867,6 +19883,8 @@ export const WorkspaceProjectDocument = {
                 { kind: "Field", name: { kind: "Name", value: "id" } },
                 { kind: "Field", name: { kind: "Name", value: "name" } },
                 { kind: "Field", name: { kind: "Name", value: "description" } },
+                { kind: "Field", name: { kind: "Name", value: "startDate" } },
+                { kind: "Field", name: { kind: "Name", value: "targetDate" } },
                 { kind: "Field", name: { kind: "Name", value: "priority" } },
                 {
                   kind: "Field",

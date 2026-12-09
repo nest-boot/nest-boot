@@ -4,6 +4,49 @@ import { signInAsE2eAdministrator } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { createWorkspaceByApi } from "./utils/workspace";
 
+test("sets planned dates and evaluates overdue using the workspace day", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Project calendar dates");
+  const headers = { "x-workspace": workspace.slug };
+  await graphqlRequest(
+    page.request,
+    'mutation ($id: ID!) { updateWorkspace(id: $id, input: { timezone: "Asia/Singapore" }) { id } }',
+    { id: workspace.id },
+    headers,
+  );
+  await page.clock.setFixedTime(new Date("2027-03-14T16:30:00Z"));
+  await page.goto(`/workspaces/${workspace.slug}/projects`);
+  await page.getByRole("button", { name: "New project" }).click();
+  await page
+    .getByLabel("Project name", { exact: true })
+    .fill("Calendar release");
+  await page.getByRole("button", { name: "Set Start date to today" }).click();
+  await expect(page.getByLabel("Start date", { exact: true })).toHaveValue(
+    "2027-03-15",
+  );
+  await page.getByLabel("Target date", { exact: true }).fill("2027-03-15");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Calendar release" }),
+  ).toBeVisible();
+  await expect(page.locator('time[datetime="2027-03-15"]')).toHaveCount(2);
+  await expect(page.getByText("Overdue", { exact: true })).toHaveCount(0);
+
+  await page.clock.setFixedTime(new Date("2027-03-15T16:00:00Z"));
+  await page.reload();
+  await expect(page.getByText("Overdue", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit project" }).click();
+  await expect(page.getByLabel("Target date", { exact: true })).toHaveValue(
+    "2027-03-15",
+  );
+  await page.getByLabel("Target date", { exact: true }).fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.locator('time[datetime="2027-03-15"]')).toHaveCount(1);
+  await expect(page.getByText("Overdue", { exact: true })).toHaveCount(0);
+});
+
 test("creates a workspace project and adds and removes issues", async ({
   page,
 }) => {

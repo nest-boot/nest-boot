@@ -1,5 +1,12 @@
 import { mixinCustomFieldsInput } from '@nest-boot/custom-field';
-import { Field, ID, InputType, Int } from '@nest-boot/graphql';
+import {
+  calendarDateSchema,
+  Field,
+  GraphQLDate,
+  ID,
+  InputType,
+  Int,
+} from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 
 import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
@@ -53,12 +60,13 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
   @ZodField(uuidIdSchema.nullable().optional())
   assigneeId?: string | null;
 
-  @Field(() => Date, {
+  @Field(() => GraphQLDate, {
     nullable: true,
-    description: 'When the issue is due, in UTC, or null for no due date.',
+    description:
+      'The issue due date in YYYY-MM-DD format. Pass null to clear it.',
   })
-  @ZodField((z) => z.date().nullish())
-  dueAt?: Date | null;
+  @ZodField(calendarDateSchema.nullish())
+  dueDate?: string | null;
 
   @Field(() => Int, {
     nullable: true,

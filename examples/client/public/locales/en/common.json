@@ -1,4 +1,9 @@
 {
+  "dates": {
+    "today": "Today",
+    "set_today": "Set {{field}} to today",
+    "overdue": "Overdue"
+  },
   "preferences": {
     "language": "Language",
     "timezone": "Time zone"

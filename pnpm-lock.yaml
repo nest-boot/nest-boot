@@ -1509,6 +1509,9 @@ importers:
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../config
+      zod:
+        specifier: ^4.3.6
+        version: 4.6.5
     devDependencies:
       '@apollo/server':
         specifier: ^5.5.1
@@ -1573,9 +1576,6 @@ importers:
       vitest:
         specifier: ^5.1.1
         version: 5.1.1
-      zod:
-        specifier: ^4.3.6
-        version: 4.6.5
 
   packages/graphql-connection:
     dependencies:

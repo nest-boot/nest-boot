@@ -8,6 +8,9 @@ export interface BaseFieldOptions {
    */
   filterable?: boolean;
 
+  /** Preserve calendar dates when filtering a PostgreSQL `date` field. Applies to fields with `type: "date"`. */
+  calendarDate?: boolean;
+
   /**
    * Whether this field is included in text search queries.
    * Only applicable to string fields.
