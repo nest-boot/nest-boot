@@ -230,6 +230,16 @@ describe('application layers', () => {
       "import type { IssueResolver } from '../resolvers/issue.resolver.js';",
       'A repository cannot import',
     ],
+    [
+      'src/app/issue/utils/prepare-issue-args.util.ts',
+      "import { IssueRepository } from '../repositories/issue.repository.js';",
+      'move persistence queries to a custom EntityRepository',
+    ],
+    [
+      'src/app/agent/tools/create-issue.tool.ts',
+      "import { AgentConversationRepository } from '../repositories/agent-conversation.repository.js';",
+      'Delegate persistence to a domain service',
+    ],
   ])('enforces layer direction in %s', async (filePath, source, message) => {
     const [result] = await lint.lintText(source, { filePath });
     expect(result.messages).toContainEqual(

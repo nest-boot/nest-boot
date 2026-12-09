@@ -221,7 +221,7 @@ const structure: Linter.Config[] = [
                 },
               },
               message:
-                "Access persistence through a domain service instead of importing a repository in an entry class.",
+                "Access the database through a service. Do not import a repository directly in an entry class.",
             },
             {
               from: { element: { fileInternalPath: mastraFiles } },
@@ -260,9 +260,9 @@ const structure: Linter.Config[] = [
                 "A repository cannot import a service, Mastra provider, or application entry; keep orchestration in services and persistence queries in repositories.",
             },
             {
-              // Entities, DTOs, and connection definitions may share models, pure utilities, and types across domains.
+              // Entities and DTOs may share models, pure utilities, and types across domains.
               from: {
-                element: { fileInternalPath: [models, connectionFiles] },
+                element: { fileInternalPath: models },
               },
               disallow: {
                 to: {
@@ -277,10 +277,14 @@ const structure: Linter.Config[] = [
                 },
               },
               message:
-                "An entity, DTO, or connection definition cannot import a repository, service, Mastra provider, or application entry.",
+                "An entity or DTO cannot import a repository, service, Mastra provider, or application entry.",
             },
             {
-              from: { element: { fileInternalPath: pureSupportFiles } },
+              from: {
+                element: {
+                  fileInternalPath: [connectionFiles, pureSupportFiles],
+                },
+              },
               disallow: {
                 to: {
                   element: {
@@ -294,7 +298,7 @@ const structure: Linter.Config[] = [
                 },
               },
               message:
-                "Keep files in utils/, enums/, schemas/, interfaces/, and types/ pure; move persistence queries to a custom EntityRepository and orchestration to a domain service.",
+                "Keep files in connections/, utils/, enums/, schemas/, interfaces/, and types/ pure; move persistence queries to a custom EntityRepository and orchestration to a domain service.",
             },
           ],
         },
