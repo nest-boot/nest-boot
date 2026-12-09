@@ -71,6 +71,7 @@ it("retries field discovery, validates paginated writable fields and submits the
         input: {
           name: "Release",
           description: null,
+          priority: null,
           customFields: [
             { definitionId: "notes", value: "Ship" },
             { definitionId: "settings", value: '{"ready":true}' },
