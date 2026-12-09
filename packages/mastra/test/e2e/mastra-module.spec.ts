@@ -195,6 +195,13 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       ).toThrow();
       expect(mastra.getStorage()).toBeInstanceOf(InMemoryStore);
       expect(mastra.observability).toBeInstanceOf(Observability);
+      expect(z.uuidv7().safeParse(mastra.generateId()).success).toBe(true);
+      expect(
+        z
+          .uuidv7()
+          .safeParse(mastra.generateId({ idType: "message", source: "memory" }))
+          .success,
+      ).toBe(true);
 
       expect(writerAgent).toBeInstanceOf(BaseAgent);
       expect(writerAgent).toBeInstanceOf(MastraAgent);
@@ -401,6 +408,7 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       const customModuleRef = await Test.createTestingModule({
         imports: [
           MastraModule.forRoot({
+            idGenerator: () => "custom-mastra-id",
             storage: customStorage,
             observability: customObservability,
           }),
@@ -409,6 +417,7 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       await customModuleRef.init();
       try {
         const customMastra = customModuleRef.get(Mastra);
+        expect(customMastra.generateId()).toBe("custom-mastra-id");
         expect(customMastra.getStorage()?.id).toBe("custom-pg-storage");
         expect(customMastra.observability).toBe(customObservability);
       } finally {

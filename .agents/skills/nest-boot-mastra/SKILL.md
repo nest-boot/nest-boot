@@ -10,7 +10,7 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
 ## Core Principles
 
 1. **Headless-first `MastraModule` owned by NestJS HTTP & Auth.**
-   - Import `MastraModule` (or `MastraModule.forRoot(options)` / `forRootAsync(options)`) in `AppModule`. By default it runs headless, auto-discovering singleton `BaseAgent` and `BaseWorkflow` providers via `MastraManager` and configuring Mastra observability (`MASTRA_DATABASE_URL ?? DATABASE_URL` with `schemaName: "mastra"`, plus optional `MASTRA_CLICKHOUSE_URL`) with `SensitiveDataFilter`.
+   - Import `MastraModule` (or `MastraModule.forRoot(options)` / `forRootAsync(options)`) in `AppModule`. By default it runs headless, defaults `idGenerator` to `() => uuidv7()`, auto-discovering singleton `BaseAgent` and `BaseWorkflow` providers via `MastraManager` and configuring Mastra observability (`MASTRA_DATABASE_URL ?? DATABASE_URL` with `schemaName: "mastra"`, plus optional `MASTRA_CLICKHOUSE_URL`) with `SensitiveDataFilter`.
    - Never pass standalone Hono server options (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`): NestJS owns HTTP transport and authentication. Setting `server: true` (or `{ prefix, studio }`) mounts `MastraController` inside Nest protected by `[GuardAuthorize("manage", Mastra)]`.
 
 2. **Use `BaseAgent`, `BaseTool(def)`, `BaseStep(def)`, and `BaseWorkflow(def)` in their `@nest-boot/eslint/app` directories.**
