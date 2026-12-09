@@ -1,6 +1,6 @@
 # Agents, `@MastraAuthorize` Tools, Streaming Chat & MikroORM Memory
 
-## 1. Domain-Service-Backed Tool (`tools/create-issue.tool.ts`)
+## 1. Domain-Service-Backed Tool (`src/app/issue/tools/create-issue.tool.ts`)
 
 Derive strict Zod tool inputs from your `@nest-boot/validator` DTOs and delegate execution to the owning domain Service:
 
@@ -12,9 +12,9 @@ import { toZodSchema } from "@nest-boot/validator";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
-import { CreateIssueInput } from "@/app/issue/dtos/create-issue.input.js";
-import { Issue } from "@/app/issue/entities/issue.entity.js";
-import { IssueService } from "@/app/issue/services/issue.service.js";
+import { CreateIssueInput } from "../dtos/create-issue.input.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueService } from "../services/issue.service.js";
 
 const inputSchema = toZodSchema(CreateIssueInput).strict();
 const outputSchema = z.object({
@@ -46,9 +46,9 @@ export class CreateIssueTool extends BaseTool({
 }
 ```
 
-## 2. Workspace Agent (`agents/workspace.agent.ts`)
+## 2. Workspace Agent (`src/app/agent/agents/workspace.agent.ts`)
 
-`BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`"workspace"`), accepts static or dynamic tool arrays (automatically keyed by `tool.id`), and filters `tools` dynamically per `RequestContext` via `@MastraAuthorize`:
+In this example, `IssueModule` registers and exports `CreateIssueTool`. `AgentModule` imports `IssueModule` for the tool and `MastraModule` for the `Mastra` instance used by `streamChat`. `WorkspaceAgent` receives the same tool singleton that Studio can run independently.
 
 ```ts
 import { handleChatStream } from "@mastra/ai-sdk";
