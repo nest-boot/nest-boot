@@ -238,4 +238,37 @@ describe("MiddlewareManager", () => {
 
     expect(configure).toHaveBeenCalledWith(consumer);
   });
+
+  it("throws when apply, globalExclude, or configurator methods are called after configure()", () => {
+    const calls: string[] = [];
+    const first = new FirstMiddleware("first", calls);
+    const second = new SecondMiddleware("second", calls);
+    const manager = new MiddlewareManager();
+    const pendingConfigurator = manager.apply(second);
+
+    manager.apply(first).forRoutes("*");
+    collectMiddlewares(manager);
+
+    const expectedMessage =
+      "Cannot register or modify middleware after NestJS has configured HTTP middleware; call MiddlewareManager methods in the module constructor instead of onModuleInit() or later lifecycle hooks.";
+
+    expect(() => manager.apply(second)).toThrow(expectedMessage);
+    expect(() => manager.globalExclude("/health")).toThrow(expectedMessage);
+    expect(() => pendingConfigurator.disableGlobalExcludeRoutes()).toThrow(
+      expectedMessage,
+    );
+    expect(() => pendingConfigurator.exclude("/health")).toThrow(
+      expectedMessage,
+    );
+    expect(() => pendingConfigurator.before(FirstMiddleware)).toThrow(
+      expectedMessage,
+    );
+    expect(() => pendingConfigurator.after(FirstMiddleware)).toThrow(
+      expectedMessage,
+    );
+    expect(() => pendingConfigurator.dependencies(FirstMiddleware)).toThrow(
+      expectedMessage,
+    );
+    expect(() => pendingConfigurator.forRoutes("*")).toThrow(expectedMessage);
+  });
 });

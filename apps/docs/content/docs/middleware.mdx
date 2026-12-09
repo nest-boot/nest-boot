@@ -21,9 +21,10 @@ Import `MiddlewareModule` in any module that registers HTTP middleware, inject `
 >
   NestJS executes `NestModule.configure(consumer)` (where `MiddlewareModule`
   flushes all registered middlewares into Express) **before**
-  `OnModuleInit.onModuleInit()` runs. Calling
-  `this.middlewareManager.apply(...)` inside `onModuleInit()` executes too late
-  and your middleware will **not** be mounted. Always call
+  `OnModuleInit.onModuleInit()` runs. Calling `MiddlewareManager` or
+  `MiddlewareConfigurator` methods inside `onModuleInit()` (or any later
+  lifecycle hook) fails fast by throwing an `Error` because HTTP middleware
+  routing has already been finalized. Always call
   `this.middlewareManager.apply(...)` inside the module `constructor(...)`.
 </Callout>
 

@@ -21,8 +21,9 @@ pnpm add @nest-boot/middleware
 >
   NestJS 执行 `NestModule.configure(consumer)`（`MiddlewareModule`
   在此阶段将已注册中间件统一提交给 Express）的时机**早于**
-  `OnModuleInit.onModuleInit()`。如果在 `onModuleInit()` 中调用
-  `this.middlewareManager.apply(...)`，此时路由中间件挂载阶段已经结束，你的中间件**不会生效**。请始终在模块的
+  `OnModuleInit.onModuleInit()`。在 `onModuleInit()` 或更晚的生命周期钩子中调用
+  `MiddlewareManager` 或 `MiddlewareConfigurator` 的方法会直接快速失败并抛出
+  `Error` 异常，因为此时 HTTP 中间件挂载阶段已经结束。请始终在模块的
   `constructor(...)` 中调用 `this.middlewareManager.apply(...)`。
 </Callout>
 
