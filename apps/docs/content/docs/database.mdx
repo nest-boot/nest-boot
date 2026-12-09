@@ -52,7 +52,7 @@ export class AppModule {}
 
 ### Custom Options (`forRoot` & `forRootAsync`)
 
-Use `DatabaseModule.forRoot(...)` or `DatabaseModule.forRootAsync(...)` at the application root when customizing options such as RLS `session` factories or subscribers. When using `forRootAsync`, pass `driver` at the top level so Nest registers driver-specific providers before resolving the async factory:
+Use `DatabaseModule.forRoot(...)` or `DatabaseModule.forRootAsync(...)` at the application root when customizing options such as RLS `session` factories or connection defaults. When using `forRootAsync`, pass `driver` at the top level so Nest registers driver-specific providers before resolving the async factory:
 
 ```typescript title="src/app/modules/database.module.ts"
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
@@ -267,6 +267,61 @@ export class IssueService {
     });
   }
 }
+```
+
+### Event Subscribers
+
+`DatabaseModuleOptions` omits MikroORM's root `subscribers` option so subscribers stay decoupled from the root module and participate in NestJS DI. Place `EventSubscriber` classes in `subscribers/<name>.subscriber.ts`, decorate them with `@Injectable()`, inject `EntityManager` (plus any singleton NestJS services you need), and register the instance via `em.getEventManager().registerSubscriber(this)` in the constructor. Keep subscribers default-scoped singletons with no direct or transitive request-scoped dependencies—otherwise NestJS defers instantiation and the constructor never runs at bootstrap:
+
+```typescript title="src/app/workflow-state/subscribers/workspace-states.subscriber.ts"
+import {
+  ChangeSetType,
+  EntityManager,
+  type EventSubscriber,
+  type FlushEventArgs,
+} from "@mikro-orm/core";
+import { Workspace } from "@nest-boot/auth";
+import { Injectable } from "@nestjs/common";
+
+import { WorkflowState } from "../entities/workflow-state.entity.js";
+
+@Injectable()
+export class WorkspaceStatesSubscriber implements EventSubscriber {
+  constructor(em: EntityManager) {
+    em.getEventManager().registerSubscriber(this);
+  }
+
+  onFlush({ em, uow }: FlushEventArgs): void {
+    for (const { entity, type } of uow.getChangeSets()) {
+      if (type !== ChangeSetType.CREATE || !(entity instanceof Workspace)) {
+        continue;
+      }
+      const state = em.create(WorkflowState, {
+        name: "Backlog",
+        workspace: entity,
+      });
+      uow.computeChangeSet(state);
+    }
+  }
+}
+```
+
+Add the subscriber to the domain module's `providers` array (the module's `DatabaseModule.forFeature(...)` import already exposes `EntityManager`):
+
+```typescript title="src/app/workflow-state/workflow-state.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { WorkflowStateRepository } from "./repositories/workflow-state.repository.js";
+import { WorkspaceStatesSubscriber } from "./subscribers/workspace-states.subscriber.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [WorkflowStateRepository] }),
+  ],
+  providers: [WorkspaceStatesSubscriber],
+})
+export class WorkflowStateModule {}
 ```
 
 ## `nb database` CLI Reference

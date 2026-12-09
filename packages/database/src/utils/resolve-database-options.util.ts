@@ -31,6 +31,15 @@ export async function resolveDatabaseOptions(
   asyncDriver?: DatabaseModuleOptions["driver"],
 ): Promise<MikroOrmModuleOptions> {
   const rawOptions = { ...options };
+  if (
+    "subscribers" in rawOptions &&
+    (rawOptions as { subscribers?: unknown }).subscribers !== undefined
+  ) {
+    throw new Error(
+      'DatabaseModuleOptions does not support "subscribers". Register EventSubscriber classes as @Injectable() providers in their owning module and call em.getEventManager().registerSubscriber(this) in the constructor.',
+    );
+  }
+  delete (rawOptions as { subscribers?: unknown }).subscribers;
   delete rawOptions.session;
   delete rawOptions.healthCheck;
   const envOptions = hasExplicitConnectionTarget(rawOptions)

@@ -13,6 +13,22 @@ import type { IdOrEntity } from "./types/id-or-entity.type.js";
 class TestEntityRepository extends EntityRepository<TestEntity> {}
 
 describe("DatabaseModule feature type contracts", () => {
+  it("disallows subscribers in DatabaseModule.forRoot and forRootAsync options", () => {
+    DatabaseModule.forRoot({
+      entities: [],
+      // @ts-expect-error subscribers must be registered as @Injectable() providers via em.getEventManager().registerSubscriber(this)
+      subscribers: [],
+    });
+
+    DatabaseModule.forRootAsync({
+      // @ts-expect-error subscribers is forbidden in forRootAsync even alongside valid options
+      useFactory: () => ({
+        entities: [],
+        subscribers: [],
+      }),
+    });
+  });
+
   it("accepts object options with optional entities, repositories, and discovery in forFeature", () => {
     expectTypeOf(
       DatabaseModule.forFeature({ entities: [TestEntity] }),

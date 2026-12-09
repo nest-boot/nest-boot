@@ -1,10 +1,12 @@
 import {
   ChangeSetType,
+  EntityManager,
   type EventSubscriber,
   type FlushEventArgs,
 } from '@mikro-orm/core';
 import { Workspace } from '@nest-boot/auth';
 import { generatePositions } from '@nest-boot/database';
+import { Injectable } from '@nestjs/common';
 
 import { WorkflowState } from '../entities/workflow-state.entity.js';
 import { WorkflowStateType } from '../enums/workflow-state-type.enum.js';
@@ -22,7 +24,12 @@ const defaultPositions = generatePositions(
   defaultStates.length,
 );
 
+@Injectable()
 export class WorkspaceStatesSubscriber implements EventSubscriber {
+  constructor(em: EntityManager) {
+    em.getEventManager().registerSubscriber(this);
+  }
+
   onFlush({ em, uow }: FlushEventArgs): void {
     for (const { entity, type } of uow.getChangeSets()) {
       if (type !== ChangeSetType.CREATE || !(entity instanceof Workspace)) {

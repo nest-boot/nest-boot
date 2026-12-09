@@ -28,6 +28,8 @@ src/
         ├── services/
         │   ├── issue.service.ts        # class IssueService
         │   └── issue.service.spec.ts   # Colocated unit test
+        ├── subscribers/
+        │   └── issue-audit.subscriber.ts # @Injectable() class IssueAuditSubscriber implements EventSubscriber
         ├── resolvers/
         │   └── issue.resolver.ts       # class IssueResolver
         ├── controllers/

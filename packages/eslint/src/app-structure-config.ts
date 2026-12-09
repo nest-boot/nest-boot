@@ -19,6 +19,7 @@ const nonEnumPureSupportFiles = "**/*.{util,schema,interface,type}.ts";
 const enumFiles = "**/*.enum.ts";
 const repositoryFiles = "**/*.repository.ts";
 const serviceFiles = "**/*.service.ts";
+const subscriberFiles = "**/*.subscriber.ts";
 
 // Each role directory accepts its implementation and colocated spec files.
 const roleSuffixes = {
@@ -29,6 +30,7 @@ const roleSuffixes = {
   ),
   repositories: "repository",
   services: "service",
+  subscribers: "subscriber",
   entities: "entity",
   enums: "enum",
   schemas: "schema",
@@ -216,48 +218,69 @@ const structure: Linter.Config[] = [
               disallow: {
                 to: {
                   element: {
-                    fileInternalPath: repositoryFiles,
+                    fileInternalPath: [repositoryFiles, subscriberFiles],
                   },
                 },
               },
               message:
-                "Access the database through a service. Do not import a repository directly in an entry class.",
+                "Access the database through a service. Do not import a repository or subscriber directly in an entry class.",
             },
             {
               from: { element: { fileInternalPath: mastraFiles } },
               disallow: {
                 to: {
                   element: {
-                    fileInternalPath: [repositoryFiles, entryFiles],
+                    fileInternalPath: [
+                      repositoryFiles,
+                      subscriberFiles,
+                      entryFiles,
+                    ],
                   },
                 },
               },
               message:
-                "Delegate persistence to a domain service; a Mastra provider cannot import a repository or an application entry.",
+                "Delegate persistence to a domain service; a Mastra provider cannot import a repository, subscriber, or application entry.",
             },
             {
               from: { element: { fileInternalPath: serviceFiles } },
               disallow: {
                 to: {
                   element: {
-                    fileInternalPath: entryFiles,
+                    fileInternalPath: [subscriberFiles, entryFiles],
                   },
                 },
               },
               message:
-                "A service cannot import a controller, resolver, processor, command, or scheduler; move shared domain logic into a service.",
+                "A service cannot import a subscriber, controller, resolver, processor, command, or scheduler; move shared domain logic into a service.",
+            },
+            {
+              from: { element: { fileInternalPath: subscriberFiles } },
+              disallow: {
+                to: {
+                  element: {
+                    fileInternalPath: [mastraFiles, entryFiles],
+                  },
+                },
+              },
+              message:
+                "A subscriber cannot import a Mastra provider or application entry; keep domain logic in services and persistence hooks in subscribers.",
             },
             {
               from: { element: { fileInternalPath: repositoryFiles } },
               disallow: {
                 to: {
                   element: {
-                    fileInternalPath: [serviceFiles, mastraFiles, entryFiles],
+                    fileInternalPath: [
+                      serviceFiles,
+                      subscriberFiles,
+                      mastraFiles,
+                      entryFiles,
+                    ],
                   },
                 },
               },
               message:
-                "A repository cannot import a service, Mastra provider, or application entry; keep orchestration in services and persistence queries in repositories.",
+                "A repository cannot import a service, subscriber, Mastra provider, or application entry; keep orchestration in services and persistence queries in repositories.",
             },
             {
               // Entities and DTOs may share models, pure utilities, and types across domains.
@@ -270,6 +293,7 @@ const structure: Linter.Config[] = [
                     fileInternalPath: [
                       repositoryFiles,
                       serviceFiles,
+                      subscriberFiles,
                       mastraFiles,
                       entryFiles,
                     ],
@@ -277,7 +301,7 @@ const structure: Linter.Config[] = [
                 },
               },
               message:
-                "An entity or DTO cannot import a repository, service, Mastra provider, or application entry.",
+                "An entity or DTO cannot import a repository, service, subscriber, Mastra provider, or application entry.",
             },
             {
               from: {
@@ -291,6 +315,7 @@ const structure: Linter.Config[] = [
                     fileInternalPath: [
                       repositoryFiles,
                       serviceFiles,
+                      subscriberFiles,
                       mastraFiles,
                       entryFiles,
                     ],
@@ -429,6 +454,7 @@ const structure: Linter.Config[] = [
       `src/app/${entryFiles}`,
       `src/app/${mastraFiles}`,
       `src/app/${serviceFiles}`,
+      `src/app/${subscriberFiles}`,
       `src/app/${repositoryFiles}`,
       `src/app/*/${models}/*.ts`,
       `src/app/${connectionFiles}`,

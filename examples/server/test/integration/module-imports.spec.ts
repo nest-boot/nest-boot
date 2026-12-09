@@ -95,6 +95,8 @@ describe('domain file locations', () => {
     ['scheduler', 'schedulers'],
     ['repository', 'repositories'],
     ['service', 'services'],
+    ['subscriber', 'subscribers'],
+    ['subscriber.spec', 'subscribers'],
     ['entity', 'entities'],
     ['enum', 'enums'],
     ['enum.spec', 'enums'],
@@ -154,6 +156,7 @@ describe('domain file locations', () => {
     'schedulers',
     'repositories',
     'services',
+    'subscribers',
     'entities',
     'enums',
     'utils',
@@ -239,6 +242,16 @@ describe('application layers', () => {
       'src/app/agent/tools/create-issue.tool.ts',
       "import { AgentConversationRepository } from '../repositories/agent-conversation.repository.js';",
       'Delegate persistence to a domain service',
+    ],
+    [
+      'src/app/workflow-state/services/workflow-state.service.ts',
+      "import { WorkspaceStatesSubscriber } from '../subscribers/workspace-states.subscriber.js';",
+      'A service cannot import a subscriber',
+    ],
+    [
+      'src/app/workflow-state/subscribers/workspace-states.subscriber.ts',
+      "import { WorkflowStateResolver } from '../resolvers/workflow-state.resolver.js';",
+      'A subscriber cannot import',
     ],
   ])('enforces layer direction in %s', async (filePath, source, message) => {
     const [result] = await lint.lintText(source, { filePath });
