@@ -43,8 +43,8 @@
     "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
     "lodash-es": "^4.18.1",
-    "pino": "^9.11.0",
-    "pino-http": "^10.5.0"
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0"
   },
   "devDependencies": {
     "@nest-boot/eslint": "workspace:^",

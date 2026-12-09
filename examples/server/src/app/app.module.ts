@@ -5,6 +5,7 @@ import { FileModule } from '@nest-boot/file';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
 import { JwtModule } from '@nest-boot/jwt';
+import { LoggerModule } from '@nest-boot/logger';
 import { MastraModule } from '@nest-boot/mastra';
 import { MetricsModule } from '@nest-boot/metrics';
 import { QueueModule } from '@nest-boot/queue';
@@ -22,7 +23,6 @@ import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { AuthDynamicModule } from '@/app/modules/auth.module.js';
 import { DatabaseDynamicModule } from '@/app/modules/database.module.js';
 import { GraphQLRateLimitDynamicModule } from '@/app/modules/graphql-rate-limit.module.js';
-import { LoggerDynamicModule } from '@/app/modules/logger.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
 import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.js';
 
@@ -32,7 +32,7 @@ import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.
     CommandModule,
     ConfigModule,
     RequestContextModule,
-    LoggerDynamicModule,
+    LoggerModule,
     DatabaseDynamicModule,
     AuthDynamicModule,
     CustomFieldModule,

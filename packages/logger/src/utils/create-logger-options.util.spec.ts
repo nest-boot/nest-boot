@@ -2,7 +2,13 @@ import { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
 
 import type { LoggerModuleOptions } from "../types/logger-module-options.type.js";
-import { createLoggerOptions } from "./create-logger-options.util.js";
+import {
+  createLoggerOptions,
+  DEFAULT_DEPTH,
+  DEFAULT_REDACT,
+  MAX_DEPTH,
+} from "./create-logger-options.util.js";
+import { serializeRequest } from "./serialize-request.util.js";
 
 /**
  * Creates an isolated ConfigService for the requested NODE_ENV value.
@@ -27,6 +33,7 @@ describe("createLoggerOptions", () => {
       Option extends keyof LoggerModuleOptions ? true : false;
 
     expect(true satisfies HasOption<"autoLogging">).toBe(true);
+    expect(true satisfies HasOption<"depth">).toBe(true);
     expect(true satisfies HasOption<"enabled">).toBe(true);
     expect(true satisfies HasOption<"formatters">).toBe(true);
     expect(true satisfies HasOption<"genReqId">).toBe(true);
@@ -63,13 +70,17 @@ describe("createLoggerOptions", () => {
       createConfig("test"),
     );
 
+    expect(DEFAULT_DEPTH).toBe(5);
+    expect(MAX_DEPTH).toBe(10);
+    expect(options.depthLimit).toBe(5);
     expect(options.enabled).toBe(false);
-    expect(options.redact).toEqual([
-      "req.headers.authorization",
-      "req.headers.cookie",
-    ]);
+    expect(options.redact).toEqual(DEFAULT_REDACT);
     expect(options.autoLogging).toEqual({ ignore });
-    expect(options.serializers).toBe(serializers);
+    expect(options.serializers).toEqual({
+      req: serializeRequest,
+      ...serializers,
+    });
+    expect(options.hooks?.streamWrite).toBeTypeOf("function");
     expect(options.timestamp).toBe(false);
     expect(options.genReqId).toBe(genReqId);
     expect(options.genReqId?.({} as never, {} as never)).toBe("custom-id");
@@ -81,6 +92,54 @@ describe("createLoggerOptions", () => {
     expect(options).not.toHaveProperty("level");
     expect(options).not.toHaveProperty("transport");
     expect(options).not.toHaveProperty("useOnlyCustomLevels");
+  });
+
+  it("allows overriding serializers.req and clamps depth and depthLimit within [0, MAX_DEPTH]", () => {
+    const customReqSerializer = vi.fn((req: unknown) => req);
+
+    const cappedOptions = createLoggerOptions(
+      {
+        depth: 25,
+        serializers: { req: customReqSerializer },
+      },
+      createConfig("test"),
+    );
+    expect(cappedOptions.serializers?.req).toBe(customReqSerializer);
+    expect(cappedOptions.depthLimit).toBe(MAX_DEPTH);
+    expect(cappedOptions.hooks?.streamWrite).toBeTypeOf("function");
+
+    const infiniteDepthOptions = createLoggerOptions(
+      { depth: Number.POSITIVE_INFINITY },
+      createConfig("test"),
+    );
+    expect(infiniteDepthOptions.depthLimit).toBe(MAX_DEPTH);
+    expect(infiniteDepthOptions.hooks?.streamWrite).toBeTypeOf("function");
+
+    const nanDepthOptions = createLoggerOptions(
+      { depth: Number.NaN },
+      createConfig("test"),
+    );
+    expect(nanDepthOptions.depthLimit).toBe(DEFAULT_DEPTH);
+
+    const zeroDepthOptions = createLoggerOptions(
+      { depth: 0 },
+      createConfig("test"),
+    );
+    expect(zeroDepthOptions.depthLimit).toBe(1);
+    expect(zeroDepthOptions.hooks?.streamWrite).toBeTypeOf("function");
+
+    const negativeDepthOptions = createLoggerOptions(
+      { depth: -3 },
+      createConfig("test"),
+    );
+    expect(negativeDepthOptions.depthLimit).toBe(1);
+
+    const deeperOptions = createLoggerOptions(
+      { depth: 8 },
+      createConfig("test"),
+    );
+    expect(deeperOptions.depthLimit).toBe(8);
+    expect(deeperOptions.hooks?.streamWrite).toBeTypeOf("function");
   });
 
   it("resolves default request id, bindings, and non-production x-logging autoLogging ignore", () => {

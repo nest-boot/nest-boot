@@ -7,9 +7,11 @@ import {
   Get,
   type INestApplication,
   Injectable,
+  Res,
   type Type,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import type { Response } from "express";
 
 import {
   Logger,
@@ -31,6 +33,12 @@ class ConfiguredLoggerController {
   log(): { ok: true } {
     this.logger.log("inside HTTP context", { secret: "http-secret" });
 
+    return { ok: true };
+  }
+
+  @Get("download")
+  download(@Res({ passthrough: true }) res: Response): { ok: true } {
+    res.setHeader("set-cookie", "session=response-secret; HttpOnly");
     return { ok: true };
   }
 }
@@ -202,6 +210,171 @@ describe("LoggerModule - e2e", () => {
       }),
     ]);
     expect(records[0]).not.toHaveProperty("time");
+  });
+
+  it("strips query strings from req.url and redacts default sensitive headers and query params", async () => {
+    const output: string[] = [];
+    await createConfiguredLogger({
+      stream: createOutputStream(output),
+      timestamp: false,
+    });
+    if (!app) {
+      throw new Error("Expected Nest application to be initialized");
+    }
+    await app.listen(0);
+
+    const response = await fetch(
+      `${await app.getUrl()}/logger/download?token=secret-token&api_key=secret-key&page=2`,
+      {
+        headers: {
+          authorization: "Bearer secret-jwt",
+          cookie: "session=request-secret",
+          "x-api-key": "secret-header-key",
+        },
+      },
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ ok: true });
+
+    const rawOutput = output.join("");
+    expect(rawOutput).not.toContain("secret-token");
+    expect(rawOutput).not.toContain("secret-key");
+    expect(rawOutput).not.toContain("secret-jwt");
+    expect(rawOutput).not.toContain("request-secret");
+    expect(rawOutput).not.toContain("secret-header-key");
+    expect(rawOutput).not.toContain("response-secret");
+
+    const records = parseRecords(output);
+    const completed = records.find(
+      (record) => record.msg === "request completed",
+    );
+    expect(completed).toEqual(
+      expect.objectContaining({
+        req: expect.objectContaining({
+          headers: expect.objectContaining({
+            authorization: "[Redacted]",
+            cookie: "[Redacted]",
+            "x-api-key": "[Redacted]",
+          }),
+          query: {
+            api_key: "[Redacted]",
+            page: "2",
+            token: "[Redacted]",
+          },
+          url: "/logger/download",
+        }),
+        res: expect.objectContaining({
+          headers: expect.objectContaining({
+            "set-cookie": "[Redacted]",
+          }),
+        }),
+      }),
+    );
+  });
+
+  it("truncates nested objects using default depth 5 and clamps custom depth up to 10", async () => {
+    const deepPayload = {
+      l1: {
+        l2: {
+          l3: {
+            l4: {
+              l5: {
+                l6: {
+                  l7: {
+                    l8: {
+                      l9: {
+                        l10: {
+                          l11: { value: "too-deep" },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const defaultOutput: string[] = [];
+    const defaultLogger = await createConfiguredLogger({
+      stream: createOutputStream(defaultOutput),
+      timestamp: false,
+    });
+    defaultLogger.log("default depth", deepPayload);
+    expect(parseRecords(defaultOutput)[0]).toEqual(
+      expect.objectContaining({
+        l1: {
+          l2: {
+            l3: {
+              l4: {
+                l5: {
+                  l6: "[Object]",
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
+
+    const shallowOutput: string[] = [];
+    const shallowLogger = await createConfiguredLogger({
+      depth: 1,
+      stream: createOutputStream(shallowOutput),
+      timestamp: false,
+    });
+    shallowLogger.log("shallow depth", {
+      ...deepPayload,
+      snowflakeId: 9007199254740993n,
+    });
+    expect(shallowOutput.join("")).toContain('"snowflakeId":9007199254740993');
+    expect(parseRecords(shallowOutput)[0]).toEqual(
+      expect.objectContaining({
+        l1: {
+          l2: "[Object]",
+        },
+      }),
+    );
+
+    const cappedOutput: string[] = [];
+    const cappedLogger = await createConfiguredLogger({
+      depth: 20,
+      stream: createOutputStream(cappedOutput),
+      timestamp: false,
+    });
+    cappedLogger.log("capped depth", {
+      ...deepPayload,
+      snowflakeId: 9007199254740993n,
+    });
+    expect(cappedOutput.join("")).toContain('"snowflakeId":9007199254740993');
+    expect(parseRecords(cappedOutput)[0]).toEqual(
+      expect.objectContaining({
+        l1: {
+          l2: {
+            l3: {
+              l4: {
+                l5: {
+                  l6: {
+                    l7: {
+                      l8: {
+                        l9: {
+                          l10: {
+                            l11: "[Object]",
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+    );
   });
 
   /**
