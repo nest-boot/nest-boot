@@ -1,4 +1,7 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+import {
+  calendarDateSchema,
+  GraphQLBadUserInputError,
+} from '@nest-boot/graphql';
 
 import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
@@ -9,12 +12,13 @@ const QUERY_VALIDATED_FIELDS = new Set<string>([
   'number',
   'priority',
   'estimate',
+  'due_date',
 ]);
 const MIN_POSTGRES_INT4 = -2_147_483_648;
 const MAX_POSTGRES_INT4 = 2_147_483_647;
 
 /**
- * Validates `status_type` and PostgreSQL int4 query clauses in an issue search expression.
+ * Validates calendar date, status type, and PostgreSQL int4 clauses in issue search.
  * @param query - Normalized `search-syntax` query string.
  */
 export function assertValidIssueQueryClauses(query: string): void {
@@ -27,6 +31,14 @@ export function assertValidIssueQueryClauses(query: string): void {
       continue;
     }
     if (!quoted && value === 'null') {
+      continue;
+    }
+    if (field === 'due_date') {
+      if (!calendarDateSchema.safeParse(value).success) {
+        throw new GraphQLBadUserInputError(
+          'Due date filters must use YYYY-MM-DD',
+        );
+      }
       continue;
     }
     const parsed = Number(value);

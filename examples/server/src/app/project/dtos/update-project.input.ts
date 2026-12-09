@@ -5,7 +5,7 @@ import { CreateProjectInput } from './create-project.input.js';
 
 @InputType({
   description:
-    'The changes to apply to an active project. Omit a field to keep its current value; pass null on `description` or `priority` to clear it.',
+    'The changes to apply to an active project. Omit a field to keep its current value; pass null on `description`, `startDate`, `targetDate`, or `priority` to clear it.',
 })
 export class UpdateProjectInput extends ZodPartialType(
   CreateProjectInput,

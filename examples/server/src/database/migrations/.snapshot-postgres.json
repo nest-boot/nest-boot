@@ -3449,22 +3449,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
-        "due_at": {
-          "name": "due_at",
-          "type": "timestamptz(3)",
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": true,
           "unique": false,
-          "length": 3,
+          "length": null,
           "precision": null,
           "scale": null,
           "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "datetime"
+          "mappedType": "date"
         },
         "estimate": {
           "name": "estimate",
@@ -5529,6 +5529,23 @@
           "collation": null,
           "enumItems": []
         },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "date"
+        },
         "status_id": {
           "name": "status_id",
           "type": "uuid",
@@ -5545,6 +5562,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
+        },
+        "target_date": {
+          "name": "target_date",
+          "type": "date",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "date"
         },
         "trashed_at": {
           "name": "trashed_at",

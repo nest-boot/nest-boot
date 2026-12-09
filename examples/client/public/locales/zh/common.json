@@ -1,4 +1,9 @@
 {
+  "dates": {
+    "today": "今天",
+    "set_today": "将{{field}}设为今天",
+    "overdue": "已逾期"
+  },
   "preferences": {
     "language": "语言",
     "timezone": "时区"

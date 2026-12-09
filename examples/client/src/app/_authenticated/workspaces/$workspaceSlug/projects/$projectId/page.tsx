@@ -15,6 +15,8 @@ import { graphql } from "@/gql";
 import { ProjectForm } from "../components/project-form";
 import { ProjectLabels } from "../components/project-labels";
 import { ProjectStatusLabel } from "../components/project-status-label";
+import { WorkspaceDate } from "../../components/workspace-date";
+import { useWorkspaceToday } from "../../hooks/use-workspace-today";
 import { ConnectionNavigation } from "../../components/connection-navigation";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
 import {
@@ -28,6 +30,8 @@ const projectQuery = graphql(`
       id
       name
       description
+      startDate
+      targetDate
       priority
       status {
         id
@@ -89,6 +93,7 @@ function ProjectDetails({
   workspaceSelector: string;
 }) {
   const { t } = useTranslation("project");
+  const today = useWorkspaceToday();
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const priority = usePriorityOptions();
@@ -134,6 +139,32 @@ function ProjectDetails({
                   <dt className="font-medium">{priority.label}</dt>
                   <dd>{selectedPriority?.label}</dd>
                 </div>
+                {project.startDate && (
+                  <div className="flex gap-2">
+                    <dt className="font-medium">{t("start_date")}</dt>
+                    <dd>
+                      <WorkspaceDate value={project.startDate} />
+                    </dd>
+                  </div>
+                )}
+                {project.targetDate && (
+                  <div className="flex gap-2">
+                    <dt className="font-medium">{t("target_date")}</dt>
+                    <dd>
+                      <WorkspaceDate
+                        value={project.targetDate}
+                        overdue={
+                          project.targetDate < today &&
+                          !project.archivedAt &&
+                          !project.trashedAt &&
+                          !["COMPLETED", "CANCELED"].includes(
+                            project.status.type,
+                          )
+                        }
+                      />
+                    </dd>
+                  </div>
+                )}
               </dl>
               {project.trashedAt && (
                 <p role="status">{t("project_in_trash")}</p>

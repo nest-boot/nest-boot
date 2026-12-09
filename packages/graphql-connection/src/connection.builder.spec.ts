@@ -271,3 +271,29 @@ it("can exclude ID from public sorting while preserving another sortable field",
     .build();
   expect(result.OrderField).toEqual({ CREATED_AT: "createdAt" });
 });
+
+it("preserves calendar dates for equality and range filters", () => {
+  class Deadline extends BaseEntity {
+    dueDate!: string;
+  }
+  const { filterQuerySchema, OrderField } = new ConnectionBuilder(Deadline)
+    .addField({
+      field: "due_date",
+      replacement: "dueDate",
+      type: "date",
+      calendarDate: true,
+      sortable: true,
+    })
+    .build();
+  expect(filterQuerySchema.parse({ due_date: "2027-03-14" })).toEqual({
+    dueDate: "2027-03-14",
+  });
+  expect(
+    filterQuerySchema.parse({
+      due_date: { $between: ["2027-03-14", "2027-03-15"] },
+    }),
+  ).toEqual({
+    dueDate: { $gte: "2027-03-14", $lte: "2027-03-15" },
+  });
+  expect(OrderField).toMatchObject({ DUE_DATE: "dueDate" });
+});

@@ -45,9 +45,10 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     filterable: true,
   })
   .addField({
-    field: 'due_at',
-    replacement: 'dueAt',
+    field: 'due_date',
+    replacement: 'dueDate',
     type: 'date',
+    calendarDate: true,
     sortable: true,
     filterable: true,
   })

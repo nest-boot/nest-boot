@@ -11,8 +11,10 @@ import {
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { Markdown } from "../../components/markdown";
+import { WorkspaceDate } from "../../components/workspace-date";
 import { workspaceRequest } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+import { useWorkspaceToday } from "../../hooks/use-workspace-today";
 import { useIssueStatusName } from "../components/use-issue-status-name";
 import { IssueComments } from "./components/issue-comments";
 import { IssueFiles } from "./components/issue-files";
@@ -31,7 +33,7 @@ const issueQuery = graphql(`
       description
       archivedAt
       trashedAt
-      dueAt
+      dueDate
       estimate
       startedAt
       completedAt
@@ -80,6 +82,7 @@ function IssuePage() {
 
 function IssueDetails({ issueId }: { issueId: string }) {
   const { t, i18n } = useTranslation("issue");
+  const today = useWorkspaceToday();
   const statusName = useIssueStatusName();
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
@@ -161,13 +164,20 @@ function IssueDetails({ issueId }: { issueId: string }) {
                   <dd>{t("estimate_points", { count: issue.estimate })}</dd>
                 </div>
               )}
-              {issue.dueAt && (
+              {issue.dueDate && (
                 <div>
-                  <dt className="text-muted-foreground">{t("due_at")}</dt>
+                  <dt className="text-muted-foreground">{t("due_date")}</dt>
                   <dd>
-                    <time dateTime={issue.dueAt}>
-                      {dateTimeFormat.format(new Date(issue.dueAt))}
-                    </time>
+                    <WorkspaceDate
+                      value={issue.dueDate}
+                      overdue={
+                        writable &&
+                        issue.dueDate < today &&
+                        !["CANCELED", "COMPLETED", "DUPLICATE"].includes(
+                          issue.status.type,
+                        )
+                      }
+                    />
                   </dd>
                 </div>
               )}

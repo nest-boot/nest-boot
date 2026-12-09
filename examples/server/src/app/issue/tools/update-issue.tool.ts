@@ -13,19 +13,16 @@ import {
   issueToolResultSchema,
   toIssueToolResult,
 } from '../utils/to-issue-tool-result.util.js';
-// UpdateIssueInput inherits CreateIssueInput's @ZodField metadata (including estimate); only Date fields need ISO string overrides.
 const inputSchema = z.strictObject({
   id: uuidIdSchema,
-  input: toZodSchema(UpdateIssueInput)
-    .extend({ dueAt: issueToolResultSchema.shape.dueAt.optional() })
-    .strict(),
+  input: toZodSchema(UpdateIssueInput).strict(),
 });
 
 @MastraAuthorize('update', Issue)
 @Injectable()
 export class UpdateIssueTool extends BaseTool({
   description:
-    'Update the supplied fields on an issue. Set projectId, parentId, assigneeId, dueAt, or estimate to null to unlink or clear them.',
+    'Update the supplied fields on an issue. Set projectId, parentId, assigneeId, dueDate, or estimate to null to unlink or clear them.',
   inputSchema,
   outputSchema: issueToolResultSchema,
 }) {
@@ -37,13 +34,7 @@ export class UpdateIssueTool extends BaseTool({
     const issue = await this.issueService.updateIssue(
       getAgentWorkspace(),
       input.id,
-      {
-        ...input.input,
-        dueAt:
-          input.input.dueAt == null
-            ? input.input.dueAt
-            : new Date(input.input.dueAt),
-      },
+      input.input,
     );
     return toIssueToolResult(issue);
   }

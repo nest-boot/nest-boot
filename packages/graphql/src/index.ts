@@ -6,6 +6,8 @@ export * from "./errors/index.js";
 export { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 export { GraphQLModule } from "./graphql.module.js";
 export * from "./interfaces/index.js";
+export { GraphQLDate } from "./scalars/date.scalar.js";
+export { calendarDateSchema } from "./schemas/calendar-date.schema.js";
 export type { FieldComplexityEstimatorArgs } from "./types/field-complexity-estimator-args.type.js";
 export { type FieldOptions } from "./types/field-options.type.js";
 export type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";

@@ -63,6 +63,7 @@ export function createFilter<Entity extends object>(
         (options) =>
           options.filterable !== false &&
           options.type === "date" &&
+          !options.calendarDate &&
           !options.array &&
           typeof options.replacement !== "function",
       )

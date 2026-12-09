@@ -273,6 +273,7 @@ When a client passes a calendar date string (`"YYYY-MM-DD"`, such as `"2026-12-0
 
 - Send the `X-Timezone-Offset` HTTP request header set to the integer minute offset `UTC - local` in `[-840, 840]` (matching JavaScript's `new Date().getTimezoneOffset()`, for example `-480` for `UTC+8` or `300` for `UTC-5`; defaults to `0` when omitted).
 - `{ due_at: { $eq: "2026-12-08" } }` expands automatically to `{ dueAt: { $gte: startOfLocalDayUtc, $lt: nextLocalDayStartUtc } }`, and `$lte` / `$gt` / `$between` adjust to local day boundaries accordingly.
+- For a PostgreSQL `date` column, configure the connection field with `type: "date"` and `calendarDate: true`. Date-only operands then stay as calendar dates for both equality and range filters.
 - Pass a full ISO-8601 timestamp (`"2026-12-08T15:30:00Z"`) whenever you want exact instant comparison instead of whole-day expansion.
 
 ## Free-Text `query` (`search-syntax`) vs Structured `filter`

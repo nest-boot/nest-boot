@@ -8,6 +8,7 @@ import { Select } from "@/components/thread-ui/select";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { graphql } from "@/gql";
+import { WorkspaceDateField } from "../../components/workspace-date-field";
 import { CustomFieldInputs } from "../../components/custom-field-inputs";
 import { useCustomFieldForm } from "../../hooks/use-custom-field-form";
 import {
@@ -48,6 +49,8 @@ export function ProjectForm({
     id: string;
     name: string;
     description?: string | null;
+    startDate?: string | null;
+    targetDate?: string | null;
     priority?: number | null;
     status: { id: string };
   };
@@ -70,9 +73,19 @@ export function ProjectForm({
       onSubmit={(event) =>
         void submit(event, async (data) => {
           const statusId = formValue(data, "statusId");
+          const startDate = formValue(data, "startDate") || null;
+          const targetDate = formValue(data, "targetDate") || null;
           const input = {
             name: formValue(data, "name"),
             description: formValue(data, "description") || null,
+            startDate:
+              startDate === (project?.startDate ?? null)
+                ? undefined
+                : startDate,
+            targetDate:
+              targetDate === (project?.targetDate ?? null)
+                ? undefined
+                : targetDate,
             priority: priorityFromSelection(formValue(data, "priority")),
             statusId:
               statusId &&
@@ -117,6 +130,20 @@ export function ProjectForm({
               name="description"
               maxLength={5000}
               defaultValue={project?.description ?? ""}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem span="1/2">
+            <WorkspaceDateField
+              name="startDate"
+              label={t("start_date")}
+              initialValue={project?.startDate}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem span="1/2">
+            <WorkspaceDateField
+              name="targetDate"
+              label={t("target_date")}
+              initialValue={project?.targetDate}
             />
           </FormLayoutItem>
           <FormLayoutItem>

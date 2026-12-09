@@ -9,7 +9,13 @@ import {
 import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, SearchableProperty } from '@nest-boot/database';
-import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
+import {
+  Field,
+  GraphQLDate,
+  HideField,
+  Int,
+  ObjectType,
+} from '@nest-boot/graphql';
 
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
@@ -44,6 +50,22 @@ export class Project extends mixinCustomFields(
   })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
+
+  @Field(() => GraphQLDate, {
+    nullable: true,
+    description:
+      'The planned start date in YYYY-MM-DD format, or null if unset.',
+  })
+  @Property({ type: t.date, nullable: true })
+  startDate: string | null = null;
+
+  @Field(() => GraphQLDate, {
+    nullable: true,
+    description:
+      'The target completion date in YYYY-MM-DD format, or null if unset.',
+  })
+  @Property({ type: t.date, nullable: true })
+  targetDate: string | null = null;
 
   @Field(() => Int, {
     nullable: true,

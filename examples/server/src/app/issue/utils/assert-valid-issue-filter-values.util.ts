@@ -1,4 +1,7 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+import {
+  calendarDateSchema,
+  GraphQLBadUserInputError,
+} from '@nest-boot/graphql';
 
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 
@@ -45,6 +48,13 @@ function visit(node: unknown): void {
     return;
   }
   const record = node as Record<string, unknown>;
+  assertOperands(record.dueDate, (value) => {
+    if (!calendarDateSchema.safeParse(value).success) {
+      throw new GraphQLBadUserInputError(
+        'Due date filters must use YYYY-MM-DD',
+      );
+    }
+  });
   const status = record.status;
   if (
     status &&
@@ -86,7 +96,7 @@ function visit(node: unknown): void {
 }
 
 /**
- * Validates `status.type` enum values and PostgreSQL int4 bounds on numeric issue filters.
+ * Validates calendar dates, status types, and PostgreSQL int4 bounds on issue filters.
  * @param filter - Parsed connection filter object.
  */
 export function assertValidIssueFilterValues(filter: unknown): void {

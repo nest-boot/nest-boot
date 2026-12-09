@@ -1,4 +1,6 @@
 {
+  "start_date": "Start date",
+  "target_date": "Target date",
   "result_count_one": "{{formatted}} project",
   "result_count_other": "{{formatted}} projects",
   "result_count_at_least": "At least {{formatted}} projects",
