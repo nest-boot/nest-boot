@@ -67,11 +67,11 @@ export const MastraDynamicModule = MastraModule.forRootAsync({
 在 `BaseTool`、`BaseAgent`（子智能体）或 `BaseWorkflow` 类上标注 `@MastraAuthorize(action, Subject, field?)`（或同步/异步谓词 `@MastraAuthorize(({ ability, instance }) => ...)`；叠加多个装饰器时按自上而下的 `AND` 逻辑求值），`BaseAgent` 会在每次请求的 `RequestContext` 中根据当前调用者的实时 [`AuthAbility`](/docs/auth/authorization) 动态过滤 `listTools`、`listAgents`、`listWorkflows`、`listToolsets`、`listClientTools` 以及内部 `__fork()` 克隆实例。只读会话或受限 API Key 在大模型工具列表中根本看不到越权的写入工具，智能体循环也无法调度它们。
 
 <Callout type="info" title="在 execute 中继续委托领域 Service 执行权限校验">
-  `@MastraAuthorize` 负责拦截智能体的能力发现与工具调度，而在 NestJS
-  代码中直接以编程方式调用 `tool.execute(...)` 仍可供内部服务使用。请始终将
-  `execute` 委托给启用了 `@PreAuthorize` / `authorize(...)` 与 PostgreSQL
-  行级安全（RLS）的领域 Service，使工具执行具备与 HTTP/GraphQL
-  变更完全一致的记录级安全边界。
+  即使没有 Agent 声明某个已注册工具，Studio 也可以列出并执行它。工具 API
+  通过控制器守卫检查访问权限，默认要求对 `Mastra` 具有 `manage` 权限。 Studio
+  独立执行工具和代码中直接调用 `tool.execute(...)` 都不经过 Agent
+  的能力发现流程。将执行委托给领域 Service，让所有调用路径都受业务授权和
+  PostgreSQL 行级安全（RLS）约束。
 </Callout>
 
 ```ts title="src/app/issue/tools/create-issue.tool.ts"
@@ -119,11 +119,11 @@ export class CreateIssueTool extends BaseTool({
   ): Promise<ToolOutput<CreateIssueTool>> {
     context.abortSignal?.throwIfAborted();
     const workspace = RequestContext.get(Workspace) ?? null;
-    const issue = await this.issueService.create(workspace, inputData);
+    const issue = await this.issueService.createIssue(workspace, inputData);
 
     return {
       id: issue.id,
-      identifier: issue.identifier,
+      identifier: `#${issue.number}`,
       title: issue.title,
     };
   }
@@ -139,11 +139,13 @@ export class CreateIssueTool extends BaseTool({
 - **必须以 `this.commit()` 结尾**：请始终在 `BaseWorkflow` 构造函数末尾调用 `.commit()`。除了锁定工作流步骤图之外，`BaseWorkflow.commit()` 还会将实例上的 `this.then` 替换为不可调用的哨兵对象，防止 NestJS 异步 DI 容器将工作流实例误判为 Promise `Thenable` 而挂起启动流程。
 
 ```ts title="src/app/assistant/steps/classify-issue.step.ts"
+import { Workspace } from "@nest-boot/auth";
 import {
   BaseStep,
   type StepExecuteParams,
   type StepOutput,
 } from "@nest-boot/mastra";
+import { RequestContext } from "@nest-boot/request-context";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
@@ -166,7 +168,9 @@ export class ClassifyIssueStep extends BaseStep({
   async execute(
     params: StepExecuteParams<ClassifyIssueStep>,
   ): Promise<StepOutput<ClassifyIssueStep>> {
-    const issue = await this.issueService.findOneOrFail(
+    const workspace = RequestContext.get(Workspace) ?? null;
+    const issue = await this.issueService.getIssue(
+      workspace,
       params.inputData.issueId,
     );
     const isUrgent = issue.title.toLowerCase().includes("outage");
@@ -261,7 +265,7 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 
 在 `src/app/<domain>/agents/<stem>.agent.ts` 中定义继承自 `BaseAgent(definition)` 的智能体：将静态身份元数据（`id?`、`name`、`description?`）传给 `BaseAgent(...)`，将依赖注入相关的运行时配置传给 `super(config)`。未显式指定 `definition.id` 时，`BaseAgent` 会去掉末尾的 `Agent` 后缀并转为 `kebab-case` 作为 Mastra `id`（例如 `WorkspaceAgent` 对应 `"workspace"`）。`config.tools`、`config.agents` 与 `config.workflows` 均支持直接传对象映射或静态/动态数组（自动按 `id` 索引并在重复时报错）。
 
-在所属领域模块注册并导出 tool，在 agent 模块导入对应领域模块。通过构造器注入这个 agent 需要的 tool，将实例传给 `tools`。
+每个工具在所属领域模块注册一次。跨模块使用时，导出该工具，在 Agent 所在模块导入它的所属模块，并将注入的实例传给 `tools: [createIssueTool]`。如果要根据运行时上下文选择工具，可用函数返回所选工具，例如 `tools: () => [createIssueTool]`。两种写法都会按当前请求执行相同的 `@MastraAuthorize` 检查。
 
 ```ts title="src/app/assistant/agents/workspace.agent.ts"
 import { ConfigService } from "@nest-boot/config";

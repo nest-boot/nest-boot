@@ -67,12 +67,11 @@ Under `@nest-boot/eslint/app`, tools live in `src/app/<domain>/tools/<stem>.tool
 Decorating a `BaseTool`, `BaseAgent` (sub-agent), or `BaseWorkflow` with `@MastraAuthorize(action, Subject, field?)` (or a synchronous/asynchronous predicate `@MastraAuthorize(({ ability, instance }) => ...)`; multiple decorators stack with top-to-bottom `AND` semantics) filters unauthorized capabilities out of `BaseAgent` discovery (`listTools`, `listAgents`, `listWorkflows`, `listToolsets`, `listClientTools`, and forked agent clones) per `RequestContext` against the caller's live [`AuthAbility`](/docs/auth/authorization). Read-only sessions or restricted API keys never see unauthorized write tools in the LLM tool list, and the agent loop cannot dispatch calls to them.
 
 <Callout type="info" title="Enforce domain authorization inside execute">
-  `@MastraAuthorize` gates agent capability discovery and agent tool dispatch,
-  while direct programmatic `tool.execute(...)` calls in NestJS code remain
-  callable by internal services. Always delegate `execute` to a domain Service
-  that enforces `@PreAuthorize` / `authorize(...)` checks and PostgreSQL
-  Row-Level Security so tool executions obey the exact same record-level
-  permissions as HTTP and GraphQL mutations.
+  Studio can list and run a registered tool even when no agent declares it. Its
+  tool API uses the controller's route guard (by default, `manage` on `Mastra`).
+  Studio execution and direct `tool.execute(...)` calls run outside agent
+  discovery. Delegate execution to the domain Service so its authorization
+  checks and PostgreSQL Row-Level Security apply to every caller.
 </Callout>
 
 ```ts title="src/app/issue/tools/create-issue.tool.ts"
@@ -120,11 +119,11 @@ export class CreateIssueTool extends BaseTool({
   ): Promise<ToolOutput<CreateIssueTool>> {
     context.abortSignal?.throwIfAborted();
     const workspace = RequestContext.get(Workspace) ?? null;
-    const issue = await this.issueService.create(workspace, inputData);
+    const issue = await this.issueService.createIssue(workspace, inputData);
 
     return {
       id: issue.id,
-      identifier: issue.identifier,
+      identifier: `#${issue.number}`,
       title: issue.title,
     };
   }
@@ -140,11 +139,13 @@ Build typed multi-step pipelines using `BaseStep` (`src/app/<domain>/steps/<stem
 - **Finalize with `this.commit()`**: Always end your `BaseWorkflow` constructor with `.commit()`. In addition to sealing the Mastra step graph, `BaseWorkflow.commit()` replaces `this.then` with a non-callable sentinel so NestJS's async DI container never mistakes the workflow instance for a Promise `Thenable`.
 
 ```ts title="src/app/assistant/steps/classify-issue.step.ts"
+import { Workspace } from "@nest-boot/auth";
 import {
   BaseStep,
   type StepExecuteParams,
   type StepOutput,
 } from "@nest-boot/mastra";
+import { RequestContext } from "@nest-boot/request-context";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
@@ -167,7 +168,9 @@ export class ClassifyIssueStep extends BaseStep({
   async execute(
     params: StepExecuteParams<ClassifyIssueStep>,
   ): Promise<StepOutput<ClassifyIssueStep>> {
-    const issue = await this.issueService.findOneOrFail(
+    const workspace = RequestContext.get(Workspace) ?? null;
+    const issue = await this.issueService.getIssue(
+      workspace,
       params.inputData.issueId,
     );
     const isUrgent = issue.title.toLowerCase().includes("outage");
@@ -262,7 +265,7 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 
 Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent(definition)`. Pass static identity metadata (`id?`, `name`, `description?`) to `BaseAgent(...)` and runtime DI options to `super(config)`. Unless `definition.id` is specified, `BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`WorkspaceAgent` becomes `"workspace"`). `config.tools`, `config.agents`, and `config.workflows` each accept either an `id`-keyed record or a static/dynamic array (automatically keyed by `id`, rejecting duplicate IDs).
 
-Register and export each tool in its domain module. Import that module in the agent module, inject the tools the agent needs, and pass those instances to `tools`.
+Register each tool once in its domain module. To use it in an agent in another module, export the tool and import its owning module there. Pass the injected instance in `tools: [createIssueTool]`. When selection depends on runtime context, use a factory that returns the selected tools, such as `tools: () => [createIssueTool]`. Both forms apply the same per-request `@MastraAuthorize` checks.
 
 ```ts title="src/app/assistant/agents/workspace.agent.ts"
 import { ConfigService } from "@nest-boot/config";

@@ -11,7 +11,7 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
 
 1. **Headless-first `MastraModule` owned by NestJS HTTP & Auth.**
    - Import `MastraModule` (or `MastraModule.forRoot(options)` / `forRootAsync(options)`) in `AppModule`. By default it runs headless, defaults `idGenerator` to `() => uuidv7()`, auto-discovering singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers and configuring Mastra observability (`MASTRA_DATABASE_URL ?? DATABASE_URL` with `schemaName: "mastra"`, plus optional `MASTRA_CLICKHOUSE_URL`) with `SensitiveDataFilter`.
-   - Never pass standalone Hono server options (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`): NestJS owns HTTP transport and authentication. Setting `server: true` (or `{ prefix, studio }`) mounts `MastraController` inside Nest protected by `[GuardAuthorize("manage", Mastra)]`.
+   - Never pass standalone Hono server options (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`): NestJS owns HTTP transport and authentication. Set `server: true` to mount the API with the default `GuardAuthorize("manage", Mastra)`. Set `server.prefix` to customize the API path and the top-level `studio` option to configure the embedded UI.
 
 2. **Use `BaseAgent(def)`, `BaseTool(def)`, `BaseStep(def)`, and `BaseWorkflow(def)` in their `@nest-boot/eslint/app` directories.**
    - `agents/<stem>.agent.ts` (`*Agent extends BaseAgent({ name, id?, description? })`)
@@ -21,7 +21,8 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
    - `BaseTool`, `BaseStep`, and `BaseWorkflow` are **class factories** so static Zod schemas preserve full TypeScript inference on `execute(...)` while constructors receive normal Nest DI providers. Always call `this.commit()` at the end of a `BaseWorkflow` constructor (`BaseWorkflow.commit()` also neutralizes `.then` so Nest's async DI container never mistakes the workflow instance for a Promise `Thenable`).
 
 3. **Gate capabilities with `@MastraAuthorize` and delegate every tool to domain Services.**
-   - Register and export domain tools in their owning modules. Import those modules in the agent module and inject the selected tools through the agent constructor (for example, `tools: [createIssueTool]`).
+   - Register each tool once in its owning module. Export it when an agent in another module needs to inject it, and import the owning module there. Pass the injected instance in `tools: [createIssueTool]`. Use a factory when selection varies at runtime. Both forms apply the same per-request authorization filter.
+   - Studio uses the shared Mastra registry. With the API enabled, Studio can list and run a discovered tool even when no agent declares it. The API guard controls route access and the domain Service enforces permissions on the affected records.
    - Decorate tools, sub-agents, or workflows with `@MastraAuthorize("create", Issue)` (or a predicate; stackable with `AND` semantics). `BaseAgent` automatically filters `listTools`, `listAgents`, and `listWorkflows` per request against the caller's live `AuthAbility`—so read-only sessions or API keys never even see write tools in the model prompt!
    - Reuse GraphQL input schemas via `toZodSchema(CreateIssueInput).strict()` from `@nest-boot/validator`, and delegate all database reads/writes to domain Services (`IssueService`, `ProjectService`) so tools enforce identical CASL instance checks and PostgreSQL RLS policies as GraphQL mutations.
 

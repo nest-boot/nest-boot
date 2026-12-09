@@ -29,7 +29,7 @@ Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooli
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **薄入口层（Entry）**           | Controller、Resolver、Processor、Command 与 Scheduler 仅做协议适配并调用 Service；在入口层导入 `*Repository`、`EntityManager` 或 `ConnectionManager` 会直接触发 Lint 报错。                                                               |
 | **薄仓储层 + Service 工作单元** | 实体已定义 `IssueRepository` 时，Service 必须通过 `this.issueRepository.find*` / `create` / `assign` 访问数据（禁止直接 `em.find(Issue)`），并通过 `this.em.transactional(...)`、`this.em.persist(...)`、`this.em.flush()` 管理事务提交。 |
-| **领域模块封装**                | 业务域 `@Module({ exports })` 只公开业务 Service，严禁重新导出 `DatabaseModule` 或导出 `*Repository`。                                                                                                                                    |
+| **领域模块封装**                | 领域模块按需导出供其他模块注入的业务 Service 和 Mastra 工具。仓储和 `DatabaseModule` 保持模块私有。                                                                                                                                       |
 | **确定性导入路径**              | 同一业务域内使用带 `.js` 后缀的相对路径（`../entities/issue.entity.js`）；跨业务域导入统一使用 `@/app/<domain>/.../<file>.js`。`src/app/` 下禁止 `index.ts` 桶文件。                                                                      |
 | **单文件单主声明**              | 每个实现文件至多导出一个与 `<stem>.<role>.ts` 文件名匹配的主类或工具函数（源码上限 `500` 行，测试与 fixture 上限 `1000` 行，忽略空行与注释）。                                                                                            |
 

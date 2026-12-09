@@ -80,6 +80,7 @@ import { IssueStatusModule } from "@/app/issue-status/issue-status.module.js";
 import { IssueRepository } from "./repositories/issue.repository.js";
 import { IssueResolver } from "./resolvers/issue.resolver.js";
 import { IssueService } from "./services/issue.service.js";
+import { CreateIssueTool } from "./tools/create-issue.tool.js";
 
 @Module({
   imports: [
@@ -91,9 +92,9 @@ import { IssueService } from "./services/issue.service.js";
     IssueStatusModule,
   ],
   // Never put IssueRepository in providers; DatabaseModule.forFeature registers it
-  providers: [IssueService, IssueResolver],
-  // Export only Services needed by other domains; never export IssueRepository or DatabaseModule
-  exports: [IssueService],
+  providers: [IssueService, IssueResolver, CreateIssueTool],
+  // Another module imports IssueModule to inject the service or tool.
+  exports: [IssueService, CreateIssueTool],
 })
 export class IssueModule {}
 ```

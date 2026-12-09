@@ -22,6 +22,17 @@
         "Explains that BaseWorkflow.commit() finalizes the workflow graph and neutralizes .then so Nest DI does not treat the workflow instance as a Promise Thenable",
         "Explains that standalone Hono server options (port, host, cors, auth) are rejected in @nest-boot/mastra because NestJS owns HTTP routing and GuardAuthorize security"
       ]
+    },
+    {
+      "id": 3,
+      "prompt": "An issue tool should be available for testing in Mastra Studio. One chat agent always needs it, a second selects it at runtime, and a third should never receive it. How should we wire the modules and enforce permissions on each path?",
+      "expected_output": "Register the singleton in IssueModule, export it for the consuming modules, and inject it into the two agents that use it. Studio discovers the tool independently. Explain where agent discovery, API access, and record-level authorization are enforced.",
+      "files": [],
+      "expectations": [
+        "Registers the tool once in IssueModule and imports that module wherever the tool is injected.",
+        "Uses a static tool array for the first agent and a factory returning injected tools for the second. Both apply @MastraAuthorize per request. The third agent omits the tool.",
+        "Explains that Studio can list and run a registered tool without assignment to an agent, and distinguishes the default manage permission on Mastra from record-level checks in the domain Service."
+      ]
     }
   ]
 }
