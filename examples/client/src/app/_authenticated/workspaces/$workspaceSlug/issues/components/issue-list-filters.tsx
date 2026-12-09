@@ -9,6 +9,7 @@ import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { formValue, workspaceRequest } from "../../components/workspace-form";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+import { usePriorityOptions } from "../../hooks/use-priority-options";
 
 export interface IssueFilterState {
   stateId: string | null;
@@ -88,6 +89,7 @@ export function IssueListFilters({
   onClear: () => void;
 }) {
   const { t } = useTranslation(["issue", "project"]);
+  const priority = usePriorityOptions();
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
   const request = workspaceRequest(workspace.slug);
@@ -246,11 +248,7 @@ export function IssueListFilters({
           value={filters.priority ?? "all"}
           items={[
             { value: "all", label: t("all_priorities") },
-            { value: "1", label: t("priority_urgent") },
-            { value: "2", label: t("priority_high") },
-            { value: "3", label: t("priority_medium") },
-            { value: "4", label: t("priority_low") },
-            { value: "0", label: t("priority_none") },
+            ...priority.options,
           ]}
           onValueChange={(value) => {
             if (value) {

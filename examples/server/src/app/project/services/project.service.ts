@@ -26,6 +26,7 @@ import type { ProjectCountArgs } from '../dtos/project-count.args.js';
 import type { UpdateProjectInput } from '../dtos/update-project.input.js';
 import { Project } from '../entities/project.entity.js';
 import { ProjectRepository } from '../repositories/project.repository.js';
+import { assertValidProjectPriorityFilters } from '../utils/assert-valid-project-priority-filters.util.js';
 
 @Injectable()
 export class ProjectService {
@@ -43,6 +44,7 @@ export class ProjectService {
       includeTrashed,
       includeArchived,
     });
+    assertValidProjectPriorityFilters(args);
 
     return await this.cm.find(
       ProjectConnection,
@@ -59,8 +61,10 @@ export class ProjectService {
 
   @PreAuthorize('read', Project)
   async count(workspace: Workspace | null, args: ProjectCountArgs) {
+    const where = this.projectsWhere(workspace, args);
+    assertValidProjectPriorityFilters(args);
     return await this.cm.count(ProjectConnection, args, {
-      where: this.projectsWhere(workspace, args),
+      where,
     });
   }
 

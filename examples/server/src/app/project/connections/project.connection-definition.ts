@@ -12,6 +12,12 @@ export const projectConnectionDefinition = new ConnectionBuilder(Project)
     fulltext: 'searchableText',
   })
   .addField({
+    field: 'priority',
+    type: 'number',
+    sortable: true,
+    filterable: true,
+  })
+  .addField({
     field: 'created_at',
     replacement: 'createdAt',
     type: 'date',

@@ -2,6 +2,7 @@ import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
+import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectService } from '@/app/project/services/project.service.js';
@@ -28,6 +29,7 @@ export class ListProjectsTool extends BaseTool({
       z.object({
         id: uuidIdSchema,
         name: z.string(),
+        priority: prioritySchema.nullable(),
         archivedAt: z.iso.datetime().nullable(),
         trashedAt: z.iso.datetime().nullable(),
       }),
@@ -49,6 +51,7 @@ export class ListProjectsTool extends BaseTool({
       projects: page.edges.map(({ node }) => ({
         id: node.id,
         name: node.name,
+        priority: node.priority,
         archivedAt: node.archivedAt?.toISOString() ?? null,
         trashedAt: node.trashedAt?.toISOString() ?? null,
       })),

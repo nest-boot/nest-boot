@@ -4,6 +4,7 @@
 
 1. **One-time RLS role bootstrap**:
    Run `pnpm exec nb database migration init` on a new PostgreSQL project to create `Migration00000000000000` (`anonymous` and `authenticated` `NOLOGIN NOINHERIT` roles and default privileges). Do not edit generated schema migrations to alter database roles or grants; keep handwritten SQL in dedicated migrations created with `nb database migration create --blank --name <purpose>`.
+   When consolidating application schema migrations, keep `Migration00000000000000` separate and run it before the consolidated schema migration.
 2. **Schema evolution**:
    Edit entity/policy decorators, then run:
    ```bash

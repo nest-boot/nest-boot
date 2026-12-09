@@ -83,7 +83,7 @@ export type Scalars = {
   };
   /**
    * A filter for Project that accepts MongoDB query syntax.
-   * Supported fields: name, created_at, updated_at, archived_at, trashed_at
+   * Supported fields: name, priority, created_at, updated_at, archived_at, trashed_at
    */
   ProjectFilter: { input: any; output: any };
   /**
@@ -787,8 +787,8 @@ export type CreateIssueInput = {
   estimate?: InputMaybe<Scalars["Int"]["input"]>;
   /** The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue. */
   parentId?: InputMaybe<Scalars["ID"]["input"]>;
-  /** The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low. */
-  priority: Scalars["Int"]["input"];
+  /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it. */
+  priority?: InputMaybe<Scalars["Int"]["input"]>;
   /** The UUID of an active project in the workspace to associate the issue with, or null for no project. */
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
   /** The UUID of the workflow state for the issue. */
@@ -825,6 +825,8 @@ export type CreateProjectInput = {
   description?: InputMaybe<Scalars["String"]["input"]>;
   /** The project name, trimmed and between 1 and 120 characters. */
   name: Scalars["String"]["input"];
+  /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it. */
+  priority?: InputMaybe<Scalars["Int"]["input"]>;
 };
 
 /** Display name and platform permission ceiling for creating a non-interactive system account. */
@@ -1229,8 +1231,8 @@ export type Issue = HasCustomFields & {
   parent?: Maybe<Issue>;
   /** Lexicographical sort key ordering the issue in manually sorted workspace lists, with lower values first. */
   position: Scalars["String"]["output"];
-  /** The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low. */
-  priority: Scalars["Int"]["output"];
+  /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority. */
+  priority?: Maybe<Scalars["Int"]["output"]>;
   /** The project that the issue belongs to. Null if the issue is not associated with any project. */
   project?: Maybe<Project>;
   /** Outgoing issue relations where this issue is the source `issue` and the target issue is not in the trash. Also read `inverseRelations` to find incoming and symmetric `RELATED` links. */
@@ -2179,6 +2181,8 @@ export type Project = HasCustomFields & {
   lastModifiedBy?: Maybe<WorkspaceMember>;
   /** The name of the project. */
   name: Scalars["String"]["output"];
+  /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority. */
+  priority?: Maybe<Scalars["Int"]["output"]>;
   /** When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period. */
   trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
   /** The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace. */
@@ -2244,6 +2248,8 @@ export const ProjectOrderField = {
   ID: "ID",
   /** Order projects by `name`. */
   NAME: "NAME",
+  /** Order projects by `priority`. */
+  PRIORITY: "PRIORITY",
   /** Order projects by `updated_at`. */
   UPDATED_AT: "UPDATED_AT",
 } as const;
@@ -2981,7 +2987,7 @@ export type UpdateCustomFieldDefinitionInput = {
   writeRoles?: InputMaybe<Array<WorkspaceRole>>;
 };
 
-/** The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`) to clear them. */
+/** The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`, `priority`) to clear them. */
 export type UpdateIssueInput = {
   /** The UUID of an active user workspace member assigned to the issue, or null if unassigned. */
   assigneeId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -2995,7 +3001,7 @@ export type UpdateIssueInput = {
   estimate?: InputMaybe<Scalars["Int"]["input"]>;
   /** The UUID of an active parent issue in the workspace to make this a sub-issue, or null for a top-level issue. */
   parentId?: InputMaybe<Scalars["ID"]["input"]>;
-  /** The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low. */
+  /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it. */
   priority?: InputMaybe<Scalars["Int"]["input"]>;
   /** The UUID of an active project in the workspace to associate the issue with, or null for no project. */
   projectId?: InputMaybe<Scalars["ID"]["input"]>;
@@ -3025,7 +3031,7 @@ export type UpdateLabelInput = {
   name?: InputMaybe<Scalars["String"]["input"]>;
 };
 
-/** The changes to apply to an active project. Omit a field to keep its current value; pass null on `description` to clear it. */
+/** The changes to apply to an active project. Omit a field to keep its current value; pass null on `description` or `priority` to clear it. */
 export type UpdateProjectInput = {
   /** Custom field values to set or clear on the resource. Omitted custom fields remain unchanged on updates. */
   customFields?: InputMaybe<Array<CustomFieldValueInput>>;
@@ -3033,6 +3039,8 @@ export type UpdateProjectInput = {
   description?: InputMaybe<Scalars["String"]["input"]>;
   /** The project name, trimmed and between 1 and 120 characters. */
   name?: InputMaybe<Scalars["String"]["input"]>;
+  /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it. */
+  priority?: InputMaybe<Scalars["Int"]["input"]>;
 };
 
 /** Changes to apply to an existing platform system account. Omit a field to keep its current value. */
@@ -6096,7 +6104,7 @@ export type WorkspaceIssueListQuery = {
         startedAt?: any | null;
         completedAt?: any | null;
         canceledAt?: any | null;
-        priority: number;
+        priority?: number | null;
         assignee?: {
           __typename?: "WorkspaceMember";
           id: string;
@@ -6576,6 +6584,7 @@ export type WorkspaceProjectQuery = {
     id: string;
     name: string;
     description?: string | null;
+    priority?: number | null;
     archivedAt?: any | null;
     trashedAt?: any | null;
     issues: {
@@ -18348,6 +18357,7 @@ export const WorkspaceProjectDocument = {
                 { kind: "Field", name: { kind: "Name", value: "id" } },
                 { kind: "Field", name: { kind: "Name", value: "name" } },
                 { kind: "Field", name: { kind: "Name", value: "description" } },
+                { kind: "Field", name: { kind: "Name", value: "priority" } },
                 { kind: "Field", name: { kind: "Name", value: "archivedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "trashedAt" } },
                 {

@@ -14,6 +14,66 @@ describe('Projects and workflow states (e2e)', () => {
     addWorkspaceMember,
   } = createWorkspaceAuthHelpers(ctx);
 
+  it('sets and clears project and issue priorities while preserving zero', async () => {
+    const owner = await createAuthenticatedUser('Priority owner');
+    const workspace = await createWorkspace(owner, 'Priorities');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const [{ id: stateId }] = await workspaceStates(scope);
+    const create = await gql(
+      `mutation ($stateId: ID!) {
+        unset: createProject(input: { name: "Unset" }) { id priority }
+        urgent: createProject(input: { name: "Urgent", priority: 0 }) { id priority }
+        issue: createIssue(input: { title: "Urgent", stateId: $stateId, priority: 0 }) { id priority }
+      }`,
+      { ...scope, variables: { stateId } },
+    );
+    expectNoGraphQLErrors(create);
+    const { unset, urgent, issue } = create.body.data;
+    expect([unset.priority, urgent.priority, issue.priority]).toEqual([
+      null,
+      0,
+      0,
+    ]);
+
+    const sorted = await gql(
+      'query { projects(first: 10, orderBy: { field: PRIORITY, direction: ASC }) { edges { node { id } } } }',
+      scope,
+    );
+    expectNoGraphQLErrors(sorted);
+    expect(sorted.body.data.projects.edges).toEqual([
+      { node: { id: urgent.id } },
+      { node: { id: unset.id } },
+    ]);
+
+    const clear = await gql(
+      `mutation ($projectId: ID!, $issueId: ID!) {
+        project: updateProject(id: $projectId, input: { priority: null }) { priority }
+        issue: updateIssue(id: $issueId, input: { priority: null }) { priority }
+      }`,
+      { ...scope, variables: { projectId: urgent.id, issueId: issue.id } },
+    );
+    expectNoGraphQLErrors(clear);
+    expect(clear.body.data).toEqual({
+      project: { priority: null },
+      issue: { priority: null },
+    });
+    const invalid = await gql(
+      'mutation { createProject(input: { name: "Invalid", priority: 4 }) { id } }',
+      scope,
+    );
+    expect(invalid.body.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
+
+    for (const request of [
+      'query { projects(first: 1, filter: { priority: 1.5 }) { edges { node { id } } } }',
+      'query { projectsCount(query: "priority:2147483648") { count } }',
+    ]) {
+      const invalidFilter = await gql(request, scope);
+      expect(invalidFilter.body.errors?.[0]?.extensions?.code).toBe(
+        'BAD_USER_INPUT',
+      );
+    }
+  });
+
   it('records nullable workspace member audit fields for issues and projects', async () => {
     const owner = await createAuthenticatedUser('Audit owner');
     const contributor = await createAuthenticatedUser('Audit contributor');

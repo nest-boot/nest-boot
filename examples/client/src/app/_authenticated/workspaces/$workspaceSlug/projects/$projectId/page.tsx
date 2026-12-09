@@ -15,6 +15,10 @@ import { graphql } from "@/gql";
 import { ProjectForm } from "../components/project-form";
 import { ConnectionNavigation } from "../../components/connection-navigation";
 import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-context";
+import {
+  unsetPriority,
+  usePriorityOptions,
+} from "../../hooks/use-priority-options";
 
 const projectQuery = graphql(`
   query WorkspaceProject($projectId: ID!, $after: String) {
@@ -22,6 +26,7 @@ const projectQuery = graphql(`
       id
       name
       description
+      priority
       archivedAt
       trashedAt
       issues(first: 30, after: $after) {
@@ -78,6 +83,7 @@ function ProjectDetails({
   const { t } = useTranslation("project");
   const workspace = useSelectedWorkspaceContext();
   const ability = useAbility();
+  const priority = usePriorityOptions();
   const [editing, setEditing] = useState(false);
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
   const { data, loading, error, refetch } = useQuery(projectQuery, {
@@ -86,6 +92,9 @@ function ProjectDetails({
     fetchPolicy: "no-cache",
   });
   const project = data?.project;
+  const selectedPriority = priority.options.find(
+    ({ value }) => value === String(project?.priority ?? unsetPriority),
+  );
 
   return (
     <Page
@@ -106,6 +115,10 @@ function ProjectDetails({
           {!loading && !error && !project && <p>{t("not_found")}</p>}
           {project && (
             <>
+              <dl className="flex gap-2 text-sm">
+                <dt className="font-medium">{priority.label}</dt>
+                <dd>{selectedPriority?.label}</dd>
+              </dl>
               {project.trashedAt && (
                 <p role="status">{t("project_in_trash")}</p>
               )}
