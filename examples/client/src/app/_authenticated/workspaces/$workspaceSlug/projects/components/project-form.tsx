@@ -4,11 +4,17 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/thread-ui/button";
 import { FormLayout, FormLayoutItem } from "@/components/thread-ui/form-layout";
 import { Input } from "@/components/thread-ui/input";
+import { Select } from "@/components/thread-ui/select";
 import { Textarea } from "@/components/thread-ui/textarea";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { graphql } from "@/gql";
 import { CustomFieldInputs } from "../../components/custom-field-inputs";
 import { useCustomFieldForm } from "../../hooks/use-custom-field-form";
+import {
+  priorityFromSelection,
+  unsetPriority,
+  usePriorityOptions,
+} from "../../hooks/use-priority-options";
 import {
   formValue,
   useFormRequest,
@@ -37,11 +43,17 @@ export function ProjectForm({
   onCancel,
   onSaved,
 }: {
-  project?: { id: string; name: string; description?: string | null };
+  project?: {
+    id: string;
+    name: string;
+    description?: string | null;
+    priority?: number | null;
+  };
   onCancel: () => void;
   onSaved: (projectId: string) => Promise<unknown>;
 }) {
   const { t } = useTranslation(["project", "common"]);
+  const priority = usePriorityOptions();
   const workspace = useSelectedWorkspaceContext();
   const context = workspaceRequest(workspace.slug);
   const fields = useCustomFieldForm(workspace.slug, "PROJECT", !!project);
@@ -57,6 +69,7 @@ export function ProjectForm({
           const input = {
             name: formValue(data, "name"),
             description: formValue(data, "description") || null,
+            priority: priorityFromSelection(formValue(data, "priority")),
           };
           if (project) {
             await update({ variables: { id: project.id, input } });
@@ -94,6 +107,14 @@ export function ProjectForm({
               name="description"
               maxLength={5000}
               defaultValue={project?.description ?? ""}
+            />
+          </FormLayoutItem>
+          <FormLayoutItem>
+            <Select<string>
+              label={priority.label}
+              name="priority"
+              defaultValue={String(project?.priority ?? unsetPriority)}
+              items={priority.options}
             />
           </FormLayoutItem>
           {!project && <CustomFieldInputs fields={fields} />}

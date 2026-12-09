@@ -1,9 +1,9 @@
 import { t } from '@mikro-orm/core';
-import { Entity, Property } from '@mikro-orm/decorators/legacy';
+import { Check, Entity, Property } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace } from '@nest-boot/auth';
 import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
 import { BaseEntity, SearchableProperty } from '@nest-boot/database';
-import { Field, HideField, ObjectType } from '@nest-boot/graphql';
+import { Field, HideField, Int, ObjectType } from '@nest-boot/graphql';
 
 import { mixinArchive } from '@/app/common/utils/mixin-archive.util.js';
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
@@ -15,6 +15,10 @@ import { mixinTrash } from '@/app/common/utils/mixin-trash.util.js';
     'A group of issues in a workspace that work toward a shared outcome, supporting custom fields, archiving, and trash recovery.',
 })
 @Entity()
+@Check({
+  name: 'project_priority_check',
+  expression: 'priority between 0 and 3',
+})
 export class Project extends mixinCustomFields(
   mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
 ) {
@@ -31,6 +35,14 @@ export class Project extends mixinCustomFields(
   })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority.',
+  })
+  @Property({ type: t.integer, nullable: true })
+  priority: number | null = null;
 
   @SearchableProperty({
     properties: ['name', 'description'],

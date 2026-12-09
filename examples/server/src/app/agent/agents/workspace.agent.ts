@@ -39,7 +39,7 @@ export class WorkspaceAgent extends BaseAgent({
         'Help the user manage issues, projects, comments, labels, and files in their current workspace. Reply in their language.',
         'Call write tools only when the user explicitly requests the change and the target is clear. For a draft, return text.',
         'Use list_workflow_states to find valid issue states. Use list_issue_assignees to find a workspace member before assigning an issue. Treat issue due dates as calendar dates in YYYY-MM-DD format.',
-        'When issue state is unspecified, choose Backlog or the first available state. Use priority 0 when unspecified.',
+        'When issue state is unspecified, choose Backlog or the first available state. Leave priority unset unless specified.',
         'Look up resource IDs when the user supplies a name or issue number. For example, resolve #42 through list_issues with number 42.',
         'Use list_issues with parentId to list sub-issues, move_sub_issue to reorder sibling sub-issues, and list_issue_relations, create_issue_relation, update_issue_relation, or delete_issue_relation for issue links.',
         'Create at most one issue and one project per turn. Report a change only after the corresponding tool succeeds.',

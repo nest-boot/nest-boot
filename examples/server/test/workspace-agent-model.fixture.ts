@@ -109,7 +109,7 @@ export async function startWorkspaceAgentModel() {
                     resource === 'issue'
                       ? {
                           name: 'create_issue',
-                          arguments: { stateId, title, priority: 0 },
+                          arguments: { stateId, title },
                         }
                       : {
                           name: 'create_project',

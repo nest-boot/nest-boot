@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 import type { Issue } from '@/app/issue/entities/issue.entity.js';
 
@@ -7,7 +8,7 @@ export const issueToolResultSchema = z.object({
   id: uuidIdSchema,
   identifier: z.string(),
   title: z.string(),
-  priority: z.number(),
+  priority: prioritySchema.nullable(),
   estimate: z.number().int().nullable(),
   number: z.number().int(),
   position: z.string(),

@@ -3591,12 +3591,12 @@
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": false,
+          "nullable": true,
           "unique": false,
           "length": null,
           "precision": null,
           "scale": null,
-          "default": "0",
+          "default": null,
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3869,6 +3869,11 @@
           "expression": "position ~ '^[!-~]*[\"-~]$'",
           "definition": "check (position ~ '^[!-~]*[\"-~]$')",
           "columnName": "position"
+        },
+        {
+          "name": "issue_priority_check",
+          "expression": "priority between 0 and 3",
+          "definition": "check (priority between 0 and 3)"
         },
         {
           "name": "issue_sub_issue_position_check",
@@ -5237,6 +5242,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "priority": {
+          "name": "priority",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
         "searchable_text": {
           "name": "searchable_text",
           "type": "tsvector",
@@ -5366,7 +5388,13 @@
           "unique": true
         }
       ],
-      "checks": [],
+      "checks": [
+        {
+          "name": "project_priority_check",
+          "expression": "priority between 0 and 3",
+          "definition": "check (priority between 0 and 3)"
+        }
+      ],
       "triggers": [
         {
           "name": "set_archived_by",

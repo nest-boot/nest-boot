@@ -60,16 +60,22 @@ test("edits and archives a project, and restores it from archive and trash", asy
   await page.goto(projectsUrl);
   await page.getByRole("button", { name: "New project" }).click();
   await page.getByLabel("Project name").fill("Recoverable project");
+  await page.getByRole("combobox", { name: "Priority", exact: true }).click();
+  await page.getByRole("option", { name: "Urgent", exact: true }).click();
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(
     page.getByRole("heading", { name: "Recoverable project" }),
   ).toBeVisible();
+  await expect(page.getByText("Urgent", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit project" }).click();
   await page.getByLabel("Project name").fill("Edited project");
+  await page.getByRole("combobox", { name: "Priority", exact: true }).click();
+  await page.getByRole("option", { name: "No priority", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Edited project", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("No priority", { exact: true })).toBeVisible();
   await page.goto(projectsUrl);
   const project = page
     .getByRole("listitem")

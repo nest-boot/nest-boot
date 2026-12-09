@@ -21,6 +21,11 @@ import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
 import { CustomFieldInputs } from "../components/custom-field-inputs";
 import { useCustomFieldForm } from "../hooks/use-custom-field-form";
+import {
+  priorityFromSelection,
+  unsetPriority,
+  usePriorityOptions,
+} from "../hooks/use-priority-options";
 import { MarkdownField } from "../components/markdown-field";
 import {
   formValue,
@@ -275,7 +280,7 @@ function WorkspaceIssues({ workspaceSelector }: { workspaceSelector: string }) {
       state_id: { $eq: filterState.stateId },
     }),
     ...(filterState.priority !== null && {
-      priority: { $eq: Number(filterState.priority) },
+      priority: { $eq: priorityFromSelection(filterState.priority) },
     }),
     ...(filterState.assignee !== null && {
       assignee_id: {
@@ -813,13 +818,7 @@ function IssueEditor({
   const localDueAt = originalDueAt
     ? formatLocalDateTime(new Date(originalDueAt))
     : "";
-  const priorities = [
-    t("priority_none"),
-    t("priority_urgent"),
-    t("priority_high"),
-    t("priority_medium"),
-    t("priority_low"),
-  ];
+  const priority = usePriorityOptions();
 
   return (
     <form
@@ -847,7 +846,7 @@ function IssueEditor({
                 : deadline
                   ? new Date(deadline).toISOString()
                   : null,
-            priority: Number(formValue(values, "priority")),
+            priority: priorityFromSelection(formValue(values, "priority")),
           };
           if (issue) await update({ variables: { id: issue.id, input } });
           else {
@@ -893,14 +892,11 @@ function IssueEditor({
           </FormLayoutItem>
           <FormLayoutItem span="1/2">
             <Select<string>
-              label={t("priority")}
+              label={priority.label}
               name="priority"
               disabled={pending}
-              defaultValue={String(issue?.priority ?? 0)}
-              items={priorities.map((label, priority) => ({
-                value: String(priority),
-                label,
-              }))}
+              defaultValue={String(issue?.priority ?? unsetPriority)}
+              items={priority.options}
             />
           </FormLayoutItem>
           {ability.can("read", "WorkspaceMember") && (

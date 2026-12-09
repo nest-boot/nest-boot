@@ -2,6 +2,7 @@ import { mixinCustomFieldsInput } from '@nest-boot/custom-field';
 import { Field, ID, InputType, Int } from '@nest-boot/graphql';
 import { ZodField } from '@nest-boot/validator';
 
+import { prioritySchema } from '@/app/common/schemas/priority.schema.js';
 import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 @InputType({
@@ -60,11 +61,12 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
   dueAt?: Date | null;
 
   @Field(() => Int, {
+    nullable: true,
     description:
-      'The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.',
+      'Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.',
   })
-  @ZodField((z) => z.number().int().min(0).max(4))
-  priority!: number;
+  @ZodField(() => prioritySchema.nullish())
+  priority?: number | null;
 
   @Field(() => Int, {
     nullable: true,

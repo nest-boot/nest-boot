@@ -326,6 +326,7 @@ describe('Agent tools (e2e)', () => {
           {
             id: home.projectId,
             name: 'Workspace release',
+            priority: null,
             archivedAt: null,
             trashedAt: null,
           },
@@ -591,7 +592,7 @@ describe('Agent tools (e2e)', () => {
           name: 'update_project',
           arguments: {
             id: home.projectId,
-            input: { name: 'Release planning' },
+            input: { name: 'Release planning', priority: 3 },
           },
         },
         { name: 'archive_project', arguments: { id: home.projectId } },
@@ -611,6 +612,7 @@ describe('Agent tools (e2e)', () => {
           {
             id: home.projectId,
             name: 'Release planning',
+            priority: 3,
             archivedAt: expect.any(String),
             trashedAt: null,
           },

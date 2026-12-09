@@ -88,7 +88,7 @@ describe('Typed issue relations (e2e)', () => {
     const issueD = await createIssue(scope, {
       title: 'Issue D',
       stateId: todoState.id,
-      priority: 4,
+      priority: 3,
     });
     const foreignIssue = await createIssue(foreignScope, {
       title: 'Foreign Issue',

@@ -1027,9 +1027,9 @@ input CreateIssueInput {
   parentId: ID
 
   """
-  The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
   """
-  priority: Int!
+  priority: Int
 
   """
   The UUID of an active project in the workspace to associate the issue with, or null for no project.
@@ -1093,6 +1093,11 @@ input CreateProjectInput {
 
   """The project name, trimmed and between 1 and 120 characters."""
   name: String!
+
+  """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
+  """
+  priority: Int
 }
 
 """
@@ -1914,9 +1919,9 @@ type Issue implements HasCustomFields {
   position: String!
 
   """
-  The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority.
   """
-  priority: Int!
+  priority: Int
 
   """
   The project that the issue belongs to. Null if the issue is not associated with any project.
@@ -3288,6 +3293,11 @@ type Project implements HasCustomFields {
   name: String!
 
   """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority.
+  """
+  priority: Int
+
+  """
   When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.
   """
   trashedAt: DateTime
@@ -3323,7 +3333,7 @@ type ProjectEdge {
 
 """
 A filter for Project that accepts MongoDB query syntax.
-Supported fields: name, created_at, updated_at, archived_at, trashed_at
+Supported fields: name, priority, created_at, updated_at, archived_at, trashed_at
 """
 scalar ProjectFilter
 
@@ -3346,6 +3356,9 @@ enum ProjectOrderField {
 
   """Order projects by `name`."""
   NAME
+
+  """Order projects by `priority`."""
+  PRIORITY
 
   """Order projects by `updated_at`."""
   UPDATED_AT
@@ -3693,7 +3706,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): ProjectConnection!
@@ -3718,7 +3731,7 @@ type Query {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `name`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
+    `name`, `priority`, `created_at`, `updated_at`, `archived_at`, `trashed_at`
     """
     query: String
   ): Count!
@@ -4690,7 +4703,7 @@ input UpdateCustomFieldDefinitionInput {
 }
 
 """
-The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`) to clear them.
+The changes to apply to an existing active issue. Omit a field to keep its current value; pass null on nullable associations or attributes (`description`, `projectId`, `parentId`, `assigneeId`, `dueAt`, `estimate`, `priority`) to clear them.
 """
 input UpdateIssueInput {
   """
@@ -4722,7 +4735,7 @@ input UpdateIssueInput {
   parentId: ID
 
   """
-  The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
   """
   priority: Int
 
@@ -4777,7 +4790,7 @@ input UpdateLabelInput {
 }
 
 """
-The changes to apply to an active project. Omit a field to keep its current value; pass null on `description` to clear it.
+The changes to apply to an active project. Omit a field to keep its current value; pass null on `description` or `priority` to clear it.
 """
 input UpdateProjectInput {
   """
@@ -4792,6 +4805,11 @@ input UpdateProjectInput {
 
   """The project name, trimmed and between 1 and 120 characters."""
   name: String
+
+  """
+  Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Pass null to clear it.
+  """
+  priority: Int
 }
 
 """

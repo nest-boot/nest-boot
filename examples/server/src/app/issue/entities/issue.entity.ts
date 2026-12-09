@@ -1,10 +1,4 @@
-import {
-  Collection,
-  type EntityName,
-  type Opt,
-  type Ref,
-  t,
-} from '@mikro-orm/core';
+import { Collection, type EntityName, type Ref, t } from '@mikro-orm/core';
 import {
   Check,
   Entity,
@@ -40,6 +34,7 @@ import { WorkflowState } from '@/app/workflow-state/entities/workflow-state.enti
     'A work item in a workspace with a title, workflow state, and optional assignee, project, parent issue, labels, and custom fields.',
 })
 @Entity()
+@Check({ name: 'issue_priority_check', expression: 'priority between 0 and 3' })
 @Check({
   name: 'issue_estimate_check',
   expression: 'estimate is null or (estimate >= 1 and estimate <= 100)',
@@ -96,11 +91,12 @@ export class Issue extends mixinCustomFields(
   searchableText: string | null = null;
 
   @Field(() => Int, {
+    nullable: true,
     description:
-      'The priority of the issue. 0 = No priority, 1 = Urgent, 2 = High, 3 = Medium, 4 = Low.',
+      'Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority.',
   })
-  @Property({ type: t.integer, default: 0 })
-  priority: Opt<number> = 0;
+  @Property({ type: t.integer, nullable: true })
+  priority: number | null = null;
 
   @Field(() => Int, {
     nullable: true,

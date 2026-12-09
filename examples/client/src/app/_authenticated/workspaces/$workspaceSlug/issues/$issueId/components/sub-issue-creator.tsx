@@ -91,7 +91,6 @@ export function SubIssueCreator({
                 title: formValue(values, "title"),
                 stateId: formValue(values, "stateId"),
                 parentId,
-                priority: 0,
                 customFields,
               },
             },
