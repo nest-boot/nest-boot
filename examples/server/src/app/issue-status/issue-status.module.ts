@@ -8,6 +8,17 @@ import { IssueStatusResolver } from './resolvers/issue-status.resolver.js';
 import { WorkspaceIssueStatusesResolver } from './resolvers/workspace-issue-statuses.resolver.js';
 import { IssueStatusService } from './services/issue-status.service.js';
 import { WorkspaceIssueStatusesSubscriber } from './subscribers/workspace-issue-statuses.subscriber.js';
+import { CreateIssueStatusTool } from './tools/create-issue-status.tool.js';
+import { ListIssueStatusesTool } from './tools/list-issue-statuses.tool.js';
+import { MoveIssueStatusTool } from './tools/move-issue-status.tool.js';
+import { UpdateIssueStatusTool } from './tools/update-issue-status.tool.js';
+
+const tools = [
+  CreateIssueStatusTool,
+  ListIssueStatusesTool,
+  MoveIssueStatusTool,
+  UpdateIssueStatusTool,
+];
 
 @Module({
   imports: [
@@ -20,7 +31,8 @@ import { WorkspaceIssueStatusesSubscriber } from './subscribers/workspace-issue-
     WorkspaceIssueStatusesResolver,
     IssueStatusResolver,
     WorkspaceIssueStatusesSubscriber,
+    ...tools,
   ],
-  exports: [IssueStatusService],
+  exports: [IssueStatusService, ...tools],
 })
 export class IssueStatusModule {}

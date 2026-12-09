@@ -24,6 +24,7 @@ import { z } from "zod";
 import {
   BaseAgent,
   BaseStep,
+  BaseTool,
   BaseWorkflow,
   MastraController,
   MastraModule,
@@ -78,6 +79,43 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("lists and executes a standalone Nest tool through the Studio API", async () => {
+    @Injectable()
+    class EchoTool extends BaseTool({
+      description: "Echo the submitted text.",
+      inputSchema: z.object({ text: z.string() }),
+      outputSchema: z.object({ text: z.string() }),
+    }) {
+      execute(input: { text: string }) {
+        return Promise.resolve({ text: input.text });
+      }
+    }
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [MastraModule.forRoot({ server: { decorators: [] } })],
+      providers: [EchoTool, WriterAgent],
+    }).compile();
+    const app = moduleRef.createNestApplication();
+    await app.listen(0);
+    try {
+      const toolsUrl = `${await app.getUrl()}/api/mastra/tools`;
+      const list = await fetch(toolsUrl);
+      expect(list.status).toBe(200);
+      expect(await list.json()).toMatchObject({ echo: { id: "echo" } });
+
+      const execution = await fetch(`${toolsUrl}/echo/execute`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ data: { text: "studio probe" } }),
+      });
+      expect(execution.status).toBe(200);
+      expect(await execution.json()).toEqual({ text: "studio probe" });
+      expect(await moduleRef.get(WriterAgent).listTools()).toEqual({});
+    } finally {
+      await app.close();
+    }
   });
 
   it("rejects unsupported standalone server keys in sync and async modules", async () => {

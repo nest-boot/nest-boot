@@ -2,7 +2,6 @@ import { Agent as MastraAgent } from "@mastra/core/agent";
 import { Mastra } from "@mastra/core/mastra";
 import { InMemoryStore } from "@mastra/core/storage";
 import {
-  Workflow as MastraWorkflow,
   type WorkflowFinishCallbackResult,
   type WorkflowStartCallbackInfo,
 } from "@mastra/core/workflows";
@@ -21,9 +20,9 @@ import {
   BaseWorkflow,
   DEFAULT_MASTRA_SERVER_PREFIX,
   MastraController,
-  MastraManager,
   MastraModule,
 } from "../../src/index.js";
+import { MastraManager } from "../../src/mastra.manager.js";
 
 @Injectable()
 class WriterAgent extends BaseAgent({
@@ -38,12 +37,24 @@ class WriterAgent extends BaseAgent({
 }
 
 @Injectable()
+class KeywordLookupTool extends BaseTool({
+  description: "Looks up keywords",
+  inputSchema: z.object({ q: z.string() }),
+  outputSchema: z.object({ found: z.string() }),
+}) {
+  execute(input: { q: string }) {
+    return Promise.resolve({ found: input.q });
+  }
+}
+
+@Injectable()
 class SeoReviewerAgent extends BaseAgent({
   id: "seo-reviewer",
   name: "SEO Reviewer",
 }) {
-  constructor() {
+  constructor(keywordLookupTool: KeywordLookupTool) {
     super({
+      tools: [keywordLookupTool],
       instructions: "Review SEO metadata.",
       model: "openai/gpt-4o-mini",
     });
@@ -122,17 +133,6 @@ class CustomIdWorkflow extends BaseWorkflow({
   }
 }
 
-@Injectable()
-class KeywordLookupTool extends BaseTool({
-  description: "Looks up keywords",
-  inputSchema: z.object({ q: z.string() }),
-  outputSchema: z.object({ found: z.string() }),
-}) {
-  execute(input: { q: string }) {
-    return Promise.resolve({ found: input.q });
-  }
-}
-
 @Module({
   providers: [
     WriterAgent,
@@ -141,20 +141,13 @@ class KeywordLookupTool extends BaseTool({
     FormatSummaryStep,
     ArticlePublishWorkflow,
   ],
-  exports: [
-    WriterAgent,
-    KeywordLookupTool,
-    SummarizeArticleStep,
-    FormatSummaryStep,
-    ArticlePublishWorkflow,
-  ],
+  exports: [KeywordLookupTool, SummarizeArticleStep],
 })
 class WriterFeatureModule {}
 
 @Module({
   imports: [WriterFeatureModule],
   providers: [SeoReviewerAgent, DirectMastraAgent, CustomIdWorkflow],
-  exports: [SeoReviewerAgent, DirectMastraAgent, CustomIdWorkflow],
 })
 class ReviewFeatureModule {}
 
@@ -169,9 +162,30 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
     vi.unstubAllEnvs();
   });
 
+  it("keeps the lifecycle manager private to the core module", async () => {
+    const api = await import("../../src/index.js");
+    expect(api).not.toHaveProperty("MastraManager");
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [MastraModule],
+      providers: [
+        {
+          provide: "MANAGER_VISIBLE_TO_CONSUMER",
+          inject: [{ token: MastraManager, optional: true }],
+          useFactory: (manager?: MastraManager) => manager !== undefined,
+        },
+      ],
+    }).compile();
+    try {
+      expect(moduleRef.get("MANAGER_VISIBLE_TO_CONSUMER")).toBe(false);
+    } finally {
+      await moduleRef.close();
+    }
+  });
+
   it("auto-discovers Tool, Agent, and Workflow providers and invokes workflow lifecycle hooks", async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [MastraModule, WriterFeatureModule, ReviewFeatureModule],
+      imports: [MastraModule, ReviewFeatureModule],
     }).compile();
 
     await moduleRef.init();
@@ -179,12 +193,10 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
     try {
       const mastra = moduleRef.get(Mastra);
       const mastraService = moduleRef.get(MastraService);
-      const manager = moduleRef.get(MastraManager);
       const writerAgent = moduleRef.get(WriterAgent);
       const seoAgent = moduleRef.get(SeoReviewerAgent);
       const directAgent = moduleRef.get(DirectMastraAgent);
       const keywordTool = moduleRef.get(KeywordLookupTool);
-      const summarizeStep = moduleRef.get(SummarizeArticleStep);
       const publishWorkflow = moduleRef.get(ArticlePublishWorkflow);
       const customWorkflow = moduleRef.get(CustomIdWorkflow);
 
@@ -192,9 +204,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       expect(mastraService.getOptions().prefix).toBe(
         DEFAULT_MASTRA_SERVER_PREFIX,
       );
-      expect(() =>
-        moduleRef.get(MastraController, { strict: false }),
-      ).toThrow();
       expect(mastra.getStorage()).toBeInstanceOf(InMemoryStore);
       expect(mastra.observability).toBeInstanceOf(Observability);
       expect(z.uuidv7().safeParse(mastra.generateId()).success).toBe(true);
@@ -205,46 +214,17 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
           .success,
       ).toBe(true);
 
-      expect(writerAgent).toBeInstanceOf(BaseAgent);
-      expect(writerAgent).toBeInstanceOf(MastraAgent);
-      expect(keywordTool).toBeInstanceOf(BaseTool);
-      expect(summarizeStep).toBeInstanceOf(BaseStep);
-      expect(publishWorkflow).toBeInstanceOf(BaseWorkflow);
-      expect(publishWorkflow).toBeInstanceOf(MastraWorkflow);
+      expect(Object.keys(await seoAgent.listTools())).toEqual([
+        "keyword_lookup",
+      ]);
+      expect(Object.keys(await writerAgent.listTools())).toEqual([]);
 
-      expect(writerAgent.id).toBe("writer");
-      expect(seoAgent.id).toBe("seo-reviewer");
-      expect(directAgent.id).toBe("direct-agent");
-      expect(keywordTool.id).toBe("keyword_lookup");
-      expect(summarizeStep.id).toBe("summarize-article");
-      expect(publishWorkflow.id).toBe("article-publish");
-      expect(customWorkflow.id).toBe("custom-review-flow");
-
-      expect(manager.getTool("keyword_lookup")).toBe(keywordTool);
-      expect(manager.getTools({ modules: [WriterFeatureModule] })).toEqual([
-        keywordTool,
-      ]);
-      expect(manager.getTools({ modules: [ReviewFeatureModule] })).toEqual([]);
-      expect(manager.getAgents({ modules: [WriterFeatureModule] })).toEqual([
-        writerAgent,
-      ]);
-      expect(manager.getWorkflows({ modules: [ReviewFeatureModule] })).toEqual([
-        customWorkflow,
-      ]);
+      expect(mastra.getToolById("keyword_lookup")).toBe(keywordTool);
       expect(mastra.getAgent("writer")).toBe(writerAgent);
       expect(mastra.getAgent("seo-reviewer")).toBe(seoAgent);
       expect(mastra.getAgent("direct-agent")).toBe(directAgent);
       expect(mastra.getWorkflow("article-publish")).toBe(publishWorkflow);
       expect(mastra.getWorkflow("custom-review-flow")).toBe(customWorkflow);
-
-      expect(manager.getAgents().map((agent) => agent.id)).toEqual(
-        expect.arrayContaining(["writer", "seo-reviewer", "direct-agent"]),
-      );
-      expect(manager.getAgent("writer")).toBe(writerAgent);
-      expect(manager.getWorkflows().map((workflow) => workflow.id)).toEqual(
-        expect.arrayContaining(["article-publish", "custom-review-flow"]),
-      );
-      expect(manager.getWorkflow("article-publish")).toBe(publishWorkflow);
 
       const run = await publishWorkflow.createRun();
       const result = await run.start({ inputData: { title: "NestJS Mastra" } });
@@ -302,12 +282,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
 
       const mastra = syncModuleRef.get(Mastra);
       expect(mastra.getAgent("preconfigured-agent")).toBe(preconfiguredAgent);
-      expect(
-        syncModuleRef
-          .get(MastraManager)
-          .getAgents()
-          .filter((agent) => agent.id === preconfiguredAgent.id),
-      ).toEqual([preconfiguredAgent]);
       expect(mastra.getAgent("writer")).toBe(syncModuleRef.get(WriterAgent));
     } finally {
       await syncModuleRef.close();

@@ -15,7 +15,6 @@ export type {
   BaseWorkflowLifecycleHooks,
   BaseWorkflowOptions,
   BaseWorkflowSchemas,
-  MastraManagerQueryOptions,
   MastraModuleAsyncOptions,
   MastraModuleOptions,
   MastraServerModuleOptions,
@@ -26,7 +25,6 @@ export {
   DEFAULT_MASTRA_SERVER_PREFIX,
   MODULE_OPTIONS_TOKEN as MASTRA_MODULE_OPTIONS,
 } from "./mastra.constants.js";
-export { MastraManager } from "./mastra.manager.js";
 export { MastraModule } from "./mastra.module.js";
 export { BaseStep } from "./steps/base.step.js";
 export { BaseTool } from "./tools/base.tool.js";

@@ -10,6 +10,25 @@ import { ProjectRepository } from './repositories/project.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
 import { ProjectRetentionScheduler } from './schedulers/project-retention.scheduler.js';
 import { ProjectService } from './services/project.service.js';
+import { ArchiveProjectTool } from './tools/archive-project.tool.js';
+import { CountProjectsTool } from './tools/count-projects.tool.js';
+import { CreateProjectTool } from './tools/create-project.tool.js';
+import { DeleteProjectTool } from './tools/delete-project.tool.js';
+import { GetProjectTool } from './tools/get-project.tool.js';
+import { ListProjectsTool } from './tools/list-projects.tool.js';
+import { UnarchiveProjectTool } from './tools/unarchive-project.tool.js';
+import { UpdateProjectTool } from './tools/update-project.tool.js';
+
+const tools = [
+  ArchiveProjectTool,
+  CountProjectsTool,
+  CreateProjectTool,
+  DeleteProjectTool,
+  GetProjectTool,
+  ListProjectsTool,
+  UnarchiveProjectTool,
+  UpdateProjectTool,
+];
 
 @Module({
   imports: [
@@ -20,7 +39,12 @@ import { ProjectService } from './services/project.service.js';
     GraphQLConnectionModule,
     ScheduleModule,
   ],
-  providers: [ProjectService, ProjectResolver, ProjectRetentionScheduler],
-  exports: [ProjectService],
+  providers: [
+    ProjectService,
+    ProjectResolver,
+    ProjectRetentionScheduler,
+    ...tools,
+  ],
+  exports: [ProjectService, ...tools],
 })
 export class ProjectModule {}

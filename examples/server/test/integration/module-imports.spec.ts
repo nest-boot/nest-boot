@@ -246,8 +246,8 @@ describe('application layers', () => {
       'move persistence queries to a custom EntityRepository',
     ],
     [
-      'src/app/agent/schemas/tool-pagination.schema.ts',
-      "import { AgentConversationService } from '../services/agent-conversation.service.js';",
+      'src/app/common/schemas/tool-pagination.schema.ts',
+      "import { IssueService } from '@/app/issue/services/issue.service.js';",
       'move persistence queries to a custom EntityRepository',
     ],
     [
@@ -266,8 +266,8 @@ describe('application layers', () => {
       'move persistence queries to a custom EntityRepository',
     ],
     [
-      'src/app/agent/tools/create-issue.tool.ts',
-      "import { AgentConversationRepository } from '../repositories/agent-conversation.repository.js';",
+      'src/app/issue/tools/create-issue.tool.ts',
+      "import { IssueRepository } from '../repositories/issue.repository.js';",
       'Delegate persistence to a domain service',
     ],
     [
@@ -344,7 +344,7 @@ describe('application layers', () => {
 
   it.each([
     'src/app/issue/utils/prepare-issue-args.util.ts',
-    'src/app/agent/tools/create-issue.tool.ts',
+    'src/app/issue/tools/create-issue.tool.ts',
     'src/app/agent/agents/workspace.agent.ts',
   ])(
     'rejects direct ORM and ConnectionManager imports in pure utils and Mastra providers (%s)',
