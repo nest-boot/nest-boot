@@ -560,6 +560,39 @@ describe("@nest-boot/eslint/app", () => {
         ].join("\n") + "\n",
       );
       writeFileSync(
+        join(cwd, "src/app/issue/subscribers/plain.subscriber.ts"),
+        "export class PlainSubscriber {}\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/reexport-layer.ts"),
+        [
+          'export { IssueController } from "./controllers/issue.controller.js";',
+          'export { IssueAuditSubscriber } from "./subscribers/issue-audit.subscriber.js";',
+          'export { CreateIssueTool } from "./tools/create-issue.tool.js";',
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/subscribers/bad-reexport.subscriber.ts"),
+        [
+          'import { IssueController, CreateIssueTool } from "../reexport-layer.js";',
+          "",
+          "export class BadReexportSubscriber {",
+          "  readonly controller?: IssueController;",
+          "  readonly tool?: CreateIssueTool;",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/controllers/bad-reexport.controller.ts"),
+        [
+          'import { IssueAuditSubscriber } from "../reexport-layer.js";',
+          "",
+          "export class BadReexportController {",
+          "  readonly subscriber?: IssueAuditSubscriber;",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
         join(cwd, "src/app/issue/services/misplaced-subscriber.service.ts"),
         [
           'import type { EventSubscriber } from "@mikro-orm/core";',
@@ -580,8 +613,11 @@ describe("@nest-boot/eslint/app", () => {
 
       const results = await eslint.lintFiles([
         "src/app/issue/subscribers/issue-audit.subscriber.ts",
+        "src/app/issue/subscribers/plain.subscriber.ts",
         "src/app/issue/subscribers/bad-subscriber.ts",
         "src/app/issue/subscribers/bad-layer.subscriber.ts",
+        "src/app/issue/subscribers/bad-reexport.subscriber.ts",
+        "src/app/issue/controllers/bad-reexport.controller.ts",
         "src/app/issue/services/misplaced-subscriber.service.ts",
       ]);
       const byRel = Object.fromEntries(
@@ -598,6 +634,9 @@ describe("@nest-boot/eslint/app", () => {
             (m.ruleId?.startsWith("check-file/") ?? false),
         ),
       ).toEqual([]);
+      expect(byRel["src/app/issue/subscribers/plain.subscriber.ts"]).toEqual(
+        [],
+      );
 
       const badSubscriberRules =
         byRel["src/app/issue/subscribers/bad-subscriber.ts"]?.map(
@@ -613,6 +652,21 @@ describe("@nest-boot/eslint/app", () => {
           (m) => m.ruleId === "app-structure/dependencies",
         ) ?? [];
       expect(badLayerMessages).toHaveLength(2);
+
+      expect(
+        byRel["src/app/issue/subscribers/bad-reexport.subscriber.ts"],
+      ).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/reexported-dependencies",
+        }),
+      );
+      expect(
+        byRel["src/app/issue/controllers/bad-reexport.controller.ts"],
+      ).toContainEqual(
+        expect.objectContaining({
+          ruleId: "app-structure/reexported-dependencies",
+        }),
+      );
 
       const misplacedMessages =
         byRel["src/app/issue/services/misplaced-subscriber.service.ts"] ?? [];
