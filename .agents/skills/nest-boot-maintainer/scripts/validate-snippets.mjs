@@ -587,16 +587,21 @@ export async function validateRepositorySnippets(
 ) {
   const skillsRoot = join(repoRoot, ".agents", "skills");
   const docsContentRoot = join(repoRoot, "apps", "docs", "content", "docs");
+  const agentsMdPath = join(repoRoot, "AGENTS.md");
 
   const skillFiles = collectFiles(skillsRoot, [".md"]);
   const mdxFiles = collectFiles(docsContentRoot, [".mdx"]);
+  const rootAgentFiles =
+    existsSync(agentsMdPath) && statSync(agentsMdPath).isFile()
+      ? [agentsMdPath]
+      : [];
 
   validateDocsStructureAndParity(repoRoot, mdxFiles, errors);
 
   const exportCatalog = loadWorkspaceExports(repoRoot, errors);
   const eslintVerify = await loadSnippetEslintVerifier(repoRoot, errors);
 
-  const allFiles = [...skillFiles, ...mdxFiles];
+  const allFiles = [...rootAgentFiles, ...skillFiles, ...mdxFiles];
   let snippetsChecked = 0;
 
   for (const filePath of allFiles) {

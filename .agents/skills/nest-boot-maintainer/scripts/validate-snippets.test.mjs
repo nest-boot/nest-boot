@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
+import { validateAgentsMd } from "./validate-skills.mjs";
 import { validateRepositorySnippets } from "./validate-snippets.mjs";
 
 /**
@@ -181,6 +182,64 @@ describe("validateRepositorySnippets", () => {
       assert.match(
         joined,
         /missing matching zh-Hans translation page "guide\.zh-Hans\.mdx"/,
+      );
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("validateAgentsMd", () => {
+  it("enforces the AGENTS.md line budget and 1:1 skill routing links", () => {
+    const repo = createTempRepo({
+      "packages/sample/package.json": "{}",
+      ".agents/skills/alpha/SKILL.md": "# Alpha\n",
+      ".agents/skills/beta/SKILL.md": "# Beta\n",
+      "AGENTS.md": [
+        "# AGENTS.md",
+        "",
+        "- [alpha](.agents/skills/alpha/SKILL.md)",
+        "",
+      ].join("\n"),
+    });
+
+    try {
+      /** @type {string[]} */
+      const missingErrors = [];
+      validateAgentsMd(
+        repo,
+        [{ name: "alpha" }, { name: "beta" }],
+        missingErrors,
+        [],
+      );
+      assert.match(
+        missingErrors.join("\n"),
+        /AGENTS\.md is missing a routing link to "\.agents\/skills\/beta\/SKILL\.md"/,
+      );
+
+      writeFileSync(
+        join(repo, "AGENTS.md"),
+        [
+          "# AGENTS.md",
+          "",
+          "- [alpha](.agents/skills/alpha/SKILL.md)",
+          "- [beta](.agents/skills/beta/SKILL.md)",
+          ...Array.from({ length: 120 }, (_, i) => `Line ${i}`),
+          "",
+        ].join("\n"),
+        "utf8",
+      );
+      /** @type {string[]} */
+      const budgetErrors = [];
+      validateAgentsMd(
+        repo,
+        [{ name: "alpha" }, { name: "beta" }],
+        budgetErrors,
+        [],
+      );
+      assert.match(
+        budgetErrors.join("\n"),
+        /exceeds 120-line routing-map budget/,
       );
     } finally {
       rmSync(repo, { recursive: true, force: true });

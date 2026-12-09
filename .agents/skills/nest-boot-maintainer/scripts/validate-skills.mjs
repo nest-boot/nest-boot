@@ -22,6 +22,9 @@ import { validateRepositorySnippets } from "./validate-snippets.mjs";
 
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MARKDOWN_LINK_PATTERN = /!?\[[^\]]*\]\(([^)]+)\)/g;
+const AGENTS_MD_MAX_LINES = 120;
+const AGENTS_MD_SKILL_LINK_PATTERN =
+  /\.agents\/skills\/([a-z0-9-]+)\/SKILL\.md/g;
 const ALLOWED_FRONTMATTER_KEYS = new Set([
   "name",
   "description",
@@ -316,6 +319,69 @@ async function validateReadmeTable(repoRoot, skills, errors) {
 }
 
 /**
+ * Validates root `AGENTS.md` line budget, Markdown integrity, and 1:1 `.agents/skills/<name>/SKILL.md` routing coverage.
+ * @param {string} repoRoot - Repository root path.
+ * @param {Array<{ name: string }>} skills - Collected skills.
+ * @param {string[]} errors - Accumulated validation errors.
+ * @param {string[]} warnings - Accumulated validation warnings.
+ * @param {Set<string>} [fenceCheckedPaths] - Optional set recording paths whose fences were checked.
+ */
+export function validateAgentsMd(
+  repoRoot,
+  skills,
+  errors,
+  warnings,
+  fenceCheckedPaths,
+) {
+  const agentsMdPath = join(repoRoot, "AGENTS.md");
+  const isMonorepo =
+    existsSync(join(repoRoot, "packages")) &&
+    statSync(join(repoRoot, "packages")).isDirectory();
+
+  if (!existsSync(agentsMdPath) || !statSync(agentsMdPath).isFile()) {
+    if (isMonorepo) {
+      errors.push(`${agentsMdPath}: AGENTS.md not found`);
+    }
+    return;
+  }
+
+  validateMarkdownFile(agentsMdPath, errors, warnings);
+  fenceCheckedPaths?.add(agentsMdPath);
+
+  const content = readFileSync(agentsMdPath, "utf8");
+  const lines = content.split(/\r?\n/);
+  if (lines.at(-1) === "") {
+    lines.pop();
+  }
+  if (lines.length > AGENTS_MD_MAX_LINES) {
+    errors.push(
+      `${agentsMdPath}: ${lines.length} lines exceeds ${AGENTS_MD_MAX_LINES}-line routing-map budget; move detailed guides into .agents/skills/*/references/`,
+    );
+  }
+
+  const { stripped } = stripCodeFences(content);
+  const referencedSkills = new Set(
+    [...stripped.matchAll(AGENTS_MD_SKILL_LINK_PATTERN)].map((m) => m[1]),
+  );
+  const actualSkillNames = new Set(skills.map((skill) => skill.name));
+
+  for (const skillName of actualSkillNames) {
+    if (!referencedSkills.has(skillName)) {
+      errors.push(
+        `AGENTS.md is missing a routing link to ".agents/skills/${skillName}/SKILL.md"`,
+      );
+    }
+  }
+  for (const referenced of referencedSkills) {
+    if (!actualSkillNames.has(referenced)) {
+      errors.push(
+        `AGENTS.md references unknown skill ".agents/skills/${referenced}/SKILL.md"`,
+      );
+    }
+  }
+}
+
+/**
  * Runs complete repository skill validation.
  * @param {string[]} argv - CLI arguments.
  * @returns {Promise<number>} Exit code.
@@ -400,6 +466,7 @@ export async function main(argv) {
   }
 
   await validateReadmeTable(repoRoot, skills, errors);
+  validateAgentsMd(repoRoot, skills, errors, warnings, fenceCheckedPaths);
   const { snippetsChecked } = await validateRepositorySnippets(
     repoRoot,
     errors,
