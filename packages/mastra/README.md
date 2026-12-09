@@ -12,7 +12,7 @@ pnpm add mastra
 
 ## Quick Start
 
-Import `MastraModule` directly for zero-config headless mode (DI auto-discovery, storage, and observability without HTTP routes or Studio), or pass `{ server: true }` / `{ server: { ... } }` to `forRoot` / `forRootAsync` to expose the Mastra HTTP API and Studio:
+Import `MastraModule` directly for zero-config headless mode (DI auto-discovery, UUIDv7 `idGenerator`, storage, and observability without HTTP routes or Studio), or pass `{ server: true }` / `{ server: { ... } }` to `forRoot` / `forRootAsync` to expose the Mastra HTTP API and Studio:
 
 ```typescript
 import { MastraModule } from "@nest-boot/mastra";

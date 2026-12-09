@@ -17,8 +17,9 @@ pnpm add @nest-boot/mastra @nest-boot/auth @nest-boot/config @nest-boot/request-
 
 ### Storage, Observability & Embedded Studio
 
-When `storage` and `observability` are omitted from `MastraModuleOptions`, `@nest-boot/mastra` configures them automatically via [`ConfigService`](/docs/config):
+When `idGenerator`, `storage`, and `observability` are omitted from `MastraModuleOptions`, `@nest-boot/mastra` configures them automatically via [`ConfigService`](/docs/config):
 
+- **Default UUIDv7 `idGenerator`**: Generates time-ordered UUIDv7 identifiers (`() => uuidv7()`) by default unless overridden via `MastraModule.forRoot({ idGenerator })`.
 - **PostgreSQL Storage (`"mastra"` schema)**: Resolves `MASTRA_DATABASE_URL ?? DATABASE_URL` and initializes `@mastra/pg` `PostgresStore` under `schemaName: "mastra"` (`@nest-boot/database` ignores the `"mastra"` schema during MikroORM schema diffs so migrations never drop Mastra's internal tables).
 - **ClickHouse Observability**: When `MASTRA_CLICKHOUSE_URL` is configured, combines `PostgresStore` and `ObservabilityStorageClickhouseVNext` inside a `MastraCompositeStore`, exporting traces through `MastraStorageExporter` with `SensitiveDataFilter` redaction enabled by default.
 - **Optional Mastra HTTP Server & Studio**: Setting `server: true` (or `server: { enabled, prefix, decorators }`) mounts `MastraController` under `/api/mastra` (protected by `[GuardAuthorize("manage", Mastra)]` by default) and serves Mastra Studio at `/api/mastra/studio`. Customize Studio behavior with `studio: { enabled, hideCloudCta, telemetryDisabled }` (both `hideCloudCta` and `telemetryDisabled` default to `true`).
