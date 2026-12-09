@@ -129,6 +129,13 @@ describe("validateRepositorySnippets", () => {
         "```",
         "",
       ].join("\n"),
+      ".agents/skills/sample-skill/notes/unclosed.md": [
+        "# Unclosed",
+        "",
+        "```ts",
+        "const dangling = 1;",
+        "",
+      ].join("\n"),
       "apps/docs/content/docs/guide.mdx": [
         "---",
         'title: "Guide"',
@@ -167,6 +174,10 @@ describe("validateRepositorySnippets", () => {
       assert.match(joined, /\[logger-method\]/);
       assert.match(joined, /\[logger-argument-order\]/);
       assert.match(joined, /\[ts-syntax\]/);
+      assert.match(
+        joined,
+        /notes\/unclosed\.md: unbalanced fenced code blocks/,
+      );
       assert.match(
         joined,
         /missing matching zh-Hans translation page "guide\.zh-Hans\.mdx"/,

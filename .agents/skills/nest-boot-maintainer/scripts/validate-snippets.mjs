@@ -577,9 +577,14 @@ function validateModuleSpecifier({
  * Validates all TypeScript/JavaScript code snippets across `.agents/skills` and `apps/docs/content/docs`.
  * @param {string} repoRoot - Repository root path.
  * @param {string[]} errors - Accumulated validation errors.
+ * @param {{ skipFenceCheckedPaths?: Set<string> }} [options] - Optional coordination flags.
  * @returns {Promise<{ filesScanned: number, snippetsChecked: number }>} Validation summary counts.
  */
-export async function validateRepositorySnippets(repoRoot, errors) {
+export async function validateRepositorySnippets(
+  repoRoot,
+  errors,
+  options = {},
+) {
   const skillsRoot = join(repoRoot, ".agents", "skills");
   const docsContentRoot = join(repoRoot, "apps", "docs", "content", "docs");
 
@@ -599,7 +604,7 @@ export async function validateRepositorySnippets(repoRoot, errors) {
     const relFilePath = relative(repoRoot, filePath);
     const { blocks, unbalanced } = extractFencedCodeBlocks(filePath, content);
 
-    if (unbalanced && filePath.endsWith(".mdx")) {
+    if (unbalanced && !options.skipFenceCheckedPaths?.has(filePath)) {
       errors.push(`${relFilePath}: unbalanced fenced code blocks`);
     }
 

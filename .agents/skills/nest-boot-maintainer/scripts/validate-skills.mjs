@@ -353,6 +353,9 @@ export async function main(argv) {
     return 1;
   }
 
+  /** @type {Set<string>} */
+  const fenceCheckedPaths = new Set();
+
   for (const skill of skills) {
     const skillMdPath = join(skill.directory, "SKILL.md");
     for (const key of Object.keys(skill.frontmatter)) {
@@ -374,6 +377,7 @@ export async function main(argv) {
     }
 
     validateMarkdownFile(skillMdPath, errors, warnings);
+    fenceCheckedPaths.add(skillMdPath);
 
     const referencesDir = join(skill.directory, "references");
     if (existsSync(referencesDir) && statSync(referencesDir).isDirectory()) {
@@ -386,7 +390,9 @@ export async function main(argv) {
         if (!skillContent.includes(relPath)) {
           errors.push(`${skillMdPath}: unreferenced file "${relPath}"`);
         }
-        validateMarkdownFile(join(referencesDir, refFile), errors, warnings);
+        const refPath = join(referencesDir, refFile);
+        validateMarkdownFile(refPath, errors, warnings);
+        fenceCheckedPaths.add(refPath);
       }
     }
 
@@ -397,6 +403,7 @@ export async function main(argv) {
   const { snippetsChecked } = await validateRepositorySnippets(
     repoRoot,
     errors,
+    { skipFenceCheckedPaths: fenceCheckedPaths },
   );
 
   for (const warning of warnings) {
