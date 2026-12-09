@@ -1,7 +1,7 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261209082251 extends Migration {
-  override name = 'Migration20261209082251';
+export class Migration20261209110549 extends Migration {
+  override name = 'Migration20261209110549';
 
   override up(): void | Promise<void> {
     this.addSql(
@@ -9,7 +9,7 @@ export class Migration20261209082251 extends Migration {
     );
 
     this.addSql(
-      `create table "user" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) not null, "email_verified" boolean not null, "image" varchar(255) null, "roles" text[] not null, "permissions" text[] not null, "banned" boolean not null default false, "ban_reason" varchar(255) null, "ban_expires_at" timestamptz null, primary key ("id"));`,
+      `create table "user" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) not null, "email_verified" boolean not null, "image" varchar(255) null, "timezone" text not null default 'UTC', "language" text not null default 'en', "roles" text[] not null, "permissions" text[] not null, "banned" boolean not null default false, "ban_reason" varchar(255) null, "ban_expires_at" timestamptz null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "user" add constraint "user_email_unique" unique ("email");`,
@@ -59,7 +59,7 @@ export class Migration20261209082251 extends Migration {
     );
 
     this.addSql(
-      `create table "workspace" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "slug" text not null, "searchable_name" tsvector null, primary key ("id"));`,
+      `create table "workspace" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "timezone" text not null default 'UTC', "language" text not null default 'en', "slug" text not null, "searchable_name" tsvector null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "workspace" add constraint "workspace_slug_unique" unique ("slug");`,

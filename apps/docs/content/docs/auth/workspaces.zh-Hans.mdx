@@ -116,6 +116,8 @@ mutation AcceptInvitation($id: ID!) {
 
 ## 内置工作区 GraphQL 操作一览
 
+`createWorkspace` 和 `updateWorkspace` 接受 `language` 和 `timezone`。数据库默认语言为 `en`，采用 ISO 639-1 代码，默认时区为 `UTC`，采用 IANA 时区名称。更新时省略字段会保留当前设置。
+
 > 关于跨租户平台级工作区管理操作（`workspaces`、`workspacesCount`、`platformWorkspace`、`updatePlatformWorkspace`、`deletePlatformWorkspace`），请参阅[后台管理](/docs/auth/admin)。
 
 | 操作名称                             | 类型     | 权限 / 身份要求                                               | 参数                                                  | 返回类型                                | 说明                                                                                        |

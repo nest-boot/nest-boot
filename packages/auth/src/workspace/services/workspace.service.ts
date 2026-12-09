@@ -27,6 +27,7 @@ import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
+import { regionalPreferencesSchema } from "../../common/schemas/regional-preferences.schema.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
@@ -369,18 +370,16 @@ export class WorkspaceService {
   ): Promise<Workspace> {
     assertCurrentUser(user);
     return await runAuthQuery(this.em, async (em) => {
-      const parsed = urlIdentifierSchema.optional().safeParse(input.slug);
-      if (!parsed.success) {
-        throw new BadRequestException("Invalid workspace slug");
-      }
+      const fields = this.normalizeWorkspaceChanges(input);
       // The new workspace has no request session yet. Only this authorized
       // operation may bootstrap its owner outside the application's RLS scope.
       try {
         return await em.transactional(
           async (em) => {
             const workspace = em.create(Workspace, {
+              ...fields,
               name: input.name,
-              slug: parsed.data ?? generateUrlIdentifier(),
+              slug: fields.slug ?? generateUrlIdentifier(),
             });
             authorize("create", workspace);
             const member = em.create(WorkspaceMember, {
@@ -493,14 +492,24 @@ export class WorkspaceService {
   private normalizeWorkspaceChanges(
     input: UpdateWorkspaceOptions,
   ): UpdateWorkspaceOptions {
-    if (input.slug === undefined) {
-      return input;
-    }
-    const parsed = urlIdentifierSchema.safeParse(input.slug);
+    const parsed = urlIdentifierSchema.optional().safeParse(input.slug);
     if (!parsed.success) {
       throw new BadRequestException("Invalid workspace slug");
     }
-    return { ...input, slug: parsed.data };
+    const preferences = regionalPreferencesSchema.safeParse({
+      ...(input.timezone !== undefined && { timezone: input.timezone }),
+      ...(input.language !== undefined && { language: input.language }),
+    });
+    if (!preferences.success) {
+      throw new BadRequestException(
+        preferences.error.issues[0]?.message ?? "Invalid regional preferences",
+      );
+    }
+    return {
+      ...(input.name !== undefined && { name: input.name }),
+      ...(parsed.data !== undefined && { slug: parsed.data }),
+      ...preferences.data,
+    };
   }
 
   /**

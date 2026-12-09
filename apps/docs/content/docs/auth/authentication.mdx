@@ -57,7 +57,7 @@ Calling `signOut` revokes the active session in the database, sends cookie-clear
 
 All self-service account mutations require an active **Cookie user session** (API keys cannot mutate account credentials or linked OAuth identities):
 
-- **Profile updates**: `updateCurrentUser(input: { name, image })` updates the user's profile and reloads the active `User` in `RequestContext`.
+- **Profile updates**: `updateCurrentUser(input: { name, image, language, timezone })` updates the user's profile and reloads the active `User` in `RequestContext`. The database defaults are `en` for the ISO 639-1 language code and `UTC` for the IANA time zone. Omit either field to keep the saved preference.
 - **Email change** _(requires `user.changeEmail.enabled: true`)_: `changeCurrentUserEmail(input: { newEmail, callbackURL })` initiates confirmation (or updates immediately for unverified users when `updateEmailWithoutVerification: true`).
 - **Password change & initial password**:
   - `changeCurrentUserPassword(input: { currentPassword, newPassword, revokeOtherSessions })` verifies `currentPassword` and updates the Argon2id hash. When `revokeOtherSessions: true`, it rotates the session cookie and returns `{ token }`.

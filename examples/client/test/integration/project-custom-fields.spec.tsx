@@ -104,6 +104,8 @@ it("retries field discovery, validates paginated writable fields and submits the
             id: "ws",
             slug: "current",
             name: "Current",
+            language: "en",
+            timezone: "UTC",
             createdAt: "2026-11-01",
             updatedAt: "2026-11-01",
           }}

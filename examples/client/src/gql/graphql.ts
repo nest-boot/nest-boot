@@ -619,8 +619,12 @@ export type AuthSocialProviderType = {
 export type AuthUpdateUserInput = {
   /** Replacement avatar image URL, or null to remove the avatar. */
   image?: InputMaybe<Scalars["String"]["input"]>;
+  /** Replacement ISO 639-1 language code for this user. */
+  language?: InputMaybe<Scalars["String"]["input"]>;
   /** Replacement display name for the current user. */
   name?: InputMaybe<Scalars["String"]["input"]>;
+  /** Replacement IANA time zone for this user. */
+  timezone?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** Optional reason and expiration lifetime for banning a platform user account. */
@@ -992,10 +996,14 @@ export type CreateWorkspaceFileInput = {
 
 /** Display name and optional URL slug for creating a new workspace. */
 export type CreateWorkspaceInput = {
+  /** ISO 639-1 language code for the new workspace. Defaults to en. */
+  language?: InputMaybe<Scalars["String"]["input"]>;
   /** Human-readable display name for the new workspace. */
   name: Scalars["String"]["input"];
   /** Optional unique URL-safe workspace slug. Generated automatically when omitted. */
   slug?: InputMaybe<Scalars["String"]["input"]>;
+  /** IANA time zone for the new workspace. Defaults to UTC. */
+  timezone?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** Recipient email, initial roles, and optional expiration lifetime for inviting someone to join the selected workspace. */
@@ -3523,10 +3531,14 @@ export type UpdateWorkspaceFileInput = {
 
 /** Replacement display name or URL slug for an existing workspace. Omit a field to keep its current value. */
 export type UpdateWorkspaceInput = {
+  /** Replacement ISO 639-1 language code for the workspace. */
+  language?: InputMaybe<Scalars["String"]["input"]>;
   /** Replacement display name for the workspace. */
   name?: InputMaybe<Scalars["String"]["input"]>;
   /** Replacement unique URL-safe slug for the workspace. */
   slug?: InputMaybe<Scalars["String"]["input"]>;
+  /** Replacement IANA time zone for the workspace. */
+  timezone?: InputMaybe<Scalars["String"]["input"]>;
 };
 
 /** Workspace-scoped display name, contact email, or lifecycle status changes for an existing workspace member. Omit a field to keep its current value. */
@@ -3584,6 +3596,8 @@ export type User = {
   image?: Maybe<Scalars["String"]["output"]>;
   /** Pending workspace invitations addressed to this user's primary email. */
   invitations: WorkspaceInvitationConnection;
+  /** The user's preferred ISO 639-1 language code. Defaults to en. */
+  language: Scalars["String"]["output"];
   /** The user's display name. */
   name: Scalars["String"]["output"];
   /** Explicit platform permission grants stored on this user account. */
@@ -3592,6 +3606,8 @@ export type User = {
   roles: Array<UserRole>;
   /** Active sessions belonging to this user account. */
   sessions: SessionConnection;
+  /** The user's preferred IANA time zone. Defaults to UTC. */
+  timezone: Scalars["String"]["output"];
   /** When the user account was last updated, in UTC. */
   updatedAt: Scalars["DateTime"]["output"];
   /** Workspaces in which this user holds an active membership. */
@@ -4048,6 +4064,8 @@ export type Workspace = {
   invitations: WorkspaceInvitationConnection;
   /** Issue statuses configured in this workspace, ordered by category progression and `position` ascending by default. */
   issueStatuses: IssueStatusConnection;
+  /** The workspace's default ISO 639-1 language code. Defaults to en. */
+  language: Scalars["String"]["output"];
   /** Members (users and service accounts) belonging to this workspace. */
   members: WorkspaceMemberConnection;
   /** Bounded count of members in this workspace matching the supplied filter criteria. */
@@ -4058,6 +4076,8 @@ export type Workspace = {
   projectStatuses: ProjectStatusConnection;
   /** Unique URL-safe slug identifying the workspace in URLs and headers. */
   slug: Scalars["String"]["output"];
+  /** The workspace's IANA time zone. Defaults to UTC. */
+  timezone: Scalars["String"]["output"];
   /** When the workspace record was last updated, in UTC. */
   updatedAt: Scalars["DateTime"]["output"];
 };
@@ -4985,6 +5005,8 @@ export type GetCurrentUserFromAuthenticatedRouteQuery = {
     id: string;
     name: string;
     email: string;
+    language: string;
+    timezone: string;
     updatedAt: any;
     permissions: Array<UserPermission>;
   } | null;
@@ -6658,6 +6680,8 @@ export type GetCurrentWorkspaceFromWorkspaceLayoutQuery = {
     id: string;
     name: string;
     slug: string;
+    language: string;
+    timezone: string;
     createdAt: any;
     updatedAt: any;
   } | null;
@@ -9779,6 +9803,8 @@ export const GetCurrentUserFromAuthenticatedRouteDocument = {
                 { kind: "Field", name: { kind: "Name", value: "id" } },
                 { kind: "Field", name: { kind: "Name", value: "name" } },
                 { kind: "Field", name: { kind: "Name", value: "email" } },
+                { kind: "Field", name: { kind: "Name", value: "language" } },
+                { kind: "Field", name: { kind: "Name", value: "timezone" } },
                 { kind: "Field", name: { kind: "Name", value: "updatedAt" } },
                 { kind: "Field", name: { kind: "Name", value: "permissions" } },
               ],
@@ -17787,6 +17813,8 @@ export const GetCurrentWorkspaceFromWorkspaceLayoutDocument = {
                 { kind: "Field", name: { kind: "Name", value: "id" } },
                 { kind: "Field", name: { kind: "Name", value: "name" } },
                 { kind: "Field", name: { kind: "Name", value: "slug" } },
+                { kind: "Field", name: { kind: "Name", value: "language" } },
+                { kind: "Field", name: { kind: "Name", value: "timezone" } },
                 { kind: "Field", name: { kind: "Name", value: "createdAt" } },
                 { kind: "Field", name: { kind: "Name", value: "updatedAt" } },
               ],

@@ -59,6 +59,8 @@ it.each(["en", "zh"] as const)(
             id: "ws",
             name: "Example",
             slug: "example",
+            language: "en",
+            timezone: "UTC",
             createdAt: "",
             updatedAt: "",
           }}

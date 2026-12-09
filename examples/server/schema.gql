@@ -736,8 +736,14 @@ input AuthUpdateUserInput {
   """Replacement avatar image URL, or null to remove the avatar."""
   image: String
 
+  """Replacement ISO 639-1 language code for this user."""
+  language: String
+
   """Replacement display name for the current user."""
   name: String
+
+  """Replacement IANA time zone for this user."""
+  timezone: String
 }
 
 """
@@ -1381,6 +1387,9 @@ input CreateWorkspaceFileInput {
 
 """Display name and optional URL slug for creating a new workspace."""
 input CreateWorkspaceInput {
+  """ISO 639-1 language code for the new workspace. Defaults to en."""
+  language: String
+
   """Human-readable display name for the new workspace."""
   name: String!
 
@@ -1388,6 +1397,9 @@ input CreateWorkspaceInput {
   Optional unique URL-safe workspace slug. Generated automatically when omitted.
   """
   slug: String
+
+  """IANA time zone for the new workspace. Defaults to UTC."""
+  timezone: String
 }
 
 """
@@ -5613,11 +5625,17 @@ input UpdateWorkspaceFileInput {
 Replacement display name or URL slug for an existing workspace. Omit a field to keep its current value.
 """
 input UpdateWorkspaceInput {
+  """Replacement ISO 639-1 language code for the workspace."""
+  language: String
+
   """Replacement display name for the workspace."""
   name: String
 
   """Replacement unique URL-safe slug for the workspace."""
   slug: String
+
+  """Replacement IANA time zone for the workspace."""
+  timezone: String
 }
 
 """
@@ -5837,6 +5855,9 @@ type User {
     query: String
   ): WorkspaceInvitationConnection!
 
+  """The user's preferred ISO 639-1 language code. Defaults to en."""
+  language: String!
+
   """The user's display name."""
   name: String!
 
@@ -5875,6 +5896,9 @@ type User {
     """
     query: String
   ): SessionConnection!
+
+  """The user's preferred IANA time zone. Defaults to UTC."""
+  timezone: String!
 
   """When the user account was last updated, in UTC."""
   updatedAt: DateTime!
@@ -6607,6 +6631,9 @@ type Workspace {
     query: String
   ): IssueStatusConnection!
 
+  """The workspace's default ISO 639-1 language code. Defaults to en."""
+  language: String!
+
   """Members (users and service accounts) belonging to this workspace."""
   members(
     """Returns the elements that come after the specified cursor."""
@@ -6696,6 +6723,9 @@ type Workspace {
 
   """Unique URL-safe slug identifying the workspace in URLs and headers."""
   slug: String!
+
+  """The workspace's IANA time zone. Defaults to UTC."""
+  timezone: String!
 
   """When the workspace record was last updated, in UTC."""
   updatedAt: DateTime!

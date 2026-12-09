@@ -57,7 +57,7 @@ mutation SignIn($input: AuthSignInInput!) {
 
 所有账号自助变更操作均要求有效的 **Cookie 用户会话**（API Key 不允许修改账号登录凭证或关联的 OAuth 身份）：
 
-- **修改个人资料**：`updateCurrentUser(input: { name, image })` 更新昵称或头像，并自动刷新 `RequestContext` 中的 `User` 实例。
+- **修改个人资料**：`updateCurrentUser(input: { name, image, language, timezone })` 更新资料并刷新 `RequestContext` 中的 `User` 实例。数据库默认语言为 `en`，采用 ISO 639-1 代码，默认时区为 `UTC`，采用 IANA 时区名称。更新时省略字段会保留已保存的偏好。
 - **修改主邮箱** _（需开启 `user.changeEmail.enabled: true`）_：`changeCurrentUserEmail(input: { newEmail, callbackURL })` 发起邮箱变更确认（若用户尚未验证原邮箱且开启了 `updateEmailWithoutVerification: true`，则直接生效）。
 - **修改密码与首次设置密码**：
   - `changeCurrentUserPassword(input: { currentPassword, newPassword, revokeOtherSessions })` 在校验 `currentPassword` 后更新 Argon2id 密码哈希；当 `revokeOtherSessions: true` 时会自动轮换当前会话 Cookie 并返回新 `{ token }`。

@@ -45,6 +45,13 @@
     },
     {
       "domain": "Workspace",
+      "scenario": "User and workspace regional preferences",
+      "status": "covered",
+      "specs": ["regional-preferences.spec.ts"],
+      "notes": "Verifies default values and saves language and time zone preferences through the profile and workspace settings forms."
+    },
+    {
+      "domain": "Workspace",
       "scenario": "First workspace creation, rename persistence, and deletion",
       "status": "covered",
       "specs": ["workspace.spec.ts"],

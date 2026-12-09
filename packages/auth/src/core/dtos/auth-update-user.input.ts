@@ -1,6 +1,10 @@
 import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
+import {
+  languageSchema,
+  timezoneSchema,
+} from "../../common/schemas/regional-preferences.schema.js";
 /** Current-user profile update input. */
 @InputType({
   description:
@@ -22,4 +26,20 @@ export class AuthUpdateUserInput {
     description: "Replacement avatar image URL, or null to remove the avatar.",
   })
   image?: string | null;
+
+  /** New IANA time zone preference. */
+  @ZodField(timezoneSchema.optional())
+  @Field(() => String, {
+    nullable: true,
+    description: "Replacement IANA time zone for this user.",
+  })
+  timezone?: string;
+
+  /** New ISO 639-1 language preference. */
+  @ZodField(languageSchema.optional())
+  @Field(() => String, {
+    nullable: true,
+    description: "Replacement ISO 639-1 language code for this user.",
+  })
+  language?: string;
 }

@@ -15,6 +15,8 @@ const GET_CURRENT_WORKSPACE_FROM_WORKSPACE_LAYOUT = graphql(`
       id
       name
       slug
+      language
+      timezone
       createdAt
       updatedAt
     }

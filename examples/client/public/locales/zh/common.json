@@ -1,4 +1,8 @@
 {
+  "preferences": {
+    "language": "语言",
+    "timezone": "时区"
+  },
   "action": {
     "load_more": "加载更多",
     "cancel": "取消",

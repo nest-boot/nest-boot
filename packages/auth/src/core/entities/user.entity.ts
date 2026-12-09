@@ -3,6 +3,10 @@ import { Entity, Index, Property, Unique } from "@mikro-orm/decorators/legacy";
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
+import {
+  DEFAULT_LANGUAGE,
+  DEFAULT_TIMEZONE,
+} from "../../common/schemas/regional-preferences.schema.js";
 import { UserPermission } from "../enums/user-permission.enum.js";
 import { UserRole } from "../enums/user-role.enum.js";
 
@@ -79,6 +83,21 @@ export class User extends BaseEntity {
     description: "URL of the user's avatar image, or null if unset.",
   })
   image?: string;
+
+  /** Time zone preferred by the user. */
+  @Property({ type: t.text, default: DEFAULT_TIMEZONE })
+  @Field(() => String, {
+    description: "The user's preferred IANA time zone. Defaults to UTC.",
+  })
+  timezone: Opt<string> = DEFAULT_TIMEZONE;
+
+  /** Language preferred by the user. */
+  @Property({ type: t.text, default: DEFAULT_LANGUAGE })
+  @Field(() => String, {
+    description:
+      "The user's preferred ISO 639-1 language code. Defaults to en.",
+  })
+  language: Opt<string> = DEFAULT_LANGUAGE;
 
   /** Application roles used to resolve user-administration permissions. */
   @Property({ type: t.array })

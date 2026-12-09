@@ -2,6 +2,10 @@ import { Field, InputType } from "@nest-boot/graphql";
 import { ZodField } from "@nest-boot/validator";
 
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
+import {
+  languageSchema,
+  timezoneSchema,
+} from "../../common/schemas/regional-preferences.schema.js";
 
 /**
  * Input for updating a workspace.
@@ -26,4 +30,20 @@ export class UpdateWorkspaceInput {
     description: "Replacement unique URL-safe slug for the workspace.",
   })
   slug?: string;
+
+  /** New IANA time zone. */
+  @ZodField(timezoneSchema.optional())
+  @Field(() => String, {
+    nullable: true,
+    description: "Replacement IANA time zone for the workspace.",
+  })
+  timezone?: string;
+
+  /** New ISO 639-1 language. */
+  @ZodField(languageSchema.optional())
+  @Field(() => String, {
+    nullable: true,
+    description: "Replacement ISO 639-1 language code for the workspace.",
+  })
+  language?: string;
 }
