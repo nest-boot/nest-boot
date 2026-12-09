@@ -66,8 +66,10 @@
     "previousPage": "Previous page",
     "selectAll": "Select all",
     "selectAllRows": "Select all rows",
-    "selectAllRowsOnPage": "Select all {{count}} on page",
-    "selectedRows": "{{count}} selected",
+    "selectAllRowsOnPage_one": "Select all {{count}} on page",
+    "selectAllRowsOnPage_other": "Select all {{count}} on page",
+    "selectedRows_one": "{{count}} selected",
+    "selectedRows_other": "{{count}} selected",
     "selectRow": "Select row",
     "unselectAll": "Unselect all"
   },

@@ -66,8 +66,8 @@
     "previousPage": "上一页",
     "selectAll": "选择全部",
     "selectAllRows": "选择所有行",
-    "selectAllRowsOnPage": "选择本页全部 {{count}} 行",
-    "selectedRows": "已选择 {{count}} 行",
+    "selectAllRowsOnPage_other": "选择本页全部 {{count}} 行",
+    "selectedRows_other": "已选择 {{count}} 行",
     "selectRow": "选择行",
     "unselectAll": "取消全选"
   },
