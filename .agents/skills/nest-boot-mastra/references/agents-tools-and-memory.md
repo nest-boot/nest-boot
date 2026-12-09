@@ -55,11 +55,12 @@ import { handleChatStream } from "@mastra/ai-sdk";
 import { Mastra } from "@mastra/core/mastra";
 import { createSkill } from "@mastra/core/skills";
 import { ConfigService } from "@nest-boot/config";
-import { BaseAgent, MastraManager } from "@nest-boot/mastra";
+import { BaseAgent } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
 import type { UIMessage } from "ai";
 
 import { AgentSkillService } from "@/app/agent-skill/services/agent-skill.service.js";
+import { CreateIssueTool } from "@/app/issue/tools/create-issue.tool.js";
 
 @Injectable()
 export class WorkspaceAgent extends BaseAgent({
@@ -68,13 +69,13 @@ export class WorkspaceAgent extends BaseAgent({
   constructor(
     config: ConfigService,
     private readonly mastra: Mastra,
-    mastraManager: MastraManager,
+    createIssueTool: CreateIssueTool,
     agentSkillService: AgentSkillService,
   ) {
     super({
       instructions: "Help members inspect and manage workspace resources.",
       model: config.get("AGENT_MODEL") ?? "google/gemini-4-hydrogen",
-      tools: () => mastraManager.getTools(),
+      tools: [createIssueTool],
       skills: async () => {
         const visible = await agentSkillService.listForAgent();
         return visible.map((s) =>

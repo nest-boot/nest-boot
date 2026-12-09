@@ -12,6 +12,19 @@ import { CommentRepository } from './repositories/comment.repository.js';
 import { CommentResolver } from './resolvers/comment.resolver.js';
 import { IssueCommentsResolver } from './resolvers/issue-comments.resolver.js';
 import { CommentService } from './services/comment.service.js';
+import { CreateCommentTool } from './tools/create-comment.tool.js';
+import { DeleteCommentTool } from './tools/delete-comment.tool.js';
+import { GetCommentTool } from './tools/get-comment.tool.js';
+import { ListCommentsTool } from './tools/list-comments.tool.js';
+import { UpdateCommentTool } from './tools/update-comment.tool.js';
+
+const tools = [
+  CreateCommentTool,
+  DeleteCommentTool,
+  GetCommentTool,
+  ListCommentsTool,
+  UpdateCommentTool,
+];
 
 @Module({
   imports: [
@@ -22,7 +35,7 @@ import { CommentService } from './services/comment.service.js';
     GraphQLConnectionModule,
     IssueModule,
   ],
-  providers: [CommentService, CommentResolver, IssueCommentsResolver],
-  exports: [CommentService],
+  providers: [CommentService, CommentResolver, IssueCommentsResolver, ...tools],
+  exports: [CommentService, ...tools],
 })
 export class CommentModule {}

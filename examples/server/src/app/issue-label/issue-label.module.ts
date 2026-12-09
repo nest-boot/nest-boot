@@ -10,6 +10,21 @@ import { IssueLabelAssignmentRepository } from './repositories/issue-label-assig
 import { IssueLabelResolver } from './resolvers/issue-label.resolver.js';
 import { IssueLabelsResolver } from './resolvers/issue-labels.resolver.js';
 import { IssueLabelService } from './services/issue-label.service.js';
+import { CreateLabelTool } from './tools/create-label.tool.js';
+import { DeleteLabelTool } from './tools/delete-label.tool.js';
+import { GetLabelTool } from './tools/get-label.tool.js';
+import { ListLabelsTool } from './tools/list-labels.tool.js';
+import { SetIssueLabelsTool } from './tools/set-issue-labels.tool.js';
+import { UpdateLabelTool } from './tools/update-label.tool.js';
+
+const tools = [
+  CreateLabelTool,
+  DeleteLabelTool,
+  GetLabelTool,
+  ListLabelsTool,
+  SetIssueLabelsTool,
+  UpdateLabelTool,
+];
 
 @Module({
   imports: [
@@ -20,7 +35,12 @@ import { IssueLabelService } from './services/issue-label.service.js';
     GraphQLConnectionModule,
     IssueModule,
   ],
-  providers: [IssueLabelService, IssueLabelResolver, IssueLabelsResolver],
-  exports: [IssueLabelService],
+  providers: [
+    IssueLabelService,
+    IssueLabelResolver,
+    IssueLabelsResolver,
+    ...tools,
+  ],
+  exports: [IssueLabelService, ...tools],
 })
 export class IssueLabelModule {}

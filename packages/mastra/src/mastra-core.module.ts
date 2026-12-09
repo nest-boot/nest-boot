@@ -103,7 +103,7 @@ const MASTRA_PROVIDERS: Provider[] = [
   imports: [ConfigModule, DiscoveryModule],
   controllers: [mastraController.controller],
   providers: MASTRA_PROVIDERS,
-  exports: [MODULE_OPTIONS_TOKEN, MASTRA, Mastra, MastraManager, MastraService],
+  exports: [MODULE_OPTIONS_TOKEN, MASTRA, Mastra, MastraService],
 })
 export class MastraCoreModule implements NestModule {
   constructor(

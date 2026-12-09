@@ -13,7 +13,7 @@ pnpm add @nest-boot/mastra @nest-boot/auth @nest-boot/config @nest-boot/request-
 
 ## Configuring `MastraModule`
 
-`MastraModule` runs **headless by default**—NestJS owns HTTP routing and authentication, while `MastraManager` auto-discovers singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers at `onModuleInit` and calls `mastra.shutdown()` on `onApplicationShutdown`.
+`MastraModule` runs **headless by default**—NestJS owns HTTP routing and authentication, while the module auto-discovers singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers at `onModuleInit` and calls `mastra.shutdown()` on `onApplicationShutdown`.
 
 ### Storage, Observability & Embedded Studio
 
@@ -52,14 +52,14 @@ export const MastraDynamicModule = MastraModule.forRootAsync({
 });
 ```
 
-Import `MastraDynamicModule` (or `MastraModule` for headless defaults) once in `AppModule`, and import static `MastraModule` in any feature module that injects `Mastra` or `MastraManager`.
+Import `MastraDynamicModule` (or `MastraModule` for headless defaults) once in `AppModule`, and import static `MastraModule` in any feature module that injects `Mastra`.
 
 ## Tools, DTO Schema Reuse & `@MastraAuthorize`
 
 Under `@nest-boot/eslint/app`, tools live in `src/app/<domain>/tools/<stem>.tool.ts` and extend the `BaseTool(definition)` class factory.
 
 - **Static Factory vs Runtime `super(options)`**: Pass static metadata and Zod schemas (`id?`, `title?`, `description`, `inputSchema?`, `outputSchema?`, `suspendSchema?`, `resumeSchema?`, `requestContextSchema?`) to `BaseTool(...)` so `execute(inputData, context)` preserves full TypeScript inference. Pass runtime options that may depend on injected providers—such as `requireApproval`, `beforeApproval`, `toModelOutput`, `mcp`, or `providerOptions`—to `super(options)` inside `constructor`.
-- **Automatic `snake_case` Tool ID & DI Concealment**: Custom `id` values are validated at compile time using `@nest-boot/common` identifier types: lowercase `snake_case` (`SnakeCaseIdentifier`) for `BaseTool` and lowercase `kebab-case` (`KebabCaseIdentifier`) for `BaseAgent`, `BaseStep`, and `BaseWorkflow`. When `id` is omitted, `BaseTool` strips a trailing `Tool` suffix and derives `snake_case` from the remaining subclass name (`CreateIssueTool` becomes `"create_issue"`; a class named `Tool` falls back to `"tool"`), while `BaseAgent`, `BaseStep`, and `BaseWorkflow` strip trailing `Agent`, `Step`, and `Workflow` suffixes into `kebab-case`. `MastraManager` automatically marks constructor-injected NestJS properties on `BaseTool` instances as non-enumerable so Mastra and Studio `{ ...tool }` serializers never traverse circular Nest DI graphs.
+- **Automatic `snake_case` Tool ID & DI Concealment**: Custom `id` values are validated at compile time using `@nest-boot/common` identifier types: lowercase `snake_case` (`SnakeCaseIdentifier`) for `BaseTool` and lowercase `kebab-case` (`KebabCaseIdentifier`) for `BaseAgent`, `BaseStep`, and `BaseWorkflow`. When `id` is omitted, `BaseTool` strips a trailing `Tool` suffix and derives `snake_case` from the remaining subclass name (`CreateIssueTool` becomes `"create_issue"`; a class named `Tool` falls back to `"tool"`), while `BaseAgent`, `BaseStep`, and `BaseWorkflow` strip trailing `Agent`, `Step`, and `Workflow` suffixes into `kebab-case`. The module automatically marks constructor-injected NestJS properties on `BaseTool` instances as non-enumerable so Mastra and Studio `{ ...tool }` serializers never traverse circular Nest DI graphs.
 - **Reusing `@nest-boot/validator` DTOs**: Call `toZodSchema(DtoClass).strict()` from [`@nest-boot/validator`](/docs/validator) to reuse existing GraphQL/HTTP input validation rules as tool input schemas.
 
 ### Capability Filtering & Defense-in-Depth Execution
@@ -75,7 +75,7 @@ Decorating a `BaseTool`, `BaseAgent` (sub-agent), or `BaseWorkflow` with `@Mastr
   permissions as HTTP and GraphQL mutations.
 </Callout>
 
-```ts title="src/app/assistant/tools/create-issue.tool.ts"
+```ts title="src/app/issue/tools/create-issue.tool.ts"
 import { Workspace } from "@nest-boot/auth";
 import {
   BaseTool,
@@ -89,9 +89,9 @@ import { toZodSchema } from "@nest-boot/validator";
 import { Injectable } from "@nestjs/common";
 import { z } from "zod";
 
-import { CreateIssueInput } from "@/app/issue/dtos/create-issue.input.js";
-import { Issue } from "@/app/issue/entities/issue.entity.js";
-import { IssueService } from "@/app/issue/services/issue.service.js";
+import { CreateIssueInput } from "../dtos/create-issue.input.js";
+import { Issue } from "../entities/issue.entity.js";
+import { IssueService } from "../services/issue.service.js";
 
 const createIssueInputSchema = toZodSchema(CreateIssueInput).strict();
 const createIssueOutputSchema = z.object({
@@ -260,12 +260,16 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 
 ## Agents & AI SDK v7 Streaming Chat
 
-Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent(definition)`. Pass static identity metadata (`id?`, `name`, `description?`) to `BaseAgent(...)` and runtime DI options to `super(config)`. Unless `definition.id` is specified, `BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`WorkspaceAgent` becomes `"workspace"`). `config.tools`, `config.agents`, and `config.workflows` each accept either an `id`-keyed record or a static/dynamic array (automatically keyed by `id`, rejecting duplicate IDs), and `MastraManager.getTools({ modules })` / `getAgents({ modules })` / `getWorkflows({ modules })` can fetch all discovered primitives or scope them to specific NestJS modules:
+Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent(definition)`. Pass static identity metadata (`id?`, `name`, `description?`) to `BaseAgent(...)` and runtime DI options to `super(config)`. Unless `definition.id` is specified, `BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`WorkspaceAgent` becomes `"workspace"`). `config.tools`, `config.agents`, and `config.workflows` each accept either an `id`-keyed record or a static/dynamic array (automatically keyed by `id`, rejecting duplicate IDs).
+
+Register and export each tool in its domain module. Import that module in the agent module, inject the tools the agent needs, and pass those instances to `tools`.
 
 ```ts title="src/app/assistant/agents/workspace.agent.ts"
 import { ConfigService } from "@nest-boot/config";
-import { BaseAgent, MastraManager } from "@nest-boot/mastra";
+import { BaseAgent } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
+
+import { CreateIssueTool } from "@/app/issue/tools/create-issue.tool.js";
 
 import { IssueTriageWorkflow } from "../workflows/issue-triage.workflow.js";
 
@@ -275,14 +279,14 @@ export class WorkspaceAgent extends BaseAgent({
 }) {
   constructor(
     configService: ConfigService,
-    mastraManager: MastraManager,
+    createIssueTool: CreateIssueTool,
     issueTriageWorkflow: IssueTriageWorkflow,
   ) {
     super({
       instructions:
         "Help workspace members inspect, triage, and create issues accurately.",
       model: configService.get<string>("AGENT_MODEL") ?? "openai/gpt-4.1-mini",
-      tools: () => mastraManager.getTools(),
+      tools: [createIssueTool],
       workflows: [issueTriageWorkflow],
     });
   }

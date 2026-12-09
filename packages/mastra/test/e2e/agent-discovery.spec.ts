@@ -14,7 +14,6 @@ import {
   BaseTool,
   BaseWorkflow,
   MastraAuthorize,
-  MastraManager,
   MastraModule,
 } from "../../src/index.js";
 
@@ -320,16 +319,12 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
     await moduleRef.init();
 
     try {
-      const manager = moduleRef.get(MastraManager);
       const supervisor = moduleRef.get(SupervisorAgent);
       const billingAgent = moduleRef.get(BillingSpecialistAgent);
       const publicEchoTool = moduleRef.get(PublicEchoTool);
       const publishArticleTool = moduleRef.get(PublishArticleTool);
       const refundWorkflow = moduleRef.get(RefundWorkflow);
 
-      expect(manager.getTools()).toEqual(
-        expect.arrayContaining([publicEchoTool, publishArticleTool]),
-      );
       expect(() => JSON.stringify({ ...publicEchoTool })).not.toThrow();
 
       // Outside RequestContext: unannotated visible, @MastraAuthorize hidden, direct programmatic calls succeed

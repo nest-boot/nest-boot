@@ -49,7 +49,7 @@ buildAbility: ({ builder, permissions }) => {
 
 ## Agent Discovery Authorization (`@MastraAuthorize`)
 
-Singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers are automatically discovered by `MastraManager` and registered in `Mastra`.
+Singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers are automatically discovered by `MastraModule` and registered in `Mastra`.
 
 To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agents, or workflows on behalf of the current caller, decorate the `BaseTool`, `BaseAgent`, or `BaseWorkflow` class with `@MastraAuthorize(...)` from `@nest-boot/mastra`:
 

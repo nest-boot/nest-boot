@@ -23,6 +23,39 @@ import { IssueService } from './services/issue.service.js';
 import { IssueLifecycleService } from './services/issue-lifecycle.service.js';
 import { IssueOrderService } from './services/issue-order.service.js';
 import { IssueRelationService } from './services/issue-relation.service.js';
+import { ArchiveIssueTool } from './tools/archive-issue.tool.js';
+import { CountIssuesTool } from './tools/count-issues.tool.js';
+import { CreateIssueTool } from './tools/create-issue.tool.js';
+import { CreateIssueRelationTool } from './tools/create-issue-relation.tool.js';
+import { DeleteIssueTool } from './tools/delete-issue.tool.js';
+import { DeleteIssueRelationTool } from './tools/delete-issue-relation.tool.js';
+import { GetIssueTool } from './tools/get-issue.tool.js';
+import { ListIssueAssigneesTool } from './tools/list-issue-assignees.tool.js';
+import { ListIssueRelationsTool } from './tools/list-issue-relations.tool.js';
+import { ListIssuesTool } from './tools/list-issues.tool.js';
+import { MoveIssueTool } from './tools/move-issue.tool.js';
+import { MoveSubIssueTool } from './tools/move-sub-issue.tool.js';
+import { UnarchiveIssueTool } from './tools/unarchive-issue.tool.js';
+import { UpdateIssueTool } from './tools/update-issue.tool.js';
+import { UpdateIssueRelationTool } from './tools/update-issue-relation.tool.js';
+
+const tools = [
+  ArchiveIssueTool,
+  CountIssuesTool,
+  CreateIssueTool,
+  CreateIssueRelationTool,
+  DeleteIssueTool,
+  DeleteIssueRelationTool,
+  GetIssueTool,
+  ListIssueAssigneesTool,
+  ListIssueRelationsTool,
+  ListIssuesTool,
+  MoveIssueTool,
+  MoveSubIssueTool,
+  UnarchiveIssueTool,
+  UpdateIssueTool,
+  UpdateIssueRelationTool,
+];
 
 @Module({
   imports: [
@@ -53,12 +86,14 @@ import { IssueRelationService } from './services/issue-relation.service.js';
     ProjectIssuesResolver,
     IssueStatusIssuesResolver,
     IssueRetentionScheduler,
+    ...tools,
   ],
   exports: [
     IssueService,
     IssueLifecycleService,
     IssueOrderService,
     IssueRelationService,
+    ...tools,
   ],
 })
 export class IssueModule {}
