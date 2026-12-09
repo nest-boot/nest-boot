@@ -17,11 +17,13 @@ const lint = new ESLint({
     {
       files: ['**/*.ts'],
       languageOptions: { parser: config.languageOptions.parser },
+      plugins: { 'nest-boot': config.plugins['nest-boot'] },
     },
     ...exampleConfig.filter(
       ({ rules }) =>
         rules?.['app-structure/dependencies'] !== undefined ||
-        rules?.['no-restricted-imports'] !== undefined,
+        rules?.['no-restricted-imports'] !== undefined ||
+        rules?.['nest-boot/logger-no-direct-nestjs-import'] !== undefined,
     ),
   ],
 });
@@ -236,6 +238,31 @@ describe('application layers', () => {
       'move persistence queries to a custom EntityRepository',
     ],
     [
+      'src/app/issue/enums/issue-priority.enum.ts',
+      "import { IssueService } from '../services/issue.service.js';",
+      'move persistence queries to a custom EntityRepository',
+    ],
+    [
+      'src/app/agent/schemas/tool-pagination.schema.ts',
+      "import { AgentConversationService } from '../services/agent-conversation.service.js';",
+      'move persistence queries to a custom EntityRepository',
+    ],
+    [
+      'src/app/common/interfaces/pagination.interface.ts',
+      "import type { IssueService } from '@/app/issue/services/issue.service.js';",
+      'move persistence queries to a custom EntityRepository',
+    ],
+    [
+      'src/app/agent/types/agent-tool.type.ts',
+      "import type { AgentConversationRepository } from '../repositories/agent-conversation.repository.js';",
+      'move persistence queries to a custom EntityRepository',
+    ],
+    [
+      'src/app/issue/connections/issue.connection-definition.ts',
+      "import { IssueRepository } from '../repositories/issue.repository.js';",
+      'move persistence queries to a custom EntityRepository',
+    ],
+    [
       'src/app/agent/tools/create-issue.tool.ts',
       "import { AgentConversationRepository } from '../repositories/agent-conversation.repository.js';",
       'Delegate persistence to a domain service',
@@ -301,6 +328,96 @@ describe('application layers', () => {
       { line: 2, ruleId: 'no-restricted-imports' },
     ]);
   });
+
+  it.each([
+    'src/app/issue/utils/prepare-issue-args.util.ts',
+    'src/app/agent/tools/create-issue.tool.ts',
+    'src/app/agent/agents/workspace.agent.ts',
+  ])(
+    'rejects direct ORM and ConnectionManager imports in pure utils and Mastra providers (%s)',
+    async (filePath) => {
+      const [staticResult] = await lint.lintText(
+        "import { EntityManager } from '@mikro-orm/core';\nimport { ConnectionManager } from '@nest-boot/graphql-connection';",
+        { filePath },
+      );
+      expect(staticResult.messages).toEqual([
+        expect.objectContaining({
+          line: 1,
+          ruleId: 'no-restricted-imports',
+        }),
+        expect.objectContaining({
+          line: 2,
+          ruleId: 'no-restricted-imports',
+        }),
+      ]);
+
+      const [dynamicResult] = await lint.lintText(
+        "void import('@mikro-orm/core');",
+        { filePath },
+      );
+      expect(dynamicResult.messages).toMatchObject([
+        { ruleId: 'no-restricted-syntax' },
+      ]);
+    },
+  );
+
+  it('rejects Logger imports from @nestjs/common in app sources while allowing tests', async () => {
+    const [appResult] = await lint.lintText(
+      "import { Logger } from '@nestjs/common';",
+      { filePath: 'src/app/project/services/project.service.ts' },
+    );
+    expect(appResult.messages).toContainEqual(
+      expect.objectContaining({
+        ruleId: 'nest-boot/logger-no-direct-nestjs-import',
+      }),
+    );
+
+    const [specResult] = await lint.lintText(
+      "import { Logger } from '@nestjs/common';",
+      { filePath: 'src/app/project/services/project.service.spec.ts' },
+    );
+    expect(
+      specResult.messages.some(
+        ({ ruleId }) => ruleId === 'nest-boot/logger-no-direct-nestjs-import',
+      ),
+    ).toBe(false);
+  });
+
+  it('requires QueueModule in @Module imports when registering queue or processor providers', async () => {
+    const [missingResult] = await typedLint.lintText(
+      [
+        "import { BaseProcessor, BaseQueue, Processor, Queue } from '@nest-boot/queue';",
+        "import { Module } from '@nestjs/common';",
+        '@Queue() class SampleQueue extends BaseQueue {}',
+        '@Processor(SampleQueue) class SampleProcessor extends BaseProcessor {}',
+        '@Module({ providers: [SampleQueue, SampleProcessor] })',
+        'export class IssueModule {}',
+      ].join('\n'),
+      { filePath: 'src/app/issue/issue.module.ts' },
+    );
+    expect(missingResult.messages).toContainEqual(
+      expect.objectContaining({
+        ruleId: 'nest-boot/queue-require-module-import',
+      }),
+    );
+
+    const [validResult] = await typedLint.lintText(
+      [
+        "import { BaseProcessor, BaseQueue, Processor, Queue, QueueModule } from '@nest-boot/queue';",
+        "import { Module } from '@nestjs/common';",
+        '@Queue() class SampleQueue extends BaseQueue {}',
+        '@Processor(SampleQueue) class SampleProcessor extends BaseProcessor {}',
+        '@Module({ imports: [QueueModule], providers: [SampleQueue, SampleProcessor] })',
+        'export class IssueModule {}',
+      ].join('\n'),
+      { filePath: 'src/app/issue/issue.module.ts' },
+    );
+    expect(
+      validResult.messages.some(
+        ({ ruleId }) => ruleId === 'nest-boot/queue-require-module-import',
+      ),
+    ).toBe(false);
+  }, 90_000);
 });
 
 describe('service imports', () => {

@@ -26,7 +26,7 @@ import { GraphQLRateLimitDynamicModule } from '@/app/modules/graphql-rate-limit.
 import { ProjectModule } from '@/app/project/project.module.js';
 import { WorkflowStateModule } from '@/app/workflow-state/workflow-state.module.js';
 
-/** 服务端根模块。 */
+/** Root application composition module for the example server. */
 @Module({
   imports: [
     CommandModule,

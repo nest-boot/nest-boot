@@ -84,30 +84,32 @@ const buildDayPickerLocale = (
   t: TFunction,
   language?: string,
 ): Partial<DayPickerLocale> => {
-  const localeCode = t("calendar.code", {
+  const localeCode = t("thread-ui:calendar.code", {
     defaultValue: language ?? "en-US",
   });
-  const eras = getWidthResource(t("calendar.eras", { returnObjects: true }));
+  const eras = getWidthResource(
+    t("thread-ui:calendar.eras", { returnObjects: true }),
+  );
   const quarters = getWidthResource(
-    t("calendar.quarters", { returnObjects: true }),
+    t("thread-ui:calendar.quarters", { returnObjects: true }),
   );
   const months = getWidthResource(
-    t("calendar.months", { returnObjects: true }),
+    t("thread-ui:calendar.months", { returnObjects: true }),
   );
   const weekdays = getWidthResource(
-    t("calendar.weekdays", { returnObjects: true }),
+    t("thread-ui:calendar.weekdays", { returnObjects: true }),
   );
   const dayPeriods = getDayPeriodResource(
-    t("calendar.dayPeriods", { returnObjects: true }),
+    t("thread-ui:calendar.dayPeriods", { returnObjects: true }),
   );
   const formattingDayPeriods = getDayPeriodResource(
-    t("calendar.formattingDayPeriods", { returnObjects: true }),
+    t("thread-ui:calendar.formattingDayPeriods", { returnObjects: true }),
   );
   const weekStartsOn = Number(
-    t("calendar.options.weekStartsOn", { defaultValue: 0 }),
+    t("thread-ui:calendar.options.weekStartsOn", { defaultValue: 0 }),
   ) as DayPickerLocaleOptions["weekStartsOn"];
   const firstWeekContainsDate = Number(
-    t("calendar.options.firstWeekContainsDate", { defaultValue: 1 }),
+    t("thread-ui:calendar.options.firstWeekContainsDate", { defaultValue: 1 }),
   ) as DayPickerLocaleOptions["firstWeekContainsDate"];
   const wideMonths = months.wide ?? [];
   const wideWeekdays = weekdays.wide ?? [];
@@ -119,17 +121,17 @@ const buildDayPickerLocale = (
         let label = formatDateLabel(date, localeCode);
 
         if (modifiers.today) {
-          label = t("calendar.labels.today", { label });
+          label = t("thread-ui:calendar.labels.today", { label });
         }
 
         if (modifiers.selected) {
-          label = t("calendar.labels.selected", { label });
+          label = t("thread-ui:calendar.labels.selected", { label });
         }
 
         return label;
       },
       labelGrid: (date) =>
-        t("calendar.labels.grid", {
+        t("thread-ui:calendar.labels.grid", {
           month: wideMonths[date.getMonth()] ?? String(date.getMonth() + 1),
           year: date.getFullYear(),
         }),
@@ -137,25 +139,25 @@ const buildDayPickerLocale = (
         let label = formatDateLabel(date, localeCode);
 
         if (modifiers?.today) {
-          label = t("calendar.labels.today", { label });
+          label = t("thread-ui:calendar.labels.today", { label });
         }
 
         return label;
       },
-      labelMonthDropdown: t("calendar.labels.monthDropdown"),
-      labelNav: t("calendar.labels.nav"),
-      labelNext: t("calendar.labels.next"),
-      labelPrevious: t("calendar.labels.previous"),
+      labelMonthDropdown: t("thread-ui:calendar.labels.monthDropdown"),
+      labelNav: t("thread-ui:calendar.labels.nav"),
+      labelNext: t("thread-ui:calendar.labels.next"),
+      labelPrevious: t("thread-ui:calendar.labels.previous"),
       labelWeekday: (date) =>
         wideWeekdays[date.getDay()] ?? String(date.getDay()),
       labelWeekNumber: (weekNumber) =>
-        t("calendar.labels.weekNumber", { weekNumber }),
-      labelWeekNumberHeader: t("calendar.labels.weekNumberHeader"),
-      labelYearDropdown: t("calendar.labels.yearDropdown"),
+        t("thread-ui:calendar.labels.weekNumber", { weekNumber }),
+      labelWeekNumberHeader: t("thread-ui:calendar.labels.weekNumberHeader"),
+      labelYearDropdown: t("thread-ui:calendar.labels.yearDropdown"),
     },
     localize: {
       ordinalNumber: (value, options) =>
-        t("calendar.ordinalNumber", {
+        t("thread-ui:calendar.ordinalNumber", {
           number: Number(value),
           unit: options?.unit,
         }),
