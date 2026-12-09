@@ -6,12 +6,17 @@ import {
   entryDirectories,
   entryFiles,
   mastraDirectories,
+  mastraFiles,
 } from "./structure/role-directories.js";
 
 const appFiles = ["src/app/**/*.ts"];
 const testFiles = ["**/*.spec.ts", "**/*.spec-d.ts"];
 const segment = "+([^.])";
 const models = "{entities,dtos}/**";
+const connectionFiles = "**/*.connection-definition.ts";
+const pureSupportFiles = "**/*.{util,enum,schema,interface,type}.ts";
+const nonEnumPureSupportFiles = "**/*.{util,schema,interface,type}.ts";
+const enumFiles = "**/*.enum.ts";
 const repositoryFiles = "**/*.repository.ts";
 const serviceFiles = "**/*.service.ts";
 
@@ -34,18 +39,67 @@ const roleSuffixes = {
 const roleEntries = Object.entries(roleSuffixes);
 const obsoleteCommonImport = {
   selector: '[source.value="@/common"]',
-  message: "Import the defining file under @/app/common/.",
+  message:
+    "Import the defining file directly under @/app/common/<role>/<file>.js instead of @/common.",
 };
 const misplacedEnum = {
   selector: "TSEnumDeclaration",
-  message: "Declare the enum in enums/<name>.enum.ts.",
+  message:
+    "Declare the enum in enums/<name>.enum.ts instead of inlining it in another role file.",
 };
 // Dynamic imports expose the whole module rather than individual import names.
 const databaseSource = String.raw`/^(?:@mikro-orm\u002F.+|@nest-boot\u002F(?:database|graphql-connection))$/`;
-const dynamicDatabaseImport = {
-  selector: `ImportExpression:matches([source.value=${databaseSource}], [source.expressions.length=0][source.quasis.0.value.cooked=${databaseSource}])`,
-  message: "Access the database through a service.",
+const dynamicDatabaseImportSelector = `ImportExpression:matches([source.value=${databaseSource}], [source.expressions.length=0][source.quasis.0.value.cooked=${databaseSource}])`;
+const dynamicEntryDatabaseImport = {
+  selector: dynamicDatabaseImportSelector,
+  message:
+    "Access persistence and connection queries through a domain service instead of importing database modules dynamically.",
 };
+const dynamicSupportDatabaseImport = {
+  selector: dynamicDatabaseImportSelector,
+  message:
+    "Keep utilities and support definitions pure; move persistence queries to a custom EntityRepository and orchestration to a domain service.",
+};
+const restrictedDatabaseHandlePattern =
+  "^(?:[A-Za-z]*(?:EntityManager|EntityRepository|MikroORM)|Repository|Inject(?:EntityManager|Repository|MikroORMs?)|get(?:EntityManager|Repository|MikroORM)Token)$";
+
+/**
+ * Builds `no-restricted-imports` options blocking runtime database and connection handles.
+ * @param connectionMessage - Diagnostic shown when importing `ConnectionManager`.
+ * @param databaseMessage - Diagnostic shown when importing runtime ORM persistence handles.
+ * @returns Rule entry for `no-restricted-imports`.
+ */
+function createRestrictedDatabaseImportsRule(
+  connectionMessage: string,
+  databaseMessage: string,
+): Linter.RuleEntry {
+  return [
+    "error",
+    {
+      paths: [
+        {
+          name: "@nest-boot/graphql-connection",
+          importNames: ["ConnectionManager"],
+          message: connectionMessage,
+        },
+      ],
+      // Non-service layers can still use ORM query/reference types in signatures.
+      patterns: [
+        {
+          group: ["@mikro-orm/*", "@nest-boot/database"],
+          importNamePattern: restrictedDatabaseHandlePattern,
+          message: databaseMessage,
+        },
+      ],
+    },
+  ];
+}
+
+const supportRestrictedDatabaseImportsRule =
+  createRestrictedDatabaseImportsRule(
+    "Keep utilities and support definitions pure; run connection queries in a domain service instead.",
+    "Keep utilities and support definitions pure; move database queries to a custom EntityRepository or domain service instead.",
+  );
 
 const structure: Linter.Config[] = [
   {
@@ -54,6 +108,12 @@ const structure: Linter.Config[] = [
     ignores: testFiles,
     plugins: { "app-structure": appStructure },
     rules: { "app-structure/module-definition": "error" },
+  },
+  {
+    name: "@nest-boot/eslint/app/logger-imports",
+    files: ["src/**/*.ts"],
+    ignores: testFiles,
+    rules: { "nest-boot/logger-no-direct-nestjs-import": "error" },
   },
   {
     name: "@nest-boot/eslint/app/file-layout-and-dependencies",
@@ -118,7 +178,8 @@ const structure: Linter.Config[] = [
         {
           default: "disallow",
           checkInternals: true,
-          message: "Use @/app/<domain>/.../<file>.js for cross-module imports.",
+          message:
+            "Use @/app/<domain>/<role>/<file>.js for cross-domain imports, or a relative path within the same domain.",
           policies: [
             {
               allow: [
@@ -147,7 +208,8 @@ const structure: Linter.Config[] = [
                   source: "@/app/**",
                 },
               },
-              message: "Use a relative import within the same app module.",
+              message:
+                "Use a relative import (./ or ../) within the same domain module instead of @/app/...",
             },
             {
               from: { element: { fileInternalPath: entryFiles } },
@@ -158,7 +220,20 @@ const structure: Linter.Config[] = [
                   },
                 },
               },
-              message: "Access the database through a service.",
+              message:
+                "Access persistence through a domain service instead of importing a repository in an entry class.",
+            },
+            {
+              from: { element: { fileInternalPath: mastraFiles } },
+              disallow: {
+                to: {
+                  element: {
+                    fileInternalPath: [repositoryFiles, entryFiles],
+                  },
+                },
+              },
+              message:
+                "Delegate persistence to a domain service; a Mastra provider cannot import a repository or an application entry.",
             },
             {
               from: { element: { fileInternalPath: serviceFiles } },
@@ -170,36 +245,56 @@ const structure: Linter.Config[] = [
                 },
               },
               message:
-                "A service cannot import a controller, resolver, processor, command or scheduler.",
+                "A service cannot import a controller, resolver, processor, command, or scheduler; move shared domain logic into a service.",
             },
             {
               from: { element: { fileInternalPath: repositoryFiles } },
               disallow: {
                 to: {
                   element: {
-                    fileInternalPath: [serviceFiles, entryFiles],
+                    fileInternalPath: [serviceFiles, mastraFiles, entryFiles],
                   },
                 },
               },
               message:
-                "A repository cannot import a service, controller, resolver, processor, command or scheduler.",
+                "A repository cannot import a service, Mastra provider, or application entry; keep orchestration in services and persistence queries in repositories.",
             },
             {
-              // Entities and DTOs may share models and types across domains.
-              from: { element: { fileInternalPath: models } },
+              // Entities, DTOs, and connection definitions may share models, pure utilities, and types across domains.
+              from: {
+                element: { fileInternalPath: [models, connectionFiles] },
+              },
               disallow: {
                 to: {
                   element: {
                     fileInternalPath: [
                       repositoryFiles,
                       serviceFiles,
+                      mastraFiles,
                       entryFiles,
                     ],
                   },
                 },
               },
               message:
-                "An entity or DTO cannot import a repository, service or an application entry.",
+                "An entity, DTO, or connection definition cannot import a repository, service, Mastra provider, or application entry.",
+            },
+            {
+              from: { element: { fileInternalPath: pureSupportFiles } },
+              disallow: {
+                to: {
+                  element: {
+                    fileInternalPath: [
+                      repositoryFiles,
+                      serviceFiles,
+                      mastraFiles,
+                      entryFiles,
+                    ],
+                  },
+                },
+              },
+              message:
+                "Keep files in utils/, enums/, schemas/, interfaces/, and types/ pure; move persistence queries to a custom EntityRepository and orchestration to a domain service.",
             },
           ],
         },
@@ -219,7 +314,7 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/enums",
     files: appFiles,
-    ignores: ["**/*.enum.ts", ...testFiles],
+    ignores: [enumFiles, ...testFiles],
     rules: {
       "no-restricted-syntax": ["error", obsoleteCommonImport, misplacedEnum],
     },
@@ -235,35 +330,43 @@ const structure: Linter.Config[] = [
   },
   {
     name: "@nest-boot/eslint/app/entry-database-imports",
-    files: [`src/app/${entryFiles}`],
+    files: [`src/app/${entryFiles}`, `src/app/${mastraFiles}`],
     rules: {
       "no-restricted-syntax": [
         "error",
         obsoleteCommonImport,
         misplacedEnum,
-        dynamicDatabaseImport,
+        dynamicEntryDatabaseImport,
       ],
-      "no-restricted-imports": [
+      "no-restricted-imports": createRestrictedDatabaseImportsRule(
+        "Run connection queries in a domain service instead of importing ConnectionManager in an entry or Mastra class.",
+        "Access persistence through a domain service instead of importing database handles in an entry or Mastra class.",
+      ),
+    },
+  },
+  {
+    name: "@nest-boot/eslint/app/support-database-imports",
+    files: [`src/app/${nonEnumPureSupportFiles}`],
+    rules: {
+      "no-restricted-syntax": [
         "error",
-        {
-          paths: [
-            {
-              name: "@nest-boot/graphql-connection",
-              importNames: ["ConnectionManager"],
-              message: "Run connection queries in a service.",
-            },
-          ],
-          // Entry points can still use ORM query types in their input and output signatures.
-          patterns: [
-            {
-              group: ["@mikro-orm/*", "@nest-boot/database"],
-              importNamePattern:
-                "^(?:[A-Za-z]*(?:EntityManager|EntityRepository|MikroORM)|Repository|Inject(?:EntityManager|Repository|MikroORMs?)|get(?:EntityManager|Repository|MikroORM)Token)$",
-              message: "Access the database through a service.",
-            },
-          ],
-        },
+        obsoleteCommonImport,
+        misplacedEnum,
+        dynamicSupportDatabaseImport,
       ],
+      "no-restricted-imports": supportRestrictedDatabaseImportsRule,
+    },
+  },
+  {
+    name: "@nest-boot/eslint/app/enum-database-imports",
+    files: [`src/app/${enumFiles}`],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        obsoleteCommonImport,
+        dynamicSupportDatabaseImport,
+      ],
+      "no-restricted-imports": supportRestrictedDatabaseImportsRule,
     },
   },
   {
@@ -320,10 +423,14 @@ const structure: Linter.Config[] = [
     name: "@nest-boot/eslint/app/reexported-dependencies",
     files: [
       `src/app/${entryFiles}`,
+      `src/app/${mastraFiles}`,
       `src/app/${serviceFiles}`,
       `src/app/${repositoryFiles}`,
       `src/app/*/${models}/*.ts`,
+      `src/app/${connectionFiles}`,
+      `src/app/${pureSupportFiles}`,
     ],
+    ignores: testFiles,
     rules: { "app-structure/reexported-dependencies": "error" },
   },
   {

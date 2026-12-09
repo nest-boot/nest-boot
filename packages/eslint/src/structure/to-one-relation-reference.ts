@@ -18,8 +18,9 @@ export const toOneRelationReference: TSESLint.RuleModule<"options" | "type"> = {
     type: "problem",
     schema: [],
     messages: {
-      options: "Declare to-one entity relations with ref: true.",
-      type: "Type a to-one entity relation as Ref<T>.",
+      options:
+        'Pass "{ ref: true }" to @ManyToOne / @OneToOne decorators and type the property as "Ref<T>".',
+      type: 'Type @ManyToOne / @OneToOne entity relations as "Ref<T>" (or "Ref<T> | null") from "@mikro-orm/core".',
     },
   },
   create(context) {

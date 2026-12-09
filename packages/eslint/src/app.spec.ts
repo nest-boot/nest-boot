@@ -277,4 +277,178 @@ describe("@nest-boot/eslint/app", () => {
       rmSync(cwd, { recursive: true, force: true });
     }
   });
+
+  it("seals utils/ and Mastra provider layer boundaries and blocks @nestjs/common Logger in app sources", async () => {
+    const packageRoot = resolve(import.meta.dirname, "..");
+    const cwd = mkdtempSync(join(packageRoot, ".eslint-app-boundaries-"));
+    try {
+      for (const dir of [
+        "src/app/issue/controllers",
+        "src/app/issue/entities",
+        "src/app/issue/enums",
+        "src/app/issue/repositories",
+        "src/app/issue/services",
+        "src/app/issue/tools",
+        "src/app/issue/utils",
+      ]) {
+        mkdirSync(join(cwd, dir), { recursive: true });
+      }
+
+      writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ private: true, type: "module" }),
+      );
+      writeFileSync(
+        join(cwd, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            paths: { "@/*": ["./src/*"] },
+          },
+          include: ["src/**/*.ts"],
+        }),
+      );
+
+      writeFileSync(
+        join(cwd, "src/app/issue/entities/issue.entity.ts"),
+        'import { BaseEntity } from "@nest-boot/database";\nexport class Issue extends BaseEntity {\n  status!: string;\n}\n',
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/enums/issue-status.enum.ts"),
+        'export enum IssueStatus {\n  OPEN = "OPEN",\n}\n',
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/repositories/issue.repository.ts"),
+        [
+          'import { EntityRepository, Repository } from "@nest-boot/database";',
+          "",
+          'import { Issue } from "../entities/issue.entity.js";',
+          "",
+          "@Repository(Issue)",
+          "export class IssueRepository extends EntityRepository<Issue> {}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/services/issue.service.ts"),
+        "export class IssueService {}\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/controllers/issue.controller.ts"),
+        "export class IssueController {}\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/utils/pure-helper.util.ts"),
+        [
+          'import type { Issue } from "../entities/issue.entity.js";',
+          'import { IssueStatus } from "../enums/issue-status.enum.js";',
+          "",
+          "/**",
+          " * Builds a pure issue status filter.",
+          " * @returns Filter object.",
+          " */",
+          "export function pureHelper(): Pick<Issue, 'status'> {",
+          "  return { status: IssueStatus.OPEN };",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/utils/impure-query.util.ts"),
+        [
+          'import { EntityManager } from "@mikro-orm/core";',
+          'import { ConnectionManager } from "@nest-boot/graphql-connection";',
+          'import { IssueController } from "../controllers/issue.controller.js";',
+          'import { IssueRepository } from "../repositories/issue.repository.js";',
+          'import { IssueService } from "../services/issue.service.js";',
+          "export function impureQuery(",
+          "  em: EntityManager,",
+          "  cm: ConnectionManager,",
+          "  repo: IssueRepository,",
+          "  service: IssueService,",
+          "  controller: IssueController,",
+          "): number {",
+          "  return [em, cm, repo, service, controller].length;",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/tools/create-issue.tool.ts"),
+        [
+          'import { EntityManager } from "@mikro-orm/core";',
+          'import { IssueRepository } from "../repositories/issue.repository.js";',
+          "export class CreateIssueTool {",
+          "  readonly em?: EntityManager;",
+          "  readonly repo?: IssueRepository;",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/services/legacy-log.service.ts"),
+        [
+          'import { Injectable, Logger } from "@nestjs/common";',
+          "@Injectable()",
+          "export class LegacyLogService {",
+          "  readonly logger = new Logger(LegacyLogService.name);",
+          "}",
+        ].join("\n") + "\n",
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/services/legacy-log.service.spec.ts"),
+        'import { Logger } from "@nestjs/common";\nexport const spyTarget = Logger;\n',
+      );
+
+      const eslint = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: app,
+      });
+
+      const results = await eslint.lintFiles([
+        "src/app/issue/utils/pure-helper.util.ts",
+        "src/app/issue/utils/impure-query.util.ts",
+        "src/app/issue/tools/create-issue.tool.ts",
+        "src/app/issue/services/legacy-log.service.ts",
+        "src/app/issue/services/legacy-log.service.spec.ts",
+      ]);
+      const byRel = Object.fromEntries(
+        results.map((res) => [
+          res.filePath.slice(cwd.length + 1),
+          res.messages,
+        ]),
+      );
+
+      expect(byRel["src/app/issue/utils/pure-helper.util.ts"]).toEqual([]);
+
+      const impureRuleIds =
+        byRel["src/app/issue/utils/impure-query.util.ts"]?.map(
+          (m) => m.ruleId,
+        ) ?? [];
+      expect(
+        impureRuleIds.filter((id) => id === "app-structure/dependencies"),
+      ).toHaveLength(3);
+      expect(
+        impureRuleIds.filter((id) => id === "no-restricted-imports"),
+      ).toHaveLength(2);
+
+      const toolRuleIds =
+        byRel["src/app/issue/tools/create-issue.tool.ts"]?.map(
+          (m) => m.ruleId,
+        ) ?? [];
+      expect(toolRuleIds).toContain("app-structure/dependencies");
+      expect(toolRuleIds).toContain("no-restricted-imports");
+
+      expect(
+        byRel["src/app/issue/services/legacy-log.service.ts"]?.map(
+          (m) => m.ruleId,
+        ),
+      ).toContain("nest-boot/logger-no-direct-nestjs-import");
+      expect(
+        byRel["src/app/issue/services/legacy-log.service.spec.ts"]?.map(
+          (m) => m.ruleId,
+        ),
+      ).not.toContain("nest-boot/logger-no-direct-nestjs-import");
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });

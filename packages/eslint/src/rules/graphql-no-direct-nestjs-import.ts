@@ -14,7 +14,8 @@ export default createRule({
     },
     schema: [],
     messages: {
-      useNestBootGraphql: "Use @nest-boot/graphql for public GraphQL imports.",
+      useNestBootGraphql:
+        'Import GraphQL decorators, types, and helpers from "@nest-boot/graphql" instead of "@nestjs/graphql".',
     },
   },
   create(context) {

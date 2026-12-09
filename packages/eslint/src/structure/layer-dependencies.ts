@@ -9,7 +9,7 @@ import {
 import ts from "typescript";
 
 import { getProjectRoot } from "./project-resolution.js";
-import { entryRoles } from "./role-directories.js";
+import { entryRoles, mastraRoles } from "./role-directories.js";
 
 type Dependency =
   | TSESTree.ImportDeclaration
@@ -19,27 +19,43 @@ type Dependency =
   | TSESTree.ExportNamedDeclaration
   | TSESTree.ExportAllDeclaration;
 
+const supportRoles = new Set([
+  "connection-definition",
+  "enum",
+  "interface",
+  "schema",
+  "type",
+  "util",
+]);
+
 /**
- * Checks dependencies on local services and entry points. The application preset
- * handles direct imports with its domain boundary rules.
+ * Checks dependencies on local services, Mastra providers, repositories, and entry points.
+ * The application preset handles direct imports with its domain boundary rules.
  * @param preset - Source layout that owns the dependency.
  * @returns The layer dependency rule for this preset.
  */
 export function createLayerDependencyRule(
   preset: "app" | "library",
-): TSESLint.RuleModule<"entry" | "service" | "repository" | "model"> {
+): TSESLint.RuleModule<
+  "entry" | "mastra" | "service" | "repository" | "model" | "support"
+> {
   return {
     meta: {
       type: "problem",
       schema: [],
       messages: {
-        entry: "Access the database through a service.",
+        entry:
+          "Access persistence through a domain service instead of depending on a repository in an entry class.",
+        mastra:
+          "Delegate persistence to a domain service; a Mastra provider cannot depend on a repository or an application entry.",
         service:
-          "A service cannot depend on a controller, resolver, command, processor or scheduler.",
+          "A service cannot depend on a controller, resolver, command, processor, or scheduler; move shared domain logic into a service.",
         repository:
-          "A repository cannot depend on a service or a controller, resolver, command, processor or scheduler.",
+          "A repository cannot depend on a service, Mastra provider, or application entry; keep orchestration in services and persistence queries in repositories.",
         model:
-          "An entity or DTO cannot depend on a repository, service or a controller, resolver, command, processor or scheduler.",
+          "An entity or DTO cannot depend on a repository, service, Mastra provider, or application entry.",
+        support:
+          "Keep utilities, connection definitions, enums, schemas, interfaces, and types pure; move persistence queries to a custom EntityRepository and orchestration to a domain service.",
       },
     },
     create(context) {
@@ -50,15 +66,21 @@ export function createLayerDependencyRule(
       const sourcePrefix = sourceRoot.split(sep).join("/") + "/";
       const currentRole = context.filename.split(".").at(-2) ?? "";
       const isEntry = preset === "app" && entryRoles.has(currentRole);
+      const isMastra = preset === "app" && mastraRoles.has(currentRole);
       const isService = currentRole === "service";
       const isRepository = currentRole === "repository";
+      const isSupport = supportRoles.has(currentRole);
       const currentMessageId = isEntry
         ? "entry"
-        : isService
-          ? "service"
-          : isRepository
-            ? "repository"
-            : "model";
+        : isMastra
+          ? "mastra"
+          : isService
+            ? "service"
+            : isRepository
+              ? "repository"
+              : isSupport
+                ? "support"
+                : "model";
       const { program, esTreeNodeToTSNodeMap } =
         ESLintUtils.getParserServices(context);
       const checker = program.getTypeChecker();
@@ -79,18 +101,25 @@ export function createLayerDependencyRule(
             if (!filename.startsWith(sourcePrefix)) {
               return false;
             }
+            const isTargetMastra = preset === "app" && mastraRoles.has(role);
             if (isEntry) {
               return role === "repository";
+            }
+            if (isMastra) {
+              return role === "repository" || entryRoles.has(role);
             }
             if (isService) {
               return entryRoles.has(role);
             }
             if (isRepository) {
-              return role === "service" || entryRoles.has(role);
+              return (
+                role === "service" || isTargetMastra || entryRoles.has(role)
+              );
             }
             return (
               role === "repository" ||
               role === "service" ||
+              isTargetMastra ||
               entryRoles.has(role)
             );
           }) ?? false
