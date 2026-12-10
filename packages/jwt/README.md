@@ -3,8 +3,10 @@
 Registers a database-backed JWT signer and a public JWKS controller. `JwtModule`
 imports `ConfigModule`, `CryptModule`, and `DatabaseModule` internally and
 contributes its `Jwk` entity automatically; provide database/crypt configuration
-and a migration for the `jwk` table, and import `JwtModule` in `AppModule` and in
-any feature module that injects `JwtService`:
+and a migration for the `jwk` table. Call `JwtModule.forRoot()` (or
+`JwtModule.forRootAsync(...)`) in `AppModule` to configure JWT signing and mount
+the public JWKS controller, and import `JwtModule` in any feature module that
+injects `JwtService`:
 
 ```ts
 import { DatabaseModule } from "@nest-boot/database";
@@ -12,17 +14,22 @@ import { JwtModule } from "@nest-boot/jwt";
 import { Module } from "@nestjs/common";
 
 @Module({
-  imports: [DatabaseModule.forRoot({ driver: PostgreSqlDriver }), JwtModule],
+  imports: [
+    DatabaseModule.forRoot({ driver: PostgreSqlDriver }),
+    JwtModule.forRoot(),
+  ],
 })
 export class AppModule {}
 ```
 
-Use `JwtModule.forRoot` or `JwtModule.forRootAsync` to customize the issuer or
-JWKS endpoint:
+Pass `path` and `decorators` at the top level of either registration method.
+Issuer, algorithm, rotation interval, and grace period support async factories.
 
 ```ts
 JwtModule.forRoot({
-  jwks: { path: "/.well-known/jwks.json" },
+  path: "/keys/jwks.json",
+  decorators: [Public()],
+  alg: "ES256",
 });
 ```
 
@@ -37,7 +44,7 @@ to Ed25519, with 30 days each for the rotation interval and the grace period.
 
 Keep the JWKS route outside the global prefix when using the default well-known
 path. Use `app.get(JwtService).jwksPath` in the host application's prefix exclusions.
-`jwks.decorators` defaults to `[Public()]` from `@nest-boot/common` so global
+`decorators` defaults to `[Public()]` from `@nest-boot/common` so global
 authentication guards allow access automatically; pass additional class decorators
 (for example `[Public(), SkipThrottle()]` or `UseGuards(...)` / `UseInterceptors(...)`)
 when needed.
