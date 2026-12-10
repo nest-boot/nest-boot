@@ -4,6 +4,7 @@ import {
   type TSESLint,
   type TSESTree,
 } from "@typescript-eslint/utils";
+import * as ts from "typescript";
 
 import { importedReferenceName } from "../structure/imported-reference.js";
 import { resolveConstExpression } from "../structure/resolve-const-expression.js";
@@ -11,6 +12,7 @@ import { resolveConstExpression } from "../structure/resolve-const-expression.js
 interface NestModuleImportEntry {
   entry: TSESTree.Expression;
   value: TSESTree.Expression;
+  inlineImports?: TSESTree.ArrayExpression;
 }
 
 /**
@@ -35,6 +37,60 @@ function resolveModuleExpression(
     value = resolveConstExpression(value.expression, sourceCode);
   }
   return value;
+}
+
+/**
+ * Checks that a direct edit cannot turn another import into a duplicate root registration.
+ * @param imports - Inline imports array containing the candidate.
+ * @param entry - Bare class that would receive a root registration.
+ * @param source - Parser services and lexical scope.
+ * @returns Whether every sibling has a known, distinct role.
+ */
+function canAddRootRegistration(
+  imports: TSESTree.ArrayExpression,
+  entry: TSESTree.Expression,
+  source: Readonly<TSESLint.SourceCode>,
+): boolean {
+  const isNestBoot = (specifier: string) => specifier.startsWith("@nest-boot/");
+  const name = importedReferenceName(entry, source, isNestBoot);
+  const services = source.parserServices;
+  const checker = services?.program?.getTypeChecker();
+  const nodes = services?.esTreeNodeToTSNodeMap;
+  if (!checker || !nodes) {
+    return false;
+  }
+  return imports.elements.every((sibling) => {
+    if (sibling === entry) {
+      return true;
+    }
+    if (!sibling || sibling.type === AST_NODE_TYPES.SpreadElement) {
+      return false;
+    }
+    const value = resolveModuleExpression(sibling, source);
+    if (
+      value.type === AST_NODE_TYPES.CallExpression &&
+      value.callee.type === AST_NODE_TYPES.MemberExpression
+    ) {
+      const target = importedReferenceName(
+        value.callee.object,
+        source,
+        isNestBoot,
+      );
+      const method = ASTUtils.getPropertyName(value.callee);
+      return Boolean(
+        target &&
+        (method === "forFeature" ||
+          ((method === "forRoot" || method === "forRootAsync") &&
+            target !== name)),
+      );
+    }
+    // A DynamicModule constant may already register this module in another file.
+    return (
+      importedReferenceName(value, source, isNestBoot) !== name &&
+      checker.getTypeAtLocation(nodes.get(value)).getConstructSignatures()
+        .length > 0
+    );
+  });
 }
 
 /**
@@ -94,6 +150,7 @@ function collectNestModuleImports(
       results.push({
         entry,
         value: resolveModuleExpression(entry, sourceCode),
+        inlineImports: entry.parent === prop.value ? imported : undefined,
       });
     }
   }
@@ -101,27 +158,49 @@ function collectNestModuleImports(
 }
 
 /**
- * Checks whether the referenced class exposes a callable static forRoot method.
- * @param node - Import entry.
- * @param sourceCode - Source with TypeScript parser services.
- * @returns Whether the module supports root registration.
+ * Inspects whether a referenced expression exposes a callable static `forRoot` method
+ * and whether it accepts zero arguments.
+ * @param node - Expression referencing a module class.
+ * @param sourceCode - ESLint source code providing TypeScript parser services.
+ * @returns Whether `forRoot` exists and supports zero-argument invocation.
  */
-function hasStaticForRoot(
+function inspectStaticForRoot(
   node: TSESTree.Expression,
   sourceCode: Readonly<TSESLint.SourceCode>,
-): boolean {
+): { hasForRoot: boolean; supportsEmptyCall: boolean } {
   const services = sourceCode.parserServices;
   const checker = services?.program?.getTypeChecker();
-  if (!checker || !services?.esTreeNodeToTSNodeMap) {
-    return false;
+  if (!services?.esTreeNodeToTSNodeMap || !checker) {
+    return { hasForRoot: false, supportsEmptyCall: false };
   }
-  const ref = services.esTreeNodeToTSNodeMap.get(node);
-  const method = checker.getTypeAtLocation(ref).getProperty("forRoot");
-  return (
-    !!method &&
-    checker.getTypeOfSymbolAtLocation(method, ref).getCallSignatures().length >
-      0
+  const tsNode = services.esTreeNodeToTSNodeMap.get(node);
+  const type = checker.getTypeAtLocation(tsNode);
+  const forRootProp = type.getProperty("forRoot");
+  if (!forRootProp) {
+    return { hasForRoot: false, supportsEmptyCall: false };
+  }
+  const forRootType = checker.getTypeOfSymbolAtLocation(forRootProp, tsNode);
+  const signatures = forRootType.getCallSignatures();
+  if (signatures.length === 0) {
+    return { hasForRoot: false, supportsEmptyCall: false };
+  }
+  const supportsEmptyCall = signatures.some((signature) =>
+    signature.getParameters().every((param) => {
+      const decl = param.valueDeclaration;
+      if ((param.flags & ts.SymbolFlags.Optional) !== 0) {
+        return true;
+      }
+      if (!decl || !ts.isParameter(decl)) {
+        return false;
+      }
+      // A rest tuple can require positional arguments even with a single rest parameter.
+      if (decl.dotDotDotToken) {
+        return checker.isArrayType(checker.getTypeAtLocation(decl));
+      }
+      return Boolean(decl.questionToken ?? decl.initializer);
+    }),
   );
+  return { hasForRoot: true, supportsEmptyCall };
 }
 
 export const moduleRegistration: TSESLint.RuleModule<
@@ -130,6 +209,7 @@ export const moduleRegistration: TSESLint.RuleModule<
 > = {
   meta: {
     type: "problem",
+    fixable: "code",
     schema: [
       {
         type: "string",
@@ -154,7 +234,7 @@ export const moduleRegistration: TSESLint.RuleModule<
 
     return {
       Decorator(decorator) {
-        for (const { entry, value } of collectNestModuleImports(
+        for (const { entry, value, inlineImports } of collectNestModuleImports(
           decorator,
           sourceCode,
         )) {
@@ -170,13 +250,24 @@ export const moduleRegistration: TSESLint.RuleModule<
             if (!importedName) {
               continue;
             }
-            if (!hasStaticForRoot(value, sourceCode)) {
+            const { hasForRoot, supportsEmptyCall } = inspectStaticForRoot(
+              value,
+              sourceCode,
+            );
+            if (!hasForRoot) {
               continue;
             }
             context.report({
               node: entry,
               messageId: "requireForRoot",
               data: { name: importedName },
+              fix:
+                entry === value &&
+                supportsEmptyCall &&
+                inlineImports &&
+                canAddRootRegistration(inlineImports, entry, sourceCode)
+                  ? (fixer) => fixer.insertTextAfter(entry, ".forRoot()")
+                  : null,
             });
             continue;
           }

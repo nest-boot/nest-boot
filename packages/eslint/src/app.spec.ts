@@ -860,7 +860,7 @@ describe("@nest-boot/eslint/app", () => {
         "[ConfigModule, FileModule.forRoot({})]",
       );
       expect(direct).toHaveLength(1);
-      expect(direct[0].fix).toBeUndefined();
+      expect(direct[0].fix?.text).toBe(".forRoot()");
       for (const [imports, declaration] of [
         ["[ConfigModule, ConfigModule.forRoot({})]", ""],
         ["[TenantModule]", ""],

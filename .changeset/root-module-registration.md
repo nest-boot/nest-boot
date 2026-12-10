@@ -21,4 +21,4 @@
 "@nest-boot/view": minor
 ---
 
-Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks this convention.
+Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks this convention. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments.
