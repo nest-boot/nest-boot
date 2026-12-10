@@ -4,9 +4,12 @@ import {
   JsonBodyMiddleware,
   MASTRA_OPTIONS,
   MastraExceptionFilter,
+  MastraService,
   MastraThrottleGuard,
   RequestContextService,
   RequestTrackingInterceptor,
+  RouteHandlerService,
+  ShutdownService,
   StreamingInterceptor,
   TracingInterceptor,
 } from "@mastra/nestjs";
@@ -40,11 +43,16 @@ export const {
       const controller = configureController(MastraController, {
         decorators: extras.decorators ?? [GuardAuthorize("manage", Mastra)],
       });
-      const optionsHost: DynamicModule = {
-        module: class MastraServerOptionsModule {},
-        global: true,
-        imports: [MastraModule],
+      return {
+        ...definition,
+        imports: [
+          ...(definition.imports ?? []),
+          MastraModule,
+          RouterModule.register([{ path: prefix, module: definition.module }]),
+        ],
+        controllers: [controller],
         providers: [
+          ...(definition.providers ?? []),
           {
             provide: MASTRA_OPTIONS,
             inject: [Mastra, MODULE_OPTIONS_TOKEN],
@@ -59,27 +67,17 @@ export const {
               auth: { enabled: false },
             }),
           },
-        ],
-        exports: [MASTRA_OPTIONS],
-      };
-      return {
-        ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          optionsHost,
-          RouterModule.register([{ path: prefix, module: definition.module }]),
-        ],
-        controllers: [controller],
-        providers: [
-          ...(definition.providers ?? []),
           { provide: MASTRA_CONTROLLER_TYPE, useValue: controller },
           MastraStudioService,
           BodyLimitMiddleware,
           JsonBodyMiddleware,
           MastraExceptionFilter,
+          MastraService,
           MastraThrottleGuard,
           RequestContextService,
           RequestTrackingInterceptor,
+          RouteHandlerService,
+          ShutdownService,
           StreamingInterceptor,
           TracingInterceptor,
         ],

@@ -17,12 +17,10 @@ import type {
 import type { BaseStepConstructor } from "../types/base-step-constructor.type.js";
 import type { BaseStepOptions } from "../types/base-step-options.type.js";
 import type { BaseStepSchemas } from "../types/base-step-schemas.type.js";
+import type { InferOptionalSchema } from "../types/infer-optional-schema.type.js";
 import { resolveMastraId } from "../utils/resolve-mastra-id.util.js";
 
 const BASE_STEP_MARKER = Symbol("nest-mastra-base-step");
-
-type InferOptionalSchema<TSchema extends PublicSchema | undefined> =
-  TSchema extends PublicSchema ? InferPublicSchema<TSchema> : unknown;
 
 /**
  * NestJS-native Mastra workflow step base class factory.

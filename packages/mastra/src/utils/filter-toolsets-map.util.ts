@@ -14,16 +14,11 @@ export async function filterToolsetsMap(
 ): Promise<Record<string, unknown>> {
   const filteredToolsets = Object.create(null) as Record<string, unknown>;
   for (const [toolsetName, toolset] of Object.entries(toolsets)) {
-    Object.defineProperty(filteredToolsets, toolsetName, {
-      value: await filterAuthorizedRecord(
-        toolset,
-        options,
-        concealToolInstanceDependencies,
-      ),
-      enumerable: true,
-      configurable: true,
-      writable: true,
-    });
+    filteredToolsets[toolsetName] = await filterAuthorizedRecord(
+      toolset,
+      options,
+      concealToolInstanceDependencies,
+    );
   }
   return filteredToolsets;
 }

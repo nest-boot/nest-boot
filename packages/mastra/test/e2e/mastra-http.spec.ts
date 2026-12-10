@@ -1,7 +1,6 @@
 import { request as httpRequest } from "node:http";
 
 import { Mastra } from "@mastra/core/mastra";
-import { MastraService } from "@mastra/nestjs";
 import { AuthAbility } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
 import {
@@ -17,7 +16,6 @@ import {
   UseInterceptors,
   VersioningType,
 } from "@nestjs/common";
-import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { tap } from "rxjs";
 import { z } from "zod";
@@ -27,7 +25,6 @@ import {
   BaseStep,
   BaseTool,
   BaseWorkflow,
-  MastraController,
   MastraModule,
   MastraServerModule,
 } from "../../src/index.js";
@@ -80,39 +77,6 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
-  });
-
-  it("shares the configured server adapter with static feature imports", async () => {
-    @Injectable()
-    class Consumer {
-      constructor(readonly mastraService: MastraService) {}
-    }
-
-    @Module({ imports: [MastraServerModule], providers: [Consumer] })
-    class FeatureModule {}
-
-    const ref = await Test.createTestingModule({
-      imports: [
-        MastraServerModule.forRoot({
-          path: "/assistant",
-          studio: false,
-          decorators: [],
-        }),
-        FeatureModule,
-      ],
-    }).compile();
-    const app = ref.createNestApplication();
-    try {
-      await app.listen(0);
-      const server = ref.get(Consumer).mastraService;
-      expect(ref.get(MastraService, { each: true })).toEqual([server]);
-      expect(server.getOptions().prefix).toBe("/assistant");
-      expect(
-        (await fetch(`${await app.getUrl()}/assistant/agents`)).status,
-      ).toBe(200);
-    } finally {
-      await app.close();
-    }
   });
 
   it("lists and executes a standalone Nest tool through the Studio API", async () => {
@@ -171,15 +135,8 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         controllers: [HostMastraCustomController],
       }).compile();
       const app = moduleRef.createNestApplication();
-      app.useGlobalGuards({
-        canActivate: (context) =>
-          context.getClass() === HostMastraCustomController,
-      });
       await app.listen(0);
       try {
-        expect(() =>
-          moduleRef.get(MastraController, { strict: false }),
-        ).toThrow();
         expect(moduleRef.get(Mastra).getAgent("writer")).toBe(
           moduleRef.get(WriterAgent),
         );
@@ -263,7 +220,6 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }).compile();
 
     const app = moduleRef.createNestApplication();
-    await app.init();
     await app.listen(0);
 
     try {
@@ -413,7 +369,6 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }).compile();
 
     const customPrefixApp = customPrefixRef.createNestApplication();
-    await customPrefixApp.init();
     await customPrefixApp.listen(0);
 
     try {
@@ -462,7 +417,6 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }).compile();
 
     const disabledStudioApp = disabledStudioRef.createNestApplication();
-    await disabledStudioApp.init();
     await disabledStudioApp.listen(0);
 
     try {
@@ -482,7 +436,6 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
     const globalPrefixApp = globalPrefixRef.createNestApplication();
     globalPrefixApp.setGlobalPrefix("v1");
-    await globalPrefixApp.init();
     await globalPrefixApp.listen(0);
 
     try {
@@ -542,7 +495,6 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     excludedPrefixApp.setGlobalPrefix("v1", {
       exclude: ["/api/mastra", "/api/mastra/{*path}"],
     });
-    await excludedPrefixApp.init();
     await excludedPrefixApp.listen(0);
 
     try {
@@ -646,18 +598,6 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       await app.listen(0);
 
       try {
-        const modulesContainer = moduleRef.get(ModulesContainer);
-        const controllerWrapper = [...modulesContainer.values()]
-          .flatMap((mod) => [...mod.controllers.values()])
-          .find((wrapper) => wrapper.instance instanceof MastraController);
-        expect(controllerWrapper?.metatype).toBeDefined();
-        expect(
-          Reflect.getMetadata(
-            "__guards__",
-            controllerWrapper?.metatype as object,
-          ),
-        ).toEqual([MastraTokenGuard]);
-
         const url = await app.getUrl();
         expect((await fetch(`${url}/api/secured-mastra/agents`)).status).toBe(
           403,

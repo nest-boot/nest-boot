@@ -13,12 +13,7 @@ export function populateAuthorizedRecord(
   for (const [key, value, allowed] of decisions) {
     if (allowed) {
       onAuthorizedEntry?.(value);
-      Object.defineProperty(filtered, key, {
-        value,
-        enumerable: true,
-        configurable: true,
-        writable: true,
-      });
+      filtered[key] = value;
     }
   }
   return filtered;

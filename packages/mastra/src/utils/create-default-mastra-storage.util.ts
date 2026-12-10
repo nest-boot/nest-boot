@@ -30,29 +30,12 @@ export function createDefaultMastraStorage(
     ? new ObservabilityStorageClickhouseVNext(clickhouseConfig)
     : undefined;
 
-  if (postgresStore && clickhouseObservability) {
-    return new MastraCompositeStore({
-      id: "composite-storage",
-      default: postgresStore,
-      domains: {
-        observability: clickhouseObservability,
-      },
-    });
-  }
-
-  if (postgresStore) {
+  if (!clickhouseObservability) {
     return postgresStore;
   }
-
-  if (clickhouseObservability) {
-    return new MastraCompositeStore({
-      id: "composite-storage",
-      default: new InMemoryStore(),
-      domains: {
-        observability: clickhouseObservability,
-      },
-    });
-  }
-
-  return undefined;
+  return new MastraCompositeStore({
+    id: "composite-storage",
+    default: postgresStore ?? new InMemoryStore(),
+    domains: { observability: clickhouseObservability },
+  });
 }

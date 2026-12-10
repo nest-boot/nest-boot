@@ -8,9 +8,9 @@ import { createDefaultMastraObservability } from "./create-default-mastra-observ
 import { createDefaultMastraStorage } from "./create-default-mastra-storage.util.js";
 
 /**
- * Extracts `@mastra/core` constructor config from already-validated `MastraModuleOptions`
+ * Extracts `@mastra/core` constructor config from runtime module options
  * and instantiates default storage, observability, and UUIDv7 `idGenerator` when omitted.
- * @param options - Validated Mastra module options
+ * @param options - Mastra runtime options
  * @param configService - Nest Boot ConfigService instance
  * @returns Core `Mastra` constructor config
  */

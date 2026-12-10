@@ -13,7 +13,7 @@ function toIdRecord<TItem extends { id: string }>(
   items: readonly TItem[],
   kind: "tool" | "agent" | "workflow",
 ): Record<string, TItem> {
-  const record: Record<string, TItem> = {};
+  const record = Object.create(null) as Record<string, TItem>;
 
   for (const item of items) {
     if (Object.hasOwn(record, item.id)) {
