@@ -9,24 +9,13 @@ import {
 import { Global, Inject, Module, Optional } from "@nestjs/common";
 
 import type { TemporaryDirectoryModuleOptions } from "./interfaces/temporary-directory-module-options.interface.js";
-import { TemporaryDirectoryService } from "./services/temporary-directory.service.js";
-import {
-  TEMPORARY_DIRECTORY_ROOT,
-  TEMPORARY_DIRECTORY_SERVICE,
-} from "./temporary-directory.constants.js";
+import { TEMPORARY_DIRECTORY_ROOT } from "./temporary-directory.constants.js";
 import { MODULE_OPTIONS_TOKEN } from "./temporary-directory.module-definition.js";
 
 /** Registers the shared request-context temporary-directory lifecycle. */
 @Global()
 @Module({
   imports: [RequestContextModule],
-  providers: [
-    {
-      provide: TEMPORARY_DIRECTORY_SERVICE,
-      useClass: TemporaryDirectoryService,
-    },
-  ],
-  exports: [TEMPORARY_DIRECTORY_SERVICE],
 })
 export class TemporaryDirectoryCoreModule {
   private readonly basePath: string;
