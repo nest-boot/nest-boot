@@ -57,8 +57,6 @@ export class AppModule {}
 
 使用 `FileModule.forRootAsync` 时，请将结构性 `FileModuleExtras`（`fileRedirectController`、`temporaryFileUploadResolver`）放在顶层同步传入，由 `useFactory` 返回运行时 `FileModuleOptions`（`s3`、`upload`、`redirect`、`queue`）。
 
-升级时，把 `redirect.enabled: false` 改为 `fileRedirectController: false`。将 `redirect.path` 和 `redirect.decorators` 移到 `fileRedirectController`，将 `upload.decorators` 移到 `temporaryFileUploadResolver.decorators`。原先顶层的 `user` 和 `workspace` 选项改为导入对应的作用域模块。旧选项不会生效。
-
 ### 环境变量参考表
 
 省略 `FileModule.forRoot` 中的显式 `s3` 参数时，`@nest-boot/file` 会自动通过 [`@nest-boot/config`](/docs/config) 读取以下环境变量：
