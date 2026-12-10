@@ -68,7 +68,7 @@ src/
 
 ### Root & Domain Module Wiring Rules (`app-structure/module-registration`)
 
-ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Feature modules cannot call `forRoot()` or `forRootAsync()` on Nest Boot modules.
+ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Feature module files under `src/app/` cannot call `forRoot()` or `forRootAsync()` on any module. Define root registrations in `app.module.ts` or `src/app/modules/`.
 
 `@nest-boot/eslint/app` checks root imports from `@nest-boot/*` with `app-structure/module-registration`:
 

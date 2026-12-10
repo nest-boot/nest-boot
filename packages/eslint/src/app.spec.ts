@@ -785,7 +785,7 @@ describe("@nest-boot/eslint/app", () => {
         ].join("\n"),
       );
       writeFileSync(
-        join(cwd, "src/app/issue/issue.module.ts"),
+        join(cwd, "src/app/issue.module.ts"),
         [
           'import { ConfigModule } from "@nest-boot/config";',
           'import { FileModule } from "@nest-boot/file";',
@@ -817,7 +817,8 @@ describe("@nest-boot/eslint/app", () => {
       const results = await eslint.lintFiles([
         "src/app/app.module.ts",
         "src/app/project/project.module.ts",
-        "src/app/issue/issue.module.ts",
+        "src/app/issue.module.ts",
+        "src/app/modules/config.module.ts",
       ]);
       const byRel = Object.fromEntries(
         results.map((res) => [
@@ -828,12 +829,17 @@ describe("@nest-boot/eslint/app", () => {
         ]),
       );
 
-      expect(byRel["src/app/project/project.module.ts"]).toEqual([]);
+      expect(
+        byRel["src/app/project/project.module.ts"].map(
+          (message) => message.messageId,
+        ),
+      ).toEqual(["disallowForRoot"]);
+      expect(byRel["src/app/modules/config.module.ts"]).toEqual([]);
       const root = byRel["src/app/app.module.ts"];
       expect(root.map((m) => m.messageId)).toEqual(["requireForRoot"]);
       // ConfigDynamicModule already configures ConfigModule.
       expect(root[0].fix).toBeUndefined();
-      const violations = byRel["src/app/issue/issue.module.ts"];
+      const violations = byRel["src/app/issue.module.ts"];
       expect(violations.map((message) => message.messageId)).toEqual([
         "disallowForRoot",
         "disallowForRoot",
@@ -890,6 +896,10 @@ describe("@nest-boot/eslint/app", () => {
       for (const [imports, declaration] of [
         ["[ConfigModule, ConfigModule.forRoot({})]", ""],
         ["[ConfigModule, ConfigModule.forRootAsync({})]", ""],
+        [
+          "[FileModule, ConfigModule.forRootAsync({ imports: [FileModule.forRoot({})] })]",
+          "",
+        ],
         ["[ConfigModule, ,]", ""],
         ["[TenantModule]", ""],
         ["[RequiredModule]", ""],

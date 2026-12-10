@@ -71,11 +71,15 @@ function canAddRootRegistration(
         isNestBoot,
       );
       const method = ASTUtils.getPropertyName(value.callee);
+      const [options] = value.arguments;
       return Boolean(
         target &&
-        (method === "forFeature" ||
-          ((method === "forRoot" || method === "forRootAsync") &&
-            target !== name)),
+        target !== name &&
+        method === "forRoot" &&
+        (!options ||
+          (value.arguments.length === 1 &&
+            options.type === AST_NODE_TYPES.ObjectExpression &&
+            options.properties.length === 0)),
       );
     }
     // A sibling module may already register the candidate in its own imports.
@@ -216,18 +220,11 @@ export const moduleRegistration: TSESLint.RuleModule<
           if (method !== "forRoot" && method !== "forRootAsync") {
             return;
           }
-          const name = importedReferenceName(
-            resolveModuleExpression(callee.object, sourceCode),
-            sourceCode,
-            (specifier) => specifier.startsWith("@nest-boot/"),
-          );
-          if (name) {
-            context.report({
-              node,
-              messageId: "disallowForRoot",
-              data: { name, method },
-            });
-          }
+          context.report({
+            node,
+            messageId: "disallowForRoot",
+            data: { name: sourceCode.getText(callee.object), method },
+          });
         },
       };
     }
