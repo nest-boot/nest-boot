@@ -1,37 +1,18 @@
 import { ConfigService } from "@nest-boot/config";
 import { z } from "zod";
 
-import type { MastraModuleExtras } from "../interfaces/mastra-module-extras.interface.js";
 import { extractMastraCoreConfig } from "./extract-mastra-core-config.util.js";
-import { resolveMastraOptions } from "./resolve-mastra-options.util.js";
 
-describe("extractMastraCoreConfig and resolveMastraOptions", () => {
-  it.each([
-    { port: 4111 },
-    { host: "0.0.0.0" },
-    { auth: { enabled: false } },
-    { customRouteAuthConfig: new Map() },
-    { apiRoutes: [] },
-    { middleware: [] },
-    { cors: {} },
-    { apiPrefix: "/api" },
-  ])("rejects unsupported standalone server option %j", (server) => {
-    expect(() =>
-      resolveMastraOptions(undefined, {
-        server,
-      } as unknown as MastraModuleExtras),
-    ).toThrow(/MastraModule does not support server\..*NestJS/);
-  });
-
+describe("extractMastraCoreConfig", () => {
   it("strips Nest-only server and studio options while initializing default observability and UUIDv7 idGenerator", () => {
     const configService = new ConfigService({});
     Reflect.set(configService, "skipProcessEnv", true);
 
     const coreConfig = extractMastraCoreConfig(
-      resolveMastraOptions(undefined, {
+      {
         server: { prefix: "/mastra" },
         studio: true,
-      }),
+      },
       configService,
     );
 
@@ -57,7 +38,7 @@ describe("extractMastraCoreConfig and resolveMastraOptions", () => {
     const customIdGenerator = vi.fn(() => "custom-id");
 
     const coreConfig = extractMastraCoreConfig(
-      resolveMastraOptions({ idGenerator: customIdGenerator }),
+      { idGenerator: customIdGenerator },
       configService,
     );
 

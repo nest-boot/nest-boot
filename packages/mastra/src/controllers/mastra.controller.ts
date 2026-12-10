@@ -26,13 +26,8 @@ import {
 import { ApplicationConfig } from "@nestjs/core";
 import type { Request, Response } from "express";
 
-import {
-  DEFAULT_MASTRA_SERVER_PREFIX,
-  MODULE_OPTIONS_TOKEN,
-} from "../mastra.constants.js";
-import type { ResolvedMastraModuleOptions } from "../types/resolved-mastra-module-options.type.js";
+import { DEFAULT_MASTRA_SERVER_PREFIX } from "../mastra.constants.js";
 import { getMastraRoutePath } from "../utils/get-mastra-route-path.util.js";
-import { normalizeMastraServerOptions } from "../utils/normalize-mastra-server-options.util.js";
 import { parseQueryParams } from "../utils/parse-query-params.util.js";
 import { toWebRequest } from "../utils/to-web-request.util.js";
 
@@ -55,22 +50,14 @@ interface RequestWithMastraMetadata extends Request {
 )
 @UseFilters(MastraExceptionFilter)
 export class MastraController {
-  private readonly serverEnabled: boolean;
-
   constructor(
-    @Inject(MODULE_OPTIONS_TOKEN)
-    moduleOptions: ResolvedMastraModuleOptions,
     @Inject(MASTRA_OPTIONS)
     private readonly options: MastraCoreModuleOptions,
     private readonly routeHandlerService: RouteHandlerService,
     private readonly requestContextService: RequestContextService,
     private readonly mastraThrottleGuard: MastraThrottleGuard,
     @Optional() private readonly applicationConfig?: ApplicationConfig,
-  ) {
-    this.serverEnabled = normalizeMastraServerOptions(
-      moduleOptions.server,
-    ).enabled;
-  }
+  ) {}
 
   /**
    * Dispatches incoming requests to matched Mastra API routes.
@@ -86,9 +73,6 @@ export class MastraController {
     const requestPath = req.path;
     const method = req.method.toUpperCase();
 
-    if (!this.serverEnabled) {
-      throw new NotFoundException(`Route not found: ${method} ${requestPath}`);
-    }
     const routePath = getMastraRoutePath(
       requestPath,
       this.options.prefix,

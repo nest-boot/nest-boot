@@ -28,6 +28,7 @@ import {
 import { DiscoveryModule } from "@nestjs/core";
 
 import { MastraController } from "./controllers/mastra.controller.js";
+import type { MastraModuleExtras } from "./interfaces/mastra-module-extras.interface.js";
 import {
   MASTRA_CONTROLLER_TYPE,
   MASTRA_EXTRAS_TOKEN,
@@ -36,11 +37,11 @@ import {
 import { MastraManager } from "./mastra.manager.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./mastra.module-definition.js";
 import { MastraStudioMiddleware } from "./mastra-studio.middleware.js";
+import type { MastraModuleOptions } from "./types/mastra-module-options.type.js";
 import type { ResolvedMastraModuleOptions } from "./types/resolved-mastra-module-options.type.js";
 import { configureMastraMiddlewares } from "./utils/configure-mastra-middlewares.util.js";
 import { extractMastraCoreConfig } from "./utils/extract-mastra-core-config.util.js";
 import { normalizeMastraServerOptions } from "./utils/normalize-mastra-server-options.util.js";
-import { resolveMastraOptions } from "./utils/resolve-mastra-options.util.js";
 
 const MASTRA_PROVIDERS: Provider[] = [
   {
@@ -49,7 +50,10 @@ const MASTRA_PROVIDERS: Provider[] = [
       { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
       { token: MASTRA_EXTRAS_TOKEN, optional: true },
     ],
-    useFactory: resolveMastraOptions,
+    useFactory: (
+      options?: MastraModuleOptions,
+      extras?: MastraModuleExtras,
+    ): ResolvedMastraModuleOptions => ({ ...options, ...extras }),
   },
   {
     provide: Mastra,

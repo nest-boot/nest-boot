@@ -11,7 +11,6 @@ import { NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 import type { Request, Response } from "express";
 
-import type { ResolvedMastraModuleOptions } from "../types/resolved-mastra-module-options.type.js";
 import { MastraController } from "./mastra.controller.js";
 
 /**
@@ -50,7 +49,6 @@ function createMockRequest(
 }
 
 interface ControllerHarnessOptions {
-  moduleOptions?: ResolvedMastraModuleOptions;
   coreOptions?: Partial<MastraCoreModuleOptions>;
   globalPrefix?: string;
 }
@@ -83,7 +81,6 @@ function createControllerHarness(options: ControllerHarnessOptions = {}) {
   }
 
   const controller = new MastraController(
-    options.moduleOptions ?? { server: true },
     {
       mastra: {} as Mastra,
       prefix: "/api/mastra",
@@ -105,15 +102,6 @@ function createControllerHarness(options: ControllerHarnessOptions = {}) {
 }
 
 describe("MastraController", () => {
-  it("throws NotFoundException when server is headless by default or explicitly disabled", async () => {
-    for (const moduleOptions of [{}, { server: false }] as const) {
-      const { controller, res } = createControllerHarness({ moduleOptions });
-      await expect(
-        controller.handleRequest(createMockRequest(), res),
-      ).rejects.toThrow(NotFoundException);
-    }
-  });
-
   it("matches standard routes across default, custom, global, excluded, and empty prefixes", async () => {
     const route = {
       method: "GET",
