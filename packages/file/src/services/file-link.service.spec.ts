@@ -29,7 +29,7 @@ function createLinks(
   options: FileModuleOptions,
   config?: ApplicationConfig,
   jwt: Pick<JwtService, "sign" | "verify"> = { sign: vi.fn(), verify: vi.fn() },
-  redirectRoute?: FileRedirectRouteState,
+  redirectRoute: FileRedirectRouteState = { enabled: true, path: "files" },
 ) {
   const storage = FileStorageService.fromOptions({
     s3: { rootPath: "", bucketEndpoint: false, ...options.s3 },

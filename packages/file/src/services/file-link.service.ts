@@ -54,7 +54,7 @@ export class FileLinkService {
     @Inject(FILE_REDIRECT_ROUTE_OPTIONS_TOKEN)
     redirectRoute?: FileRedirectRouteState,
   ) {
-    this.redirectEnabled = redirectRoute?.enabled ?? true;
+    this.redirectEnabled = redirectRoute?.enabled ?? false;
     this.redirectOptions = options.redirect ?? {};
     this.downloadPath = resolveDownloadPath(redirectRoute?.path);
     const base =

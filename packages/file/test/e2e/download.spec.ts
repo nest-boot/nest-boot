@@ -122,6 +122,14 @@ it("signs and redirects a file link with the JWT module imported by FileModule",
 
 it.each([
   {
+    label: "when only the static module is imported",
+    factory: () => {
+      vi.stubEnv("S3_BUCKET", "files");
+      return FileModule;
+    },
+    expectedError: "Storage downloads are disabled",
+  },
+  {
     label: "when explicitly disabled (sync)",
     factory: () =>
       FileModule.forRoot({
@@ -168,10 +176,11 @@ it.each([
       );
       expect(response.status).toBe(200);
       await expect(response.json()).resolves.toEqual({ custom: true });
+      const links = app.get(FileLinkService);
+      const key = "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png";
+      expect(links.parseFileDownloadUrl(`/files/${key}`)).toBeUndefined();
       await expect(
-        app
-          .get(FileLinkService)
-          .createFileDownloadUrl("files/file.txt", { subject: "user:42" }),
+        links.createFileDownloadUrl(key, { subject: "user:42" }),
       ).rejects.toThrow(expectedError);
     } finally {
       await app.close();
