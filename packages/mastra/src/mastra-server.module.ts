@@ -1,55 +1,30 @@
-import {
-  BodyLimitMiddleware,
-  JsonBodyMiddleware,
-  MastraExceptionFilter,
-  MastraService,
-  MastraThrottleGuard,
-  RequestContextService,
-  RequestTrackingInterceptor,
-  RouteHandlerService,
-  ShutdownService,
-  StreamingInterceptor,
-  TracingInterceptor,
-} from "@mastra/nestjs";
+import { BodyLimitMiddleware, JsonBodyMiddleware } from "@mastra/nestjs";
 import {
   Inject,
   type MiddlewareConsumer,
   Module,
   type NestModule,
+  Optional,
   type Type,
 } from "@nestjs/common";
 
 import type { MastraController } from "./controllers/mastra.controller.js";
 import { MASTRA_CONTROLLER_TYPE } from "./mastra.constants.js";
-import { MastraModule } from "./mastra.module.js";
 import { ConfigurableModuleClass } from "./mastra-server.module-definition.js";
-import { MastraStudioService } from "./services/mastra-studio.service.js";
-/** Exposes the Nest-hosted Mastra HTTP API. */
+import { MastraServerCoreModule } from "./mastra-server-core.module.js";
+/** Exposes the server adapter and registers HTTP endpoints through forRoot. */
 @Module({
-  imports: [MastraModule],
-  providers: [
-    MastraStudioService,
-    BodyLimitMiddleware,
-    JsonBodyMiddleware,
-    MastraService,
-    MastraExceptionFilter,
-    MastraThrottleGuard,
-    RequestContextService,
-    RequestTrackingInterceptor,
-    RouteHandlerService,
-    ShutdownService,
-    StreamingInterceptor,
-    TracingInterceptor,
-  ],
-  exports: [MastraService],
+  imports: [MastraServerCoreModule],
+  exports: [MastraServerCoreModule],
 })
 export class MastraServerModule
   extends ConfigurableModuleClass
   implements NestModule
 {
   constructor(
+    @Optional()
     @Inject(MASTRA_CONTROLLER_TYPE)
-    private readonly controller: Type<MastraController>,
+    private readonly controller?: Type<MastraController>,
   ) {
     super();
   }
@@ -59,6 +34,9 @@ export class MastraServerModule
    * @param consumer - Nest middleware consumer.
    */
   configure(consumer: MiddlewareConsumer): void {
+    if (!this.controller) {
+      return;
+    }
     consumer
       .apply(BodyLimitMiddleware, JsonBodyMiddleware)
       .forRoutes(this.controller);

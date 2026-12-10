@@ -1,6 +1,7 @@
 import { request as httpRequest } from "node:http";
 
 import { Mastra } from "@mastra/core/mastra";
+import { MastraService } from "@mastra/nestjs";
 import { AuthAbility } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
 import {
@@ -79,6 +80,39 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it("shares the configured server adapter with static feature imports", async () => {
+    @Injectable()
+    class Consumer {
+      constructor(readonly mastraService: MastraService) {}
+    }
+
+    @Module({ imports: [MastraServerModule], providers: [Consumer] })
+    class FeatureModule {}
+
+    const ref = await Test.createTestingModule({
+      imports: [
+        MastraServerModule.forRoot({
+          path: "/assistant",
+          studio: false,
+          decorators: [],
+        }),
+        FeatureModule,
+      ],
+    }).compile();
+    const app = ref.createNestApplication();
+    try {
+      await app.listen(0);
+      const server = ref.get(Consumer).mastraService;
+      expect(ref.get(MastraService, { each: true })).toEqual([server]);
+      expect(server.getOptions().prefix).toBe("/assistant");
+      expect(
+        (await fetch(`${await app.getUrl()}/assistant/agents`)).status,
+      ).toBe(200);
+    } finally {
+      await app.close();
+    }
   });
 
   it("lists and executes a standalone Nest tool through the Studio API", async () => {

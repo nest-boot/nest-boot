@@ -1,5 +1,15 @@
 import { Mastra } from "@mastra/core/mastra";
-import { MASTRA_OPTIONS } from "@mastra/nestjs";
+import {
+  BodyLimitMiddleware,
+  JsonBodyMiddleware,
+  MASTRA_OPTIONS,
+  MastraExceptionFilter,
+  MastraThrottleGuard,
+  RequestContextService,
+  RequestTrackingInterceptor,
+  StreamingInterceptor,
+  TracingInterceptor,
+} from "@mastra/nestjs";
 import { GuardAuthorize } from "@nest-boot/auth";
 import {
   ConfigurableModuleBuilder,
@@ -10,6 +20,8 @@ import { RouterModule } from "@nestjs/core";
 
 import { MastraController } from "./controllers/mastra.controller.js";
 import { MASTRA_CONTROLLER_TYPE } from "./mastra.constants.js";
+import { MastraModule } from "./mastra.module.js";
+import { MastraStudioService } from "./services/mastra-studio.service.js";
 import type { MastraServerModuleOptions } from "./types/mastra-server-module-options.type.js";
 import { resolveMastraServerPrefix } from "./utils/resolve-mastra-server-prefix.util.js";
 export const {
@@ -28,16 +40,11 @@ export const {
       const controller = configureController(MastraController, {
         decorators: extras.decorators ?? [GuardAuthorize("manage", Mastra)],
       });
-      return {
-        ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          RouterModule.register([{ path: prefix, module: definition.module }]),
-        ],
-        controllers: [controller],
+      const optionsHost: DynamicModule = {
+        module: class MastraServerOptionsModule {},
+        global: true,
+        imports: [MastraModule],
         providers: [
-          ...(definition.providers ?? []),
-          { provide: MASTRA_CONTROLLER_TYPE, useValue: controller },
           {
             provide: MASTRA_OPTIONS,
             inject: [Mastra, MODULE_OPTIONS_TOKEN],
@@ -52,6 +59,29 @@ export const {
               auth: { enabled: false },
             }),
           },
+        ],
+        exports: [MASTRA_OPTIONS],
+      };
+      return {
+        ...definition,
+        imports: [
+          ...(definition.imports ?? []),
+          optionsHost,
+          RouterModule.register([{ path: prefix, module: definition.module }]),
+        ],
+        controllers: [controller],
+        providers: [
+          ...(definition.providers ?? []),
+          { provide: MASTRA_CONTROLLER_TYPE, useValue: controller },
+          MastraStudioService,
+          BodyLimitMiddleware,
+          JsonBodyMiddleware,
+          MastraExceptionFilter,
+          MastraThrottleGuard,
+          RequestContextService,
+          RequestTrackingInterceptor,
+          StreamingInterceptor,
+          TracingInterceptor,
         ],
       };
     },
