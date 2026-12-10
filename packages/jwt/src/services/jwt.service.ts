@@ -1,5 +1,10 @@
 import { EntityManager, type RequiredEntityData } from "@mikro-orm/core";
-import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+  Inject,
+  Injectable,
+  Optional,
+  UnauthorizedException,
+} from "@nestjs/common";
 import {
   type CryptoKey,
   errors,
@@ -15,11 +20,10 @@ import {
 } from "jose";
 
 import { Jwk } from "../entities/jwk.entity.js";
-import type { JwtModuleOptions } from "../interfaces/jwt-module-options.interface.js";
 import type { JwtSignOptions } from "../interfaces/jwt-sign-options.interface.js";
 import type { JwtVerifyOptions } from "../interfaces/jwt-verify-options.interface.js";
-import { MODULE_OPTIONS_TOKEN } from "../jwt.constants.js";
-import type { ResolvedJwksOptions } from "../types/resolved-jwks-options.type.js";
+import type { ResolvedJwtOptions } from "../interfaces/resolved-jwt-options.interface.js";
+import { JWKS_PATH_TOKEN, MODULE_OPTIONS_TOKEN } from "../jwt.constants.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -28,23 +32,28 @@ const uuidPattern =
 @Injectable()
 export class JwtService {
   private readonly issuer: string;
-  private readonly jwks: ResolvedJwksOptions;
+  private readonly jwks: ResolvedJwtOptions;
+  private readonly resolvedJwksPath: string;
   private inflightKeyCreation?: Promise<Jwk>;
 
   constructor(
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
-    options: JwtModuleOptions,
+    options: ResolvedJwtOptions,
+    @Optional()
+    @Inject(JWKS_PATH_TOKEN)
+    jwksPath?: string,
   ) {
     if (!options.issuer?.trim()) {
       throw new Error("JWT issuer is required. Set issuer or APP_URL.");
     }
     this.issuer = options.issuer;
-    this.jwks = options.jwks as ResolvedJwksOptions;
+    this.jwks = options;
+    this.resolvedJwksPath = jwksPath ?? "/.well-known/jwks.json";
   }
 
   get jwksPath(): string {
-    return this.jwks.path;
+    return this.resolvedJwksPath;
   }
 
   async sign(payload: JWTPayload, options: JwtSignOptions): Promise<string> {
