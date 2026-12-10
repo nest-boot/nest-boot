@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import {
   ConfigurableModuleBuilder as NestConfigurableModuleBuilder,
   type ConfigurableModuleBuilderOptions as NestConfigurableModuleBuilderOptions,
-  type ConfigurableModuleHost,
   type DynamicModule,
   Global,
   Module,
@@ -12,6 +11,7 @@ import {
 import { GLOBAL_MODULE_METADATA } from "@nestjs/common/constants.js";
 import { ModuleRef, ModulesContainer } from "@nestjs/core";
 
+import type { ConfigurableModuleClass } from "./types/configurable-module-class.type.js";
 import { invalidateModuleRefCaches } from "./utils/invalidate-module-ref-caches.util.js";
 
 const DEFAULT_METHOD_KEY = "register";
@@ -24,7 +24,8 @@ type SingletonConfigurableModuleBuilderOptions = Omit<
 /**
  * Factory that creates Nest Boot configurable modules whose static module import
  * provides default preset behavior while `forRoot` / `forRootAsync` globally
- * supplies override options without duplicating the core module.
+ * supplies override options without duplicating the core module. Synchronous
+ * registration accepts no arguments when the options allow an empty object.
  */
 export class ConfigurableModuleBuilder<
   ModuleOptions = Record<string, unknown>,
@@ -158,12 +159,7 @@ export class ConfigurableModuleBuilder<
    * Builds the configurable base class, options token, and inferred option type helpers.
    * @returns Configurable module host artifacts compatible with `@nestjs/common`.
    */
-  build(): ConfigurableModuleHost<
-    ModuleOptions,
-    StaticMethodKey,
-    FactoryClassMethodKey,
-    ExtraModuleDefinitionOptions
-  > {
+  build() {
     class ConfigurableOptionsHostModule {}
     Global()(ConfigurableOptionsHostModule);
     Module({})(ConfigurableOptionsHostModule);
@@ -308,6 +304,22 @@ export class ConfigurableModuleBuilder<
 
     const built = configured.build();
     tokenHolder.token = built.MODULE_OPTIONS_TOKEN;
-    return built;
+    const moduleClass = built.ConfigurableModuleClass;
+    const register = moduleClass[methodName as `${StaticMethodKey}`];
+    // Nest uses the calling subclass as the dynamic module target.
+    Object.defineProperty(moduleClass, methodName, {
+      value(this: typeof moduleClass, options = {}) {
+        return Reflect.apply(register, this, [options]);
+      },
+    });
+    return {
+      ...built,
+      ConfigurableModuleClass: moduleClass as ConfigurableModuleClass<
+        ModuleOptions,
+        StaticMethodKey,
+        FactoryClassMethodKey,
+        ExtraModuleDefinitionOptions
+      >,
+    };
   }
 }

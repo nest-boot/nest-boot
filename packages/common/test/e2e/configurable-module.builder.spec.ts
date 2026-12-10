@@ -76,6 +76,21 @@ describe("ConfigurableModuleBuilder - e2e", () => {
     }
   });
 
+  it("injects an empty options object for no-argument registration", async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [SampleModule.forRoot(), FeatureImportingStaticSampleModule],
+    }).compile();
+    try {
+      expect(moduleRef.get(MODULE_OPTIONS_TOKEN)).toEqual({});
+      expect(moduleRef.get(ConsumerService).sampleService.endpoint).toBe(
+        "https://preset.example",
+      );
+      expect(coreInstantiations).toBe(1);
+    } finally {
+      await moduleRef.close();
+    }
+  });
+
   it.each(["static-first", "dynamic-first"] as const)(
     "overrides preset options via forRoot without duplicating core providers (%s)",
     async (order) => {
