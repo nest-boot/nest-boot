@@ -1,4 +1,4 @@
-import { FileModule } from '@nest-boot/file';
+import { WorkspaceFileModule } from '@nest-boot/file';
 import { Module } from '@nestjs/common';
 
 import { CreateFileTool } from './tools/create-file.tool.js';
@@ -16,7 +16,7 @@ const tools = [
 ];
 
 @Module({
-  imports: [FileModule],
+  imports: [WorkspaceFileModule],
   providers: tools,
   exports: tools,
 })

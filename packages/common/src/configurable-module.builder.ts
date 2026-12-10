@@ -318,7 +318,7 @@ export class ConfigurableModuleBuilder<
           };
           wrappedDefinition = {
             module: targetModule,
-            imports: [hostModule],
+            imports: [hostModule, ...(innerDefinition.imports ?? [])],
           };
         }
 

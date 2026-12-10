@@ -1,11 +1,8 @@
 import type { FileSsrfOptions } from "./file-ssrf-options.interface.js";
 import type { FileUploadLimit } from "./file-upload-limit.interface.js";
 
-/** Settings for staged uploads, server-side imports and the temporary upload mutation. */
+/** Runtime settings for staged uploads and server-side imports. */
 export interface FileUploadOptions {
-  /** Class decorators applied only to the createTemporaryFileUploads resolver. Defaults to []. */
-  decorators?: ClassDecorator[];
-
   /** Protection applied when importing files from external HTTP(S) URLs. */
   ssrf?: FileSsrfOptions;
 

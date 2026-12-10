@@ -12,12 +12,14 @@ import { ApplicationConfig } from "@nestjs/core";
 
 import {
   DEFAULT_FILE_URL_EXPIRES_IN,
+  FILE_REDIRECT_ROUTE_OPTIONS_TOKEN,
   MISSING_FILE_DOWNLOAD_SEGMENT,
   MODULE_OPTIONS_TOKEN,
 } from "../file.constants.js";
 import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
+import type { FileRedirectRouteState } from "../interfaces/file-redirect-route-state.interface.js";
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
 import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
 import { isPermanentFileKey } from "../utils/is-permanent-file-key.util.js";
@@ -37,6 +39,7 @@ export class FileLinkService {
   private readonly downloadBasePath: string;
   private readonly downloadExpiresIn: number;
   private readonly redirectOptions: FileRedirectOptions;
+  private readonly redirectEnabled: boolean;
   private readonly downloadOrigin: string;
   private readonly downloadPath: string;
 
@@ -47,14 +50,17 @@ export class FileLinkService {
     @Inject(MODULE_OPTIONS_TOKEN) options: FileModuleOptions,
     @Optional()
     private readonly applicationConfig?: ApplicationConfig,
+    @Optional()
+    @Inject(FILE_REDIRECT_ROUTE_OPTIONS_TOKEN)
+    redirectRoute?: FileRedirectRouteState,
   ) {
-    const redirect = options.redirect;
-    this.redirectOptions =
-      redirect?.enabled === false ? { enabled: false } : (redirect ?? {});
-    this.downloadPath = resolveDownloadPath(this.redirectOptions.path);
-    const base = this.redirectOptions.baseURL
-      ? new URL(this.redirectOptions.baseURL)
-      : undefined;
+    this.redirectEnabled = redirectRoute?.enabled ?? true;
+    this.redirectOptions = options.redirect ?? {};
+    this.downloadPath = resolveDownloadPath(redirectRoute?.path);
+    const base =
+      this.redirectEnabled && this.redirectOptions.baseURL
+        ? new URL(this.redirectOptions.baseURL)
+        : undefined;
     if (base && base.protocol !== "http:" && base.protocol !== "https:") {
       throw new Error("File redirect baseURL must use HTTP or HTTPS");
     }
@@ -82,7 +88,7 @@ export class FileLinkService {
     key: string,
     options: FileDownloadUrlOptions,
   ): Promise<string> {
-    if (this.redirectOptions.enabled === false) {
+    if (!this.redirectEnabled) {
       throw new Error("Storage downloads are disabled");
     }
     if (typeof options.subject !== "string" || !options.subject.trim()) {
@@ -144,7 +150,7 @@ export class FileLinkService {
    * @returns Decoded storage key when the link matches the download route, otherwise `undefined`.
    */
   parseFileDownloadUrl(url: string): string | undefined {
-    if (this.redirectOptions.enabled === false) {
+    if (!this.redirectEnabled) {
       return undefined;
     }
     const pathname = this.extractDownloadPathname(url);
@@ -180,7 +186,7 @@ export class FileLinkService {
    * @internal
    */
   async resolveRedirectUrl(key: string, token: unknown): Promise<string> {
-    if (this.redirectOptions.enabled === false) {
+    if (!this.redirectEnabled) {
       throw new NotFoundException();
     }
     if (typeof token !== "string" || !isPermanentFileKey(key)) {

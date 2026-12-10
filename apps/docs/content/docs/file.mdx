@@ -18,7 +18,11 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 
 ## Configuration & Environment Variables
 
-Import `FileModule` (or `FileModule.forRoot(options)` / `FileModule.forRootAsync(options)`) once in `AppModule`:
+`@nest-boot/file` separates core storage/HTTP/upload configuration from ownership scopes:
+
+1. Call `FileModule.forRoot(options)` or `FileModule.forRootAsync(options)` once in `AppModule` to configure runtime `s3`, `upload`, `redirect`, and `queue` settings, along with the synchronous `fileRedirectController` and `temporaryFileUploadResolver` mounts. Importing bare `FileModule` in feature modules exports `FileService` without mounting `FileRedirectController` or `TemporaryFileUploadResolver`.
+2. In each domain module whose entities own file references, call `UserFileModule.forFeature([UserOwner])` or `WorkspaceFileModule.forFeature([WorkspaceOwner])`. This automatically enables that ownership scope (`UserFileService`/`UserFileResolver`/`UserFilesResolver` or `WorkspaceFileService`/`WorkspaceFileResolver`/`WorkspaceFilesResolver` and scoped DB mappings) and re-exports `UserFileModule` / `WorkspaceFileModule`, so `AppModule` does not need to import them separately.
+3. Import bare `UserFileModule` and/or `WorkspaceFileModule` only in service-only consumer modules that inject `UserFileService`/`WorkspaceFileService`, or in `AppModule` if you want a scope enabled without any domain module calling `.forFeature(...)` for it.
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -28,8 +32,8 @@ import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
 
-import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 import { CommentModule } from "@/app/comment/comment.module.js";
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 
 @Module({
   imports: [
@@ -50,6 +54,8 @@ import { CommentModule } from "@/app/comment/comment.module.js";
 })
 export class AppModule {}
 ```
+
+When using `FileModule.forRootAsync`, pass structural `FileModuleExtras` (`fileRedirectController`, `temporaryFileUploadResolver`) synchronously at the top level and return runtime `FileModuleOptions` (`s3`, `upload`, `redirect`, `queue`) from `useFactory`.
 
 ### Environment Variables
 
@@ -72,17 +78,18 @@ When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resol
 
 > **S3 Lifecycle Rule**: Configure a 1-day object expiration lifecycle policy on the `tmp/` prefix of your S3 bucket (or `<S3_ROOT_PATH>/tmp/` when `S3_ROOT_PATH` is set) so abandoned browser uploads that are never submitted to `createWorkspaceFile` / `createUserFile` expire automatically.
 
-### `FileModuleOptions` Overview
+### `FileModuleExtras` & `FileModuleOptions` Overview
 
-| Option Group         | Key Defaults                                                                                                  | Description                                                                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `s3`                 | Env `S3_*` fallbacks                                                                                          | Explicit S3 bucket, region, credentials, public/internal endpoints, and `rootPath`.                                                                            |
-| `upload`             | `expiresIn: 86400`, `timeout: 30000`, `limits: DEFAULT_FILE_UPLOAD_LIMITS` (`1GB`), `ssrf: { enabled: true }` | Controls `createTemporaryFileUploads` presigned TTL, MIME/byte caps, upload timeouts, and SSRF filtering.                                                      |
-| `redirect`           | `enabled: true`, `path: "/files"`, `expiresIn: 86400`, `decorators: [Public()]`                               | Configures `FileRedirectController` (`GET /files/*key`, or `/api/files/*key` under global prefix `api`) and JWT download token lifetime (`1..604800` seconds). |
-| `queue`              | Shared `QueueModule` Redis                                                                                    | Optional custom Redis `connection` or `prefix` for the `file` ingestion queue.                                                                                 |
-| `user` / `workspace` | Enabled when `AuthModule` enables scope                                                                       | Toggles `UserFile` / `WorkspaceFile` GraphQL resolvers and attaches optional class `decorators`.                                                               |
+| Option Group                  | Placement    | Key Defaults                                                                                                  | Description                                                                                                                                                                |
+| ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fileRedirectController`      | Top-level    | `{ path: "files", decorators: [Public()] }`                                                                   | Mounts `FileRedirectController` (`GET /files/*key`, or `/api/files/*key` under global prefix `api`); pass `false` to disable both the redirect route and download signing. |
+| `temporaryFileUploadResolver` | Top-level    | `{ decorators: [] }`                                                                                          | Optional class `decorators` attached to `TemporaryFileUploadResolver` (`createTemporaryFileUploads`); pass `false` to omit the mutation.                                   |
+| `s3`                          | `useFactory` | Env `S3_*` fallbacks                                                                                          | Explicit S3 bucket, region, credentials, public/internal endpoints, and `rootPath`.                                                                                        |
+| `upload`                      | `useFactory` | `expiresIn: 86400`, `timeout: 30000`, `limits: DEFAULT_FILE_UPLOAD_LIMITS` (`1GB`), `ssrf: { enabled: true }` | Controls `createTemporaryFileUploads` presigned TTL, MIME/byte caps, upload timeouts, and SSRF filtering.                                                                  |
+| `redirect`                    | `useFactory` | `baseURL: undefined`, `expiresIn: 86400`                                                                      | Runtime public `baseURL` (defaults to root-relative links) and JWT download token lifetime (`1..604800` seconds).                                                          |
+| `queue`                       | `useFactory` | Shared `QueueModule` Redis                                                                                    | Optional custom Redis `connection` or `prefix` for the `file` ingestion queue.                                                                                             |
 
-### CASL Authorization & `FileModule.forFeature`
+### CASL Authorization & Reference Owners
 
 Grant CASL abilities on `WorkspaceFile` (and/or `UserFile`) inside your [`AuthModule`](/docs/auth/authorization) `buildAbility` callback:
 
@@ -106,11 +113,11 @@ export function registerFileAbilities(
 }
 ```
 
-In each domain module whose entities own file attachments or embedded Markdown images, register the owner entities via `FileModule.forFeature([Owner])` (and import `FileModule` directly if the module's services inject `FileService` or `WorkspaceFileService`):
+Register each domain module's reference owner entities via `WorkspaceFileModule.forFeature([Comment])` (for `Workspace` or workspace-scoped `BaseEntity` subclasses) or `UserFileModule.forFeature([UserOwner])` (for `User` or user-scoped `BaseEntity` subclasses). Each `forFeature` call re-exports `WorkspaceFileModule` / `UserFileModule` so the domain module can inject `WorkspaceFileService` / `UserFileService` directly; import bare `FileModule` in modules that also inject `FileService`, and bare `WorkspaceFileModule` / `UserFileModule` in service-only consumers that do not own file references:
 
 ```typescript title="src/app/comment/comment.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
-import { FileModule } from "@nest-boot/file";
+import { FileModule, WorkspaceFileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
 import { Comment } from "./entities/comment.entity.js";
@@ -122,7 +129,7 @@ import { CommentService } from "./services/comment.service.js";
   imports: [
     DatabaseModule.forFeature({ repositories: [CommentRepository] }),
     FileModule,
-    FileModule.forFeature([Comment]),
+    WorkspaceFileModule.forFeature([Comment]),
   ],
   providers: [CommentService, CommentResolver],
   exports: [CommentService],
@@ -130,7 +137,7 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-`FileModule.forFeature([Comment])` wires a stored generated foreign-key column (`ON DELETE CASCADE`) onto `file_reference` (captured by `nb database migration create`) and automatically attaches a cursor-paginated `files(first: 20): WorkspaceFileConnection!` `@ResolveField` onto the `Comment` GraphQL `@ObjectType`.
+Calling `WorkspaceFileModule.forFeature([Comment])` wires a stored generated foreign-key column (`ON DELETE CASCADE`) onto `file_reference` (captured by `nb database migration create`) and automatically attaches a cursor-paginated `files(first: 20): WorkspaceFileConnection!` `@ResolveField` onto the `Comment` GraphQL `@ObjectType` (and equivalently `UserFileConnection!` for non-root GraphQL owners registered with `UserFileModule.forFeature(...)`).
 
 ## Upload & Ingestion Flows
 

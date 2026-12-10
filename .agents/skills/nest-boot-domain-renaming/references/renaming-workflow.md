@@ -2,15 +2,15 @@
 
 ## 1. Layer-by-Layer Rename Checklist
 
-| Layer                     | Files & Artifacts to Synchronize                                                                                                                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Domain directory & module | `git mv src/app/<old> src/app/<new>`, `<new>.module.ts` (`<New>Module`), `AppModule` imports, cross-domain `@/app/<new>/.../<file>.js` paths                                                         |
-| Persistence & Repository  | `entities/<new>.entity.ts`, `repositories/<new>.repository.ts` (`@Repository(NewEntity)`), injected constructor parameter `private readonly newEntityRepository: NewEntityRepository`                |
-| Database schema & RLS     | Table name, FK column names, `@Unique` / `@Index` / `@Check` names, `@Entity({ policies })` policy names & SQL expressions, `FileModule.forFeature` / `CustomFieldModule.forFeature` owner type rows |
-| Authorization (CASL)      | Permission strings (`<new>:read`, `<new>:write`), `buildAbility` subject classes, `@PreAuthorize` / `@GuardAuthorize` / `authorize` calls                                                            |
-| GraphQL & Connections     | `@ObjectType()`, `@InputType()`, `@ArgsType()`, `registerEnumType`, `connections/<new>.connection-definition.ts` (`snake_case` fields), `schema.gql`                                                 |
-| Mastra & Background Jobs  | `tools/*.tool.ts`, `agents/*.agent.ts`, `@Queue()` names & `jobSchemas` keys, `@Processor()` class names (`nest-boot/queue-processor-name`), `@Cron` scheduler IDs                                   |
-| Client & i18n             | Route directories, GraphQL documents + `codegen`, `public/locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                   |
+| Layer                     | Files & Artifacts to Synchronize                                                                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Domain directory & module | `git mv src/app/<old> src/app/<new>`, `<new>.module.ts` (`<New>Module`), `AppModule` imports, cross-domain `@/app/<new>/.../<file>.js` paths                                                                                                |
+| Persistence & Repository  | `entities/<new>.entity.ts`, `repositories/<new>.repository.ts` (`@Repository(NewEntity)`), injected constructor parameter `private readonly newEntityRepository: NewEntityRepository`                                                       |
+| Database schema & RLS     | Table name, FK column names, `@Unique` / `@Index` / `@Check` names, `@Entity({ policies })` policy names & SQL expressions, `UserFileModule.forFeature` / `WorkspaceFileModule.forFeature` & `CustomFieldModule.forFeature` owner type rows |
+| Authorization (CASL)      | Permission strings (`<new>:read`, `<new>:write`), `buildAbility` subject classes, `@PreAuthorize` / `@GuardAuthorize` / `authorize` calls                                                                                                   |
+| GraphQL & Connections     | `@ObjectType()`, `@InputType()`, `@ArgsType()`, `registerEnumType`, `connections/<new>.connection-definition.ts` (`snake_case` fields), `schema.gql`                                                                                        |
+| Mastra & Background Jobs  | `tools/*.tool.ts`, `agents/*.agent.ts`, `@Queue()` names & `jobSchemas` keys, `@Processor()` class names (`nest-boot/queue-processor-name`), `@Cron` scheduler IDs                                                                          |
+| Client & i18n             | Route directories, GraphQL documents + `codegen`, `public/locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                                                          |
 
 ## 2. Data-Preserving Migration Pattern
 
@@ -30,7 +30,7 @@ export class Migration20261208160000 extends Migration {
       'alter index "ticket_workspace_id_number_unique" rename to "issue_workspace_id_number_unique";',
     );
 
-    // 2. Update polymorphic owner_type discriminators if registered in FileModule / CustomFieldModule
+    // 2. Update polymorphic owner_type discriminators if registered in UserFileModule / WorkspaceFileModule / CustomFieldModule
     this.addSql(
       `update "file_reference" set "owner_type" = 'issue' where "owner_type" = 'ticket';`,
     );

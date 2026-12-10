@@ -1,31 +1,28 @@
-import { type DynamicControllerOptions, Public } from "@nest-boot/common";
+import { Public } from "@nest-boot/common";
 
-import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
+import type { FileRedirectControllerOptions } from "../interfaces/file-redirect-controller-options.interface.js";
 import { assertClassDecorators } from "./assert-class-decorators.util.js";
 import { resolveDownloadPath } from "./resolve-download-path.util.js";
 
 /**
- * Resolves the dynamic controller configuration for signed downloads.
- * @param options - File module options, when provided.
- * @returns Dynamic controller mount options; honors the explicit redirect switch.
+ * Resolves and validates controller mount options for signed file downloads.
+ * @param options - Synchronous redirect controller options, or `false` to disable.
+ * @returns Normalized `{ path, decorators }`, or `null` when disabled.
  */
 export function resolveRedirectControllerOptions(
-  options?: FileModuleOptions,
-): DynamicControllerOptions {
-  const redirect = options?.redirect;
+  options?: false | FileRedirectControllerOptions,
+): { path: string; decorators: readonly ClassDecorator[] } | null {
+  if (options === false) {
+    return null;
+  }
   if (
-    redirect !== undefined &&
-    (redirect === null ||
-      typeof redirect !== "object" ||
-      Array.isArray(redirect))
+    options !== undefined &&
+    (options === null || typeof options !== "object" || Array.isArray(options))
   ) {
     throw new Error("File redirect options must be an object");
   }
-  if (redirect?.enabled === false) {
-    return { enabled: false };
-  }
-  const path = resolveDownloadPath(redirect?.path);
-  const { decorators = [Public()] } = redirect ?? {};
+  const path = resolveDownloadPath(options?.path);
+  const { decorators = [Public()] } = options ?? {};
   assertClassDecorators(decorators, "redirect");
   return { path, decorators };
 }

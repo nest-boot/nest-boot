@@ -1281,26 +1281,6 @@ type CreateUserApiKeyResult {
 }
 
 """
-Source URL and optional metadata for importing a file owned by the current authenticated user.
-"""
-input CreateUserFileInput {
-  """
-  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
-  """
-  alt: String
-
-  """
-  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
-  """
-  filename: String
-
-  """
-  HTTP or HTTPS source URL to import into permanent file storage (typically `TemporaryFileUpload.resourceUrl`).
-  """
-  originalSource: String!
-}
-
-"""
 Profile details, initial password, and optional platform roles and permissions for administratively creating a user.
 """
 input CreateUserInput {
@@ -2784,14 +2764,6 @@ type Mutation {
   ): CreateUserApiKeyResult!
 
   """
-  Imports a staged source URL into a user-owned managed file and schedules background ingestion.
-  """
-  createUserFile(
-    """The source URL and optional display metadata for the file."""
-    input: CreateUserFileInput!
-  ): UserFile!
-
-  """
   Creates a new workspace with the current authenticated user as its initial owner.
   """
   createWorkspace(
@@ -2925,14 +2897,6 @@ type Mutation {
     """UUID of the user account to permanently delete."""
     id: ID!
   ): DeleteUserPayload!
-
-  """
-  Marks an unreferenced user-owned file for deletion and background storage cleanup, returning its UUID.
-  """
-  deleteUserFile(
-    """The UUID of the user file to delete."""
-    id: ID!
-  ): ID!
 
   """
   Permanently deletes the selected workspace and all of its tenant resources.
@@ -3432,15 +3396,6 @@ type Mutation {
     """Partial changes to apply to the personal API key."""
     input: UpdateUserApiKeyInput!
   ): UserApiKey!
-
-  """Updates the display filename or alternative text of a user-owned file."""
-  updateUserFile(
-    """The UUID of the user file to update."""
-    id: ID!
-
-    """The partial metadata fields to update on the user file."""
-    input: UpdateUserFileInput!
-  ): UserFile!
 
   """Updates the display name or URL slug of the selected workspace."""
   updateWorkspace(
@@ -5578,21 +5533,6 @@ input UpdateUserApiKeyInput {
 }
 
 """
-The metadata changes to apply to a user-owned file. Omit a field to keep its current value.
-"""
-input UpdateUserFileInput {
-  """
-  Optional accessibility alternative text up to 1,000 characters. Pass null to clear.
-  """
-  alt: String
-
-  """
-  Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update.
-  """
-  filename: String
-}
-
-"""
 Profile and email fields an administrator can update on a user account. Omit a field to keep its current value.
 """
 input UpdateUserInput {
@@ -5796,53 +5736,6 @@ type User {
 
   """Whether the user's email address has been verified."""
   emailVerified: Boolean!
-
-  """
-  Finds a managed file owned by this user by UUID, or returns null if not found.
-  """
-  file(
-    """The UUID of the user file to fetch."""
-    id: ID!
-  ): UserFile
-
-  """
-  Managed files owned by this user, with cursor pagination and optional reference-status filtering.
-  """
-  files(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Filter user files using MongoDB query syntax."""
-    filter: UserFileFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned user files."""
-    orderBy: UserFileOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `filename`, `mime_type`, `created_at`
-    """
-    query: String
-
-    """
-    Optional filter by reference status: `true` returns only files referenced by a resource, `false` returns only unreferenced files, and omitting it returns both.
-    """
-    used: Boolean
-  ): UserFileConnection!
 
   """The user's unique UUIDv7 identifier."""
   id: ID!
@@ -6254,106 +6147,6 @@ type UserEdge {
 
   """The item at the end of UserEdge."""
   node: User!
-}
-
-"""
-A managed file owned by a user account, with lifecycle status, reference tracking, and signed download URL.
-"""
-type UserFile {
-  """
-  Optional alternative text describing the file for accessibility. Null if unset.
-  """
-  alt: String
-
-  """When the file record was created, in UTC."""
-  createdAt: DateTime!
-
-  """Original or updated display file name including extension."""
-  filename: String!
-
-  """The file's unique UUIDv7 identifier."""
-  id: ID!
-
-  """
-  Whether at least one domain resource currently holds an active reference to this file.
-  """
-  isUsed: Boolean!
-
-  """
-  When the file metadata was last modified, in UTC. Null if never modified after creation.
-  """
-  lastModifiedAt: DateTime
-
-  """
-  Detected MIME media type of the stored file (such as `image/png`). Null until ingestion finishes.
-  """
-  mimeType: String
-
-  """Size of the stored file in bytes. Null until ingestion finishes."""
-  size: Int
-
-  """Current ingestion or deletion lifecycle status of the file."""
-  status: FileStatus!
-
-  """When the file record was last updated, in UTC."""
-  updatedAt: DateTime!
-
-  """
-  Short-lived signed download URL for the file. Null unless `status` is `READY`.
-  """
-  url: String
-
-  """
-  The user account that owns this file, or null if the caller is not permitted to read that user record.
-  """
-  user: User
-}
-
-"""A paginated connection of user-owned files and pagination metadata."""
-type UserFileConnection {
-  """A list of edges."""
-  edges: [UserFileEdge!]!
-
-  """Information to aid in pagination."""
-  pageInfo: PageInfo!
-}
-
-"""
-An auto-generated type which holds one UserFile and a cursor during pagination.
-"""
-type UserFileEdge {
-  """A cursor for use in pagination."""
-  cursor: String!
-
-  """The item at the end of UserFileEdge."""
-  node: UserFile!
-}
-
-"""
-A filter for UserFile that accepts MongoDB query syntax.
-Supported fields: filename, mime_type, created_at
-"""
-scalar UserFileFilter
-
-"""Ordering options for user file connections."""
-input UserFileOrder {
-  """The ordering direction."""
-  direction: OrderDirection!
-
-  """The field to order user files by."""
-  field: UserFileOrderField!
-}
-
-"""Properties by which user file connections can be ordered."""
-enum UserFileOrderField {
-  """Order user files by `created_at`."""
-  CREATED_AT
-
-  """Order user files by `filename`."""
-  FILENAME
-
-  """Order user files by unique identifier."""
-  ID
 }
 
 """

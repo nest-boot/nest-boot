@@ -1,4 +1,4 @@
-# Upload Flows, `FileModule.forFeature`, Markdown Signing & Workers
+# Upload Flows, Owners, Markdown Signing & Workers
 
 ## 1. Root & Feature Module Registration
 
@@ -14,11 +14,24 @@ if (workspace && permissions.includes("project-management:write")) {
 }
 ```
 
-Register owner entities in their domain module:
+Configure `FileModule.forRoot` (or `FileModule.forRootAsync`, keeping `fileRedirectController` and `temporaryFileUploadResolver` synchronously at the top level while `s3`, `queue`, `redirect`, and `upload` stay in `useFactory`) once in `AppModule` (you do not need to import `WorkspaceFileModule` or `UserFileModule` in `AppModule` when domain modules register owners via `.forFeature(...)`):
+
+```ts
+// src/app/app.module.ts
+import { FileModule } from "@nest-boot/file";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [FileModule.forRoot()],
+})
+export class AppModule {}
+```
+
+Register each domain's file reference owners in its own module via `WorkspaceFileModule.forFeature([Owner])` (or `UserFileModule.forFeature([UserOwner])`), which also re-exports `WorkspaceFileModule` (or `UserFileModule`) so the module can inject `WorkspaceFileService` (or `UserFileService`) directly. Service-only modules import bare `FileModule` (for `FileService`), `UserFileModule` (for `UserFileService`), or `WorkspaceFileModule` (for `WorkspaceFileService`):
 
 ```ts
 import { DatabaseModule } from "@nest-boot/database";
-import { FileModule } from "@nest-boot/file";
+import { WorkspaceFileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
 import { FileMarkdownModule } from "@/app/file-markdown/file-markdown.module.js";
@@ -31,7 +44,7 @@ import { CommentService } from "./services/comment.service.js";
 @Module({
   imports: [
     DatabaseModule.forFeature({ repositories: [CommentRepository] }),
-    FileModule.forFeature([Comment]),
+    WorkspaceFileModule.forFeature([Comment]),
     FileMarkdownModule,
   ],
   providers: [CommentService, CommentResolver],
@@ -40,7 +53,7 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-Because `Comment` is registered via `FileModule.forFeature([Comment])`, GraphQL automatically exposes `Comment.files(first: 20): WorkspaceFileConnection!` and `WorkspaceFile.isUsed` / `files(used: false)` accurately reflects active references.
+Because `Comment` is registered via `WorkspaceFileModule.forFeature([Comment])`, GraphQL automatically exposes `Comment.files(first: 20): WorkspaceFileConnection!` and `WorkspaceFile.isUsed` / `files(used: false)` accurately reflects active references.
 
 ## 2. Markdown Image Persistence & Dynamic Signing Pattern
 

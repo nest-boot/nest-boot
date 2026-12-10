@@ -1,11 +1,14 @@
 export type { FileData } from "../types/file-data.type.js";
 export type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
+export type { UserFileReferenceOwner } from "../types/user-file-reference-owner.type.js";
+export type { WorkspaceFileReferenceOwner } from "../types/workspace-file-reference-owner.type.js";
 export type { FileListOptions } from "./file-list-options.interface.js";
 export type { FileMappingOptions } from "./file-mapping-options.interface.js";
+export type { FileModuleExtras } from "./file-module-extras.interface.js";
 export * from "./file-module-options.interface.js";
+export type { FileRedirectControllerOptions } from "./file-redirect-controller-options.interface.js";
 export * from "./file-redirect-options.interface.js";
 export type { FileS3Options } from "./file-s-3-options.interface.js";
-export type { FileScopeOptions } from "./file-scope-options.interface.js";
 export * from "./file-ssrf-options.interface.js";
 export type { FileUploadLimit } from "./file-upload-limit.interface.js";
 export * from "./file-upload-options.interface.js";

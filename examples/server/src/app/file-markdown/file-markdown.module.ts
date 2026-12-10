@@ -1,11 +1,11 @@
 import { ConfigModule } from '@nest-boot/config';
-import { FileModule } from '@nest-boot/file';
+import { FileModule, WorkspaceFileModule } from '@nest-boot/file';
 import { Module } from '@nestjs/common';
 
 import { FileMarkdownService } from './services/file-markdown.service.js';
 
 @Module({
-  imports: [ConfigModule, FileModule],
+  imports: [ConfigModule, FileModule, WorkspaceFileModule],
   providers: [FileMarkdownService],
   exports: [FileMarkdownService],
 })

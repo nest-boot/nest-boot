@@ -1,24 +1,25 @@
-import type { DynamicResolverOptions } from "@nest-boot/graphql";
+import type { ConfigureResolverOptions } from "@nest-boot/graphql";
 
-import type { FileUploadOptions } from "../interfaces/file-upload-options.interface.js";
 import { assertClassDecorators } from "./assert-class-decorators.util.js";
 
 /**
- * Resolves and validates {@link FileUploadOptions} with defaults.
- * @param options - Optional user-supplied module options.
- * @returns Validated dynamic resolver options.
+ * Resolves and validates temporary-upload resolver options with defaults.
+ * @param options - Optional synchronous upload resolver options, or `false` to omit the resolver.
+ * @returns Validated resolver decorator configuration, or `null` when disabled.
  */
 export function resolveUploadResolverOptions(
-  options: FileUploadOptions = {},
-): Required<DynamicResolverOptions> {
+  options?: false | ConfigureResolverOptions,
+): { decorators: readonly ClassDecorator[] } | null {
+  if (options === false) {
+    return null;
+  }
   if (
-    typeof options !== "object" ||
-    options === null ||
-    Array.isArray(options)
+    options !== undefined &&
+    (typeof options !== "object" || options === null || Array.isArray(options))
   ) {
     throw new Error("File upload options must be an object");
   }
-  const { decorators = [] } = options;
+  const { decorators = [] } = options ?? {};
 
   assertClassDecorators(decorators, "upload");
 

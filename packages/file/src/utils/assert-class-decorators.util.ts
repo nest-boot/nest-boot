@@ -4,13 +4,13 @@
  * @param label - Configuration label used in error messages.
  */
 export function assertClassDecorators(
-  decorators: ClassDecorator[],
+  decorators: readonly ClassDecorator[],
   label: "redirect" | "upload",
 ): void {
-  if (
-    !Array.isArray(decorators) ||
-    decorators.some((decorator) => typeof decorator !== "function")
-  ) {
+  if (!Array.isArray(decorators)) {
+    throw new Error(`File ${label} decorators must be an array`);
+  }
+  if (decorators.some((decorator) => typeof decorator !== "function")) {
     throw new Error(
       `File ${label} decorators must be an array of class decorators`,
     );

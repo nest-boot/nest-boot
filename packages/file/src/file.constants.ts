@@ -1,6 +1,12 @@
 import picomatch from "picomatch";
 
+export const BASE_MODULE_OPTIONS_TOKEN = Symbol("FILE_BASE_MODULE_OPTIONS");
+
 export const MODULE_OPTIONS_TOKEN = Symbol("FILE_MODULE_OPTIONS");
+
+export const FILE_REDIRECT_ROUTE_OPTIONS_TOKEN = Symbol(
+  "FILE_REDIRECT_ROUTE_OPTIONS",
+);
 
 export const DEFAULT_FILE_URL_EXPIRES_IN = 24 * 60 * 60;
 

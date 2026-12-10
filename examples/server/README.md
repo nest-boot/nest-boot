@@ -38,21 +38,21 @@ with all the returned `fields`, followed by the file in the `file` field.
 The mutation applies Storage's default MIME type and size limits.
 The upload form and `resourceUrl` expire one day after signing.
 Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` to create a
-workspace file (or `createUserFile` for a personal file), or supply a supported external HTTP(S) file URL as `originalSource`.
-Use `currentWorkspace { files(first: ...) file(id: ...) }` to browse the workspace file library, or `currentUser { files(first: ...) file(id: ...) }` for personal files.
-Select `isUsed` on `WorkspaceFile` or `UserFile` to check for references, or pass `used: false` to list unused files.
-`updateWorkspaceFile` / `updateUserFile` change the filename or alternative text. `deleteWorkspaceFile` / `deleteUserFile` set the file status to `deleting` and return the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/api/files/404`.
-Request roles can only update active files. Deleting a user or workspace sets its files’ `user_id` or `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
+workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
+Use `currentWorkspace { files(first: ...) file(id: ...) }` to browse the workspace file library.
+Select `isUsed` on `WorkspaceFile` to check for references, or pass `used: false` to list unused files.
+`updateWorkspaceFile` changes the filename or alternative text. `deleteWorkspaceFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/api/files/404`.
+Request roles can only update active files. Deleting a workspace sets its files’ `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
 Wait for `currentWorkspace { file(id) { status url } }` to return `READY`, then insert its signed URL into the Issue description or Comment body.
 Saving Markdown verifies the workspace file and records its unsigned download address and file reference in the same transaction.
-The example uses the shared `File` and `FileReference` entities with `UserFile` and `WorkspaceFile` GraphQL/CASL views from `@nest-boot/file`.
-`FileModule.forFeature` registers Issue and Comment in their respective domain modules.
+The example uses the shared `File` and `FileReference` entities with the `WorkspaceFile` GraphQL/CASL view from `@nest-boot/file`.
+`AppModule` imports `FileModule.forRoot()`, while `IssueModule` and `CommentModule` register `Issue` and `Comment` as workspace-scoped reference owners via `WorkspaceFileModule.forFeature([Issue])` and `WorkspaceFileModule.forFeature([Comment])` (and `FileMarkdownModule` / `WorkspaceFileToolsModule` import `WorkspaceFileModule`).
 Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
 the workspace files referenced by that resource's Markdown.
 
 The file ID is the UUIDv7 in the permanent Storage key
 `files/YYYY/MM/DD/<id>.<ext>`. Markdown stores the download address without its query or fragment. GraphQL resolves
-`UserFile.url`, `WorkspaceFile.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
+`WorkspaceFile.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
 `/api/files/*?token=…` for authorized images.
 The links are relative to the frontend origin. Vite proxies `/api` to NestJS
 for development and preview. The production frontend needs the same forwarding
@@ -467,7 +467,7 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 
 - [ ] **Expanded `Project` planning model**: Add `status` (`Planned`, `In Progress`, `Paused`, `Completed`, `Canceled`), `lead`, `startDate`, `targetDate`, completion progress summaries, `ProjectMilestone` associations for issues, and a `ProjectUpdate` health feed (`On track`, `At risk`, `Off track`).
 - [ ] **`Cycle` time-boxed sprints**: Add workspace-scoped recurring `Cycle` periods (`number`, `startsAt`, `endsAt`) with `@nest-boot/schedule` jobs to create upcoming cycles and roll over unfinished issues.
-- [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `FileModule.forFeature` for tracked file references.
+- [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `WorkspaceFileModule.forFeature([Document])` for tracked file references.
 
 ### P3: Saved views, favorites, label groups, and triage
 

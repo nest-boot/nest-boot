@@ -1,6 +1,6 @@
 ---
 name: nest-boot-file
-description: Manage database-backed user and workspace files, staged direct-to-S3 uploads, tracked FileReference ownership, JWT-signed download redirects, and Markdown embedded images with @nest-boot/file in Nest Boot v8. Use when configuring FileModule.forRoot / forFeature, calling createTemporaryFileUploads / createWorkspaceFile / createUserFile, streaming server uploads via uploadWorkspaceFile / importWorkspaceFile, maintaining FileReference rows with replaceFileReferences, rewriting Markdown image URLs, or running file and schedule cleanup workers.
+description: Manage database-backed user and workspace files, staged direct-to-S3 uploads, tracked FileReference ownership, JWT-signed download redirects, and Markdown embedded images with @nest-boot/file in Nest Boot v8. Use when configuring FileModule.forRoot / forRootAsync (fileRedirectController, temporaryFileUploadResolver), enabling UserFileModule / WorkspaceFileModule and their .forFeature([Owner]) registrations, calling createTemporaryFileUploads / createWorkspaceFile / createUserFile, streaming server uploads via uploadWorkspaceFile / importWorkspaceFile, maintaining FileReference rows with replaceFileReferences, rewriting Markdown image URLs, or running file and schedule cleanup workers.
 ---
 
 # Nest Boot v8 Staged S3 Files, References & Signed Links (`@nest-boot/file`)
@@ -9,10 +9,13 @@ description: Manage database-backed user and workspace files, staged direct-to-S
 
 ## Core Principles
 
-1. **Root `FileModule` configuration + per-domain `FileModule.forFeature([Owner])` + direct `FileModule` imports.**
-   - Configure `FileModule` (or `FileModule.forRoot(options)` / `forRootAsync(options)`) once in `AppModule`. It reads `S3_BUCKET`, `S3_*` credentials/endpoint, `DATABASE_URL`, `APP_SECRET`, and `APP_URL` (JWT issuer) by default.
-   - Register domain owner entities via `FileModule.forFeature([Issue, Comment])` in their respective domain modules: this wires stored generated FK columns (`ON DELETE CASCADE`) on `file_reference` and automatically attaches a paginated `files(first: ...)` `@ResolveField` (`WorkspaceFileConnection` or `UserFileConnection`) onto non-root GraphQL `@ObjectType()` owners.
-   - Import static `FileModule` in any feature module that injects `FileService`, `UserFileService`, or `WorkspaceFileService`.
+1. **Configure `FileModule.forRoot` / `forRootAsync` at root and register scoped owners via `UserFileModule` / `WorkspaceFileModule`.**
+   - Call `FileModule.forRoot(options)` (or `FileModule.forRootAsync(options)`) once in `AppModule`. Pass structural options synchronously at the top level of `forRoot` / `forRootAsync` (not inside `useFactory`):
+     - `fileRedirectController?: false | { path?: string; decorators?: readonly ClassDecorator[] }` — mounts `FileRedirectController` (defaults to `{ path: "files", decorators: [Public()] }`; pass `false` to disable).
+     - `temporaryFileUploadResolver?: false | { decorators?: readonly ClassDecorator[] }` — mounts `TemporaryFileUploadResolver` and configures its class decorators (defaults to `{ decorators: [] }`; pass `false` to omit the `createTemporaryFileUploads` GraphQL mutation).
+   - Runtime options (`s3`, `queue`, `redirect: { baseURL?, expiresIn? }`, `upload: { ssrf?, expiresIn?, timeout?, limits? }`) stay in `FileModuleOptions` (or `useFactory` return value); by default it reads `S3_BUCKET`, `S3_*` credentials/endpoint, `DATABASE_URL`, `APP_SECRET`, and `APP_URL` (JWT issuer). (`FileModule.forFeature`, `owners`, and `scopes` do not exist.)
+   - Enable user- and/or workspace-scoped files in each domain module whose entity owns file references via `UserFileModule.forFeature([UserOwner])` or `WorkspaceFileModule.forFeature([WorkspaceOwner])`—this automatically enables that scope, wires stored generated FK columns (`ON DELETE CASCADE`) on `file_reference`, attaches a paginated `files(first: ...)` `@ResolveField` (`UserFileConnection` or `WorkspaceFileConnection`) onto non-root GraphQL `@ObjectType()` owners, and re-exports `UserFileModule` / `WorkspaceFileModule` so the domain module can inject `UserFileService` / `WorkspaceFileService` directly (`AppModule` does not need to import them when domain modules already call `.forFeature(...)`).
+   - Import bare `FileModule` (for `FileService`), `UserFileModule` (for `UserFileService`), or `WorkspaceFileModule` (for `WorkspaceFileService`) in service-only modules, or in `AppModule` if you want a scope enabled without any domain `.forFeature(...)` registration.
 
 2. **All uploads stage through `tmp/` before promotion to `files/YYYY/MM/DD/<uuidv7>.<ext>`.**
    - **Browser uploads**: Call GraphQL `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])` (up to 100 files, validated against `upload.limits`), `POST` multipart form data directly to S3 `url` with `fields` + `file`, then call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` (or `createUserFile`, or pass an external HTTP(S) URL protected by `upload.ssrf`).
@@ -34,4 +37,4 @@ description: Manage database-backed user and workspace files, staged direct-to-S
 
 ## References
 
-- [Upload Flows, `FileModule.forFeature`, Markdown Signing & Workers](references/uploads-references-and-markdown.md) — Complete configuration, CASL subjects (`UserFile` / `WorkspaceFile`), `replaceFileReferences`, and the `FileMarkdownService` persist/sign pattern.
+- [Upload Flows, Owners, Markdown Signing & Workers](references/uploads-references-and-markdown.md) — Complete configuration, CASL subjects (`UserFile` / `WorkspaceFile`), `replaceFileReferences`, and the `FileMarkdownService` persist/sign pattern.

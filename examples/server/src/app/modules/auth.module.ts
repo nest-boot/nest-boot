@@ -1,6 +1,6 @@
 import { AuthModule } from '@nest-boot/auth';
 import { ConfigModule, ConfigService } from '@nest-boot/config';
-import { UserFile, WorkspaceFile } from '@nest-boot/file';
+import { WorkspaceFile } from '@nest-boot/file';
 import { Mailer } from '@nest-boot/mailer';
 import { RequestContext } from '@nest-boot/request-context';
 
@@ -33,10 +33,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
       'http://localhost:3000',
     );
     return {
-      buildAbility: ({ builder, user, workspace, permissions }) => {
-        if (user) {
-          builder.can(['read', 'create', 'update', 'delete'], UserFile);
-        }
+      buildAbility: ({ builder, workspace, permissions }) => {
         if (!workspace) {
           return;
         }

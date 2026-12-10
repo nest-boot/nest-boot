@@ -1,25 +1,31 @@
 # @nest-boot/file
 
-`FileModule` manages user-owned and workspace-owned files in a MikroORM database and an S3-compatible bucket. Import `FileModule` in each module that injects `UserFileService`, `WorkspaceFileService` or `FileService`. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module. The module imports JwtModule and uses the shared database and Auth configuration. Set the JWT issuer with `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
+`FileModule`, `UserFileModule`, and `WorkspaceFileModule` manage user-owned and workspace-owned files in a MikroORM database and an S3-compatible bucket. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module, and import bare `FileModule` in feature modules that inject `FileService` (bare `FileModule` does not mount `FileRedirectController` or `TemporaryFileUploadResolver`). Import `UserFileModule` (or `UserFileModule.forFeature([...])`) and/or `WorkspaceFileModule` (or `WorkspaceFileModule.forFeature([...])`) to enable each ownership scope and inject `UserFileService` or `WorkspaceFileService`. The module imports `JwtModule` and uses the shared database and Auth configuration. Set the JWT issuer with `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
 
 Browser uploads, Node.js streams and external URL imports all start in `tmp/`. Configure the bucket lifecycle to expire that prefix. Before copying an object to `files/YYYY/MM/DD/`, the module commits a `PENDING` File with its destination key. The copy uses the staged object's ETag. A failed copy or rolled-back owner edit leaves a record for the retention worker to clean up. A successful transaction publishes the File as `READY`.
 
 ```ts
+// Root AppModule
 FileModule.forRoot({
+  fileRedirectController: { path: "files", decorators: [Public()] },
+  temporaryFileUploadResolver: { decorators: [] },
   s3: { bucket: "project-files" },
-  user: { enabled: true },
-  workspace: { enabled: true },
   upload: {
     limits: [{ mimeTypes: ["image/*"], fileSize: "5MB" }],
   },
 });
+// Opt into ownership scopes in AppModule (or via .forFeature(...) in domain modules):
+// imports: [..., UserFileModule, WorkspaceFileModule]
+
+// Domain module owning workspace-scoped file references:
+// imports: [WorkspaceFileModule.forFeature([Issue, Comment])]
 ```
 
-User-owned files (`UserFile`) are enabled by default (`user.enabled: false` disables them). Workspace-owned files (`WorkspaceFile`) are enabled automatically when workspace Auth is enabled (`workspace.enabled: false` disables them). CASL permissions use `UserFile` and `WorkspaceFile` as subject types; the internal `File` ORM entity is not exposed in GraphQL.
+`fileRedirectController` and `temporaryFileUploadResolver` are synchronous top-level options on both `FileModule.forRoot` and `FileModule.forRootAsync`. Ownership scopes are opt-in via standalone modules: importing `UserFileModule` enables `UserFileService`, `UserFileResolver`, `UserFilesResolver`, and user-scoped database mappings; importing `WorkspaceFileModule` enables `WorkspaceFileService`, `WorkspaceFileResolver`, `WorkspaceFilesResolver`, and workspace-scoped database mappings. CASL permissions use `UserFile` and `WorkspaceFile` as subject types; the internal `File` ORM entity is not exposed in GraphQL.
 
 All allowed MIME types default to `"1GB"` (1,073,741,824 bytes), the maximum per file. Set smaller limits in `upload.limits` using integer byte counts or size strings such as `"5MB"`.
 
-`upload.expiresIn` controls the temporary form and preview link lifetime in seconds. `upload.timeout` sets the server-side upload timeout in milliseconds. `upload.ssrf` configures external URL fetches. Set `redirect.expiresIn` independently for signed file links. Both lifetimes default to 86,400 seconds. Use `redirect.path` to change the route for those links or `redirect.enabled: false` to disable signing and the route.
+`upload.expiresIn` controls the temporary form and preview link lifetime in seconds. `upload.timeout` sets the server-side upload timeout in milliseconds. `upload.ssrf` configures external URL fetches. Set `redirect.expiresIn` independently for signed file links (and `redirect.baseURL` to prefix signed download links). Both lifetimes default to 86,400 seconds. Use top-level `fileRedirectController: { path, decorators }` to change the route or class decorators for signed downloads (defaulting to `{ path: "files", decorators: [Public()] }`), or `fileRedirectController: false` to disable signing and the route.
 
 ## Asynchronous GraphQL imports
 
@@ -55,13 +61,13 @@ The default call completes the import before returning. The background form pers
 
 ## Files and references
 
-Each `File` and `FileReference` belongs to either a `User` or a `Workspace` (`ON DELETE SET NULL` on `file` so S3 cleanup runs before row removal; `ON DELETE CASCADE` on `file_reference`). Register reference owners (`User`, `Workspace`, user-scoped entities or workspace-scoped entities) with `FileModule.forFeature([Issue, Comment])`. Owner deletion cascades through database foreign keys. Non-root GraphQL object owners also receive a paginated `files` field (`UserFileConnection!` or `WorkspaceFileConnection!`). When saving an owner, call `replaceFileReferences(em, owner, ids)` in its transaction; cross-scope references are rejected.
+Each `File` and `FileReference` belongs to either a `User` or a `Workspace` (`ON DELETE SET NULL` on `file` so S3 cleanup runs before row removal; `ON DELETE CASCADE` on `file_reference`). Register user-scoped reference owners (`User` or `BaseEntity & WithUser`) via `UserFileModule.forFeature([...])`, and workspace-scoped reference owners (`Workspace` or `BaseEntity & WithWorkspace`) via `WorkspaceFileModule.forFeature([Issue, Comment])` in the owning domain modules. Each `forFeature` call also re-exports `UserFileModule` or `WorkspaceFileModule` so the domain module can inject `UserFileService` or `WorkspaceFileService` directly. Owner deletion cascades through database foreign keys. Non-root GraphQL object owners also receive a paginated `files` field (`UserFileConnection!` or `WorkspaceFileConnection!`). When saving an owner, call `replaceFileReferences(em, owner, ids)` in its transaction; cross-scope references are rejected.
 
 For standalone MikroORM initialization and migrations, include both `entities` and `discovery` from `createFileMapping(owners, { user, workspace })`.
 
 ## HTTP and GraphQL
 
-GraphQL exposes `createTemporaryFileUploads` for direct uploads, `User.file` / `User.files` with `createUserFile` / `updateUserFile` / `deleteUserFile` for personal files, and `Workspace.file` / `Workspace.files` with `createWorkspaceFile` / `updateWorkspaceFile` / `deleteWorkspaceFile` when workspace Auth is enabled. Temporary forms and signed downloads default to 24 hours. Use `upload.decorators` for the temporary upload mutation. Downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
+GraphQL exposes `createTemporaryFileUploads` for direct uploads (unless `temporaryFileUploadResolver: false`), `User.file` / `User.files` with `createUserFile` / `updateUserFile` / `deleteUserFile` when `UserFileModule` is imported, and `Workspace.file` / `Workspace.files` with `createWorkspaceFile` / `updateWorkspaceFile` / `deleteWorkspaceFile` when `WorkspaceFileModule` is imported. Temporary forms and signed downloads default to 24 hours. Use top-level `temporaryFileUploadResolver: { decorators }` on `FileModule.forRoot` / `forRootAsync` to attach class decorators to the temporary upload mutation resolver (or `false` to omit the mutation). Downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
 `listUserFiles(args, where?)` and `listWorkspaceFiles(args, where?)` accept an additional MikroORM filter. For example, `workspaceFileService.listWorkspaceFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file UUIDs. PostgreSQL RLS and explicit owner scope predicates isolate personal and workspace files even when both session variables are set.
 
