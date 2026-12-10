@@ -9,4 +9,4 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<ValidatorModuleOptions>()
   .setClassMethodName("forRoot")
-  .build();
+  .build({});

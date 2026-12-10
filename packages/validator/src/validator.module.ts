@@ -3,7 +3,6 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
-  OPTIONS_TYPE,
 } from "./validator.module-definition.js";
 import { ValidatorCoreModule } from "./validator-core.module.js";
 
@@ -20,15 +19,6 @@ import { ValidatorCoreModule } from "./validator-core.module.js";
   exports: [ValidatorCoreModule],
 })
 export class ValidatorModule extends ConfigurableModuleClass {
-  /**
-   * Registers the ValidatorModule with synchronous options.
-   * @param options - Validation configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the ValidatorModule asynchronously with factory functions.
    * @param options - Async configuration options

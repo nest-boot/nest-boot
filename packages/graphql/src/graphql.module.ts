@@ -3,7 +3,6 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
-  OPTIONS_TYPE,
 } from "./graphql.module-definition.js";
 import { GraphQLCoreModule } from "./graphql-core.module.js";
 
@@ -18,15 +17,6 @@ import { GraphQLCoreModule } from "./graphql-core.module.js";
   exports: [GraphQLCoreModule],
 })
 export class GraphQLModule extends ConfigurableModuleClass {
-  /**
-   * Registers the GraphQLModule with the given options.
-   * @param options - Apollo Server configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the GraphQLModule asynchronously with factory functions.
    * @param options - Async configuration options

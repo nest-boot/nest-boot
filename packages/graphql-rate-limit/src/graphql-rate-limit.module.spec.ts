@@ -33,7 +33,7 @@ describe("GraphQLRateLimitModule", () => {
       };
       const rateLimitModule =
         registration === "sync"
-          ? GraphQLRateLimitModule.forRoot({})
+          ? GraphQLRateLimitModule.forRoot()
           : registration === "async"
             ? GraphQLRateLimitModule.forRootAsync({ useFactory: () => ({}) })
             : GraphQLRateLimitModule;

@@ -7,7 +7,7 @@ import { GraphQLLoggerPlugin } from "./graphql-logger.plugin.js";
 describe("GraphQLLoggerModule", () => {
   it.each([
     ["direct", () => GraphQLLoggerModule],
-    ["forRoot", () => GraphQLLoggerModule.forRoot({})],
+    ["forRoot", () => GraphQLLoggerModule.forRoot()],
     [
       "forRootAsync",
       () => GraphQLLoggerModule.forRootAsync({ useFactory: () => ({}) }),
