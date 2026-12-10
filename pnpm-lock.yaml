@@ -2815,6 +2815,10 @@ importers:
         version: 4.6.5
 
   packages/temporary-directory:
+    dependencies:
+      '@nest-boot/common':
+        specifier: workspace:^
+        version: link:../common
     devDependencies:
       '@nest-boot/eslint':
         specifier: workspace:^

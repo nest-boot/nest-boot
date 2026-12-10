@@ -1,56 +1,22 @@
-import { stat } from "node:fs/promises";
-import { basename, dirname } from "node:path";
+import { mkdir, mkdtempDisposable, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
 
 import { RequestContext } from "@nest-boot/request-context";
 
-import { TemporaryDirectoryModule } from "../temporary-directory.module.js";
+import { TemporaryDirectoryCoreModule } from "../temporary-directory-core.module.js";
 import { TemporaryDirectoryService } from "./temporary-directory.service.js";
 
 describe("TemporaryDirectoryService", () => {
   const service = new TemporaryDirectoryService();
 
-  beforeEach(() => {
-    new TemporaryDirectoryModule();
+  beforeAll(() => {
+    new TemporaryDirectoryCoreModule();
   });
 
   it("rejects creation outside an active request context", async () => {
     await expect(service.create()).rejects.toThrow(
       "Temporary directory requires an active RequestContext",
-    );
-  });
-
-  it("rejects creation when the context root is not initialized", async () => {
-    RequestContext.registerMiddleware(
-      "temporary-directory",
-      async (_context, next) => await next(),
-    );
-
-    await RequestContext.run(
-      async () => {
-        await expect(service.create()).rejects.toThrow(
-          "Temporary directory context is not initialized",
-        );
-      },
-      { type: "test" },
-    );
-  });
-
-  it("creates ungrouped random children inside the request root", async () => {
-    await RequestContext.run(
-      async () => {
-        const [first, second] = await Promise.all([
-          service.create(),
-          service.create(),
-        ]);
-
-        expect(first).not.toBe(second);
-        expect(dirname(first)).toBe(dirname(second));
-        expect(basename(first)).toHaveLength(6);
-        expect(basename(second)).toHaveLength(6);
-        await expect(stat(first)).resolves.toBeDefined();
-        await expect(stat(second)).resolves.toBeDefined();
-      },
-      { type: "test" },
     );
   });
 
@@ -100,6 +66,53 @@ describe("TemporaryDirectoryService", () => {
         );
       },
       { type: "test" },
+    );
+  });
+
+  it("retries root allocation in the same request when the temp directory becomes available", async () => {
+    await using sandbox = await mkdtempDisposable(
+      join(tmpdir(), "retry-test-"),
+    );
+    const tempPath = join(sandbox.path, "tmp");
+    vi.stubEnv(process.platform === "win32" ? "TEMP" : "TMPDIR", tempPath);
+    try {
+      const child = await RequestContext.run(
+        async () => {
+          await expect(service.create()).rejects.toMatchObject({
+            code: "ENOENT",
+          });
+          await mkdir(tempPath);
+          return await service.create();
+        },
+        { type: "test" },
+      );
+
+      expect(dirname(dirname(child))).toBe(tempPath);
+      await expect(stat(dirname(child))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("finishes in-flight allocations and rejects allocations after the context ends", async () => {
+    let resume!: () => void;
+    const resumed = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const { pending, late } = await RequestContext.run(
+      () => ({
+        pending: service.create("pending"),
+        late: resumed.then(() => service.create("late")),
+      }),
+      { type: "test" },
+    );
+
+    await expect(stat(await pending)).rejects.toMatchObject({ code: "ENOENT" });
+    resume();
+    await expect(late).rejects.toThrow(
+      "Temporary directory context has finished",
     );
   });
 

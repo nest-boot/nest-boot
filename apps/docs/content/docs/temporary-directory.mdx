@@ -3,7 +3,7 @@ title: "Temporary Directory"
 description: "Allocate isolated per-request scratch directories with path-traversal validation and guaranteed automatic cleanup."
 ---
 
-`@nest-boot/temporary-directory` manages bounded-lifetime scratch directories tied to [Request Context](/docs/request-context). Each active context receives an isolated root directory under the operating system's temp folder (`<os.tmpdir()>/nest-boot-XXXXXX`) backed by Node.js `>=24.21.0` `mkdtempDisposable` (`await using`), guaranteeing recursive removal when the context finishes—whether on success or on thrown errors.
+`@nest-boot/temporary-directory` manages bounded-lifetime scratch directories tied to [Request Context](/docs/request-context). The first valid `create()` call in a request allocates its isolated root directory under the operating system's temp folder (`<os.tmpdir()>/nest-boot-XXXXXX`) backed by Node.js `>=24.21.0` `mkdtempDisposable` (`await using`), guaranteeing recursive removal when the context finishes—whether on success or on thrown errors.
 
 ## Installation
 
@@ -13,19 +13,9 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/mi
 
 ## Module Registration
 
-`TemporaryDirectoryModule` is a non-global static module (it does not expose `forRoot` or `forRootAsync`). Import `TemporaryDirectoryModule` in `AppModule` to register the `"temporary-directory"` `RequestContext` middleware, and import `TemporaryDirectoryModule` directly in each domain module whose services inject `TemporaryDirectoryService`:
+Import `TemporaryDirectoryModule` directly in the feature module that injects `TemporaryDirectoryService` to use the default `prefix` of `"nest-boot-"`. To choose another prefix, call `forRoot({ prefix: "my-app-" })` once in `AppModule`, or use `forRootAsync` to read the name from a configuration service.
 
-```ts title="src/app/app.module.ts"
-import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
-import { Module } from "@nestjs/common";
-
-import { ReportModule } from "./report/report.module.js";
-
-@Module({
-  imports: [TemporaryDirectoryModule, ReportModule],
-})
-export class AppModule {}
-```
+For example, the prefix `"my-app-"` produces `<os.tmpdir()>/my-app-XXXXXX`. The prefix must be a nonempty filename prefix. The module rejects `.`, `..`, and values containing `/`, `\`, `:`, or a NUL character during initialization. The package exports the `FilenamePrefix<Value>` type and uses it to check literals passed to `forRoot` and inline `forRootAsync` factories. Values read from configuration are checked at startup.
 
 ```ts title="src/app/report/report.module.ts"
 import { FileModule } from "@nest-boot/file";
@@ -86,7 +76,7 @@ export class ReportImportService {
 
 ### Directory Hierarchy & `namespace` Validation
 
-When the `"temporary-directory"` `RequestContext` middleware initializes a root context, it creates an isolated root folder `<os.tmpdir()>/nest-boot-XXXXXX`. Each `create(namespace?)` call allocates a fresh unique child directory with six random characters:
+Requests that never call `create()` perform no temporary-directory I/O. Concurrent calls in the same request, including nested contexts, share one root folder. Each `create(namespace?)` call allocates a fresh unique child directory with six random characters:
 
 ```text
 <os.tmpdir()>/nest-boot-XXXXXX/XXXXXX              # create()

@@ -6,6 +6,8 @@ Shared NestJS decorators, metadata constants, configurable module builder, condi
 
 `ConfigurableModuleBuilder` extends Nest's `ConfigurableModuleBuilder` so `forRoot(options)` / `forRootAsync(options)` configures module options at most once per application while direct module imports (`imports: [XxxModule]`) share the same singleton `XxxCoreModule` providers.
 
+Use `build({})` when `{}` is a valid default for the module. The generated synchronous method then accepts `forRoot()` and supplies those defaults to the options provider. Plain `build()` keeps the options argument required.
+
 ## `ConditionalModule`
 
 Use `ConditionalModule.registerWhen(loader, options)` to conditionally load a self-contained module (controllers, resolvers, processors, schedulers, enhancers, or lifecycle hooks) via Nest DI without deadlocking asynchronous singleton configuration:

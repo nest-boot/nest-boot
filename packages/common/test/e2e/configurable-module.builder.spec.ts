@@ -10,7 +10,7 @@ interface SampleOptions {
 const { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } =
   new ConfigurableModuleBuilder<SampleOptions>()
     .setClassMethodName("forRoot")
-    .build();
+    .build({ endpoint: "https://configured.example" });
 
 let coreInstantiations = 0;
 
@@ -70,6 +70,23 @@ describe("ConfigurableModuleBuilder - e2e", () => {
       const consumer = moduleRef.get(ConsumerService);
       expect(consumer.sampleService.endpoint).toBe("https://preset.example");
       expect(moduleRef.get(SampleService)).toBe(consumer.sampleService);
+      expect(coreInstantiations).toBe(1);
+    } finally {
+      await moduleRef.close();
+    }
+  });
+
+  it("injects the configured defaults for no-argument registration", async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [SampleModule.forRoot(), FeatureImportingStaticSampleModule],
+    }).compile();
+    try {
+      expect(moduleRef.get(MODULE_OPTIONS_TOKEN)).toEqual({
+        endpoint: "https://configured.example",
+      });
+      expect(moduleRef.get(ConsumerService).sampleService.endpoint).toBe(
+        "https://configured.example",
+      );
       expect(coreInstantiations).toBe(1);
     } finally {
       await moduleRef.close();

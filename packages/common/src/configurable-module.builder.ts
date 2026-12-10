@@ -24,7 +24,8 @@ type SingletonConfigurableModuleBuilderOptions = Omit<
 /**
  * Factory that creates Nest Boot configurable modules whose static module import
  * provides default preset behavior while `forRoot` / `forRootAsync` globally
- * supplies override options without duplicating the core module.
+ * supplies override options without duplicating the core module. Synchronous
+ * registration accepts no arguments when built with default options.
  */
 export class ConfigurableModuleBuilder<
   ModuleOptions = Record<string, unknown>,
@@ -163,7 +164,28 @@ export class ConfigurableModuleBuilder<
     StaticMethodKey,
     FactoryClassMethodKey,
     ExtraModuleDefinitionOptions
-  > {
+  >;
+  /**
+   * Builds a module whose synchronous registration can omit the options argument.
+   * @param defaultOptions - Options supplied when the caller omits the argument.
+   * @returns The configurable module host with optional synchronous registration.
+   */
+  build(
+    defaultOptions: ModuleOptions & Partial<ExtraModuleDefinitionOptions>,
+  ): ConfigurableModuleHost<
+    ModuleOptions,
+    StaticMethodKey,
+    FactoryClassMethodKey,
+    ExtraModuleDefinitionOptions
+  > & {
+    ConfigurableModuleClass: Record<
+      StaticMethodKey,
+      (options?: typeof defaultOptions) => DynamicModule
+    >;
+  };
+  build(
+    defaultOptions?: ModuleOptions & Partial<ExtraModuleDefinitionOptions>,
+  ) {
     class ConfigurableOptionsHostModule {}
     Global()(ConfigurableOptionsHostModule);
     Module({})(ConfigurableOptionsHostModule);
@@ -308,6 +330,16 @@ export class ConfigurableModuleBuilder<
 
     const built = configured.build();
     tokenHolder.token = built.MODULE_OPTIONS_TOKEN;
+    if (defaultOptions !== undefined) {
+      const moduleClass = built.ConfigurableModuleClass;
+      const register = moduleClass[methodName as `${StaticMethodKey}`];
+      // Nest uses the calling subclass as the dynamic module target.
+      Object.defineProperty(moduleClass, methodName, {
+        value(this: typeof moduleClass, options = defaultOptions) {
+          return Reflect.apply(register, this, [options]);
+        },
+      });
+    }
     return built;
   }
 }

@@ -105,7 +105,8 @@ Publishable `@nest-boot/*` or internal library packages use `@nest-boot/eslint/l
 
 - `src/index.ts` is the public barrel export.
 - `src/<name>.module.ts` and optional `src/<name>.module-definition.ts` live directly in `src/` (not nested folders).
-- `src/<name>.module-definition.ts` must build `ConfigurableModuleClass` with `new ConfigurableModuleBuilder().setClassMethodName("forRoot").build()` from `@nest-boot/common` and declare nothing else (move tokens/constants to `src/<name>.constants.ts`).
+- `src/<name>.module-definition.ts` exports the result of `ConfigurableModuleBuilder` from `@nest-boot/common` with `.setClassMethodName("forRoot")`. Keep independent tokens and constants in `src/<name>.constants.ts`.
+- To support `forRoot()` without arguments, pass typed defaults to the Nest Boot builder, for example `.build({})` when an empty object satisfies the options type. Plain `.build()` requires an argument for synchronous registration. Static imports use defaults supplied by the module’s own providers.
 - Role folders under `src/`:
   - `types/<kebab>.type.ts` (exported `type` aliases)
   - `interfaces/<kebab>.interface.ts` (exported `interface` declarations)

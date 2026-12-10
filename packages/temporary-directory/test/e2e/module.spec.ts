@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 
-import { Controller, Get, type INestApplication } from "@nestjs/common";
+import { Controller, Get, type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 
@@ -23,13 +23,18 @@ class TemporaryDirectoryController {
   }
 }
 
+@Module({
+  imports: [TemporaryDirectoryModule],
+  controllers: [TemporaryDirectoryController],
+})
+class FeatureModule {}
+
 describe("TemporaryDirectoryModule HTTP integration", () => {
   let app: INestApplication;
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      imports: [TemporaryDirectoryModule],
-      controllers: [TemporaryDirectoryController],
+      imports: [FeatureModule],
     }).compile();
 
     app = module.createNestApplication();

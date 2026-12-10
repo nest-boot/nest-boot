@@ -1,9 +1,9 @@
 # @nest-boot/temporary-directory
 
-Request-context-scoped temporary directories for NestJS applications. Every
-request receives an isolated root under the operating system's temporary
-directory, and the complete root is removed automatically when the request
-context finishes.
+Request-context-scoped temporary directories for NestJS applications. The first valid
+`create()` call in a request allocates its isolated root under the operating
+system's temporary directory. Concurrent calls share this root, which is
+removed automatically when the request context finishes.
 
 ## Requirements
 
@@ -19,7 +19,7 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context
 
 ## Module Registration
 
-Import `TemporaryDirectoryModule` directly in each module whose providers inject `TemporaryDirectoryService`. It does not expose `forRoot()` or `forRootAsync()`.
+Import `TemporaryDirectoryModule` directly in each module whose providers inject `TemporaryDirectoryService`. To customize the request directory name prefix, register `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` in the root module. The default `prefix` is `"nest-boot-"`.
 
 ```typescript
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";

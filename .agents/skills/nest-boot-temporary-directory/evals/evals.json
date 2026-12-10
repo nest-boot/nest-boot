@@ -4,10 +4,10 @@
     {
       "id": 1,
       "prompt": "帮我在 Nest Boot v8 的 ExportModule 中使用 @nest-boot/temporary-directory 生成临时 ZIP 文件并上传到工作区文件存储，请问 TemporaryDirectoryModule 需要怎么注册？namespace 参数可以直接传用户上传的文件名吗？",
-      "expected_output": "Imports TemporaryDirectoryModule in both AppModule and ExportModule (no @Global() wrapper), passes a static ASCII namespace matching /^[A-Za-z0-9_-]{1,64}$/ rather than user filenames, awaits S3 upload before returning, and lets RequestContext clean up the temporary directory.",
+      "expected_output": "Imports TemporaryDirectoryModule directly in ExportModule for the default prefix, passes a static ASCII namespace matching /^[A-Za-z0-9_-]{1,64}$/ rather than user filenames, awaits S3 upload before returning, and lets RequestContext clean up the temporary directory.",
       "files": [],
       "expectations": [
-        "Imports TemporaryDirectoryModule in AppModule and directly in ExportModule (explaining it is not @Global())",
+        "Imports TemporaryDirectoryModule directly in ExportModule and treats AppModule configuration as optional",
         "Rejects passing arbitrary user filenames as namespace because namespace must match /^[A-Za-z0-9_-]{1,64}$/",
         "Awaits all stream/upload work inside the active RequestContext without manual rm calls or persisting temporary paths"
       ]
@@ -20,6 +20,17 @@
       "expectations": [
         "Explains that third-party stream/event callbacks may lose AsyncLocalStorage RequestContext propagation",
         "Calls await temporaryDirectoryService.create(...) at the outer controller/interceptor/processor boundary and passes the resolved string path into callbacks"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "我们希望导出任务产生的请求目录叫 report-XXXXXX。普通请求也会在系统临时目录下产生空目录吗？同一任务两次 create('csv') 会返回同一路径吗？",
+      "expected_output": "Configure TemporaryDirectoryModule.forRoot({ prefix: \"report-\" }) once and import TemporaryDirectoryModule in the consuming feature. The first valid create allocates the root directly under tmpdir. The two calls share the request root and csv namespace and return distinct children.",
+      "files": [],
+      "expectations": [
+        "Places the report- prefix on the request root directly under tmpdir",
+        "Explains that requests which never call create allocate no directory",
+        "Distinguishes the shared root and namespace from the unique child created by each call"
       ]
     }
   ]
