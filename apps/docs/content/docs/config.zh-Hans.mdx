@@ -100,6 +100,8 @@ import { PaymentModule } from "@/app/payment/payment.module.js";
 export class AppModule {}
 ```
 
+在根模块调用 `ConfigModule.forRoot()` 可提前加载环境文件。官方 `ConditionalModule` 会等待加载完成。自行按环境变量注册模块时，先 `await ConfigModule.envVariablesLoaded`，再读取 `process.env`。静态导入和 `forRootAsync()` 在创建 provider 时加载。
+
 <Callout type="warn" title="禁止在 ConfigModule.forRoot 与 forRootAsync 中传入 load">
 `ConfigModuleOptions` 刻意移除了 `isGlobal` 与 `load` 选项。向 `ConfigModule.forRoot(...)` 或 `ConfigModule.forRootAsync(...)` 传入 `load` 会在应用启动时直接抛出异常：
 

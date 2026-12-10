@@ -100,6 +100,8 @@ import { PaymentModule } from "@/app/payment/payment.module.js";
 export class AppModule {}
 ```
 
+Call `ConfigModule.forRoot()` to load environment files before Nest creates providers. The official `ConditionalModule` waits for this load. For your own environment-dependent registration, await `ConfigModule.envVariablesLoaded` before reading `process.env`. Bare imports and `forRootAsync()` load during provider initialization.
+
 <Callout type="warn" title="load is prohibited on ConfigModule.forRoot and forRootAsync">
 `ConfigModuleOptions` intentionally omits both `isGlobal` and `load`. Passing `load` to `ConfigModule.forRoot(...)` or `ConfigModule.forRootAsync(...)` throws an error at startup:
 

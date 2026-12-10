@@ -1,4 +1,8 @@
-import { type DynamicModule, Module } from "@nestjs/common";
+import {
+  type ConfigurableModuleAsyncOptions,
+  type DynamicModule,
+  Module,
+} from "@nestjs/common";
 import {
   type ConfigFactory,
   ConfigModule as BaseConfigModule,
@@ -12,6 +16,8 @@ import {
 import { ConfigurableModuleClass } from "./config.module-definition.js";
 import { ConfigCoreModule } from "./config-core.module.js";
 import { ConfigFeatureHostModule } from "./config-feature-host.module.js";
+import type { ConfigModuleOptions } from "./types/config-module-options.type.js";
+import { loadConfigEnvironment } from "./utils/load-config-environment.util.js";
 
 /**
  * Environment configuration module backed by `@nestjs/config`.
@@ -27,6 +33,41 @@ import { ConfigFeatureHostModule } from "./config-feature-host.module.js";
   exports: [ConfigCoreModule],
 })
 export class ConfigModule extends ConfigurableModuleClass {
+  /**
+   * Waits for pending environment loads started by forRoot.
+   * @returns The upstream environment readiness promise.
+   */
+  static get envVariablesLoaded(): Promise<void> {
+    return BaseConfigModule.envVariablesLoaded;
+  }
+
+  /**
+   * Starts environment loading during module registration.
+   * @param options - Environment file, parsing, and validation options.
+   * @returns The configured module.
+   */
+  static override forRoot(options: ConfigModuleOptions = {}): DynamicModule {
+    return {
+      module: this,
+      imports: [
+        loadConfigEnvironment(options).then((environment) =>
+          super.forRoot({ environment }),
+        ),
+      ],
+    };
+  }
+
+  /**
+   * Loads environment options supplied through dependency injection.
+   * @param options - Async registration and its dependencies.
+   * @returns The configured module.
+   */
+  static override forRootAsync(
+    options: ConfigurableModuleAsyncOptions<ConfigModuleOptions>,
+  ): DynamicModule {
+    return super.forRootAsync(options);
+  }
+
   private static createFeatureHostModule() {
     class HostModule extends ConfigFeatureHostModule {}
     Module({})(HostModule);

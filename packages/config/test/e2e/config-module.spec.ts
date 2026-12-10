@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { ConfigurableModuleBuilder } from "@nest-boot/common";
 import { Inject, Injectable, Module } from "@nestjs/common";
+import { ConditionalModule } from "@nestjs/config";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
@@ -36,6 +37,36 @@ describe("ConfigModule (e2e)", () => {
     }
     touchedKeys.clear();
     rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it("loads the environment before Nest scans conditional imports", async () => {
+    const key = "NB_EARLY_FEATURE";
+    trackKey(key);
+    const envFilePath = join(tempDir, "early.env");
+    writeFileSync(envFilePath, key + "=on\n");
+
+    @Module({})
+    class OptionalFeature {}
+
+    const validate = vi.fn(async (env: Record<string, unknown>) => env);
+    const root = ConfigModule.forRoot({ envFilePath, validate });
+    const feature = ConditionalModule.registerWhen(
+      OptionalFeature,
+      (env) => env[key] === "on",
+    );
+    await ConfigModule.envVariablesLoaded;
+    expect(process.env[key]).toBe("on");
+
+    const ref = await Test.createTestingModule({
+      imports: [root, feature],
+    }).compile();
+    try {
+      expect(ref.get(OptionalFeature)).toBeInstanceOf(OptionalFeature);
+      expect(ref.get(ConfigService).get(key)).toBe("on");
+      expect(validate).toHaveBeenCalledTimes(1);
+    } finally {
+      await ref.close();
+    }
   });
 
   it("scopes ConfigService to modules that explicitly import ConfigModule", async () => {

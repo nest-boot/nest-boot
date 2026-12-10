@@ -17,3 +17,5 @@ export class FeatureModule {}
 ```
 
 Override preset options at the application root via `ConfigModule.forRoot(options)` or `ConfigModule.forRootAsync(options)`, or register namespaced factories per module via `ConfigModule.forFeature(factory)`.
+
+Call `ConfigModule.forRoot()` to start loading environment files during module registration. Before reading `process.env` for a conditional import, await `ConfigModule.envVariablesLoaded`. The official `@nestjs/config` `ConditionalModule` already waits for it. Bare imports and DI-based `forRootAsync()` load configuration during provider initialization.
