@@ -118,11 +118,6 @@ export type Scalars = {
    */
   UserApiKeyFilter: { input: any; output: any };
   /**
-   * A filter for UserFile that accepts MongoDB query syntax.
-   * Supported fields: filename, mime_type, created_at
-   */
-  UserFileFilter: { input: any; output: any };
-  /**
    * A filter for User that accepts MongoDB query syntax.
    * Supported fields: name, email, created_at
    */
@@ -936,16 +931,6 @@ export type CreateUserApiKeyResult = {
   entity: UserApiKey;
 };
 
-/** Source URL and optional metadata for importing a file owned by the current authenticated user. */
-export type CreateUserFileInput = {
-  /** Optional accessibility alternative text up to 1,000 characters. Pass null to clear. */
-  alt?: InputMaybe<Scalars["String"]["input"]>;
-  /** Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update. */
-  filename?: InputMaybe<Scalars["String"]["input"]>;
-  /** HTTP or HTTPS source URL to import into permanent file storage (typically `TemporaryFileUpload.resourceUrl`). */
-  originalSource: Scalars["String"]["input"];
-};
-
 /** Profile details, initial password, and optional platform roles and permissions for administratively creating a user. */
 export type CreateUserInput = {
   /** Unique primary email address for the new user. */
@@ -1745,8 +1730,6 @@ export type Mutation = {
   createUser: CreateUserPayload;
   /** Issues a new personal API key for the current authenticated user and returns its plaintext token once. */
   createUserApiKey: CreateUserApiKeyResult;
-  /** Imports a staged source URL into a user-owned managed file and schedules background ingestion. */
-  createUserFile: UserFile;
   /** Creates a new workspace with the current authenticated user as its initial owner. */
   createWorkspace: CreateWorkspacePayload;
   /** Issues a new workspace API key in the selected workspace and returns its plaintext token once. */
@@ -1779,8 +1762,6 @@ export type Mutation = {
   deleteSystemAccount: SystemAccount;
   /** Permanently deletes a platform user account by UUID. */
   deleteUser: DeleteUserPayload;
-  /** Marks an unreferenced user-owned file for deletion and background storage cleanup, returning its UUID. */
-  deleteUserFile: Scalars["ID"]["output"];
   /** Permanently deletes the selected workspace and all of its tenant resources. */
   deleteWorkspace: DeleteWorkspacePayload;
   /** Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its UUID. */
@@ -1893,8 +1874,6 @@ export type Mutation = {
   updateUser: UpdateUserPayload;
   /** Updates the display name, expiration, or permissions of an active personal API key. */
   updateUserApiKey: UserApiKey;
-  /** Updates the display filename or alternative text of a user-owned file. */
-  updateUserFile: UserFile;
   /** Updates the display name or URL slug of the selected workspace. */
   updateWorkspace: UpdateWorkspacePayload;
   /** Updates the display name, expiration, or permissions of an active workspace API key. */
@@ -2002,10 +1981,6 @@ export type MutationCreateUserApiKeyArgs = {
   input: CreateUserApiKeyInput;
 };
 
-export type MutationCreateUserFileArgs = {
-  input: CreateUserFileInput;
-};
-
 export type MutationCreateWorkspaceArgs = {
   input: CreateWorkspaceInput;
 };
@@ -2068,10 +2043,6 @@ export type MutationDeleteSystemAccountArgs = {
 };
 
 export type MutationDeleteUserArgs = {
-  id: Scalars["ID"]["input"];
-};
-
-export type MutationDeleteUserFileArgs = {
   id: Scalars["ID"]["input"];
 };
 
@@ -2301,11 +2272,6 @@ export type MutationUpdateUserArgs = {
 export type MutationUpdateUserApiKeyArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateUserApiKeyInput;
-};
-
-export type MutationUpdateUserFileArgs = {
-  id: Scalars["ID"]["input"];
-  input: UpdateUserFileInput;
 };
 
 export type MutationUpdateWorkspaceArgs = {
@@ -3498,14 +3464,6 @@ export type UpdateUserApiKeyInput = {
   permissions?: InputMaybe<Array<UserApiKeyPermission>>;
 };
 
-/** The metadata changes to apply to a user-owned file. Omit a field to keep its current value. */
-export type UpdateUserFileInput = {
-  /** Optional accessibility alternative text up to 1,000 characters. Pass null to clear. */
-  alt?: InputMaybe<Scalars["String"]["input"]>;
-  /** Display file name including extension. Defaults to the name from `originalSource` on creation, or keeps the current name when omitted on update. */
-  filename?: InputMaybe<Scalars["String"]["input"]>;
-};
-
 /** Profile and email fields an administrator can update on a user account. Omit a field to keep its current value. */
 export type UpdateUserInput = {
   /** Replacement primary email address for the user. */
@@ -3600,10 +3558,6 @@ export type User = {
   email: Scalars["String"]["output"];
   /** Whether the user's email address has been verified. */
   emailVerified: Scalars["Boolean"]["output"];
-  /** Finds a managed file owned by this user by UUID, or returns null if not found. */
-  file?: Maybe<UserFile>;
-  /** Managed files owned by this user, with cursor pagination and optional reference-status filtering. */
-  files: UserFileConnection;
   /** The user's unique UUIDv7 identifier. */
   id: Scalars["ID"]["output"];
   /** URL of the user's avatar image, or null if unset. */
@@ -3653,23 +3607,6 @@ export type UserApiKeysArgs = {
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<UserApiKeyOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
-};
-
-/** An authenticated person or application user account on the platform. */
-export type UserFileArgs = {
-  id: Scalars["ID"]["input"];
-};
-
-/** An authenticated person or application user account on the platform. */
-export type UserFilesArgs = {
-  after?: InputMaybe<Scalars["String"]["input"]>;
-  before?: InputMaybe<Scalars["String"]["input"]>;
-  filter?: InputMaybe<Scalars["UserFileFilter"]["input"]>;
-  first?: InputMaybe<Scalars["Int"]["input"]>;
-  last?: InputMaybe<Scalars["Int"]["input"]>;
-  orderBy?: InputMaybe<UserFileOrder>;
-  query?: InputMaybe<Scalars["String"]["input"]>;
-  used?: InputMaybe<Scalars["Boolean"]["input"]>;
 };
 
 /** An authenticated person or application user account on the platform. */
@@ -3895,73 +3832,6 @@ export type UserEdge = {
   node: User;
 };
 
-/** A managed file owned by a user account, with lifecycle status, reference tracking, and signed download URL. */
-export type UserFile = {
-  __typename?: "UserFile";
-  /** Optional alternative text describing the file for accessibility. Null if unset. */
-  alt?: Maybe<Scalars["String"]["output"]>;
-  /** When the file record was created, in UTC. */
-  createdAt: Scalars["DateTime"]["output"];
-  /** Original or updated display file name including extension. */
-  filename: Scalars["String"]["output"];
-  /** The file's unique UUIDv7 identifier. */
-  id: Scalars["ID"]["output"];
-  /** Whether at least one domain resource currently holds an active reference to this file. */
-  isUsed: Scalars["Boolean"]["output"];
-  /** When the file metadata was last modified, in UTC. Null if never modified after creation. */
-  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** Detected MIME media type of the stored file (such as `image/png`). Null until ingestion finishes. */
-  mimeType?: Maybe<Scalars["String"]["output"]>;
-  /** Size of the stored file in bytes. Null until ingestion finishes. */
-  size?: Maybe<Scalars["Int"]["output"]>;
-  /** Current ingestion or deletion lifecycle status of the file. */
-  status: FileStatus;
-  /** When the file record was last updated, in UTC. */
-  updatedAt: Scalars["DateTime"]["output"];
-  /** Short-lived signed download URL for the file. Null unless `status` is `READY`. */
-  url?: Maybe<Scalars["String"]["output"]>;
-  /** The user account that owns this file, or null if the caller is not permitted to read that user record. */
-  user?: Maybe<User>;
-};
-
-/** A paginated connection of user-owned files and pagination metadata. */
-export type UserFileConnection = {
-  __typename?: "UserFileConnection";
-  /** A list of edges. */
-  edges: Array<UserFileEdge>;
-  /** Information to aid in pagination. */
-  pageInfo: PageInfo;
-};
-
-/** An auto-generated type which holds one UserFile and a cursor during pagination. */
-export type UserFileEdge = {
-  __typename?: "UserFileEdge";
-  /** A cursor for use in pagination. */
-  cursor: Scalars["String"]["output"];
-  /** The item at the end of UserFileEdge. */
-  node: UserFile;
-};
-
-/** Ordering options for user file connections. */
-export type UserFileOrder = {
-  /** The ordering direction. */
-  direction: OrderDirection;
-  /** The field to order user files by. */
-  field: UserFileOrderField;
-};
-
-/** Properties by which user file connections can be ordered. */
-export const UserFileOrderField = {
-  /** Order user files by `created_at`. */
-  CREATED_AT: "CREATED_AT",
-  /** Order user files by `filename`. */
-  FILENAME: "FILENAME",
-  /** Order user files by unique identifier. */
-  ID: "ID",
-} as const;
-
-export type UserFileOrderField =
-  (typeof UserFileOrderField)[keyof typeof UserFileOrderField];
 /** Ordering options for user connections. */
 export type UserOrder = {
   /** The ordering direction. */

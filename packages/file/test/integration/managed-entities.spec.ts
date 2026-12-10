@@ -25,8 +25,10 @@ import {
   FileStatus,
   replaceFileReferences,
   UserFile,
+  UserFileModule,
   UserFileService,
   WorkspaceFile,
+  WorkspaceFileModule,
   WorkspaceFileService,
 } from "../../src/index.js";
 import { FileQueue } from "../../src/queues/file.queue.js";
@@ -52,7 +54,8 @@ it("registers user and workspace files, cascades references, and purges only orp
       FileModule.forRootAsync({
         useFactory: () => ({ s3: { bucket: "test" } }),
       }),
-      FileModule.forFeature([Document, PersonalNote, User, Workspace]),
+      UserFileModule.forFeature([PersonalNote, User]),
+      WorkspaceFileModule.forFeature([Document, Workspace]),
     ],
   }).compile();
   try {
@@ -534,6 +537,7 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
         entities: [],
       }),
       FileModule.forRoot({ s3: { bucket: "test" } }),
+      WorkspaceFileModule,
     ],
   }).compile();
   try {

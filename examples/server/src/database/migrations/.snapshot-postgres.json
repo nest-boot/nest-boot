@@ -2761,23 +2761,6 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": true,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
         "workspace_id": {
           "name": "workspace_id",
           "type": "uuid",
@@ -2804,7 +2787,7 @@
           "keyName": "file_id_index",
           "primary": false,
           "unique": false,
-          "where": "((\"user_id\" is null and \"workspace_id\" is null) or \"status\" != 'ready')"
+          "where": "(\"workspace_id\" is null or \"status\" != 'ready')"
         },
         {
           "columnNames": ["id"],
@@ -2819,22 +2802,6 @@
           "composite": false,
           "constraint": true,
           "keyName": "file_storage_key_unique",
-          "primary": false,
-          "unique": true
-        },
-        {
-          "columnNames": ["user_id", "created_at"],
-          "composite": true,
-          "constraint": false,
-          "keyName": "file_user_id_created_at_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": ["user_id", "id"],
-          "composite": true,
-          "constraint": true,
-          "keyName": "file_user_id_id_unique",
           "primary": false,
           "unique": true
         },
@@ -2857,20 +2824,10 @@
       ],
       "checks": [
         {
-          "name": "file_owner_check",
-          "expression": "num_nonnulls(\"user_id\", \"workspace_id\") <= 1",
-          "definition": "check (num_nonnulls(\"user_id\", \"workspace_id\") <= 1)"
-        },
-        {
           "name": "file_status_check",
           "expression": "\"status\" in ('pending', 'processing', 'failed', 'ready', 'deleting')",
           "definition": "check (\"status\" in ('pending', 'processing', 'failed', 'ready', 'deleting'))",
           "columnName": "status"
-        },
-        {
-          "name": "file_user_audit_check",
-          "expression": "\"user_id\" is null or (\"created_by_id\" is null and \"last_modified_by_id\" is null)",
-          "definition": "check (\"user_id\" is null or (\"created_by_id\" is null and \"last_modified_by_id\" is null))"
         }
       ],
       "triggers": [
@@ -2879,7 +2836,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "if (new.\"user_id\" is not null and new.\"user_id\" is distinct from old.\"user_id\") or (new.\"workspace_id\" is not null and new.\"workspace_id\" is distinct from old.\"workspace_id\") then raise exception 'File owner cannot be changed' using errcode = '42501'; end if; return new;"
+          "body": "if (new.\"workspace_id\" is not null and new.\"workspace_id\" is distinct from old.\"workspace_id\") then raise exception 'File owner cannot be changed' using errcode = '42501'; end if; return new;"
         },
         {
           "name": "set_last_modified_by",
@@ -2913,14 +2870,6 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "file_user_id_foreign": {
-          "columnNames": ["user_id"],
-          "constraintName": "file_user_id_foreign",
-          "localTableName": "public.file",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.user",
-          "deleteRule": "set null"
-        },
         "file_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
           "constraintName": "file_workspace_id_foreign",
@@ -2937,8 +2886,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "((\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid and \"workspace_id\" is null) or (\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and \"user_id\" is null))",
-          "check": "((\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid and \"workspace_id\" is null) or (\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and \"user_id\" is null))"
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
         },
         {
           "name": "file_delete_worker_only",
@@ -3100,30 +3049,13 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": true,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
         "workspace_id": {
           "name": "workspace_id",
           "type": "uuid",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
-          "nullable": true,
+          "nullable": false,
           "unique": true,
           "length": null,
           "precision": null,
@@ -3169,22 +3101,6 @@
           "unique": true
         },
         {
-          "columnNames": ["user_id", "file_id"],
-          "composite": true,
-          "constraint": false,
-          "keyName": "file_reference_user_id_file_id_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": ["user_id", "id"],
-          "composite": true,
-          "constraint": true,
-          "keyName": "file_reference_user_id_id_unique",
-          "primary": false,
-          "unique": true
-        },
-        {
           "columnNames": ["workspace_id", "file_id"],
           "composite": true,
           "constraint": false,
@@ -3203,11 +3119,6 @@
       ],
       "checks": [
         {
-          "name": "file_reference_owner_scope_check",
-          "expression": "num_nonnulls(\"user_id\", \"workspace_id\") = 1",
-          "definition": "check (num_nonnulls(\"user_id\", \"workspace_id\") = 1)"
-        },
-        {
           "name": "file_reference_owner_type_check",
           "expression": "\"owner_type\" in ('comment', 'issue')",
           "definition": "check (\"owner_type\" in ('comment', 'issue'))"
@@ -3219,7 +3130,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "if new.\"user_id\" is distinct from old.\"user_id\" or new.\"workspace_id\" is distinct from old.\"workspace_id\" then raise exception 'File reference owner cannot be changed' using errcode = '42501'; end if; return new;"
+          "body": "if new.\"workspace_id\" is distinct from old.\"workspace_id\" then raise exception 'File reference owner cannot be changed' using errcode = '42501'; end if; return new;"
         },
         {
           "name": "set_updated_at",
@@ -3254,14 +3165,6 @@
           "referencedTableName": "public.issue",
           "deleteRule": "cascade"
         },
-        "file_reference_user_id_foreign": {
-          "columnNames": ["user_id"],
-          "constraintName": "file_reference_user_id_foreign",
-          "localTableName": "public.file_reference",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.user",
-          "deleteRule": "cascade"
-        },
         "file_reference_workspace_id_foreign": {
           "columnNames": ["workspace_id"],
           "constraintName": "file_reference_workspace_id_foreign",
@@ -3278,8 +3181,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "((\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid and \"workspace_id\" is null) or (\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and \"user_id\" is null))",
-          "check": "((\"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid and \"workspace_id\" is null) or (\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and \"user_id\" is null))"
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
         },
         {
           "name": "file_reference_target_scope",
@@ -3287,7 +3190,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (\n      select 1 from \"public\".\"file\"\n      where \"file\".\"id\" = \"file_reference\".\"file_id\" and \"file\".\"status\" = 'ready'\n        and ((\"file_reference\".\"user_id\" is not null and \"file_reference\".\"workspace_id\" is null and \"file\".\"user_id\" = \"file_reference\".\"user_id\") or (\"file_reference\".\"workspace_id\" is not null and \"file_reference\".\"user_id\" is null and \"file\".\"workspace_id\" = \"file_reference\".\"workspace_id\"))\n      for share of \"file\"\n    ) and ((\"owner_type\" = 'comment' and exists (\n      select 1 from \"public\".\"comment\" as target\n      where target.\"id\" = \"file_reference\".\"owner_id\"\n        and \"file_reference\".\"workspace_id\" is not null and \"file_reference\".\"user_id\" is null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )) or (\"owner_type\" = 'issue' and exists (\n      select 1 from \"public\".\"issue\" as target\n      where target.\"id\" = \"file_reference\".\"owner_id\"\n        and \"file_reference\".\"workspace_id\" is not null and \"file_reference\".\"user_id\" is null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )))"
+          "check": "exists (\n      select 1 from \"public\".\"file\"\n      where \"file\".\"id\" = \"file_reference\".\"file_id\" and \"file\".\"status\" = 'ready'\n        and (\"file_reference\".\"workspace_id\" is not null and \"file\".\"workspace_id\" = \"file_reference\".\"workspace_id\")\n      for share of \"file\"\n    ) and ((\"owner_type\" = 'comment' and exists (\n      select 1 from \"public\".\"comment\" as target\n      where target.\"id\" = \"file_reference\".\"owner_id\"\n        and \"file_reference\".\"workspace_id\" is not null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )) or (\"owner_type\" = 'issue' and exists (\n      select 1 from \"public\".\"issue\" as target\n      where target.\"id\" = \"file_reference\".\"owner_id\"\n        and \"file_reference\".\"workspace_id\" is not null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )))"
         }
       ],
       "rlsEnabled": true

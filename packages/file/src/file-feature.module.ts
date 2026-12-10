@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
 
-/** Carries one domain’s file reference owner registration. */
+/** Holds a domain's owner registrations and field resolvers. */
 @Module({})
 export class FileFeatureModule {}

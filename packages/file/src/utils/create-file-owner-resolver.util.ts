@@ -1,7 +1,6 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { WorkspaceService } from "@nest-boot/auth";
 import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
-import type { FactoryProvider } from "@nestjs/common";
+import type { Type } from "@nestjs/common";
 
 import { ReferencedUserFileConnectionArgs } from "../dtos/referenced-user-file-connection.args.js";
 import { ReferencedWorkspaceFileConnectionArgs } from "../dtos/referenced-workspace-file-connection.args.js";
@@ -13,14 +12,25 @@ import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
 import { resolveFileOwnerScope } from "./resolve-file-owner-scope.util.js";
 
 /**
- * Creates the paginated files field for a registered user or workspace resource.
- * @param entity - GraphQL object and ORM entity that owns the references.
- * @returns Provider that exposes the field when the corresponding file scope is enabled.
+ * Creates a native NestJS resolver class exposing the paginated `files` field
+ * for a registered user-scoped or workspace-scoped GraphQL object entity.
+ * @param entity - GraphQL object and ORM entity that owns the file references.
+ * @param expectedScope - Optional expected scope to validate against entity metadata.
+ * @returns Resolver class provider for the entity's ownership scope.
+ * @throws {Error} When `expectedScope` does not match the entity's resolved ownership scope.
  */
 export function createFileOwnerResolver(
   entity: EntityCtor<FileReferenceOwner>,
-): FactoryProvider {
+  expectedScope?: "user" | "workspace",
+): Type {
   const scope = resolveFileOwnerScope(entity);
+  if (expectedScope && scope !== expectedScope) {
+    const targetModule =
+      scope === "user" ? "UserFileModule" : "WorkspaceFileModule";
+    throw new Error(
+      `File reference owner "${entity.name}" belongs to the "${scope}" scope; register it via ${targetModule}.forFeature([${entity.name}])`,
+    );
+  }
 
   if (scope === "user") {
     @Resolver(() => entity)
@@ -40,12 +50,7 @@ export function createFileOwnerResolver(
       }
     }
 
-    return {
-      provide: UserFileOwnerResolver,
-      inject: [UserFileService],
-      useFactory: (files: UserFileService | null) =>
-        files ? new UserFileOwnerResolver(files) : null,
-    };
+    return UserFileOwnerResolver;
   }
 
   @Resolver(() => entity)
@@ -68,12 +73,5 @@ export function createFileOwnerResolver(
     }
   }
 
-  return {
-    provide: WorkspaceFileOwnerResolver,
-    inject: [WorkspaceFileService, WorkspaceService],
-    useFactory: (
-      files: WorkspaceFileService | null,
-      workspaces: WorkspaceService | null,
-    ) => (files && workspaces ? new WorkspaceFileOwnerResolver(files) : null),
-  };
+  return WorkspaceFileOwnerResolver;
 }

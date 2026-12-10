@@ -33,7 +33,7 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
     LoggerModule,
     DatabaseDynamicModule,
     AuthDynamicModule,
-    FileModule,
+    FileModule.forRoot(),
     GraphQLModule,
     GraphQLLoggerModule,
     GraphQLRateLimitDynamicModule,

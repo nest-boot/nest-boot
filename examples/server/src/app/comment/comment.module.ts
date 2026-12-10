@@ -1,6 +1,6 @@
 import { AuthModule } from '@nest-boot/auth';
 import { DatabaseModule } from '@nest-boot/database';
-import { FileModule } from '@nest-boot/file';
+import { WorkspaceFileModule } from '@nest-boot/file';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { Module } from '@nestjs/common';
 
@@ -29,7 +29,7 @@ const tools = [
 @Module({
   imports: [
     DatabaseModule.forFeature({ repositories: [CommentRepository] }),
-    FileModule.forFeature([Comment]),
+    WorkspaceFileModule.forFeature([Comment]),
     AuthModule,
     FileMarkdownModule,
     GraphQLConnectionModule,

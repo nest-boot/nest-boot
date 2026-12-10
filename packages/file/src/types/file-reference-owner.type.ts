@@ -1,9 +1,7 @@
-import type { User, WithUser, WithWorkspace, Workspace } from "@nest-boot/auth";
-import type { BaseEntity } from "@nest-boot/database";
+import type { UserFileReferenceOwner } from "./user-file-reference-owner.type.js";
+import type { WorkspaceFileReferenceOwner } from "./workspace-file-reference-owner.type.js";
 
 /** Resource that can own persisted file references within a user or workspace scope. */
 export type FileReferenceOwner =
-  | (BaseEntity & WithUser)
-  | (BaseEntity & WithWorkspace)
-  | User
-  | Workspace;
+  | UserFileReferenceOwner
+  | WorkspaceFileReferenceOwner;

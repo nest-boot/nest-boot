@@ -1,7 +1,7 @@
 import { AuthModule } from '@nest-boot/auth';
 import { CustomFieldModule } from '@nest-boot/custom-field';
 import { DatabaseModule } from '@nest-boot/database';
-import { FileModule } from '@nest-boot/file';
+import { WorkspaceFileModule } from '@nest-boot/file';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
@@ -67,7 +67,7 @@ const tools = [
       ],
     }),
     CustomFieldModule.forFeature([Issue]),
-    FileModule.forFeature([Issue]),
+    WorkspaceFileModule.forFeature([Issue]),
     AuthModule,
     FileMarkdownModule,
     GraphQLConnectionModule,

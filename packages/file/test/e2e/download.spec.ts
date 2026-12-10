@@ -8,6 +8,7 @@ import {
   Controller,
   type ExecutionContext,
   Get,
+  Inject,
   Injectable,
   Module,
   type NestInterceptor,
@@ -15,7 +16,7 @@ import {
   UseInterceptors,
   VersioningType,
 } from "@nestjs/common";
-import { APP_GUARD, Reflector } from "@nestjs/core";
+import { APP_GUARD, Reflector, RouterModule } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { Observable } from "rxjs";
 
@@ -50,8 +51,18 @@ class ProtectedController {
   }
 }
 
+const DOWNLOAD_HEADER = Symbol("DOWNLOAD_HEADER");
+
+@Module({
+  providers: [{ provide: DOWNLOAD_HEADER, useValue: "from-async-import" }],
+  exports: [DOWNLOAD_HEADER],
+})
+class DownloadHeaderModule {}
+
 @Injectable()
 class DownloadHeaderInterceptor implements NestInterceptor {
+  constructor(@Inject(DOWNLOAD_HEADER) private readonly header: string) {}
+
   intercept(
     context: ExecutionContext,
     next: { handle: () => Observable<unknown> },
@@ -59,7 +70,7 @@ class DownloadHeaderInterceptor implements NestInterceptor {
     context
       .switchToHttp()
       .getResponse<{ setHeader: (name: string, value: string) => void }>()
-      .setHeader("x-download-enhanced", "true");
+      .setHeader("x-download-enhanced", this.header);
     return next.handle();
   }
 }
@@ -122,66 +133,60 @@ it("signs and redirects a file link with the JWT module imported by FileModule",
 
 it.each([
   {
-    label: "when explicitly disabled (sync)",
-    factory: () =>
-      FileModule.forRoot({
-        s3: { bucket: "files" },
-        redirect: { enabled: false },
-      }),
-    expectedError: "Storage downloads are disabled",
+    label: "when only the static module is imported",
+    factory: () => {
+      vi.stubEnv("S3_BUCKET", "files");
+      return FileModule;
+    },
   },
   {
     label: "when explicitly disabled (async)",
     factory: () =>
       FileModule.forRootAsync({
+        fileRedirectController: false,
         useFactory: () => ({
           s3: { bucket: "files" },
-          redirect: { enabled: false, baseURL: "unused" },
+          redirect: { baseURL: "unused" },
         }),
       }),
-    expectedError: "Storage downloads are disabled",
   },
-])(
-  "leaves the download path free $label",
-  async ({ factory, expectedError }) => {
-    @Public()
-    @Controller("files")
-    class CustomDownloadController {
-      @Get("*key")
-      getFile(): { custom: boolean } {
-        return { custom: true };
-      }
+])("leaves the download path free $label", async ({ factory }) => {
+  @Public()
+  @Controller("files")
+  class CustomDownloadController {
+    @Get("*key")
+    getFile(): { custom: boolean } {
+      return { custom: true };
     }
+  }
 
-    @Module({ controllers: [CustomDownloadController] })
-    class CustomDownloadModule {}
+  @Module({ controllers: [CustomDownloadController] })
+  class CustomDownloadModule {}
 
-    const module = await Test.createTestingModule({
-      imports: [FileTestModule, factory(), CustomDownloadModule],
-    }).compile();
-    const app = module.createNestApplication();
-    try {
-      await app.listen(0, "127.0.0.1");
-      const response = await fetch(
-        `${await app.getUrl()}/files/files/file.txt`,
-      );
-      expect(response.status).toBe(200);
-      await expect(response.json()).resolves.toEqual({ custom: true });
-      await expect(
-        app
-          .get(FileLinkService)
-          .createFileDownloadUrl("files/file.txt", { subject: "user:42" }),
-      ).rejects.toThrow(expectedError);
-    } finally {
-      await app.close();
-      vi.unstubAllEnvs();
-    }
-  },
-);
+  const module = await Test.createTestingModule({
+    imports: [FileTestModule, factory(), CustomDownloadModule],
+  }).compile();
+  const app = module.createNestApplication();
+  try {
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch(`${await app.getUrl()}/files/files/file.txt`);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ custom: true });
+    const links = app.get(FileLinkService);
+    const key = "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png";
+    expect(links.parseFileDownloadUrl(`/files/${key}`)).toBeUndefined();
+    await expect(
+      links.createFileDownloadUrl(key, { subject: "user:42" }),
+    ).rejects.toThrow("Storage downloads are disabled");
+  } finally {
+    await app.close();
+    vi.unstubAllEnvs();
+  }
+});
 
 it.each([
   {
-    registration: "direct",
+    registration: "default",
     path: undefined,
     route: "files",
     excluded: false,
@@ -199,13 +204,13 @@ it.each([
     excluded: true,
   },
 ] as const)(
-  "mounts the $registration download route at $route (excluded: $excluded) with @Public() and VERSION_NEUTRAL by default",
+  "mounts the $registration download route at $route (excluded: $excluded) with @Public() and a version-neutral GET",
   async ({ registration, path: configuredPath, route, excluded }) => {
     vi.stubEnv("S3_BUCKET", "files");
     getSignedUrlMock.mockResolvedValue(
       "https://files.example.com/image.png?signature=example",
     );
-    const prefix = registration === "direct" ? "" : "gateway/api";
+    const prefix = registration === "default" ? "" : "gateway/api";
     const rootPath = registration === "async" ? "tenant-a" : "";
     const key =
       "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.preview #? %.png";
@@ -223,28 +228,44 @@ it.each([
         .mockResolvedValue({ ...expectedPayload, exp }),
     };
 
-    const options = {
+    const runtimeOptions = {
       s3: { bucket: "files", ...(rootPath ? { rootPath } : {}) },
       redirect: {
         baseURL: "https://downloads.example.com",
-        path: configuredPath,
-        ...(registration === "async"
-          ? {
-              decorators: [
-                Public(),
-                UseInterceptors(DownloadHeaderInterceptor),
-              ],
-            }
-          : {}),
       },
     };
+    const fileRedirectController = {
+      path: configuredPath,
+      ...(registration === "async"
+        ? {
+            decorators: [
+              Controller({ version: "2" }),
+              Public(),
+              UseInterceptors(DownloadHeaderInterceptor),
+            ],
+          }
+        : {}),
+    };
     const registeredModule = {
-      direct: FileModule,
-      sync: FileModule.forRoot(options),
-      async: FileModule.forRootAsync({ useFactory: () => options }),
+      default: FileModule.forRoot(),
+      sync: FileModule.forRoot({
+        ...runtimeOptions,
+        fileRedirectController,
+      }),
+      async: FileModule.forRootAsync({
+        imports: [DownloadHeaderModule],
+        fileRedirectController,
+        useFactory: () => runtimeOptions,
+      }),
     }[registration];
     const module = await Test.createTestingModule({
-      imports: [FileTestModule, registeredModule],
+      imports: [
+        FileTestModule,
+        registeredModule,
+        ...(registration === "async"
+          ? [RouterModule.register([{ path: "business", module: FileModule }])]
+          : []),
+      ],
       controllers: [ProtectedController],
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
     })
@@ -276,7 +297,7 @@ it.each([
       const effectivePrefix = prefix && !excluded ? `/${prefix}` : "";
       const missingPath = `${effectivePrefix}/${route}/404`;
       expect(links.missingFileDownloadUrl).toBe(
-        `${registration === "direct" ? "" : options.redirect.baseURL}${missingPath}`,
+        `${registration === "default" ? "" : runtimeOptions.redirect.baseURL}${missingPath}`,
       );
       const missing = await fetch(new URL(missingPath, baseAppUrl), {
         redirect: "manual",
@@ -288,13 +309,13 @@ it.each([
       expect(getSignedUrlMock).not.toHaveBeenCalled();
       const path = `${effectivePrefix}/${route}/files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.preview%20%23%3F%20%25.png`;
       expect(link).toBe(
-        `${registration === "direct" ? "" : options.redirect.baseURL}${path}?token=signed-token`,
+        `${registration === "default" ? "" : runtimeOptions.redirect.baseURL}${path}?token=signed-token`,
       );
       expect(links.parseFileDownloadUrl(link)).toBe(key);
       expect(links.parseFileDownloadUrl(`${path}?token=signed-token`)).toBe(
         key,
       );
-      if (registration === "direct") {
+      if (registration === "default") {
         expect(
           links.parseFileDownloadUrl(
             `https://api.example.com${path}?token=signed-token`,
@@ -318,9 +339,11 @@ it.each([
       const response = await fetch(url, { redirect: "manual" });
       expect(response.status).toBe(302);
       if (registration === "async") {
-        expect(response.headers.get("x-download-enhanced")).toBe("true");
+        expect(response.headers.get("x-download-enhanced")).toBe(
+          "from-async-import",
+        );
       }
-      if (registration !== "direct") {
+      if (registration !== "default") {
         const defaultRoute = new URL(
           `/${prefix}/files/files/file.txt`,
           baseAppUrl,
@@ -382,7 +405,7 @@ it.each([
       expect((await fetch(url, { redirect: "manual" })).status).toBe(401);
 
       expect(getSignedUrlMock).toHaveBeenCalledTimes(1);
-      if (registration === "direct") {
+      if (registration === "default") {
         await expect(
           links.createFileDownloadUrl("404", { subject: "user:42" }),
         ).rejects.toThrow("Invalid storage download key");
@@ -414,7 +437,7 @@ it.each([
     () =>
       FileModule.forRoot({
         s3: { bucket: "files" },
-        redirect: { path: "/files/:id" },
+        fileRedirectController: { path: "/files/:id" },
       }),
     "File redirect path must contain only static URL segments",
   ],
@@ -433,9 +456,11 @@ it.each([
   "rejects invalid redirect options with %s",
   async (_, register, message) => {
     await expect(
-      Test.createTestingModule({
-        imports: [FileTestModule, register()],
-      }).compile(),
+      (async () => {
+        await Test.createTestingModule({
+          imports: [FileTestModule, register()],
+        }).compile();
+      })(),
     ).rejects.toThrow(message);
   },
 );

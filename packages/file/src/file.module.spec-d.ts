@@ -2,10 +2,15 @@ import type { User, WithUser, WithWorkspace, Workspace } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import { expectTypeOf } from "vitest";
 
-import type { FileModule } from "./file.module.js";
+import type { UserFileModule } from "./user-file.module.js";
+import type { WorkspaceFileModule } from "./workspace-file.module.js";
 
-// EntityCtor<FileReferenceOwner> constructor accepted by FileModule.forFeature.
-type Owner = Parameters<typeof FileModule.forFeature>[0][number];
+// EntityCtor<UserFileReferenceOwner> accepted by UserFileModule.forFeature.
+type UserOwner = Parameters<typeof UserFileModule.forFeature>[0][number];
+// EntityCtor<WorkspaceFileReferenceOwner> accepted by WorkspaceFileModule.forFeature.
+type WorkspaceOwner = Parameters<
+  typeof WorkspaceFileModule.forFeature
+>[0][number];
 
 declare class PlainScopedResource {
   id: string;
@@ -24,14 +29,20 @@ declare class NullableUserResource extends BaseEntity {
   user: WithUser<true>["user"];
 }
 
-expectTypeOf(WorkspaceScopedResource).toExtend<Owner>();
-expectTypeOf(UserScopedResource).toExtend<Owner>();
-expectTypeOf<typeof User>().toExtend<Owner>();
-expectTypeOf<typeof Workspace>().toExtend<Owner>();
-expectTypeOf(BaseEntity).not.toExtend<Owner>();
-expectTypeOf(PlainScopedResource).not.toExtend<Owner>();
-expectTypeOf(NullableWorkspaceResource).not.toExtend<Owner>();
-expectTypeOf(NullableUserResource).not.toExtend<Owner>();
+expectTypeOf(UserScopedResource).toExtend<UserOwner>();
+expectTypeOf<typeof User>().toExtend<UserOwner>();
+expectTypeOf(WorkspaceScopedResource).not.toExtend<UserOwner>();
+expectTypeOf<typeof Workspace>().not.toExtend<UserOwner>();
+expectTypeOf(BaseEntity).not.toExtend<UserOwner>();
+expectTypeOf(NullableUserResource).not.toExtend<UserOwner>();
+
+expectTypeOf(WorkspaceScopedResource).toExtend<WorkspaceOwner>();
+expectTypeOf<typeof Workspace>().toExtend<WorkspaceOwner>();
+expectTypeOf(UserScopedResource).not.toExtend<WorkspaceOwner>();
+expectTypeOf<typeof User>().not.toExtend<WorkspaceOwner>();
+expectTypeOf(BaseEntity).not.toExtend<WorkspaceOwner>();
+expectTypeOf(PlainScopedResource).not.toExtend<WorkspaceOwner>();
+expectTypeOf(NullableWorkspaceResource).not.toExtend<WorkspaceOwner>();
 
 type PublicServices = Extract<
   keyof typeof import("./index.js"),

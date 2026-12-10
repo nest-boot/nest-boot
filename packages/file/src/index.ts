@@ -30,7 +30,9 @@ export { WorkspaceFilesResolver } from "./resolvers/workspace-files.resolver.js"
 export { FileService } from "./services/file.service.js";
 export { UserFileService } from "./services/user-file.service.js";
 export { WorkspaceFileService } from "./services/workspace-file.service.js";
+export { UserFileModule } from "./user-file.module.js";
 export { createFileMapping } from "./utils/create-file-mapping.util.js";
 export { createFileReferenceSchema } from "./utils/create-file-reference-schema.util.js";
 export { createFileSchema } from "./utils/create-file-schema.util.js";
 export { replaceFileReferences } from "./utils/replace-file-references.util.js";
+export { WorkspaceFileModule } from "./workspace-file.module.js";

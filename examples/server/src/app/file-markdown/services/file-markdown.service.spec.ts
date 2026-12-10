@@ -8,6 +8,7 @@ import {
   FileModule,
   FileService,
   type WorkspaceFile,
+  WorkspaceFileModule,
   WorkspaceFileService,
 } from '@nest-boot/file';
 import { ApplicationConfig } from '@nestjs/core';
@@ -44,6 +45,7 @@ beforeAll(async () => {
         entities: [],
       }),
       FileModule.forRoot({ s3: { bucket: 'test', region: 'us-east-1' } }),
+      WorkspaceFileModule,
     ],
     providers: [FileMarkdownService],
   }).compile();

@@ -34,6 +34,7 @@ import {
   FileModule,
   FileStatus,
   WorkspaceFile,
+  WorkspaceFileModule,
   WorkspaceFileService,
 } from "../../src/index.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
@@ -94,7 +95,7 @@ class ServerUploadProcessor extends BaseProcessor {
 }
 
 @Module({
-  imports: [FileModule, QueueModule],
+  imports: [FileModule, WorkspaceFileModule, QueueModule],
   providers: [ServerUploadQueue, ServerUploadProcessor],
 })
 class FeatureModule {}

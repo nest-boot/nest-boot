@@ -4,10 +4,10 @@
     {
       "id": 1,
       "prompt": "我们要在 Nest Boot v8 应用的 Document 实体中支持工作区文件附件以及 Markdown 正文插图（支持统计未被引用的文件并在删除文件后优雅降级为 404 占位图）。请说明前端上传、后端 Module 注册、事务保存引用、读取签名以及后台 Worker 的完整接入方案。",
-      "expected_output": "Registers FileModule at root and FileModule.forFeature([Document]) in DocumentModule, grants WorkspaceFile CASL abilities, outlines createTemporaryFileUploads -> S3 POST -> createWorkspaceFile -> READY polling, strips query tokens on write while calling replaceFileReferences(em, document, fileIds) in the transaction, re-signs URLs in @ResolveField, and runs nb queue start --queue file --queue schedule.",
+      "expected_output": "Configures FileModule.forRoot() (with WorkspaceFileModule) at root and registers WorkspaceFileModule.forFeature([Document]) in DocumentModule (re-exporting WorkspaceFileModule for WorkspaceFileService injection), grants WorkspaceFile CASL abilities, outlines createTemporaryFileUploads -> S3 POST -> createWorkspaceFile -> READY polling, strips query tokens on write while calling replaceFileReferences(em, document, fileIds) in the transaction, re-signs URLs in @ResolveField, and runs nb queue start --queue file --queue schedule.",
       "files": [],
       "expectations": [
-        "Uses @nest-boot/file (FileModule and FileModule.forFeature([Document])) rather than removed @nest-boot/staged-upload",
+        "Uses @nest-boot/file (FileModule.forRoot() at root and WorkspaceFileModule.forFeature([Document]) in DocumentModule rather than non-existent FileModule.forFeature / FileModule.forRoot({ owners }) or legacy @nest-boot/staged-upload)",
         "Describes browser staging via createTemporaryFileUploads -> S3 multipart POST -> createWorkspaceFile and 1-day S3 lifecycle rule on tmp/",
         "Persists unsigned managed file paths on write, rewrites missing workspace images to missingFileUrl, and calls replaceFileReferences(em, document, fileIds) inside the same transaction",
         "Signs download URLs dynamically on read when can('read', WorkspaceFile) holds and starts background workers via nb queue start --queue file --queue schedule"
@@ -16,10 +16,10 @@
     {
       "id": 2,
       "prompt": "How do I upload a server-generated PDF stream directly into a workspace's file library in `@nest-boot/file` without going through GraphQL `createTemporaryFileUploads`?",
-      "expected_output": "Imports FileModule in the feature module, injects WorkspaceFileService, and calls workspaceFileService.uploadWorkspaceFile(workspace, { filename, contentType: 'application/pdf', data: readableStream }).",
+      "expected_output": "Imports WorkspaceFileModule in the feature module, injects WorkspaceFileService, and calls workspaceFileService.uploadWorkspaceFile(workspace, { filename, contentType: 'application/pdf', data: readableStream }).",
       "files": [],
       "expectations": [
-        "Imports static FileModule in the consuming feature module and injects WorkspaceFileService",
+        "Imports WorkspaceFileModule (or WorkspaceFileModule.forFeature([...])) in the consuming feature module and injects WorkspaceFileService",
         "Calls workspaceFileService.uploadWorkspaceFile(workspace, { filename, contentType, data }) with the stream/buffer"
       ]
     }

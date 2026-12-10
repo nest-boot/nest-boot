@@ -1,5 +1,11 @@
 import { Entity } from "@mikro-orm/decorators/legacy";
-import { AuthModule, mixinUser, mixinWorkspace, Public } from "@nest-boot/auth";
+import {
+  AuthGuard,
+  AuthModule,
+  mixinUser,
+  mixinWorkspace,
+  Public,
+} from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import {
   GraphQLForbiddenError,
@@ -23,11 +29,11 @@ import request from "supertest";
 import { FILE_REFERENCE_OWNERS } from "../../src/file.constants.js";
 import {
   FileModule,
-  FileService,
+  UserFileModule,
   UserFileService,
+  WorkspaceFileModule,
   WorkspaceFileService,
 } from "../../src/index.js";
-import { TemporaryFileUploadResolver } from "../../src/resolvers/temporary-file-upload.resolver.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 import { FileTestModule } from "../fixtures/file-test.module.js";
 
@@ -96,6 +102,7 @@ describe("FileModule GraphQL registration", () => {
       }
     }
 
+    const guardedHandlers = new Set<string>();
     const module = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -104,19 +111,38 @@ describe("FileModule GraphQL registration", () => {
         DatabaseModule.forFeature({
           entities: [InternalNote, PublicNote, PersonalDraft],
         }),
-        FileModule.forFeature([InternalNote, PublicNote, PersonalDraft]),
-        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+        WorkspaceFileModule.forFeature([InternalNote, PublicNote]),
+        UserFileModule.forFeature([PersonalDraft]),
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          fieldResolverEnhancers: ["guards"],
+          graphiql: false,
+        }),
       ],
-      providers: [NoteResolver],
-    }).compile();
+      providers: [
+        NoteResolver,
+        {
+          provide: APP_GUARD,
+          useFactory: () => ({
+            canActivate(context: ExecutionContext) {
+              guardedHandlers.add(context.getHandler().name);
+              return true;
+            },
+          }),
+        },
+      ],
+    })
+      .overrideProvider(AuthGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
     const app = module.createNestApplication();
     try {
       await app.init();
-      expect(module.get(FILE_REFERENCE_OWNERS)).toEqual([
-        InternalNote,
-        PublicNote,
-        PersonalDraft,
-      ]);
+      expect(
+        module.get(FILE_REFERENCE_OWNERS, { strict: false, each: true }).flat(),
+      ).toEqual(
+        expect.arrayContaining([InternalNote, PublicNote, PersonalDraft]),
+      );
       const response = await request(app.getHttpServer())
         .post("/graphql")
         .send({
@@ -196,32 +222,13 @@ describe("FileModule GraphQL registration", () => {
       });
       expect(listWorkspaceSpy).toHaveBeenCalledOnce();
       expect(listUserSpy).toHaveBeenCalledOnce();
+      expect(guardedHandlers).toContain("files");
     } finally {
       await app.close();
     }
   });
 
-  it("starts FileModule without a GraphQL HTTP endpoint", async () => {
-    const module = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        FileModule.forRoot({ s3: { bucket: "test-bucket" } }),
-      ],
-    }).compile();
-    const app = module.createNestApplication();
-    try {
-      await app.init();
-      expect(app.get(FileService)).toBeInstanceOf(FileService);
-      await request(app.getHttpServer())
-        .post("/graphql")
-        .send({ query: "{ __typename }" })
-        .expect(404);
-    } finally {
-      await app.close();
-    }
-  });
-
-  it("applies the global guard to uploads with default decorators and omits workspace mutations without workspace Auth", async () => {
+  it("applies the global guard to uploads with default decorators and omits workspace mutations unless WorkspaceFileModule is imported", async () => {
     const directRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -235,6 +242,7 @@ describe("FileModule GraphQL registration", () => {
             secretAccessKey: "secret-key",
           },
         }),
+        UserFileModule,
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [
@@ -249,9 +257,6 @@ describe("FileModule GraphQL registration", () => {
       expect(directRef.get(FileStorageService)).toBeInstanceOf(
         FileStorageService,
       );
-      expect(directRef.get(TemporaryFileUploadResolver)).toBeInstanceOf(
-        TemporaryFileUploadResolver,
-      );
       const schema = directRef.get(GraphQLSchemaHost).schema;
       expect(
         schema.getMutationType()?.getFields().createTemporaryFileUploads,
@@ -259,11 +264,12 @@ describe("FileModule GraphQL registration", () => {
       expect(
         schema.getMutationType()?.getFields().createUserFile,
       ).toBeDefined();
-      // Without workspace Auth enabled, workspace file types and mutations are omitted.
+      // With workspace scope disabled, workspace file types and mutations are omitted.
       expect(
         schema.getMutationType()?.getFields().createWorkspaceFile,
       ).toBeUndefined();
       expect(schema.getType("WorkspaceFile")).toBeUndefined();
+      expect(() => directRef.get(WorkspaceFileService)).toThrow();
 
       // Default decorators=[] respects global APP_GUARD.
       const blocked = await request(directApp.getHttpServer())
@@ -279,7 +285,7 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("ignores registered reference owners from a disabled scope while exposing the enabled scope", async () => {
+  it("exposes only the imported file scope module and rejects mismatched forFeature owners", async () => {
     @ObjectType("DisabledWorkspaceNote")
     @Entity()
     class DisabledWorkspaceNote extends mixinWorkspace(BaseEntity) {}
@@ -287,6 +293,17 @@ describe("FileModule GraphQL registration", () => {
     @ObjectType("EnabledUserNote")
     @Entity()
     class EnabledUserNote extends mixinUser(BaseEntity) {}
+
+    expect(() =>
+      UserFileModule.forFeature([DisabledWorkspaceNote as never]),
+    ).toThrow(
+      'File reference owner "DisabledWorkspaceNote" belongs to the "workspace" scope',
+    );
+    expect(() =>
+      WorkspaceFileModule.forFeature([EnabledUserNote as never]),
+    ).toThrow(
+      'File reference owner "EnabledUserNote" belongs to the "user" scope',
+    );
 
     @Resolver()
     class MixedScopeResolver {
@@ -304,14 +321,11 @@ describe("FileModule GraphQL registration", () => {
     const scopedRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
-        FileModule.forRoot({
-          ...testStorage,
-          workspace: { enabled: false },
-        }),
+        FileModule.forRoot(testStorage),
         DatabaseModule.forFeature({
           entities: [DisabledWorkspaceNote, EnabledUserNote],
         }),
-        FileModule.forFeature([DisabledWorkspaceNote, EnabledUserNote]),
+        UserFileModule.forFeature([EnabledUserNote]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [MixedScopeResolver],
@@ -343,14 +357,13 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("omits both user and workspace file GraphQL APIs when disabled in FileModuleOptions", async () => {
+  it("omits both user and workspace file GraphQL APIs and temporary upload when disabled", async () => {
     const standaloneRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
         FileModule.forRoot({
           ...testStorage,
-          user: { enabled: false },
-          workspace: { enabled: false },
+          temporaryFileUploadResolver: false,
         }),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
@@ -362,7 +375,7 @@ describe("FileModule GraphQL registration", () => {
       const schema = standaloneRef.get(GraphQLSchemaHost).schema;
       expect(
         schema.getMutationType()?.getFields().createTemporaryFileUploads,
-      ).toBeDefined();
+      ).toBeUndefined();
       expect(
         schema.getMutationType()?.getFields().createUserFile,
       ).toBeUndefined();
@@ -376,12 +389,13 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("applies custom upload decorators from forRootAsync and returns presigned upload targets", async () => {
-    const decoratedRef = await Test.createTestingModule({
+  it("presigns uploads with async options, custom decorators, and a restricted GraphQL schema", async () => {
+    @Module({
       imports: [
-        FileTestModule,
-        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
         FileModule.forRootAsync({
+          temporaryFileUploadResolver: {
+            decorators: [Public(), AllowUpload()],
+          },
           useFactory: async () => {
             await new Promise<void>((resolve) => setImmediate(resolve));
             return {
@@ -391,17 +405,27 @@ describe("FileModule GraphQL registration", () => {
                 forcePathStyle: true,
               },
               upload: {
-                decorators: [Public(), AllowUpload()],
                 limits: [{ fileSize: 1024, mimeTypes: ["image/*"] }],
               },
             };
           },
         }),
       ],
-      providers: [
-        HealthQueryResolver,
-        { provide: APP_GUARD, useClass: UploadMetaGuard },
+      providers: [HealthQueryResolver],
+    })
+    class UploadModule {}
+
+    const decoratedRef = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        UploadModule,
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          graphiql: false,
+          include: [UploadModule, FileModule],
+        }),
       ],
+      providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],
     }).compile();
     const decoratedApp = decoratedRef.createNestApplication();
     decoratedApp.useLogger(false);
@@ -455,102 +479,24 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("includes resolvers from a directly imported FileModule", async () => {
-    @Module({
-      imports: [FileModule],
-      providers: [HealthQueryResolver],
-    })
-    class FeatureImportingBareModule {}
-
-    vi.stubEnv("S3_BUCKET", "test-bucket");
-    const includedRef = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        FeatureImportingBareModule,
-        GraphQLModule.forRoot({
-          autoSchemaFile: true,
-          graphiql: false,
-          include: [FeatureImportingBareModule, FileModule],
-        }),
-      ],
-    }).compile();
-    const includedApp = includedRef.createNestApplication();
-    includedApp.useLogger(false);
-    try {
-      await includedApp.init();
-      expect(
-        includedRef.get(GraphQLSchemaHost).schema.getMutationType()?.getFields()
-          .createTemporaryFileUploads,
-      ).toBeDefined();
-    } finally {
-      await includedApp.close();
-      vi.unstubAllEnvs();
-    }
+  it("rejects malformed upload resolver options during module registration", () => {
+    expect(() =>
+      FileModule.forRoot({
+        ...testStorage,
+        temporaryFileUploadResolver: null as never,
+      }),
+    ).toThrow("File upload resolver options must be an object");
   });
 
-  it("includes resolvers with decorators from a configured FileModule", async () => {
-    @Module({
-      imports: [
-        FileModule.forRoot({
-          ...testStorage,
-          upload: { decorators: [Public(), AllowUpload()] },
-        }),
-      ],
-      providers: [HealthQueryResolver],
-      exports: [FileModule],
-    })
-    class FeatureImportingConfiguredModule {}
-
-    const configuredIncludedRef = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        FeatureImportingConfiguredModule,
-        GraphQLModule.forRoot({
-          autoSchemaFile: true,
-          graphiql: false,
-          include: [FeatureImportingConfiguredModule, FileModule],
-        }),
-      ],
-      providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],
-    }).compile();
-    const configuredIncludedApp = configuredIncludedRef.createNestApplication();
-    configuredIncludedApp.useLogger(false);
-    try {
-      await configuredIncludedApp.init();
-      const allowedIncluded = await request(
-        configuredIncludedApp.getHttpServer(),
-      )
-        .post("/graphql")
-        .send({
-          query:
-            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
-        })
-        .expect(200);
-      expect(allowedIncluded.body.errors).toBeUndefined();
-      expect(
-        allowedIncluded.body.data?.createTemporaryFileUploads,
-      ).toHaveLength(1);
-    } finally {
-      await configuredIncludedApp.close();
-    }
-  });
-
-  it.each([
-    [
-      "forRoot",
-      () => FileModule.forRoot({ ...testStorage, upload: null as never }),
-    ],
-    [
-      "forRootAsync",
-      () =>
-        FileModule.forRootAsync({
-          useFactory: () => ({ ...testStorage, upload: null as never }),
-        }),
-    ],
-  ] as const)("rejects invalid upload options with %s", async (_, register) => {
+  it("rejects malformed upload settings returned by an async factory", async () => {
     await expect(
       Test.createTestingModule({
-        imports: [FileTestModule, register()],
+        imports: [
+          FileTestModule,
+          FileModule.forRootAsync({
+            useFactory: () => ({ ...testStorage, upload: null as never }),
+          }),
+        ],
       }).compile(),
     ).rejects.toThrow("File upload options must be an object");
   });

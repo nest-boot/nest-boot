@@ -12,6 +12,7 @@ import { ApplicationConfig } from "@nestjs/core";
 
 import {
   DEFAULT_FILE_URL_EXPIRES_IN,
+  FILE_REDIRECT_PATH,
   MISSING_FILE_DOWNLOAD_SEGMENT,
   MODULE_OPTIONS_TOKEN,
 } from "../file.constants.js";
@@ -23,7 +24,7 @@ import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js
 import { isPermanentFileKey } from "../utils/is-permanent-file-key.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
-import { resolveDownloadPath } from "../utils/resolve-download-path.util.js";
+import { DEFAULT_FILE_PATH } from "../utils/resolve-download-path.util.js";
 import { FileStorageService } from "./file-storage.service.js";
 
 const DOWNLOAD_JWT_SCOPE = {
@@ -38,7 +39,6 @@ export class FileLinkService {
   private readonly downloadExpiresIn: number;
   private readonly redirectOptions: FileRedirectOptions;
   private readonly downloadOrigin: string;
-  private readonly downloadPath: string;
 
   constructor(
     private readonly fileStorageService: FileStorageService,
@@ -47,14 +47,15 @@ export class FileLinkService {
     @Inject(MODULE_OPTIONS_TOKEN) options: FileModuleOptions,
     @Optional()
     private readonly applicationConfig?: ApplicationConfig,
+    @Optional()
+    @Inject(FILE_REDIRECT_PATH)
+    private readonly downloadPath?: string,
   ) {
-    const redirect = options.redirect;
-    this.redirectOptions =
-      redirect?.enabled === false ? { enabled: false } : (redirect ?? {});
-    this.downloadPath = resolveDownloadPath(this.redirectOptions.path);
-    const base = this.redirectOptions.baseURL
-      ? new URL(this.redirectOptions.baseURL)
-      : undefined;
+    this.redirectOptions = options.redirect ?? {};
+    const base =
+      this.downloadPath && this.redirectOptions.baseURL
+        ? new URL(this.redirectOptions.baseURL)
+        : undefined;
     if (base && base.protocol !== "http:" && base.protocol !== "https:") {
       throw new Error("File redirect baseURL must use HTTP or HTTPS");
     }
@@ -82,7 +83,7 @@ export class FileLinkService {
     key: string,
     options: FileDownloadUrlOptions,
   ): Promise<string> {
-    if (this.redirectOptions.enabled === false) {
+    if (!this.downloadPath) {
       throw new Error("Storage downloads are disabled");
     }
     if (typeof options.subject !== "string" || !options.subject.trim()) {
@@ -144,7 +145,7 @@ export class FileLinkService {
    * @returns Decoded storage key when the link matches the download route, otherwise `undefined`.
    */
   parseFileDownloadUrl(url: string): string | undefined {
-    if (this.redirectOptions.enabled === false) {
+    if (!this.downloadPath) {
       return undefined;
     }
     const pathname = this.extractDownloadPathname(url);
@@ -180,7 +181,7 @@ export class FileLinkService {
    * @internal
    */
   async resolveRedirectUrl(key: string, token: unknown): Promise<string> {
-    if (this.redirectOptions.enabled === false) {
+    if (!this.downloadPath) {
       throw new NotFoundException();
     }
     if (typeof token !== "string" || !isPermanentFileKey(key)) {
@@ -237,7 +238,8 @@ export class FileLinkService {
   private appDownloadRoutePrefix(): string {
     const prefix =
       this.applicationConfig?.getGlobalPrefix().replace(/^\/+|\/+$/g, "") ?? "";
-    const routePath = `/${this.downloadPath}/*key`;
+    const path = this.downloadPath ?? DEFAULT_FILE_PATH;
+    const routePath = `/${path}/*key`;
     const excluded = this.applicationConfig
       ?.getGlobalPrefixOptions()
       .exclude?.some(
@@ -246,9 +248,7 @@ export class FileLinkService {
             route.requestMethod === RequestMethod.GET) &&
           route.pathRegex.test(routePath),
       );
-    return prefix && !excluded
-      ? `/${prefix}/${this.downloadPath}/`
-      : `/${this.downloadPath}/`;
+    return prefix && !excluded ? `/${prefix}/${path}/` : `/${path}/`;
   }
 
   private isObjectKey(key: string): boolean {

@@ -130,7 +130,7 @@ describe("FileStorageService", () => {
         region: "us-east-1",
       },
     });
-    const links = new FileLinkService(storage, jwt, {});
+    const links = new FileLinkService(storage, jwt, {}, undefined, "files");
     const { internalClient } = storageClients(storage);
     const send = vi.fn((command: unknown) =>
       Promise.resolve(
