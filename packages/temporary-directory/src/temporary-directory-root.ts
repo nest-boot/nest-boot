@@ -1,4 +1,5 @@
-import { lstat, mkdir, mkdtemp, mkdtempDisposable } from "node:fs/promises";
+import { mkdir, mkdtemp, mkdtempDisposable } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 
 /** Owns the directories allocated during one root request context. */
@@ -9,19 +10,21 @@ export class TemporaryDirectoryRoot implements AsyncDisposable {
 
   /**
    * Allocates a child, sharing the initial root allocation across callers.
-   * @param basePath - Shared parent directory of the calling application.
+   * @param prefix - Validated request directory name prefix.
    * @param namespace - Optional validated namespace.
    * @returns The unique child directory path.
    * @throws {Error} When the owning context has finished.
    */
-  async create(basePath: string, namespace?: string): Promise<string> {
+  async create(prefix: string, namespace?: string): Promise<string> {
     if (this.closed) {
       throw new Error("Temporary directory context has finished");
     }
-    this.directory ??= this.allocateRoot(basePath).catch((error: unknown) => {
-      this.directory = undefined;
-      throw error;
-    });
+    this.directory ??= mkdtempDisposable(join(tmpdir(), prefix)).catch(
+      (error: unknown) => {
+        this.directory = undefined;
+        throw error;
+      },
+    );
     const child = this.createChild(this.directory, namespace);
     this.pending.add(child);
     try {
@@ -43,26 +46,6 @@ export class TemporaryDirectoryRoot implements AsyncDisposable {
       const directory = await this.directory;
       await directory.remove();
     }
-  }
-
-  /**
-   * @param basePath - Shared parent directory under the system temp directory.
-   * @returns The disposable root directory.
-   * @throws {Error} If the shared parent is outside the application's control.
-   */
-  private async allocateRoot(basePath: string) {
-    await mkdir(basePath, { recursive: true, mode: 0o700 });
-    const stat = await lstat(basePath);
-    const uid = process.getuid?.();
-    if (
-      !stat.isDirectory() ||
-      (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o022) !== 0))
-    ) {
-      throw new Error(
-        `Temporary base directory must be owned and controlled by the application user: ${basePath}`,
-      );
-    }
-    return await mkdtempDisposable(`${basePath}${sep}`);
   }
 
   /**

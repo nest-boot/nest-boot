@@ -19,7 +19,7 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context
 
 ## Module Registration
 
-Import `TemporaryDirectoryModule` directly in each module whose providers inject `TemporaryDirectoryService`. To customize the shared parent, register `TemporaryDirectoryModule.forRoot({ baseDir: "my-app" })` in the root module. The default `baseDir` is `"nest-boot"`. Use a single directory name under the system temporary directory. On POSIX systems, an existing parent must belong to the application user and only its owner may have write permission.
+Import `TemporaryDirectoryModule` directly in each module whose providers inject `TemporaryDirectoryService`. To customize the request directory name prefix, register `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` in the root module. The default `prefix` is `"nest-boot-"`.
 
 ```typescript
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
@@ -59,8 +59,8 @@ export class ImageService {
 Node.js appends six random characters to each created directory:
 
 ```text
-<system temp>/nest-boot/XXXXXX/XXXXXX
-<system temp>/nest-boot/XXXXXX/image/XXXXXX
+<system temp>/nest-boot-XXXXXX/XXXXXX
+<system temp>/nest-boot-XXXXXX/image/XXXXXX
 ```
 
 The optional namespace must match `/^[A-Za-z0-9_-]+$/` and contain at most 64

@@ -1,6 +1,3 @@
-import { tmpdir } from "node:os";
-import { join, win32 } from "node:path";
-
 import { RequestContext } from "@nest-boot/request-context";
 import { Inject, Injectable, Optional } from "@nestjs/common";
 
@@ -16,29 +13,31 @@ const INVALID_NAMESPACE_MESSAGE =
 /** Allocates temporary directories within the current request context. */
 @Injectable()
 export class TemporaryDirectoryService {
-  private readonly basePath: string;
+  private readonly prefix: string;
 
   /**
    * Uses the configuration of the Nest application that provides this service.
    * @param options - Optional application-wide directory settings.
-   * @throws {TypeError} If baseDir is not a single directory name.
+   * @throws {TypeError} If the prefix is empty or contains path syntax.
    */
   constructor(
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     options?: TemporaryDirectoryModuleOptions,
   ) {
-    const baseDir = options?.baseDir ?? "nest-boot";
+    const prefix = options?.prefix ?? "nest-boot-";
     if (
-      !baseDir ||
-      baseDir === "." ||
-      baseDir === ".." ||
-      baseDir.includes("\0") ||
-      win32.basename(baseDir) !== baseDir
+      !prefix ||
+      prefix === "." ||
+      prefix === ".." ||
+      /[\\/:]/.test(prefix) ||
+      prefix.includes("\0")
     ) {
-      throw new TypeError("baseDir must be a single directory name");
+      throw new TypeError(
+        "prefix must be a non-empty filename prefix without path syntax",
+      );
     }
-    this.basePath = join(tmpdir(), baseDir);
+    this.prefix = prefix;
   }
 
   /**
@@ -63,6 +62,6 @@ export class TemporaryDirectoryService {
       throw new TypeError(INVALID_NAMESPACE_MESSAGE);
     }
 
-    return await root.create(this.basePath, namespace);
+    return await root.create(this.prefix, namespace);
   }
 }

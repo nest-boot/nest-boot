@@ -1,11 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  mkdtempDisposable,
-  readdir,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
@@ -42,8 +36,8 @@ describe("TemporaryDirectoryModule", () => {
       async () => {
         childPath = await service.create("audio");
         root = dirname(dirname(childPath));
-        expect(dirname(root)).toBe(join(tmpdir(), "nest-boot"));
-        expect(basename(root)).toHaveLength(6);
+        expect(dirname(root)).toBe(tmpdir());
+        expect(basename(root)).toMatch(/^nest-boot-.{6}$/);
 
         await writeFile(join(childPath, "input"), "audio");
         await expect(stat(childPath)).resolves.toBeDefined();
@@ -94,7 +88,7 @@ describe("TemporaryDirectoryModule configuration", () => {
           const root = dirname(
             await app.get(TemporaryDirectoryService).create(),
           );
-          expect(dirname(root)).toBe(join(tmpdir(), "nest-boot"));
+          expect(dirname(root)).toBe(tmpdir());
         },
         { type: "test", moduleRef: app.get(ModuleRef) },
       );
@@ -103,20 +97,21 @@ describe("TemporaryDirectoryModule configuration", () => {
     }
   });
 
-  it("leaves the base directory absent until the first valid create call", async () => {
-    const baseDir = `temp-lazy-test-${randomUUID()}`;
-    const basePath = join(tmpdir(), baseDir);
+  it("allocates one root directly under tmpdir only after the first valid create call", async () => {
+    const prefix = `temp-lazy-test-${randomUUID()}-`;
+    const roots = async () =>
+      (await readdir(tmpdir())).filter((name) => name.startsWith(prefix));
     const app = await Test.createTestingModule({
-      imports: [TemporaryDirectoryModule.forRoot({ baseDir })],
+      imports: [TemporaryDirectoryModule.forRoot({ prefix })],
     }).compile();
     const service = app.get(TemporaryDirectoryService);
     const options = { type: "test", moduleRef: app.get(ModuleRef) };
     try {
       await RequestContext.run(async () => {
         await expect(service.create("../invalid")).rejects.toThrow(TypeError);
-        await expect(stat(basePath)).rejects.toMatchObject({ code: "ENOENT" });
+        expect(await roots()).toEqual([]);
       }, options);
-      await expect(stat(basePath)).rejects.toMatchObject({ code: "ENOENT" });
+      expect(await roots()).toEqual([]);
 
       await RequestContext.run(async () => {
         const [first, second] = await Promise.all([
@@ -125,12 +120,12 @@ describe("TemporaryDirectoryModule configuration", () => {
         ]);
         expect(first).not.toBe(second);
         expect(dirname(first)).toBe(dirname(second));
-        expect(await readdir(basePath)).toEqual([basename(dirname(first))]);
+        expect(dirname(dirname(first))).toBe(tmpdir());
+        expect(await roots()).toEqual([basename(dirname(first))]);
       }, options);
-      expect(await readdir(basePath)).toEqual([]);
+      expect(await roots()).toEqual([]);
     } finally {
       await app.close();
-      await rm(basePath, { recursive: true, force: true });
     }
   });
 
@@ -157,10 +152,8 @@ describe("TemporaryDirectoryModule configuration", () => {
   it.each(["sync", "async"])(
     "uses the %s root options alongside static imports",
     async (registration) => {
-      await using base = await mkdtempDisposable(
-        join(tmpdir(), "temp-base-test-"),
-      );
-      const options = { baseDir: basename(base.path) };
+      const prefix = `test-${randomUUID()}-`;
+      const options = { prefix };
       const root =
         registration === "sync"
           ? TemporaryDirectoryModule.forRoot(options)
@@ -179,20 +172,20 @@ describe("TemporaryDirectoryModule configuration", () => {
           async () => {
             const child = await service.create();
             const requestRoot = dirname(child);
-            expect(dirname(requestRoot)).toBe(base.path);
-            expect(basename(requestRoot)).toHaveLength(6);
-            expect(await readdir(base.path)).toEqual([basename(requestRoot)]);
+            expect(dirname(requestRoot)).toBe(tmpdir());
+            expect(basename(requestRoot).startsWith(prefix)).toBe(true);
+            expect(basename(requestRoot)).toHaveLength(prefix.length + 6);
           },
           { type: "test", moduleRef: app.get(ModuleRef) },
         );
         await RequestContext.run(
           async () => {
             const child = await service.create();
-            expect(dirname(dirname(child))).toBe(base.path);
+            expect(dirname(dirname(child))).toBe(tmpdir());
+            expect(basename(dirname(child)).startsWith(prefix)).toBe(true);
           },
           { type: "worker" },
         );
-        expect(await readdir(base.path)).toEqual([]);
       } finally {
         await otherApp.close();
         await app.close();
@@ -205,14 +198,18 @@ describe("TemporaryDirectoryModule configuration", () => {
     ".",
     "..",
     "../elsewhere",
+    "drive:name",
+    "nul\0byte",
     "/absolute",
     "nested/dir",
     "nested\\dir",
-  ])("rejects an invalid baseDir %j during configuration", async (baseDir) => {
+  ])("rejects an invalid prefix %j during configuration", async (prefix) => {
     await expect(
       Test.createTestingModule({
-        imports: [TemporaryDirectoryModule.forRoot({ baseDir })],
+        imports: [TemporaryDirectoryModule.forRoot({ prefix })],
       }).compile(),
-    ).rejects.toThrow("baseDir must be a single directory name");
+    ).rejects.toThrow(
+      "prefix must be a non-empty filename prefix without path syntax",
+    );
   });
 });

@@ -3,7 +3,7 @@ title: "临时目录 (Temporary Directory)"
 description: "分配请求级隔离的临时工作目录，内置路径穿越校验与确定性的自动递归清理机制。"
 ---
 
-`@nest-boot/temporary-directory` 提供与[请求上下文 (Request Context)](/docs/request-context) 生命周期严格绑定的临时工作目录。请求中首次有效调用 `create()` 时，才会在操作系统临时目录下分配独立的根目录（`<os.tmpdir()>/nest-boot/XXXXXX`），底层基于 Node.js `>=24.21.0` 的 `mkdtempDisposable`（`await using`）实现，确保在请求正常完成或抛出异常退出时都能确定性地递归删除整个临时目录树。
+`@nest-boot/temporary-directory` 提供与[请求上下文 (Request Context)](/docs/request-context) 生命周期严格绑定的临时工作目录。请求中首次有效调用 `create()` 时，才会在操作系统临时目录下分配独立的根目录（`<os.tmpdir()>/nest-boot-XXXXXX`），底层基于 Node.js `>=24.21.0` 的 `mkdtempDisposable`（`await using`）实现，确保在请求正常完成或抛出异常退出时都能确定性地递归删除整个临时目录树。
 
 ## 安装
 
@@ -13,9 +13,9 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/mi
 
 ## 模块注册
 
-在注入 `TemporaryDirectoryService` 的业务模块中直接导入 `TemporaryDirectoryModule` 即可，`baseDir` 默认为 `"nest-boot"`。要指定其他目录名，在 `AppModule` 中调用一次 `forRoot({ baseDir: "my-app" })`，也可以通过 `forRootAsync` 从配置服务读取。
+在注入 `TemporaryDirectoryService` 的业务模块中直接导入 `TemporaryDirectoryModule` 即可，`prefix` 默认为 `"nest-boot-"`。要指定其他前缀，在 `AppModule` 中调用一次 `forRoot({ prefix: "my-app-" })`，也可以通过 `forRootAsync` 从配置服务读取。
 
-模块在系统临时目录下创建并保留 `baseDir`，每个请求仅清理自己的随机子目录。`baseDir` 必须是单个目录名。在 POSIX 系统上，已有目录必须属于应用运行用户，且只有所有者可以具有写权限。
+例如，前缀 `"my-app-"` 对应的请求目录为 `<os.tmpdir()>/my-app-XXXXXX`。请求结束时会删除该目录。
 
 ```ts title="src/app/report/report.module.ts"
 import { FileModule } from "@nest-boot/file";
@@ -79,16 +79,16 @@ export class ReportImportService {
 未调用 `create()` 的请求对临时目录没有文件系统开销。同一请求及其嵌套上下文中的并发调用共享一个根目录，每次调用 `create(namespace?)` 都会在其下生成带 6 位随机字符后缀的全新唯一子目录：
 
 ```text
-<os.tmpdir()>/nest-boot/XXXXXX/XXXXXX              # create()
-<os.tmpdir()>/nest-boot/XXXXXX/reports/XXXXXX      # create("reports")
-<os.tmpdir()>/nest-boot/XXXXXX/uploads/XXXXXX      # create("uploads")
+<os.tmpdir()>/nest-boot-XXXXXX/XXXXXX              # create()
+<os.tmpdir()>/nest-boot-XXXXXX/reports/XXXXXX      # create("reports")
+<os.tmpdir()>/nest-boot-XXXXXX/uploads/XXXXXX      # create("uploads")
 ```
 
 | 方法                 | 方法签名                                  | 校验与清理语义                                                                                                                                                                                                                            |
 | -------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `create(namespace?)` | `(namespace?: string) => Promise<string>` | 在当前 `RequestContext` 的隔离根目录下创建唯一子目录。传入 `namespace` 时，必须为匹配 `/^[A-Za-z0-9_-]{1,64}$/` 的单段静态 ASCII 标识符——空字符串、`/`、`\`、`.`、`..`、空白字符与 Unicode 字符均会抛出 `TypeError`，从根源杜绝路径穿越。 |
 
-当外层 `RequestContext` 结束时（无论是正常返回还是抛出未捕获异常），Node.js `mkdtempDisposable` 的自动释放逻辑会等效执行 `rm(rootPath, { recursive: true, force: true })`，彻底删除整个 `<os.tmpdir()>/nest-boot/XXXXXX` 目录树及其下的所有子目录与临时文件。
+当外层 `RequestContext` 结束时（无论是正常返回还是抛出未捕获异常），Node.js `mkdtempDisposable` 的自动释放逻辑会等效执行 `rm(rootPath, { recursive: true, force: true })`，彻底删除整个 `<os.tmpdir()>/nest-boot-XXXXXX` 目录树及其下的所有子目录与临时文件。
 
 <Callout type="warn">
   - **`namespace` 仅限静态标识符**：切勿将用户上传的原始文件名直接传入

@@ -5,11 +5,11 @@ import { ConfigurableModuleBuilder } from "./configurable-module.builder.js";
 
 it("allows omitted synchronous options only if the options accept an empty object", () => {
   const { ConfigurableModuleClass: OptionalModule } =
-    new ConfigurableModuleBuilder<{ baseDir?: string }>()
+    new ConfigurableModuleBuilder<{ prefix?: string }>()
       .setClassMethodName("forRoot")
       .build();
   expectTypeOf(OptionalModule.forRoot()).toEqualTypeOf<DynamicModule>();
-  OptionalModule.forRoot({ baseDir: "app" });
+  OptionalModule.forRoot({ prefix: "app" });
   // @ts-expect-error Async registration still requires options.
   OptionalModule.forRootAsync();
 

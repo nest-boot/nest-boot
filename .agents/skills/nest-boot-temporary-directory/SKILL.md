@@ -10,7 +10,7 @@ Manage bounded-lifetime temporary directories with `@nest-boot/temporary-directo
 ## Core Principles
 
 1. **Import `TemporaryDirectoryModule` in each consuming feature module.**
-   A static import registers the request-context middleware and exposes `TemporaryDirectoryService` with the default `baseDir` of `"nest-boot"`. To override the shared directory name, configure `TemporaryDirectoryModule.forRoot({ baseDir: "my-app" })` or `forRootAsync` once in `AppModule`.
+   A static import registers the request-context middleware and exposes `TemporaryDirectoryService` with the default `prefix` of `"nest-boot-"`. To override the directory name prefix, configure `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` or `forRootAsync` once in `AppModule`.
 
 2. **Allocate directories only inside an active, initialized `RequestContext`.**
    - The first valid `create()` call allocates the root. Nested contexts and concurrent calls share the allocation.
@@ -21,7 +21,7 @@ Manage bounded-lifetime temporary directories with `@nest-boot/temporary-directo
    Multer disk-storage callbacks, Busboy event handlers, or stream listeners can fire outside `AsyncLocalStorage` propagation. Call `const dir = await this.temporaryDirectoryService.create("uploads")` at the Controller, Interceptor, Processor, or Service entry boundary first, and let callbacks close over the plain `dir` string—never call `TemporaryDirectoryService.create()` inside an unpropagated event callback or store request paths on singleton class fields.
 
 4. **Finish all file consumers before the `RequestContext` exits.**
-   When the root `RequestContext` completes (whether normally or via an unhandled exception), the disposable root directory (`<os.tmpdir()>/<baseDir>/XXXXXX`) is recursively removed. Await every stream `pipeline()`, archive extraction, subprocess, or S3 upload (`uploadWorkspaceFile` / `uploadUserFile`) before returning; never hand a temporary path to a detached background promise, database row, or Redis queue payload.
+   When the root `RequestContext` completes (whether normally or via an unhandled exception), the disposable root directory (`<os.tmpdir()>/<prefix>XXXXXX`) is recursively removed. Await every stream `pipeline()`, archive extraction, subprocess, or S3 upload (`uploadWorkspaceFile` / `uploadUserFile`) before returning; never hand a temporary path to a detached background promise, database row, or Redis queue payload.
 
 5. **Validate `namespace` as a static identifier and keep cleanup ownership single.**
    Each `create(namespace?)` call creates a fresh unique subdirectory (`<root>/[<namespace>/]XXXXXX`). `namespace` is optional and restricted to `/^[A-Za-z0-9_-]{1,64}$/` (throws `TypeError` on slashes, dots, empty strings, or untrusted user filenames). Do not manually `rm -rf` directories owned by `TemporaryDirectoryService` unless reclaiming space mid-request after all handles close.
