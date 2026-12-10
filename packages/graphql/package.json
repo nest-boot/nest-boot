@@ -6,7 +6,7 @@
     "url": "https://github.com/nest-boot/nest-boot.git",
     "directory": "packages/graphql"
   },
-  "description": "GraphQL module, complexity defaults, error classes, and dynamic resolver utilities for Nest Boot applications",
+  "description": "GraphQL module, complexity defaults, error classes, and resolver configuration for Nest Boot applications",
   "author": {
     "name": "Xudong Huang",
     "email": "me@huangxudong.com",
