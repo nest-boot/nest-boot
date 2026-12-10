@@ -430,8 +430,8 @@ const structure: Linter.Config[] = [
   },
   {
     name: "@nest-boot/eslint/app/feature-module-registration",
-    files: ["src/app/**/*.module.ts"],
-    ignores: ["src/app/app.module.ts", "src/app/modules/**"],
+    files: ["src/**/*.ts"],
+    ignores: ["src/app/app.module.ts", ...testFiles],
     plugins: { "app-structure": appStructure },
     rules: {
       "app-structure/module-registration": ["error", "feature"],
@@ -440,20 +440,10 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/domain-module-exports",
     files: ["src/app/*/*.module.ts"],
-    ignores: ["src/app/modules/**"],
     plugins: { "app-structure": appStructure },
     rules: {
       "app-structure/no-database-module-reexport": "error",
       "app-structure/no-repository-export": "error",
-    },
-  },
-  {
-    name: "@nest-boot/eslint/app/dynamic-module-registration",
-    files: ["src/app/modules/*.module.ts"],
-    rules: {
-      "check-file/folder-match-with-fex": "off",
-      "check-file/filename-naming-convention": "off",
-      "app-structure/module-definition": ["error", "registration"],
     },
   },
   {

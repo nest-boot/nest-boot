@@ -22,15 +22,14 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 - Register file reference owners with `UserFileModule.forFeature([UserOwner])` or `WorkspaceFileModule.forFeature([WorkspaceOwner])`. This enables the scope and makes its service injectable. Modules without owners can import the scope module directly.
 
 ```typescript title="src/app/app.module.ts"
+import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { FileModule } from "@nest-boot/file";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
-
 import { CommentModule } from "@/app/comment/comment.module.js";
-import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 
 @Module({
   imports: [
@@ -38,7 +37,7 @@ import { AuthDynamicModule } from "@/app/modules/auth.module.js";
     GraphQLModule.forRoot(),
     QueueModule.forRoot(),
     ScheduleModule.forRoot(),
-    AuthDynamicModule,
+    AuthModule.forRoot(),
     FileModule.forRoot({
       upload: {
         ssrf: {

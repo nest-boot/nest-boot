@@ -5,23 +5,29 @@ description: "平台用户后台管理、角色与权限分配、封禁与解封
 
 在 [`AuthModule`](/docs/auth/configuration) 中设置 `admin: { enabled: true }` 后，将自动启用平台用户后台管理（`AdminUserService`、`AdminUserResolver`）、会话强制管理与用户身份模拟（`AdminSessionResolver`），以及独立的平台系统账号 [`SystemAccount`](/docs/auth/api-keys) 管理（`SystemAccountService`、`SystemAccountResolver`）。
 
-```ts title="src/app/modules/auth.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 
-export const AuthDynamicModule = AuthModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
-    admin: {
-      enabled: true,
-    },
-    workspace: {
-      enabled: true,
-    },
-  }),
-});
+@Module({
+  imports: [
+    AuthModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
+        admin: {
+          enabled: true,
+        },
+        workspace: {
+          enabled: true,
+        },
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 默认情况下，拥有 `admin` 角色（由 `user.adminRoles` 配置，默认为 `["admin"]`）的用户具备全部 23 项内置平台用户权限。你也可以通过 `user.roles` 定义职责更收敛的运营角色（例如仅拥有 `["user:read", "session:read", "user:impersonate"]` 的 `support` 客服角色）。

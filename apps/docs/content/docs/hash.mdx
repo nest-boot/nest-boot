@@ -85,17 +85,23 @@ Even when your entire application shares a single `APP_SECRET` across [`@nest-bo
 
 Most applications register `HashModule.forRoot()` in `AppModule` (using `HASH_SECRET` or `APP_SECRET`) and import the static `HashModule` class in feature modules. Pass options to `HashModule.forRoot(...)` or `HashModule.forRootAsync(...)` when you need to supply a custom `secret` programmatically:
 
-```ts title="src/app/modules/hash.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { HashModule } from "@nest-boot/hash";
 
-export const HashDynamicModule = HashModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    secret: configService.getOrThrow<string>("CUSTOM_HASH_SECRET"),
-  }),
-});
+@Module({
+  imports: [
+    HashModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.getOrThrow<string>("CUSTOM_HASH_SECRET"),
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## Cryptographic Defaults & Safety Bounds

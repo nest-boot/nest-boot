@@ -701,7 +701,6 @@ describe("@nest-boot/eslint/app", () => {
       mkdirSync(join(cwd, "node_modules/@nestjs/common"), {
         recursive: true,
       });
-      mkdirSync(join(cwd, "src/app/modules"), { recursive: true });
       mkdirSync(join(cwd, "src/app/issue"), { recursive: true });
       mkdirSync(join(cwd, "src/app/project"), { recursive: true });
 
@@ -767,7 +766,7 @@ describe("@nest-boot/eslint/app", () => {
       );
 
       writeFileSync(
-        join(cwd, "src/app/modules/config.module.ts"),
+        join(cwd, "src/config-registration.ts"),
         [
           'import { ConfigModule } from "@nest-boot/config";',
           "export const ConfigDynamicModule = ConfigModule.forRootAsync({});",
@@ -790,7 +789,7 @@ describe("@nest-boot/eslint/app", () => {
           'import { ConfigModule } from "@nest-boot/config";',
           'import { FileModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
-          'import { ConfigDynamicModule } from "@/app/modules/config.module.js";',
+          'import { ConfigDynamicModule } from "@/config-registration.js";',
           "@Module({ imports: [ConfigModule.forRootAsync({}), FileModule.forRoot({}), ConfigDynamicModule] })",
           "export class IssueModule {}",
         ].join("\n"),
@@ -801,7 +800,7 @@ describe("@nest-boot/eslint/app", () => {
           'import { ConfigModule } from "@nest-boot/config";',
           'import { FileModule, WorkspaceFileModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
-          'import { ConfigDynamicModule } from "@/app/modules/config.module.js";',
+          'import { ConfigDynamicModule } from "@/config-registration.js";',
           'import { ProjectModule } from "@/app/project/project.module.js";',
           "@Module({ imports: [ConfigModule, FileModule.forRoot(), WorkspaceFileModule, ConfigDynamicModule, ProjectModule] })",
           "export class AppModule {}",
@@ -818,7 +817,7 @@ describe("@nest-boot/eslint/app", () => {
         "src/app/app.module.ts",
         "src/app/project/project.module.ts",
         "src/app/issue.module.ts",
-        "src/app/modules/config.module.ts",
+        "src/config-registration.ts",
       ]);
       const byRel = Object.fromEntries(
         results.map((res) => [
@@ -834,7 +833,9 @@ describe("@nest-boot/eslint/app", () => {
           (message) => message.messageId,
         ),
       ).toEqual(["disallowForRoot"]);
-      expect(byRel["src/app/modules/config.module.ts"]).toEqual([]);
+      expect(
+        byRel["src/config-registration.ts"].map((m) => m.messageId),
+      ).toEqual(["disallowForRoot"]);
       const root = byRel["src/app/app.module.ts"];
       expect(root.map((m) => m.messageId)).toEqual(["requireForRoot"]);
       // ConfigDynamicModule already configures ConfigModule.

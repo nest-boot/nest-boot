@@ -21,43 +21,35 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health
 - **`QUEUE_PREFIX`**：未显式传入 `prefix` 时，作为全局 Redis 键前缀应用到所有队列。
 - **自动健康检查**：默认情况下（`healthCheck: true`），`QueueModule` 会为每个已注册队列向 [`HealthCheckModule`](/docs/health-check) 的 `HealthCheckRegistry` 注册 `queue.<name>` 健康指标（检查 Redis 就绪状态并返回 `{ paused }`；在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可通过 `GET /health` 暴露）。传入 `healthCheck: false` 可关闭内置队列探针。
 
-```ts title="src/app/modules/queue.module.ts"
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { QueueModule } from "@nest-boot/queue";
-
-export const QueueDynamicModule = QueueModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    prefix: configService.get<string>("QUEUE_PREFIX"),
-    defaultJobOptions: {
-      attempts: 3,
-      backoff: {
-        type: "exponential",
-        delay: 1000,
-      },
-      removeOnComplete: 1000,
-      removeOnFail: 5000,
-    },
-  }),
-});
-```
-
 在 `AppModule` 中仅挂载一次动态根模块：
 
 ```ts title="src/app/app.module.ts"
-import { ConfigModule } from "@nest-boot/config";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { QueueModule } from "@nest-boot/queue";
 import { LoggerModule } from "@nest-boot/logger";
 import { Module } from "@nestjs/common";
-
-import { QueueDynamicModule } from "@/app/modules/queue.module.js";
 import { NotificationModule } from "@/app/notification/notification.module.js";
 
 @Module({
   imports: [
     ConfigModule.forRoot(),
     LoggerModule.forRoot(),
-    QueueDynamicModule,
+    QueueModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        prefix: configService.get<string>("QUEUE_PREFIX"),
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: {
+            type: "exponential",
+            delay: 1000,
+          },
+          removeOnComplete: 1000,
+          removeOnFail: 5000,
+        },
+      }),
+    }),
     NotificationModule,
   ],
 })

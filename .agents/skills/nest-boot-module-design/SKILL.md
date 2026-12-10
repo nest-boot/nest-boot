@@ -18,7 +18,7 @@ Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*`
 ## Core Architectural Principles
 
 1. **Direct singleton module imports (no `@Global()` wrapper modules).**
-   Use `forRoot()` or `forRootAsync(...)` for configurable modules listed in `AppModule.imports`. A registration constant in `src/app/modules/*.module.ts` can hold the options. Feature modules import the static module or call `forFeature(...)` to access the providers they use. Dependencies imported by other modules need no duplicate registration.
+   Use `forRoot()` or `forRootAsync(...)` for configurable modules listed in `AppModule.imports`. Keep root registration calls in `src/app/app.module.ts`. Extract complex options into a typed factory and pass it to `useFactory`. Feature modules import the static module or call `forFeature(...)` to access the providers they use. Dependencies imported by other modules need no duplicate registration.
 
 2. **Strict four-layer dependency direction (`Entry -> Service -> Repository -> Entity/DTO`).**
    - **Entries** (`controllers/`, `resolvers/`, `processors/`, `commands/`, `schedulers/`) handle transport, CLI, or background triggers and delegate to Services. Entries never import `*Repository`, `EntityManager`, or `ConnectionManager` directly.

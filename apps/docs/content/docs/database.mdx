@@ -54,18 +54,23 @@ export class AppModule {}
 
 Use `DatabaseModule.forRoot(...)` or `DatabaseModule.forRootAsync(...)` at the application root when customizing options such as RLS `session` factories or connection defaults. When using `forRootAsync`, pass `driver` at the top level so Nest registers driver-specific providers before resolving the async factory:
 
-```typescript title="src/app/modules/database.module.ts"
+```typescript title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { DatabaseModule } from "@nest-boot/database";
-
 import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
 
-export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
-  driver: PostgreSqlDriver,
-  useFactory: () => ({
-    session: createSessionContext,
-  }),
-});
+@Module({
+  imports: [
+    DatabaseModule.forRootAsync({
+      driver: PostgreSqlDriver,
+      useFactory: () => ({
+        session: createSessionContext,
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ### Built-In Defaults

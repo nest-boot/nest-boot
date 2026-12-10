@@ -7,7 +7,7 @@ pnpm add @nest-boot/graphql @nest-boot/graphql-connection @nest-boot/graphql-rat
   @nest-boot/validator @apollo/server @as-integrations/express5 @nestjs/apollo @nestjs/graphql graphql
 ```
 
-Register `GraphQLModule.forRoot()`, `GraphQLRateLimitModule.forRoot()`, `GraphQLLoggerModule.forRoot()`, and `ValidatorModule.forRoot()` (or `.forRootAsync(...)` / `src/app/modules/*.module.ts` dynamic registrations) in `AppModule`:
+Register `GraphQLModule.forRoot()`, `GraphQLRateLimitModule.forRoot()`, `GraphQLLoggerModule.forRoot()`, and `ValidatorModule.forRoot()` (or `.forRootAsync(...)`) in `AppModule`:
 
 ```ts
 import { GraphQLModule } from "@nest-boot/graphql";

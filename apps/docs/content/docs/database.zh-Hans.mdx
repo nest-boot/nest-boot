@@ -54,18 +54,23 @@ export class AppModule {}
 
 需要在根模块自定义 RLS `session` 工厂或连接默认项时，使用 `DatabaseModule.forRoot(...)` 或 `DatabaseModule.forRootAsync(...)`。调用 `forRootAsync` 时，请在顶层传入 `driver`，以便 Nest 在执行异步工厂前提前注册对应驱动的依赖提供者：
 
-```typescript title="src/app/modules/database.module.ts"
+```typescript title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { DatabaseModule } from "@nest-boot/database";
-
 import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
 
-export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
-  driver: PostgreSqlDriver,
-  useFactory: () => ({
-    session: createSessionContext,
-  }),
-});
+@Module({
+  imports: [
+    DatabaseModule.forRootAsync({
+      driver: PostgreSqlDriver,
+      useFactory: () => ({
+        session: createSessionContext,
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ### 内置默认项一览

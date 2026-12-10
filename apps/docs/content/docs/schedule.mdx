@@ -21,39 +21,31 @@ Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRoot(options)` / `Sch
 - **`prefix`**: Redis key prefix for the internal `schedule` queue. When omitted, `ScheduleModule` checks `SCHEDULE_QUEUE_PREFIX` first and falls back to `QUEUE_PREFIX` from [`ConfigService`](/docs/config).
 - **Redis Connection & Health Check**: `ScheduleModule` imports [`QueueModule`](/docs/queue) internally, inheriting `REDIS_URL` (unless overridden in `options.connection`) and registering a `queue.schedule` health indicator automatically.
 
-```ts title="src/app/modules/schedule.module.ts"
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { ScheduleModule } from "@nest-boot/schedule";
-
-export const ScheduleDynamicModule = ScheduleModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    concurrency: 2,
-    prefix:
-      configService.get<string>("SCHEDULE_QUEUE_PREFIX") ??
-      configService.get<string>("QUEUE_PREFIX"),
-  }),
-});
-```
-
 Mount `ScheduleDynamicModule` (or `ScheduleModule.forRoot()`) in `AppModule`:
 
 ```ts title="src/app/app.module.ts"
-import { ConfigModule } from "@nest-boot/config";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { ScheduleModule } from "@nest-boot/schedule";
 import { LoggerModule } from "@nest-boot/logger";
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
-
 import { BillingModule } from "@/app/billing/billing.module.js";
-import { ScheduleDynamicModule } from "@/app/modules/schedule.module.js";
 
 @Module({
   imports: [
     ConfigModule.forRoot(),
     LoggerModule.forRoot(),
     QueueModule.forRoot(),
-    ScheduleDynamicModule,
+    ScheduleModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        concurrency: 2,
+        prefix:
+          configService.get<string>("SCHEDULE_QUEUE_PREFIX") ??
+          configService.get<string>("QUEUE_PREFIX"),
+      }),
+    }),
     BillingModule,
   ],
 })

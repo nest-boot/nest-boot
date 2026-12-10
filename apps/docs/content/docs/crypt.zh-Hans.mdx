@@ -109,19 +109,25 @@ export class WebhookEndpoint extends BaseEntity {
 
 ## 自定义密钥配置
 
-当需要从 `CRYPT_SECRET` / `APP_SECRET` 之外的自定义配置项注入 `secret` 时，在 `AppModule`（或 `src/app/modules/crypt.module.ts`）中向 `CryptModule.forRoot(...)` 或 `CryptModule.forRootAsync(...)` 传入自定义选项：
+当需要从 `CRYPT_SECRET` / `APP_SECRET` 之外的自定义配置项注入 `secret` 时，在 `AppModule`中向 `CryptModule.forRoot(...)` 或 `CryptModule.forRootAsync(...)` 传入自定义选项：
 
-```ts title="src/app/modules/crypt.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { CryptModule } from "@nest-boot/crypt";
 
-export const CryptDynamicModule = CryptModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    secret: configService.getOrThrow<string>("CUSTOM_CRYPT_SECRET"),
-  }),
-});
+@Module({
+  imports: [
+    CryptModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.getOrThrow<string>("CUSTOM_CRYPT_SECRET"),
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## API 参考

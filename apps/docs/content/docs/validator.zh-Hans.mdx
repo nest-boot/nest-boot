@@ -34,21 +34,26 @@ export class AppModule {}
 
 若需在 REST 接口中全局自定义校验失败异常的响应格式，可在根模块调用一次 `ValidatorModule.forRoot(...)`（或 `forRootAsync(...)`）：
 
-```typescript title="src/app/modules/validator.module.ts"
-import { UnprocessableEntityException } from "@nestjs/common";
+```typescript title="src/app/app.module.ts"
+import { Module, UnprocessableEntityException } from "@nestjs/common";
 import { ValidatorModule } from "@nest-boot/validator";
 
-export const ValidatorDynamicModule = ValidatorModule.forRoot({
-  createValidationException: (zodError) =>
-    new UnprocessableEntityException({
-      message: "Payload validation failed",
-      issues: zodError.issues.map((issue) => ({
-        code: issue.code,
-        field: issue.path,
-        message: issue.message,
-      })),
+@Module({
+  imports: [
+    ValidatorModule.forRoot({
+      createValidationException: (zodError) =>
+        new UnprocessableEntityException({
+          message: "Payload validation failed",
+          issues: zodError.issues.map((issue) => ({
+            code: issue.code,
+            field: issue.path,
+            message: issue.message,
+          })),
+        }),
     }),
-});
+  ],
+})
+export class AppModule {}
 ```
 
 ## 使用 `@ZodField` 声明字段校验

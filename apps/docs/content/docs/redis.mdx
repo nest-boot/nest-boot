@@ -38,19 +38,25 @@ export class AppModule {}
 
 Configure root options at most once in `AppModule` via `RedisModule.forRoot(options)` or `RedisModule.forRootAsync(options)`. Explicit `RedisModuleOptions` (`RedisOptions & { healthCheck?: boolean }`) are merged over any parsed `REDIS_URL` defaults:
 
-```ts title="src/app/modules/redis.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { RedisModule } from "@nest-boot/redis";
 
-export const RedisDynamicModule = RedisModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    keyPrefix: configService.get<string>("REDIS_KEY_PREFIX") ?? "app:",
-    connectTimeout: 5000,
-    maxRetriesPerRequest: 3,
-  }),
-});
+@Module({
+  imports: [
+    RedisModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        keyPrefix: configService.get<string>("REDIS_KEY_PREFIX") ?? "app:",
+        connectTimeout: 5000,
+        maxRetriesPerRequest: 3,
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## Injecting the `Redis` Client

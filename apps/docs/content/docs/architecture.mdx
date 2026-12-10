@@ -7,7 +7,7 @@ Nest Boot v8 enforces a deterministic application architecture through TypeScrip
 
 ## 1. Four-Layer Domain Architecture (`src/app/<domain>/`)
 
-Under `@nest-boot/eslint/app`, each first-level folder inside `src/app/` (except `src/app/modules/` for dynamic root registrations) is an isolated business domain with strict one-way dependency boundaries:
+Under `@nest-boot/eslint/app`, each first-level folder inside `src/app/` is an isolated business domain with strict one-way dependency boundaries:
 
 ```text
 Entry Layer       controllers/ · resolvers/ · processors/ · commands/ · schedulers/
@@ -37,10 +37,10 @@ Model Layer       entities/ · dtos/ · connections/ · enums/ · schemas/ · in
 
 NestJS `@Global()` hides dependency graphs and makes isolated integration tests fragile. Every `@nest-boot/*` package uses `@nest-boot/common`'s [`ConfigurableModuleBuilder`](/docs/common) instead:
 
-1. **Register every configurable module once in `AppModule`** using `XxxModule.forRoot()` / `XxxModule.forRoot(options)` or `XxxModule.forRootAsync(options)` (or via a `src/app/modules/*.module.ts` dynamic registration constant). Calling `forRoot` / `forRootAsync` more than once throws at startup.
+1. **Register every configurable module once in `AppModule`** using `XxxModule.forRoot()` / `XxxModule.forRoot(options)` or `XxxModule.forRootAsync(options)`. Calling `forRoot` / `forRootAsync` more than once throws at startup.
 2. **Import the static `XxxModule` class (or call `.forFeature(...)`) in each feature module** that injects its providers—never call `.forRoot()` / `.forRootAsync()` in feature modules. Every static import shares the same singleton `XxxCoreModule` providers initialized at the root.
 
-The app ESLint preset checks root registration of `@nest-boot/*` modules and reports calls to any module’s `forRoot()` or `forRootAsync()` in feature modules.
+Call `forRoot()` and `forRootAsync()` only in `src/app/app.module.ts`, including for third-party modules. For complex configuration, pass an imported options factory to `useFactory`. ESLint can add an unambiguous zero-argument registration for a Nest Boot module in the root file.
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";

@@ -367,41 +367,46 @@ export class AssistantChatController {
 
 Mastra's default `PostgresStore` writes to the `"mastra"` schema using its own connection pool outside MikroORM's contextual `EntityManager` session variables. For multi-tenant applications where conversation threads, messages, and working memory must obey PostgreSQL Row-Level Security (`app.auth.workspace.id` / `app.auth.user.id`), implement a MikroORM-backed `MemoryStorage` provider (querying RLS-protected entities such as `AgentConversation`, `AgentMessage`, and `AgentMemory`) and compose it into `MastraCompositeStore`:
 
-```ts title="src/app/modules/mastra-memory.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { MastraCompositeStore } from "@mastra/core/storage";
 import { PostgresStore } from "@mastra/pg";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { MastraModule } from "@nest-boot/mastra";
-
 import { AssistantMemoryModule } from "@/app/assistant-memory/assistant-memory.module.js";
 import { MikroOrmMemoryStorage } from "@/app/assistant-memory/services/mikro-orm-memory.storage.js";
 
-export const MastraWithRlsMemoryDynamicModule = MastraModule.forRootAsync({
-  imports: [ConfigModule, AssistantMemoryModule],
-  inject: [ConfigService, MikroOrmMemoryStorage],
-  useFactory: (
-    configService: ConfigService,
-    mikroOrmMemoryStorage: MikroOrmMemoryStorage,
-  ) => {
-    const connectionString =
-      configService.get<string>("MASTRA_DATABASE_URL") ??
-      configService.getOrThrow<string>("DATABASE_URL");
+@Module({
+  imports: [
+    MastraModule.forRootAsync({
+      imports: [ConfigModule, AssistantMemoryModule],
+      inject: [ConfigService, MikroOrmMemoryStorage],
+      useFactory: (
+        configService: ConfigService,
+        mikroOrmMemoryStorage: MikroOrmMemoryStorage,
+      ) => {
+        const connectionString =
+          configService.get<string>("MASTRA_DATABASE_URL") ??
+          configService.getOrThrow<string>("DATABASE_URL");
 
-    return {
-      storage: new MastraCompositeStore({
-        id: "rls-composite-storage",
-        default: new PostgresStore({
-          id: "mastra-internal-storage",
-          connectionString,
-          schemaName: "mastra",
-        }),
-        domains: {
-          memory: mikroOrmMemoryStorage,
-        },
-      }),
-    };
-  },
-});
+        return {
+          storage: new MastraCompositeStore({
+            id: "rls-composite-storage",
+            default: new PostgresStore({
+              id: "mastra-internal-storage",
+              connectionString,
+              schemaName: "mastra",
+            }),
+            domains: {
+              memory: mikroOrmMemoryStorage,
+            },
+          }),
+        };
+      },
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 With `domains.memory` backed by MikroORM's request-scoped `EntityManager`, every thread lookup, message append, and working-memory update automatically runs inside the active tenant's PostgreSQL RLS session while Mastra's internal workflow snapshots and observability spans remain isolated in the `"mastra"` schema.

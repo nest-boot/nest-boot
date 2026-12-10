@@ -9,7 +9,7 @@ description: "Three-tier polymorphic API keys (UserApiKey, WorkspaceApiKey, Syst
 
 Enable the master `apiKey.enabled` switch along with the specific credential tiers your application needs in [`AuthModule`](/docs/auth/configuration):
 
-```ts title="src/app/modules/auth-api-key.config.ts"
+```ts title="src/app/common/auth-api-key.config.ts"
 import type { AuthModuleApiKeyOptions } from "@nest-boot/auth";
 
 export const apiKeyConfig: AuthModuleApiKeyOptions = {

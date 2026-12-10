@@ -29,14 +29,17 @@ APP_SECRET=replace-with-32-byte-base64url-random-secret
 在 `AppModule` 中导入 `JwtModule.forRoot()`，随后生成并执行数据库迁移以创建 `jwk` 表：
 
 ```ts title="src/app/app.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
 import { ConfigModule } from "@nest-boot/config";
 import { JwtModule } from "@nest-boot/jwt";
 import { Module } from "@nestjs/common";
 
-import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
-
 @Module({
-  imports: [ConfigModule.forRoot(), DatabaseDynamicModule, JwtModule.forRoot()],
+  imports: [
+    ConfigModule.forRoot(),
+    DatabaseModule.forRoot(),
+    JwtModule.forRoot(),
+  ],
 })
 export class AppModule {}
 ```
@@ -132,25 +135,31 @@ export class ShareLinkTokenService {
 
 ## 自定义模块配置
 
-如需自定义 `issuer`、JWKS 路由路径、控制器装饰器、签名算法（`"Ed25519" | "ES256" | "ES512"`）或轮换周期，可在 `AppModule`（或 `src/app/modules/jwt.module.ts`）中调用一次 `JwtModule.forRoot(...)` 或 `JwtModule.forRootAsync(...)`：
+如需自定义 `issuer`、JWKS 路由路径、控制器装饰器、签名算法（`"Ed25519" | "ES256" | "ES512"`）或轮换周期，可在 `AppModule`中调用一次 `JwtModule.forRoot(...)` 或 `JwtModule.forRootAsync(...)`：
 
-```ts title="src/app/modules/jwt.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { Public } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { JwtModule } from "@nest-boot/jwt";
 
-export const JwtDynamicModule = JwtModule.forRootAsync({
-  path: "/.well-known/jwks.json",
-  decorators: [Public()],
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    issuer: configService.getOrThrow<string>("APP_URL"),
-    alg: "Ed25519",
-    rotationInterval: 60 * 60 * 24 * 30, // 30 天（秒）
-    gracePeriod: 60 * 60 * 24 * 30, // 30 天（秒）
-  }),
-});
+@Module({
+  imports: [
+    JwtModule.forRootAsync({
+      path: "/.well-known/jwks.json",
+      decorators: [Public()],
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        issuer: configService.getOrThrow<string>("APP_URL"),
+        alg: "Ed25519",
+        rotationInterval: 60 * 60 * 24 * 30, // 30 天（秒）
+        gracePeriod: 60 * 60 * 24 * 30, // 30 天（秒）
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## API 参考

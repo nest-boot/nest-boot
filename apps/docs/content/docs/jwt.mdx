@@ -29,14 +29,17 @@ APP_SECRET=replace-with-32-byte-base64url-random-secret
 Import `JwtModule.forRoot()` in `AppModule`, then generate and apply your MikroORM migration so the `jwk` table exists:
 
 ```ts title="src/app/app.module.ts"
+import { DatabaseModule } from "@nest-boot/database";
 import { ConfigModule } from "@nest-boot/config";
 import { JwtModule } from "@nest-boot/jwt";
 import { Module } from "@nestjs/common";
 
-import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
-
 @Module({
-  imports: [ConfigModule.forRoot(), DatabaseDynamicModule, JwtModule.forRoot()],
+  imports: [
+    ConfigModule.forRoot(),
+    DatabaseModule.forRoot(),
+    JwtModule.forRoot(),
+  ],
 })
 export class AppModule {}
 ```
@@ -132,25 +135,31 @@ Keys are persisted in the `jwk` table (`Jwk` entity) and managed lazily without 
 
 ## Custom Configuration
 
-Configure `JwtModule.forRoot(...)` or `JwtModule.forRootAsync(...)` at most once in `AppModule` (or `src/app/modules/jwt.module.ts`) to customize the `issuer`, JWKS route path, controller decorators, signing algorithm (`"Ed25519" | "ES256" | "ES512"`), or rotation timings:
+Configure `JwtModule.forRoot(...)` or `JwtModule.forRootAsync(...)` at most once in `AppModule` to customize the `issuer`, JWKS route path, controller decorators, signing algorithm (`"Ed25519" | "ES256" | "ES512"`), or rotation timings:
 
-```ts title="src/app/modules/jwt.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { Public } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { JwtModule } from "@nest-boot/jwt";
 
-export const JwtDynamicModule = JwtModule.forRootAsync({
-  path: "/.well-known/jwks.json",
-  decorators: [Public()],
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    issuer: configService.getOrThrow<string>("APP_URL"),
-    alg: "Ed25519",
-    rotationInterval: 60 * 60 * 24 * 30, // 30 days in seconds
-    gracePeriod: 60 * 60 * 24 * 30, // 30 days in seconds
-  }),
-});
+@Module({
+  imports: [
+    JwtModule.forRootAsync({
+      path: "/.well-known/jwks.json",
+      decorators: [Public()],
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        issuer: configService.getOrThrow<string>("APP_URL"),
+        alg: "Ed25519",
+        rotationInterval: 60 * 60 * 24 * 30, // 30 days in seconds
+        gracePeriod: 60 * 60 * 24 * 30, // 30 days in seconds
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## API Reference

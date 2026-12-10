@@ -5,23 +5,29 @@ description: "Platform user administration, role and permission assignment, bans
 
 Setting `admin: { enabled: true }` in [`AuthModule`](/docs/auth/configuration) enables platform user administration (`AdminUserService`, `AdminUserResolver`), administrative session control and user impersonation (`AdminSessionResolver`), and independent [`SystemAccount`](/docs/auth/api-keys) management (`SystemAccountService`, `SystemAccountResolver`).
 
-```ts title="src/app/modules/auth.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 
-export const AuthDynamicModule = AuthModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
-    admin: {
-      enabled: true,
-    },
-    workspace: {
-      enabled: true,
-    },
-  }),
-});
+@Module({
+  imports: [
+    AuthModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
+        admin: {
+          enabled: true,
+        },
+        workspace: {
+          enabled: true,
+        },
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 By default, users assigned the `admin` role (`user.adminRoles`, defaulting to `["admin"]`) receive all 23 built-in platform user permissions. You can also define narrower administrative roles (such as `support` with `["user:read", "session:read", "user:impersonate"]`) via `user.roles`.

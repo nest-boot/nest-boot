@@ -9,7 +9,7 @@ description: "@nest-boot/auth 中的三级多态 API Key（UserApiKey、Workspac
 
 在 [`AuthModule`](/docs/auth/configuration) 中开启总开关 `apiKey.enabled`，并按业务需要分别启用对应的密钥层级：
 
-```ts title="src/app/modules/auth-api-key.config.ts"
+```ts title="src/app/common/auth-api-key.config.ts"
 import type { AuthModuleApiKeyOptions } from "@nest-boot/auth";
 
 export const apiKeyConfig: AuthModuleApiKeyOptions = {

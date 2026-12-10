@@ -59,7 +59,7 @@ description: "多租户工作区请求解析、已验证与未验证工作区作
 | `invitation` | `WorkspaceInvitation`                 | 已持久化的 `WorkspaceInvitation` 实体（`status: "pending"`，含 `expiresAt`）。 |
 | `inviter`    | `AuthWorkspaceInvitationEmailInviter` | 发起邀请的活跃 `WorkspaceMember`（已填充 `inviter.user`）。                    |
 
-```ts title="src/app/modules/workspace-invitation-mail.util.ts"
+```ts title="src/app/common/utils/workspace-invitation-mail.util.ts"
 import type { AuthWorkspaceInvitationEmailData } from "@nest-boot/auth";
 import { Mailer } from "@nest-boot/mailer";
 import { RequestContext } from "@nest-boot/request-context";

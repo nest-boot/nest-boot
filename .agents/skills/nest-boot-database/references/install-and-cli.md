@@ -12,7 +12,7 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/req
 
 ## Module Registration
 
-Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRoot(options)` / `forRootAsync(options)`, or a `src/app/modules/database.module.ts` dynamic registration) once in `AppModule`, and import `DatabaseModule.forFeature({ repositories })` or static `DatabaseModule` in feature modules (never call `.forRoot()` / `.forRootAsync()` or import `src/app/modules/*` in feature modules).
+Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRoot(options)` / `forRootAsync(options)`) once in `AppModule`, and import `DatabaseModule.forFeature({ repositories })` or static `DatabaseModule` in feature modules (never call `.forRoot()` / `.forRootAsync()` in feature modules).
 
 `DatabaseModule` reads `DATABASE_URL` via `ConfigService` by default:
 
@@ -24,18 +24,23 @@ Built-in defaults include `dataloader: DataloaderType.ALL`, `entityRepository: E
 When customizing root options asynchronously (for example, configuring RLS `session` callbacks), pass `driver` at the top level of `forRootAsync`:
 
 ```ts
+import { Module } from "@nestjs/common";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { DatabaseModule } from "@nest-boot/database";
-
 import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
 
-export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
-  driver: PostgreSqlDriver,
-  useFactory: () => ({
-    entities: [],
-    session: createSessionContext,
-  }),
-});
+@Module({
+  imports: [
+    DatabaseModule.forRootAsync({
+      driver: PostgreSqlDriver,
+      useFactory: () => ({
+        entities: [],
+        session: createSessionContext,
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## `nb database` CLI Commands

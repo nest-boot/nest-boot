@@ -52,7 +52,7 @@ export default defineConfig([...app]);
 
 ### 3. 启动 `AppModule` 与 `main.ts`
 
-Nest Boot v8 所有模块均不使用 `@Global()`：在 `AppModule` 中通过 `.forRoot()` / `.forRootAsync()`（或 `src/app/modules/*.module.ts` 动态注册常量）注册所有可配置模块且至多一次，在需要注入对应 Provider 的业务模块中显式导入静态模块类（或调用 `.forFeature(...)`）以共享单例：
+Nest Boot v8 所有模块均不使用 `@Global()`：在 `AppModule` 中通过 `.forRoot()` / `.forRootAsync()`注册所有可配置模块且至多一次，在需要注入对应 Provider 的业务模块中显式导入静态模块类（或调用 `.forFeature(...)`）以共享单例：
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -68,7 +68,8 @@ import { Module } from "@nestjs/common";
     RequestContextModule,
     LoggerModule.forRoot(),
     ValidatorModule.forRoot(),
-    HealthCheckModule.forRoot(),  ],
+    HealthCheckModule.forRoot(),
+  ],
 })
 export class AppModule {}
 ```

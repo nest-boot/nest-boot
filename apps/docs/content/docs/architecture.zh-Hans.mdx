@@ -7,7 +7,7 @@ Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooli
 
 ## 1. 四层业务域架构（`src/app/<domain>/`）
 
-在 `@nest-boot/eslint/app` 预设下，`src/app/` 下的每个一级目录（存放动态根模块注册的 `src/app/modules/` 除外）都是一个独立业务域，遵循严格的单向分层依赖：
+在 `@nest-boot/eslint/app` 预设下，`src/app/` 下的每个一级目录都是一个独立业务域，遵循严格的单向分层依赖：
 
 ```text
 入口层 Entry       controllers/ · resolvers/ · processors/ · commands/ · schedulers/
@@ -37,10 +37,10 @@ Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooli
 
 NestJS 的 `@Global()` 会掩盖真实依赖图并破坏集成测试隔离性。所有 `@nest-boot/*` 模块均基于 `@nest-boot/common` 的 [`ConfigurableModuleBuilder`](/docs/common) 实现单例核心模式：
 
-1. **在 `AppModule` 中统一通过 `forRoot` / `forRootAsync` 注册所有可配置模块（至多一次）**：调用 `XxxModule.forRoot()` / `XxxModule.forRoot(options)` 或 `XxxModule.forRootAsync(options)`（或通过 `src/app/modules/*.module.ts` 导出动态模块注册常量）。重复调用 `forRoot` / `forRootAsync` 会在启动时立即报错。
+1. **在 `AppModule` 中统一通过 `forRoot` / `forRootAsync` 注册所有可配置模块（至多一次）**：调用 `XxxModule.forRoot()` / `XxxModule.forRoot(options)` 或 `XxxModule.forRootAsync(options)`。重复调用 `forRoot` / `forRootAsync` 会在启动时立即报错。
 2. **在消费该能力的业务模块中显式导入静态 `XxxModule` 类（或调用 `.forFeature(...)`）**：禁止在业务模块中调用 `.forRoot()` / `.forRootAsync()`。所有静态导入都会共享根模块初始化的同一个 `XxxCoreModule` 单例 Provider。
 
-应用 ESLint 预设检查 `@nest-boot/*` 模块的根注册，并禁止业务模块调用任何模块的 `forRoot()` 或 `forRootAsync()`。
+所有模块（包括第三方模块）的 `forRoot()` 和 `forRootAsync()` 调用都放在 `src/app/app.module.ts`。复杂配置可提取为独立函数，通过 `useFactory` 传入。对于可无参注册且无歧义的 Nest Boot 模块，ESLint 可以在根文件自动补写 `.forRoot()`。
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
