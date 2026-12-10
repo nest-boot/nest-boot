@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type REPLServer, start } from "node:repl";
-import { Transform } from "node:stream";
+import { finished, Transform } from "node:stream";
 
 import { clc } from "@nestjs/common/utils/cli-colors.util";
 import { assignToObject } from "@nestjs/core/repl/assign-to-object.util";
@@ -60,6 +60,8 @@ export async function runReplSession(
       return;
     }
     closing = true;
+    // Node may replay buffered keys when a pending top-level await settles.
+    server.removeAllListeners("line");
     if (terminalClosed) {
       finish();
       return;
@@ -76,7 +78,18 @@ export async function runReplSession(
     failure ??= error;
     close();
   };
-  process.stdin.on("error", onError);
+  const stopWatchingInput = finished(
+    process.stdin,
+    { readable: true, writable: false },
+    (error) => {
+      if (error) {
+        onError(error);
+      } else {
+        // Readline dispatches a final unterminated line at EOF.
+        runInContext(() => input.end());
+      }
+    },
+  );
   server.on("error", onError);
   signal.addEventListener("abort", close, { once: true });
   try {
@@ -85,7 +98,7 @@ export async function runReplSession(
       assignToObject(context, globalScope),
     );
     defineDefaultCommandsOnRepl(server);
-    process.stdin.pipe(input);
+    process.stdin.pipe(input, { end: false });
     publish(server);
     await ended;
     if (failure) {
@@ -100,7 +113,7 @@ export async function runReplSession(
     server.off("exit", finish);
     server.off("close", onClose);
     signal.removeEventListener("abort", close);
-    process.stdin.off("error", onError);
+    stopWatchingInput();
     server.off("error", onError);
     process.stdin.unpipe(input);
     input.destroy();

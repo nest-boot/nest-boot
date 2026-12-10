@@ -221,3 +221,32 @@ it.skipIf(process.platform === "win32")(
     expect(output).toMatch(/MIDDLEWARE_DONE[\s\S]*NEST_CLOSED SIGTERM/);
   },
 );
+
+it("evaluates an unterminated last line in the session context", async () => {
+  const { code, output } = await run(`
+    await repl(Root);
+    process.stdin.push('console.log("FINAL", get("probe").context().type)');
+    setImmediate(() => process.stdin.push(null));
+  `);
+  expect(code).toBe(0);
+  expect(output).toContain("FINAL repl");
+});
+
+it("unwinds Nest when the source closes before EOF", async () => {
+  const { output } = await run(`
+    await repl(Root);
+    process.stdin.destroy();
+  `);
+  expect(output).toMatch(/MIDDLEWARE_DONE[\s\S]*NEST_CLOSED/);
+});
+
+it("discards queued terminal commands on forced shutdown", async () => {
+  const { code, output } = await run(`
+    Object.defineProperty(process.stdout, "isTTY", { value: true });
+    await repl(Root);
+    process.stdin.push('await new Promise(r => { setTimeout(r, 150); setImmediate(() => process.stdin.emit("error", new Error("read failed"))) })\\rconsole.log("QUEUED", "EXECUTED")\\r');
+  `);
+  expect(code).toBe(1);
+  expect(output).toContain("NEST_CLOSED");
+  expect(output).not.toContain("QUEUED EXECUTED");
+});
