@@ -112,7 +112,9 @@ function hasStaticForRoot(
 ): boolean {
   const services = sourceCode.parserServices;
   const checker = services?.program?.getTypeChecker();
-  if (!checker || !services?.esTreeNodeToTSNodeMap) {return false;}
+  if (!checker || !services?.esTreeNodeToTSNodeMap) {
+    return false;
+  }
   const ref = services.esTreeNodeToTSNodeMap.get(node);
   const method = checker.getTypeAtLocation(ref).getProperty("forRoot");
   return (
@@ -190,7 +192,9 @@ export const moduleRegistration: TSESLint.RuleModule<
                 sourceCode,
                 (specifier) => specifier.startsWith("@nest-boot/"),
               );
-              if (!name) {continue;}
+              if (!name) {
+                continue;
+              }
               context.report({
                 node: entry,
                 messageId: "disallowForRoot",
