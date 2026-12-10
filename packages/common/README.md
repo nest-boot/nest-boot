@@ -1,6 +1,6 @@
 # @nest-boot/common
 
-Shared NestJS decorators, metadata constants, configurable module builder, conditional module loader, and synchronous controller configuration helpers used across Nest Boot packages.
+Shared NestJS decorators, metadata constants, configurable module builder, and synchronous controller configuration helpers used across Nest Boot packages.
 
 ## Starting a Nest application
 
@@ -20,23 +20,6 @@ await app.listen(3000);
 `ConfigurableModuleBuilder` extends Nest's `ConfigurableModuleBuilder` so `forRoot(options)` / `forRootAsync(options)` configures module options at most once per application while direct module imports (`imports: [XxxModule]`) share the same singleton `XxxCoreModule` providers.
 
 Use `build({})` when `{}` is a valid default for the module. The generated synchronous method then accepts `forRoot()` and supplies those defaults to the options provider. Plain `build()` keeps the options argument required.
-
-## `ConditionalModule`
-
-Use `ConditionalModule.registerWhen(loader, options)` to conditionally load a self-contained module (controllers, resolvers, processors, schedulers, enhancers, or lifecycle hooks) via Nest DI without deadlocking asynchronous singleton configuration:
-
-```ts
-import { ConditionalModule } from "@nest-boot/common";
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { MetricsModule } from "@nest-boot/metrics";
-
-ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) =>
-    configService.get("METRICS_ENABLED") === "true",
-});
-```
 
 ## `@Public()`
 

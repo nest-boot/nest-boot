@@ -34,20 +34,7 @@ export default [...app];
 
 - Import `ConfigModule` directly in any feature module that injects `ConfigService`.
 - Use `ConfigModule.forRoot({ validationSchema })` in `AppModule` when validating startup variables with Zod, or `ConfigModule.forFeature(registerAs("billing", () => ({ ... })))` for typed namespaced slices.
-- Conditional module registration uses `ConditionalModule.registerWhen` from `@nest-boot/common`:
-
-```ts
-import { ConditionalModule } from "@nest-boot/common";
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { MetricsModule } from "@nest-boot/metrics";
-
-ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (config: ConfigService) =>
-    config.get("METRICS_ENABLED") === "true",
-});
-```
+- Decide optional module imports before Nest scans the application. When a flag comes from an injected provider, use it in the provider factory to configure behavior.
 
 ## Application startup
 

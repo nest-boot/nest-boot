@@ -1,15 +1,14 @@
 ---
 title: "Common"
-description: "Core Nest Boot v8 runtime and library primitives: @Public(), Singleton-Core ConfigurableModuleBuilder, ConditionalModule, configureController, and identifier types."
+description: "Core Nest Boot v8 runtime and library primitives: @Public(), Singleton-Core ConfigurableModuleBuilder, configureController, and identifier types."
 ---
 
 `@nest-boot/common` provides the foundational runtime and compile-time primitives shared across Nest Boot v8 applications and reusable `@nest-boot/*` library packages:
 
 1. **`@Public()` (`IS_PUBLIC_KEY`)** — Route and GraphQL resolver metadata decorator for anonymous access.
 2. **`ConfigurableModuleBuilder`** — Nest Boot's non-global Singleton-Core configurable module factory.
-3. **`ConditionalModule.registerWhen`** — Async DI-driven conditional module loader.
-4. **`configureController`** — Synchronous helper that creates container-isolated controller subclasses with custom route paths and class enhancers inside `ConfigurableModuleBuilder.setExtras(...)`.
-5. **Compile-time identifier types** — `LowercaseIdentifier`, `KebabCaseIdentifier`, and `SnakeCaseIdentifier`.
+3. **`configureController`** — Synchronous helper that creates container-isolated controller subclasses with custom route paths and class enhancers inside `ConfigurableModuleBuilder.setExtras(...)`.
+4. **Compile-time identifier types** — `LowercaseIdentifier`, `KebabCaseIdentifier`, and `SnakeCaseIdentifier`.
 
 ## Installation
 
@@ -179,43 +178,7 @@ export class SmsModule extends ConfigurableModuleClass {}
 
 Applications can now configure `SmsModule.forRootAsync(...)` once in `AppModule` while importing static `SmsModule` in every domain module that injects `SmsService`.
 
-## 3. `ConditionalModule.registerWhen`
-
-Checking `process.env.FEATURE_X === "true"` directly inside a `@Module({ imports: [...] })` array runs at JavaScript module evaluation time—before [`@nest-boot/config`](/docs/config) loads `.env` / `.testing.env` or expands `${VAR}` placeholders.
-
-`ConditionalModule.registerWhen(loader, { imports, inject, useFactory })` defers the decision until NestJS provider instantiation while still loading the target module via `LazyModuleLoader` **before** `NestApplication.init()` finishes—so controllers, [`MiddlewareModule`](/docs/middleware) registrations, GraphQL resolvers, global enhancers, and lifecycle hooks all initialize normally:
-
-```ts title="src/app/app.module.ts"
-import { ConditionalModule } from "@nest-boot/common";
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { MetricsModule } from "@nest-boot/metrics";
-import { Module } from "@nestjs/common";
-
-import { BillingModule } from "@/app/billing/billing.module.js";
-
-@Module({
-  imports: [
-    ConfigModule,
-    ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) =>
-        configService.get<string>("METRICS_ENABLED") === "true",
-    }),
-    BillingModule,
-  ],
-})
-export class AppModule {}
-```
-
-<Callout type="info" title="Static DI tokens only">
-  `ConditionalModule.registerWhen` evaluates once during application startup and
-  validates that every token in `inject` has a static (singleton) dependency
-  tree. Request-scoped providers cannot be injected into
-  `ConditionalModule.registerWhen`.
-</Callout>
-
-## 4. `configureController`
+## 3. `configureController`
 
 When a reusable module exposes an HTTP endpoint (such as `/health`, `/metrics`, or `/api/mastra`) whose route `path` or class `decorators` (`Public()`, `UseGuards()`, `SkipThrottle()`) are configured via `forRoot` / `forRootAsync`, mutating `Reflect.defineMetadata` directly on the shared controller class leaks routes and guards across parallel Nest containers (such as concurrent E2E test suites).
 
@@ -261,7 +224,7 @@ export const {
   .build();
 ```
 
-## 5. Compile-Time Identifier Types
+## 4. Compile-Time Identifier Types
 
 `@nest-boot/common` exports three zero-runtime TypeScript template-literal types that validate ASCII identifier literals at compile time, evaluating invalid strings (empty strings, leading digits, uppercase letters, trailing or consecutive separators, or non-literal widened `string` types) to `never`:
 
