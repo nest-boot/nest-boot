@@ -17,3 +17,5 @@ await repl(AppModule);
 ```
 
 After building, run `node dist/repl.js`. Use `get(MyService)` to look up a provider and `.exit` to end the session and close the application.
+
+On POSIX systems, sending `SIGTERM` to an active session closes the terminal and waits for request middleware and Nest shutdown hooks before honoring default signal termination. Existing host signal handlers retain control. A standard input error also cleans up the session and sets a nonzero exit code.
