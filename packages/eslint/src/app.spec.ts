@@ -6,6 +6,7 @@ import tsParser from "@typescript-eslint/parser";
 import { ESLint } from "eslint";
 
 import app from "./app.js";
+import { appStructure } from "./app-structure/index.js";
 import structure from "./app-structure-config.js";
 import base from "./base.js";
 import nestBoot from "./index.js";
@@ -780,10 +781,14 @@ describe("@nest-boot/eslint/app", () => {
           'import { Module } from "@nestjs/common";',
           "class ExternalModule { static forRoot() { return ExternalModule; } }",
           "const tree = { forRoot() { return 1; } }; tree.forRoot();",
+          "class TreeNode {}",
+          "const nodes = { forRoot() { return TreeNode; } }; nodes.forRoot();",
+          "declare const legacy: { forRoot(): any };",
+          "const registered = legacy.forRoot();",
           "const catalog = { forRoot() { return { module: 'trees' }; } }; catalog.forRoot();",
           "const factory = { async forRootAsync() { return { module: ExternalModule }; } };",
           "factory.forRootAsync();",
-          "@Module({ imports: [ConfigModule, WorkspaceFileModule.forFeature([]), ExternalModule.forRoot()] })",
+          "@Module({ imports: [ConfigModule, WorkspaceFileModule.forFeature([]), registered, ExternalModule.forRoot()] })",
           "export class ProjectModule { static forRoot() { return ProjectModule; } }",
         ].join("\n"),
       );
@@ -832,11 +837,37 @@ describe("@nest-boot/eslint/app", () => {
         ]),
       );
 
-      expect(
-        byRel["src/app/project/project.module.ts"].map(
-          (message) => message.messageId,
-        ),
-      ).toEqual(["disallowForRoot", "disallowForRoot"]);
+      const featurePath = "src/app/project/project.module.ts";
+      const registrationSites = (
+        messages: (typeof results)[number]["messages"],
+      ) =>
+        messages
+          .filter((m) => m.ruleId === "app-structure/module-registration")
+          .map((m) => /Register (.*?) in AppModule/.exec(m.message)?.[1]);
+      expect(registrationSites(byRel[featurePath])).toEqual([
+        "legacy.forRoot()",
+        "factory.forRootAsync()",
+        "ExternalModule.forRoot()",
+      ]);
+      const syntaxOnly = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: [
+          {
+            files: ["**/*.ts"],
+            languageOptions: { parser: tsParser },
+            plugins: { "app-structure": appStructure },
+            rules: {
+              "app-structure/module-registration": ["error", "feature"],
+            },
+          },
+        ],
+      });
+      const [syntaxResult] = await syntaxOnly.lintFiles([featurePath]);
+      expect(registrationSites(syntaxResult.messages)).toEqual([
+        "legacy.forRoot()",
+        "ExternalModule.forRoot()",
+      ]);
       expect(
         byRel["src/config-registration.ts"].map((m) => m.messageId),
       ).toEqual(["disallowForRoot"]);

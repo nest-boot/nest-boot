@@ -219,50 +219,69 @@ export const moduleRegistration: TSESLint.RuleModule<
     const services = sourceCode.parserServices;
     const checker = services?.program?.getTypeChecker();
     const nodes = services?.esTreeNodeToTSNodeMap;
-    if (!checker || !nodes) {
-      return {};
-    }
-
     if (context.options[0] === "feature") {
-      return {
-        CallExpression(node) {
-          const callee = node.callee;
-          if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+      const reported = new Set<TSESTree.CallExpression>();
+      const checkCall = (node: TSESTree.CallExpression, inImports: boolean) => {
+        const callee = node.callee;
+        if (
+          callee.type !== AST_NODE_TYPES.MemberExpression ||
+          reported.has(node)
+        ) {
+          return;
+        }
+        const method = ASTUtils.getPropertyName(callee);
+        if (method !== "forRoot" && method !== "forRootAsync") {
+          return;
+        }
+        if (!inImports) {
+          if (!checker || !nodes) {
             return;
           }
-          const method = ASTUtils.getPropertyName(callee);
-          if (method !== "forRoot" && method !== "forRootAsync") {
-            return;
-          }
-          // Nest accepts module classes and dynamic module descriptors, including promises.
           const call = nodes.get(node);
           const result = checker.getAwaitedType(
             checker.getTypeAtLocation(call),
           );
-          if (!result) {
-            return;
-          }
-          const candidates = result.isUnion() ? result.types : [result];
-          const registersModule = candidates.some((type) => {
-            const module = type.getProperty("module");
+          // Outside Nest imports, a constructor alone could be an ordinary class factory.
+          const returnsDynamicModule = (
+            result?.isUnion() ? result.types : [result]
+          ).some((type) => {
+            const module = type?.getProperty("module");
             return (
-              type.getConstructSignatures().length > 0 ||
-              (module !== undefined &&
-                checker
-                  .getTypeOfSymbolAtLocation(module, call)
-                  .getConstructSignatures().length > 0)
+              module &&
+              checker
+                .getTypeOfSymbolAtLocation(module, call)
+                .getConstructSignatures().length > 0
             );
           });
-          if (!registersModule) {
+          if (!returnsDynamicModule) {
             return;
           }
-          context.report({
-            node,
-            messageId: "disallowForRoot",
-            data: { name: sourceCode.getText(callee.object), method },
-          });
+        }
+        reported.add(node);
+        context.report({
+          node,
+          messageId: "disallowForRoot",
+          data: { name: sourceCode.getText(callee.object), method },
+        });
+      };
+      return {
+        CallExpression(node) {
+          checkCall(node, false);
+        },
+        Decorator(decorator) {
+          for (const { value } of collectNestModuleImports(
+            decorator,
+            sourceCode,
+          )) {
+            if (value.type === AST_NODE_TYPES.CallExpression) {
+              checkCall(value, true);
+            }
+          }
         },
       };
+    }
+    if (!checker || !nodes) {
+      return {};
     }
     return {
       Decorator(decorator) {
