@@ -3,7 +3,7 @@ title: "File"
 description: "Manage database-backed user and workspace files, direct-to-S3 staged uploads, FileReference ownership tracking, JWT download redirects, and Markdown images with @nest-boot/file."
 ---
 
-`@nest-boot/file` provides end-to-end file management backed by PostgreSQL (with Row-Level Security) and S3-compatible object storage. It handles presigned direct-to-S3 temporary staging (`tmp/`), asynchronous promotion to permanent date-partitioned keys (`files/YYYY/MM/DD/<uuidv7>.<ext>`), SSRF-hardened external URL imports, `FileReference` ownership tracking, JWT-authenticated HTTP `302` download redirects, and scheduled S3 garbage collection.
+`@nest-boot/file` manages user and workspace files. PostgreSQL stores metadata and references, and S3-compatible storage holds the file contents.
 
 ## Installation
 
@@ -18,11 +18,8 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 
 ## Configuration & Environment Variables
 
-`@nest-boot/file` separates core storage/HTTP/upload configuration from ownership scopes:
-
-1. Call `FileModule.forRoot(options)` or `FileModule.forRootAsync(options)` once in `AppModule` to configure runtime `s3`, `upload`, `redirect`, and `queue` settings, along with the synchronous `fileRedirectController` and `temporaryFileUploadResolver` mounts. Importing bare `FileModule` in feature modules exports `FileService` without mounting `FileRedirectController` or `TemporaryFileUploadResolver`.
-2. In each domain module whose entities own file references, call `UserFileModule.forFeature([UserOwner])` or `WorkspaceFileModule.forFeature([WorkspaceOwner])`. This automatically enables that ownership scope (`UserFileService`/`UserFileResolver`/`UserFilesResolver` or `WorkspaceFileService`/`WorkspaceFileResolver`/`WorkspaceFilesResolver` and scoped DB mappings) and re-exports `UserFileModule` / `WorkspaceFileModule`, so `AppModule` does not need to import them separately.
-3. Import bare `UserFileModule` and/or `WorkspaceFileModule` only in service-only consumer modules that inject `UserFileService`/`WorkspaceFileService`, or in `AppModule` if you want a scope enabled without any domain module calling `.forFeature(...)` for it.
+- Configure `FileModule.forRoot()` or `FileModule.forRootAsync()` once in `AppModule`. Feature modules can import `FileModule` to inject `FileService`.
+- Register file reference owners with `UserFileModule.forFeature([UserOwner])` or `WorkspaceFileModule.forFeature([WorkspaceOwner])`. This enables the scope and makes its service injectable. Modules without owners can import the scope module directly.
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -78,16 +75,16 @@ When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resol
 
 > **S3 Lifecycle Rule**: Configure a 1-day object expiration lifecycle policy on the `tmp/` prefix of your S3 bucket (or `<S3_ROOT_PATH>/tmp/` when `S3_ROOT_PATH` is set) so abandoned browser uploads that are never submitted to `createWorkspaceFile` / `createUserFile` expire automatically.
 
-### `FileModuleExtras` & `FileModuleOptions` Overview
+### Options
 
-| Option Group                  | Placement    | Key Defaults                                                                                                  | Description                                                                                                                                                                |
-| ----------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fileRedirectController`      | Top-level    | `{ path: "files", decorators: [Public()] }`                                                                   | Mounts `FileRedirectController` (`GET /files/*key`, or `/api/files/*key` under global prefix `api`); pass `false` to disable both the redirect route and download signing. |
-| `temporaryFileUploadResolver` | Top-level    | `{ decorators: [] }`                                                                                          | Optional class `decorators` attached to `TemporaryFileUploadResolver` (`createTemporaryFileUploads`); pass `false` to omit the mutation.                                   |
-| `s3`                          | `useFactory` | Env `S3_*` fallbacks                                                                                          | Explicit S3 bucket, region, credentials, public/internal endpoints, and `rootPath`.                                                                                        |
-| `upload`                      | `useFactory` | `expiresIn: 86400`, `timeout: 30000`, `limits: DEFAULT_FILE_UPLOAD_LIMITS` (`1GB`), `ssrf: { enabled: true }` | Controls `createTemporaryFileUploads` presigned TTL, MIME/byte caps, upload timeouts, and SSRF filtering.                                                                  |
-| `redirect`                    | `useFactory` | `baseURL: undefined`, `expiresIn: 86400`                                                                      | Runtime public `baseURL` (defaults to root-relative links) and JWT download token lifetime (`1..604800` seconds).                                                          |
-| `queue`                       | `useFactory` | Shared `QueueModule` Redis                                                                                    | Optional custom Redis `connection` or `prefix` for the `file` ingestion queue.                                                                                             |
+| Option                        | Location            | Purpose and defaults                                                                                          |
+| ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `fileRedirectController`      | Top-level           | Mounts the public download route at `/files/*key`. Set to `false` to disable the route and signing.           |
+| `temporaryFileUploadResolver` | Top-level           | Enables `createTemporaryFileUploads` with optional class decorators. Set to `false` to disable it.            |
+| `s3`                          | `useFactory` result | S3 settings. Defaults to environment variables.                                                               |
+| `upload`                      | `useFactory` result | Upload limits, timeout and SSRF protection. Defaults to a 1-day expiry, a 30-second timeout and a 1 GB limit. |
+| `redirect`                    | `useFactory` result | Public URL and token lifetime. Defaults to root-relative URLs and a 1-day expiry.                             |
+| `queue`                       | `useFactory` result | Redis connection and queue prefix. Defaults to the shared `QueueModule` configuration.                        |
 
 ### CASL Authorization & Reference Owners
 
@@ -113,7 +110,7 @@ export function registerFileAbilities(
 }
 ```
 
-Register each domain module's reference owner entities via `WorkspaceFileModule.forFeature([Comment])` (for `Workspace` or workspace-scoped `BaseEntity` subclasses) or `UserFileModule.forFeature([UserOwner])` (for `User` or user-scoped `BaseEntity` subclasses). Each `forFeature` call re-exports `WorkspaceFileModule` / `UserFileModule` so the domain module can inject `WorkspaceFileService` / `UserFileService` directly; import bare `FileModule` in modules that also inject `FileService`, and bare `WorkspaceFileModule` / `UserFileModule` in service-only consumers that do not own file references:
+For example, register file references for workspace comments.
 
 ```typescript title="src/app/comment/comment.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
