@@ -18,7 +18,7 @@ export type DatabaseModuleOptions = Omit<
   session?: () => ForkOptions["session"];
 
   /**
-   * Whether to register the database health indicator and mount `HealthCheckModule`,
+   * Whether to register the database health indicator,
    * defaulting to `true`.
    */
   healthCheck?: boolean;

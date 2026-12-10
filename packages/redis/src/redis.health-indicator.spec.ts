@@ -1,5 +1,4 @@
 import { HealthCheckRegistry } from "@nest-boot/health-check";
-import type { ModuleRef } from "@nestjs/core";
 import type { Redis } from "ioredis";
 
 import { RedisHealthIndicator } from "./redis.health-indicator.js";
@@ -10,19 +9,19 @@ describe("RedisHealthIndicator", () => {
    * @param registry - Registry that owns the configured entries.
    * @returns Test setup and its mocked dependencies.
    */
-  function setup(registry?: HealthCheckRegistry) {
+  function setup(registry = new HealthCheckRegistry()) {
     const client = {
       status: "ready",
       ping: vi.fn(() => Promise.resolve("PONG")),
     };
     const indicator = new RedisHealthIndicator(
       client as unknown as Redis,
-      registry ? ({ get: () => registry } as unknown as ModuleRef) : undefined,
+      registry,
     );
     return { client, indicator };
   }
 
-  it("registers a deferred check only when a registry is available", async () => {
+  it("registers a deferred PING check", async () => {
     const registry = new HealthCheckRegistry();
     const { client, indicator } = setup(registry);
     indicator.onModuleInit();
@@ -37,10 +36,6 @@ describe("RedisHealthIndicator", () => {
       redis: { status: "up" },
     });
     expect(client.ping).toHaveBeenCalledOnce();
-
-    const standalone = setup();
-    standalone.indicator.onModuleInit();
-    expect(standalone.client.ping).not.toHaveBeenCalled();
   });
 
   it("reports failure and recovery using the same existing connection", async () => {

@@ -87,9 +87,7 @@ describe("RedisModule", () => {
       username: "",
     });
     expect(moduleRef.get(RedisHealthIndicator)).toBeNull();
-    expect(() =>
-      moduleRef.get(HealthCheckRegistry, { strict: false }),
-    ).toThrow();
+    expect(moduleRef.get(HealthCheckRegistry).healthIndicators).toHaveLength(0);
 
     await moduleRef.close();
   });

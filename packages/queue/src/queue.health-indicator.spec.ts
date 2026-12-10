@@ -1,3 +1,5 @@
+import { HealthCheckRegistry } from "@nest-boot/health-check";
+
 import { QueueHealthIndicator } from "./queue.health-indicator.js";
 import type { QueueManager } from "./queue.manager.js";
 import { BaseQueue } from "./queues/base.queue.js";
@@ -33,7 +35,10 @@ describe("QueueHealthIndicator", () => {
   /** @returns Health indicator with the queue manager stubbed. */
   function createIndicator() {
     const manager = { getQueues: vi.fn() };
-    return new QueueHealthIndicator(manager as unknown as QueueManager);
+    return new QueueHealthIndicator(
+      manager as unknown as QueueManager,
+      new HealthCheckRegistry(),
+    );
   }
 
   it("reports read failures and recovery, and treats pausing as queue metadata", async () => {

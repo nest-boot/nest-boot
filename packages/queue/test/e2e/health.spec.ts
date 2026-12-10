@@ -2,6 +2,7 @@ import {
   HealthCheckModule,
   HealthCheckRegistry,
 } from "@nest-boot/health-check";
+import { RedisModule } from "@nest-boot/redis";
 import type { INestApplication } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -11,12 +12,13 @@ import { QueueHealthIndicator } from "../../src/queue.health-indicator.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 describe("Queue health HTTP integration", () => {
-  let fixture: Awaited<ReturnType<typeof createRedisFixture>>;
+  let fixture: Awaited<ReturnType<typeof createRedisFixture>> | undefined;
   let app: INestApplication;
 
   afterEach(async () => {
     await app?.close();
     await fixture?.close();
+    fixture = undefined;
   });
 
   /**
@@ -30,17 +32,17 @@ describe("Queue health HTTP integration", () => {
     registration: "class" | "factory" = "class",
   ) {
     fixture = await createRedisFixture();
-    const connection = fixture.connection;
+    const { connection, prefix } = fixture;
     @Queue("email")
     class EmailQueue extends BaseQueue {
       constructor() {
-        super({ connection, prefix: fixture.prefix });
+        super({ connection, prefix });
       }
     }
     @Queue("upload")
     class UploadQueue extends BaseQueue {
       constructor() {
-        super({ connection, prefix: fixture.prefix });
+        super({ connection, prefix });
       }
     }
     const queues = [EmailQueue, UploadQueue].map((queue) =>
@@ -115,13 +117,38 @@ describe("Queue health HTTP integration", () => {
     },
   );
 
+  it.each([true, false])(
+    "shares the registry with Redis when queue indicators are disabled (Redis enabled: %s)",
+    async (enabled) => {
+      const module = await Test.createTestingModule({
+        imports: [
+          HealthCheckModule.forRoot(),
+          QueueModule.forRootAsync({
+            useFactory: () => ({ healthCheck: false }),
+          }),
+          RedisModule.forRootAsync({
+            useFactory: () => ({ healthCheck: enabled }),
+          }),
+        ],
+      }).compile();
+      app = module.createNestApplication();
+      await app.listen(0, "127.0.0.1");
+      expect(app.get(HealthCheckRegistry).healthIndicators).toHaveLength(
+        enabled ? 1 : 0,
+      );
+      await vi.waitFor(async () => {
+        expect((await health()).status).toBe(200);
+      });
+    },
+  );
+
   it("does not expose /health unless HealthCheckModule.forRoot() is imported", async () => {
     fixture = await createRedisFixture();
-    const connection = fixture.connection;
+    const { connection, prefix } = fixture;
     @Queue("disabled-probe")
     class DisabledProbeQueue extends BaseQueue {
       constructor() {
-        super({ connection, prefix: fixture.prefix });
+        super({ connection, prefix });
       }
     }
     const module = await Test.createTestingModule({

@@ -92,7 +92,7 @@ export class TokenBucketService {
 
 ## Health Checks & Graceful Shutdown
 
-- **Automatic `PING` Probe**: By default (`healthCheck: true`), `RedisModule` imports bare [`HealthCheckModule`](/docs/health-check) via `ConditionalModule.registerWhen` and registers a `"redis"` indicator on `HealthCheckRegistry` (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`). Each health check verifies `redis.status === "ready"` and awaits `PING === "PONG"` within a `1000` ms timeout (sharing any already in-flight `PING` promise on the shared client). Set `healthCheck: false` in `RedisModule.forRoot({ healthCheck: false })` or `forRootAsync` to disable the indicator.
+- **Automatic `PING` Probe**: By default (`healthCheck: true`), `RedisModule` registers a `"redis"` indicator on `HealthCheckRegistry` (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`). Each health check verifies `redis.status === "ready"` and awaits `PING === "PONG"` within a `1000` ms timeout (sharing any already in-flight `PING` promise on the shared client). Set `healthCheck: false` in `RedisModule.forRoot({ healthCheck: false })` or `forRootAsync` to disable the indicator.
 - **Graceful Shutdown**: `RedisCoreModule` implements `OnApplicationShutdown` and calls `await this.redis.quit()` when the Nest application closes, allowing pending replies to flush before disconnecting.
 
 ## Parsing Connection URLs (`parseRedisUrl`)

@@ -8,9 +8,7 @@ import {
   type BeforeApplicationShutdown,
   Injectable,
   type OnModuleInit,
-  Optional,
 } from "@nestjs/common";
-import { ModuleRef } from "@nestjs/core";
 
 import { closeDatabaseConnection } from "./utils/close-database-connection.util.js";
 
@@ -30,20 +28,15 @@ export class DatabaseHealthIndicator
   /**
    * Creates the automatically registered database indicator.
    * @param orm - Existing ORM instance
-   * @param moduleRef - Optional Nest module reference for non-global registry lookup
+   * @param healthCheckRegistry - Shared health check registry
    */
   constructor(
     private readonly orm: MikroORM,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    private readonly healthCheckRegistry: HealthCheckRegistry,
   ) {}
 
   /** Registers the deferred database health check without opening connections at startup. */
   onModuleInit(): void {
-    const registry = this.resolveRegistry();
-    if (!registry) {
-      return;
-    }
-
     const driver = (
       this.orm as unknown as {
         driver?: {
@@ -82,21 +75,13 @@ export class DatabaseHealthIndicator
       };
     }
 
-    registry.register(() => this.pingCheck());
+    this.healthCheckRegistry.register(() => this.pingCheck());
   }
 
   /** Marks the indicator as shutting down so late probes do not initialize connections. */
   beforeApplicationShutdown(): void {
     this.shuttingDown = true;
     this.initialized = true;
-  }
-
-  private resolveRegistry(): HealthCheckRegistry | undefined {
-    try {
-      return this.moduleRef?.get(HealthCheckRegistry, { strict: false });
-    } catch {
-      return undefined;
-    }
   }
 
   /**
