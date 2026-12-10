@@ -1,15 +1,14 @@
 ---
 title: "通用基础原语 (Common)"
-description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单例核心 ConfigurableModuleBuilder、ConditionalModule、configureController 与编译期标识符类型。"
+description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单例核心 ConfigurableModuleBuilder、configureController 与编译期标识符类型。"
 ---
 
 `@nest-boot/common` 提供贯穿 Nest Boot v8 业务应用与可复用 `@nest-boot/*` 库包的核心运行时与编译期基础设施原语：
 
 1. **`@Public()`（`IS_PUBLIC_KEY`）** —— 用于标记匿名公开访问的路由与 GraphQL Resolver 元数据装饰器。
 2. **`ConfigurableModuleBuilder`** —— Nest Boot 非全局单例核心（Singleton-Core）可配置模块工厂。
-3. **`ConditionalModule.registerWhen`** —— 基于异步 DI 提供者求值的按需条件模块加载器。
-4. **`configureController`** —— 配合 `ConfigurableModuleBuilder.setExtras(...)` 使用的同步控制器配置工具，按需创建容器隔离的控制器子类并附加路由前缀与类级增强器。
-5. **编译期标识符校验类型** —— `LowercaseIdentifier`、`KebabCaseIdentifier` 与 `SnakeCaseIdentifier`。
+3. **`configureController`** —— 配合 `ConfigurableModuleBuilder.setExtras(...)` 使用的同步控制器配置工具，按需创建容器隔离的控制器子类并附加路由前缀与类级增强器。
+4. **编译期标识符校验类型** —— `LowercaseIdentifier`、`KebabCaseIdentifier` 与 `SnakeCaseIdentifier`。
 
 ## 安装
 
@@ -179,42 +178,7 @@ export class SmsModule extends ConfigurableModuleClass {}
 
 消费应用即可在 `AppModule` 中集中调用一次 `SmsModule.forRootAsync(...)`，同时在各个领域模块中直接通过 `imports: [SmsModule]` 共享注入同一个 `SmsService` 实例。
 
-## 3. `ConditionalModule.registerWhen`
-
-如果直接在 `@Module({ imports: [...] })` 数组中使用 `process.env.FEATURE_X === "true"` 三元表达式，判断会在 JavaScript 模块文件首次加载时同步执行——此时 [`@nest-boot/config`](/docs/config) 尚未加载 `.env` / `.testing.env` 文件，也未展开 `${VAR}` 变量插值。
-
-`ConditionalModule.registerWhen(loader, { imports, inject, useFactory })` 将条件求值推迟到 NestJS 提供者实例化阶段，同时在 `NestApplication.init()` 完成**之前**通过 `LazyModuleLoader` 加载目标模块——因此目标模块中的控制器、[`MiddlewareModule`](/docs/middleware) 中间件、GraphQL Resolver、全局增强器以及生命周期钩子均能完整注册生效：
-
-```ts title="src/app/app.module.ts"
-import { ConditionalModule } from "@nest-boot/common";
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { MetricsModule } from "@nest-boot/metrics";
-import { Module } from "@nestjs/common";
-
-import { BillingModule } from "@/app/billing/billing.module.js";
-
-@Module({
-  imports: [
-    ConfigModule,
-    ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) =>
-        configService.get<string>("METRICS_ENABLED") === "true",
-    }),
-    BillingModule,
-  ],
-})
-export class AppModule {}
-```
-
-<Callout type="info" title="仅支持注入静态（单例）DI 令牌">
-  `ConditionalModule.registerWhen` 在应用启动阶段仅求值一次，并会自动校验
-  `inject`
-  中所有令牌的依赖树均为静态单例；请求级（`Scope.REQUEST`）依赖无法用于模块初始化期的条件判断。
-</Callout>
-
-## 4. `configureController`
+## 3. `configureController`
 
 当可复用模块暴露 HTTP 端点（例如 `/health`、`/metrics` 或 `/api/mastra`），且其路由 `path` 或类装饰器 `decorators`（如 `Public()`、`UseGuards()`、`SkipThrottle()`）需要通过 `forRoot` / `forRootAsync` 自定义时，如果直接在共享的控制器类上调用 `Reflect.defineMetadata` 修改元数据，会导致路由前缀与守卫在并发运行的多个 Nest 容器（例如并行 E2E 测试套件）之间互相污染。
 
@@ -260,7 +224,7 @@ export const {
   .build();
 ```
 
-## 5. 编译期标识符校验类型
+## 4. 编译期标识符校验类型
 
 `@nest-boot/common` 导出了三个零运行时开销的 TypeScript 模板字面量类型，用于在编译期严格校验 ASCII 标识符字符串字面量；任何不合法的字符串（空字符串、数字开头、包含大写字母、首尾或连续分隔符）以及宽化的非字面量 `string` 类型都会被求值为 `never`：
 

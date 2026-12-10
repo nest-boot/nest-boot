@@ -59,5 +59,5 @@ Use Nest testing modules for isolated DI graphs. Use fresh Node processes to tes
 ## References
 
 - [Application & Library Directory Layout](references/project-structure.md) — Exact `@nest-boot/eslint/app` and `@nest-boot/eslint/library` role directories, file suffixes, and module wiring examples.
-- [v8 Runtime, Config, CLI & Infrastructure Modules](references/v8-usage.md) — `tsconfig`, `eslint.config.mjs`, `ConfigModule`, `CommandFactory` (`nb`), `ConditionalModule`, and health checks.
+- [v8 Runtime, Config, CLI & Infrastructure Modules](references/v8-usage.md) — `tsconfig`, `eslint.config.mjs`, `ConfigModule`, `CommandFactory` (`nb`), and health checks.
 - [DTOs, Types, Interfaces & Enums](references/types-and-enums.md) — Runtime classes vs compile-time types, `@nest-boot/validator` Zod DTOs, and `enums/*.enum.ts` rules.
