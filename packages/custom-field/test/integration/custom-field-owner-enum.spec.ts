@@ -44,26 +44,39 @@ class Project extends Owner {
   @Field(() => ID) declare id: string;
 }
 @Resolver()
-class DomainResolver {
+class IssueResolver {
   @Query(() => Issue) issue() {
     return new Issue();
   }
+}
+@Resolver()
+class ProjectResolver {
   @Query(() => Project) project() {
     return new Project();
   }
 }
-@Module({ providers: [DomainResolver] })
-class DomainModule {}
+@Module({
+  imports: [CustomFieldModule.forFeature([Issue])],
+  providers: [IssueResolver],
+})
+class IssueModule {
+  constructor(readonly customFieldService: CustomFieldService) {}
+}
+
+@Module({
+  imports: [CustomFieldModule.forFeature([Project])],
+  providers: [ProjectResolver],
+})
+class ProjectModule {}
 
 it("uses the same owner enum for standalone code generation and the running application", async () => {
   const directory = await mkdtemp(join(tmpdir(), "custom-field-schema-"));
   const path = join(directory, "schema.gql");
   try {
     const module = await compileCustomFieldModule(
-      { module: DomainModule },
       GraphQLModule.forRoot({ autoSchemaFile: path, graphiql: false }),
-      CustomFieldModule.forFeature([Issue]),
-      CustomFieldModule.forFeature([Project]),
+      IssueModule,
+      ProjectModule,
     );
     const app = module.createNestApplication();
     try {
@@ -99,8 +112,10 @@ it("uses the same owner enum for standalone code generation and the running appl
 
       const query =
         'mutation ($owner: CustomFieldOwnerType!) { createCustomFieldDefinition(input: {ownerType: $owner, key: "size", name: "Size", type: TEXT}) { ownerType } }';
+      const service = app.get(IssueModule).customFieldService;
+      expect(service).toBe(app.get(CustomFieldService));
       const create = vi
-        .spyOn(app.get(CustomFieldService), "createDefinition")
+        .spyOn(service, "createDefinition")
         .mockResolvedValue(
           Object.assign(new CustomFieldDefinition(), { ownerType: "Issue" }),
         );

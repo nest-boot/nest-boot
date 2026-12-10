@@ -17,14 +17,11 @@ import { type ExecutionContext, Module, Scope } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { graphql, isInputObjectType, isObjectType } from "graphql";
 
-import { CUSTOM_FIELD_OWNERS } from "../../src/custom-field.constants.js";
 import { CustomFieldModule } from "../../src/custom-field.module.js";
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
 import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
-import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
-import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
 import { mixinCustomFieldsInput } from "../../src/utils/mixin-custom-fields-input.util.js";
 import { compileCustomFieldModule as compile } from "../custom-field-module.fixture.js";
 
@@ -36,34 +33,7 @@ class Owner implements CustomFieldOwner {
 class Issue extends Owner {}
 class Project extends Owner {}
 
-it("collects custom field owners registered across domain modules via forFeature and exports CustomFieldService", async () => {
-  @Module({ imports: [CustomFieldModule.forFeature([Issue])] })
-  class IssueModule {
-    constructor(readonly customFieldService: CustomFieldService) {}
-  }
-  @Module({ imports: [CustomFieldModule.forFeature([Project])] })
-  class ProjectModule {}
-
-  const app = await compile(
-    CustomFieldModule,
-    { module: IssueModule },
-    { module: ProjectModule },
-  );
-  try {
-    expect(app.get(IssueModule).customFieldService).toBeInstanceOf(
-      CustomFieldService,
-    );
-    const entities =
-      app.get<ReadonlyMap<string, CustomFieldOwnerClass>>(CUSTOM_FIELD_OWNERS);
-    expect(entities.size).toBe(2);
-    expect(entities.get("Issue")).toBe(Issue);
-    expect(entities.get("Project")).toBe(Project);
-  } finally {
-    await app.close();
-  }
-});
-
-it("starts with an empty registry and omits CustomFieldRootResolver when no owners are registered", async () => {
+it("allows service-only imports without publishing custom field definition operations", async () => {
   @Resolver()
   class HealthResolver {
     @Query(() => String)
@@ -71,12 +41,13 @@ it("starts with an empty registry and omits CustomFieldRootResolver when no owne
       return "ok";
     }
   }
-  @Module({ providers: [HealthResolver] })
-  class HealthModule {}
+  @Module({ imports: [CustomFieldModule], providers: [HealthResolver] })
+  class HealthModule {
+    constructor(readonly customFieldService: CustomFieldService) {}
+  }
   const module = await compile(
-    { module: HealthModule },
+    HealthModule,
     GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
-    CustomFieldModule,
   );
   const app = module.createNestApplication();
   try {
@@ -85,12 +56,13 @@ it("starts with an empty registry and omits CustomFieldRootResolver when no owne
     expect(await graphql({ schema, source: "{ health }" })).toEqual({
       data: { health: "ok" },
     });
+    expect(app.get(HealthModule).customFieldService).toBe(
+      app.get(CustomFieldService),
+    );
     expect(schema.getType("CustomFieldOwnerType")).toBeUndefined();
     expect(
       schema.getQueryType()?.getFields().customFieldDefinitions,
     ).toBeUndefined();
-    expect(app.get(CUSTOM_FIELD_OWNERS)).toEqual(new Map());
-    expect(() => app.get(CustomFieldRootResolver)).toThrow();
   } finally {
     await app.close();
   }
@@ -269,7 +241,7 @@ it("exposes field reads and optional value patches on the resource schema", asyn
   })
   class TaskModule {}
   const module = await compile(
-    { module: TaskModule },
+    TaskModule,
     GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
   );
   const app = module.createNestApplication();
@@ -332,7 +304,7 @@ it("exposes registered custom-field operations to a request-scoped global guard"
   })
   class TicketModule {}
   const module = await compile(
-    { module: TicketModule },
+    TicketModule,
     GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
     CustomFieldModule.forFeature([Ticket]),
   );

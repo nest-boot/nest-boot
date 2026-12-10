@@ -2,7 +2,7 @@
 
 ## 1. Module Registration, Entity, DTO & Service Integration
 
-Call `CustomFieldModule.forFeature([Owner])` in each owning domain module—it wires `CustomFieldDefinition`, `CustomFieldRetentionScheduler`, and `CustomFieldRootResolver` automatically and re-exports `CustomFieldModule` so the domain module can inject `CustomFieldService` directly (`AppModule` does not need to import `CustomFieldModule`; service-only modules that do not own custom fields import bare `CustomFieldModule`):
+Call `CustomFieldModule.forFeature([Owner])` in each owning domain module—it wires `CustomFieldDefinition`, `CustomFieldRetentionScheduler`, and `CustomFieldRootResolver` automatically and exports `CustomFieldService` so the domain module can inject it directly (`AppModule` does not need to import `CustomFieldModule`; service-only modules that do not own custom fields import bare `CustomFieldModule`):
 
 ```ts
 // src/app/project/project.module.ts
