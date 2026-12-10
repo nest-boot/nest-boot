@@ -10,7 +10,7 @@ import { Module } from "@nestjs/common";
 import { ArchiveImportModule } from "./archive-import/archive-import.module.js";
 
 @Module({
-  imports: [TemporaryDirectoryModule, ArchiveImportModule],
+  imports: [TemporaryDirectoryModule.forRoot(), ArchiveImportModule],
 })
 export class AppModule {}
 ```

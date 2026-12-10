@@ -72,13 +72,20 @@ describe("TemporaryDirectoryModule configuration", () => {
   it("registers the lifecycle middleware once with both static and configured imports", async () => {
     using registerMiddleware = vi.spyOn(RequestContext, "registerMiddleware");
     const app = await Test.createTestingModule({
-      imports: [TemporaryDirectoryModule, TemporaryDirectoryModule.forRoot({})],
+      imports: [TemporaryDirectoryModule, TemporaryDirectoryModule.forRoot()],
     }).compile();
     try {
       const registrations = registerMiddleware.mock.calls.filter(
         ([name]) => name === "temporary-directory",
       );
       expect(registrations).toHaveLength(1);
+      await RequestContext.run(
+        (context) => {
+          const root = context.getOrThrow<string>(TEMPORARY_DIRECTORY_ROOT);
+          expect(dirname(root)).toBe(join(tmpdir(), "nest-boot"));
+        },
+        { type: "test", moduleRef: app.get(ModuleRef) },
+      );
     } finally {
       await app.close();
     }
