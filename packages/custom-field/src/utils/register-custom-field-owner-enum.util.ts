@@ -1,8 +1,10 @@
 import { registerEnumType } from "@nest-boot/graphql";
 import { underscore } from "inflection";
 
-import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.schema.js";
+
+/** Shared enum reference used by the code-first decorators in this process. */
+export const CustomFieldOwnerType: Record<string, string> = {};
 
 /**
  * Registers the owners of the process's Nest application before schema generation.
