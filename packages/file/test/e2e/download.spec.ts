@@ -15,7 +15,7 @@ import {
   UseInterceptors,
   VersioningType,
 } from "@nestjs/common";
-import { APP_GUARD, Reflector } from "@nestjs/core";
+import { APP_GUARD, Reflector, RouterModule } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { Observable } from "rxjs";
 
@@ -209,7 +209,7 @@ it.each([
     excluded: true,
   },
 ] as const)(
-  "mounts the $registration download route at $route (excluded: $excluded) with @Public() and VERSION_NEUTRAL by default",
+  "mounts the $registration download route at $route (excluded: $excluded) with @Public() and a version-neutral GET",
   async ({ registration, path: configuredPath, route, excluded }) => {
     vi.stubEnv("S3_BUCKET", "files");
     getSignedUrlMock.mockResolvedValue(
@@ -243,7 +243,11 @@ it.each([
       path: configuredPath,
       ...(registration === "async"
         ? {
-            decorators: [Public(), UseInterceptors(DownloadHeaderInterceptor)],
+            decorators: [
+              Controller({ version: "2" }),
+              Public(),
+              UseInterceptors(DownloadHeaderInterceptor),
+            ],
           }
         : {}),
     };
@@ -259,7 +263,13 @@ it.each([
       }),
     }[registration];
     const module = await Test.createTestingModule({
-      imports: [FileTestModule, registeredModule],
+      imports: [
+        FileTestModule,
+        registeredModule,
+        ...(registration === "async"
+          ? [RouterModule.register([{ path: "business", module: FileModule }])]
+          : []),
+      ],
       controllers: [ProtectedController],
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
     })
