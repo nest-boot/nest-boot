@@ -118,7 +118,7 @@ The same key can be reused immediately. The hourly worker removes values by the 
 definition ID, including values on soft-deleted owners, then deletes the definition.
 PostgreSQL enforces the worker role’s permissions and row-level security policies.
 The worker needs access to deleted definitions and every matching owner row.
-Removing a `forFeature` registration pauses cleanup for that owner type. Registering
+Removing an owner from `CustomFieldModule.forFeature([...])` (such as `CustomFieldModule.forFeature([Issue])` in `IssueModule` or `CustomFieldModule.forFeature([Project])` in `ProjectModule`) pauses cleanup for that owner type. Registering
 it again resumes cleanup. When permanently retiring an owner type, clean up its
 definitions and values in the application migration.
 Batch reads charge one point per requested key (at least one point for an empty list),

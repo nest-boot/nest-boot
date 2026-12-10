@@ -1,5 +1,4 @@
 import { ConfigModule } from '@nest-boot/config';
-import { CustomFieldModule } from '@nest-boot/custom-field';
 import { FileModule } from '@nest-boot/file';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
@@ -34,7 +33,6 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
     LoggerModule,
     DatabaseDynamicModule,
     AuthDynamicModule,
-    CustomFieldModule,
     FileModule,
     GraphQLModule,
     GraphQLLoggerModule,

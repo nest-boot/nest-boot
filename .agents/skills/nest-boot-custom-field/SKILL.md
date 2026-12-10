@@ -1,6 +1,6 @@
 ---
 name: nest-boot-custom-field
-description: Add workspace-scoped dynamic custom fields, role-restricted field definitions, and transactional JSONB value validation to domain entities with @nest-boot/custom-field in Nest Boot v8. Use when registering CustomFieldModule and CustomFieldModule.forFeature([Owner]), composing mixinCustomFields / HasCustomFields and mixinCustomFieldsInput, enforcing readRoles/writeRoles subset and required-field rules, calling CustomFieldService.applyValueChanges inside transactions, or querying customField / customFields jsonValue in GraphQL.
+description: Add workspace-scoped dynamic custom fields, role-restricted field definitions, and transactional JSONB value validation to domain entities with @nest-boot/custom-field in Nest Boot v8. Use when registering owners per domain via CustomFieldModule.forFeature([Owner]), composing mixinCustomFields / HasCustomFields and mixinCustomFieldsInput, enforcing readRoles/writeRoles subset and required-field rules, calling CustomFieldService.applyValueChanges inside transactions, or querying customField / customFields jsonValue in GraphQL.
 ---
 
 # Nest Boot v8 Dynamic Custom Fields (`@nest-boot/custom-field`)
@@ -9,9 +9,10 @@ description: Add workspace-scoped dynamic custom fields, role-restricted field d
 
 ## Core Principles
 
-1. **Register `CustomFieldModule` at root and `CustomFieldModule.forFeature([Owner])` per domain.**
-   - Import `CustomFieldModule` in `AppModule` (auto-registers `CustomFieldDefinition`, root GraphQL definition queries/mutations, `CustomFieldOwnerType` enum derived from registered owner class names such as `ISSUE` / `PROJECT`, and `CustomFieldRetentionScheduler`).
-   - In each domain module whose entity supports custom fields, import `CustomFieldModule` and `CustomFieldModule.forFeature([Issue])`.
+1. **Register owners per domain via `CustomFieldModule.forFeature([Owner])` (no root import needed).**
+   - In each domain module whose entity owns custom fields, import `CustomFieldModule.forFeature([Issue])`. This registers owner field resolvers, collects the current application’s owners into the process-wide `CustomFieldOwnerType` enum (such as `ISSUE` / `PROJECT`), mounts root GraphQL definition queries/mutations once when at least one owner is registered, wires `CustomFieldDefinition` and `CustomFieldRetentionScheduler`, and exports `CustomFieldService` so the domain module can inject it directly without also importing bare `CustomFieldModule`. `AppModule` does not need to import `CustomFieldModule`.
+   - Bootstrap through `NestFactory` from `@nest-boot/common` and start a fresh process to change the registered owners. After feature discovery, `GraphQLSchemaFactory.create()` and the executable schema see the same enum members.
+   - In service-only modules that do not own custom fields but inject `CustomFieldService`, import bare `CustomFieldModule`.
 
 2. **Compose `mixinCustomFields` (`HasCustomFields`) on the entity and `mixinCustomFieldsInput` on DTOs.**
    - Entity: `@ObjectType({ implements: () => [HasCustomFields] }) @Entity() export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity))` — adds a `GIN`-indexed `customFields` JSONB column (`defaultRaw: "'{}'::jsonb"`) keyed internally by `CustomFieldDefinition.id`.

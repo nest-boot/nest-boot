@@ -2,11 +2,14 @@ import { WorkspaceRole } from "@nest-boot/auth";
 import { Field, InputType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 
+import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { CustomFieldType } from "../enums/custom-field-type.enum.js";
 
-@InputType({ isAbstract: true })
-export abstract class CustomFieldDefinitionInput {
-  abstract ownerType: string;
+@InputType({
+  description:
+    "The target resource type, key, data type, validation rules, and role permissions for creating a new workspace custom field definition.",
+})
+export class CreateCustomFieldDefinitionInput {
   @Field(() => String, {
     description:
       "Machine-readable snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`, unique per workspace and `ownerType`.",
@@ -50,4 +53,9 @@ export abstract class CustomFieldDefinitionInput {
       "Optional lexicographical sort key controlling display order among custom fields of the same `ownerType`.",
   })
   position?: string | null;
+  @Field(() => CustomFieldOwnerType, {
+    description:
+      "The domain resource type that will own values for this custom field definition. Cannot be changed after creation.",
+  })
+  ownerType!: string;
 }

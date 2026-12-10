@@ -27,8 +27,8 @@ import DataLoader from "dataloader";
 import { z } from "zod";
 
 import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
+import type { CreateCustomFieldDefinitionInput } from "../dtos/create-custom-field-definition.input.js";
 import { CustomFieldDefinitionConnection } from "../dtos/custom-field-definition.connection.js";
-import type { CustomFieldDefinitionInput } from "../dtos/custom-field-definition.input.js";
 import type { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-definition-connection.args.js";
 import type { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
@@ -126,7 +126,7 @@ export class CustomFieldService {
     readRoles,
     writeRoles,
     validations,
-  }: CustomFieldDefinitionInput) {
+  }: CreateCustomFieldDefinitionInput) {
     getAuthAbility().authorizeUnrestricted(
       "manage",
       this.registration(ownerType),

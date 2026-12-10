@@ -1,6 +1,29 @@
 # Entity/DTO Wiring, 16 Field Types, Limits & Transaction Flow
 
-## 1. Entity, DTO & Service Integration
+## 1. Module Registration, Entity, DTO & Service Integration
+
+Call `CustomFieldModule.forFeature([Owner])` in each owning domain module—it wires `CustomFieldDefinition`, `CustomFieldRetentionScheduler`, and `CustomFieldRootResolver` automatically and exports `CustomFieldService` so the domain module can inject it directly (`AppModule` does not need to import `CustomFieldModule`; service-only modules that do not own custom fields import bare `CustomFieldModule`):
+
+```ts
+// src/app/project/project.module.ts
+import { CustomFieldModule } from "@nest-boot/custom-field";
+import { DatabaseModule } from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { Project } from "./entities/project.entity.js";
+import { ProjectRepository } from "./repositories/project.repository.js";
+import { ProjectService } from "./services/project.service.js";
+
+@Module({
+  imports: [
+    DatabaseModule.forFeature({ repositories: [ProjectRepository] }),
+    CustomFieldModule.forFeature([Project]),
+  ],
+  providers: [ProjectService],
+  exports: [ProjectService],
+})
+export class ProjectModule {}
+```
 
 ```ts
 // entities/project.entity.ts
@@ -92,4 +115,4 @@ Keys must match `/^[a-z][a-z0-9_]{0,63}$/`. Write `value` as a GraphQL `String` 
 
 - `deleteCustomFieldDefinition(id)` soft-deletes the definition (`deletedAt`), immediately hiding values and allowing the same `key` to be re-created right away.
 - The hourly `CustomFieldRetentionScheduler` (`@Cron("0 * * * *")` on the `schedule` queue) drains up to 100 short `SKIP LOCKED` transactions per run, removing `definition.id` keys from owner `custom_fields` JSONB maps (including soft-deleted/trashed owner rows) in batches of 100 before physically removing the `CustomFieldDefinition` row.
-- Ensure the worker database role has RLS / table permission to update all registered owner rows (including trashed rows). Temporarily removing a `CustomFieldModule.forFeature([Owner])` registration pauses cleanup for that owner type.
+- Ensure the worker database role has RLS / table permission to update all registered owner rows (including trashed rows). Temporarily removing an owner from `CustomFieldModule.forFeature([Owner])` pauses cleanup for that owner type.

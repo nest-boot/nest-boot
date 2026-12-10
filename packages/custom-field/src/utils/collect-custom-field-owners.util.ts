@@ -2,11 +2,13 @@ import type { DiscoveryService } from "@nestjs/core";
 
 import { CUSTOM_FIELD_FEATURE_OWNERS } from "../custom-field.constants.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
+import { registerCustomFieldOwnerEnum } from "./register-custom-field-owner-enum.util.js";
 
 /**
  * Collects the feature registrations visible to this Nest application.
  * @param discoveryService - Provider discovery for the application container.
  * @returns The single registration for each resource key.
+ * @throws {Error} When owner classes have duplicate names or GraphQL enum members.
  */
 export function collectCustomFieldOwners(discoveryService: DiscoveryService) {
   const entities = new Map<string, CustomFieldOwnerClass>();
@@ -23,5 +25,6 @@ export function collectCustomFieldOwners(discoveryService: DiscoveryService) {
       entities.set(key, registration);
     }
   }
+  registerCustomFieldOwnerEnum(entities.keys());
   return entities;
 }

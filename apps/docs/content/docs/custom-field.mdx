@@ -18,21 +18,20 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 
 ## Module Registration
 
-1. Import `CustomFieldModule` in `AppModule` to register the `CustomFieldDefinition` entity, root definition GraphQL operations, `HasCustomFields` field resolvers, and `CustomFieldRetentionScheduler`.
-2. In each domain module whose entity supports custom fields, import `CustomFieldModule` and `CustomFieldModule.forFeature([OwnerEntity])`.
+1. In each domain module whose entity supports custom fields, call `CustomFieldModule.forFeature([Owner])`. This registers the owner entity, mounts its `HasCustomFields` GraphQL field resolver, automatically mounts `CustomFieldRootResolver` once across the application when at least one owner is registered, registers the core `CustomFieldDefinition` entity and `CustomFieldRetentionScheduler`, and **exports `CustomFieldService`** so the domain module can inject it directly without importing bare `CustomFieldModule`. `AppModule` does not need to import `CustomFieldModule` itself.
+2. In service-only consumer modules that inject `CustomFieldService` without owning custom fields, import bare `CustomFieldModule`.
 
-`CustomFieldModule` collects all registered owner classes (such as `Issue` and `Project`) and automatically generates the GraphQL `CustomFieldOwnerType` enum (`ISSUE`, `PROJECT`) using `UPPER_SNAKE_CASE` of each entity class name:
+Nest Boot collects the owners registered via `forFeature()` and calls `registerEnumType()` before building the schema. For example, `Issue` and `Project` become the enum members `ISSUE` and `PROJECT`. The enum is set once per process. Start the application through `NestFactory` from `@nest-boot/common` and use a fresh process to restart or change the registered owners. Both the generated SDL and a direct `GraphQLSchemaFactory.create()` call on the configured application include these members.
 
 ```typescript title="src/app/app.module.ts"
-import { CustomFieldModule } from "@nest-boot/custom-field";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 
-import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 import { IssueModule } from "@/app/issue/issue.module.js";
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 import { ProjectModule } from "@/app/project/project.module.js";
 
 @Module({
@@ -42,7 +41,6 @@ import { ProjectModule } from "@/app/project/project.module.js";
     GraphQLModule,
     ScheduleModule,
     AuthDynamicModule,
-    CustomFieldModule,
     IssueModule,
     ProjectModule,
   ],
@@ -63,7 +61,6 @@ import { IssueService } from "./services/issue.service.js";
 @Module({
   imports: [
     DatabaseModule.forFeature({ repositories: [IssueRepository] }),
-    CustomFieldModule,
     CustomFieldModule.forFeature([Issue]),
   ],
   providers: [IssueService, IssueResolver],

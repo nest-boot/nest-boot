@@ -66,7 +66,6 @@ const tools = [
         IssueSequenceRepository,
       ],
     }),
-    CustomFieldModule,
     CustomFieldModule.forFeature([Issue]),
     FileModule.forFeature([Issue]),
     AuthModule,

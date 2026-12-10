@@ -8,15 +8,12 @@ import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import { CUSTOM_FIELD_OWNERS } from "./custom-field.constants.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
-import { CustomFieldOwnerResolver } from "./resolvers/custom-field-owner.resolver.js";
-import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.js";
 import { CustomFieldRetentionScheduler } from "./schedulers/custom-field-retention.scheduler.js";
 import { CustomFieldService } from "./services/custom-field.service.js";
 import { CustomFieldRetentionService } from "./services/custom-field-retention.service.js";
 import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.util.js";
-import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-resolver.util.js";
 
-/** Singleton core module hosting custom field resolvers, retention scheduler, and service. */
+/** Singleton core module hosting custom field discovery, retention scheduler, and service. */
 @Module({
   imports: [
     DiscoveryModule,
@@ -32,16 +29,10 @@ import { createCustomFieldRootResolver } from "./utils/create-custom-field-root-
       inject: [DiscoveryService],
       useFactory: collectCustomFieldOwners,
     },
-    {
-      provide: CustomFieldRootResolver,
-      inject: [CUSTOM_FIELD_OWNERS, CustomFieldService],
-      useFactory: createCustomFieldRootResolver,
-    },
-    CustomFieldOwnerResolver,
     CustomFieldRetentionScheduler,
     CustomFieldRetentionService,
     CustomFieldService,
   ],
-  exports: [CustomFieldService, CUSTOM_FIELD_OWNERS],
+  exports: [CustomFieldService],
 })
 export class CustomFieldCoreModule {}

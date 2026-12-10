@@ -24,8 +24,6 @@ import { CustomFieldRetentionScheduler } from "../../src/schedulers/custom-field
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import { CustomFieldRetentionService } from "../../src/services/custom-field-retention.service.js";
 import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
-import { createCustomFieldResolver } from "../../src/utils/create-custom-field-resolver.util.js";
-import { createCustomFieldRootResolver } from "../../src/utils/create-custom-field-root-resolver.util.js";
 import { mixinCustomFields } from "../../src/utils/mixin-custom-fields.util.js";
 
 @Entity()
@@ -98,17 +96,6 @@ async function createFixture() {
   };
   const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
   const service = new CustomFieldService(new ConnectionManager(em), em, owners);
-  const resolver = createCustomFieldRootResolver(owners, service) as ReturnType<
-    typeof createCustomFieldRootResolver
-  > & {
-    createCustomFieldDefinition: CustomFieldService["createDefinition"];
-    customFieldDefinitions: CustomFieldService["listDefinitions"];
-    ownerType: (definition: CustomFieldDefinition) => string;
-    readRoles: (definition: CustomFieldDefinition) => WorkspaceRole[] | null;
-    writeRoles: (definition: CustomFieldDefinition) => WorkspaceRole[] | null;
-  };
-  assert(resolver);
-  const fields = new (createCustomFieldResolver(Issue))(service);
   const definitionInput = {
     ownerType: "Issue",
     key: "estimate",
@@ -126,8 +113,6 @@ async function createFixture() {
       owners,
       ability,
       service,
-      resolver,
-      fields,
       definitionInput,
     },
   };
@@ -247,73 +232,62 @@ it("keeps the caller's definition unchanged after a conflicting rename", async (
 });
 
 it("creates, patches, renames and clears a persisted custom field", async () => {
-  await withFixture(
-    async ({ em, issue, service, resolver, fields, definitionInput }) => {
-      const definition =
-        await resolver.createCustomFieldDefinition(definitionInput);
-      expect(resolver.ownerType(definition)).toBe("Issue");
-      expect(
-        (
-          await resolver.customFieldDefinitions("Issue", { first: 1 })
-        ).edges.map(({ node }) => node),
-      ).toEqual([definition]);
-      expect(await resolver.customFieldDefinition(definition.id)).toBe(
-        definition,
-      );
-      em.clear();
-      const owner = await em.findOneOrFail(Issue, issue.id);
-      await em.transactional((tx) =>
-        service.applyValueChanges(tx, owner, "update", [
-          { key: "estimate", value: "3" },
-        ]),
-      );
-      expect(
-        (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
-      ).toEqual({ [definition.id]: 3 });
-      expect(await fields.customField(owner, "estimate")).toMatchObject({
+  await withFixture(async ({ em, issue, service, definitionInput }) => {
+    const definition = await service.createDefinition(definitionInput);
+    expect(
+      (await service.listDefinitions("Issue", { first: 1 })).edges.map(
+        ({ node }) => node,
+      ),
+    ).toEqual([definition]);
+    expect(await service.getDefinition(definition.id)).toBe(definition);
+    em.clear();
+    const owner = await em.findOneOrFail(Issue, issue.id);
+    await em.transactional((tx) =>
+      service.applyValueChanges(tx, owner, "update", [
+        { key: "estimate", value: "3" },
+      ]),
+    );
+    expect(
+      (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
+    ).toEqual({ [definition.id]: 3 });
+    expect(await service.read(owner, ["estimate"])).toMatchObject([
+      {
         jsonValue: 3,
-      });
-      await resolver.updateCustomFieldDefinition({
-        id: definition.id,
-        key: "points",
-        validations: { min: 1 },
-      });
-      expect(await fields.customFields(owner, ["estimate", "points"])).toEqual([
-        null,
-        expect.objectContaining({ jsonValue: 3 }),
-      ]);
-      await expect(
-        em.transactional((tx) =>
-          service.applyValueChanges(tx, owner, "update", [
-            { key: "points", value: "0" },
-          ]),
-        ),
-      ).rejects.toThrow();
-      await em.transactional((tx) =>
+      },
+    ]);
+    await service.updateDefinition({
+      id: definition.id,
+      key: "points",
+      validations: { min: 1 },
+    });
+    expect(await service.read(owner, ["estimate", "points"])).toEqual([
+      null,
+      expect.objectContaining({ jsonValue: 3 }),
+    ]);
+    await expect(
+      em.transactional((tx) =>
         service.applyValueChanges(tx, owner, "update", [
-          { definitionId: definition.id, value: null },
+          { key: "points", value: "0" },
         ]),
-      );
-      expect((await fields.customField(owner, "points"))?.jsonValue).toBeNull();
-      expect(
-        (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
-      ).toEqual({});
-    },
-  );
+      ),
+    ).rejects.toThrow();
+    await em.transactional((tx) =>
+      service.applyValueChanges(tx, owner, "update", [
+        { definitionId: definition.id, value: null },
+      ]),
+    );
+    expect(await service.read(owner, ["points"])).toMatchObject([
+      { jsonValue: null },
+    ]);
+    expect(
+      (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
+    ).toEqual({});
+  });
 });
 
 it("hides a deleted definition immediately and purges its values in batches", async () => {
   await withFixture(
-    async ({
-      em,
-      workspace,
-      issue,
-      service,
-      resolver,
-      fields,
-      definitionInput,
-      owners,
-    }) => {
+    async ({ em, workspace, issue, service, definitionInput, owners }) => {
       // This older task belongs to an owner missing from the worker's registry.
       const pending = em.create(CustomFieldDefinition, {
         key: "pending",
@@ -345,11 +319,9 @@ it("hides a deleted definition immediately and purges its values in batches", as
       }
       await em.flush();
       expect(await em.count(Issue, { workspace: workspace.id })).toBe(100);
-      expect(await resolver.deleteCustomFieldDefinition(removed.id)).toBe(
-        removed.id,
-      );
-      expect(await resolver.customFieldDefinition(removed.id)).toBeNull();
-      expect(await fields.customField(issue, removed.key)).toBeNull();
+      expect(await service.deleteDefinition(removed.id)).toBe(removed.id);
+      expect(await service.getDefinition(removed.id)).toBeNull();
+      expect(await service.read(issue, [removed.key])).toEqual([null]);
       expect(
         await em.count(
           CustomFieldDefinition,
@@ -494,15 +466,7 @@ it("only updates the selected workspace when owners share a local ID", async () 
 
 it("rejects invalid changes and keeps definition management scoped to the workspace", async () => {
   await withFixture(
-    async ({
-      em,
-      setWorkspace,
-      issue,
-      service,
-      resolver,
-      definitionInput,
-      ability,
-    }) => {
+    async ({ em, setWorkspace, issue, service, definitionInput, ability }) => {
       const definition = await service.createDefinition({
         ...definitionInput,
         validations: { required: true },
@@ -533,7 +497,7 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
         { action: "manage", subject: Issue, conditions: { id: issue.id } },
       ]);
       await expect(
-        resolver.deleteCustomFieldDefinition(definition.id),
+        service.deleteDefinition(definition.id),
       ).rejects.toMatchObject({ status: 403 });
       setWorkspace(null);
       await expect(service.read(issue, ["estimate"])).rejects.toThrow(
@@ -541,7 +505,7 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
       );
       setWorkspace(new Workspace());
       await expect(
-        resolver.updateCustomFieldDefinition({
+        service.updateDefinition({
           id: definition.id,
           name: "Changed",
         }),
@@ -748,7 +712,7 @@ it("requires a matching membership and instance permission for each submitted fi
 
 it("revokes stored role grants until the same workspace role is registered again", async () => {
   await withFixture(
-    async ({ em, setMember, issue, service, resolver, definitionInput }) => {
+    async ({ em, setMember, issue, service, definitionInput }) => {
       const actor = Object.assign(new WorkspaceMember(), {
         roles: ["member", "finance"],
       });
@@ -768,8 +732,6 @@ it("revokes stored role grants until the same workspace role is registered again
           );
         await write(7);
         delete WorkspaceRole.FINANCE;
-        expect(resolver.readRoles(field)).toEqual(["admin"]);
-        expect(resolver.writeRoles(field)).toEqual([]);
         await expect(service.read(issue, [field.key])).resolves.toEqual([null]);
         await expect(write(8)).rejects.toMatchObject({ status: 403 });
 
@@ -781,7 +743,6 @@ it("revokes stored role grants until the same workspace role is registered again
         actor.roles = ["member", "finance"];
 
         WorkspaceRole.FINANCE = "finance";
-        expect(resolver.writeRoles(field)).toEqual(["finance"]);
         await expect(service.read(issue, [field.key])).resolves.toMatchObject([
           { jsonValue: 7 },
         ]);
