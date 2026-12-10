@@ -13,7 +13,7 @@ pnpm add @nest-boot/metrics prom-client
 
 ## Module Registration
 
-Bare `MetricsModule` provides the shared `Registry` singleton without mounting an HTTP route. Call `MetricsModule.forRoot(options?)` or `MetricsModule.forRootAsync(options)` once in `AppModule` to mount `MetricsController` at `GET /metrics` (or pass custom synchronous top-level `path` / `decorators` alongside runtime Prometheus collector options).
+Static `MetricsModule` imports in feature modules provide the shared `Registry` singleton without mounting an HTTP route. Register `MetricsModule.forRoot(options?)` or `MetricsModule.forRootAsync(options)` once in `AppModule` to mount `MetricsController` at `GET /metrics` (or pass custom synchronous top-level `path` / `decorators` alongside runtime Prometheus collector options; enforced by `app-structure/module-registration`).
 
 <Callout type="info">
   Unlike `HealthCheckModule`, `MetricsModule` defaults `decorators` to `[]` so
@@ -34,7 +34,7 @@ import { OrderModule } from "./order/order.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     MetricsModule.forRootAsync({
       path: "/metrics",
       decorators: [Public()],

@@ -45,7 +45,7 @@ export class AuthModule extends ConfigurableModuleClass {
       WorkspacePermission,
       UserRole,
       WorkspaceRole
-    >,
+    > = {},
   ): DynamicModule {
     return super.forRoot(options as unknown as AuthModuleOptions);
   }

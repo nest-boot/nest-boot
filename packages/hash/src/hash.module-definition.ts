@@ -9,4 +9,4 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<HashModuleOptions>()
   .setClassMethodName("forRoot")
-  .build();
+  .build({});

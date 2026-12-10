@@ -15,7 +15,7 @@ pnpm add @nest-boot/validator zod
 
 ## Registering `ValidatorModule`
 
-Import `ValidatorModule` in `AppModule` to register the global validation pipe via Nest's `APP_PIPE` token:
+Register `ValidatorModule.forRoot()` (or `ValidatorModule.forRootAsync(...)`) once in `AppModule` to register the global validation pipe via Nest's `APP_PIPE` token, and import the static `ValidatorModule` class in feature modules if needed:
 
 ```typescript title="src/app/app.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";
@@ -25,30 +25,35 @@ import { Module } from "@nestjs/common";
 import { UserModule } from "@/app/user/user.module.js";
 
 @Module({
-  imports: [ValidatorModule, GraphQLModule, UserModule],
+  imports: [ValidatorModule.forRoot(), GraphQLModule.forRoot(), UserModule],
 })
 export class AppModule {}
 ```
 
-`ValidatorModule` is backed by an internal singleton core module: importing it in `AppModule` alongside framework modules that also import `ValidatorModule` (`AuthModule`, `FileModule`, `CustomFieldModule`) never registers duplicate pipes.
+`ValidatorModule` is backed by an internal singleton core module: registering `ValidatorModule.forRoot()` in `AppModule` alongside framework modules that import static `ValidatorModule` (`AuthModule`, `FileModule`, `CustomFieldModule`) never registers duplicate pipes.
 
 To customize how validation errors are converted into Nest exceptions across REST endpoints, configure `ValidatorModule.forRoot(...)` (or `forRootAsync(...)`) once at the root:
 
-```typescript title="src/app/modules/validator.module.ts"
-import { UnprocessableEntityException } from "@nestjs/common";
+```typescript title="src/app/app.module.ts"
+import { Module, UnprocessableEntityException } from "@nestjs/common";
 import { ValidatorModule } from "@nest-boot/validator";
 
-export const ValidatorDynamicModule = ValidatorModule.forRoot({
-  createValidationException: (zodError) =>
-    new UnprocessableEntityException({
-      message: "Payload validation failed",
-      issues: zodError.issues.map((issue) => ({
-        code: issue.code,
-        field: issue.path,
-        message: issue.message,
-      })),
+@Module({
+  imports: [
+    ValidatorModule.forRoot({
+      createValidationException: (zodError) =>
+        new UnprocessableEntityException({
+          message: "Payload validation failed",
+          issues: zodError.issues.map((issue) => ({
+            code: issue.code,
+            field: issue.path,
+            message: issue.message,
+          })),
+        }),
     }),
-});
+  ],
+})
+export class AppModule {}
 ```
 
 ## Field Validation with `@ZodField`

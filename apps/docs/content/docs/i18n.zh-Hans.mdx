@@ -21,7 +21,7 @@ pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18nex
 
 ## 模块配置与默认值
 
-在 `AppModule` 中直接导入 `I18nModule` 即可启用内置默认配置，也可在根模块调用一次 `I18nModule.forRoot(options)` 或 `I18nModule.forRootAsync(options)` 自定义支持语言列表、命名空间或语言检测策略：
+在 `AppModule` 中注册一次 `I18nModule.forRoot()`（或 `I18nModule.forRoot(options)` / `I18nModule.forRootAsync(options)`），并在需要注入 `i18next` 实例的业务模块中导入静态 `I18nModule` 类：
 
 ```ts title="src/app/app.module.ts"
 import { I18nModule } from "@nest-boot/i18n";

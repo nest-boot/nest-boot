@@ -13,7 +13,7 @@ pnpm add @nest-boot/view liquidjs
 
 ## Module Configuration & Defaults
 
-Import `ViewModule` directly in `AppModule` to use the built-in `views/` directory defaults, or configure `ViewModule.forRoot(options)` / `ViewModule.forRootAsync(options)` once at the composition root.
+Register `ViewModule.forRoot()` (or `ViewModule.forRoot(options)` / `ViewModule.forRootAsync(options)`) once in `AppModule`, and import the static `ViewModule` class in feature modules that inject `Liquid`.
 
 To enable parsed template caching in production while keeping live disk reloads during local development, use `ViewModule.forRootAsync` with `@nest-boot/config`'s `ConfigService`:
 
@@ -26,7 +26,7 @@ import { InvoiceModule } from "./invoice/invoice.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     ViewModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

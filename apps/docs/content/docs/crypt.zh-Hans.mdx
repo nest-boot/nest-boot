@@ -28,7 +28,7 @@ CRYPT_SECRET=replace-with-32-byte-base64url-random-secret
 
 ### 2. 导入 `CryptModule`
 
-`CryptModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在需要注入 `CryptService` 的模块中（或在实体使用 `@EncryptedProperty()` 时在 `AppModule` 中）直接导入静态 `CryptModule` 即可——模块启动时会自动读取 `CRYPT_SECRET`（未设置时回退至 `APP_SECRET`）并完成 `CryptService` 初始化：
+`CryptModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在 `AppModule` 中注册一次 `CryptModule.forRoot()`（或 `CryptModule.forRootAsync(...)`），在需要注入 `CryptService` 的业务模块中导入静态 `CryptModule` 类——模块启动时会自动读取 `CRYPT_SECRET`（未设置时回退至 `APP_SECRET`）并完成 `CryptService` 初始化：
 
 ```ts title="src/app/integration/integration.module.ts"
 import { CryptModule } from "@nest-boot/crypt";
@@ -87,7 +87,7 @@ export class WebhookSecretService {
 
 `CryptModule` 启动时会自动调用 `CryptService.init(secret)` 初始化静态单例 `CryptService.instance`（支持 `CryptService.encryptSync`、`CryptService.decryptSync`、`CryptService.encrypt` 与 `CryptService.decrypt`）。
 
-该静态接口直接驱动 `@nest-boot/database-crypt` 中的 `@EncryptedProperty()` 装饰器，使 MikroORM 实体属性在落盘时自动加密、读取时自动解密。确保 `AppModule` 已导入 `CryptModule`，即可在实体属性上声明 `@EncryptedProperty({ context })`：
+该静态接口直接驱动 `@nest-boot/database-crypt` 中的 `@EncryptedProperty()` 装饰器，使 MikroORM 实体属性在落盘时自动加密、读取时自动解密。确保 `AppModule` 已注册 `CryptModule.forRoot()`，即可在实体属性上声明 `@EncryptedProperty({ context })`：
 
 ```ts title="src/app/integration/entities/webhook-endpoint.entity.ts"
 import { t } from "@mikro-orm/core";
@@ -109,19 +109,25 @@ export class WebhookEndpoint extends BaseEntity {
 
 ## 自定义密钥配置
 
-仅当需要从 `CRYPT_SECRET` / `APP_SECRET` 之外的自定义配置项注入 `secret` 时，才需要在根模块调用一次 `CryptModule.forRoot(...)` 或 `CryptModule.forRootAsync(...)`：
+当需要从 `CRYPT_SECRET` / `APP_SECRET` 之外的自定义配置项注入 `secret` 时，在 `AppModule`中向 `CryptModule.forRoot(...)` 或 `CryptModule.forRootAsync(...)` 传入自定义选项：
 
-```ts title="src/app/modules/crypt.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { CryptModule } from "@nest-boot/crypt";
 
-export const CryptDynamicModule = CryptModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    secret: configService.getOrThrow<string>("CUSTOM_CRYPT_SECRET"),
-  }),
-});
+@Module({
+  imports: [
+    CryptModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.getOrThrow<string>("CUSTOM_CRYPT_SECRET"),
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## API 参考

@@ -7,7 +7,7 @@
 import { RedisModule } from "@nest-boot/redis";
 import { Module } from "@nestjs/common";
 
-@Module({ imports: [RedisModule] })
+@Module({ imports: [RedisModule.forRoot()] })
 export class AppModule {}
 ```
 

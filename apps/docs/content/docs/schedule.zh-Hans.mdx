@@ -15,45 +15,37 @@ pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/conf
 
 ## 模块配置
 
-在 `AppModule` 中直接导入 `ScheduleModule` 即可使用默认配置，也可以通过 `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)` 自定义并发度与 Redis 键前缀：
+在 `AppModule` 中注册一次 `ScheduleModule.forRoot()`（或 `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`），由 `app-structure/module-registration` 强制约束：
 
 - **`concurrency`**：单个 `schedule` Worker 实例同时并发执行的定时任务数上限，默认值为 `1`。
 - **`prefix`**：内部 `schedule` 队列使用的 Redis 键前缀。未显式传入时，`ScheduleModule` 会优先读取 [`ConfigService`](/docs/config) 中的 `SCHEDULE_QUEUE_PREFIX`，若未设置则回退到 `QUEUE_PREFIX`。
 - **Redis 连接与健康检查**：`ScheduleModule` 内部自动导入 [`QueueModule`](/docs/queue)，默认继承 `REDIS_URL`（除非通过 `options.connection` 覆盖），并自动注册 `queue.schedule` 健康检查指标。
 
-```ts title="src/app/modules/schedule.module.ts"
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { ScheduleModule } from "@nest-boot/schedule";
-
-export const ScheduleDynamicModule = ScheduleModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    concurrency: 2,
-    prefix:
-      configService.get<string>("SCHEDULE_QUEUE_PREFIX") ??
-      configService.get<string>("QUEUE_PREFIX"),
-  }),
-});
-```
-
-在 `AppModule` 中挂载 `ScheduleDynamicModule`（或 `ScheduleModule`）：
+在 `AppModule` 中挂载 `ScheduleDynamicModule`（或 `ScheduleModule.forRoot()`）：
 
 ```ts title="src/app/app.module.ts"
-import { ConfigModule } from "@nest-boot/config";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { ScheduleModule } from "@nest-boot/schedule";
 import { LoggerModule } from "@nest-boot/logger";
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
-
 import { BillingModule } from "@/app/billing/billing.module.js";
-import { ScheduleDynamicModule } from "@/app/modules/schedule.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
-    LoggerModule,
-    QueueModule,
-    ScheduleDynamicModule,
+    ConfigModule.forRoot(),
+    LoggerModule.forRoot(),
+    QueueModule.forRoot(),
+    ScheduleModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        concurrency: 2,
+        prefix:
+          configService.get<string>("SCHEDULE_QUEUE_PREFIX") ??
+          configService.get<string>("QUEUE_PREFIX"),
+      }),
+    }),
     BillingModule,
   ],
 })

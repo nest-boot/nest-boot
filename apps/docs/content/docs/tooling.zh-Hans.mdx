@@ -37,13 +37,13 @@ pnpm add -D typescript eslint @types/node vitest @nest-boot/tsconfig @nest-boot/
 
 ## `@nest-boot/eslint` 预设
 
-| 导出入口                                             | 适用场景                                                                                                                          |
-| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `@nest-boot/eslint/app`                              | 业务应用（强制 `src/app/<domain>/...` 四层边界、跨域 `@/app/...` 别名导入，自动忽略 `src/database/migrations/**`）                |
-| `@nest-boot/eslint/library`                          | 可复用库（支持 `src/index.ts`、角色目录约束、`ConfigurableModuleBuilder` 同名模块定义校验）                                       |
-| `@nest-boot/eslint/base`                             | 与框架无关的通用 Node.js/TypeScript 包（严格 TS 检查、JSDoc、`simple-import-sort`、Prettier、源码 `500` 行 / 测试 `1000` 行上限） |
-| `@nest-boot/eslint/eslint-plugin`                    | 自定义 ESLint 插件包（叠加 `eslint-plugin-eslint-plugin` 规则元数据校验）                                                         |
-| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 在已有 TypeScript ESLint 配置之上仅挂载 `nest-boot/*` 插件规则（需开启 `projectService: true`）                                   |
+| 导出入口                                             | 适用场景                                                                                                                                                                                           |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/app`                              | 业务应用（强制 `src/app/<domain>/...` 四层边界、`app-structure/module-registration` 根模块 `@nest-boot/*` 注册检查、跨域 `@/app/...` 别名导入，自动忽略 `src/database/migrations/**`） |
+| `@nest-boot/eslint/library`                          | 可复用库（支持 `src/index.ts`、角色目录约束、`ConfigurableModuleBuilder` 同名模块定义校验）                                                                                                        |
+| `@nest-boot/eslint/base`                             | 与框架无关的通用 Node.js/TypeScript 包（严格 TS 检查、JSDoc、`simple-import-sort`、Prettier、源码 `500` 行 / 测试 `1000` 行上限）                                                                  |
+| `@nest-boot/eslint/eslint-plugin`                    | 自定义 ESLint 插件包（叠加 `eslint-plugin-eslint-plugin` 规则元数据校验）                                                                                                                          |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 在已有 TypeScript ESLint 配置之上仅挂载 `nest-boot/*` 插件规则（需开启 `projectService: true`）                                                                                                    |
 
 ### 业务应用配置
 

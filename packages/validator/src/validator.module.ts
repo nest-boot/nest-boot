@@ -1,32 +1,17 @@
-import { type DynamicModule, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
-import {
-  ASYNC_OPTIONS_TYPE,
-  ConfigurableModuleClass,
-} from "./validator.module-definition.js";
+import { ConfigurableModuleClass } from "./validator.module-definition.js";
 import { ValidatorCoreModule } from "./validator-core.module.js";
 
 /**
  * Decorator-driven Zod validation module for NestJS DTOs.
  *
- * Registers the global Zod validation pipe via `APP_PIPE`. Import `ValidatorModule`
- * directly for default `ZodValidationException` responses, or use
- * {@link ValidatorModule.forRoot} and {@link ValidatorModule.forRootAsync}
- * to customize validation exceptions.
+ * Registers the global Zod validation pipe via `APP_PIPE`. Call
+ * `ValidatorModule.forRoot()` / `forRootAsync(...)` in `AppModule` and import
+ * `ValidatorModule` directly in feature modules.
  */
 @Module({
   imports: [ValidatorCoreModule],
   exports: [ValidatorCoreModule],
 })
-export class ValidatorModule extends ConfigurableModuleClass {
-  /**
-   * Registers the ValidatorModule asynchronously with factory functions.
-   * @param options - Async configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE,
-  ): DynamicModule {
-    return super.forRootAsync(options);
-  }
-}
+export class ValidatorModule extends ConfigurableModuleClass {}

@@ -18,7 +18,7 @@ Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*`
 ## Core Architectural Principles
 
 1. **Direct singleton module imports (no `@Global()` wrapper modules).**
-   Nest Boot infrastructure modules (`ConfigModule`, `DatabaseModule`, `LoggerModule`, `GraphQLConnectionModule`, `QueueModule`, `TemporaryDirectoryModule`, `AuthModule`, `FileModule`, `ValidatorModule`) share a singleton core via `ConfigurableModuleBuilder`. Configure root options at most once in `AppModule` (or `src/app/modules/*.module.ts` dynamic module constants) via `.forRoot(...)` / `.forRootAsync(...)`, and import the static module class directly in every feature module that injects its providers. Never create custom `@Global()` wrapper modules to bypass explicit `imports`.
+   Use `forRoot()` or `forRootAsync(...)` for configurable modules listed in `AppModule.imports`. Keep root registration calls in `src/app/app.module.ts`. Extract complex options into a typed factory and pass it to `useFactory`. Feature modules import the static module or call `forFeature(...)` to access the providers they use. Dependencies imported by other modules need no duplicate registration.
 
 2. **Strict four-layer dependency direction (`Entry -> Service -> Repository -> Entity/DTO`).**
    - **Entries** (`controllers/`, `resolvers/`, `processors/`, `commands/`, `schedulers/`) handle transport, CLI, or background triggers and delegate to Services. Entries never import `*Repository`, `EntityManager`, or `ConnectionManager` directly.

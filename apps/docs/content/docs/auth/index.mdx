@@ -83,69 +83,54 @@ export function createSessionContext(): ForkOptions["session"] {
 
 Wire `createSessionContext` into [`DatabaseModule`](/docs/database) and configure `AuthModule.forRootAsync(...)`:
 
-```ts title="src/app/modules/database.module.ts"
-import { PostgreSqlDriver } from "@mikro-orm/postgresql";
-import { DatabaseModule } from "@nest-boot/database";
-
-import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
-
-export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
-  driver: PostgreSqlDriver,
-  useFactory: () => ({
-    entities: [],
-    session: createSessionContext,
-  }),
-});
-```
-
-```ts title="src/app/modules/auth.module.ts"
+```ts title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-
-export const AuthDynamicModule = AuthModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => {
-    const appUrl = configService.get<string>(
-      "APP_URL",
-      "http://localhost:3000",
-    );
-
-    return {
-      baseURL: appUrl,
-      trustedOrigins: [appUrl],
-      workspace: {
-        enabled: true,
-      },
-    };
-  },
-});
-```
-
-```ts title="src/app/app.module.ts"
-import { ConfigModule } from "@nest-boot/config";
+import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { DatabaseModule } from "@nest-boot/database";
+import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { RequestContextModule } from "@nest-boot/request-context";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 
-import { AuthDynamicModule } from "@/app/modules/auth.module.js";
-import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
-
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     RequestContextModule,
-    DatabaseDynamicModule,
-    AuthDynamicModule,
-    GraphQLModule,
-    ValidatorModule,
+    DatabaseModule.forRootAsync({
+      driver: PostgreSqlDriver,
+      useFactory: () => ({
+        entities: [],
+        session: createSessionContext,
+      }),
+    }),
+    AuthModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const appUrl = configService.get<string>(
+          "APP_URL",
+          "http://localhost:3000",
+        );
+
+        return {
+          baseURL: appUrl,
+          trustedOrigins: [appUrl],
+          workspace: {
+            enabled: true,
+          },
+        };
+      },
+    }),
+    GraphQLModule.forRoot(),
+    ValidatorModule.forRoot(),
   ],
 })
 export class AppModule {}
 ```
 
-> **Feature module imports:** Configure `AuthModule.forRoot` / `forRootAsync` once at the application root, and import the static `AuthModule` class directly in any domain module that injects auth services.
+> **Root vs. feature module imports:** Register `AuthModule.forRoot(...)` / `AuthModule.forRootAsync(...)` once in `AppModule`, and import the static `AuthModule` class in feature modules that inject its providers.
 
 ### 4. Provision RLS Roles & Run Migrations
 

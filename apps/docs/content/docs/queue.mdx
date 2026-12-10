@@ -15,46 +15,43 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health
 
 ## Root Module Configuration
 
-Import `QueueModule` in `AppModule` to use environment defaults, or configure root options once with `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`:
+Register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`) once in `AppModule`, and import the static `QueueModule` class in feature modules that declare a `@Queue()` class or inject `QueueManager`:
 
 - **`REDIS_URL`**: Resolved automatically from [`ConfigService`](/docs/config) via `parseRedisUrl` when `connection` is not explicitly provided.
 - **`QUEUE_PREFIX`**: Optional Redis key prefix applied across all queues when `prefix` is not explicitly set.
 - **Automatic Health Checks**: By default (`healthCheck: true`), `QueueModule` registers a `queue.<name>` indicator into [`HealthCheckModule`](/docs/health-check)'s `HealthCheckRegistry` for every discovered queue (checking Redis readiness and reporting `{ paused }`; mount `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`). Pass `healthCheck: false` to disable built-in queue probes.
 
-```ts title="src/app/modules/queue.module.ts"
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { QueueModule } from "@nest-boot/queue";
-
-export const QueueDynamicModule = QueueModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    prefix: configService.get<string>("QUEUE_PREFIX"),
-    defaultJobOptions: {
-      attempts: 3,
-      backoff: {
-        type: "exponential",
-        delay: 1000,
-      },
-      removeOnComplete: 1000,
-      removeOnFail: 5000,
-    },
-  }),
-});
-```
-
 Mount the dynamic module once in `AppModule`:
 
 ```ts title="src/app/app.module.ts"
-import { ConfigModule } from "@nest-boot/config";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { QueueModule } from "@nest-boot/queue";
 import { LoggerModule } from "@nest-boot/logger";
 import { Module } from "@nestjs/common";
-
-import { QueueDynamicModule } from "@/app/modules/queue.module.js";
 import { NotificationModule } from "@/app/notification/notification.module.js";
 
 @Module({
-  imports: [ConfigModule, LoggerModule, QueueDynamicModule, NotificationModule],
+  imports: [
+    ConfigModule.forRoot(),
+    LoggerModule.forRoot(),
+    QueueModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        prefix: configService.get<string>("QUEUE_PREFIX"),
+        defaultJobOptions: {
+          attempts: 3,
+          backoff: {
+            type: "exponential",
+            delay: 1000,
+          },
+          removeOnComplete: 1000,
+          removeOnFail: 5000,
+        },
+      }),
+    }),
+    NotificationModule,
+  ],
 })
 export class AppModule {}
 ```
@@ -345,11 +342,11 @@ import { ReportModule } from "@/app/report/report.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
-    DatabaseModule,
-    GraphQLModule,
-    AuthModule,
-    QueueModule,
+    ConfigModule.forRoot(),
+    DatabaseModule.forRoot(),
+    GraphQLModule.forRoot(),
+    AuthModule.forRoot(),
+    QueueModule.forRoot(),
     QueueApiModule.forRoot(),
     ReportModule,
   ],

@@ -2,6 +2,8 @@
 
 ## 1. Module Registration
 
+Import static `TemporaryDirectoryModule` in each consuming feature module (and register `TemporaryDirectoryModule.forRoot()` or `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` once in `AppModule` when configuring at root):
+
 ```ts
 // src/app/archive-import/archive-import.module.ts
 import { FileModule } from "@nest-boot/file";

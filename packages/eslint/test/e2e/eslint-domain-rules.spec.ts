@@ -510,7 +510,6 @@ export class BillingModule {}
         0,
       ],
       ["src/app/app.module.ts", source, 0],
-      ["src/app/modules/database.module.ts", source, 0],
     ] as const) {
       const [result] = await eslint.lintText(code, { filePath });
       expect(
@@ -519,7 +518,7 @@ export class BillingModule {}
     }
   });
 
-  it("distinguishes Nest module classes from dynamic registrations", async () => {
+  it("checks Nest module class locations and names", async () => {
     const eslint = new ESLint({
       cwd: fixtureDirectory,
       overrideConfigFile: true,
@@ -555,16 +554,6 @@ export class BillingModule {}
         "src/app/issue/issue.spec.ts",
         'import { Module } from "@nestjs/common";\n@Module({}) class FixtureModule {}',
         [],
-      ],
-      [
-        "src/app/modules/auth.module.ts",
-        "export const AuthModule = { module: class {} };",
-        [],
-      ],
-      [
-        "src/app/modules/auth.module.ts",
-        'import { Module } from "@nestjs/common";\n@Module({}) export class AuthModule {}',
-        ["location"],
       ],
     ] as const;
 

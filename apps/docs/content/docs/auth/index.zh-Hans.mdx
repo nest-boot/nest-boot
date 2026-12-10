@@ -83,69 +83,54 @@ export function createSessionContext(): ForkOptions["session"] {
 
 在 [`DatabaseModule`](/docs/database) 中挂载 `createSessionContext`，并通过 `AuthModule.forRootAsync(...)` 配置认证模块：
 
-```ts title="src/app/modules/database.module.ts"
-import { PostgreSqlDriver } from "@mikro-orm/postgresql";
-import { DatabaseModule } from "@nest-boot/database";
-
-import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
-
-export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
-  driver: PostgreSqlDriver,
-  useFactory: () => ({
-    entities: [],
-    session: createSessionContext,
-  }),
-});
-```
-
-```ts title="src/app/modules/auth.module.ts"
+```ts title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-
-export const AuthDynamicModule = AuthModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => {
-    const appUrl = configService.get<string>(
-      "APP_URL",
-      "http://localhost:3000",
-    );
-
-    return {
-      baseURL: appUrl,
-      trustedOrigins: [appUrl],
-      workspace: {
-        enabled: true,
-      },
-    };
-  },
-});
-```
-
-```ts title="src/app/app.module.ts"
-import { ConfigModule } from "@nest-boot/config";
+import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { DatabaseModule } from "@nest-boot/database";
+import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { RequestContextModule } from "@nest-boot/request-context";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 
-import { AuthDynamicModule } from "@/app/modules/auth.module.js";
-import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
-
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     RequestContextModule,
-    DatabaseDynamicModule,
-    AuthDynamicModule,
-    GraphQLModule,
-    ValidatorModule,
+    DatabaseModule.forRootAsync({
+      driver: PostgreSqlDriver,
+      useFactory: () => ({
+        entities: [],
+        session: createSessionContext,
+      }),
+    }),
+    AuthModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const appUrl = configService.get<string>(
+          "APP_URL",
+          "http://localhost:3000",
+        );
+
+        return {
+          baseURL: appUrl,
+          trustedOrigins: [appUrl],
+          workspace: {
+            enabled: true,
+          },
+        };
+      },
+    }),
+    GraphQLModule.forRoot(),
+    ValidatorModule.forRoot(),
   ],
 })
 export class AppModule {}
 ```
 
-> **业务模块导入约定：** 全应用仅在根模块调用一次 `AuthModule.forRoot` / `forRootAsync`；任何需要注入认证服务的业务领域模块，直接导入静态类 `AuthModule` 即可。
+> **根模块与业务模块导入约定：** 在 `AppModule` 中注册一次 `AuthModule.forRoot(...)` / `AuthModule.forRootAsync(...)`，在需要注入认证服务的业务领域模块中导入静态 `AuthModule` 类。
 
 ### 4. 初始化 RLS 数据库角色并执行迁移
 

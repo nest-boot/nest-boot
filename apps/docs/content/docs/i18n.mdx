@@ -21,7 +21,7 @@ pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18nex
 
 ## Module Configuration & Defaults
 
-Import `I18nModule` directly in `AppModule` to use Nest Boot's built-in defaults, or call `I18nModule.forRoot(options)` / `I18nModule.forRootAsync(options)` once at the composition root to customize supported languages, namespaces, or detection order:
+Register `I18nModule.forRoot()` (or `I18nModule.forRoot(options)` / `I18nModule.forRootAsync(options)`) once in `AppModule`, and import the static `I18nModule` class in feature modules that inject the `i18next` instance:
 
 ```ts title="src/app/app.module.ts"
 import { I18nModule } from "@nest-boot/i18n";

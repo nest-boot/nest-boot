@@ -5,20 +5,11 @@ import type { TSESLint } from "@typescript-eslint/utils";
 import { hasImportedDecorator } from "../structure/imported-reference.js";
 
 export const moduleDefinition: TSESLint.RuleModule<
-  "location" | "name" | "missing",
-  ["module" | "registration"]
+  "location" | "name" | "missing"
 > = {
   meta: {
     type: "problem",
-    schema: [
-      {
-        type: "string",
-        enum: ["module", "registration"],
-        description:
-          "Allow a dynamic module registration file without a module class.",
-      },
-    ],
-    defaultOptions: ["module"],
+    schema: [],
     messages: {
       location:
         "Place the module in src/app/<domain>/<domain>.module.ts or src/app/app.module.ts.",
@@ -28,10 +19,7 @@ export const moduleDefinition: TSESLint.RuleModule<
   },
   create(context) {
     const filename = basename(context.filename);
-    if (
-      !filename.endsWith(".module.ts") ||
-      context.options[0] === "registration"
-    ) {
+    if (!filename.endsWith(".module.ts")) {
       return {
         ClassDeclaration(node) {
           if (

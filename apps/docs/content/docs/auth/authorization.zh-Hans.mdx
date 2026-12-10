@@ -24,7 +24,7 @@ description: "结合 CASL buildAbility、@GuardAuthorize、@PreAuthorize、命�
 | `systemAccount`        | `SystemAccount \| null \| undefined`                 | 通过 `SystemApiKey` 认证时为所属 `SystemAccount`；其他认证方式下为 `undefined`。                                                                                                                                                                 |
 | `selectedWorkspace`    | `Workspace \| null \| undefined`                     | 未经成员校验的 `X-Workspace` / `workspace` Cookie 目标工作区。切勿仅凭 `selectedWorkspace` 授予租户私有数据权限。                                                                                                                                |
 
-```ts title="src/app/modules/build-app-ability.util.ts"
+```ts title="src/app/common/utils/build-app-ability.util.ts"
 import type { BuildAbilityContext } from "@nest-boot/auth";
 
 import { Issue } from "@/app/issue/entities/issue.entity.js";

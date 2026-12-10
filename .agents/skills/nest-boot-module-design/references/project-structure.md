@@ -2,7 +2,7 @@
 
 ## Application Layout (`@nest-boot/eslint/app`)
 
-First-level directories under `src/app/` represent bounded domains (`src/app/<domain>/`), alongside the root `src/app/app.module.ts`, root dynamic module registrations in `src/app/modules/*.module.ts`, and shared application helpers in `src/app/common/`.
+First-level directories under `src/app/` represent bounded domains (`src/app/<domain>/`), alongside the root `src/app/app.module.ts`, and shared application helpers in `src/app/common/`.
 
 ```text
 src/
@@ -13,9 +13,6 @@ src/
 │   └── seeders/
 └── app/
     ├── app.module.ts                   # Composition root (@Module)
-    ├── modules/                        # DynamicModule constants only (no @Module() classes)
-    │   ├── auth.module.ts              # export const AuthDynamicModule = AuthModule.forRootAsync(...)
-    │   └── database.module.ts          # export const DatabaseDynamicModule = DatabaseModule.forRootAsync(...)
     ├── common/                         # Shared pipes, utils, mixins, interfaces (import exact file via @/app/common/...)
     │   ├── pipes/
     │   └── utils/
@@ -66,9 +63,43 @@ src/
             └── normalize-query.util.ts # Pure camelCase helper matching filename stem
 ```
 
-### Domain Module Wiring Rules
+### Root & Domain Module Wiring Rules (`app-structure/module-registration`)
+
+ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+
+`@nest-boot/eslint/app` checks root imports from `@nest-boot/*` with `app-structure/module-registration`:
+
+- In `src/app/app.module.ts`, ALWAYS register configurable `@nest-boot/*` modules with `.forRoot()` / `.forRootAsync()`. Non-configurable modules (`UserFileModule`, `WorkspaceFileModule`, `RequestContextModule`, `MiddlewareModule`, `CommandModule`) have no `.forRoot()`.
+- In `src/app/<domain>/<domain>.module.ts`, ALWAYS import static module classes or call `.forFeature(...)`—NEVER call `.forRoot()` / `.forRootAsync()`.
 
 ```ts
+import { AuthModule } from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
+import { ConfigModule } from "@nest-boot/config";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { LoggerModule } from "@nest-boot/logger";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+import { IssueModule } from "@/app/issue/issue.module.js";
+
+// src/app/app.module.ts
+
+@Module({
+  imports: [
+    ConfigModule.forRoot(),
+    LoggerModule.forRoot(),
+    DatabaseModule.forRoot(),
+    AuthModule.forRoot(),
+    GraphQLModule.forRoot(),
+    ValidatorModule.forRoot(),
+    IssueModule,
+  ],
+})
+export class AppModule {}
+```
+
+```ts
+// src/app/issue/issue.module.ts
 import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";

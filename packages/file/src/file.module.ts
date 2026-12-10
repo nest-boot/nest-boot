@@ -1,9 +1,6 @@
-import { type DynamicModule, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
-import {
-  ConfigurableModuleClass,
-  type OPTIONS_TYPE,
-} from "./file.module-definition.js";
+import { ConfigurableModuleClass } from "./file.module-definition.js";
 import { FileCoreModule } from "./file-core.module.js";
 
 /**
@@ -13,14 +10,4 @@ import { FileCoreModule } from "./file-core.module.js";
  * `FileModule` directly in feature modules that inject `FileService`.
  */
 @Module({ imports: [FileCoreModule], exports: [FileCoreModule] })
-export class FileModule extends ConfigurableModuleClass {
-  /**
-   * Registers the root file module with synchronous runtime options and optional
-   * `fileRedirectController` / `temporaryFileUploadResolver` configuration.
-   * @param options - File module runtime and structural options.
-   * @returns Configured dynamic module.
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    return super.forRoot(options);
-  }
-}
+export class FileModule extends ConfigurableModuleClass {}

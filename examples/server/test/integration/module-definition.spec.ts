@@ -38,26 +38,12 @@ describe('Nest module definitions', () => {
       'app/issue-status/issue-status.module.ts',
       declaration('IssueStatusModule'),
     ],
-    [
-      'app/modules/auth.module.ts',
-      "import { AuthModule } from '@nest-boot/auth'; export const AuthDynamicModule = AuthModule.forRoot({});",
-    ],
   ])('allows %s', async (file, code) => {
     const [result] = await lint.lintText(code, { filePath: `src/${file}` });
     expect(result.messages).toEqual([]);
   });
 
   it.each([
-    [
-      'app/modules/auth.module.ts',
-      declaration('AuthModule'),
-      'app-structure/module-definition/location',
-    ],
-    [
-      'app/modules/nested/auth.module.ts',
-      declaration('AuthModule'),
-      'check-file/folder-match-with-fex/noMatch',
-    ],
     [
       'app/issue/project.module.ts',
       declaration('ProjectModule'),

@@ -1,9 +1,6 @@
-import { type DynamicModule, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
-import {
-  ASYNC_OPTIONS_TYPE,
-  ConfigurableModuleClass,
-} from "./crypt.module-definition.js";
+import { ConfigurableModuleClass } from "./crypt.module-definition.js";
 import { CryptCoreModule } from "./crypt-core.module.js";
 
 /**
@@ -15,15 +12,4 @@ import { CryptCoreModule } from "./crypt-core.module.js";
   imports: [CryptCoreModule],
   exports: [CryptCoreModule],
 })
-export class CryptModule extends ConfigurableModuleClass {
-  /**
-   * Registers the CryptModule asynchronously with factory functions.
-   * @param options - Async configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE,
-  ): DynamicModule {
-    return super.forRootAsync(options);
-  }
-}
+export class CryptModule extends ConfigurableModuleClass {}

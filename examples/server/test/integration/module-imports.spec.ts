@@ -28,14 +28,14 @@ const lint = new ESLint({
   ],
 });
 
-const authConfig = 'src/app/modules/auth.module.ts';
+const authConfig = 'src/app/common/utils/create-auth-options.util.ts';
 const rootModule = 'src/app/app.module.ts';
 const projectFile = 'src/app/project/services/project.service.ts';
 
 describe('direct app imports', () => {
   it.each([
     [rootModule, "import '@/app/issue/issue.module.js';"],
-    [rootModule, "import '@/app/modules/auth.module.js';"],
+    [rootModule, "import '@/app/common/utils/create-auth-options.util.js';"],
     [authConfig, "import('@/app/project/entities/project.entity.js');"],
     [projectFile, "import '@/app/common/utils/require-workspace.util.js';"],
     [
@@ -60,7 +60,7 @@ describe('direct app imports', () => {
 
   it.each([
     [rootModule, './issue/issue.module.js'],
-    [authConfig, '../project/entities/project.entity.js'],
+    [authConfig, '../../project/entities/project.entity.js'],
     [projectFile, '../../common/utils/require-workspace.util.js'],
     [projectFile, '@/app/project/entities/project.entity.js'],
     [projectFile, join(cwd, 'src/app/project/entities/project.entity.ts')],

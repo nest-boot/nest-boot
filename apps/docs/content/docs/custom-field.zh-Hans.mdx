@@ -24,23 +24,22 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 Nest Boot 收集各模块通过 `forFeature()` 注册的宿主，然后在生成 schema 前调用 `registerEnumType()`。例如，`Issue` 和 `Project` 对应枚举成员 `ISSUE` 和 `PROJECT`。每个进程只设置一次枚举。通过 `@nest-boot/common` 的 `NestFactory` 启动应用。重启或更换宿主时，请使用新的进程。生成的 SDL 和在已配置应用中直接调用 `GraphQLSchemaFactory.create()` 都会包含这些成员。
 
 ```typescript title="src/app/app.module.ts"
+import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
-
 import { IssueModule } from "@/app/issue/issue.module.js";
-import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 import { ProjectModule } from "@/app/project/project.module.js";
 
 @Module({
   imports: [
-    DatabaseModule,
-    ValidatorModule,
-    GraphQLModule,
-    ScheduleModule,
-    AuthDynamicModule,
+    DatabaseModule.forRoot(),
+    ValidatorModule.forRoot(),
+    GraphQLModule.forRoot(),
+    ScheduleModule.forRoot(),
+    AuthModule.forRoot(),
     IssueModule,
     ProjectModule,
   ],

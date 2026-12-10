@@ -38,7 +38,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
    * @param options - MikroORM configuration options
    * @returns Dynamic module configuration
    */
-  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
+  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
     const dynamicModule = super.forRoot(options);
     const driverProviders = registerDriverProviders(
       DatabaseCoreModule,

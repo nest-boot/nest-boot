@@ -19,7 +19,7 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context
 
 ## Module Registration
 
-Import `TemporaryDirectoryModule` directly in each module whose providers inject `TemporaryDirectoryService`. To customize the request directory name prefix, register `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` in the root module. The default `prefix` is `"nest-boot-"`.
+Import static `TemporaryDirectoryModule` directly in each feature module whose providers inject `TemporaryDirectoryService`. When registering in `AppModule` (or customizing the request directory name prefix), call `TemporaryDirectoryModule.forRoot()` or `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` / `forRootAsync(...)` in `AppModule`. The default `prefix` is `"nest-boot-"`.
 
 ```typescript
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";

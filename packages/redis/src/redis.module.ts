@@ -1,9 +1,6 @@
-import { type DynamicModule, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
-import {
-  ASYNC_OPTIONS_TYPE,
-  ConfigurableModuleClass,
-} from "./redis.module-definition.js";
+import { ConfigurableModuleClass } from "./redis.module-definition.js";
 import { RedisCoreModule } from "./redis-core.module.js";
 
 /**
@@ -16,15 +13,4 @@ import { RedisCoreModule } from "./redis-core.module.js";
   imports: [RedisCoreModule],
   exports: [RedisCoreModule],
 })
-export class RedisModule extends ConfigurableModuleClass {
-  /**
-   * Registers the RedisModule asynchronously with factory functions.
-   * @param options - Async configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE,
-  ): DynamicModule {
-    return super.forRootAsync(options);
-  }
-}
+export class RedisModule extends ConfigurableModuleClass {}

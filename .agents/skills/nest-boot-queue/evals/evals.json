@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "帮我在 Nest Boot v8 里创建一个 WebhookDeliveryQueue 和对应的 Processor，支持 deliver-event（带返回值 statusCode）和 cleanup-logs（无返回值）两个任务，还要加一个每小时触发的 WebhookCleanupScheduler。请写出完整代码、Module 注册以及启动 Worker 的 CLI 命令。",
-      "expected_output": "Defines @Queue() WebhookDeliveryQueue with un-widened Zod jobSchemas, @Processor(WebhookDeliveryQueue) WebhookDeliveryProcessor with processDeliverEvent and processCleanupLogs delegating to a Service, @Cron('0 * * * *') WebhookCleanupScheduler, imports QueueModule in the feature module and ScheduleModule in AppModule, and starts workers via nb queue start.",
+      "expected_output": "Defines @Queue() WebhookDeliveryQueue with un-widened Zod jobSchemas, @Processor(WebhookDeliveryQueue) WebhookDeliveryProcessor with processDeliverEvent and processCleanupLogs delegating to a Service, @Cron('0 * * * *') WebhookCleanupScheduler, imports static QueueModule in the feature module and registers QueueModule.forRoot() and ScheduleModule.forRoot() in AppModule, and starts workers via nb queue start.",
       "files": [],
       "expectations": [
         "Imports QueueModule in the feature module declaring WebhookDeliveryQueue and registers both Queue and Processor in providers",

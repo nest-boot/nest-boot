@@ -1,7 +1,11 @@
-import { ConfigModule } from '@nest-boot/config';
+import { PostgreSqlDriver } from '@mikro-orm/postgresql';
+import { AuthModule } from '@nest-boot/auth';
+import { ConfigModule, ConfigService } from '@nest-boot/config';
+import { DatabaseModule } from '@nest-boot/database';
 import { FileModule } from '@nest-boot/file';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
+import { GraphQLRateLimitModule } from '@nest-boot/graphql-rate-limit';
 import { HealthCheckModule } from '@nest-boot/health-check';
 import { JwtModule } from '@nest-boot/jwt';
 import { LoggerModule } from '@nest-boot/logger';
@@ -16,35 +20,49 @@ import { Module } from '@nestjs/common';
 import { AgentModule } from '@/app/agent/agent.module.js';
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
 import { CommentModule } from '@/app/comment/comment.module.js';
+import { createAuthOptions } from '@/app/common/utils/create-auth-options.util.js';
+import { createSessionContext } from '@/app/common/utils/create-session-context.util.js';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 import { IssueLabelModule } from '@/app/issue-label/issue-label.module.js';
 import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
-import { AuthDynamicModule } from '@/app/modules/auth.module.js';
-import { DatabaseDynamicModule } from '@/app/modules/database.module.js';
-import { GraphQLRateLimitDynamicModule } from '@/app/modules/graphql-rate-limit.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
 import { ProjectLabelModule } from '@/app/project-label/project-label.module.js';
 
 /** Root application composition module for the example server. */
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     RequestContextModule,
-    LoggerModule,
-    DatabaseDynamicModule,
-    AuthDynamicModule,
+    LoggerModule.forRoot(),
+    DatabaseModule.forRoot({
+      driver: PostgreSqlDriver,
+      entities: [],
+      session: createSessionContext,
+    }),
+    AuthModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: createAuthOptions,
+    }),
     FileModule.forRoot(),
-    GraphQLModule,
-    GraphQLLoggerModule,
-    GraphQLRateLimitDynamicModule,
+    GraphQLModule.forRoot(),
+    GraphQLLoggerModule.forRoot(),
+    GraphQLRateLimitModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        config.get<string>('NODE_ENV') === 'testing'
+          ? { maximumAvailable: 100_000 }
+          : {},
+    }),
     HealthCheckModule.forRoot(),
     JwtModule.forRoot(),
     MetricsModule.forRoot(),
-    MastraModule,
-    QueueModule,
-    ScheduleModule,
-    ValidatorModule,
+    MastraModule.forRoot(),
+    QueueModule.forRoot(),
+    ScheduleModule.forRoot(),
+    ValidatorModule.forRoot(),
     FileMarkdownModule,
     IssueStatusModule,
     ProjectModule,

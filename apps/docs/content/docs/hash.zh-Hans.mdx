@@ -28,7 +28,7 @@ HASH_SECRET=replace-with-32-byte-base64url-random-secret
 
 ### 2. 导入 `HashModule`
 
-`HashModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在任何需要注入 `HashService` 的业务模块中直接导入静态 `HashModule` 即可——模块会自动读取 `HASH_SECRET`，未配置时回退至 `APP_SECRET`：
+`HashModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在 `AppModule` 中注册一次 `HashModule.forRoot()`（或 `HashModule.forRootAsync(...)`），在需要注入 `HashService` 的业务模块中导入静态 `HashModule` 类——模块会自动读取 `HASH_SECRET`，未配置时回退至 `APP_SECRET`：
 
 ```ts title="src/app/recovery-code/recovery-code.module.ts"
 import { HashModule } from "@nest-boot/hash";
@@ -83,19 +83,25 @@ export class RecoveryCodeService {
 
 ## 自定义密钥配置
 
-大多数应用只需配置 `HASH_SECRET` 或 `APP_SECRET` 并使用静态导入 `imports: [HashModule]`。仅在需要通过代码覆盖密钥来源时，才在根模块调用一次 `HashModule.forRoot(...)` 或 `HashModule.forRootAsync(...)`：
+大多数应用只需在 `AppModule` 中注册 `HashModule.forRoot()`（读取 `HASH_SECRET` 或 `APP_SECRET`），并在业务模块中导入静态 `HashModule` 类。需要通过代码覆盖密钥来源时，向 `HashModule.forRoot(...)` 或 `HashModule.forRootAsync(...)` 传入自定义选项：
 
-```ts title="src/app/modules/hash.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { HashModule } from "@nest-boot/hash";
 
-export const HashDynamicModule = HashModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    secret: configService.getOrThrow<string>("CUSTOM_HASH_SECRET"),
-  }),
-});
+@Module({
+  imports: [
+    HashModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        secret: configService.getOrThrow<string>("CUSTOM_HASH_SECRET"),
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## 默认密码学参数与安全边界

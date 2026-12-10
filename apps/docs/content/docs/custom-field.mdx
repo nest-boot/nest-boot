@@ -24,23 +24,22 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 Nest Boot collects the owners registered via `forFeature()` and calls `registerEnumType()` before building the schema. For example, `Issue` and `Project` become the enum members `ISSUE` and `PROJECT`. The enum is set once per process. Start the application through `NestFactory` from `@nest-boot/common` and use a fresh process to restart or change the registered owners. Both the generated SDL and a direct `GraphQLSchemaFactory.create()` call on the configured application include these members.
 
 ```typescript title="src/app/app.module.ts"
+import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
-
 import { IssueModule } from "@/app/issue/issue.module.js";
-import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 import { ProjectModule } from "@/app/project/project.module.js";
 
 @Module({
   imports: [
-    DatabaseModule,
-    ValidatorModule,
-    GraphQLModule,
-    ScheduleModule,
-    AuthDynamicModule,
+    DatabaseModule.forRoot(),
+    ValidatorModule.forRoot(),
+    GraphQLModule.forRoot(),
+    ScheduleModule.forRoot(),
+    AuthModule.forRoot(),
     IssueModule,
     ProjectModule,
   ],

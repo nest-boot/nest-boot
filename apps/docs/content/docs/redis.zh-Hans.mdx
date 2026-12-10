@@ -15,7 +15,7 @@ pnpm add @nest-boot/redis @nest-boot/config @nest-boot/health-check ioredis
 
 ### 环境变量默认配置 (`REDIS_URL`)
 
-当完全通过环境变量连接 Redis 时，在 `AppModule` 中直接导入 `RedisModule` 即可。`RedisModule` 会从 `ConfigService` 读取 `REDIS_URL` 并通过 `parseRedisUrl` 解析连接参数；当未设置 `REDIS_URL` 时，`ioredis` 默认连接 `redis://localhost:6379`。
+当完全通过环境变量默认配置连接 Redis 时，在 `AppModule` 中注册一次 `RedisModule.forRoot()`，并在需要注入 `Redis` 的业务模块中导入静态 `RedisModule` 类。`RedisModule` 会从 `ConfigService` 读取 `REDIS_URL` 并通过 `parseRedisUrl` 解析连接参数；当未设置 `REDIS_URL` 时，`ioredis` 默认连接 `redis://localhost:6379`。
 
 ```bash title=".env"
 REDIS_URL=redis://localhost:6379/0
@@ -29,7 +29,7 @@ import { Module } from "@nestjs/common";
 import { CacheModule } from "@/app/cache/cache.module.js";
 
 @Module({
-  imports: [ConfigModule, RedisModule, CacheModule],
+  imports: [ConfigModule.forRoot(), RedisModule.forRoot(), CacheModule],
 })
 export class AppModule {}
 ```
@@ -38,19 +38,25 @@ export class AppModule {}
 
 如需自定义客户端选项，请在 `AppModule` 中至多调用一次 `RedisModule.forRoot(options)` 或 `RedisModule.forRootAsync(options)`。显式传入的 `RedisModuleOptions`（`RedisOptions & { healthCheck?: boolean }`）会覆盖从 `REDIS_URL` 解析出的对应默认字段：
 
-```ts title="src/app/modules/redis.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { RedisModule } from "@nest-boot/redis";
 
-export const RedisDynamicModule = RedisModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => ({
-    keyPrefix: configService.get<string>("REDIS_KEY_PREFIX") ?? "app:",
-    connectTimeout: 5000,
-    maxRetriesPerRequest: 3,
-  }),
-});
+@Module({
+  imports: [
+    RedisModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        keyPrefix: configService.get<string>("REDIS_KEY_PREFIX") ?? "app:",
+        connectTimeout: 5000,
+        maxRetriesPerRequest: 3,
+      }),
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 ## 注入 `Redis` 客户端

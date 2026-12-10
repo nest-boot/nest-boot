@@ -367,41 +367,46 @@ export class AssistantChatController {
 
 Mastra 默认的 `PostgresStore` 使用独立连接池读写 `"mastra"` Schema，不会携带 MikroORM 请求级 `EntityManager` 的 PostgreSQL RLS 会话变量。对于要求对话线程、消息历史与工作记忆严格遵守 PostgreSQL 行级安全（`app.auth.workspace.id` / `app.auth.user.id`）的多租户应用，可以实现基于 MikroORM 的 `MemoryStorage` 提供者（操作启用了工作区 RLS 策略的 `AgentConversation`、`AgentMessage` 与 `AgentMemory` 实体），并通过 `MastraCompositeStore` 挂载到 `domains.memory`：
 
-```ts title="src/app/modules/mastra-memory.module.ts"
+```ts title="src/app/app.module.ts"
+import { Module } from "@nestjs/common";
 import { MastraCompositeStore } from "@mastra/core/storage";
 import { PostgresStore } from "@mastra/pg";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { MastraModule } from "@nest-boot/mastra";
-
 import { AssistantMemoryModule } from "@/app/assistant-memory/assistant-memory.module.js";
 import { MikroOrmMemoryStorage } from "@/app/assistant-memory/services/mikro-orm-memory.storage.js";
 
-export const MastraWithRlsMemoryDynamicModule = MastraModule.forRootAsync({
-  imports: [ConfigModule, AssistantMemoryModule],
-  inject: [ConfigService, MikroOrmMemoryStorage],
-  useFactory: (
-    configService: ConfigService,
-    mikroOrmMemoryStorage: MikroOrmMemoryStorage,
-  ) => {
-    const connectionString =
-      configService.get<string>("MASTRA_DATABASE_URL") ??
-      configService.getOrThrow<string>("DATABASE_URL");
+@Module({
+  imports: [
+    MastraModule.forRootAsync({
+      imports: [ConfigModule, AssistantMemoryModule],
+      inject: [ConfigService, MikroOrmMemoryStorage],
+      useFactory: (
+        configService: ConfigService,
+        mikroOrmMemoryStorage: MikroOrmMemoryStorage,
+      ) => {
+        const connectionString =
+          configService.get<string>("MASTRA_DATABASE_URL") ??
+          configService.getOrThrow<string>("DATABASE_URL");
 
-    return {
-      storage: new MastraCompositeStore({
-        id: "rls-composite-storage",
-        default: new PostgresStore({
-          id: "mastra-internal-storage",
-          connectionString,
-          schemaName: "mastra",
-        }),
-        domains: {
-          memory: mikroOrmMemoryStorage,
-        },
-      }),
-    };
-  },
-});
+        return {
+          storage: new MastraCompositeStore({
+            id: "rls-composite-storage",
+            default: new PostgresStore({
+              id: "mastra-internal-storage",
+              connectionString,
+              schemaName: "mastra",
+            }),
+            domains: {
+              memory: mikroOrmMemoryStorage,
+            },
+          }),
+        };
+      },
+    }),
+  ],
+})
+export class AppModule {}
 ```
 
 通过将 `domains.memory` 托管给 MikroORM 请求级 `EntityManager`，所有对话线程读取、消息追加与工作记忆更新都会自动在当前租户的 PostgreSQL RLS 会话隔离下执行，同时 Mastra 内部的工作流快照与可观测性链路数据仍保持隔离在 `"mastra"` Schema 中。

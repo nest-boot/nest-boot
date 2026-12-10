@@ -28,7 +28,7 @@ Whenever a recurring developer or AI agent mistake surfaces, push the invariant 
 2. **Search duplicates**: Search open and closed Issues and PRs in `nest-boot/nest-boot` by package name, error message, and root cause before filing new items.
 3. **Implement minimal root-cause fix**:
    - Branch from up-to-date `origin/main` (using an isolated worktree if the checkout is dirty).
-   - Follow `@nest-boot/eslint/library` in `packages/*` (`src/index.ts`, `src/<name>.module.ts`, `src/<name>.module-definition.ts` using `ConfigurableModuleBuilder` `.setClassMethodName("forRoot")`, role folders `types/`, `interfaces/`, `enums/`, `utils/`, `decorators/`, `factories/`, strict JSDoc `@param`/`@returns`/`@template`/`@throws {ErrorType}`).
+   - Follow `@nest-boot/eslint/library` in `packages/*` (`src/index.ts`, `src/<name>.module.ts`, `src/<name>.module-definition.ts` using `ConfigurableModuleBuilder` `.setClassMethodName("forRoot").build({})` when `{}` is a valid default so zero-arg `.forRoot()` works in `AppModule`, role folders `types/`, `interfaces/`, `enums/`, `utils/`, `decorators/`, `factories/`, strict JSDoc `@param`/`@returns`/`@template`/`@throws {ErrorType}`).
    - Add the smallest failing-then-passing test (`src/**/*.spec.ts` for unit, `src/**/*.spec-d.ts` for compile-time types, `test/integration/*.spec.ts`, or `test/e2e/*.spec.ts`).
    - Update `src/index.ts` exports, bilingual tutorials in `apps/docs/content/docs/`, and matching `.agents/skills/*` guidance whenever public APIs or recommended patterns change.
    - Add a Changeset (`pnpm changeset`) for publishable `packages/*` changes (or `pnpm changeset --empty` when explicitly needed for non-release changes).

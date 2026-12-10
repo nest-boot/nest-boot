@@ -12,7 +12,7 @@ description: Configure and use authentication, multi-workspace tenancy, three-ti
 ## Core Principles
 
 1. **Opt-in feature flags at root, static `AuthModule` in feature modules.**
-   Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once in `AppModule` (or `src/app/modules/auth.module.ts`), strongly typed over your `UserPermission`, `WorkspacePermission`, `UserRole`, and `WorkspaceRole` literal unions. Enable capabilities explicitly:
+   Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once in `AppModule`, strongly typed over your `UserPermission`, `WorkspacePermission`, `UserRole`, and `WorkspaceRole` literal unions. Enable capabilities explicitly:
    - `emailAndPassword` (enabled by default; `requireEmailVerification: true` by default) and flat `providers` (built-in social + OIDC/OAuth).
    - `workspace: { enabled: true }` — enables `Workspace`, `WorkspaceMember` (`USER | SERVICE_ACCOUNT`), `WorkspaceInvitation`, and `x-workspace` header / `workspace` cookie resolution.
    - `admin: { enabled: true }` — enables `AdminUserService`, admin user/session GraphQL operations, impersonation, and `SystemAccount` management APIs.

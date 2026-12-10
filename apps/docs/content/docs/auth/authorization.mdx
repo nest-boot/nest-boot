@@ -24,7 +24,7 @@ Configure `buildAbility` in [`AuthModule.forRootAsync`](/docs/auth/configuration
 | `systemAccount`        | `SystemAccount \| null \| undefined`                 | Owning `SystemAccount` when authenticated via `SystemApiKey`; `undefined` otherwise.                                                                                                                                                                                              |
 | `selectedWorkspace`    | `Workspace \| null \| undefined`                     | Unverified `X-Workspace` / `workspace` cookie target. Never grant private tenant rules from `selectedWorkspace` alone.                                                                                                                                                            |
 
-```ts title="src/app/modules/build-app-ability.util.ts"
+```ts title="src/app/common/utils/build-app-ability.util.ts"
 import type { BuildAbilityContext } from "@nest-boot/auth";
 
 import { Issue } from "@/app/issue/entities/issue.entity.js";

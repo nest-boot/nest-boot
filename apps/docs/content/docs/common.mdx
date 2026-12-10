@@ -99,13 +99,13 @@ Upstream `@nestjs/common` `ConfigurableModuleBuilder` creates a brand-new `Dynam
 
 `@nest-boot/common`'s `ConfigurableModuleBuilder` implements Nest Boot v8's **non-global Singleton-Core** pattern:
 
-- **Direct static imports work everywhere**: Feature modules import the static module class directly (`imports: [SmsModule]`) to access its exported providers, backed by a single shared `*CoreModule` instance and environment defaults.
-- **At-most-once root customization**: `AppModule` optionally calls `SmsModule.forRoot(options)` or `SmsModule.forRootAsync(options)` once to supply root options. Registering `.forRoot()` / `.forRootAsync()` more than once in the same container throws `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."` (`alwaysTransient` is rejected).
+- **Static imports in feature modules**: Feature modules import the static module class directly (`imports: [SmsModule]`) to access its exported providers, backed by a single shared `*CoreModule` instance and environment defaults—never call `.forRoot()` / `.forRootAsync()` in feature modules.
+- **Once-at-root registration**: Register configurable modules listed in `AppModule.imports` once via `SmsModule.forRoot()` / `SmsModule.forRoot(options)` or `SmsModule.forRootAsync(options)`. Registering `.forRoot()` / `.forRootAsync()` more than once in the same container throws `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."` (`alwaysTransient` is rejected).
 - **Synchronous structural extras & import forwarding**: `setExtras(defaults, transform)` strips structural options (such as controller paths, class decorators, or feature toggles) out of `MODULE_OPTIONS_TOKEN` and applies them synchronously to the returned `DynamicModule` before Nest scans metadata. Non-global modules passed in `forRootAsync({ imports })` are attached to that outer `DynamicModule` as well so controllers and resolvers added inside `setExtras` can inject guards, interceptors, pipes, and filters natively.
 
 For module authors, `.build()` generates a synchronous registration method with a required options argument. Use the Nest Boot extension `.build(defaultOptions)` to allow callers to omit it. For example, `TemporaryDirectoryModule` uses `.build({})`, so `forRoot()` supplies `{}`. Passing explicit options uses that object in full. Static imports continue to use the defaults provided by the module itself.
 
-The GraphQL, GraphQL logger, GraphQL rate limit, Mastra, and validator modules also accept `forRoot()` as shorthand for `forRoot({})`.
+All configurable Nest Boot modules use `.build({})` and accept `forRoot()` as shorthand for `forRoot({})`.
 
 In a `@nest-boot/eslint/library` package, split the definition across three files:
 
@@ -121,10 +121,10 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<SmsModuleOptions>()
   .setClassMethodName("forRoot")
-  .build();
+  .build({});
 ```
 
-Inject `BASE_MODULE_OPTIONS_TOKEN` with `optional: true` inside `SmsCoreModule` so the module works with zero-config defaults when `SmsModule` is imported without `forRoot`:
+Inject `BASE_MODULE_OPTIONS_TOKEN` with `optional: true` inside `SmsCoreModule` so the module works with zero-config defaults when `SmsModule.forRoot()` is called without options (or when `SmsModule` is imported statically in feature modules and isolated tests):
 
 ```ts title="packages/sms/src/sms-core.module.ts"
 import { ConfigModule, ConfigService } from "@nest-boot/config";
@@ -176,7 +176,7 @@ import { SmsCoreModule } from "./sms-core.module.js";
 export class SmsModule extends ConfigurableModuleClass {}
 ```
 
-Applications can now configure `SmsModule.forRootAsync(...)` once in `AppModule` while importing static `SmsModule` in every domain module that injects `SmsService`.
+Applications register `SmsModule.forRoot()` / `SmsModule.forRootAsync(...)` once in `AppModule` and import the static `SmsModule` class in every domain module that injects `SmsService`.
 
 ## 3. `configureController`
 
@@ -221,7 +221,7 @@ export const {
       controllers: [...(definition.controllers ?? []), webhookController],
     };
   })
-  .build();
+  .build({});
 ```
 
 ## 4. Compile-Time Identifier Types
