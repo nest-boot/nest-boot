@@ -19,6 +19,7 @@ import {
   isEnumType,
   isInputObjectType,
   isObjectType,
+  printType,
 } from "graphql";
 
 import { CustomFieldModule } from "../../src/custom-field.module.js";
@@ -27,7 +28,6 @@ import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.i
 import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
 import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
-import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
 import { compileCustomFieldModule } from "../custom-field-module.fixture.js";
 
 class Owner implements CustomFieldOwner {
@@ -55,69 +55,37 @@ class DomainResolver {
 @Module({ providers: [DomainResolver] })
 class DomainModule {}
 
-/**
- * @param owners - One feature registration per domain.
- * @param autoSchemaFile - Optional SDL destination.
- * @returns The application ready for schema inspection and execution.
- */
-async function boot(
-  owners: CustomFieldOwnerClass[],
-  autoSchemaFile: string | true = true,
-) {
-  const module = await compileCustomFieldModule(
-    { module: DomainModule },
-    GraphQLModule.forRoot({ autoSchemaFile, graphiql: false }),
-    ...owners.map((owner) => CustomFieldModule.forFeature([owner])),
-  );
-  const app = module.createNestApplication();
-  try {
-    await app.init();
-    return app;
-  } catch (error) {
-    await app.close();
-    throw error;
-  }
-}
-
-it("generates the owner enum with GraphQLSchemaFactory without starting an HTTP application", async () => {
-  const module = await compileCustomFieldModule(
-    CustomFieldModule.forFeature([Issue]),
-    CustomFieldModule.forFeature([Project]),
-  );
-  try {
-    const raw = await module
-      .get(GraphQLSchemaFactory)
-      .create([CustomFieldRootResolver]);
-    const rawType = raw.getType("CustomFieldOwnerType");
-    assert(isEnumType(rawType));
-    expect(rawType.getValues().map(({ name, value }) => [name, value])).toEqual(
-      [
-        ["ISSUE", "Issue"],
-        ["PROJECT", "Project"],
-      ],
-    );
-  } finally {
-    await module.close();
-  }
-});
-
-it("exposes the registered owners in the generated SDL and executable schema", async () => {
+it("uses the same owner enum for standalone code generation and the running application", async () => {
   const directory = await mkdtemp(join(tmpdir(), "custom-field-schema-"));
   const path = join(directory, "schema.gql");
   try {
-    const app = await boot([Issue, Project], path);
+    const module = await compileCustomFieldModule(
+      { module: DomainModule },
+      GraphQLModule.forRoot({ autoSchemaFile: path, graphiql: false }),
+      CustomFieldModule.forFeature([Issue]),
+      CustomFieldModule.forFeature([Project]),
+    );
+    const app = module.createNestApplication();
     try {
-      const schema = app.get(GraphQLSchemaHost).schema;
-      const type = schema.getType("CustomFieldOwnerType");
-      assert(isEnumType(type));
-      expect(type.getValues().map(({ name, value }) => [name, value])).toEqual([
+      const raw = await module
+        .get(GraphQLSchemaFactory)
+        .create([CustomFieldRootResolver]);
+      const rawType = raw.getType("CustomFieldOwnerType");
+      assert(isEnumType(rawType));
+      expect(
+        rawType.getValues().map(({ name, value }) => [name, value]),
+      ).toEqual([
         ["ISSUE", "Issue"],
         ["PROJECT", "Project"],
       ]);
+
+      await app.init();
+      const schema = app.get(GraphQLSchemaHost).schema;
+      const type = schema.getType("CustomFieldOwnerType");
+      assert(isEnumType(type));
+      expect(type.getValues()).toEqual(rawType.getValues());
       expect(type.getValue("ISSUE")?.description).toContain("`Issue`");
-      expect(await readFile(path, "utf8")).toContain(
-        "enum CustomFieldOwnerType",
-      );
+      expect(await readFile(path, "utf8")).toContain(printType(type));
       const definition = schema.getType("CustomFieldDefinition");
       const input = schema.getType("CreateCustomFieldDefinitionInput");
       assert(isObjectType(definition) && isInputObjectType(input));

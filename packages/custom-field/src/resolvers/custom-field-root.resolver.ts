@@ -20,7 +20,7 @@ import { getActiveWorkspaceRoles } from "../utils/get-active-workspace-roles.uti
 
 @Resolver(() => CustomFieldDefinition)
 export class CustomFieldRootResolver {
-  constructor(protected readonly customFieldService: CustomFieldService) {}
+  constructor(private readonly customFieldService: CustomFieldService) {}
 
   @ResolveField(() => CustomFieldOwnerType, {
     description:

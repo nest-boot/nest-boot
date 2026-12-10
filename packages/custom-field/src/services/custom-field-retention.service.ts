@@ -1,6 +1,6 @@
 import { EntityManager, LockMode, raw } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 
 import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
@@ -10,12 +10,8 @@ import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.ty
 export class CustomFieldRetentionService {
   constructor(
     @Inject(EntityManager) private readonly em: SqlEntityManager,
-    @Optional()
     @Inject(CUSTOM_FIELD_OWNERS)
-    private readonly owners: ReadonlyMap<
-      string,
-      CustomFieldOwnerClass
-    > = new Map(),
+    private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
   ) {}
 
   /** Drain up to 100 short transactions per run so unrelated edits can proceed between batches. */

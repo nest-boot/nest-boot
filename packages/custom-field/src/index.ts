@@ -1,8 +1,6 @@
 export { CustomFieldModule } from "./custom-field.module.js";
-export { CreateCustomFieldDefinitionInput } from "./dtos/create-custom-field-definition.input.js";
 export { CustomFieldValueInput } from "./dtos/custom-field-value.input.js";
 export { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
-export { CustomFieldOwnerType } from "./enums/custom-field-owner-type.enum.js";
 export { CustomFieldType } from "./enums/custom-field-type.enum.js";
 export { type CustomFieldsInput } from "./interfaces/custom-fields-input.interface.js";
 export { HasCustomFields } from "./interfaces/has-custom-fields.interface.js";

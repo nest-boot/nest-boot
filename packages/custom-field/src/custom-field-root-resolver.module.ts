@@ -11,6 +11,5 @@ import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.
 @Module({
   imports: [CustomFieldCoreModule],
   providers: [CustomFieldOwnerResolver, CustomFieldRootResolver],
-  exports: [CustomFieldRootResolver],
 })
 export class CustomFieldRootResolverModule {}

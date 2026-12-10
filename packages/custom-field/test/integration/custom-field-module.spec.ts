@@ -4,7 +4,6 @@ import {
   Args,
   Field,
   GraphQLModule,
-  GraphQLSchemaFactory,
   GraphQLSchemaHost,
   ID,
   InputType,
@@ -23,11 +22,9 @@ import { CustomFieldModule } from "../../src/custom-field.module.js";
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
 import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
-import { CustomFieldOwnerResolver } from "../../src/resolvers/custom-field-owner.resolver.js";
 import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
-import { createCustomFieldResolver } from "../../src/utils/create-custom-field-resolver.util.js";
 import { mixinCustomFieldsInput } from "../../src/utils/mixin-custom-fields-input.util.js";
 import { compileCustomFieldModule as compile } from "../custom-field-module.fixture.js";
 
@@ -266,17 +263,19 @@ it("exposes field reads and optional value patches on the resource schema", asyn
       return input;
     }
   }
-  const app = await compile(CustomFieldModule.forFeature([Task]));
+  @Module({
+    imports: [CustomFieldModule.forFeature([Task])],
+    providers: [TaskResolver],
+  })
+  class TaskModule {}
+  const module = await compile(
+    { module: TaskModule },
+    GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+  );
+  const app = module.createNestApplication();
   try {
-    const root = app.get(CustomFieldRootResolver);
-    const schema = await app
-      .get(GraphQLSchemaFactory)
-      .create([
-        root.constructor,
-        TaskResolver,
-        CustomFieldOwnerResolver,
-        createCustomFieldResolver(Task),
-      ]);
+    await app.init();
+    const schema = app.get(GraphQLSchemaHost).schema;
     const task = schema.getType("Task");
     assert(isObjectType(task));
     expect(String(task.getFields().customField.type)).toBe("CustomField");
