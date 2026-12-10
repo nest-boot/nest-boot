@@ -15,7 +15,7 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/mi
 
 Import `TemporaryDirectoryModule` directly in the feature module that injects `TemporaryDirectoryService` to use the default `prefix` of `"nest-boot-"`. To choose another prefix, call `forRoot({ prefix: "my-app-" })` once in `AppModule`, or use `forRootAsync` to read the name from a configuration service.
 
-For example, the prefix `"my-app-"` produces `<os.tmpdir()>/my-app-XXXXXX`. The prefix must be a nonempty filename prefix. The module rejects `.`, `..`, and values containing `/`, `\`, `:`, or a NUL character during initialization.
+For example, the prefix `"my-app-"` produces `<os.tmpdir()>/my-app-XXXXXX`. The prefix must be a nonempty filename prefix. The module rejects `.`, `..`, and values containing `/`, `\`, `:`, or a NUL character during initialization. TypeScript checks prefix literals passed to `forRoot` and inline `forRootAsync` factories. Values read from configuration are checked at startup.
 
 ```ts title="src/app/report/report.module.ts"
 import { FileModule } from "@nest-boot/file";
