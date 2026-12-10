@@ -68,7 +68,7 @@ src/
 
 ### Root & Domain Module Wiring Rules (`app-structure/module-registration`)
 
-`@nest-boot/eslint/app` enforces the root-vs-feature split via `app-structure/module-registration` (with an auto-fix for unambiguous, inline root imports that accept zero arguments):
+`@nest-boot/eslint/app` enforces the root-vs-feature split via `app-structure/module-registration`:
 
 - In `src/app/app.module.ts`, ALWAYS register configurable `@nest-boot/*` modules with `.forRoot()` / `.forRootAsync()` or via `src/app/modules/*.module.ts` dynamic module constants. Non-configurable modules (`UserFileModule`, `WorkspaceFileModule`, `RequestContextModule`, `MiddlewareModule`, `CommandModule`) have no `.forRoot()`.
 - In `src/app/<domain>/<domain>.module.ts`, ALWAYS import static module classes or call `.forFeature(...)`—NEVER call `.forRoot()` / `.forRootAsync()` or import `src/app/modules/*`.

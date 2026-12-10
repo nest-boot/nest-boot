@@ -777,7 +777,8 @@ describe("@nest-boot/eslint/app", () => {
           'import { ConfigModule } from "@nest-boot/config";',
           'import { WorkspaceFileModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
-          "@Module({ imports: [ConfigModule, WorkspaceFileModule.forFeature([])] })",
+          "class ExternalModule { static forRoot() { return ExternalModule; } }",
+          "@Module({ imports: [ConfigModule, WorkspaceFileModule.forFeature([]), ExternalModule.forRoot()] })",
           "export class ProjectModule {}",
         ].join("\n"),
       );
@@ -859,7 +860,7 @@ describe("@nest-boot/eslint/app", () => {
         "[ConfigModule, FileModule.forRoot({})]",
       );
       expect(direct).toHaveLength(1);
-      expect(direct[0].fix?.text).toBe(".forRoot()");
+      expect(direct[0].fix).toBeUndefined();
       for (const [imports, declaration] of [
         ["[ConfigModule, ConfigModule.forRoot({})]", ""],
         ["[TenantModule]", ""],
