@@ -91,6 +91,8 @@ Upstream `@nestjs/common` `ConfigurableModuleBuilder` creates a brand-new `Dynam
 - **At-most-once root customization**: `AppModule` optionally calls `SmsModule.forRoot(options)` or `SmsModule.forRootAsync(options)` once to supply root options. Registering `.forRoot()` / `.forRootAsync()` more than once in the same container throws `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."` (`alwaysTransient` is rejected).
 - **Automatic enhancer import forwarding**: Non-global modules passed in `forRootAsync({ imports })` are automatically linked into the singleton `*CoreModule` before `onModuleInit` so dynamic controller and resolver class decorators (`options.decorators`) can inject guards, interceptors, pipes, and filters cleanly.
 
+For module authors, `.build()` generates a synchronous registration method with a required options argument. Use the Nest Boot extension `.build(defaultOptions)` to allow callers to omit it. For example, `TemporaryDirectoryModule` uses `.build({})`, so `forRoot()` supplies `{}`. Passing explicit options uses that object in full. Static imports continue to use the defaults provided by the module itself.
+
 In a `@nest-boot/eslint/library` package, split the definition across three files:
 
 ```ts title="packages/sms/src/sms.module-definition.ts"

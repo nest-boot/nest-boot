@@ -91,6 +91,8 @@ export class PartnerTokenGuard implements CanActivate {
 - **根配置至多注册一次**：`AppModule` 可按需调用一次 `SmsModule.forRoot(options)` 或 `SmsModule.forRootAsync(options)` 注入覆盖选项。同一容器内重复调用 `.forRoot()` / `.forRootAsync()` 会立即报错 `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."`（不支持 `alwaysTransient`）。
 - **增强器导入自动透传**：在 `forRootAsync({ imports })` 中传入的非全局模块会在 `onModuleInit` 之前自动链接到单例 `*CoreModule` 中，使动态控制器与动态 Resolver 上的类装饰器（`options.decorators`）能够正常解析外部守卫、拦截器、管道和异常过滤器。
 
+定义模块时，`.build()` 生成的同步注册方法需要传入配置参数。要允许调用方省略参数，可以使用 Nest Boot 扩展的 `.build(defaultOptions)`。例如，`TemporaryDirectoryModule` 使用 `.build({})`，因此 `forRoot()` 会传入 `{}`。显式传参时使用调用方传入的整个对象。静态导入时，默认值仍由模块自身提供。
+
 在 `@nest-boot/eslint/library` 规范的库包中，将其拆分为三个职责清晰的文件：
 
 ```ts title="packages/sms/src/sms.module-definition.ts"

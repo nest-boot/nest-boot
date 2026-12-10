@@ -10,7 +10,7 @@ Manage bounded-lifetime temporary directories with `@nest-boot/temporary-directo
 ## Core Principles
 
 1. **Import `TemporaryDirectoryModule` in each consuming feature module.**
-   A static import registers the request-context middleware and exposes `TemporaryDirectoryService` with the default `prefix` of `"nest-boot-"`. To override the directory name prefix, configure `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` or `forRootAsync` once in `AppModule`.
+   A static import registers the request-context middleware and exposes `TemporaryDirectoryService` with the default `prefix` of `"nest-boot-"`. To override the directory name prefix, configure `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` or `forRootAsync` once in `AppModule`. The prefix applies to the request root directly under `os.tmpdir()`. Use the `namespace` argument of `create()` to group work inside that root.
 
 2. **Allocate directories only inside an active, initialized `RequestContext`.**
    - The first valid `create()` call allocates the root. Nested contexts and concurrent calls share the allocation.
