@@ -1,8 +1,9 @@
-import { stat, writeFile } from "node:fs/promises";
+import { mkdtempDisposable, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 import { Test, type TestingModule } from "@nestjs/testing";
 
 import { TemporaryDirectoryService } from "./services/temporary-directory.service.js";
@@ -30,8 +31,8 @@ describe("TemporaryDirectoryModule", () => {
     await RequestContext.run(
       async () => {
         root = RequestContext.getOrThrow<string>(TEMPORARY_DIRECTORY_ROOT);
-        expect(dirname(root)).toBe(tmpdir());
-        expect(basename(root)).toMatch(/^nest-boot-.{6}$/);
+        expect(dirname(root)).toBe(join(tmpdir(), "nest-boot"));
+        expect(basename(root)).toHaveLength(6);
 
         childPath = await service.create("audio");
         await writeFile(join(childPath, "input"), "audio");
@@ -64,5 +65,60 @@ describe("TemporaryDirectoryModule", () => {
 
     await expect(stat(childPath)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+});
+
+describe("TemporaryDirectoryModule configuration", () => {
+  it.each(["sync", "async"])(
+    "uses the %s root options alongside static imports",
+    async (registration) => {
+      await using base = await mkdtempDisposable(
+        join(tmpdir(), "temp-base-test-"),
+      );
+      const options = { baseDir: basename(base.path) };
+      const root =
+        registration === "sync"
+          ? TemporaryDirectoryModule.forRoot(options)
+          : TemporaryDirectoryModule.forRootAsync({
+              useFactory: () => options,
+            });
+      const app = await Test.createTestingModule({
+        imports: [root, TemporaryDirectoryModule],
+      }).compile();
+      const otherApp = await Test.createTestingModule({
+        imports: [TemporaryDirectoryModule],
+      }).compile();
+      try {
+        const service = app.get(TemporaryDirectoryService);
+        await RequestContext.run(
+          async () => {
+            const child = await service.create();
+            expect(dirname(dirname(child))).toBe(base.path);
+            expect(basename(dirname(child))).toHaveLength(6);
+          },
+          { type: "test", moduleRef: app.get(ModuleRef) },
+        );
+        expect(await readdir(base.path)).toEqual([]);
+      } finally {
+        await otherApp.close();
+        await app.close();
+      }
+    },
+  );
+
+  it.each([
+    "",
+    ".",
+    "..",
+    "../elsewhere",
+    "/absolute",
+    "nested/dir",
+    "nested\\dir",
+  ])("rejects an invalid baseDir %j during configuration", async (baseDir) => {
+    await expect(
+      Test.createTestingModule({
+        imports: [TemporaryDirectoryModule.forRoot({ baseDir })],
+      }).compile(),
+    ).rejects.toThrow("baseDir must be a single directory name");
   });
 });

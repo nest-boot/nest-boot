@@ -3,7 +3,7 @@ title: "Temporary Directory"
 description: "Allocate isolated per-request scratch directories with path-traversal validation and guaranteed automatic cleanup."
 ---
 
-`@nest-boot/temporary-directory` manages bounded-lifetime scratch directories tied to [Request Context](/docs/request-context). Each active context receives an isolated root directory under the operating system's temp folder (`<os.tmpdir()>/nest-boot-XXXXXX`) backed by Node.js `>=24.21.0` `mkdtempDisposable` (`await using`), guaranteeing recursive removal when the context finishes—whether on success or on thrown errors.
+`@nest-boot/temporary-directory` manages bounded-lifetime scratch directories tied to [Request Context](/docs/request-context). Each active context receives an isolated root directory under the operating system's temp folder (`<os.tmpdir()>/nest-boot/XXXXXX`) backed by Node.js `>=24.21.0` `mkdtempDisposable` (`await using`), guaranteeing recursive removal when the context finishes—whether on success or on thrown errors.
 
 ## Installation
 
@@ -13,7 +13,9 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/mi
 
 ## Module Registration
 
-`TemporaryDirectoryModule` is a non-global static module (it does not expose `forRoot` or `forRootAsync`). Import `TemporaryDirectoryModule` in `AppModule` to register the `"temporary-directory"` `RequestContext` middleware, and import `TemporaryDirectoryModule` directly in each domain module whose services inject `TemporaryDirectoryService`:
+Import `TemporaryDirectoryModule` directly to use the default `baseDir` of `"nest-boot"`. To choose another directory name, call `forRoot({ baseDir: "my-app" })` once in `AppModule`, or use `forRootAsync` to read the name from a configuration service. Feature modules import `TemporaryDirectoryModule` directly.
+
+The module creates and retains `baseDir` under the system temporary directory. Each request cleans up its own random subdirectory. Use a single directory name. On POSIX systems, an existing parent must belong to the application user and only its owner may have write permission.
 
 ```ts title="src/app/app.module.ts"
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
@@ -86,19 +88,19 @@ export class ReportImportService {
 
 ### Directory Hierarchy & `namespace` Validation
 
-When the `"temporary-directory"` `RequestContext` middleware initializes a root context, it creates an isolated root folder `<os.tmpdir()>/nest-boot-XXXXXX`. Each `create(namespace?)` call allocates a fresh unique child directory with six random characters:
+When the `"temporary-directory"` `RequestContext` middleware initializes a root context, it creates an isolated root folder `<os.tmpdir()>/nest-boot/XXXXXX`. Each `create(namespace?)` call allocates a fresh unique child directory with six random characters:
 
 ```text
-<os.tmpdir()>/nest-boot-XXXXXX/XXXXXX              # create()
-<os.tmpdir()>/nest-boot-XXXXXX/reports/XXXXXX      # create("reports")
-<os.tmpdir()>/nest-boot-XXXXXX/uploads/XXXXXX      # create("uploads")
+<os.tmpdir()>/nest-boot/XXXXXX/XXXXXX              # create()
+<os.tmpdir()>/nest-boot/XXXXXX/reports/XXXXXX      # create("reports")
+<os.tmpdir()>/nest-boot/XXXXXX/uploads/XXXXXX      # create("uploads")
 ```
 
 | Method               | Signature                                 | Validation & Cleanup Semantics                                                                                                                                                                                                                                                                                    |
 | -------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `create(namespace?)` | `(namespace?: string) => Promise<string>` | Allocates a unique child directory inside the current `RequestContext`'s isolated root. When provided, `namespace` must be a single static ASCII segment matching `/^[A-Za-z0-9_-]{1,64}$/`—empty strings, `/`, `\`, `.`, `..`, whitespace, and Unicode characters throw a `TypeError` to prevent path traversal. |
 
-When the enclosing `RequestContext` finishes (either resolving normally or rejecting with an exception), Node's `mkdtempDisposable` disposal performs the equivalent of `rm(rootPath, { recursive: true, force: true })`, deleting the entire `<os.tmpdir()>/nest-boot-XXXXXX` tree and every child directory created during that request.
+When the enclosing `RequestContext` finishes (either resolving normally or rejecting with an exception), Node's `mkdtempDisposable` disposal performs the equivalent of `rm(rootPath, { recursive: true, force: true })`, deleting the entire `<os.tmpdir()>/nest-boot/XXXXXX` tree and every child directory created during that request.
 
 <Callout type="warn">
   - **Pass static identifiers to `namespace`**: Never pass raw user-supplied
