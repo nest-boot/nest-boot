@@ -62,8 +62,6 @@ export class AppModule {}
 | `debug`           | `NODE_ENV !== "production"` | 自动通过 `ConfigService` 解析，在生产环境下隐藏内部堆栈信息。                                                        |
 | `APP_FILTER`      | `GraphQLExceptionFilter`    | 自动将 Nest `HttpException` 与 `ZodValidationException` 映射为规范的 GraphQL 错误码。                                |
 
-功能模块可以通过 `GRAPHQL_SCHEMA_TRANSFORM` 令牌提供 `GraphQLSchemaTransform` 函数。Nest Boot 先应用当前应用中的这些函数，再调用配置的 `transformSchema`。有模块提供转换时，`transformAutoSchemaFile` 默认为 `true`，生成的 SDL 包含与运行时相同的转换。显式设为 `false` 时，写入的是转换前的 SDL。直接调用底层 `GraphQLSchemaFactory.create()` 也会得到转换前的 schema。
-
 ## Schema 建模规范
 
 > **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `registerEnumType`。`@nest-boot/graphql` 重写的 `@Field`、`@Query`、`@Mutation` 与 `@ResolveField` 会自动根据返回类型挂载复杂度估算器；同时 `@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及枚举成员都必须提供非空的 `description`。

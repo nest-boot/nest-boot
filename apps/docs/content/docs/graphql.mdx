@@ -62,8 +62,6 @@ Pass `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(options)` w
 | `debug`           | `NODE_ENV !== "production"` | Resolved automatically through `ConfigService`; hides stack traces in production.                                |
 | `APP_FILTER`      | `GraphQLExceptionFilter`    | Maps Nest `HttpException` and `ZodValidationException` instances to typed GraphQL errors.                        |
 
-Feature modules can provide a `GraphQLSchemaTransform` function under the `GRAPHQL_SCHEMA_TRANSFORM` token. Nest Boot applies the current application's functions before its configured `transformSchema` callback. When a feature contributes a transform, `transformAutoSchemaFile` defaults to `true` so the generated SDL matches the executable schema. Explicitly setting it to `false` writes the untransformed code-first SDL. Calling the low-level `GraphQLSchemaFactory.create()` also returns the schema before these transforms run.
-
 ## Schema Modeling
 
 > **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `registerEnumType` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and enum member.

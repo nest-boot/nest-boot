@@ -14,7 +14,7 @@ import { CustomFieldDefinitionConnection } from "../dtos/custom-field-definition
 import { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-definition-connection.args.js";
 import { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
-import { CustomFieldOwnerType } from "../scalars/custom-field-owner-type.scalar.js";
+import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { CustomFieldService } from "../services/custom-field.service.js";
 import { getActiveWorkspaceRoles } from "../utils/get-active-workspace-roles.util.js";
 
