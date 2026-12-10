@@ -757,6 +757,7 @@ describe("@nest-boot/eslint/app", () => {
           "export class FileModule {",
           "  static forRoot(_options?: Record<string, unknown>): DynamicModule { return { module: FileModule }; }",
           "}",
+          "export class TenantModule { static forRoot(...args: [string]): DynamicModule; }",
           "export class WorkspaceFileModule {",
           "  static forFeature(_owners: unknown[]): DynamicModule { return { module: WorkspaceFileModule }; }",
           "}",
@@ -825,28 +826,51 @@ describe("@nest-boot/eslint/app", () => {
       );
 
       expect(byRel["src/app/project/project.module.ts"]).toEqual([]);
-      expect(byRel["src/app/app.module.ts"]).toEqual([
-        expect.objectContaining({
-          ruleId: "app-structure/module-registration",
-          messageId: "requireForRoot",
-          fix: expect.objectContaining({ text: ".forRoot()" }),
-        }),
+      const root = byRel["src/app/app.module.ts"];
+      expect(root.map((m) => m.messageId)).toEqual(["requireForRoot"]);
+      // ConfigDynamicModule already configures ConfigModule.
+      expect(root[0].fix).toBeUndefined();
+      const feature = byRel["src/app/issue/issue.module.ts"];
+      expect(feature.map((m) => m.messageId)).toEqual([
+        "disallowForRoot",
+        "disallowForRoot",
+        "disallowRootRegistration",
       ]);
-      expect(byRel["src/app/issue/issue.module.ts"]).toEqual([
-        expect.objectContaining({
-          ruleId: "app-structure/module-registration",
-          messageId: "disallowForRoot",
-          fix: expect.objectContaining({ text: "ConfigModule" }),
-        }),
-        expect.objectContaining({
-          ruleId: "app-structure/module-registration",
-          messageId: "disallowForRoot",
-        }),
-        expect.objectContaining({
-          ruleId: "app-structure/module-registration",
-          messageId: "disallowRootRegistration",
-        }),
-      ]);
+      expect(feature.every((m) => !m.fix)).toBe(true);
+
+      const path = join(cwd, "src/app/app.module.ts");
+      const checkImports = async (imports: string, declaration = "") => {
+        const [result] = await eslint.lintText(
+          [
+            'import { ConfigModule } from "@nest-boot/config";',
+            'import { FileModule, TenantModule } from "@nest-boot/file";',
+            'import { Module } from "@nestjs/common";',
+            declaration,
+            `@Module({ imports: ${imports} })`,
+            "export class AppModule {}",
+          ].join("\n"),
+          { filePath: path },
+        );
+        return result.messages.filter(
+          (m) => m.ruleId === "app-structure/module-registration",
+        );
+      };
+      const direct = await checkImports(
+        "[ConfigModule, FileModule.forRoot({})]",
+      );
+      expect(direct).toHaveLength(1);
+      expect(direct[0].fix?.text).toBe(".forRoot()");
+      for (const [imports, declaration] of [
+        ["[ConfigModule, ConfigModule.forRoot({})]", ""],
+        ["[TenantModule]", ""],
+        ["[...shared]", "const shared = [ConfigModule] as const;"],
+        ["shared", "const shared = [ConfigModule];"],
+        ["[ConfigModule, ...others]", "declare const others: unknown[];"],
+      ]) {
+        const messages = await checkImports(imports, declaration);
+        expect(messages).toHaveLength(1);
+        expect(messages[0].fix).toBeUndefined();
+      }
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

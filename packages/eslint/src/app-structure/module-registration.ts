@@ -12,6 +12,85 @@ import { resolveConstExpression } from "../structure/resolve-const-expression.js
 interface NestModuleImportEntry {
   entry: TSESTree.Expression;
   value: TSESTree.Expression;
+  inlineImports?: TSESTree.ArrayExpression;
+}
+
+/**
+ * Follows array constants through TypeScript assertions commonly used in module metadata.
+ * @param expression - Import entry or array expression.
+ * @param sourceCode - Lexical bindings for local constants.
+ * @returns The expression that supplies the runtime value.
+ */
+function resolveModuleExpression(
+  expression: TSESTree.Expression,
+  sourceCode: Readonly<TSESLint.SourceCode>,
+): TSESTree.Expression {
+  const visited = new Set<TSESTree.Expression>();
+  let value = resolveConstExpression(expression, sourceCode);
+  while (
+    !visited.has(value) &&
+    (value.type === AST_NODE_TYPES.TSAsExpression ||
+      value.type === AST_NODE_TYPES.TSSatisfiesExpression ||
+      value.type === AST_NODE_TYPES.TSTypeAssertion)
+  ) {
+    visited.add(value);
+    value = resolveConstExpression(value.expression, sourceCode);
+  }
+  return value;
+}
+
+/**
+ * Checks that a direct edit cannot turn another import into a duplicate root registration.
+ * @param imports - Inline imports array containing the candidate.
+ * @param entry - Bare class that would receive a root registration.
+ * @param source - Parser services and lexical scope.
+ * @returns Whether every sibling has a known, distinct role.
+ */
+function canAddRootRegistration(
+  imports: TSESTree.ArrayExpression,
+  entry: TSESTree.Expression,
+  source: Readonly<TSESLint.SourceCode>,
+): boolean {
+  const isNestBoot = (specifier: string) => specifier.startsWith("@nest-boot/");
+  const name = importedReferenceName(entry, source, isNestBoot);
+  const services = source.parserServices;
+  const checker = services?.program?.getTypeChecker();
+  const nodes = services?.esTreeNodeToTSNodeMap;
+  if (!checker || !nodes) {
+    return false;
+  }
+  return imports.elements.every((sibling) => {
+    if (sibling === entry) {
+      return true;
+    }
+    if (!sibling || sibling.type === AST_NODE_TYPES.SpreadElement) {
+      return false;
+    }
+    const value = resolveModuleExpression(sibling, source);
+    if (
+      value.type === AST_NODE_TYPES.CallExpression &&
+      value.callee.type === AST_NODE_TYPES.MemberExpression
+    ) {
+      const target = importedReferenceName(
+        value.callee.object,
+        source,
+        isNestBoot,
+      );
+      const method = ASTUtils.getPropertyName(value.callee);
+      return Boolean(
+        target &&
+        (method === "forFeature" ||
+          ((method === "forRoot" || method === "forRootAsync") &&
+            target !== name)),
+      );
+    }
+    // A DynamicModule constant may already register this module in another file.
+    return (
+      importedReferenceName(value, source, isNestBoot) !== name &&
+      checker.getTypeAtLocation(nodes.get(value)).getConstructSignatures()
+        .length > 0
+    );
+  });
 }
 
 /**
@@ -41,13 +120,11 @@ function collectNestModuleImports(
   for (const prop of metadata.properties) {
     if (
       prop.type !== AST_NODE_TYPES.Property ||
-      ASTUtils.getPropertyName(prop) !== "imports" ||
-      (prop.value.type !== AST_NODE_TYPES.ArrayExpression &&
-        prop.value.type !== AST_NODE_TYPES.Identifier)
+      ASTUtils.getPropertyName(prop) !== "imports"
     ) {
       continue;
     }
-    const imported = resolveConstExpression(prop.value, sourceCode);
+    const imported = resolveModuleExpression(prop.value, sourceCode);
     if (imported.type !== AST_NODE_TYPES.ArrayExpression) {
       continue;
     }
@@ -55,7 +132,7 @@ function collectNestModuleImports(
     const visited = new Set([imported]);
     for (const entry of entries) {
       if (entry?.type === AST_NODE_TYPES.SpreadElement) {
-        const array = resolveConstExpression(entry.argument, sourceCode);
+        const array = resolveModuleExpression(entry.argument, sourceCode);
         if (
           array.type === AST_NODE_TYPES.ArrayExpression &&
           !visited.has(array)
@@ -72,7 +149,8 @@ function collectNestModuleImports(
       }
       results.push({
         entry,
-        value: resolveConstExpression(entry, sourceCode),
+        value: resolveModuleExpression(entry, sourceCode),
+        inlineImports: entry.parent === prop.value ? imported : undefined,
       });
     }
   }
@@ -106,20 +184,22 @@ function inspectStaticForRoot(
   if (signatures.length === 0) {
     return { hasForRoot: false, supportsEmptyCall: false };
   }
-  const supportsEmptyCall = signatures.some((sig) => {
-    const params = sig.getParameters();
-    if (params.length === 0) {
-      return true;
-    }
-    const first = params[0];
-    const decl = first.valueDeclaration;
-    return Boolean(
-      (first.flags & ts.SymbolFlags.Optional) !== 0 ||
-      (decl &&
-        ts.isParameter(decl) &&
-        Boolean(decl.questionToken ?? decl.initializer ?? decl.dotDotDotToken)),
-    );
-  });
+  const supportsEmptyCall = signatures.some((signature) =>
+    signature.getParameters().every((param) => {
+      const decl = param.valueDeclaration;
+      if ((param.flags & ts.SymbolFlags.Optional) !== 0) {
+        return true;
+      }
+      if (!decl || !ts.isParameter(decl)) {
+        return false;
+      }
+      // A rest tuple can require positional arguments even with a single rest parameter.
+      if (decl.dotDotDotToken) {
+        return checker.isArrayType(checker.getTypeAtLocation(decl));
+      }
+      return Boolean(decl.questionToken ?? decl.initializer);
+    }),
+  );
   return { hasForRoot: true, supportsEmptyCall };
 }
 
@@ -141,7 +221,7 @@ export const moduleRegistration: TSESLint.RuleModule<
     defaultOptions: ["feature"],
     messages: {
       requireForRoot:
-        "Register configurable Nest Boot module {{name}} in AppModule via {{name}}.forRoot() or {{name}}.forRootAsync() instead of importing the static class directly.",
+        "Remove the bare {{name}} import from AppModule if a root registration already exists. Otherwise register {{name}} via .forRoot() or .forRootAsync().",
       disallowForRoot:
         "Do not call {{name}}.{{method}}() in a feature module. Configure root options once in AppModule (or src/app/modules/) and import the static {{name}} class here.",
       disallowRootRegistration:
@@ -154,7 +234,7 @@ export const moduleRegistration: TSESLint.RuleModule<
 
     return {
       Decorator(decorator) {
-        for (const { entry, value } of collectNestModuleImports(
+        for (const { entry, value, inlineImports } of collectNestModuleImports(
           decorator,
           sourceCode,
         )) {
@@ -182,7 +262,10 @@ export const moduleRegistration: TSESLint.RuleModule<
               messageId: "requireForRoot",
               data: { name: importedName },
               fix:
-                entry === value && supportsEmptyCall
+                entry === value &&
+                supportsEmptyCall &&
+                inlineImports &&
+                canAddRootRegistration(inlineImports, entry, sourceCode)
                   ? (fixer) => fixer.insertTextAfter(entry, ".forRoot()")
                   : null,
             });
@@ -200,12 +283,6 @@ export const moduleRegistration: TSESLint.RuleModule<
                 node: entry,
                 messageId: "disallowForRoot",
                 data: { name, method },
-                fix:
-                  entry === value &&
-                  method === "forRoot" &&
-                  value.arguments.length === 0
-                    ? (fixer) => fixer.replaceText(entry, name)
-                    : null,
               });
               continue;
             }
