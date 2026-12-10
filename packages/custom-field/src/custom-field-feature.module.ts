@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
-export
+
+/** Dynamic feature module shell carrying one domain module's custom field owners. */
 @Module({})
-class CustomFieldFeatureModule {}
+export class CustomFieldFeatureModule {}

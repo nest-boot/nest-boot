@@ -18,21 +18,20 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 
 ## 模块注册
 
-1. 在根模块 `AppModule` 中导入 `CustomFieldModule`，自动注册 `CustomFieldDefinition` 实体、根级字段定义 GraphQL 查询与变更、`HasCustomFields` 字段解析器以及 `CustomFieldRetentionScheduler` 定时清理任务。
-2. 在每个需要挂载自定义字段的业务领域模块中，同时导入 `CustomFieldModule` 与 `CustomFieldModule.forFeature([OwnerEntity])`。
+1. 在每个支持自定义字段的业务领域模块中调用 `CustomFieldModule.forFeature([Owner])`。该调用会注册宿主实体类、挂载其 `HasCustomFields` GraphQL 字段解析器，在应用内至少注册了一个宿主实体时自动单例挂载 `CustomFieldRootResolver` 根级字段定义查询与变更，自动注册核心 `CustomFieldDefinition` 实体与 `CustomFieldRetentionScheduler` 定时清理任务，并**自动重新导出 `CustomFieldModule`**，因此该领域模块无需再单独导入静态 `CustomFieldModule` 即可直接注入 `CustomFieldService`，根模块 `AppModule` 也无需额外导入 `CustomFieldModule`。
+2. 对于自身不拥有自定义字段、仅需注入 `CustomFieldService` 的纯服务消费模块，直接导入静态 `CustomFieldModule`。
 
-`CustomFieldModule` 会汇总所有通过 `forFeature` 注册的宿主实体类（如 `Issue` 与 `Project`），按类名转换为 `UPPER_SNAKE_CASE` 自动生成 GraphQL `CustomFieldOwnerType` 枚举（`ISSUE`、`PROJECT`）：
+`CustomFieldEnumRegistry` 会收集所有通过 `CustomFieldModule.forFeature(...)` 注册的宿主实体类（如 `Issue` 与 `Project`），按类名转换为 `UPPER_SNAKE_CASE`，自动填充 GraphQL `CustomFieldOwnerType` 枚举（`ISSUE`、`PROJECT`）：
 
 ```typescript title="src/app/app.module.ts"
-import { CustomFieldModule } from "@nest-boot/custom-field";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 
-import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 import { IssueModule } from "@/app/issue/issue.module.js";
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 import { ProjectModule } from "@/app/project/project.module.js";
 
 @Module({
@@ -42,7 +41,6 @@ import { ProjectModule } from "@/app/project/project.module.js";
     GraphQLModule,
     ScheduleModule,
     AuthDynamicModule,
-    CustomFieldModule,
     IssueModule,
     ProjectModule,
   ],
@@ -63,7 +61,6 @@ import { IssueService } from "./services/issue.service.js";
 @Module({
   imports: [
     DatabaseModule.forFeature({ repositories: [IssueRepository] }),
-    CustomFieldModule,
     CustomFieldModule.forFeature([Issue]),
   ],
   providers: [IssueService, IssueResolver],

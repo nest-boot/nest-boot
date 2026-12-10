@@ -7,6 +7,7 @@ import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.ty
  * Collects the feature registrations visible to this Nest application.
  * @param discoveryService - Provider discovery for the application container.
  * @returns The single registration for each resource key.
+ * @throws {Error} When two feature registrations declare the same owner class name.
  */
 export function collectCustomFieldOwners(discoveryService: DiscoveryService) {
   const entities = new Map<string, CustomFieldOwnerClass>();

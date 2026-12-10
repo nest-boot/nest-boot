@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "我们要给 Deal 实体接入 @nest-boot/custom-field，要求：只有拥有 deal:manage 权限的工作区管理员能创建/修改字段定义；有一个必填的文本字段不能限制 readRoles/writeRoles，另一个佣金字段只允许 OWNER/ADMIN 写入但允许全体成员读取。请说明 CASL 配置、Entity/DTO/Service 接入以及 readRoles/writeRoles 的校验规则。",
-      "expected_output": "Grants unconditional builder.can('manage', Deal) for deal:manage, registers CustomFieldModule + CustomFieldModule.forFeature([Deal]), uses mixinCustomFields + HasCustomFields on Deal and mixinCustomFieldsInput on CreateDealInput, calls customFieldService.applyValueChanges inside em.transactional (including on create when input.customFields is omitted), and explains readRoles/writeRoles subset and required-field unrestricted rules.",
+      "expected_output": "Grants unconditional builder.can('manage', Deal) for deal:manage, imports CustomFieldModule in AppModule and registers CustomFieldModule.forFeature([Deal]) in DealModule (which re-exports CustomFieldModule for CustomFieldService injection), uses mixinCustomFields + HasCustomFields on Deal and mixinCustomFieldsInput on CreateDealInput, calls customFieldService.applyValueChanges inside em.transactional (including on create when input.customFields is omitted), and explains readRoles/writeRoles subset and required-field unrestricted rules.",
       "files": [],
       "expectations": [
         "Explains that definition mutations check getAuthAbility().authorizeUnrestricted('manage', Deal)",

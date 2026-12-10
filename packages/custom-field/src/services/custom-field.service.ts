@@ -22,6 +22,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import DataLoader from "dataloader";
 import { z } from "zod";
@@ -55,8 +56,12 @@ export class CustomFieldService {
   constructor(
     private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
+    @Optional()
     @Inject(CUSTOM_FIELD_OWNERS)
-    private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
+    private readonly owners: ReadonlyMap<
+      string,
+      CustomFieldOwnerClass
+    > = new Map(),
   ) {}
   private get workspace() {
     const workspace = RequestContext.isActive()
