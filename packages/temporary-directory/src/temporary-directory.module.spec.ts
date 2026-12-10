@@ -1,4 +1,11 @@
-import { mkdtempDisposable, readdir, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import {
+  mkdtempDisposable,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
@@ -33,11 +40,11 @@ describe("TemporaryDirectoryModule", () => {
 
     await RequestContext.run(
       async () => {
-        root = RequestContext.getOrThrow<string>(TEMPORARY_DIRECTORY_ROOT);
+        childPath = await service.create("audio");
+        root = dirname(dirname(childPath));
         expect(dirname(root)).toBe(join(tmpdir(), "nest-boot"));
         expect(basename(root)).toHaveLength(6);
 
-        childPath = await service.create("audio");
         await writeFile(join(childPath, "input"), "audio");
         await expect(stat(childPath)).resolves.toBeDefined();
       },
@@ -57,8 +64,8 @@ describe("TemporaryDirectoryModule", () => {
     await expect(
       RequestContext.run(
         async () => {
-          root = RequestContext.getOrThrow<string>(TEMPORARY_DIRECTORY_ROOT);
           childPath = await service.create();
+          root = dirname(childPath);
           await writeFile(join(childPath, "input"), "audio");
           throw expected;
         },
@@ -83,14 +90,47 @@ describe("TemporaryDirectoryModule configuration", () => {
       );
       expect(registrations).toHaveLength(1);
       await RequestContext.run(
-        (context) => {
-          const root = context.getOrThrow<string>(TEMPORARY_DIRECTORY_ROOT);
+        async () => {
+          const root = dirname(
+            await app.get(TemporaryDirectoryService).create(),
+          );
           expect(dirname(root)).toBe(join(tmpdir(), "nest-boot"));
         },
         { type: "test", moduleRef: app.get(ModuleRef) },
       );
     } finally {
       await app.close();
+    }
+  });
+
+  it("leaves the base directory absent until the first valid create call", async () => {
+    const baseDir = `temp-lazy-test-${randomUUID()}`;
+    const basePath = join(tmpdir(), baseDir);
+    const app = await Test.createTestingModule({
+      imports: [TemporaryDirectoryModule.forRoot({ baseDir })],
+    }).compile();
+    const service = app.get(TemporaryDirectoryService);
+    const options = { type: "test", moduleRef: app.get(ModuleRef) };
+    try {
+      await RequestContext.run(async () => {
+        await expect(service.create("../invalid")).rejects.toThrow(TypeError);
+        await expect(stat(basePath)).rejects.toMatchObject({ code: "ENOENT" });
+      }, options);
+      await expect(stat(basePath)).rejects.toMatchObject({ code: "ENOENT" });
+
+      await RequestContext.run(async () => {
+        const [first, second] = await Promise.all([
+          service.create(),
+          RequestContext.run(() => service.create()),
+        ]);
+        expect(first).not.toBe(second);
+        expect(dirname(first)).toBe(dirname(second));
+        expect(await readdir(basePath)).toEqual([basename(dirname(first))]);
+      }, options);
+      expect(await readdir(basePath)).toEqual([]);
+    } finally {
+      await app.close();
+      await rm(basePath, { recursive: true, force: true });
     }
   });
 

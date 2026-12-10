@@ -1,10 +1,8 @@
-import { mkdir, mkdtemp } from "node:fs/promises";
-import { join, sep } from "node:path";
-
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable } from "@nestjs/common";
 
 import { TEMPORARY_DIRECTORY_ROOT } from "../temporary-directory.constants.js";
+import type { TemporaryDirectoryRoot } from "../temporary-directory-root.js";
 
 const NAMESPACE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const INVALID_NAMESPACE_MESSAGE =
@@ -24,7 +22,9 @@ export class TemporaryDirectoryService {
       throw new Error("Temporary directory requires an active RequestContext");
     }
 
-    const root = RequestContext.get<string>(TEMPORARY_DIRECTORY_ROOT);
+    const root = RequestContext.get<TemporaryDirectoryRoot>(
+      TEMPORARY_DIRECTORY_ROOT,
+    );
     if (!root) {
       throw new Error("Temporary directory context is not initialized");
     }
@@ -33,11 +33,6 @@ export class TemporaryDirectoryService {
       throw new TypeError(INVALID_NAMESPACE_MESSAGE);
     }
 
-    const parent = namespace === undefined ? root : join(root, namespace);
-    if (namespace !== undefined) {
-      await mkdir(parent, { recursive: true });
-    }
-
-    return await mkdtemp(`${parent}${sep}`);
+    return await root.create(namespace);
   }
 }

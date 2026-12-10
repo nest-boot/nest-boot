@@ -103,6 +103,26 @@ describe("TemporaryDirectoryService", () => {
     );
   });
 
+  it("finishes in-flight allocations and rejects allocations after the context ends", async () => {
+    let resume!: () => void;
+    const resumed = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    const { pending, late } = await RequestContext.run(
+      () => ({
+        pending: service.create("pending"),
+        late: resumed.then(() => service.create("late")),
+      }),
+      { type: "test" },
+    );
+
+    await expect(stat(await pending)).rejects.toMatchObject({ code: "ENOENT" });
+    resume();
+    await expect(late).rejects.toThrow(
+      "Temporary directory context has finished",
+    );
+  });
+
   it("isolates concurrent request contexts", async () => {
     const paths = await Promise.all(
       ["first", "second"].map(

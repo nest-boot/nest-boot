@@ -1,6 +1,5 @@
-import { lstat, mkdir, mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, sep, win32 } from "node:path";
+import { join, win32 } from "node:path";
 
 import {
   RequestContext,
@@ -12,6 +11,7 @@ import { ModuleRef } from "@nestjs/core";
 import type { TemporaryDirectoryModuleOptions } from "./interfaces/temporary-directory-module-options.interface.js";
 import { TEMPORARY_DIRECTORY_ROOT } from "./temporary-directory.constants.js";
 import { MODULE_OPTIONS_TOKEN } from "./temporary-directory.module-definition.js";
+import { TemporaryDirectoryRoot } from "./temporary-directory-root.js";
 
 /** Registers the shared request-context temporary-directory lifecycle. */
 @Global()
@@ -52,22 +52,8 @@ export class TemporaryDirectoryCoreModule {
         }
         // Standalone RequestContext.run() calls have no Nest container to resolve.
         const { basePath } = core ?? this;
-        await mkdir(basePath, { recursive: true, mode: 0o700 });
-        // A predictable parent under a shared system temp directory may already exist.
-        const stat = await lstat(basePath);
-        const uid = process.getuid?.();
-        if (
-          !stat.isDirectory() ||
-          (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o022) !== 0))
-        ) {
-          throw new Error(
-            `Temporary base directory must be owned and controlled by the application user: ${basePath}`,
-          );
-        }
-        await using temporaryDirectory = await mkdtempDisposable(
-          `${basePath}${sep}`,
-        );
-        context.set(TEMPORARY_DIRECTORY_ROOT, temporaryDirectory.path);
+        await using root = new TemporaryDirectoryRoot(basePath);
+        context.set(TEMPORARY_DIRECTORY_ROOT, root);
         return await next();
       },
     );

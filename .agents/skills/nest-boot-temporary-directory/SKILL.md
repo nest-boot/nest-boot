@@ -13,6 +13,7 @@ Manage bounded-lifetime temporary directories with `@nest-boot/temporary-directo
    A static import registers the request-context middleware and exposes `TemporaryDirectoryService` with the default `baseDir` of `"nest-boot"`. To override the shared directory name, configure `TemporaryDirectoryModule.forRoot({ baseDir: "my-app" })` or `forRootAsync` once in `AppModule`.
 
 2. **Allocate directories only inside an active, initialized `RequestContext`.**
+   - The first valid `create()` call allocates the root. Nested contexts and concurrent calls share the allocation.
    - HTTP/GraphQL requests, `@nest-boot/queue` processors, `@nest-boot/schedule` `@Cron`/`@Interval` handlers, and `@nest-boot/command` CLI commands already run inside an initialized root `RequestContext`.
    - Custom standalone workers must wrap their entire awaited unit of work in `await RequestContext.run(async () => { ... }, { type: "worker" })` (`parent: null` if detaching from an outer context so root middlewares execute).
 

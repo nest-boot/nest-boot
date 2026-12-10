@@ -3,7 +3,7 @@ title: "临时目录 (Temporary Directory)"
 description: "分配请求级隔离的临时工作目录，内置路径穿越校验与确定性的自动递归清理机制。"
 ---
 
-`@nest-boot/temporary-directory` 提供与[请求上下文 (Request Context)](/docs/request-context) 生命周期严格绑定的临时工作目录。每个活跃的上下文都会在操作系统临时目录下获得一个独立的根目录（`<os.tmpdir()>/nest-boot/XXXXXX`），底层基于 Node.js `>=24.21.0` 的 `mkdtempDisposable`（`await using`）实现，确保在请求正常完成或抛出异常退出时都能确定性地递归删除整个临时目录树。
+`@nest-boot/temporary-directory` 提供与[请求上下文 (Request Context)](/docs/request-context) 生命周期严格绑定的临时工作目录。请求中首次有效调用 `create()` 时，才会在操作系统临时目录下分配独立的根目录（`<os.tmpdir()>/nest-boot/XXXXXX`），底层基于 Node.js `>=24.21.0` 的 `mkdtempDisposable`（`await using`）实现，确保在请求正常完成或抛出异常退出时都能确定性地递归删除整个临时目录树。
 
 ## 安装
 
@@ -76,7 +76,7 @@ export class ReportImportService {
 
 ### 目录层级结构与 `namespace` 路径安全校验
 
-当 `"temporary-directory"` `RequestContext` 中间件初始化根上下文时，会创建隔离的根目录 `<os.tmpdir()>/nest-boot/XXXXXX`。此后每次调用 `create(namespace?)` 都会在其下生成带 6 位随机字符后缀的全新唯一子目录：
+未调用 `create()` 的请求对临时目录没有文件系统开销。同一请求及其嵌套上下文中的并发调用共享一个根目录，每次调用 `create(namespace?)` 都会在其下生成带 6 位随机字符后缀的全新唯一子目录：
 
 ```text
 <os.tmpdir()>/nest-boot/XXXXXX/XXXXXX              # create()

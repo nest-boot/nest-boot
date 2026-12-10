@@ -3,7 +3,7 @@ title: "Temporary Directory"
 description: "Allocate isolated per-request scratch directories with path-traversal validation and guaranteed automatic cleanup."
 ---
 
-`@nest-boot/temporary-directory` manages bounded-lifetime scratch directories tied to [Request Context](/docs/request-context). Each active context receives an isolated root directory under the operating system's temp folder (`<os.tmpdir()>/nest-boot/XXXXXX`) backed by Node.js `>=24.21.0` `mkdtempDisposable` (`await using`), guaranteeing recursive removal when the context finishes—whether on success or on thrown errors.
+`@nest-boot/temporary-directory` manages bounded-lifetime scratch directories tied to [Request Context](/docs/request-context). The first valid `create()` call in a request allocates its isolated root directory under the operating system's temp folder (`<os.tmpdir()>/nest-boot/XXXXXX`) backed by Node.js `>=24.21.0` `mkdtempDisposable` (`await using`), guaranteeing recursive removal when the context finishes—whether on success or on thrown errors.
 
 ## Installation
 
@@ -76,7 +76,7 @@ export class ReportImportService {
 
 ### Directory Hierarchy & `namespace` Validation
 
-When the `"temporary-directory"` `RequestContext` middleware initializes a root context, it creates an isolated root folder `<os.tmpdir()>/nest-boot/XXXXXX`. Each `create(namespace?)` call allocates a fresh unique child directory with six random characters:
+Requests that never call `create()` perform no temporary-directory I/O. Concurrent calls in the same request, including nested contexts, share one root folder. Each `create(namespace?)` call allocates a fresh unique child directory with six random characters:
 
 ```text
 <os.tmpdir()>/nest-boot/XXXXXX/XXXXXX              # create()
