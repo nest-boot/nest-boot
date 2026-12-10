@@ -13,26 +13,28 @@ import {
 import {
   All,
   Controller,
+  Get,
+  Header,
   Inject,
+  type MessageEvent,
   NotFoundException,
   Optional,
+  Param,
   PayloadTooLargeException,
   Req,
   Res,
+  Sse,
+  type StreamableFile,
   UseFilters,
   UseInterceptors,
   VERSION_NEUTRAL,
 } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 import type { Request, Response } from "express";
+import type { Observable } from "rxjs";
 
-import {
-  DEFAULT_MASTRA_SERVER_PREFIX,
-  MODULE_OPTIONS_TOKEN,
-} from "../mastra.constants.js";
-import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+import { MastraStudioService } from "../services/mastra-studio.service.js";
 import { getMastraRoutePath } from "../utils/get-mastra-route-path.util.js";
-import { normalizeMastraServerOptions } from "../utils/normalize-mastra-server-options.util.js";
 import { parseQueryParams } from "../utils/parse-query-params.util.js";
 import { toWebRequest } from "../utils/to-web-request.util.js";
 
@@ -47,29 +49,40 @@ interface RequestWithMastraMetadata extends Request {
  * (default `/api/mastra`), reusing `@mastra/nestjs` services and interceptors while
  * keeping full control over NestJS routing, guards, and authorization.
  */
-@Controller({ path: DEFAULT_MASTRA_SERVER_PREFIX, version: VERSION_NEUTRAL })
-@UseInterceptors(
-  RequestTrackingInterceptor,
-  TracingInterceptor,
-  StreamingInterceptor,
-)
-@UseFilters(MastraExceptionFilter)
+@Controller({ version: VERSION_NEUTRAL })
 export class MastraController {
-  private readonly serverEnabled: boolean;
-
   constructor(
-    @Inject(MODULE_OPTIONS_TOKEN)
-    moduleOptions: MastraModuleOptions,
     @Inject(MASTRA_OPTIONS)
     private readonly options: MastraCoreModuleOptions,
     private readonly routeHandlerService: RouteHandlerService,
     private readonly requestContextService: RequestContextService,
     private readonly mastraThrottleGuard: MastraThrottleGuard,
+    private readonly mastraStudioService: MastraStudioService,
     @Optional() private readonly applicationConfig?: ApplicationConfig,
-  ) {
-    this.serverEnabled = normalizeMastraServerOptions(
-      moduleOptions.server,
-    ).enabled;
+  ) {}
+
+  /**
+   * Identifies the running Studio instance and keeps the browser connected.
+   * @returns Events until the client disconnects.
+   */
+  @Sse("studio/refresh-events")
+  @Header("X-Accel-Buffering", "no")
+  studioEvents(): Observable<MessageEvent> {
+    return this.mastraStudioService.refresh();
+  }
+
+  /**
+   * Serves the bundled UI and its client-side routes.
+   * @param segments - Path segments relative to Studio.
+   * @param response - Express response.
+   * @returns The HTML shell or a static asset.
+   */
+  @Get(["studio", "studio/{*path}"])
+  studio(
+    @Param("path") segments: string[] | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile | string> {
+    return this.mastraStudioService.serve(segments, response);
   }
 
   /**
@@ -78,6 +91,12 @@ export class MastraController {
    * @param _res - Outgoing Express response managed by StreamingInterceptor
    * @returns Mastra route handler result for StreamingInterceptor
    */
+  @UseInterceptors(
+    RequestTrackingInterceptor,
+    TracingInterceptor,
+    StreamingInterceptor,
+  )
+  @UseFilters(MastraExceptionFilter)
   @All(["", "{*path}"])
   async handleRequest(
     @Req() req: RequestWithMastraMetadata,
@@ -86,9 +105,6 @@ export class MastraController {
     const requestPath = req.path;
     const method = req.method.toUpperCase();
 
-    if (!this.serverEnabled) {
-      throw new NotFoundException(`Route not found: ${method} ${requestPath}`);
-    }
     const routePath = getMastraRoutePath(
       requestPath,
       this.options.prefix,

@@ -22,37 +22,17 @@ pnpm add @nest-boot/mastra @nest-boot/auth @nest-boot/config @nest-boot/request-
 - **默认 UUIDv7 `idGenerator`**：默认使用 `() => uuidv7()` 生成按时间排序的 UUIDv7 标识符，也可通过 `MastraModule.forRoot({ idGenerator })` 显式覆盖。
 - **PostgreSQL 存储（`"mastra"` Schema）**：自动读取 `MASTRA_DATABASE_URL ?? DATABASE_URL`，使用 `@mastra/pg` 的 `PostgresStore` 连接到 `schemaName: "mastra"`（`@nest-boot/database` 在执行 MikroORM Schema 对比时默认忽略 `"mastra"` Schema，确保数据库迁移不会误删 Mastra 内部表）。
 - **ClickHouse 可观测性**：当配置了 `MASTRA_CLICKHOUSE_URL` 时，通过 `MastraCompositeStore` 自动组合 `PostgresStore` 与 `ObservabilityStorageClickhouseVNext`，并默认启用带 `SensitiveDataFilter` 敏感数据脱敏的 `MastraStorageExporter`。
-- **可选 Mastra HTTP 接口与内嵌 Studio**：将 `server` 设为 `true`（或 `{ enabled, prefix, decorators }`）即可在 `/api/mastra` 下挂载受 `[GuardAuthorize("manage", Mastra)]` 保护的 `MastraController`，并在 `/api/mastra/studio` 提供内嵌的 Mastra Studio 界面。可通过 `studio: { enabled, hideCloudCta, telemetryDisabled }` 定制 Studio 选项（`hideCloudCta` 与 `telemetryDisabled` 默认均为 `true`）。
+- **Mastra HTTP API 与 Studio**：在根模块注册 `MastraServerModule.forRoot()` 即可挂载 API（`/api/mastra`）和 Studio 页面（`/api/mastra/studio`）。API 与 Studio 默认都要求对 `Mastra` 有 `manage` 权限。使用 Studio 需要安装可选依赖 `mastra`；只提供 API 时传入 `studio: false`。
 
-```ts title="src/app/modules/mastra.module.ts"
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { MastraModule } from "@nest-boot/mastra";
+```ts title="src/app/app.module.ts"
+import { MastraServerModule } from "@nest-boot/mastra";
+import { Module } from "@nestjs/common";
 
-export const MastraDynamicModule = MastraModule.forRootAsync({
-  imports: [ConfigModule],
-  inject: [ConfigService],
-  useFactory: (configService: ConfigService) => {
-    const studioEnabled =
-      configService.get<string>("MASTRA_STUDIO_ENABLED") === "true";
-
-    return {
-      server: studioEnabled
-        ? {
-            enabled: true,
-            prefix: "/api/mastra",
-          }
-        : false,
-      studio: {
-        enabled: studioEnabled,
-        hideCloudCta: true,
-        telemetryDisabled: true,
-      },
-    };
-  },
-});
+@Module({ imports: [MastraServerModule.forRoot()] })
+export class AppModule {}
 ```
 
-在 `AppModule` 中挂载一次 `MastraDynamicModule`（或直接导入 `MastraModule` 使用默认无头配置），并在任何需要注入 `Mastra` 的业务模块中直接导入静态 `MastraModule`。
+`path`、`decorators` 和 `studio` 放在 `forRoot` 或 `forRootAsync` 顶层；异步工厂可提供 `bodyLimitOptions` 等适配器配置。仅需运行时服务时，导入 `MastraModule` 即可。
 
 ## 工具定义、DTO Schema 复用与 `@MastraAuthorize`
 
