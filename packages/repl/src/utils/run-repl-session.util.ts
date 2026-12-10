@@ -51,7 +51,9 @@ export async function runReplSession(
     // readline. Queued commands must not start another evaluation during shutdown.
     server.removeAllListeners("line");
     server.emit("SIGINT");
-    setImmediate(() => { server.close(); });
+    setImmediate(() => {
+      server.close();
+    });
   };
   let failure: Error | undefined;
   const onError = (error: Error) => {
