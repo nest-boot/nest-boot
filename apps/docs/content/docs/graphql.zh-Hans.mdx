@@ -3,7 +3,7 @@ title: "GraphQL"
 description: "基于 Apollo Server 5 与 Express 5 构建代码优先（Code-First）的 GraphQL API，内置静态复杂度估算、漏桶速率限制与结构化操作日志。"
 ---
 
-`@nest-boot/graphql` 基于 `@nestjs/graphql` 14、Apollo Server 5 与 Express 5 封装了开箱即用的默认配置、自动返回类型复杂度估算、结构化异常转换过滤器（`GraphQLExceptionFilter`）以及动态 Resolver 工具。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
+`@nest-boot/graphql` 基于 `@nestjs/graphql` 14、Apollo Server 5 与 Express 5 封装了开箱即用的默认配置、自动返回类型复杂度估算、结构化异常转换过滤器（`GraphQLExceptionFilter`）以及用于隔离修饰 Resolver 的 `configureResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
 
 ## 安装
 
@@ -203,31 +203,39 @@ export class IssueResolver {
 | `GraphQLForbiddenError`       | `"FORBIDDEN"`         | `403`                                |
 | `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`                                |
 
-### 动态 Resolver（`withDynamicResolver`）
+### 配置 Resolver 类装饰器（`configureResolver`）
 
-构建可复用的库或基础设施模块时，往往需要允许消费方通过 `forRoot` / `forRootAsync` 为预置 Resolver 动态挂载类装饰器（例如 `@Public()`、`@UseGuards(...)` 或 `@UseInterceptors(...)`）。`withDynamicResolver`（及底层 `createDynamicResolver`）会为每次动态模块注册生成隔离的 Resolver 子类，避免污染全局类元数据：
+构建可复用的库或基础设施模块时，往往需要允许消费方通过 `forRoot` / `forRootAsync` 为预置 Resolver 附加类装饰器（例如 `@Public()`、`@UseGuards(...)` 或 `@UseInterceptors(...)`）。`configureResolver(BaseResolver, { decorators })` 在 `ConfigurableModuleBuilder.setExtras(...)` 中同步执行：当 `decorators` 非空时，生成并注册到 `@nestjs/graphql` `TypeMetadataStorage` 的隔离子类；当未传入装饰器时，原样返回 `BaseResolver`，避免污染全局类元数据：
 
-```typescript title="src/app/status/status.module.ts"
-import { withDynamicResolver } from "@nest-boot/graphql";
-import { type DynamicModule, Module } from "@nestjs/common";
+```typescript title="packages/status/src/status.module-definition.ts"
+import { ConfigurableModuleBuilder } from "@nest-boot/common";
+import {
+  configureResolver,
+  type ConfigureResolverOptions,
+} from "@nest-boot/graphql";
 
 import { StatusResolver } from "./resolvers/status.resolver.js";
 
-@Module({})
-export class StatusModule {
-  static forRoot(decorators: ClassDecorator[] = []): DynamicModule {
-    return withDynamicResolver(
-      {
-        module: StatusModule,
-        providers: [StatusResolver],
+export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
+  new ConfigurableModuleBuilder<object>()
+    .setClassMethodName("forRoot")
+    .setExtras<ConfigureResolverOptions>(
+      { decorators: undefined },
+      (definition, extras) => {
+        const ConfiguredResolver = configureResolver(StatusResolver, {
+          decorators: extras.decorators,
+        });
+
+        return {
+          ...definition,
+          providers: [
+            ...(definition.providers ?? []),
+            { provide: StatusResolver, useClass: ConfiguredResolver },
+          ],
+        };
       },
-      StatusResolver,
-      {
-        useFactory: () => ({ decorators }),
-      },
-    );
-  }
-}
+    )
+    .build();
 ```
 
 ## 游标分页

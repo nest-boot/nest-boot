@@ -1,6 +1,6 @@
 # @nest-boot/common
 
-Shared NestJS decorators, metadata constants, configurable module builder, conditional module loader, and dynamic controller helpers used across Nest Boot packages.
+Shared NestJS decorators, metadata constants, configurable module builder, conditional module loader, and synchronous controller configuration helpers used across Nest Boot packages.
 
 ## Starting a Nest application
 
@@ -28,6 +28,7 @@ Use `ConditionalModule.registerWhen(loader, options)` to conditionally load a se
 ```ts
 import { ConditionalModule } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
 
 ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
   imports: [ConfigModule],
@@ -45,18 +46,29 @@ import { IS_PUBLIC_KEY, Public } from "@nest-boot/common";
 
 Apply `@Public()` to a controller or route handler to mark it as publicly accessible (`IS_PUBLIC_KEY` metadata set to `true`), or `@Public(false)` to override a class-level marker on a specific handler.
 
-## Dynamic Controllers
+## `configureController`
 
-Use `withDynamicController` (or the lower-level `createDynamicController`) when a module configures a controller's `enabled` state, `path`, or class `decorators` (including `@Public()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, and `@UseFilters()`) dynamically via synchronous or asynchronous module options. When binding Nest middleware to a dynamic controller, inject `provider.provide` to obtain the container-local controller class for `MiddlewareConsumer.forRoutes()`:
+Use `configureController(BaseController, { path, decorators })` inside `ConfigurableModuleBuilder.setExtras()` to create an isolated controller subclass with custom route `path` and class `decorators` (including `@Public()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, and `@UseFilters()`) synchronously before NestJS scans module metadata:
 
 ```ts
-import { withDynamicController } from "@nest-boot/common";
+import {
+  ConfigurableModuleBuilder,
+  configureController,
+  Public,
+} from "@nest-boot/common";
 
-return withDynamicController(super.forRootAsync(options), WebhookController, {
-  inject: [MODULE_OPTIONS_TOKEN],
-  useFactory: (moduleOptions: WebhookModuleOptions) => ({
-    path: moduleOptions.path,
-    decorators: moduleOptions.decorators,
-  }),
-});
+export const { ConfigurableModuleClass } =
+  new ConfigurableModuleBuilder<WebhookModuleOptions>()
+    .setClassMethodName("forRoot")
+    .setExtras<{ path?: string; decorators?: readonly ClassDecorator[] }>(
+      { path: "/webhooks", decorators: [Public()] },
+      (definition, extras) => ({
+        ...definition,
+        controllers: [
+          ...(definition.controllers ?? []),
+          configureController(WebhookController, extras),
+        ],
+      }),
+    )
+    .build();
 ```

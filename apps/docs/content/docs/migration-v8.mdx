@@ -81,7 +81,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 
 - **Typed `jobSchemas` & named handlers**: Declare `readonly jobSchemas = { sendEmail: { data: z.object(...) } }` on `@Queue()` `BaseQueue` classes (replacing `BaseQueue<Data, Result, Name>` generics), and implement matching `async processSendEmail(job: Job<EmailQueue, "sendEmail">)` methods on `@Processor(EmailQueue)` `BaseProcessor` classes (replacing generic `process(job)` and event decorators).
 - **Module wiring & CLI**: Import `QueueModule` in `AppModule` and in every feature module providing a `@Queue()` class; pass queue options to `super(options)` if overriding root defaults. Start workers via `pnpm exec nb queue start` (`queue:migrate` is removed).
-- **Persisted job history (`@nest-boot/queue-api`)**: Install `@nest-boot/queue-api`, import `QueueApiModule`, and decorate queryable queue classes with `@QueueVisible()` (replacing `expose: true`). Replace `job` / `jobs` GraphQL queries with scoped `userJob` / `userJobs`, `workspaceJob` / `workspaceJobs`, and `systemJob` / `systemJobs`.
+- **Persisted job history (`@nest-boot/queue-api`)**: Install `@nest-boot/queue-api`, import `QueueApiModule.forRoot()`, and decorate queryable queue classes with `@QueueVisible()` (replacing `expose: true`). Replace `job` / `jobs` GraphQL queries with scoped `userJob` / `userJobs`, `workspaceJob` / `workspaceJobs`, and `systemJob` / `systemJobs`.
 
 ## 7. GraphQL & ESLint Rule IDs
 

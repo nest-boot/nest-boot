@@ -7,13 +7,14 @@ and processing; the database stores asynchronous history snapshots.
 ## Setup and visibility
 
 Configure the application's `DatabaseModule`, `GraphQLModule` and `AuthModule` in
-`AppModule`, then import `QueueApiModule` (or call `QueueApiModule.forRoot({ decorators })` /
-`QueueApiModule.forRootAsync(...)` to attach additional class decorators to
-`JobResolver`). `QueueApiModule` imports `QueueModule`, `AuthModule`,
-`GraphQLConnectionModule`, `RequestContextModule`, and `DatabaseModule` internally,
-registers `JobEntity` with `DatabaseModule` automatically, and does not depend on
-`@nest-boot/schedule`. Create the `job` table through standard application migrations,
-and import `QueueApiModule` in any module that injects `JobService`.
+`AppModule`, then call `QueueApiModule.forRoot()` (or `QueueApiModule.forRoot({ decorators })` /
+`QueueApiModule.forRootAsync({ decorators, ... })` with synchronous top-level `decorators`
+to attach additional class decorators to `JobResolver`). `QueueApiModule` imports
+`QueueModule`, `AuthModule`, `GraphQLConnectionModule`, `RequestContextModule`, and
+`DatabaseModule` internally, registers `JobEntity` with `DatabaseModule` automatically,
+and does not depend on `@nest-boot/schedule`. Create the `job` table through standard
+application migrations, and import `QueueApiModule` directly in any feature module that
+injects `JobService`.
 The application generates UUIDv7 IDs; `(queue, jobId)` identifies the source Redis job.
 
 Register queue providers in the API application and mark each visible queue:

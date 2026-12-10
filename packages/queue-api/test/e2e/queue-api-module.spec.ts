@@ -8,6 +8,7 @@ import {
 import {
   type CanActivate,
   type ExecutionContext,
+  Inject,
   Injectable,
   Module,
   SetMetadata,
@@ -66,12 +67,29 @@ vi.mock("bullmq", async (original) => {
   };
 });
 
+it("provides job services without registering a resolver on static import", async () => {
+  const ref = await Test.createTestingModule({ imports: [QueueApiModule] })
+    .overrideProvider(MikroORM)
+    .useValue(mockOrm)
+    .overrideModule(AuthModule)
+    .useModule(MockInfrastructureModule)
+    .useMocker(mockAuthService)
+    .compile();
+  try {
+    expect(ref.get(JobService)).toBeInstanceOf(JobService);
+    expect(() => ref.get(JobResolver)).toThrow();
+  } finally {
+    await ref.close();
+  }
+});
+
 it.each([true, false])(
   "registers the module with workspace enabled: %s",
   async (workspaceEnabled) => {
     const module = await Test.createTestingModule({
       imports: [
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+        QueueApiModule.forRoot(),
         QueueApiModule,
       ],
       providers: workspaceEnabled
@@ -92,12 +110,6 @@ it.each([true, false])(
       await app.init();
       expect(module.get(JobService)).toBeInstanceOf(JobService);
       expect(module.get(JobResolver)).toBeInstanceOf(JobResolver);
-      expect(
-        module.select(QueueApiModule).get(JobService, { strict: false }),
-      ).toBeInstanceOf(JobService);
-      expect(
-        module.select(QueueApiModule).get(JobResolver, { strict: false }),
-      ).toBeInstanceOf(JobResolver);
       expect(module.get(JobProcessor)).toBeInstanceOf(JobProcessor);
       if (!workspaceEnabled) {
         expect(module.get(WorkspaceService)).toBeNull();
@@ -194,9 +206,19 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
   const ExtraTag = () => SetMetadata(EXTRA_TAG_KEY, "configured-queue-tag");
   let observedTag: string | undefined;
 
+  const EXPECTED_TAG = Symbol("EXPECTED_TAG");
+  @Module({
+    providers: [{ provide: EXPECTED_TAG, useValue: "configured-queue-tag" }],
+    exports: [EXPECTED_TAG],
+  })
+  class GuardConfigModule {}
+
   @Injectable()
   class ExtraTagGuard implements CanActivate {
-    constructor(private readonly reflector: Reflector) {}
+    constructor(
+      private readonly reflector: Reflector,
+      @Inject(EXPECTED_TAG) private readonly expectedTag: string,
+    ) {}
 
     canActivate(context: ExecutionContext): boolean {
       const tag = this.reflector.getAllAndOverride<string>(EXTRA_TAG_KEY, [
@@ -204,7 +226,7 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
         context.getClass(),
       ]);
       observedTag = tag;
-      if (tag === "configured-queue-tag") {
+      if (tag === this.expectedTag) {
         return true;
       }
       throw new GraphQLForbiddenError("Missing extra tag");
@@ -214,11 +236,11 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
   @Module({
     imports: [
       QueueApiModule.forRootAsync({
+        imports: [GuardConfigModule],
+        decorators: [ExtraTag(), UseGuards(ExtraTagGuard)],
         useFactory: async () => {
           await new Promise<void>((resolve) => setImmediate(resolve));
-          return {
-            decorators: [ExtraTag(), UseGuards(ExtraTagGuard)],
-          };
+          return {};
         },
       }),
     ],

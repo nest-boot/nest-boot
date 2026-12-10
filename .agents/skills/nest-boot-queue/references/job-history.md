@@ -2,7 +2,7 @@
 
 ## Setup & Auto-Registered `JobEntity`
 
-Import `QueueApiModule` (or `QueueApiModule.forRoot({ decorators })` / `forRootAsync(...)`) in `AppModule`:
+Call `QueueApiModule.forRoot()` (or `QueueApiModule.forRoot({ decorators })` / `forRootAsync({ decorators, ... })`) in `AppModule` to mount `JobResolver` (`decorators` is a synchronous top-level option; importing bare `QueueApiModule` only provides `JobService` without mounting the GraphQL resolver):
 
 - `QueueApiModule` automatically registers `DatabaseModule.forFeature({ entities: [JobEntity] })` (UUIDv7 `job` table), `AuthModule`, `GraphQLConnectionModule`, and internal `JobQueue` (`job`) + `JobProcessor`.
 - Do **not** create a `mikro-orm.config.ts` or manually pass `JobEntity` into `DatabaseModule.forRoot`; `nb database migration create` discovers `JobEntity` automatically through `AppModule`.

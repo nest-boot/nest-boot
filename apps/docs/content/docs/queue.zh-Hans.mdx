@@ -328,7 +328,7 @@ pnpm add @nest-boot/queue-api @nest-boot/auth @nest-boot/database @nest-boot/gra
 
 ### 注册 `QueueApiModule`
 
-在 `AppModule` 中与 `DatabaseModule`、`GraphQLModule` 和 `AuthModule` 一起导入 `QueueApiModule`（如需向 `JobResolver` 附加限流守卫等自定义类装饰器，可使用 `QueueApiModule.forRoot({ decorators })` / `QueueApiModule.forRootAsync(...)`）：
+在 `AppModule` 中注册 `QueueApiModule.forRoot()` 即可开放任务查询。Resolver 的 `decorators` 放在 `forRoot()` 或 `forRootAsync()` 的顶层。静态导入 `QueueApiModule` 提供任务服务和状态同步，不开放查询。
 
 ```ts title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -348,7 +348,7 @@ import { ReportModule } from "@/app/report/report.module.js";
     GraphQLModule,
     AuthModule,
     QueueModule,
-    QueueApiModule,
+    QueueApiModule.forRoot(),
     ReportModule,
   ],
 })

@@ -16,10 +16,10 @@
     {
       "id": 2,
       "prompt": "We want to add @nest-boot/queue-api so workspace members can query the progress of their workspace export jobs in GraphQL. Do we need to register JobEntity in mikro-orm.config.ts or write an RLS policy on the job table?",
-      "expected_output": "Explains that QueueApiModule auto-registers JobEntity via DatabaseModule.forFeature (no mikro-orm.config.ts), requires @QueueVisible() + workspaceId in job.data + running the job queue worker, and enforces ownership in JobService without PostgreSQL RLS.",
+      "expected_output": "Explains that QueueApiModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeature (no mikro-orm.config.ts), requires @QueueVisible() + workspaceId in job.data + running the job queue worker, and enforces ownership in JobService without PostgreSQL RLS.",
       "files": [],
       "expectations": [
-        "Explains that QueueApiModule auto-registers JobEntity via DatabaseModule.forFeature and no mikro-orm.config.ts is needed",
+        "Explains that QueueApiModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeature and no mikro-orm.config.ts is needed",
         "Decorates the target queue with @QueueVisible() and includes workspaceId in job.data for workspace-scoped visibility",
         "Notes that the job queue worker must run (nb queue start / --queue job) and that JobService enforces user/workspace/system authorization without RLS on the job table"
       ]
