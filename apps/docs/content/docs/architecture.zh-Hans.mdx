@@ -82,7 +82,7 @@ export class BillingModule {}
 | HTTP 与 GraphQL 请求 | `"http"`    | `RequestContextModule` HTTP 中间件                                   |
 | 队列消费与定时调度   | `"queue"`   | `@nest-boot/queue` `BaseProcessor`（同时承载 `@nest-boot/schedule`） |
 | CLI 命令（`nb`）     | `"command"` | `@nest-boot/command` `CommandFactory.run()`                          |
-| 交互式 REPL          | `"repl"`    | `@nest-boot/request-context` `repl(AppModule)`                       |
+| 交互式 REPL          | `"repl"`    | `@nest-boot/repl` `repl(AppModule)`                                  |
 
 只有在上述四类入口之外自行编写独立脚本时，才需要手动包裹 `await RequestContext.run(fn, { type: "worker", parent: null })`。
 

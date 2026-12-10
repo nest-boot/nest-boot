@@ -38,6 +38,16 @@ Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*`
 6. **Unified `AppModule` across HTTP, CLI, and REPL.**
    `src/cli.ts` runs `await CommandFactory.run(AppModule)` via `@nest-boot/command` (`nb <command>`), sharing identical `ConfigModule`, entity discovery, queue registration, and `RequestContext` middlewares with `src/main.ts`. `DatabaseModule` and `QueueModule` automatically mount `HealthCheckModule` (`GET /health` or `/api/health`) unless `healthCheck: false` is set.
 
+## Choose the lifetime of module state
+
+Nest Boot allows one bootstrap attempt per process through `NestFactory` from `@nest-boot/common`. HTTP, CLI and REPL entry points can use the same `AppModule` in separate processes. Restart the process after a failed bootstrap or `app.close()`. Code-first metadata can outlive the Nest container.
+
+- **Schema fixed at startup.** For an owner enum, collect the owners contributed by modules actually registered through `forFeature`, deduplicate repeated registrations, and reject distinct names that map to the same GraphQL member. Before schema generation, call `registerEnumType` once with the final values and member descriptions. Fields must refer to the same enum object. This needs no per-container schema copy or teardown counter. See the [GraphQL enum guide](../nest-boot-graphql/references/inputs-enums-and-relations.md).
+- **Resolver registration.** Register the original resolver class by default. If one registration needs additional class decorators, decorate a subclass before Nest scans it. When only authorization policy varies, a fixed guard can inject the policy and evaluate it for the current request.
+- **Runtime state.** One app can serve many requests, workspaces and database connections. Keep permission decisions, loaders and transactions in their respective scopes. The component owning a stream or connection still closes it on shutdown.
+
+Use Nest testing modules for isolated DI graphs. Use fresh Node processes to test different process-wide schemas or full bootstrap attempts.
+
 ## Test Organization
 
 `@nest-boot/eslint` (`nest-boot/test-layout`) enforces test boundaries and naming (`*.spec.ts` for runtime tests, `*.spec-d.ts` for compile-time type tests; `*.test.*` and `*.e2e-spec.*` are disallowed):

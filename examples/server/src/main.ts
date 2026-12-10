@@ -1,8 +1,8 @@
+import { NestFactory } from '@nest-boot/common';
 import { ConfigService } from '@nest-boot/config';
 import { JwtService } from '@nest-boot/jwt';
 import { Logger } from '@nest-boot/logger';
 import { RequestMethod } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from '@/app/app.module.js';
 

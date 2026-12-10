@@ -35,6 +35,18 @@
         "Explains that mikro-orm.config.ts is unnecessary because nb shares AppModule discovery",
         "Uses space-separated CLI commands such as nb database migration up and nb queue start --queue schedule (not colon-separated queue:start)"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "我们的 code-first 应用从各业务模块收集 owner 生成 GraphQL 枚举，同时每个 workspace 都有自己的权限策略。HTTP 和 CLI 共用 AppModule。需要为每个容器生成 resolver、维护枚举计数并在 close 时重置吗？怎么注册和测试？",
+      "expected_output": "Separates startup-time GraphQL metadata from runtime authorization and explains the process boundary for full bootstrap tests.",
+      "files": [],
+      "expectations": [
+        "Collects actual forFeature contributions, validates collisions, and registers the stable enum object once before schema generation using registerEnumType with member descriptions",
+        "Registers the original resolver class by default and uses a fixed guard with injected policy for workspace-specific decisions",
+        "Keeps request and workspace authorization isolated without per-container enum copies or shutdown counters",
+        "Runs HTTP and CLI bootstraps or different schema configurations in fresh processes, while allowing Nest testing modules for provider wiring"
+      ]
     }
   ]
 }

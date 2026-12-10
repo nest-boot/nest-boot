@@ -1,4 +1,4 @@
-import { repl } from '@nest-boot/request-context';
+import { repl } from '@nest-boot/repl';
 
 import { AppModule } from '@/app/app.module.js';
 

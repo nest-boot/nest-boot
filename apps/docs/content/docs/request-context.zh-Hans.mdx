@@ -36,12 +36,12 @@ Nest Boot 会在四种内置运行入口中自动创建和销毁根级 `RequestC
 | `"http"`    | `RequestContextMiddleware`（Express）与 `RequestContextInterceptor`          | 自动提取 `x-request-id` 请求头作为 `ctx.id`（未提供时生成 UUID），绑定 `REQUEST` 与 `RESPONSE`，同时覆盖 REST 与 GraphQL。 |
 | `"queue"`   | [`@nest-boot/queue`](/docs/queue) 与 [`@nest-boot/schedule`](/docs/schedule) | 为每个 BullMQ 任务和每次定时调度触发创建独立上下文（`id: job.id`），并将当前任务实例绑定到 `JOB_REF`。                     |
 | `"command"` | [`@nest-boot/command`](/docs/command)（`CommandFactory.run`）                | 将 CLI 命令执行（`nb <command>`）包裹在绑定了应用 `ModuleRef` 的独立根上下文（`parent: null`）中。                         |
-| `"repl"`    | `@nest-boot/request-context` 导出的 `repl(AppModule)`                        | 启动交互式 Node.js REPL 会话，所有交互命令共享持久的 `"repl"` 上下文并支持通过 `ModuleRef` 解析单例提供者。                |
+| `"repl"`    | `@nest-boot/repl` 导出的 `repl(AppModule)`                                   | 启动交互式 Node.js REPL 会话，所有交互命令共享持久的 `"repl"` 上下文并支持通过 `ModuleRef` 解析单例提供者。                |
 
 启动支持请求上下文的交互式 REPL 会话：
 
 ```ts title="src/repl.ts"
-import { repl } from "@nest-boot/request-context";
+import { repl } from "@nest-boot/repl";
 
 import { AppModule } from "./app/app.module.js";
 

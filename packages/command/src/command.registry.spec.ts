@@ -1,7 +1,7 @@
 import "reflect-metadata";
 
 import { Injectable, Module, type ModuleMetadata, Scope } from "@nestjs/common";
-import { NestFactory } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
 import { Cli } from "clipanion";
 
 import { CommandModule } from "./command.module.js";
@@ -19,10 +19,9 @@ async function register(
 ): Promise<string[][]> {
   @Module({ imports: [CommandModule], providers })
   class AppModule {}
-  const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: false,
-    abortOnError: false,
-  });
+  const app = await Test.createTestingModule({
+    imports: [AppModule],
+  }).compile();
   try {
     return app.get(CommandRegistry).register(new Cli());
   } finally {

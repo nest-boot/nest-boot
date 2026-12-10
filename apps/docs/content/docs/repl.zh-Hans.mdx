@@ -1,0 +1,26 @@
+---
+title: "REPL"
+description: "在一个独立进程中打开 Nest 应用，并在整个交互式会话中共享请求上下文。"
+---
+
+在一个独立进程中打开 Nest 应用，并在整个交互式会话中共享请求上下文。
+
+从旧版本迁移时，将 `repl` 的导入从 `@nest-boot/request-context` 改为 `@nest-boot/repl`。
+
+```sh
+pnpm add @nest-boot/repl @nest-boot/common @nest-boot/request-context
+```
+
+```ts title="src/repl.ts"
+import { repl } from "@nest-boot/repl";
+
+import { AppModule } from "./app/app.module.js";
+
+await repl(AppModule);
+```
+
+构建后，执行 `node dist/repl.js`。使用 `get(MyService)` 获取提供者，输入 `.exit` 结束会话并关闭 Nest 应用。
+
+Ctrl+C 可以中断当前命令的求值。命令已经启动的定时器或后台任务仍需由启动方负责停止。
+
+在 POSIX 系统中，`SIGTERM` 会关闭当前 REPL 会话，并将信号传给 Nest 关闭钩子。请求中间件和 Nest 资源清理完成后，Node.js 会在事件循环清空时退出。宿主自行管理其他打开的资源及进程退出策略。标准输入读取失败也会触发清理，并设置非零退出码。

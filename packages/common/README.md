@@ -2,6 +2,19 @@
 
 Shared NestJS decorators, metadata constants, configurable module builder, conditional module loader, and dynamic controller helpers used across Nest Boot packages.
 
+## Starting a Nest application
+
+Import `NestFactory` from `@nest-boot/common`. A Node.js process can attempt one bootstrap on its main thread, shared across HTTP apps, standalone contexts and standalone microservices. Start a fresh process after a failed bootstrap or `app.close()`. GraphQL enum metadata can survive both. Run CLI commands and [REPL sessions](../repl/README.md) in their own processes.
+
+```ts
+import { NestFactory } from "@nest-boot/common";
+
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule);
+await app.listen(3000);
+```
+
 ## `ConfigurableModuleBuilder`
 
 `ConfigurableModuleBuilder` extends Nest's `ConfigurableModuleBuilder` so `forRoot(options)` / `forRootAsync(options)` configures module options at most once per application while direct module imports (`imports: [XxxModule]`) share the same singleton `XxxCoreModule` providers.
