@@ -36,12 +36,12 @@ Nest Boot automatically creates and tears down root `RequestContext` instances a
 | `"http"`    | `RequestContextMiddleware` (Express) & `RequestContextInterceptor`          | Reads `x-request-id` into `ctx.id` (or generates a UUID), binds `REQUEST` and `RESPONSE`, and covers both REST routes and GraphQL resolvers. |
 | `"queue"`   | [`@nest-boot/queue`](/docs/queue) & [`@nest-boot/schedule`](/docs/schedule) | Creates an isolated context (`id: job.id`) per BullMQ job and scheduled tick with the active job bound to `JOB_REF`.                         |
 | `"command"` | [`@nest-boot/command`](/docs/command) (`CommandFactory.run`)                | Wraps CLI execution (`nb <command>`) in a detached root context (`parent: null`) wired to the application's `ModuleRef`.                     |
-| `"repl"`    | `repl(AppModule)` from `@nest-boot/request-context`                         | Starts an interactive Node.js REPL where all evaluated commands share a persistent `"repl"` context with `ModuleRef` singleton resolution.   |
+| `"repl"`    | `repl(AppModule)` from `@nest-boot/repl`                                    | Starts an interactive Node.js REPL where all evaluated commands share a persistent `"repl"` context with `ModuleRef` singleton resolution.   |
 
 To launch a context-aware interactive REPL session:
 
 ```ts title="src/repl.ts"
-import { repl } from "@nest-boot/request-context";
+import { repl } from "@nest-boot/repl";
 
 import { AppModule } from "./app/app.module.js";
 

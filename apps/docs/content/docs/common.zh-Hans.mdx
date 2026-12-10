@@ -17,6 +17,19 @@ description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单�
 pnpm add @nest-boot/common
 ```
 
+## 启动 Nest 应用
+
+从 `@nest-boot/common` 导入 `NestFactory`。每个 Node.js 进程只允许在主线程尝试启动一次。HTTP 应用、独立应用上下文和独立微服务共用这个限制。即使启动失败或已调用 `app.close()`，重试也需要新进程，因为 GraphQL 枚举等元数据可能仍然存在。CLI 和 [REPL](/docs/repl) 应各自在独立进程运行。
+
+```ts title="src/main.ts"
+import { NestFactory } from "@nest-boot/common";
+
+import { AppModule } from "./app/app.module.js";
+
+const app = await NestFactory.create(AppModule);
+await app.listen(3000);
+```
+
 ## 1. `@Public()` 与 `IS_PUBLIC_KEY`
 
 `@Public(value = true)` 会在控制器类、HTTP 路由处理方法或 GraphQL Resolver 上写入 `IS_PUBLIC_KEY`（`Symbol("IS_PUBLIC_KEY")`）元数据，通知身份认证守卫放行未登录请求：

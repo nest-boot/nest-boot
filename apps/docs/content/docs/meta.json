@@ -27,6 +27,7 @@
     "---Runtime & Observability---",
     "config",
     "request-context",
+    "repl",
     "middleware",
     "common",
     "command",

@@ -19,6 +19,7 @@ describe("@nest-boot/eslint public plugin API", () => {
     });
     expect(typeof nestBoot.meta.version).toBe("string");
     expect(Object.keys(nestBoot.rules).sort()).toEqual([
+      "common-no-direct-nest-factory",
       "database-entity-property-config-from-types",
       "database-entity-property-definite-assignment",
       "database-entity-property-no-spread",
@@ -47,6 +48,7 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(recommendedEntry.languageOptions).toBeUndefined();
     expect(recommendedEntry.plugins).toEqual({ "nest-boot": nestBoot });
     expect(recommendedEntry.rules).toEqual({
+      "nest-boot/common-no-direct-nest-factory": "error",
       "nest-boot/database-entity-property-config-from-types": "error",
       "nest-boot/database-entity-property-definite-assignment": "error",
       "nest-boot/database-entity-property-no-spread": "error",

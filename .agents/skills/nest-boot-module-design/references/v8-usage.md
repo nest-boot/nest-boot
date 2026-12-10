@@ -48,6 +48,10 @@ ConditionalModule.registerWhen(() => MetricsModule, {
 });
 ```
 
+## Application startup
+
+Import `NestFactory` from `@nest-boot/common` for HTTP apps, standalone contexts and microservices. Bootstrap once on the main thread. A failed startup or `app.close()` still consumes the process's single attempt. Run CLI and REPL entry points in separate Node.js processes. Import `repl` from `@nest-boot/repl` and call `repl(AppModule)`.
+
 ## CLI Commands (`@nest-boot/command`)
 
 Create `src/cli.ts` sharing `AppModule` with `src/main.ts`:

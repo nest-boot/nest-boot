@@ -1,0 +1,22 @@
+---
+title: "REPL"
+description: "在一个独立进程中打开 Nest 应用，并在整个交互式会话中共享请求上下文。"
+---
+
+在一个独立进程中打开 Nest 应用，并在整个交互式会话中共享请求上下文。
+
+从旧版本迁移时，将 `repl` 的导入从 `@nest-boot/request-context` 改为 `@nest-boot/repl`。
+
+```sh
+pnpm add @nest-boot/repl @nest-boot/common @nest-boot/request-context
+```
+
+```ts title="src/repl.ts"
+import { repl } from "@nest-boot/repl";
+
+import { AppModule } from "./app/app.module.js";
+
+await repl(AppModule);
+```
+
+构建后，执行 `node dist/repl.js`。使用 `get(MyService)` 获取提供者，输入 `.exit` 结束会话并关闭 Nest 应用。

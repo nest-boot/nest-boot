@@ -82,7 +82,7 @@ export class BillingModule {}
 | HTTP & GraphQL requests      | `"http"`    | `RequestContextModule` HTTP middleware                                 |
 | Queue jobs & scheduled ticks | `"queue"`   | `@nest-boot/queue` `BaseProcessor` (also powers `@nest-boot/schedule`) |
 | CLI commands (`nb`)          | `"command"` | `@nest-boot/command` `CommandFactory.run()`                            |
-| Interactive REPL             | `"repl"`    | `@nest-boot/request-context` `repl(AppModule)`                         |
+| Interactive REPL             | `"repl"`    | `@nest-boot/repl` `repl(AppModule)`                                    |
 
 Only standalone custom scripts outside those entry points need an explicit `await RequestContext.run(fn, { type: "worker", parent: null })`.
 

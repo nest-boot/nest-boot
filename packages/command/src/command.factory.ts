@@ -1,6 +1,7 @@
+import { NestFactory } from "@nest-boot/common";
 import { RequestContext } from "@nest-boot/request-context";
 import type { DynamicModule, Type } from "@nestjs/common";
-import { ModuleRef, NestFactory } from "@nestjs/core";
+import { ModuleRef } from "@nestjs/core";
 import { Builtins, Cli } from "clipanion";
 
 import { CommandModule } from "./command.module.js";

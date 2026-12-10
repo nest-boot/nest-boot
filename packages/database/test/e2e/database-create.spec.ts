@@ -10,6 +10,7 @@ import {
 } from "@nest-boot/health-check";
 
 import { DatabaseModule } from "../../src/database.module.js";
+import { useCommandTestingModule } from "../fixtures/command-testing-module.fixture.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const record = new EntitySchema({
@@ -18,7 +19,11 @@ const record = new EntitySchema({
 });
 
 describe.skipIf(!databaseUrl)("database create with health checks", () => {
+  beforeEach(() => {
+    useCommandTestingModule();
+  });
   afterEach(() => {
+    vi.restoreAllMocks();
     process.exitCode = undefined;
   });
 

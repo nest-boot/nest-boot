@@ -21,7 +21,7 @@ Nest Boot v8 是基于 **NestJS 12**、**Node.js 24.21+** 与**原生 ESM** 构�
 
 ```bash
 pnpm add @nestjs/common @nestjs/core @nestjs/platform-express reflect-metadata rxjs \
-  @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
+  @nest-boot/common @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
   @nest-boot/validator @nest-boot/health-check zod
 
 pnpm add -D typescript eslint @nest-boot/tsconfig @nest-boot/eslint
@@ -77,7 +77,7 @@ export class AppModule {}
 ```ts title="src/main.ts"
 import { ConfigService } from "@nest-boot/config";
 import { Logger } from "@nest-boot/logger";
-import { NestFactory } from "@nestjs/core";
+import { NestFactory } from "@nest-boot/common";
 
 import { AppModule } from "./app/app.module.js";
 
@@ -91,7 +91,7 @@ await app.listen(Number(configService.get("PORT") ?? 3000));
 
 ## 全量包目录
 
-主仓库全部 32 个 `@nest-boot/*` 包按职责分层如下：
+主仓库全部 33 个 `@nest-boot/*` 包按职责分层如下：
 
 ### 工程工具与基础原语
 
@@ -102,6 +102,7 @@ await app.listen(Number(configService.get("PORT") ?? 3000));
 | `@nest-boot/common`          | [通用基础原语](/docs/common)        | `@Public()`、单例核心 `ConfigurableModuleBuilder`、`ConditionalModule` 与动态控制器工厂 |
 | `@nest-boot/config`          | [环境配置](/docs/config)            | `.env` / `.testing.env` 自动加载、`ConfigService`、`forFeature` 与 `registerAs`         |
 | `@nest-boot/request-context` | [请求上下文](/docs/request-context) | 贯通 HTTP、GraphQL、队列、定时任务、CLI 与 REPL 的 `AsyncLocalStorage` 上下文           |
+| `@nest-boot/repl`            | [REPL](/docs/repl)                  | 在独立进程内启动带请求上下文的 Nest 交互式会话                                          |
 | `@nest-boot/middleware`      | [中间件编排](/docs/middleware)      | 支持拓扑顺序（`before`、`after`、`dependencies`）与路由排除的中间件管理                 |
 
 ### 数据持久化与 GraphQL API
