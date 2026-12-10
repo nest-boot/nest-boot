@@ -250,3 +250,21 @@ it("discards queued terminal commands on forced shutdown", async () => {
   expect(output).toContain("NEST_CLOSED");
   expect(output).not.toContain("QUEUED EXECUTED");
 });
+
+it.skipIf(process.platform === "win32")(
+  "interrupts a pending evaluation before closing readline with Tab queued",
+  async () => {
+    const { code, output } = await run(`
+      process.env.TERM = "xterm";
+      Object.defineProperty(process.stdout, "isTTY", { value: true });
+      await repl(Root);
+      process.stdin.push('await new Promise(r => setTimeout(r, 150))\\r');
+      process.stdin.push('Math.ra');
+      process.stdin.push('\\t');
+      setImmediate(() => process.kill(process.pid, "SIGTERM"));
+    `);
+    expect(output).toContain("NEST_CLOSED SIGTERM");
+    expect(output).not.toContain("ERR_USE_AFTER_CLOSE");
+    expect(code).toBe(0);
+  },
+);

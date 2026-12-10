@@ -37,41 +37,21 @@ export async function runReplSession(
     output: process.stdout,
     prompt: clc.green("> "),
     ignoreUndefined: true,
+    breakEvalOnSigint: true,
   });
 
-  let terminalClosed = false;
   let closing = false;
-  let finish!: () => void;
-  const ended = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  server.once("exit", finish);
-  const onClose = () => {
-    terminalClosed = true;
-    // Node delays REPL exit while an evaluation is pending. On forced shutdown,
-    // readline's close event is sufficient: the terminal has been restored.
-    if (closing) {
-      finish();
-    }
-  };
-  server.once("close", onClose);
+  const ended = new Promise<void>((resolve) => server.once("exit", resolve));
   const close = () => {
     if (closing) {
       return;
     }
     closing = true;
-    // Node may replay buffered keys when a pending top-level await settles.
+    // Let Node finish interrupting the evaluation and replaying keys before closing
+    // readline. Queued commands must not start another evaluation during shutdown.
     server.removeAllListeners("line");
-    if (terminalClosed) {
-      finish();
-      return;
-    }
-    // A failing TTY can synchronously emit another error from setRawMode(false).
-    queueMicrotask(() => {
-      if (!terminalClosed) {
-        server.close();
-      }
-    });
+    server.emit("SIGINT");
+    setImmediate(() => { server.close(); });
   };
   let failure: Error | undefined;
   const onError = (error: Error) => {
@@ -101,21 +81,18 @@ export async function runReplSession(
     process.stdin.pipe(input, { end: false });
     publish(server);
     await ended;
-    if (failure) {
-      throw failure;
-    }
+  } catch (error) {
+    close();
+    await ended;
+    throw error;
   } finally {
-    // Wait for readline to restore terminal mode, including on setup failure.
-    if (!terminalClosed) {
-      close();
-      await ended;
-    }
-    server.off("exit", finish);
-    server.off("close", onClose);
     signal.removeEventListener("abort", close);
     stopWatchingInput();
     server.off("error", onError);
     process.stdin.unpipe(input);
     input.destroy();
+  }
+  if (failure) {
+    throw failure;
   }
 }
