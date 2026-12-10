@@ -4,7 +4,6 @@ import { underscore } from "inflection";
 import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.schema.js";
 
-const valuesMap: Record<string, { description: string }> = {};
 let registered = false;
 
 /**
@@ -24,26 +23,22 @@ export function registerCustomFieldOwnerEnum(names: Iterable<string>): void {
     values.set(key, name);
   }
 
-  // Keep the references Nest registered, including on a fresh bootstrap after a failure.
-  for (const key of Object.keys(CustomFieldOwnerType)) {
-    if (!values.has(key)) {
-      Reflect.deleteProperty(CustomFieldOwnerType, key);
-      Reflect.deleteProperty(valuesMap, key);
-    }
+  if (registered || values.size === 0) {
+    return;
   }
+
+  const valuesMap: Record<string, { description: string }> = {};
   for (const [key, name] of values) {
     CustomFieldOwnerType[key] = name;
     valuesMap[key] = {
       description: `Custom fields attached to \`${name}\` resources.`,
     };
   }
-  if (!registered && values.size > 0) {
-    registerEnumType(CustomFieldOwnerType, {
-      name: "CustomFieldOwnerType",
-      description:
-        "Domain resource types in this application that support workspace custom field definitions.",
-      valuesMap,
-    });
-    registered = true;
-  }
+  registerEnumType(CustomFieldOwnerType, {
+    name: "CustomFieldOwnerType",
+    description:
+      "Domain resource types in this application that support workspace custom field definitions.",
+    valuesMap,
+  });
+  registered = true;
 }

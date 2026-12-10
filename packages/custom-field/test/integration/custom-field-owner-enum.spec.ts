@@ -162,33 +162,3 @@ it("exposes the registered owners in the generated SDL and executable schema", a
     await rm(directory, { recursive: true, force: true });
   }
 });
-
-it("can start with different owners after a provider prevents compilation", async () => {
-  @Module({
-    imports: [CustomFieldModule.forFeature([Issue])],
-    providers: [
-      {
-        provide: "failing infrastructure",
-        inject: [CustomFieldService],
-        useFactory: async () => {
-          await new Promise<void>((resolve) => setImmediate(resolve));
-          throw new Error("infrastructure unavailable");
-        },
-      },
-    ],
-  })
-  class FailingModule {}
-  await expect(
-    compileCustomFieldModule({ module: FailingModule }),
-  ).rejects.toThrow("infrastructure unavailable");
-  const app = await boot([Project]);
-  try {
-    const type = app
-      .get(GraphQLSchemaHost)
-      .schema.getType("CustomFieldOwnerType");
-    assert(isEnumType(type));
-    expect(type.getValues().map(({ name }) => name)).toEqual(["PROJECT"]);
-  } finally {
-    await app.close();
-  }
-});
