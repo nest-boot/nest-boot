@@ -1,6 +1,5 @@
 import { MikroORM } from "@mikro-orm/core";
 import { AuthModule } from "@nest-boot/auth";
-import { GraphQLSchemaBuilderModule } from "@nest-boot/graphql";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module, type ModuleMetadata } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -16,7 +15,7 @@ export function compileCustomFieldModule(
   ...modules: NonNullable<ModuleMetadata["imports"]>
 ) {
   return Test.createTestingModule({
-    imports: [GraphQLSchemaBuilderModule, ...modules],
+    imports: modules,
   })
     .overrideProvider(MikroORM)
     .useValue({
