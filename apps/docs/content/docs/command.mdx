@@ -19,24 +19,9 @@ pnpm add @nest-boot/command @nest-boot/request-context @nest-boot/middleware
 
 ## CLI Bootstrap
 
-### 1. Import `CommandModule` in `AppModule`
+### 1. Create `src/cli.ts`
 
-Import `CommandModule` once in your root `AppModule`. It registers `DiscoveryModule` and `RequestContextModule` to discover all `@Command(...)` providers across imported domain modules:
-
-```ts title="src/app/app.module.ts"
-import { CommandModule } from "@nest-boot/command";
-import { ConfigModule } from "@nest-boot/config";
-import { Module } from "@nestjs/common";
-
-import { UserModule } from "./user/user.module.js";
-
-@Module({
-  imports: [ConfigModule, CommandModule, UserModule],
-})
-export class AppModule {}
-```
-
-### 2. Create `src/cli.ts`
+`CommandFactory.run` loads `CommandModule` alongside your application module and discovers `@Command` providers across its imports. You can remove `CommandModule` from the shared `AppModule` to keep the command registry out of the HTTP process.
 
 Create `src/cli.ts` alongside `src/main.ts` and invoke `CommandFactory.run(AppModule, options)`:
 
@@ -51,7 +36,7 @@ await CommandFactory.run(AppModule, {
 });
 ```
 
-### 3. Add the `package.json` Script
+### 2. Add the `package.json` Script
 
 Expose the `nb` binary in your application's `package.json`:
 
@@ -203,7 +188,7 @@ Inside `execute()`, write terminal output to `this.context.stdout` and `this.con
 
 Each `CommandFactory.run(rootModule, options)` invocation performs the following lifecycle:
 
-1. Boots a standalone Nest application context via `NestFactory.createApplicationContext(rootModule, { logger: false, ...options.contextOptions, abortOnError: false })`.
+1. Boots a standalone Nest application context with a CLI root module that imports `CommandModule` and the supplied `rootModule`.
 2. Registers Clipanion's `Builtins.HelpCommand` (and `Builtins.VersionCommand` when `binaryVersion` is configured) along with every discovered `@Command` provider.
 3. Wraps execution in an isolated root `RequestContext`:
    ```ts

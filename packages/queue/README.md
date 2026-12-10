@@ -70,7 +70,7 @@ unchanged; updated data is validated before the next processing attempt.
 
 ## Consumers and events
 
-Workers start explicitly. Configure a CLI with `CommandModule`, then run:
+Workers start explicitly. Configure a CLI entry point with `CommandFactory.run(AppModule)`, then run:
 
 ```bash
 nb queue start
