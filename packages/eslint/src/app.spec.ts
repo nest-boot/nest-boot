@@ -758,6 +758,8 @@ describe("@nest-boot/eslint/app", () => {
           "  static forRoot(_options?: Record<string, unknown>): DynamicModule { return { module: FileModule }; }",
           "}",
           "export class TenantModule { static forRoot(...args: [string]): DynamicModule; }",
+          "export class RequiredModule { static forRoot(options: object): DynamicModule; }",
+          "export class PlainModule { static forRoot: boolean; }",
           "export class WorkspaceFileModule {",
           "  static forFeature(_owners: unknown[]): DynamicModule { return { module: WorkspaceFileModule }; }",
           "}",
@@ -834,14 +836,18 @@ describe("@nest-boot/eslint/app", () => {
       expect(byRel["src/app/issue/issue.module.ts"]).toEqual([]);
 
       const path = join(cwd, "src/app/app.module.ts");
-      const checkImports = async (imports: string, declaration = "") => {
+      const checkImports = async (
+        imports: string,
+        declaration = "",
+        metadata = `{ imports: ${imports} }`,
+      ) => {
         const [result] = await eslint.lintText(
           [
             'import { ConfigModule } from "@nest-boot/config";',
-            'import { FileModule, TenantModule } from "@nest-boot/file";',
+            'import { FileModule, TenantModule, RequiredModule, PlainModule } from "@nest-boot/file";',
             'import { Module } from "@nestjs/common";',
             declaration,
-            `@Module({ imports: ${imports} })`,
+            `@Module(${metadata})`,
             "export class AppModule {}",
           ].join("\n"),
           { filePath: path },
@@ -850,6 +856,27 @@ describe("@nest-boot/eslint/app", () => {
           (m) => m.ruleId === "app-structure/module-registration",
         );
       };
+      expect(await checkImports("[PlainModule]")).toEqual([]);
+      expect(
+        await checkImports(
+          "getImports()",
+          "declare function getImports(): unknown[];",
+        ),
+      ).toEqual([]);
+      expect(
+        await checkImports(
+          "",
+          "const metadata = { providers: [] };",
+          "metadata",
+        ),
+      ).toEqual([]);
+      expect(
+        await checkImports(
+          "",
+          "declare function Local(): ClassDecorator; @Local() class Service {}",
+          "{ providers: [Service] }",
+        ),
+      ).toEqual([]);
       const direct = await checkImports(
         "[ConfigModule, FileModule.forRoot({})]",
       );
@@ -857,7 +884,10 @@ describe("@nest-boot/eslint/app", () => {
       expect(direct[0].fix?.text).toBe(".forRoot()");
       for (const [imports, declaration] of [
         ["[ConfigModule, ConfigModule.forRoot({})]", ""],
+        ["[ConfigModule, ConfigModule.forRootAsync({})]", ""],
+        ["[ConfigModule, ,]", ""],
         ["[TenantModule]", ""],
+        ["[RequiredModule]", ""],
         ["[...shared]", "const shared = [ConfigModule] as const;"],
         ["shared", "const shared = [ConfigModule];"],
         ["[ConfigModule, ...others]", "declare const others: unknown[];"],

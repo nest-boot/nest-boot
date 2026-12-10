@@ -44,21 +44,17 @@ function resolveModuleExpression(
  * @param imports - Inline imports array containing the candidate.
  * @param entry - Bare class that would receive a root registration.
  * @param source - Parser services and lexical scope.
+ * @param typeOf - Looks up the TypeScript type of an import entry.
  * @returns Whether every sibling has a known, distinct role.
  */
 function canAddRootRegistration(
   imports: TSESTree.ArrayExpression,
   entry: TSESTree.Expression,
   source: Readonly<TSESLint.SourceCode>,
+  typeOf: (value: TSESTree.Expression) => ts.Type,
 ): boolean {
   const isNestBoot = (specifier: string) => specifier.startsWith("@nest-boot/");
   const name = importedReferenceName(entry, source, isNestBoot);
-  const services = source.parserServices;
-  const checker = services?.program?.getTypeChecker();
-  const nodes = services?.esTreeNodeToTSNodeMap;
-  if (!checker || !nodes) {
-    return false;
-  }
   return imports.elements.every((sibling) => {
     if (sibling === entry) {
       return true;
@@ -87,8 +83,7 @@ function canAddRootRegistration(
     // A DynamicModule constant may already register this module in another file.
     return (
       importedReferenceName(value, source, isNestBoot) !== name &&
-      checker.getTypeAtLocation(nodes.get(value)).getConstructSignatures()
-        .length > 0
+      typeOf(value).getConstructSignatures().length > 0
     );
   });
 }
@@ -160,20 +155,14 @@ function collectNestModuleImports(
 /**
  * Inspects whether a referenced expression exposes a callable static `forRoot` method
  * and whether it accepts zero arguments.
- * @param node - Expression referencing a module class.
- * @param sourceCode - ESLint source code providing TypeScript parser services.
- * @returns Whether `forRoot` exists and supports zero-argument invocation.
+ * @param tsNode - TypeScript node referencing the module class.
+ * @param checker - Type checker for the current program.
+ * @returns Whether the module supports root registration and an empty call.
  */
 function inspectStaticForRoot(
-  node: TSESTree.Expression,
-  sourceCode: Readonly<TSESLint.SourceCode>,
+  tsNode: ts.Node,
+  checker: ts.TypeChecker,
 ): { hasForRoot: boolean; supportsEmptyCall: boolean } {
-  const services = sourceCode.parserServices;
-  const checker = services?.program?.getTypeChecker();
-  if (!services?.esTreeNodeToTSNodeMap || !checker) {
-    return { hasForRoot: false, supportsEmptyCall: false };
-  }
-  const tsNode = services.esTreeNodeToTSNodeMap.get(node);
   const type = checker.getTypeAtLocation(tsNode);
   const forRootProp = type.getProperty("forRoot");
   if (!forRootProp) {
@@ -215,6 +204,14 @@ export const moduleRegistration: TSESLint.RuleModule<"requireForRoot"> = {
   },
   create(context) {
     const { sourceCode } = context;
+    const services = sourceCode.parserServices;
+    const checker = services?.program?.getTypeChecker();
+    const nodes = services?.esTreeNodeToTSNodeMap;
+    if (!checker || !nodes) {
+      return {};
+    }
+    const typeOf = (value: TSESTree.Expression) =>
+      checker.getTypeAtLocation(nodes.get(value));
 
     return {
       Decorator(decorator) {
@@ -234,8 +231,8 @@ export const moduleRegistration: TSESLint.RuleModule<"requireForRoot"> = {
             continue;
           }
           const { hasForRoot, supportsEmptyCall } = inspectStaticForRoot(
-            value,
-            sourceCode,
+            nodes.get(value),
+            checker,
           );
           if (!hasForRoot) {
             continue;
@@ -248,7 +245,7 @@ export const moduleRegistration: TSESLint.RuleModule<"requireForRoot"> = {
               entry === value &&
               supportsEmptyCall &&
               inlineImports &&
-              canAddRootRegistration(inlineImports, entry, sourceCode)
+              canAddRootRegistration(inlineImports, entry, sourceCode, typeOf)
                 ? (fixer) => fixer.insertTextAfter(entry, ".forRoot()")
                 : null,
           });
