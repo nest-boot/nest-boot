@@ -34,12 +34,13 @@ export function configureFileModule(
     throw new Error("File upload resolver options must be an object");
   }
 
+  const imports = definition.imports ?? [];
   const redirectImports: DynamicModule[] = redirectOptions
     ? [
         {
           global: true,
           module: class FileRedirectRouteHostModule {},
-          imports: [FileCoreModule],
+          imports: [FileCoreModule, ...imports],
           controllers: [
             configureController(FileRedirectController, redirectOptions),
           ],
@@ -58,7 +59,7 @@ export function configureFileModule(
 
   return {
     ...definition,
-    imports: [...(definition.imports ?? []), ...redirectImports],
+    imports: [...imports, ...redirectImports],
     providers: [...(definition.providers ?? []), ...uploadResolvers],
   };
 }

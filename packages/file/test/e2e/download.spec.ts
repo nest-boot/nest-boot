@@ -8,6 +8,7 @@ import {
   Controller,
   type ExecutionContext,
   Get,
+  Inject,
   Injectable,
   Module,
   type NestInterceptor,
@@ -50,8 +51,18 @@ class ProtectedController {
   }
 }
 
+const DOWNLOAD_HEADER = Symbol("DOWNLOAD_HEADER");
+
+@Module({
+  providers: [{ provide: DOWNLOAD_HEADER, useValue: "from-async-import" }],
+  exports: [DOWNLOAD_HEADER],
+})
+class DownloadHeaderModule {}
+
 @Injectable()
 class DownloadHeaderInterceptor implements NestInterceptor {
+  constructor(@Inject(DOWNLOAD_HEADER) private readonly header: string) {}
+
   intercept(
     context: ExecutionContext,
     next: { handle: () => Observable<unknown> },
@@ -59,7 +70,7 @@ class DownloadHeaderInterceptor implements NestInterceptor {
     context
       .switchToHttp()
       .getResponse<{ setHeader: (name: string, value: string) => void }>()
-      .setHeader("x-download-enhanced", "true");
+      .setHeader("x-download-enhanced", this.header);
     return next.handle();
   }
 }
@@ -242,6 +253,7 @@ it.each([
         fileRedirectController,
       }),
       async: FileModule.forRootAsync({
+        imports: [DownloadHeaderModule],
         fileRedirectController,
         useFactory: () => runtimeOptions,
       }),
@@ -327,7 +339,9 @@ it.each([
       const response = await fetch(url, { redirect: "manual" });
       expect(response.status).toBe(302);
       if (registration === "async") {
-        expect(response.headers.get("x-download-enhanced")).toBe("true");
+        expect(response.headers.get("x-download-enhanced")).toBe(
+          "from-async-import",
+        );
       }
       if (registration !== "default") {
         const defaultRoute = new URL(
