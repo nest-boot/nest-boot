@@ -1,9 +1,16 @@
-import type { JwksOptions } from "./jwks-options.interface.js";
+import type { JwtAlgorithm } from "../types/jwt-algorithm.type.js";
 
-/** Configuration for the standalone JWT module. */
+/** Runtime configuration for the standalone JWT module. */
 export interface JwtModuleOptions {
   /** JWT issuer. Defaults to APP_URL. */
   issuer?: string;
-  /** Public JWKS route and signing key lifecycle. */
-  jwks?: JwksOptions;
+
+  /** Signing key algorithm, defaulting to `"Ed25519"`. */
+  alg?: JwtAlgorithm;
+
+  /** How long a key signs new tokens, in seconds. Defaults to 30 days. */
+  rotationInterval?: number;
+
+  /** How long an expired signing key can still verify tokens, in seconds. Defaults to 30 days. */
+  gracePeriod?: number;
 }

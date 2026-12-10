@@ -37,7 +37,7 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
     GraphQLModule,
     GraphQLLoggerModule,
     GraphQLRateLimitDynamicModule,
-    JwtModule,
+    JwtModule.forRoot(),
     MetricsModule,
     MastraModule,
     QueueModule,
