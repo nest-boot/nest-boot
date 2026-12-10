@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 import {
@@ -11,20 +12,14 @@ import {
   MASTRA_OPTIONS,
   type MastraModuleOptions as AdapterOptions,
 } from "@mastra/nestjs";
-import { Public } from "@nest-boot/common";
 import {
-  Controller,
-  Get,
-  Header,
   Inject,
+  Injectable,
   type MessageEvent,
   NotFoundException,
   type OnApplicationBootstrap,
-  Param,
   RequestMethod,
-  Res,
-  Sse,
-  VERSION_NEUTRAL,
+  StreamableFile,
 } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 import type { Response } from "express";
@@ -35,18 +30,22 @@ import { looksLikeMissingAsset } from "../utils/looks-like-missing-asset.util.js
 import { resolveMastraStudioDistDir } from "../utils/resolve-mastra-studio-dist-dir.util.js";
 
 /** Serves the Studio application shell, bundled assets and refresh stream. */
-@Public()
-@Controller({ path: "studio", version: VERSION_NEUTRAL })
-export class MastraStudioController implements OnApplicationBootstrap {
+@Injectable()
+export class MastraStudioService implements OnApplicationBootstrap {
   private readonly instanceId = randomUUID();
-  private readonly directory = resolveMastraStudioDistDir();
+  private readonly directory: string | null;
   private indexHtml = "";
 
   constructor(
     @Inject(MASTRA_OPTIONS)
-    private readonly server: AdapterOptions & { prefix: string },
+    private readonly server: AdapterOptions & {
+      prefix: string;
+      studio: boolean;
+    },
     private readonly applicationConfig: ApplicationConfig,
-  ) {}
+  ) {
+    this.directory = server.studio ? resolveMastraStudioDistDir() : null;
+  }
 
   /** Renders the shell once after the host has configured its global prefix. */
   async onApplicationBootstrap(): Promise<void> {
@@ -102,8 +101,6 @@ export class MastraStudioController implements OnApplicationBootstrap {
    * Keeps the browser connected and identifies the running Studio instance.
    * @returns Events until the client disconnects.
    */
-  @Sse("refresh-events")
-  @Header("X-Accel-Buffering", "no")
   refresh(): Observable<MessageEvent> {
     if (!this.directory) {
       throw new NotFoundException();
@@ -118,12 +115,12 @@ export class MastraStudioController implements OnApplicationBootstrap {
    * Returns a bundled asset or the rendered shell for a Studio page.
    * @param segments - Path segments relative to the Studio route.
    * @param response - Express response.
+   * @returns The HTML shell or a stream of the requested asset.
    */
-  @Get(["", "{*path}"])
-  serve(
-    @Param("path") segments: string[] | undefined,
-    @Res() response: Response,
-  ): void {
+  async serve(
+    segments: string[] | undefined,
+    response: Response,
+  ): Promise<StreamableFile | string> {
     if (!this.directory) {
       throw new NotFoundException();
     }
@@ -133,14 +130,20 @@ export class MastraStudioController implements OnApplicationBootstrap {
     }
     const file = parts.join("/");
     if (file !== "index.html" && looksLikeMissingAsset("/" + file)) {
-      response.sendFile(file, {
-        root: this.directory,
-        ...(file.startsWith("assets/")
-          ? { maxAge: "1y", immutable: true }
-          : {}),
+      const filename = path.join(this.directory, file);
+      const info = await stat(filename, { throwIfNoEntry: false });
+      if (!info?.isFile()) {
+        throw new NotFoundException();
+      }
+      response.type(path.extname(file));
+      if (file.startsWith("assets/")) {
+        response.set("Cache-Control", "public, max-age=31536000, immutable");
+      }
+      return new StreamableFile(createReadStream(filename), {
+        length: info.size,
       });
-      return;
     }
-    response.type("html").set("Cache-Control", "no-cache").send(this.indexHtml);
+    response.type("html").set("Cache-Control", "no-cache");
+    return this.indexHtml;
   }
 }

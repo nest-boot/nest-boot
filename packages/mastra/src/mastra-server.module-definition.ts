@@ -9,7 +9,6 @@ import type { DynamicModule } from "@nestjs/common";
 import { RouterModule } from "@nestjs/core";
 
 import { MastraController } from "./controllers/mastra.controller.js";
-import { MastraStudioController } from "./controllers/mastra-studio.controller.js";
 import { MASTRA_CONTROLLER_TYPE } from "./mastra.constants.js";
 import type { MastraServerModuleOptions } from "./types/mastra-server-module-options.type.js";
 import { resolveMastraServerPrefix } from "./utils/resolve-mastra-server-prefix.util.js";
@@ -35,10 +34,7 @@ export const {
           ...(definition.imports ?? []),
           RouterModule.register([{ path: prefix, module: definition.module }]),
         ],
-        controllers:
-          extras.studio === false
-            ? [controller]
-            : [MastraStudioController, controller],
+        controllers: [controller],
         providers: [
           ...(definition.providers ?? []),
           { provide: MASTRA_CONTROLLER_TYPE, useValue: controller },
@@ -48,7 +44,13 @@ export const {
             useFactory: (
               mastra: Mastra,
               options: MastraServerModuleOptions,
-            ) => ({ ...options, mastra, prefix, auth: { enabled: false } }),
+            ) => ({
+              ...options,
+              mastra,
+              prefix,
+              studio: extras.studio !== false,
+              auth: { enabled: false },
+            }),
           },
         ],
       };

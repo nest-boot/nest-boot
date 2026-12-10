@@ -8,7 +8,7 @@ export type MastraServerModuleOptions = Omit<
   path?: string;
   /** API controller decorators, defaulting to GuardAuthorize("manage", Mastra). */
   decorators?: ClassDecorator[];
-  /** Serve the public Studio UI at `${path}/studio`. Defaults to true. */
+  /** Serve the Studio UI at `${path}/studio`. Defaults to true. */
   studio?: boolean;
   /** Authentication belongs to NestJS guards and `@nest-boot/auth`. */
   auth?: never;

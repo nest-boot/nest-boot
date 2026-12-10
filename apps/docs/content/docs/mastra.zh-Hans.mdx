@@ -22,7 +22,7 @@ pnpm add @nest-boot/mastra @nest-boot/auth @nest-boot/config @nest-boot/request-
 - **默认 UUIDv7 `idGenerator`**：默认使用 `() => uuidv7()` 生成按时间排序的 UUIDv7 标识符，也可通过 `MastraModule.forRoot({ idGenerator })` 显式覆盖。
 - **PostgreSQL 存储（`"mastra"` Schema）**：自动读取 `MASTRA_DATABASE_URL ?? DATABASE_URL`，使用 `@mastra/pg` 的 `PostgresStore` 连接到 `schemaName: "mastra"`（`@nest-boot/database` 在执行 MikroORM Schema 对比时默认忽略 `"mastra"` Schema，确保数据库迁移不会误删 Mastra 内部表）。
 - **ClickHouse 可观测性**：当配置了 `MASTRA_CLICKHOUSE_URL` 时，通过 `MastraCompositeStore` 自动组合 `PostgresStore` 与 `ObservabilityStorageClickhouseVNext`，并默认启用带 `SensitiveDataFilter` 敏感数据脱敏的 `MastraStorageExporter`。
-- **Mastra HTTP API 与 Studio**：在根模块注册 `MastraServerModule.forRoot()` 即可挂载 API（`/api/mastra`）和公开的 Studio 页面（`/api/mastra/studio`）。API 默认要求对 `Mastra` 有 `manage` 权限。使用 Studio 需要安装可选依赖 `mastra`；只提供 API 时传入 `studio: false`。
+- **Mastra HTTP API 与 Studio**：在根模块注册 `MastraServerModule.forRoot()` 即可挂载 API（`/api/mastra`）和 Studio 页面（`/api/mastra/studio`）。API 与 Studio 默认都要求对 `Mastra` 有 `manage` 权限。使用 Studio 需要安装可选依赖 `mastra`；只提供 API 时传入 `studio: false`。
 
 ```ts title="src/app/app.module.ts"
 import { MastraServerModule } from "@nest-boot/mastra";

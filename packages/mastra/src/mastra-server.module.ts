@@ -23,10 +23,12 @@ import type { MastraController } from "./controllers/mastra.controller.js";
 import { MASTRA_CONTROLLER_TYPE } from "./mastra.constants.js";
 import { MastraModule } from "./mastra.module.js";
 import { ConfigurableModuleClass } from "./mastra-server.module-definition.js";
+import { MastraStudioService } from "./services/mastra-studio.service.js";
 /** Exposes the Nest-hosted Mastra HTTP API. */
 @Module({
   imports: [MastraModule],
   providers: [
+    MastraStudioService,
     BodyLimitMiddleware,
     JsonBodyMiddleware,
     MastraService,

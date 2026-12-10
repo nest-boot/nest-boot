@@ -22,7 +22,7 @@ When `idGenerator`, `storage`, and `observability` are omitted from `MastraModul
 - **Default UUIDv7 `idGenerator`**: Generates time-ordered UUIDv7 identifiers (`() => uuidv7()`) by default unless overridden via `MastraModule.forRoot({ idGenerator })`.
 - **PostgreSQL Storage (`"mastra"` schema)**: Resolves `MASTRA_DATABASE_URL ?? DATABASE_URL` and initializes `@mastra/pg` `PostgresStore` under `schemaName: "mastra"` (`@nest-boot/database` ignores the `"mastra"` schema during MikroORM schema diffs so migrations never drop Mastra's internal tables).
 - **ClickHouse Observability**: When `MASTRA_CLICKHOUSE_URL` is configured, combines `PostgresStore` and `ObservabilityStorageClickhouseVNext` inside a `MastraCompositeStore`, exporting traces through `MastraStorageExporter` with `SensitiveDataFilter` redaction enabled by default.
-- **Mastra HTTP API and Studio** — Register `MastraServerModule.forRoot()` to expose the API at `/api/mastra` and the public Studio UI at `/api/mastra/studio`. API calls require `manage` on `Mastra` by default. Install the optional `mastra` package for the UI, or pass `studio: false` to serve only the API.
+- **Mastra HTTP API and Studio** — Register `MastraServerModule.forRoot()` to expose the API at `/api/mastra` and the Studio UI at `/api/mastra/studio`. Both the API and Studio require `manage` on `Mastra` by default. Install the optional `mastra` package for the UI, or pass `studio: false` to serve only the API.
 
 ```ts title="src/app/app.module.ts"
 import { MastraServerModule } from "@nest-boot/mastra";

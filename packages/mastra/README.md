@@ -65,4 +65,4 @@ To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agen
 ## Routes
 
 - **Mastra HTTP API**: `/api/mastra/*` (protected by `@GuardAuthorize("manage", Mastra)` by default and customizable via `decorators`).
-- **Mastra Studio**: `/api/mastra/studio` (served by a Nest controller; static shell is unauthenticated while API calls go through the API guard).
+- **Mastra Studio**: `/api/mastra/studio` (served by the same Nest controller and protected by the same decorators).

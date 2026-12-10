@@ -11,6 +11,7 @@ import { NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 import type { Request, Response } from "express";
 
+import type { MastraStudioService } from "../services/mastra-studio.service.js";
 import { MastraController } from "./mastra.controller.js";
 
 /**
@@ -89,6 +90,7 @@ function createControllerHarness(options: ControllerHarnessOptions = {}) {
     routeHandler as unknown as RouteHandlerService,
     requestContext as unknown as RequestContextService,
     throttleGuard as unknown as MastraThrottleGuard,
+    {} as MastraStudioService,
     applicationConfig,
   );
 

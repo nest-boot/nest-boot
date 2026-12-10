@@ -161,7 +161,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }
   });
 
-  it("enforces default @GuardAuthorize('manage', Mastra) fail-closed and honors NestJS guards while serving the public Studio shell", async () => {
+  it("enforces default @GuardAuthorize('manage', Mastra) fail-closed and honors NestJS guards for both API and Studio", async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [MastraServerModule.forRoot(), SampleFeatureModule],
     }).compile();
@@ -187,13 +187,19 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       const url = await app.getUrl();
       // Fail-closed without AuthAbility.
       expect((await fetch(`${url}/api/mastra/agents`)).status).toBe(403);
-      // Studio shell stays public.
-      expect((await fetch(`${url}/api/mastra/studio`)).status).toBe(200);
+      for (const suffix of [
+        "studio",
+        "studio/mastra-dark-tile.svg",
+        "studio/refresh-events",
+      ]) {
+        expect((await fetch(`${url}/api/mastra/${suffix}`)).status).toBe(403);
+      }
       // Denied when ability lacks manage:Mastra.
       activeAbility = new AuthAbility([]);
       expect((await fetch(`${url}/api/mastra/agents`)).status).toBe(403);
       // Allowed when ability grants manage:Mastra.
       activeAbility = new AuthAbility([{ action: "manage", subject: Mastra }]);
+      expect((await fetch(`${url}/api/mastra/studio`)).status).toBe(200);
       expect((await fetch(`${url}/api/mastra/agents`)).status).toBe(200);
     } finally {
       await app.close();
@@ -313,8 +319,9 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       const asset = /(?:src|href)="(?:\.\/)?(assets\/[^"]+\.js)"/.exec(
         studioHtml,
       )?.[1];
-      if (!asset)
-        {throw new Error("Studio HTML is missing its JavaScript bundle");}
+      if (!asset) {
+        throw new Error("Studio HTML is missing its JavaScript bundle");
+      }
       const bundle = await fetch(`${baseUrl}/api/mastra/studio/${asset}`, {
         method: "HEAD",
       });
@@ -330,8 +337,9 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         expect(stream.headers.get("content-type")).toContain(
           "text/event-stream",
         );
-        if (!stream.body)
-          {throw new Error("Studio returned an empty refresh stream");}
+        if (!stream.body) {
+          throw new Error("Studio returned an empty refresh stream");
+        }
         const reader = stream.body
           .pipeThrough(new TextDecoderStream())
           .getReader();
@@ -623,6 +631,14 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
           (await fetch(`${url}/v1/api/secured-mastra/agents`)).status,
         ).toBe(404);
 
+        const studioUrl = `${url}/api/secured-mastra/studio`;
+        expect((await fetch(studioUrl)).status).toBe(403);
+        const shell = await fetch(studioUrl, {
+          headers: { "x-mastra-token": "mastra-secret" },
+        });
+        expect(shell.status).toBe(200);
+        expect(shell.headers.get("x-mastra-intercepted")).toBe("1");
+
         const okRes = await fetch(`${url}/api/secured-mastra/agents`, {
           headers: { "x-mastra-token": "mastra-secret" },
         });
@@ -674,7 +690,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       expect(hostMatchedStatus).toBe(200);
 
       const studioRes = await fetch(`${url}/api/host-mastra/studio/`);
-      expect(studioRes.status).toBe(200);
+      expect(studioRes.status).toBe(404);
     } finally {
       await app.close();
     }
