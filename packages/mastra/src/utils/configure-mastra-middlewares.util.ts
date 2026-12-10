@@ -7,20 +7,20 @@ import {
 
 import { MastraController } from "../controllers/mastra.controller.js";
 import { MastraStudioMiddleware } from "../mastra-studio.middleware.js";
-import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+import type { ResolvedMastraModuleOptions } from "../types/resolved-mastra-module-options.type.js";
 import { normalizeMastraServerOptions } from "./normalize-mastra-server-options.util.js";
 import { normalizeMastraStudioOptions } from "./normalize-mastra-studio-options.util.js";
 import { resolveMastraStudioBasePath } from "./resolve-mastra-studio-base-path.util.js";
 
 /**
  * Registers Mastra Studio and server body-parsing middlewares according to resolved options.
- * @param consumer - NestJS middleware consumer
- * @param options - Resolved Mastra module options
- * @param controllerType - Dynamic `MastraController` subclass registered on the module, if any
+ * @param consumer - NestJS middleware consumer.
+ * @param options - Resolved Mastra module options.
+ * @param controllerType - Configured `MastraController` subclass registered on the module, if any.
  */
 export function configureMastraMiddlewares(
   consumer: MiddlewareConsumer,
-  options: MastraModuleOptions,
+  options: ResolvedMastraModuleOptions,
   controllerType?: Type<MastraController>,
 ): void {
   const { enabled: serverEnabled, serverOptions } =

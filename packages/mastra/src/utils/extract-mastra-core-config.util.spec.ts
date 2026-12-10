@@ -1,7 +1,7 @@
 import { ConfigService } from "@nest-boot/config";
 import { z } from "zod";
 
-import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+import type { MastraModuleExtras } from "../interfaces/mastra-module-extras.interface.js";
 import { extractMastraCoreConfig } from "./extract-mastra-core-config.util.js";
 import { resolveMastraOptions } from "./resolve-mastra-options.util.js";
 
@@ -17,7 +17,9 @@ describe("extractMastraCoreConfig and resolveMastraOptions", () => {
     { apiPrefix: "/api" },
   ])("rejects unsupported standalone server option %j", (server) => {
     expect(() =>
-      resolveMastraOptions({ server } as unknown as MastraModuleOptions),
+      resolveMastraOptions(undefined, {
+        server,
+      } as unknown as MastraModuleExtras),
     ).toThrow(/MastraModule does not support server\..*NestJS/);
   });
 
@@ -26,7 +28,10 @@ describe("extractMastraCoreConfig and resolveMastraOptions", () => {
     Reflect.set(configService, "skipProcessEnv", true);
 
     const coreConfig = extractMastraCoreConfig(
-      resolveMastraOptions({ server: { prefix: "/mastra" }, studio: true }),
+      resolveMastraOptions(undefined, {
+        server: { prefix: "/mastra" },
+        studio: true,
+      }),
       configService,
     );
 

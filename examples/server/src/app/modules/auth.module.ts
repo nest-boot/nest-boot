@@ -25,6 +25,15 @@ const projectManagementPermissions = [
 ] as const;
 
 export const AuthDynamicModule = AuthModule.forRootAsync({
+  features: {
+    admin: true,
+    workspace: true,
+    apiKey: {
+      system: true,
+      user: true,
+      workspace: true,
+    },
+  },
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => {
@@ -88,13 +97,6 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
         }
       },
 
-      admin: { enabled: true },
-      apiKey: {
-        enabled: true,
-        system: { enabled: true },
-        user: { enabled: true },
-        workspace: { enabled: true },
-      },
       trustedOrigins: [appUrl],
       user: {
         roles: {
@@ -108,7 +110,6 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
         },
       },
       workspace: {
-        enabled: true,
         permissions: projectManagementPermissions,
         roles: {
           owner: projectManagementPermissions,

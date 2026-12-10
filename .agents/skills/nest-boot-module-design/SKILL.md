@@ -18,7 +18,8 @@ Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*`
 ## Core Architectural Principles
 
 1. **Direct singleton module imports (no `@Global()` wrapper modules).**
-   Nest Boot infrastructure modules (`ConfigModule`, `DatabaseModule`, `LoggerModule`, `GraphQLConnectionModule`, `QueueModule`, `TemporaryDirectoryModule`, `AuthModule`, `FileModule`, `ValidatorModule`) share a singleton core via `ConfigurableModuleBuilder`. Configure root options at most once in `AppModule` (or `src/app/modules/*.module.ts` dynamic module constants) via `.forRoot(...)` / `.forRootAsync(...)`, and import the static module class directly in every feature module that injects its providers. Never create custom `@Global()` wrapper modules to bypass explicit `imports`.
+   Configure each singleton core once in `AppModule` using `.forRoot(...)` or `.forRootAsync(...)`. Import the static module where its services are injected, and use `.forFeature(...)` in the domain module that owns each entity or resolver registration.
+   Set routes, class decorators, and optional feature registration at the top level so Nest sees them during module scanning. Use the async factory for values that require DI. Call `.forRoot()` on endpoint modules such as `HealthCheckModule` and `MetricsModule` to mount their routes.
 
 2. **Strict four-layer dependency direction (`Entry -> Service -> Repository -> Entity/DTO`).**
    - **Entries** (`controllers/`, `resolvers/`, `processors/`, `commands/`, `schedulers/`) handle transport, CLI, or background triggers and delegate to Services. Entries never import `*Repository`, `EntityManager`, or `ConnectionManager` directly.
@@ -36,7 +37,7 @@ Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*`
    Match injected constructor parameter names to camelCase of the class name, using the standard short aliases enforced by `nest-boot/dependency-injection-parameter-name`: `em: EntityManager`, `orm: MikroORM`, `cm: ConnectionManager`.
 
 6. **Unified `AppModule` across HTTP, CLI, and REPL.**
-   `src/cli.ts` runs `await CommandFactory.run(AppModule)` via `@nest-boot/command` (`nb <command>`), sharing identical `ConfigModule`, entity discovery, queue registration, and `RequestContext` middlewares with `src/main.ts`. `DatabaseModule` and `QueueModule` automatically mount `HealthCheckModule` (`GET /health` or `/api/health`) unless `healthCheck: false` is set.
+   `src/cli.ts` runs `await CommandFactory.run(AppModule)` via `@nest-boot/command` (`nb <command>`), sharing identical `ConfigModule`, entity discovery, queue registration, and `RequestContext` middlewares with `src/main.ts`. `DatabaseModule` and `QueueModule` automatically register their health indicators with `HealthCheckRegistry` unless `healthCheck: false` is set; call `HealthCheckModule.forRoot()` in `AppModule` to mount `GET /health` (or `/api/health`).
 
 ## Choose the lifetime of module state
 

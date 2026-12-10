@@ -1,5 +1,6 @@
 import type { ConfigService } from "@nest-boot/config";
 
+import type { AuthFeaturesOptions } from "../interfaces/auth-features-options.interface.js";
 import type { AuthModuleOAuthProvider } from "../interfaces/auth-module-oauth-provider.interface.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { AuthModuleSocialProvider } from "../interfaces/auth-module-social-provider.interface.js";
@@ -18,14 +19,19 @@ import { validateAuthOptions } from "./validate-auth-options.util.js";
  * Validates and resolves all `ConfigService`-backed defaults onto `AuthModuleOptions` once.
  * @param options - Explicit authentication module options, if provided.
  * @param configService - Nest Boot ConfigService instance.
+ * @param features - Synchronous feature flags registered on `AuthModule.forRoot` / `forRootAsync`.
  * @returns Validated authentication options with defaults and OAuth providers normalized.
  * @internal
  */
 export function resolveAuthModuleOptions(
   options: AuthModuleOptions | undefined,
   configService: ConfigService,
+  features?: AuthFeaturesOptions,
 ): AuthModuleOptions {
-  const rawOptions = options ?? {};
+  const rawOptions: AuthModuleOptions = {
+    ...(options ?? {}),
+    ...(features !== undefined ? { features } : {}),
+  };
   validateAuthOptions(rawOptions);
 
   const secret =

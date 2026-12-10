@@ -1,23 +1,27 @@
 import { Mastra } from "@mastra/core/mastra";
 import { GuardAuthorize } from "@nest-boot/auth";
-import type { DynamicControllerOptions } from "@nest-boot/common";
+import type { ConfigureControllerOptions } from "@nest-boot/common";
 
-import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+import type { MastraModuleExtras } from "../interfaces/mastra-module-extras.interface.js";
 import { normalizeMastraServerOptions } from "./normalize-mastra-server-options.util.js";
 
 /**
- * Resolves route path and class decorators for the dynamic `MastraController`.
+ * Resolves route path and class decorators for the configured `MastraController`.
  * Defaults to `@GuardAuthorize("manage", Mastra)`, enforcing `manage` on `Mastra`
  * or replaceable via `server.decorators` in apps using custom NestJS guards without `AuthModule`.
  * @param server - Raw `server` module option.
- * @returns Validated dynamic controller options with `[GuardAuthorize("manage", Mastra)]` default.
+ * @returns Validated controller configuration, or `undefined` when headless.
+ * @throws {Error} When `server.decorators` is invalid.
  */
 export function resolveMastraControllerOptions(
-  server?: MastraModuleOptions["server"],
-): Required<DynamicControllerOptions> {
+  server?: MastraModuleExtras["server"],
+): Required<ConfigureControllerOptions> | undefined {
   const { enabled, serverOptions } = normalizeMastraServerOptions(server);
+  if (!enabled) {
+    return undefined;
+  }
   const decorators =
-    typeof server === "object" && server?.decorators !== undefined
+    typeof server === "object" && server.decorators !== undefined
       ? server.decorators
       : [GuardAuthorize("manage", Mastra)];
 
@@ -31,7 +35,6 @@ export function resolveMastraControllerOptions(
   }
 
   return {
-    enabled,
     path: serverOptions.prefix,
     decorators,
   };

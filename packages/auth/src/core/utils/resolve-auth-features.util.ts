@@ -1,21 +1,30 @@
-import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
+import type { AuthFeaturesOptions } from "../interfaces/auth-features-options.interface.js";
+import type { ResolvedAuthFeatures } from "../interfaces/resolved-auth-features.interface.js";
 
 /**
- * Resolves feature dependencies before provider, schema and entity registration.
- * @param options - Immutable authentication configuration.
+ * Resolves feature dependencies before provider, schema, and entity registration.
+ * @param options - Options carrying the synchronous feature flags.
+ * @param options.features - Features registered during module scanning.
  * @returns Enabled identity and credential features.
+ * @throws {Error} When `features.apiKey.workspace` is enabled without `features.workspace`.
  */
-export function resolveAuthFeatures(
-  options: Pick<AuthModuleOptions, "admin" | "workspace" | "apiKey">,
-) {
-  const admin = options.admin?.enabled === true;
-  const workspace = options.workspace?.enabled === true;
-  const keys = options.apiKey?.enabled === true;
-  const userApiKey = keys && options.apiKey?.user?.enabled === true;
-  const workspaceApiKey =
-    keys && workspace && options.apiKey?.workspace?.enabled === true;
-  const systemApiKey = keys && options.apiKey?.system?.enabled === true;
+export function resolveAuthFeatures(options?: {
+  features?: AuthFeaturesOptions | undefined;
+}): ResolvedAuthFeatures {
+  const features = options?.features;
+  const admin = features?.admin === true;
+  const workspace = features?.workspace === true;
+  const userApiKey = features?.apiKey?.user === true;
+  const rawWorkspaceApiKey = features?.apiKey?.workspace === true;
+  if (rawWorkspaceApiKey && !workspace) {
+    throw new Error(
+      "features.apiKey.workspace requires features.workspace: true",
+    );
+  }
+  const workspaceApiKey = workspace && rawWorkspaceApiKey;
+  const systemApiKey = features?.apiKey?.system === true;
   const systemApiKeyManagement = admin && systemApiKey;
+  const apiKey = userApiKey || workspaceApiKey || systemApiKey;
   return {
     admin,
     workspace,
@@ -24,7 +33,7 @@ export function resolveAuthFeatures(
     workspaceApiKey,
     systemApiKey,
     systemApiKeyManagement,
-    apiKey: userApiKey || workspaceApiKey || systemApiKey,
+    apiKey,
     apiKeyGraphQL: userApiKey || workspaceApiKey || systemApiKeyManagement,
   };
 }

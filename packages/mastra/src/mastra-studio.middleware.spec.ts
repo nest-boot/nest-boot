@@ -88,7 +88,6 @@ describe("MastraStudioMiddleware", () => {
     const middleware = new MastraStudioMiddleware({
       server: { prefix: "/api/mastra" },
       studio: {
-        enabled: true,
         hideCloudCta: false,
         telemetryDisabled: false,
       },

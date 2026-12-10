@@ -1,6 +1,12 @@
-import { ConfigurableModuleBuilder } from "@nest-boot/common";
+import {
+  ConfigurableModuleBuilder,
+  configureController,
+} from "@nest-boot/common";
 
+import { MetricsController } from "./controllers/metrics.controller.js";
+import type { MetricsEndpointOptions } from "./interfaces/metrics-endpoint-options.interface.js";
 import type { MetricsModuleOptions } from "./types/metrics-module-options.type.js";
+import { resolveMetricsOptions } from "./utils/resolve-metrics-options.util.js";
 
 export const {
   ConfigurableModuleClass,
@@ -9,4 +15,17 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<MetricsModuleOptions>()
   .setClassMethodName("forRoot")
-  .build();
+  .setExtras<MetricsEndpointOptions>(
+    { path: undefined, decorators: undefined },
+    (definition, extras) => {
+      const resolved = resolveMetricsOptions(extras);
+      return {
+        ...definition,
+        controllers: [
+          ...(definition.controllers ?? []),
+          configureController(MetricsController, resolved),
+        ],
+      };
+    },
+  )
+  .build({});

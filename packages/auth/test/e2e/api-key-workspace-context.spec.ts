@@ -206,8 +206,8 @@ describe("workspace selection independently of authentication", () => {
               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
             baseURL: "http://localhost:3000",
             emailAndPassword: { requireEmailVerification: false },
+            features: { workspace: true },
             workspace: {
-              enabled: true,
               permissions: ["resource:read", "resource:write"],
               roles: { owner: ["resource:read", "resource:write"] },
             },

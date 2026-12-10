@@ -48,7 +48,10 @@ describe("Database health HTTP integration", () => {
         })
       : DatabaseModule.forRoot(options);
     const module = await Test.createTestingModule({
-      imports: [databaseModule],
+      imports: [
+        ...(enabled ? [HealthCheckModule.forRoot()] : []),
+        databaseModule,
+      ],
     })
       .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
       .compile();
@@ -105,10 +108,9 @@ describe("Database health HTTP integration", () => {
     15_000,
   );
 
-  it("skips connection warm-up and unmounts /health when HealthCheckModule is globally disabled", async () => {
+  it("skips connection warm-up and does not expose /health unless HealthCheckModule.forRoot() is imported", async () => {
     const module = await Test.createTestingModule({
       imports: [
-        HealthCheckModule.forRoot({ enabled: false }),
         DatabaseModule.forRoot({
           driver: PgliteDriver,
           dbName: "memory://",

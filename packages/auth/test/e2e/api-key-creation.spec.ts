@@ -20,7 +20,7 @@ import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.e
 import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
 
-const baseOptions = withAuthTestFeatures({ workspace: { enabled: true } });
+const baseOptions = withAuthTestFeatures({ features: { workspace: true } });
 
 describe("atomic API key and service-account creation", () => {
   let orm: MikroORM;
@@ -229,7 +229,7 @@ describe("atomic API key and service-account creation", () => {
         );
       }
       const options = withAuthTestFeatures({
-        workspace: { enabled: true },
+        features: { workspace: true },
         buildAbility: ({ builder: { cannot } }) => {
           cannot("write", scope === "system" ? SystemAccount : WorkspaceMember);
         },
@@ -279,7 +279,7 @@ describe("atomic API key and service-account creation", () => {
     async (scope) => {
       const name = crypto.randomUUID();
       const options = withAuthTestFeatures({
-        workspace: { enabled: true },
+        features: { workspace: true },
         buildAbility: ({ builder: { cannot } }) => {
           cannot("write", scope === "system" ? SystemApiKey : WorkspaceApiKey, [
             "prefix",

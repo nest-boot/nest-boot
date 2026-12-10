@@ -2,12 +2,12 @@ import { ConfigModule } from '@nest-boot/config';
 import { FileModule } from '@nest-boot/file';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
+import { HealthCheckModule } from '@nest-boot/health-check';
 import { JwtModule } from '@nest-boot/jwt';
 import { LoggerModule } from '@nest-boot/logger';
 import { MastraModule } from '@nest-boot/mastra';
 import { MetricsModule } from '@nest-boot/metrics';
 import { QueueModule } from '@nest-boot/queue';
-import { RequestContextModule } from '@nest-boot/request-context';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { ValidatorModule } from '@nest-boot/validator';
 import { Module } from '@nestjs/common';
@@ -29,7 +29,6 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
 @Module({
   imports: [
     ConfigModule,
-    RequestContextModule,
     LoggerModule,
     DatabaseDynamicModule,
     AuthDynamicModule,
@@ -37,8 +36,9 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
     GraphQLModule,
     GraphQLLoggerModule,
     GraphQLRateLimitDynamicModule,
-    JwtModule,
-    MetricsModule,
+    HealthCheckModule.forRoot(),
+    JwtModule.forRoot(),
+    MetricsModule.forRoot(),
     MastraModule,
     QueueModule,
     ScheduleModule,

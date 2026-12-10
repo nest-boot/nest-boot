@@ -6,5 +6,5 @@ export interface QueueApiModuleOptions {
    * Supports metadata decorators (such as `SkipThrottle()`) and
    * Nest enhancers (`@UseGuards`, `@UseInterceptors`, `@UsePipes`, `@UseFilters`).
    */
-  decorators?: ClassDecorator[];
+  decorators?: readonly ClassDecorator[];
 }

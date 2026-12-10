@@ -29,19 +29,12 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
     resolveAuthCatalog(options, "workspace");
 
   assertAuthRolePermissions(userRoles, userPermissions, "user");
-  if (options.workspace?.enabled === true) {
+  if (features.workspace) {
     assertAuthRolePermissions(
       workspaceRoles,
       workspacePermissions,
       "workspace",
     );
-  }
-  if (
-    options.apiKey?.enabled === true &&
-    options.apiKey.workspace?.enabled === true &&
-    !features.workspace
-  ) {
-    throw new Error("apiKey.workspace requires workspace.enabled: true");
   }
   if (
     options.apiKey &&
@@ -107,7 +100,7 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
     options.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES,
     "user.adminRoles",
   );
-  if (options.workspace?.enabled !== true) {
+  if (!features.workspace) {
     return;
   }
   assertAuthRolesExist(

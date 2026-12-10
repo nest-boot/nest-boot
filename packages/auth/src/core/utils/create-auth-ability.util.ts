@@ -21,6 +21,7 @@ import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { addSubjectAliases } from "./add-subject-aliases.util.js";
 import { isAuthPermissionEnabled } from "./is-auth-permission-enabled.util.js";
+import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
 
 /**
  * Builds one request ability from built-in mappings and native CASL application rules.
@@ -44,8 +45,9 @@ export function createAuthAbility(
         )
       : [],
   );
+  const workspaceEnabled = resolveAuthFeatures(options).workspace;
   const workspacePermissions = Object.freeze(
-    options.workspace?.enabled === true && context.workspace
+    workspaceEnabled && context.workspace
       ? context.workspacePermissions.filter((permission) =>
           isAuthPermissionEnabled(options, "workspace", permission),
         )
@@ -53,8 +55,8 @@ export function createAuthAbility(
   );
   const snapshot: AbilityContext = {
     ...context,
-    workspace: options.workspace?.enabled === true ? context.workspace : null,
-    member: options.workspace?.enabled === true ? context.member : null,
+    workspace: workspaceEnabled ? context.workspace : null,
+    member: workspaceEnabled ? context.member : null,
     userPermissions,
     workspacePermissions,
     permissions: Object.freeze([
@@ -73,8 +75,7 @@ export function createAuthAbility(
   };
   for (const permission of DEFAULT_USER_PERMISSIONS) {
     if (
-      (permission.startsWith("workspace:") &&
-        options.workspace?.enabled !== true) ||
+      (permission.startsWith("workspace:") && !workspaceEnabled) ||
       !snapshot.userPermissions.includes(permission)
     ) {
       continue;

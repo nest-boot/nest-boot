@@ -43,7 +43,7 @@ describe("API-key management permissions", () => {
     "checks conditional read restrictions on the loaded workspace key",
     async () => {
       const options: AuthModuleOptions = {
-        workspace: { enabled: true },
+        features: { workspace: true },
         buildAbility: ({ builder: { cannot } }) => {
           cannot("read", UserApiKey, { revokedAt: { $ne: null } });
           cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
@@ -76,7 +76,7 @@ describe("API-key management permissions", () => {
     "rejects a workspace connection page containing a conditionally denied key without changing pagination",
     async () => {
       const options: AuthModuleOptions = {
-        workspace: { enabled: true },
+        features: { workspace: true },
         buildAbility: ({ builder: { cannot } }) => {
           cannot("read", UserApiKey, { revokedAt: { $ne: null } });
           cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
@@ -126,7 +126,6 @@ describe("API-key management permissions", () => {
           roles: { user: [] },
         },
         workspace: {
-          enabled: true,
           permissions: ["Workspace:UPDATE", "workspace:update"],
           roles: { owner: ["Workspace:UPDATE", "workspace:update"] },
         },
@@ -274,7 +273,6 @@ describe("API-key management permissions", () => {
           roles: { user: [], admin: ["project:read"] },
         },
         workspace: {
-          enabled: true,
           permissions: ["deployment:run"],
           roles: { member: [], owner: ["deployment:run"] },
         },
@@ -736,7 +734,7 @@ describe("API-key management permissions", () => {
   for (const field of ["name", "permissions", "expiresAt", "prefix"] as const) {
     apiKeyTest(`rejects creation when ${field} is not writable`, async () => {
       const configuration: AuthModuleOptions = {
-        workspace: { enabled: true },
+        features: { workspace: true },
         buildAbility: ({ builder: { cannot } }) => {
           cannot("write", WorkspaceApiKey, [field]);
         },

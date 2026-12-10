@@ -13,6 +13,15 @@ import { Issue } from "@/app/issue/entities/issue.entity.js";
 import { Project } from "@/app/project/entities/project.entity.js";
 
 export const AuthDynamicModule = AuthModule.forRootAsync({
+  features: {
+    admin: true,
+    workspace: true,
+    apiKey: {
+      user: true,
+      workspace: true,
+      system: true,
+    },
+  },
   imports: [ConfigModule, MailerModule],
   inject: [ConfigService, Mailer],
   useFactory: (config: ConfigService, mailer: Mailer) => {
@@ -20,9 +29,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
 
     return {
       baseURL,
-      admin: { enabled: true },
       workspace: {
-        enabled: true,
         permissions: [
           "project-management:read",
           "project-management:write",
@@ -47,12 +54,6 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
             text: `Accept your invitation: ${acceptUrl}`,
           });
         },
-      },
-      apiKey: {
-        enabled: true,
-        user: { enabled: true },
-        workspace: { enabled: true },
-        system: { enabled: true },
       },
       buildAbility: ({ builder, permissions, workspace, member }) => {
         if (!workspace) {

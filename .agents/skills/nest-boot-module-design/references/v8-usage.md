@@ -39,8 +39,9 @@ export default [...app];
 ```ts
 import { ConditionalModule } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
 
-ConditionalModule.registerWhen(() => MetricsModule, {
+ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (config: ConfigService) =>
@@ -101,6 +102,10 @@ pnpm exec nb queue start --queue file --queue schedule
 
 For compiled production deployments (`NODE_ENV=production`), `nb` (or `node dist/cli.js`) executes `dist/cli.js`.
 
-## Automatic Health Checks (`@nest-boot/health-check`)
+## Health Checks, Metrics & JWKS Endpoints
 
-`DatabaseModule` and `QueueModule` (including `ScheduleModule`) automatically mount `HealthCheckModule` and register `"database"` and `"queue.<name>"` health indicators at `GET /health` (or `GET /api/health` when a global prefix `api` is configured, marked `@Public()`). Pass `healthCheck: false` in `forRoot` options only when disabling built-in probes intentionally.
+Infrastructure modules that expose HTTP controllers use synchronous top-level options via `ConfigurableModuleBuilder.setExtras(...)` (powered by `configureController(BaseController, { path?, decorators? })` from `@nest-boot/common`):
+
+- **`@nest-boot/health-check`**: `DatabaseModule` and `QueueModule` (including `ScheduleModule`) automatically register `"database"` and `"queue.<name>"` health indicators with `HealthCheckRegistry` unless `healthCheck: false` is set. Bare `HealthCheckModule` only provides `HealthCheckRegistry` and does **not** mount a controller. Call `HealthCheckModule.forRoot({ path?, decorators? })` (or `forRootAsync(...)`) in `AppModule` to mount `GET /health` (or `GET /api/health` when a global prefix `api` is configured, marked `@Public()` by default; omit `.forRoot()` to disable the route—the legacy `enabled` option is removed).
+- **`@nest-boot/metrics`**: Call `MetricsModule.forRoot({ path?, decorators? })` (or `forRootAsync(...)`) in `AppModule` to mount `/metrics` (`path` and `decorators` are synchronous top-level options).
+- **`@nest-boot/jwt`**: Call `JwtModule.forRoot({ jwks?: false | { path?, decorators? } })` (or `forRootAsync(...)`) in `AppModule` to mount `/.well-known/jwks.json` (pass `jwks: false` to omit `JwksController`; `jwks` is a synchronous top-level option).

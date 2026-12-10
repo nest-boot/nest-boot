@@ -3,8 +3,10 @@
 Registers a database-backed JWT signer and a public JWKS controller. `JwtModule`
 imports `ConfigModule`, `CryptModule`, and `DatabaseModule` internally and
 contributes its `Jwk` entity automatically; provide database/crypt configuration
-and a migration for the `jwk` table, and import `JwtModule` in `AppModule` and in
-any feature module that injects `JwtService`:
+and a migration for the `jwk` table. Call `JwtModule.forRoot()` (or
+`JwtModule.forRootAsync(...)`) in `AppModule` to configure JWT signing and mount
+the public JWKS controller, and import `JwtModule` in any feature module that
+injects `JwtService`:
 
 ```ts
 import { DatabaseModule } from "@nest-boot/database";
@@ -12,18 +14,25 @@ import { JwtModule } from "@nest-boot/jwt";
 import { Module } from "@nestjs/common";
 
 @Module({
-  imports: [DatabaseModule.forRoot({ driver: PostgreSqlDriver }), JwtModule],
+  imports: [
+    DatabaseModule.forRoot({ driver: PostgreSqlDriver }),
+    JwtModule.forRoot(),
+  ],
 })
 export class AppModule {}
 ```
 
-Use `JwtModule.forRoot` or `JwtModule.forRootAsync` to customize the issuer or
-JWKS endpoint:
+Use `JwtModule.forRoot` or `JwtModule.forRootAsync` to customize runtime options
+(such as `issuer`) or pass the synchronous top-level `jwks?: false | { path?, decorators? }`
+option to customize or omit the JWKS HTTP controller:
 
 ```ts
 JwtModule.forRoot({
-  jwks: { path: "/.well-known/jwks.json" },
+  jwks: { path: "/.well-known/jwks.json", decorators: [Public()] },
 });
+
+// Omit JwksController while keeping JwtService available
+JwtModule.forRoot({ jwks: false });
 ```
 
 The issuer defaults to `APP_URL`. Set `issuer` to override this value. Signing private keys are transparently encrypted at rest via `@EncryptedProperty({ context: "jwt", lazy: true, hidden: true })` using

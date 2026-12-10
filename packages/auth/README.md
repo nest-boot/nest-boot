@@ -39,34 +39,36 @@ Core runtime coordination lives directly under `core`, including provider regist
 
 ## Optional administration and credentials
 
-Administration, workspaces and API keys are independent startup features, all disabled by default. User and workspace key scopes also require explicit activation:
+Administration, workspaces and API keys are independent startup features, all disabled by default. Enable them via the synchronous top-level `features` option on `AuthModule.forRoot(...)` or `AuthModule.forRootAsync(...)`:
 
 ```typescript
 AuthModule.forRoot({
-  admin: { enabled: true },
-  workspace: { enabled: true },
-  apiKey: {
-    enabled: true,
-    user: { enabled: true },
-    system: { enabled: true },
-    workspace: { enabled: true },
+  features: {
+    admin: true,
+    workspace: true,
+    apiKey: {
+      user: true,
+      workspace: true,
+      system: true,
+    },
   },
 });
 ```
 
-`admin.enabled` registers user/session administration and independent system accounts. `apiKey.enabled` is the master switch. User keys require `apiKey.user.enabled: true`; workspace keys additionally require `workspace.enabled` and `apiKey.workspace.enabled: true`. System-account authentication requires the master switch and `apiKey.system.enabled: true`, and defaults to false independently of `admin.enabled`. System-account/key management APIs additionally require administration. Enabling APIs does not grant actor permissions: configure roles as before. The example explicitly enables its features and grants ordinary users personal key read/write permissions.
+`features.admin: true` registers user/session administration and independent system accounts. API-key authentication is activated whenever any scope under `features.apiKey` is enabled: user keys require `features.apiKey.user: true`; workspace keys require both `features.workspace: true` and `features.apiKey.workspace: true`; system-account authentication requires `features.apiKey.system: true` and defaults to `false` independently of `features.admin`. System-account/key management APIs additionally require `features.admin: true`. Enabling APIs does not grant actor permissions: configure roles as before. The example explicitly enables its features and grants ordinary users personal key read/write permissions.
 
 System-only applications register SystemAccount and ApiKey for authentication without exposing system-account GraphQL types or management endpoints. Provision credentials through a trusted seeder or internal ORM code and use them on application-owned APIs; built-in user/system management APIs stay disabled until administration is enabled.
 
 Disabled features register no corresponding services, GraphQL operations or persistence tables. Basic registration, sign-in, user self-service and sessions remain available. AuthModule registers the enabled entity classes and API-key schema; direct ORM consumers select the required models explicitly.
 
-The former `apiKey.member.*` configuration is removed; use `apiKey.workspace.*`. System credential configuration uses `apiKey.system.*` in place of `apiKey.systemAccount.*`. WorkspaceMember credential services and mutation names retain `WorkspaceApiKey` naming.
+The former `apiKey.member.*` configuration is removed; use `apiKey.workspace.*` for runtime defaults and allowlists (`defaultPrefix`, `defaultPermissions`, `allowedPermissions`) and `features.apiKey.workspace: true` to enable the scope. System credential configuration uses `apiKey.system.*` in place of `apiKey.systemAccount.*`. WorkspaceMember credential services and mutation names retain `WorkspaceApiKey` naming.
 
 ## Optional workspaces
 
 Workspace features are disabled by default. Enable them with
-`AuthModule.forRoot({ workspace: { enabled: true } })`, or return the same options
-from `forRootAsync()`. Omission, `{}`, and `enabled: false` all keep them disabled.
+`AuthModule.forRoot({ features: { workspace: true } })`, or pass top-level
+`features: { workspace: true }` to `AuthModule.forRootAsync({ features: { workspace: true }, ... })`.
+Omission, `{}`, and `features: { workspace: false }` all keep them disabled.
 
 This is a startup setting. Use a fresh process when changing feature modes,
 because Nest GraphQL retains type and resolver metadata for the process lifetime.
@@ -80,10 +82,10 @@ For direct ORM consumers, `entities` and `workspaceEntities` contain the complet
 Disabled applications expose no workspace/member/invitation/member-key GraphQL APIs
 or user workspace/invitation relation fields. Their middleware ignores workspace
 selectors and grants no workspace permissions. Independently enabled user or system-account keys remain available.
-`apiKey.workspace` configuration requires workspace features. Workspace services resolve
-to `null` when disabled and should only be injected by applications enabling the feature.
+`features.apiKey.workspace: true` requires `features.workspace: true`. Disabled feature services
+are not registered in the NestJS DI container and should only be injected by applications enabling the feature.
 
-Existing applications must set `workspace.enabled: true` before generating migrations
+Existing applications must set `features: { workspace: true }` before generating migrations
 to retain workspace tables. `User.members` was removed to prevent automatic discovery
 of optional entities; use `WorkspaceMemberService` for membership queries.
 
@@ -122,7 +124,7 @@ each with its own permission enum and concrete identity field. They do not
 inherit ORM state or expose stored credential hashes.
 
 `AuthModule` registers the core entities through `DatabaseModule` automatically and
-includes workspace models when `workspace.enabled` is true. Use the application's
+includes workspace models when `features.workspace` is true. Use the application's
 `nb database` commands for schema, migration, and seeding operations; no separate
 `mikro-orm.config.ts` is needed. Direct MikroORM consumers register the required entity classes and native API-key schema explicitly. All Auth models share the application database schema; Auth does not read database environment configuration or configure SQL search paths.
 
@@ -310,7 +312,7 @@ the authenticated `{ user, session }` pair; `listCurrentUserSessions()` replaces
 Better Auth API names, configuration keys, and input properties are unchanged.
 
 User creation, profile/password/role/permission administration, bans, and identity
-impersonation live in `AdminUserService` (registered only when `admin.enabled` is true),
+impersonation live in `AdminUserService` (registered only when `features.admin` is true),
 while `UserService` retains core RLS-scoped user queries, password policy, and
 effective permission inspection.
 `WorkspaceMemberService` owns member lookups, pagination, profile updates, roles,
@@ -462,7 +464,7 @@ retain their separate authorized privileged flows.
 
 Services use Nest constructor injection. Shared `ApiKeyService` owns native credential persistence; the scoped key services retain ownership and permission checks. Internal `AuthContextService` synchronizes request identity, abilities, and RLS into `RequestContext`, which application services read directly via `RequestContext.get` / `RequestContext.getOrThrow`. Identity checks are ordinary utilities called by the relevant services.
 
-Credential lookup, user/workspace creation, invitation acceptance/rejection, impersonation and session administration explicitly call `runAuthQuery` where an isolated database role is required. Ordinary queries and management writes retain request RLS. No service methods are replaced at runtime, and providers do not construct a new service for each call. Factories remain only for optional feature registration and the Better Auth integration. An active scoped transaction cannot be detached or silently bypassed.
+Credential lookup, user/workspace creation, invitation acceptance/rejection, impersonation and session administration explicitly call `runAuthQuery` where an isolated database role is required. Ordinary queries and management writes retain request RLS. No service methods are replaced at runtime, and providers do not construct a new service for each call. Optional features register standard NestJS class providers directly; factories remain only for configuration resolution and the Better Auth integration. An active scoped transaction cannot be detached or silently bypassed.
 
 The ID-only invitation identity lookup runs after acquiring the workspace lock,
 using a fresh identity map and a savepoint on the same connection. It temporarily

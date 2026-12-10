@@ -1,27 +1,33 @@
+import type { MastraModuleExtras } from "../interfaces/mastra-module-extras.interface.js";
 import { UNSUPPORTED_SERVER_KEYS } from "../mastra.constants.js";
 import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+import type { ResolvedMastraModuleOptions } from "../types/resolved-mastra-module-options.type.js";
 import { normalizeMastraServerOptions } from "./normalize-mastra-server-options.util.js";
 import { normalizeMastraStudioOptions } from "./normalize-mastra-studio-options.util.js";
-import { resolveMastraControllerOptions } from "./resolve-mastra-controller-options.util.js";
 
 /**
- * Validates combined `MastraModuleOptions` without instantiating runtime stores
- * or observability exporters.
- * @param options - Explicit Mastra module options, if provided
- * @returns Validated Mastra module options
+ * Validates combined Mastra runtime and server/Studio options without instantiating
+ * runtime stores or observability exporters.
+ * @param options - Explicit Mastra runtime options, if provided.
+ * @param extras - Synchronous server and Studio options, if provided.
+ * @returns Validated combined Mastra module options.
+ * @throws {Error} When unsupported `server` keys or invalid options are passed.
  */
 export function resolveMastraOptions(
   options?: MastraModuleOptions,
-): MastraModuleOptions {
-  const rawOptions = options ?? {};
+  extras?: MastraModuleExtras,
+): ResolvedMastraModuleOptions {
+  const combined: ResolvedMastraModuleOptions = {
+    ...(options ?? {}),
+    ...(extras ?? {}),
+  };
   const { enabled: serverEnabled } = normalizeMastraServerOptions(
-    rawOptions.server,
+    combined.server,
   );
-  normalizeMastraStudioOptions(rawOptions.studio, serverEnabled);
-  resolveMastraControllerOptions(rawOptions.server);
+  normalizeMastraStudioOptions(combined.studio, serverEnabled);
 
-  if (rawOptions.server && typeof rawOptions.server === "object") {
-    const rawServer = rawOptions.server as Record<string, unknown>;
+  if (combined.server && typeof combined.server === "object") {
+    const rawServer = combined.server as Record<string, unknown>;
     for (const key of UNSUPPORTED_SERVER_KEYS) {
       if (rawServer[key] !== undefined) {
         throw new Error(
@@ -31,5 +37,5 @@ export function resolveMastraOptions(
     }
   }
 
-  return { ...rawOptions };
+  return combined;
 }

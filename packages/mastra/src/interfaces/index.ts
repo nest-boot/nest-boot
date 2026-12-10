@@ -14,5 +14,6 @@ export type { MastraServerModuleOptions } from "../types/mastra-server-module-op
 export type { BaseAgentDefinition } from "./base-agent-definition.interface.js";
 export type { BaseToolSchemas } from "./base-tool-schemas.interface.js";
 export type { BaseWorkflowLifecycleHooks } from "./base-workflow-lifecycle-hooks.interface.js";
+export type { MastraModuleExtras } from "./mastra-module-extras.interface.js";
 export type { MastraServerOptions } from "./mastra-server-options.interface.js";
 export type { MastraStudioOptions } from "./mastra-studio-options.interface.js";

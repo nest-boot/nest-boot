@@ -30,7 +30,7 @@ import {
   DEFAULT_MASTRA_SERVER_PREFIX,
   MODULE_OPTIONS_TOKEN,
 } from "../mastra.constants.js";
-import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+import type { ResolvedMastraModuleOptions } from "../types/resolved-mastra-module-options.type.js";
 import { getMastraRoutePath } from "../utils/get-mastra-route-path.util.js";
 import { normalizeMastraServerOptions } from "../utils/normalize-mastra-server-options.util.js";
 import { parseQueryParams } from "../utils/parse-query-params.util.js";
@@ -59,7 +59,7 @@ export class MastraController {
 
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
-    moduleOptions: MastraModuleOptions,
+    moduleOptions: ResolvedMastraModuleOptions,
     @Inject(MASTRA_OPTIONS)
     private readonly options: MastraCoreModuleOptions,
     private readonly routeHandlerService: RouteHandlerService,

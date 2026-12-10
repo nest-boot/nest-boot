@@ -1,6 +1,4 @@
-import type { JwtAlgorithm } from "../types/jwt-algorithm.type.js";
-
-/** Options for the JWKS endpoint and its signing keys. */
+/** Synchronous HTTP endpoint options for the JWKS controller. */
 export interface JwksOptions {
   /** HTTP route path, defaulting to `/.well-known/jwks.json`. */
   path?: string;
@@ -11,14 +9,5 @@ export interface JwksOptions {
    * Supports both metadata decorators (such as `Public()` or `SkipThrottle()`) and
    * Nest enhancers (`@UseGuards`, `@UseInterceptors`, `@UsePipes`, `@UseFilters`).
    */
-  decorators?: ClassDecorator[];
-
-  /** Signing key algorithm, defaulting to `"Ed25519"`. */
-  alg?: JwtAlgorithm;
-
-  /** How long a key signs new tokens, in seconds. Defaults to 30 days. */
-  rotationInterval?: number;
-
-  /** How long an expired signing key can still verify tokens, in seconds. Defaults to 30 days. */
-  gracePeriod?: number;
+  decorators?: readonly ClassDecorator[];
 }

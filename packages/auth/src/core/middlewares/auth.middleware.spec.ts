@@ -38,7 +38,7 @@ async function createMiddleware(
   getCurrentAuthenticatedSession: Mock,
   findOne: Mock,
   validate = vi.fn(),
-  options: Partial<AuthModuleOptions> = { workspace: { enabled: true } },
+  options: Partial<AuthModuleOptions> = { features: { workspace: true } },
 ) {
   const sessionService = {
     getCurrentAuthenticatedSession,
@@ -60,9 +60,9 @@ async function createMiddleware(
         provide: MODULE_OPTIONS_TOKEN,
         useValue: withAuthTestFeatures({
           ...options,
-          workspace: {
-            ...options.workspace,
-            enabled: options.workspace?.enabled ?? true,
+          features: {
+            workspace: true,
+            ...options.features,
           },
         }),
       },
@@ -113,7 +113,7 @@ describe("AuthMiddleware", () => {
       vi.fn().mockResolvedValue(null),
       findOne,
       vi.fn(),
-      { workspace: { enabled: false } },
+      { features: { workspace: false } },
     );
     const request = {
       headers: {
@@ -255,7 +255,6 @@ describe("AuthMiddleware", () => {
         {
           user: { roles: { editor: ["User:READ"] } },
           workspace: {
-            enabled: true,
             roles: { manager: ["Workspace:UPDATE"] },
           },
         },
@@ -343,7 +342,6 @@ describe("AuthMiddleware", () => {
         {
           user: { roles: { editor: ["user:read", "user:update"] } },
           workspace: {
-            enabled: true,
             roles: { manager: ["workspace-member:read", "workspace:update"] },
           },
         },

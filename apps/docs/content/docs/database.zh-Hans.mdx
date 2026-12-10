@@ -70,19 +70,19 @@ export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
 
 ### 内置默认项一览
 
-| 配置项                         | 默认值                                                  | 行为说明                                                                                                                                              |
-| ------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dataloader`                   | `DataloaderType.ALL`                                    | 在每个上下文 `EntityManager` 内自动批量合并并发的 `Ref.load()` 与 `Collection.load()` 查询。                                                          |
-| `entityRepository`             | `EntityRepository`                                      | 默认 SQL Repository 基类，内置 DataLoader `load` / `loadOrFail`、`findOneOrFail` 与 `chunkById`。                                                     |
-| `findOneOrFailHandler`         | `NotFoundException`                                     | 未命中记录时抛出 NestJS HTTP `404`（`"<Entity> not found"`）。                                                                                        |
-| `timezone`                     | `"UTC"`                                                 | 数据库时间戳读写统一标准化为 UTC。                                                                                                                    |
-| `metadataProvider`             | `TsMorphMetadataProvider`                               | 基于 TypeScript 源码/声明精准提取实体类型元数据。                                                                                                     |
-| `metadataCache`                | `{ enabled: false }`                                    | 默认关闭元数据文件缓存，确保 `@Entity({ policies })` 中的动态回调函数始终正常求值。                                                                   |
-| `schemaGenerator.ignoreSchema` | `["mastra"]`                                            | 在 Schema 对比与迁移生成时忽略 `@nest-boot/mastra` 独立管理的外部 Schema。                                                                            |
-| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`    | 自动与 `DatabaseModule.forFeature` 以及框架模块（`AuthModule`、`FileModule`、`JwtModule`、`QueueApiModule`、`CustomFieldModule`）注册的实体合并发现。 |
-| `migrations`                   | `dist/database/migrations`（`src/database/migrations`） | `nb database migration` 的编译后与源码迁移文件目录。                                                                                                  |
-| `seeder`                       | `dist/database/seeders`（`src/database/seeders`）       | `nb database seeder` 的目录配置（默认入口为 `"DatabaseSeeder"`）。                                                                                    |
-| `healthCheck`                  | `true`                                                  | 默认自动挂载 `HealthCheckModule`（`/health`）并注册数据库连通性探针；传入 `healthCheck: false` 可关闭。                                               |
+| 配置项                         | 默认值                                                  | 行为说明                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataloader`                   | `DataloaderType.ALL`                                    | 在每个上下文 `EntityManager` 内自动批量合并并发的 `Ref.load()` 与 `Collection.load()` 查询。                                                                        |
+| `entityRepository`             | `EntityRepository`                                      | 默认 SQL Repository 基类，内置 DataLoader `load` / `loadOrFail`、`findOneOrFail` 与 `chunkById`。                                                                   |
+| `findOneOrFailHandler`         | `NotFoundException`                                     | 未命中记录时抛出 NestJS HTTP `404`（`"<Entity> not found"`）。                                                                                                      |
+| `timezone`                     | `"UTC"`                                                 | 数据库时间戳读写统一标准化为 UTC。                                                                                                                                  |
+| `metadataProvider`             | `TsMorphMetadataProvider`                               | 基于 TypeScript 源码/声明精准提取实体类型元数据。                                                                                                                   |
+| `metadataCache`                | `{ enabled: false }`                                    | 默认关闭元数据文件缓存，确保 `@Entity({ policies })` 中的动态回调函数始终正常求值。                                                                                 |
+| `schemaGenerator.ignoreSchema` | `["mastra"]`                                            | 在 Schema 对比与迁移生成时忽略 `@nest-boot/mastra` 独立管理的外部 Schema。                                                                                          |
+| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`    | 自动与 `DatabaseModule.forFeature` 以及框架模块（`AuthModule`、`FileModule`、`JwtModule`、`QueueApiModule`、`CustomFieldModule`）注册的实体合并发现。               |
+| `migrations`                   | `dist/database/migrations`（`src/database/migrations`） | `nb database migration` 的编译后与源码迁移文件目录。                                                                                                                |
+| `seeder`                       | `dist/database/seeders`（`src/database/seeders`）       | `nb database seeder` 的目录配置（默认入口为 `"DatabaseSeeder"`）。                                                                                                  |
+| `healthCheck`                  | `true`                                                  | 默认向 `HealthCheckRegistry` 注册数据库连通性探针（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可暴露 `GET /health`）；传入 `healthCheck: false` 可关闭。 |
 
 ## 使用 `BaseEntity` 建模实体
 

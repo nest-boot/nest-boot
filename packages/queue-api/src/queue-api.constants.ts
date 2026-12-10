@@ -1,1 +1,0 @@
-export const MODULE_OPTIONS_TOKEN = Symbol("QUEUE_API_MODULE_OPTIONS");

@@ -82,7 +82,7 @@ export const DatabaseDynamicModule = DatabaseModule.forRootAsync({
 | `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`   | Merged automatically with entities registered via `DatabaseModule.forFeature` and framework modules (`AuthModule`, `FileModule`, `JwtModule`, `QueueApiModule`, `CustomFieldModule`). |
 | `migrations`                   | `dist/database/migrations` (`src/database/migrations`) | Output and execution paths for `nb database migration`.                                                                                                                               |
 | `seeder`                       | `dist/database/seeders` (`src/database/seeders`)       | Output and execution paths for `nb database seeder` (`defaultSeeder: "DatabaseSeeder"`).                                                                                              |
-| `healthCheck`                  | `true`                                                 | Automatically registers `HealthCheckModule` (`/health`) and a database connectivity probe unless `healthCheck: false` is passed.                                                      |
+| `healthCheck`                  | `true`                                                 | Registers a database connectivity probe into `HealthCheckRegistry` unless `healthCheck: false` is passed (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`). |
 
 ## Modeling Entities with `BaseEntity`
 

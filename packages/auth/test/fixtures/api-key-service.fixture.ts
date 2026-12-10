@@ -154,7 +154,8 @@ export function createService(
   em.transactional.mockImplementation(async (callback) => await callback(em));
   const options = {
     ...configuration,
-    workspace: { ...configuration.workspace, enabled: true },
+    features: { workspace: true },
+    workspace: { ...configuration.workspace },
   } as unknown as AuthModuleOptions;
   const authorization = {
     assertCurrentUser: vi

@@ -79,7 +79,7 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
             secret:
               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
             baseURL: "http://localhost:3000",
-            workspace: { enabled: true },
+            features: { workspace: true },
             buildAbility: ({ builder: { cannot } }) => {
               if (blockedCreationField) {
                 cannot("write", SystemApiKey, [blockedCreationField]);

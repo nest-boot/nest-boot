@@ -71,7 +71,7 @@ describe("Job queries over HTTP with Redis and PostgreSQL", () => {
     fixture = await createRedisFixture();
     const module = await Test.createTestingModule({
       imports: [
-        QueueApiModule,
+        QueueApiModule.forRoot(),
         DatabaseModule.forRoot(fixture.databaseOptions),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],

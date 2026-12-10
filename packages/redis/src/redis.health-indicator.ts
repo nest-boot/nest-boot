@@ -26,7 +26,7 @@ export class RedisHealthIndicator implements OnModuleInit {
   /** Registers a Redis check when HealthCheckModule is present and enabled. */
   onModuleInit(): void {
     const registry = this.resolveRegistry();
-    if (!registry?.enabled) {
+    if (!registry) {
       return;
     }
     registry.register(() => this.pingCheck());

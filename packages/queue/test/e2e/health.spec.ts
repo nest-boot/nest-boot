@@ -57,7 +57,7 @@ describe("Queue health HTTP integration", () => {
       ? QueueModule
       : QueueModule.forRoot({ healthCheck: false });
     const module = await Test.createTestingModule({
-      imports: [queueModule],
+      imports: [...(enabled ? [HealthCheckModule.forRoot()] : []), queueModule],
       providers: [
         ...queues,
         { provide: "QUEUE_ALIAS", useExisting: EmailQueue },
@@ -115,7 +115,7 @@ describe("Queue health HTTP integration", () => {
     },
   );
 
-  it("unmounts /health when HealthCheckModule.forRoot({ enabled: false }) overrides auto-registration", async () => {
+  it("does not expose /health unless HealthCheckModule.forRoot() is imported", async () => {
     fixture = await createRedisFixture();
     const connection = fixture.connection;
     @Queue("disabled-probe")
@@ -125,7 +125,7 @@ describe("Queue health HTTP integration", () => {
       }
     }
     const module = await Test.createTestingModule({
-      imports: [HealthCheckModule.forRoot({ enabled: false }), QueueModule],
+      imports: [QueueModule],
       providers: [DisabledProbeQueue],
     })
       .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
@@ -134,7 +134,6 @@ describe("Queue health HTTP integration", () => {
     await app.get(DisabledProbeQueue).waitUntilReady();
     await app.listen(0, "127.0.0.1");
 
-    expect(app.get(HealthCheckRegistry).healthIndicators).toEqual([]);
     expect((await health()).status).toBe(404);
   });
 

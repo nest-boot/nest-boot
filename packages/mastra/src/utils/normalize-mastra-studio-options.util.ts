@@ -1,17 +1,22 @@
+import type { MastraModuleExtras } from "../interfaces/mastra-module-extras.interface.js";
 import type { MastraStudioOptions } from "../interfaces/mastra-studio-options.interface.js";
-import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
 import { isPlainObject } from "./is-plain-object.util.js";
 
 /**
  * Normalizes the `studio` option into concrete boolean flags.
- * @param studio - Raw `studio` module option
- * @param serverEnabled - Whether Mastra HTTP server routes are enabled (default: `false`)
- * @returns Normalized Studio options
+ * @param studio - Raw `studio` module option.
+ * @param serverEnabled - Whether Mastra HTTP server routes are enabled (default: `false`).
+ * @returns Normalized Studio options.
+ * @throws {Error} When `studio` or its boolean flags are invalid.
  */
 export function normalizeMastraStudioOptions(
-  studio?: MastraModuleOptions["studio"],
+  studio?: MastraModuleExtras["studio"],
   serverEnabled = false,
-): Required<MastraStudioOptions> {
+): {
+  enabled: boolean;
+  hideCloudCta: boolean;
+  telemetryDisabled: boolean;
+} {
   if (
     studio !== undefined &&
     typeof studio !== "boolean" &&
@@ -30,6 +35,14 @@ export function normalizeMastraStudioOptions(
     };
   }
 
+  if (studio === undefined) {
+    return {
+      enabled: serverEnabled,
+      hideCloudCta: true,
+      telemetryDisabled: true,
+    };
+  }
+
   if (studio === true) {
     return {
       enabled: true,
@@ -38,10 +51,7 @@ export function normalizeMastraStudioOptions(
     };
   }
 
-  const config: MastraStudioOptions = studio ?? {};
-  if (config.enabled !== undefined && typeof config.enabled !== "boolean") {
-    throw new Error("Mastra studio.enabled must be a boolean");
-  }
+  const config: MastraStudioOptions = studio;
   if (
     config.hideCloudCta !== undefined &&
     typeof config.hideCloudCta !== "boolean"
@@ -56,7 +66,7 @@ export function normalizeMastraStudioOptions(
   }
 
   return {
-    enabled: config.enabled ?? serverEnabled,
+    enabled: true,
     hideCloudCta: config.hideCloudCta ?? true,
     telemetryDisabled: config.telemetryDisabled ?? true,
   };

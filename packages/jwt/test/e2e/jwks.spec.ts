@@ -33,6 +33,7 @@ import { type Observable } from "rxjs";
 
 import { JwksController } from "../../src/controllers/jwks.controller.js";
 import { Jwk } from "../../src/entities/jwk.entity.js";
+import type { JwtModuleExtras } from "../../src/interfaces/jwt-module-extras.interface.js";
 import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.interface.js";
 import { JwtModule } from "../../src/jwt.module.js";
 import { JwtService } from "../../src/services/jwt.service.js";
@@ -204,7 +205,7 @@ describe("standalone JWT module", () => {
           dbName: "memory://",
           entities: [],
         }),
-        JwtModule,
+        JwtModule.forRoot(),
       ],
       controllers: [ProtectedController],
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
@@ -478,11 +479,9 @@ describe("standalone JWT module", () => {
     vi.stubEnv("AUTH_URL", "http://auth.example");
     vi.stubEnv("APP_URL", "http://app.example");
     const rotatedOptions: JwtModuleOptions = {
-      jwks: {
-        alg: "ES256",
-        rotationInterval: 10,
-        gracePeriod: 20,
-      },
+      alg: "ES256",
+      rotationInterval: 10,
+      gracePeriod: 20,
     };
     const url = await createApp(rotatedOptions);
     const configService = app.get(ConfigService);
@@ -491,11 +490,9 @@ describe("standalone JWT module", () => {
       sharedOrm.em,
       resolveJwtOptions(
         {
-          jwks: {
-            alg: "ES256",
-            rotationInterval: 10,
-            gracePeriod: 50,
-          },
+          alg: "ES256",
+          rotationInterval: 10,
+          gracePeriod: 50,
         },
         configService,
       ),
@@ -503,7 +500,7 @@ describe("standalone JWT module", () => {
     const firstSigner = app.get(JwtService);
     const nextAlgOptions: JwtModuleOptions = {
       ...rotatedOptions,
-      jwks: { ...rotatedOptions.jwks, alg: "ES512" },
+      alg: "ES512",
     };
     const secondSigner = new JwtService(
       sharedOrm.em,
@@ -745,7 +742,7 @@ describe("standalone JWT module", () => {
    * @returns URL of the listening server.
    */
   async function createApp(
-    overrides: JwtModuleOptions = {},
+    overrides: JwtModuleOptions & JwtModuleExtras = {},
     prefix?: string,
     asyncOptions = false,
     exclude: string[] = [],
@@ -753,11 +750,13 @@ describe("standalone JWT module", () => {
     withGlobalGuard = false,
   ) {
     vi.stubEnv("CRYPT_SECRET", secret);
+    const { jwks, ...runtimeOptions } = overrides;
     @Module({
       imports: [
         asyncOptions
           ? JwtModule.forRootAsync({
-              useFactory: () => Promise.resolve(overrides),
+              ...(jwks !== undefined ? { jwks } : {}),
+              useFactory: () => Promise.resolve(runtimeOptions),
             })
           : JwtModule.forRoot(overrides),
       ],

@@ -32,7 +32,7 @@ import { Test } from "@nestjs/testing";
 import {
   ConditionalModule,
   ConfigurableModuleBuilder,
-  createDynamicController,
+  configureController,
   IS_PUBLIC_KEY,
   Public,
 } from "../../src/index.js";
@@ -617,13 +617,6 @@ describe("ConditionalModule (e2e)", () => {
     })
     class BannerModule extends SyncConfigurableClass {}
 
-    const {
-      ConfigurableModuleClass: AsyncConfigurableClass,
-      MODULE_OPTIONS_TOKEN: ASYNC_OPTIONS_TOKEN,
-    } = new ConfigurableModuleBuilder<CustomEndpointOptions>()
-      .setClassMethodName("forRoot")
-      .build();
-
     @Controller()
     class BaseReportController {
       @Get("summary")
@@ -632,27 +625,22 @@ describe("ConditionalModule (e2e)", () => {
       }
     }
 
-    const dynamicReportController = createDynamicController(
-      BaseReportController,
-      {
-        inject: [{ token: ASYNC_OPTIONS_TOKEN, optional: true }],
-        useFactory: (options?: CustomEndpointOptions) => ({
-          path: options?.path ?? "/reports",
-          decorators: options?.decorators ?? [],
-        }),
-      },
-    );
+    const { ConfigurableModuleClass: AsyncConfigurableClass } =
+      new ConfigurableModuleBuilder<Record<string, unknown>>()
+        .setClassMethodName("forRoot")
+        .setExtras<CustomEndpointOptions>(
+          { path: "/reports", decorators: [] },
+          (definition, extras) => ({
+            ...definition,
+            controllers: [
+              ...(definition.controllers ?? []),
+              configureController(BaseReportController, extras),
+            ],
+          }),
+        )
+        .build();
 
-    @Module({
-      controllers: [dynamicReportController.controller],
-      providers: [dynamicReportController.provider],
-    })
-    class ReportCoreModule {}
-
-    @Module({
-      imports: [ReportCoreModule],
-      exports: [ReportCoreModule],
-    })
+    @Module({})
     class ReportModule extends AsyncConfigurableClass {}
 
     const moduleRef = await Test.createTestingModule({
@@ -664,14 +652,13 @@ describe("ConditionalModule (e2e)", () => {
         ConditionalModule.registerWhen(
           () =>
             ReportModule.forRootAsync({
+              path: "/custom-reports",
+              decorators: [UseGuards(MetricsSecretGuard)],
               imports: [MetricsAuthModule],
               inject: [AUTH_SECRET],
               useFactory: async (secret: string) => {
                 await nextTurn();
-                return {
-                  path: secret ? "/custom-reports" : "/fallback",
-                  decorators: [UseGuards(MetricsSecretGuard)],
-                };
+                return { secret };
               },
             }),
           { useFactory: () => true },

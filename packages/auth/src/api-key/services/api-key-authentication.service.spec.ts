@@ -77,7 +77,7 @@ function fixture() {
     service: new ApiKeyAuthenticationService(
       em as unknown as EntityManager,
       withAuthTestFeatures({
-        workspace: { enabled: true },
+        features: { workspace: true },
       }),
     ),
   };
@@ -280,8 +280,9 @@ describe("API-key authentication", () => {
 describe("optional workspace behavior", () => {
   it.each([
     {},
-    { apiKey: { enabled: true } },
-    { apiKey: { enabled: false, user: { enabled: true } } },
+    { features: {} },
+    { features: { apiKey: {} } },
+    { features: { apiKey: { user: false, workspace: false, system: false } } },
   ])(
     "rejects disabled credentials before querying persistence (%j)",
     async (options) => {
@@ -314,7 +315,7 @@ describe("optional workspace behavior", () => {
     };
     const service = new ApiKeyAuthenticationService(
       em as unknown as EntityManager,
-      { apiKey: { enabled: true, user: { enabled: true } } },
+      { features: { apiKey: { user: true } } },
     );
     await expect(service.validate("personal-key")).resolves.toMatchObject({
       ownerType: "user",

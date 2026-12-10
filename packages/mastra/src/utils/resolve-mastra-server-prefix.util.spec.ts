@@ -24,12 +24,11 @@ describe("normalize-mastra-options.util", () => {
     });
     expect(
       normalizeMastraServerOptions({
-        enabled: false,
         prefix: "/v2/mastra",
         rateLimitOptions: { enabled: false },
       }),
     ).toEqual({
-      enabled: false,
+      enabled: true,
       serverOptions: {
         prefix: "/v2/mastra",
         rateLimitOptions: { enabled: false },
@@ -58,7 +57,7 @@ describe("normalize-mastra-options.util", () => {
     });
     expect(
       normalizeMastraStudioOptions(
-        { enabled: true, hideCloudCta: false, telemetryDisabled: false },
+        { hideCloudCta: false, telemetryDisabled: false },
         false,
       ),
     ).toEqual({
@@ -78,16 +77,9 @@ describe("normalize-mastra-options.util", () => {
     expect(() => normalizeMastraServerOptions([] as never)).toThrow(
       "Mastra server option must be a boolean or an options object",
     );
-    expect(() =>
-      normalizeMastraServerOptions({ enabled: "false" as never }),
-    ).toThrow("Mastra server.enabled must be a boolean");
-
     expect(() => normalizeMastraStudioOptions("false" as never)).toThrow(
       "Mastra studio option must be a boolean or an options object",
     );
-    expect(() =>
-      normalizeMastraStudioOptions({ enabled: "false" as never }),
-    ).toThrow("Mastra studio.enabled must be a boolean");
     expect(() =>
       normalizeMastraStudioOptions({ hideCloudCta: "false" as never }),
     ).toThrow("Mastra studio.hideCloudCta must be a boolean");

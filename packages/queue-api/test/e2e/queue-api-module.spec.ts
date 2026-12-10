@@ -72,6 +72,7 @@ it.each([true, false])(
     const module = await Test.createTestingModule({
       imports: [
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+        QueueApiModule.forRoot(),
         QueueApiModule,
       ],
       providers: workspaceEnabled
@@ -214,11 +215,10 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
   @Module({
     imports: [
       QueueApiModule.forRootAsync({
+        decorators: [ExtraTag(), UseGuards(ExtraTagGuard)],
         useFactory: async () => {
           await new Promise<void>((resolve) => setImmediate(resolve));
-          return {
-            decorators: [ExtraTag(), UseGuards(ExtraTagGuard)],
-          };
+          return {};
         },
       }),
     ],

@@ -20,6 +20,7 @@ import {
   type ExecutionContext,
   Injectable,
   Module,
+  Scope,
   SetMetadata,
 } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
@@ -106,7 +107,7 @@ describe("FileModule GraphQL registration", () => {
     const module = await Test.createTestingModule({
       imports: [
         FileTestModule,
-        AuthModule.forRoot({ workspace: { enabled: true } }),
+        AuthModule.forRoot({ features: { workspace: true } }),
         FileModule.forRoot(testStorage),
         DatabaseModule.forFeature({
           entities: [InternalNote, PublicNote, PersonalDraft],
@@ -123,6 +124,7 @@ describe("FileModule GraphQL registration", () => {
         NoteResolver,
         {
           provide: APP_GUARD,
+          scope: Scope.REQUEST,
           useFactory: () => ({
             canActivate(context: ExecutionContext) {
               guardedHandlers.add(context.getHandler().name);

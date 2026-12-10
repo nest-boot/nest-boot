@@ -11,7 +11,7 @@ import { NotFoundException, PayloadTooLargeException } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 import type { Request, Response } from "express";
 
-import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
+import type { ResolvedMastraModuleOptions } from "../types/resolved-mastra-module-options.type.js";
 import { MastraController } from "./mastra.controller.js";
 
 /**
@@ -50,7 +50,7 @@ function createMockRequest(
 }
 
 interface ControllerHarnessOptions {
-  moduleOptions?: MastraModuleOptions;
+  moduleOptions?: ResolvedMastraModuleOptions;
   coreOptions?: Partial<MastraCoreModuleOptions>;
   globalPrefix?: string;
 }

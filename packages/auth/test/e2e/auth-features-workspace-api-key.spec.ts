@@ -3,8 +3,10 @@ import { verifyAuthFeatures } from "../fixtures/auth-feature-bootstrap.fixture.j
 it("enables workspace credentials without user credentials or administration", async () => {
   await verifyAuthFeatures(
     {
-      workspace: { enabled: true },
-      apiKey: { enabled: true, workspace: { enabled: true } },
+      features: {
+        workspace: true,
+        apiKey: { workspace: true },
+      },
     },
     { admin: false, workspace: true, owners: ["WorkspaceMember"] },
   );

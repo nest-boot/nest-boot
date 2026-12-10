@@ -15,7 +15,6 @@ import {
   StreamingInterceptor,
   TracingInterceptor,
 } from "@mastra/nestjs";
-import { createDynamicController } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import {
   Inject,
@@ -31,35 +30,34 @@ import { DiscoveryModule } from "@nestjs/core";
 import { MastraController } from "./controllers/mastra.controller.js";
 import {
   MASTRA_CONTROLLER_TYPE,
+  MASTRA_EXTRAS_TOKEN,
   MODULE_OPTIONS_TOKEN,
 } from "./mastra.constants.js";
 import { MastraManager } from "./mastra.manager.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./mastra.module-definition.js";
 import { MastraStudioMiddleware } from "./mastra-studio.middleware.js";
-import type { MastraModuleOptions } from "./types/mastra-module-options.type.js";
+import type { ResolvedMastraModuleOptions } from "./types/resolved-mastra-module-options.type.js";
 import { configureMastraMiddlewares } from "./utils/configure-mastra-middlewares.util.js";
 import { extractMastraCoreConfig } from "./utils/extract-mastra-core-config.util.js";
 import { normalizeMastraServerOptions } from "./utils/normalize-mastra-server-options.util.js";
-import { resolveMastraControllerOptions } from "./utils/resolve-mastra-controller-options.util.js";
 import { resolveMastraOptions } from "./utils/resolve-mastra-options.util.js";
-
-const mastraController = createDynamicController(MastraController, {
-  inject: [MODULE_OPTIONS_TOKEN],
-  useFactory: (options: MastraModuleOptions) =>
-    resolveMastraControllerOptions(options.server),
-});
 
 const MASTRA_PROVIDERS: Provider[] = [
   {
     provide: MODULE_OPTIONS_TOKEN,
-    inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
+    inject: [
+      { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
+      { token: MASTRA_EXTRAS_TOKEN, optional: true },
+    ],
     useFactory: resolveMastraOptions,
   },
   {
     provide: Mastra,
     inject: [MODULE_OPTIONS_TOKEN, ConfigService],
-    useFactory: (options: MastraModuleOptions, configService: ConfigService) =>
-      new Mastra(extractMastraCoreConfig(options, configService)),
+    useFactory: (
+      options: ResolvedMastraModuleOptions,
+      configService: ConfigService,
+    ) => new Mastra(extractMastraCoreConfig(options, configService)),
   },
   {
     provide: MASTRA,
@@ -70,7 +68,7 @@ const MASTRA_PROVIDERS: Provider[] = [
     inject: [Mastra, MODULE_OPTIONS_TOKEN],
     useFactory: (
       mastra: Mastra,
-      options: MastraModuleOptions,
+      options: ResolvedMastraModuleOptions,
     ): MastraCoreModuleOptions => ({
       ...normalizeMastraServerOptions(options.server).serverOptions,
       mastra,
@@ -91,24 +89,32 @@ const MASTRA_PROVIDERS: Provider[] = [
   MastraExceptionFilter,
   MastraManager,
   MastraStudioMiddleware,
-  mastraController.provider,
-  {
-    provide: MASTRA_CONTROLLER_TYPE,
-    useExisting: mastraController.provider.provide,
-  },
 ];
 
-/** Singleton core module hosting the Mastra instance, manager, and optional HTTP controller. */
+/** Singleton core module hosting the Mastra instance, manager, and shared server providers. */
 @Module({
   imports: [ConfigModule, DiscoveryModule],
-  controllers: [mastraController.controller],
   providers: MASTRA_PROVIDERS,
-  exports: [MODULE_OPTIONS_TOKEN, MASTRA, Mastra, MastraService],
+  exports: [
+    MODULE_OPTIONS_TOKEN,
+    MASTRA,
+    MASTRA_OPTIONS,
+    Mastra,
+    MastraService,
+    RouteHandlerService,
+    RequestContextService,
+    ShutdownService,
+    MastraThrottleGuard,
+    TracingInterceptor,
+    StreamingInterceptor,
+    RequestTrackingInterceptor,
+    MastraExceptionFilter,
+  ],
 })
 export class MastraCoreModule implements NestModule {
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: MastraModuleOptions = {},
+    private readonly options: ResolvedMastraModuleOptions = {},
     @Optional()
     @Inject(MASTRA_CONTROLLER_TYPE)
     private readonly controllerType?: Type<MastraController>,
@@ -116,8 +122,8 @@ export class MastraCoreModule implements NestModule {
 
   /**
    * Mounts Mastra Studio middleware at `${prefix}/studio` and Mastra JSON/body-limit
-   * middleware scoped to the dynamic `MastraController` subclass when enabled.
-   * @param consumer - NestJS middleware consumer
+   * middleware scoped to the configured `MastraController` subclass when enabled.
+   * @param consumer - NestJS middleware consumer.
    */
   configure(consumer: MiddlewareConsumer): void {
     configureMastraMiddlewares(consumer, this.options, this.controllerType);

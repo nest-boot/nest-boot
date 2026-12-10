@@ -20,6 +20,7 @@ import type { AuthContextPatch } from "../interfaces/auth-context-patch.interfac
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { AuthContextService } from "../services/auth-context.service.js";
 import { SessionService } from "../services/session.service.js";
+import { resolveAuthFeatures } from "../utils/resolve-auth-features.util.js";
 
 /** Resolves and publishes the authentication context for an incoming HTTP request. */
 @Injectable()
@@ -37,7 +38,11 @@ export class AuthMiddleware implements NestMiddleware {
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
     private readonly sessionService: SessionService,
-    private readonly apiKeyAuthenticationService: ApiKeyAuthenticationService,
+    @Optional()
+    @Inject(ApiKeyAuthenticationService)
+    private readonly apiKeyAuthenticationService:
+      | ApiKeyAuthenticationService
+      | undefined,
     private readonly em: EntityManager,
     private readonly authContextService: AuthContextService,
   ) {}
@@ -119,7 +124,7 @@ export class AuthMiddleware implements NestMiddleware {
   }
 
   private async findSelectedWorkspace(req: Request): Promise<Workspace | null> {
-    if (this.options.workspace?.enabled !== true) {
+    if (!resolveAuthFeatures(this.options).workspace) {
       return null;
     }
     const header = req.headers["x-workspace"];

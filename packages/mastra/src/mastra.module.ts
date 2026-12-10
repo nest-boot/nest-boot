@@ -10,7 +10,7 @@ import type { MastraModuleAsyncOptions } from "./types/mastra-module-async-optio
  * Runs in headless mode by default (sharing a single `Mastra` instance and
  * automatically discovering all singleton `BaseAgent` / `Agent` and
  * `BaseWorkflow` / `Workflow` providers). When `server` is enabled via `forRoot`
- * or `forRootAsync`, mounts a dynamic `MastraController` at `server.prefix`
+ * or `forRootAsync`, mounts a configured `MastraController` at `server.prefix`
  * (defaulting to `/api/mastra`) and bundled Mastra Studio at `${prefix}/studio`.
  */
 @Module({
@@ -19,10 +19,10 @@ import type { MastraModuleAsyncOptions } from "./types/mastra-module-async-optio
 })
 export class MastraModule extends ConfigurableModuleClass {
   /**
-   * Configures `MastraModule` asynchronously. Headless unless the resolved
-   * options enable `server` (`true` or an options object with `enabled !== false`).
-   * @param options - Asynchronous Mastra module options
-   * @returns Configured dynamic module
+   * Configures `MastraModule` asynchronously. Headless unless `options.server`
+   * is enabled (`true` or an options object).
+   * @param options - Asynchronous Mastra module options.
+   * @returns Configured dynamic module.
    */
   static override forRootAsync(
     options: MastraModuleAsyncOptions,

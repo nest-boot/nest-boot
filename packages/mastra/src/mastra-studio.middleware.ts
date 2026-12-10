@@ -21,7 +21,7 @@ import type { NextFunction, Request, Response, Router } from "express";
 import express from "express";
 
 import { MODULE_OPTIONS_TOKEN } from "./mastra.constants.js";
-import type { MastraModuleOptions } from "./types/mastra-module-options.type.js";
+import type { ResolvedMastraModuleOptions } from "./types/resolved-mastra-module-options.type.js";
 import { isGlobalPrefixExcluded } from "./utils/is-global-prefix-excluded.util.js";
 import { looksLikeMissingAsset } from "./utils/looks-like-missing-asset.util.js";
 import { normalizeMastraServerOptions } from "./utils/normalize-mastra-server-options.util.js";
@@ -42,7 +42,7 @@ export class MastraStudioMiddleware
 
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: MastraModuleOptions,
+    private readonly options: ResolvedMastraModuleOptions,
     @Optional() private readonly applicationConfig?: ApplicationConfig,
   ) {}
 

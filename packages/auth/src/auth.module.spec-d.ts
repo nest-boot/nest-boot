@@ -101,6 +101,10 @@ expectTypeOf(invalidRole).toEqualTypeOf<never>();
 expectTypeOf(invalidPermission).toEqualTypeOf<never>();
 
 AuthModule.forRoot({
+  features: {
+    workspace: true,
+    apiKey: { user: true },
+  },
   buildAbility: ({ builder, permissions }) => {
     expectTypeOf(builder).toEqualTypeOf<AbilityBuilder<AuthAbility>>();
     expectTypeOf<BuildAbilityContext["builder"]>().toEqualTypeOf<
@@ -126,7 +130,6 @@ AuthModule.forRoot({
     adminRoles: ["super-admin"],
   },
   workspace: {
-    enabled: true,
     permissions: ["workspace-api-key:write"],
     roles: { "team-owner": ["workspace-api-key:write", "workspace:update"] },
     creatorRole: "team-owner",
@@ -156,8 +159,8 @@ AuthModule.forRoot({
   },
 });
 AuthModule.forRoot({
+  features: { workspace: true },
   workspace: {
-    enabled: true,
     roles: { leader: [], guest: [] },
     // @ts-expect-error The creator role must reference a configured key.
     creatorRole: "missing-role",
@@ -171,6 +174,11 @@ AuthModule.forRoot({
   },
 });
 AuthModule.forRootAsync({
+  features: {
+    admin: true,
+    workspace: true,
+    apiKey: { user: true },
+  },
   useFactory: () => ({
     user: {
       permissions: ["report:read"],
@@ -178,6 +186,12 @@ AuthModule.forRootAsync({
       defaultRole: "super-admin",
       adminRoles: ["super-admin"],
     },
+  }),
+});
+AuthModule.forRootAsync({
+  // @ts-expect-error Feature topology must be declared synchronously at the top level, not in useFactory.
+  useFactory: () => ({
+    features: { workspace: true },
   }),
 });
 AuthModule.forRootAsync({
@@ -213,8 +227,9 @@ AuthModule.forRootAsync({
 
 declare const dynamicPermission: string;
 AuthModule.forRoot({
+  features: { workspace: true, apiKey: { user: true, workspace: true } },
   user: { permissions: ["report:read"] },
-  workspace: { enabled: true, permissions: ["project:read"] },
+  workspace: { permissions: ["project:read"] },
   apiKey: {
     user: { defaultPermissions: ["user:read", "report:read", "project:read"] },
     workspace: { defaultPermissions: ["project:read"] },
@@ -245,8 +260,9 @@ AuthModule.forRoot({
   },
 });
 AuthModule.forRoot({
+  features: { workspace: true },
   user: { permissions: ["report:read"] },
-  workspace: { enabled: true, permissions: ["project:read"] },
+  workspace: { permissions: ["project:read"] },
   buildAbility: ({
     builder: { can, cannot },
     user,
@@ -284,26 +300,42 @@ AuthModule.forRoot({
 function removedApiKeyConfiguration() {
   AuthModule.forRoot({
     apiKey: {
-      enabled: true,
       // @ts-expect-error use apiKey.workspace instead of the removed member configuration
-      member: { enabled: true },
+      member: { defaultPrefix: "m_" },
     },
   });
   AuthModule.forRoot({
     apiKey: {
       // @ts-expect-error use apiKey.system instead of the removed systemAccount configuration
-      systemAccount: { enabled: true },
+      systemAccount: { defaultPrefix: "s_" },
+    },
+  });
+  AuthModule.forRoot({
+    // @ts-expect-error admin feature flag moved to features.admin
+    admin: { enabled: true },
+  });
+  AuthModule.forRoot({
+    workspace: {
+      // @ts-expect-error workspace feature flag moved to features.workspace
+      enabled: true,
+    },
+  });
+  AuthModule.forRoot({
+    apiKey: {
+      // @ts-expect-error apiKey feature flags moved to features.apiKey
+      enabled: true,
     },
   });
 }
 removedApiKeyConfiguration;
 
 AuthModule.forRoot({
-  admin: { enabled: true },
+  features: {
+    admin: true,
+    apiKey: { system: true },
+  },
   apiKey: {
-    enabled: true,
     system: {
-      enabled: true,
       defaultPrefix: "machine_",
       defaultPermissions: ["user:read"],
       // @ts-expect-error system keys accept only the platform permission catalog

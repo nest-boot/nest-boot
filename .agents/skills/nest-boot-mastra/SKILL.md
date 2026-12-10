@@ -11,7 +11,7 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
 
 1. **Headless-first `MastraModule` owned by NestJS HTTP & Auth.**
    - Import `MastraModule` (or `MastraModule.forRoot(options)` / `forRootAsync(options)`) in `AppModule`. By default it runs headless, defaults `idGenerator` to `() => uuidv7()`, auto-discovering singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers and configuring Mastra observability (`MASTRA_DATABASE_URL ?? DATABASE_URL` with `schemaName: "mastra"`, plus optional `MASTRA_CLICKHOUSE_URL`) with `SensitiveDataFilter`.
-   - Never pass standalone Hono server options (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`): NestJS owns HTTP transport and authentication. Set `server: true` to mount the API with the default `GuardAuthorize("manage", Mastra)`. Set `server.prefix` to customize the API path and the top-level `studio` option to configure the embedded UI.
+   - Never pass standalone Hono server options (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`): NestJS owns HTTP transport and authentication. Pass `server?: boolean | MastraServerOptions` and `studio?: boolean | MastraStudioOptions` (no `enabled` property) synchronously at the top level of `MastraModule.forRoot` / `forRootAsync` (not inside `useFactory`): set `server: true` (or `{ prefix, decorators }`) to mount the API with the default `GuardAuthorize("manage", Mastra)`, and use top-level `studio` to configure or disable embedded Studio.
 
 2. **Use `BaseAgent(def)`, `BaseTool(def)`, `BaseStep(def)`, and `BaseWorkflow(def)` in their `@nest-boot/eslint/app` directories.**
    - `agents/<stem>.agent.ts` (`*Agent extends BaseAgent({ name, id?, description? })`)

@@ -7,26 +7,39 @@ description: "@nest-boot/auth 中的三级多态 API Key（UserApiKey、Workspac
 
 ## 启用 API Key 功能
 
-在 [`AuthModule`](/docs/auth/configuration) 中开启总开关 `apiKey.enabled`，并按业务需要分别启用对应的密钥层级：
+在 [`AuthModule`](/docs/auth/configuration) 顶层通过 `features.apiKey` 按需启用对应的密钥层级，并在运行时 `apiKey` 选项中配置令牌前缀或权限上限：
 
-```ts title="src/app/modules/auth-api-key.config.ts"
-import type { AuthModuleApiKeyOptions } from "@nest-boot/auth";
+```ts title="src/app/modules/auth.module.ts"
+import { AuthModule } from "@nest-boot/auth";
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 
-export const apiKeyConfig: AuthModuleApiKeyOptions = {
-  enabled: true,
-  user: {
-    enabled: true,
-    defaultPrefix: "user_",
+export const AuthDynamicModule = AuthModule.forRootAsync({
+  features: {
+    admin: true,
+    workspace: true,
+    apiKey: {
+      user: true,
+      workspace: true, // 要求同时开启 features.workspace: true
+      system: true, // 管理端 GraphQL 与 Service 还需开启 features.admin: true
+    },
   },
-  workspace: {
-    enabled: true, // 要求同时开启 workspace.enabled: true
-    defaultPrefix: "ws_",
-  },
-  system: {
-    enabled: true, // 管理端 GraphQL 与 Service 还需开启 admin.enabled: true
-    defaultPrefix: "sys_",
-  },
-};
+  imports: [ConfigModule],
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
+    apiKey: {
+      user: {
+        defaultPrefix: "user_",
+      },
+      workspace: {
+        defaultPrefix: "ws_",
+      },
+      system: {
+        defaultPrefix: "sys_",
+      },
+    },
+  }),
+});
 ```
 
 ## 三级 API Key 全面对比
@@ -35,7 +48,7 @@ export const apiKeyConfig: AuthModuleApiKeyOptions = {
 | ------------------------------------ | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | **归属主体（Owner）**                | `User`                                                                                      | `WorkspaceMember`（`USER` 或 `SERVICE_ACCOUNT`）                                                                  | `SystemAccount`（独立于自然人的非交互式平台系统账号）                                                                                          |
 | **默认令牌前缀**                     | `user_`                                                                                     | `ws_`                                                                                                             | `sys_`                                                                                                                                         |
-| **所需功能开关**                     | `apiKey.enabled` + `apiKey.user.enabled`                                                    | `apiKey.enabled` + `workspace.enabled` + `apiKey.workspace.enabled`                                               | 请求认证：`apiKey.enabled` + `apiKey.system.enabled`；管理 API：额外要求 `admin.enabled`                                                       |
+| **所需功能开关**                     | `features.apiKey.user`                                                                      | `features.workspace` + `features.apiKey.workspace`                                                                | 请求认证：`features.apiKey.system`；管理 API：额外要求 `features.admin`                                                                        |
 | **允许的权限范围**                   | `UserPermission ∪ WorkspacePermission`                                                      | 仅限 `WorkspacePermission`                                                                                        | **严格仅支持 6 项平台级权限**：`user:read`、`user:update`、`user:delete`、`workspace:read-any`、`workspace:update-any`、`workspace:delete-any` |
 | **空权限 `permissions: null \| []`** | **自动继承**所属 `User` 的全部实时有效权限（携带 `X-Workspace` 时同步继承其活跃成员权限）。 | **自动继承**所属 `WorkspaceMember` 的全部实时工作区权限。                                                         | **授予 0 项权限**（不允许执行任何受保护操作）。                                                                                                |
 | **非空 `permissions` 列表**          | 与所有者实时权限取交集（`owner ∩ key`）。                                                   | 与所属成员实时权限取交集（`member ∩ key`）。                                                                      | 与 `SystemAccount` 及配置上限取交集（`account ∩ key ∩ allowed`）。                                                                             |
@@ -48,7 +61,7 @@ export const apiKeyConfig: AuthModuleApiKeyOptions = {
 
 每个密钥作用域（`apiKey.user`、`apiKey.workspace`、`apiKey.system`）均可独立配置 `allowedPermissions` 与 `defaultPermissions`：
 
-1. **`allowedPermissions`（全局硬性上限）**：限制该层级密钥允许勾选的最大权限子集（`defaultPermissions` 必须是 `allowedPermissions` 的子集）。对于 `SystemAccount` 与 `SystemApiKey`，无论如何配置，目录严格限定为 6 项平台权限（`user:read`、`user:update`、`user:delete`、`workspace:read-any`、`workspace:update-any`、`workspace:delete-any`），且其中 3 项 `workspace:*-any` 权限仅在 `workspace.enabled: true` 时可用。
+1. **`allowedPermissions`（全局硬性上限）**：限制该层级密钥允许勾选的最大权限子集（`defaultPermissions` 必须是 `allowedPermissions` 的子集）。对于 `SystemAccount` 与 `SystemApiKey`，无论如何配置，目录严格限定为 6 项平台权限（`user:read`、`user:update`、`user:delete`、`workspace:read-any`、`workspace:update-any`、`workspace:delete-any`），且其中 3 项 `workspace:*-any` 权限仅在 `features.workspace: true` 时可用。
 2. **`defaultPermissions`、省略 `permissions`（`undefined`）与显式传空（`null | []`）的区别**：
    - **创建时省略 `permissions`（`undefined`）**：自动填入该层级配置的 `defaultPermissions`（默认为空数组 `[]`）。
    - **创建或更新时显式传入 `permissions: null` 或 `permissions: []`**：绕过 `defaultPermissions`，直接持久化为空数组 `[]`，此时三类密钥语义存在关键差异：
@@ -106,7 +119,7 @@ API Key **不提供单条物理删除变更**，也**不支持吊销后重新启
 | `Workspace.apiKey`           | Field    | `workspace-api-key:read`                                                              | `id: ID!`                                     | `WorkspaceApiKey`                     | 在 `currentWorkspace` 下按 UUID 查询单把工作区密钥。                                                    |
 | `WorkspaceMember.apiKeys`    | Field    | `workspace-api-key:read` + 成员读取权限                                               | `WorkspaceApiKeyConnectionArgs`               | `WorkspaceApiKeyConnection!`          | 游标分页查询指定 `WorkspaceMember` 名下的 `WorkspaceApiKey`。                                           |
 
-### `SystemAccount` 与 `SystemApiKey`（需开启 `admin.enabled: true`）
+### `SystemAccount` 与 `SystemApiKey`（需开启 `features.admin: true`）
 
 所有 `SystemAccount` 与 `SystemApiKey` 管理操作均强制要求**管理员用户的 Cookie 会话**：
 

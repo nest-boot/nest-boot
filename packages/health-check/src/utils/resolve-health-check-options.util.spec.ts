@@ -2,10 +2,10 @@ import { IS_PUBLIC_KEY } from "@nest-boot/common";
 import { SetMetadata } from "@nestjs/common";
 
 import { resolveHealthCheckOptions } from "./resolve-health-check-options.util.js";
+
 describe("resolveHealthCheckOptions", () => {
-  it("applies enabled: true, /health, and @Public() by default", () => {
+  it("applies /health and @Public() by default", () => {
     const resolved = resolveHealthCheckOptions();
-    expect(resolved.enabled).toBe(true);
     expect(resolved.path).toBe("/health");
     expect(resolved.decorators).toHaveLength(1);
 
@@ -20,12 +20,10 @@ describe("resolveHealthCheckOptions", () => {
     const customDecorator = SetMetadata("custom", true);
     expect(
       resolveHealthCheckOptions({
-        enabled: false,
         path: "/readyz",
         decorators: [customDecorator],
       }),
     ).toEqual({
-      enabled: false,
       path: "/readyz",
       decorators: [customDecorator],
     });
@@ -40,11 +38,6 @@ describe("resolveHealthCheckOptions", () => {
         "Health check path must be a non-empty trimmed string",
       );
     }
-    expect(() =>
-      resolveHealthCheckOptions({
-        enabled: "no" as unknown as boolean,
-      }),
-    ).toThrow("Health check enabled option must be a boolean");
     expect(() =>
       resolveHealthCheckOptions({
         decorators: ["invalid" as unknown as ClassDecorator],

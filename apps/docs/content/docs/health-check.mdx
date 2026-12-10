@@ -3,7 +3,7 @@ title: "Health Check"
 description: "Aggregated readiness probes, automatic infrastructure indicators, graceful shutdown draining, and fluent custom health checks."
 ---
 
-`@nest-boot/health-check` provides a shared indicator registry, fluent custom indicator builder, and `GET /health` probe endpoint for Nest Boot applications. Infrastructure modules automatically mount `HealthCheckModule` and register their own indicators out of the box, exposing `GET /health` marked with `@Public()` and `VERSION_NEUTRAL` for Kubernetes and load-balancer readiness probes.
+`@nest-boot/health-check` provides a shared indicator registry, fluent custom indicator builder, and opt-in `GET /health` probe endpoint for Nest Boot applications. Infrastructure modules automatically register their built-in indicators into `HealthCheckRegistry`, and calling `HealthCheckModule.forRoot()` in `AppModule` mounts `GET /health` marked with `@Public()` and `VERSION_NEUTRAL` for Kubernetes and load-balancer readiness probes.
 
 ## Installation
 
@@ -12,16 +12,17 @@ pnpm add @nest-boot/health-check
 ```
 
 <Callout type="info">
-  `@nest-boot/database`, `@nest-boot/redis`, and `@nest-boot/queue` already
-  depend on `@nest-boot/health-check` and mount `HealthCheckModule`
-  automatically. Install `@nest-boot/health-check` directly when writing custom
-  application indicators or configuring endpoint options via
-  `HealthCheckModule.forRoot`.
+  `@nest-boot/database`, `@nest-boot/redis`, and `@nest-boot/queue` import bare
+  `HealthCheckModule` internally to register their indicators into
+  `HealthCheckRegistry` without exposing an HTTP route. Install
+  `@nest-boot/health-check` directly and call `HealthCheckModule.forRoot()` in
+  `AppModule` to mount `GET /health` (or import bare `HealthCheckModule` in
+  feature modules to register custom indicators).
 </Callout>
 
 ## Automatic Infrastructure Indicators
 
-When any of the following Nest Boot modules are imported in your application, `HealthCheckModule` is conditionally mounted and each module registers its built-in indicator into `HealthCheckRegistry`:
+When any of the following Nest Boot modules are imported in your application, each module registers its built-in indicator into the shared `HealthCheckRegistry` (to expose those probes over HTTP, mount `HealthCheckModule.forRoot()` in `AppModule`):
 
 | Module                                        | Indicator Key    | Default Timeout | Behavior                                                                                                                                               |
 | --------------------------------------------- | ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -49,18 +50,20 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-## Customizing the Endpoint (`forRoot` / `forRootAsync`)
+## Mounting & Customizing the Endpoint (`forRoot` / `forRootAsync`)
 
-By default, `HealthCheckController` mounts at `GET /health` with:
+Bare `HealthCheckModule` only provides `HealthCheckRegistry`, `HealthCheckService`, and `HealthIndicatorService` without mounting an HTTP controller. To expose the readiness probe, call `HealthCheckModule.forRoot(options?)` (or `HealthCheckModule.forRootAsync(options)`) once in `AppModule`. If you do not want to expose `/health`, simply omit `HealthCheckModule.forRoot()` (or gate it with [`ConditionalModule.registerWhen`](/docs/common#3-conditionalmoduleregisterwhen)).
+
+When mounted via `forRoot()` / `forRootAsync()`, `HealthCheckController` defaults to `GET /health` with:
 
 - `@Public()` from `@nest-boot/common` so global authentication guards (such as [Auth](/docs/auth)) allow unauthenticated cluster readiness probes.
 - `VERSION_NEUTRAL` so URI versioning (e.g. `/v1`) does not alter the probe path.
 - `Cache-Control: no-cache, no-store, must-revalidate` and Nest `CacheInterceptor` bypass so every probe evaluates live state.
 
-Call `HealthCheckModule.forRoot(options)` or `HealthCheckModule.forRootAsync(options)` once in `AppModule` when running standalone without auto-mounting infrastructure modules, or when overriding `enabled`, `path`, or controller `decorators`:
+`path` and `decorators` are synchronous top-level options on both `forRoot` and `forRootAsync`:
 
 ```ts title="src/app/app.module.ts"
-import { Public } from "@nest-boot/common";
+import { ConditionalModule, Public } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { HealthCheckModule } from "@nest-boot/health-check";
 import { Module } from "@nestjs/common";
@@ -68,15 +71,19 @@ import { Module } from "@nestjs/common";
 @Module({
   imports: [
     ConfigModule,
-    HealthCheckModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        enabled: configService.get<string>("HEALTH_CHECK_ENABLED") !== "false",
-        path: "/health",
-        decorators: [Public()],
-      }),
-    }),
+    ConditionalModule.registerWhen(
+      () =>
+        HealthCheckModule.forRoot({
+          path: "/health",
+          decorators: [Public()],
+        }),
+      {
+        imports: [ConfigModule],
+        inject: [ConfigService],
+        useFactory: (configService: ConfigService) =>
+          configService.get<string>("HEALTH_CHECK_ENABLED") !== "false",
+      },
+    ),
   ],
 })
 export class AppModule {}
@@ -86,7 +93,6 @@ export class AppModule {}
 
 | Option       | Type               | Default      | Description                                                                                                                                                                                                |
 | ------------ | ------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`    | `boolean`          | `true`       | When `false`, unmounts the health check controller and ignores all `HealthCheckRegistry.register(...)` calls.                                                                                              |
 | `path`       | `string`           | `"/health"`  | Non-empty trimmed route path for the probe controller (for example `"/readyz"`).                                                                                                                           |
 | `decorators` | `ClassDecorator[]` | `[Public()]` | Class decorators applied to the controller. Supports metadata decorators (`Public()`, `SkipThrottle()`) and Nest enhancers (`UseGuards(...)`, `UseInterceptors(...)`, `UsePipes(...)`, `UseFilters(...)`). |
 

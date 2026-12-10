@@ -1,7 +1,7 @@
 # @nest-boot/redis
 
-`RedisModule` provides the shared ioredis client and automatically mounts
-`HealthCheckModule` with a `redis` health indicator by default (`healthCheck: true`):
+`RedisModule` provides the shared ioredis client and imports
+`HealthCheckModule` to register a `redis` health indicator into `HealthCheckRegistry` by default (`healthCheck: true`):
 
 ```ts
 import { RedisModule } from "@nest-boot/redis";
@@ -19,6 +19,7 @@ commands. Timeout does not close or reconfigure the application's connection.
 If a timed-out PING is still pending, later probes share that command until it
 settles, so repeated health requests cannot accumulate PING commands.
 
+Import `HealthCheckModule.forRoot()` in `AppModule` to expose the `/health`
+endpoint (omitting `HealthCheckModule.forRoot()` leaves `/health` unmounted).
 Pass `{ healthCheck: false }` to `RedisModule.forRoot` / `forRootAsync` to skip
-creating the Redis health indicator, or `HealthCheckModule.forRoot({ enabled: false })`
-to disable the `/health` endpoint across the entire application.
+registering the Redis health indicator.

@@ -11,6 +11,7 @@ import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { createAuthAbility } from "./create-auth-ability.util.js";
+import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
 
 /**
  * Builds one ability from the current identity and credential-limited permission snapshot.
@@ -30,10 +31,11 @@ export function buildRequestAbility(
   const apiKey = getCurrentApiKey();
   const memberKey = apiKey?.ownerType === "workspace_member";
   const user = memberKey ? null : (RequestContext.get(User) ?? null);
+  const workspaceEnabled = resolveAuthFeatures(options).workspace;
   const member =
     scope !== undefined
       ? scope.member
-      : options.workspace?.enabled === true
+      : workspaceEnabled
         ? resolveRequestWorkspaceMember()
         : null;
   const workspace =
@@ -45,10 +47,9 @@ export function buildRequestAbility(
     {
       user,
       workspace,
-      selectedWorkspace:
-        options.workspace?.enabled === true
-          ? (RequestContext.get<Workspace | null>(SELECTED_WORKSPACE) ?? null)
-          : null,
+      selectedWorkspace: workspaceEnabled
+        ? (RequestContext.get<Workspace | null>(SELECTED_WORKSPACE) ?? null)
+        : null,
       member,
       userPermissions:
         user || apiKey?.ownerType === "system_account" ? permissions.user : [],

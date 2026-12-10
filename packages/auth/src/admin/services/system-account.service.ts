@@ -51,7 +51,7 @@ export class SystemAccountService {
     return resolveApiKeyPermissionCatalog(this.options, "systemAccount")
       .permissions.filter(
         (permission) =>
-          this.options.workspace?.enabled === true ||
+          resolveAuthFeatures(this.options).workspace ||
           !permission.startsWith("workspace:"),
       )
       .map((permission) => ({

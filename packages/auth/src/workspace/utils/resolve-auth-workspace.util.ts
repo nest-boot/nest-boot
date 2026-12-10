@@ -4,6 +4,7 @@ import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.j
 import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import type { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { resolveRequestWorkspaceMember } from "./resolve-request-workspace-member.util.js";
@@ -18,7 +19,7 @@ export function resolveAuthWorkspace(
   options: AuthModuleOptions,
   resolvedMember?: WorkspaceMember | null,
 ): Workspace | null {
-  if (!RequestContext.isActive() || options.workspace?.enabled !== true) {
+  if (!RequestContext.isActive() || !resolveAuthFeatures(options).workspace) {
     return null;
   }
   const workspace = RequestContext.get<Workspace | null>(SELECTED_WORKSPACE);

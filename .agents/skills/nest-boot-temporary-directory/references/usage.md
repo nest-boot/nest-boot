@@ -4,14 +4,14 @@
 
 ```ts
 // src/app/archive-import/archive-import.module.ts
-import { FileModule } from "@nest-boot/file";
+import { WorkspaceFileModule } from "@nest-boot/file";
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
 import { Module } from "@nestjs/common";
 
 import { ArchiveImportService } from "./services/archive-import.service.js";
 
 @Module({
-  imports: [TemporaryDirectoryModule, FileModule],
+  imports: [TemporaryDirectoryModule, WorkspaceFileModule],
   providers: [ArchiveImportService],
   exports: [ArchiveImportService],
 })

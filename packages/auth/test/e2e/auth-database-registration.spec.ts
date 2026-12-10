@@ -6,22 +6,26 @@ import { Mailer } from "@nest-boot/mailer";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import { BASE_MODULE_OPTIONS_TOKEN } from "../../src/auth.constants.js";
 import { AuthModule } from "../../src/auth.module.js";
-import { entities } from "../../src/core/auth-entities.js";
-import { workspaceEntities } from "../../src/core/auth-entities.js";
+import { entities, workspaceEntities } from "../../src/core/auth-entities.js";
 import { User } from "../../src/core/entities/user.entity.js";
-import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
 
 it.each([false, true])(
   "registers every concrete auth entity without a CLI config (async: %s)",
   async (asyncOptions) => {
+    const features = {
+      admin: true,
+      workspace: true,
+      apiKey: { system: true, user: true, workspace: true },
+    };
     const options = {
-      workspace: { enabled: true },
       secret:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
       baseURL: "http://localhost:3000",
     };
-    const factory = vi.fn(() => Promise.resolve(withAuthTestFeatures(options)));
+    const credentials = Symbol("credentials");
+    const factory = vi.fn((value: typeof options) => Promise.resolve(value));
     const app = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
@@ -30,8 +34,19 @@ it.each([false, true])(
           entities: [],
         }),
         asyncOptions
-          ? AuthModule.forRootAsync({ useFactory: factory })
-          : AuthModule.forRoot(withAuthTestFeatures(options)),
+          ? AuthModule.forRootAsync({
+              features,
+              imports: [
+                {
+                  module: class CredentialsModule {},
+                  providers: [{ provide: credentials, useValue: options }],
+                  exports: [credentials],
+                },
+              ],
+              inject: [credentials],
+              useFactory: factory,
+            })
+          : AuthModule.forRoot({ features, ...options }),
       ],
     })
       .overrideProvider(HashService)
@@ -51,7 +66,10 @@ it.each([false, true])(
             .has<object>(typeof entity === "function" ? entity : entity.class),
         ).toBe(true);
       }
-      expect(factory).toHaveBeenCalledTimes(asyncOptions ? 1 : 0);
+      if (asyncOptions) {
+        expect(factory).toHaveBeenCalledExactlyOnceWith(options);
+        expect(app.get(BASE_MODULE_OPTIONS_TOKEN)).toBe(options);
+      }
       await orm.em.execute("create role authenticated nologin");
       await orm.em.execute("create role anonymous nologin");
       await orm.schema.create();

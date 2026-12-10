@@ -4,6 +4,7 @@ import {
 } from "../../core/constants/user.constants.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import type { AuthModuleRoles } from "../../core/types/auth-module-roles.type.js";
+import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import {
   DEFAULT_WORKSPACE_PERMISSIONS,
   DEFAULT_WORKSPACE_ROLES,
@@ -36,7 +37,7 @@ export function resolveAuthCatalog(
   readonly permissions: readonly string[];
   readonly roles: AuthModuleRoles;
 } {
-  const enabled = options.workspace?.enabled === true;
+  const enabled = resolveAuthFeatures(options).workspace;
   if (scope === "workspace" && !enabled) {
     return emptyWorkspaceCatalog;
   }

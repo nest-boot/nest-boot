@@ -6,6 +6,7 @@ import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
+import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 
 /**
  * Requires an administrator's human session for platform credential management.
@@ -15,7 +16,7 @@ import { assertUserSession } from "../../core/utils/assert-user-session.util.js"
 export function assertSystemAccountAdministrator(
   options: AuthModuleOptions,
 ): User {
-  if (options.admin?.enabled !== true) {
+  if (!resolveAuthFeatures(options).admin) {
     throw new ForbiddenException("Administration is disabled");
   }
   const user = RequestContext.isActive() ? RequestContext.get(User) : null;

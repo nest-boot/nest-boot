@@ -94,15 +94,17 @@ describe("permission output after catalog removal", () => {
         AuthModule.forRoot({
           secret: "permission-output-test-secret-long-enough",
           baseURL: "http://localhost:3000",
-          admin: { enabled: true },
-          apiKey: {
-            enabled: true,
-            user: { enabled: true },
-            workspace: { enabled: true },
-            system: { enabled: true },
+          features: {
+            admin: true,
+            workspace: true,
+            apiKey: {
+              user: true,
+              workspace: true,
+              system: true,
+            },
           },
           user: { permissions: ["project:read"] },
-          workspace: { enabled: true, permissions: ["task:read"] },
+          workspace: { permissions: ["task:read"] },
           emailAndPassword: { requireEmailVerification: false },
           buildAbility: ({ builder: rules, permissions }) => {
             if (permissions.includes("project:read")) {

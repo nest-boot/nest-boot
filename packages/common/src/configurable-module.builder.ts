@@ -10,9 +10,7 @@ import {
   type Provider,
 } from "@nestjs/common";
 import { GLOBAL_MODULE_METADATA } from "@nestjs/common/constants.js";
-import { ModuleRef, ModulesContainer } from "@nestjs/core";
-
-import { invalidateModuleRefCaches } from "./utils/invalidate-module-ref-caches.util.js";
+import { ModulesContainer } from "@nestjs/core";
 
 const DEFAULT_METHOD_KEY = "register";
 
@@ -221,13 +219,10 @@ export class ConfigurableModuleBuilder<
           Reflect.getMetadata(GLOBAL_MODULE_METADATA, targetModule),
         );
 
-        const linkAndGuardProvider: Provider = {
+        const registrationGuardProvider: Provider = {
           provide: registrationGuardToken,
-          inject: [ModulesContainer, ModuleRef],
-          useFactory: (
-            modulesContainer: ModulesContainer,
-            moduleRef: ModuleRef,
-          ) => {
+          inject: [ModulesContainer],
+          useFactory: (modulesContainer: ModulesContainer) => {
             let count = 0;
             for (const candidate of modulesContainer.values()) {
               if (candidate.providers.has(registrationGuardToken)) {
@@ -238,51 +233,6 @@ export class ConfigurableModuleBuilder<
               throw new Error(
                 `${targetModule.name}.${methodName}() / ${asyncMethodName}() was registered multiple times; register root options at most once.`,
               );
-            }
-
-            // Static CoreModules declare their own `imports` for eager providers, while
-            // `ConfigurableOptionsHostModule` natively resolves `forRootAsync({ imports })`
-            // for `MODULE_OPTIONS_TOKEN`. Forwarding those imports into CoreModule here
-            // makes them visible before `onModuleInit` for `createDynamicController` /
-            // `createDynamicResolver` class enhancers (`options.decorators`).
-            const outerModules = [...modulesContainer.values()].filter(
-              (candidate) => candidate.metatype === targetModule,
-            );
-            const currentHost = [...modulesContainer.values()].find(
-              (candidate) =>
-                candidate.providers.get(ModuleRef)?.instance === moduleRef,
-            );
-            const coreModules = new Set(
-              outerModules.flatMap((outer) =>
-                [...outer.imports].filter(
-                  (imported) =>
-                    !imported.isGlobal &&
-                    imported.metatype !== ConfigurableOptionsHostModule &&
-                    outerModules.every((m) => imported !== m) &&
-                    Reflect.getMetadata("imports", targetModule)?.includes(
-                      imported.metatype,
-                    ),
-                ),
-              ),
-            );
-            let updated = false;
-            for (const source of [
-              ...(currentHost ? [currentHost] : []),
-              ...outerModules,
-            ]) {
-              for (const imported of source.imports) {
-                if (!imported.isGlobal && !coreModules.has(imported)) {
-                  for (const core of coreModules) {
-                    if (!core.imports.has(imported)) {
-                      core.addImport(imported);
-                      updated = true;
-                    }
-                  }
-                }
-              }
-            }
-            if (updated) {
-              invalidateModuleRefCaches(modulesContainer);
             }
             return true;
           },
@@ -297,7 +247,7 @@ export class ConfigurableModuleBuilder<
               : {}),
             providers: [
               registrationIdProvider,
-              linkAndGuardProvider,
+              registrationGuardProvider,
               ...(innerDefinition.providers ?? []),
             ],
             exports: [optionsToken],
@@ -311,7 +261,7 @@ export class ConfigurableModuleBuilder<
               : {}),
             providers: [
               registrationIdProvider,
-              linkAndGuardProvider,
+              registrationGuardProvider,
               ...(innerDefinition.providers ?? []),
             ],
             exports: [optionsToken],

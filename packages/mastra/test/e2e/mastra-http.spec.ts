@@ -118,55 +118,48 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     }
   });
 
-  it("rejects unsupported standalone server keys in sync and async modules", async () => {
-    const options = {
-      server: { port: 4111 },
-    } as unknown as MastraModuleOptions;
-    for (const mastraModule of [
-      MastraModule.forRoot(options),
+  it("rejects unsupported standalone server keys in sync and async modules", () => {
+    const server = { port: 4111 } as unknown as MastraModuleOptions;
+    expect(() => MastraModule.forRoot({ server } as never)).toThrow(
+      /MastraModule does not support server\..*NestJS/,
+    );
+    expect(() =>
       MastraModule.forRootAsync({
-        useFactory: () => Promise.resolve(options),
-      }),
-    ]) {
-      await expect(
-        Test.createTestingModule({ imports: [mastraModule] }).compile(),
-      ).rejects.toThrow(/MastraModule does not support server\..*NestJS/);
-    }
+        server,
+        useFactory: () => Promise.resolve({}),
+      } as never),
+    ).toThrow(/MastraModule does not support server\..*NestJS/);
   });
 
-  it.each([true, false])(
-    "serves Studio with custom and global prefixes when server is %s",
-    async (serverEnabled) => {
-      const prefix = "/api/custom-mastra";
-      const moduleRef = await Test.createTestingModule({
-        imports: [
-          MastraModule.forRootAsync({
-            useFactory: () => ({
-              server: { enabled: serverEnabled, prefix, decorators: [] },
-              studio: true,
-            }),
-          }),
-        ],
-      }).compile();
-      const app = moduleRef.createNestApplication();
-      app.setGlobalPrefix("v2/nested/");
-      await app.listen(0);
-      try {
-        const url = await app.getUrl();
-        const studioRes = await fetch(`${url}/v2/nested${prefix}/studio`);
-        expect(studioRes.status).toBe(200);
-        const html = await studioRes.text();
-        expect(html).toContain(`<base href="/v2/nested${prefix}/studio/" />`);
-        expect(html).toContain(
-          `window.MASTRA_API_PREFIX = '/v2/nested${prefix}';`,
-        );
-        const apiRes = await fetch(`${url}/v2/nested${prefix}/agents`);
-        expect(apiRes.status).toBe(serverEnabled ? 200 : 404);
-      } finally {
-        await app.close();
-      }
-    },
-  );
+  it("serves Studio with custom and global prefixes when server is enabled", async () => {
+    const prefix = "/api/custom-mastra";
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        MastraModule.forRootAsync({
+          server: { prefix, decorators: [] },
+          studio: true,
+          useFactory: () => ({}),
+        }),
+      ],
+    }).compile();
+    const app = moduleRef.createNestApplication();
+    app.setGlobalPrefix("v2/nested/");
+    await app.listen(0);
+    try {
+      const url = await app.getUrl();
+      const studioRes = await fetch(`${url}/v2/nested${prefix}/studio`);
+      expect(studioRes.status).toBe(200);
+      const html = await studioRes.text();
+      expect(html).toContain(`<base href="/v2/nested${prefix}/studio/" />`);
+      expect(html).toContain(
+        `window.MASTRA_API_PREFIX = '/v2/nested${prefix}';`,
+      );
+      const apiRes = await fetch(`${url}/v2/nested${prefix}/agents`);
+      expect(apiRes.status).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
 
   it("runs in headless mode by default when imported directly, via forRoot(), or via forRootAsync()", async () => {
     @Controller("api/mastra")
@@ -181,7 +174,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       MastraModule,
       MastraModule.forRoot(),
       MastraModule.forRoot({ server: false }),
-      MastraModule.forRootAsync({ useFactory: () => ({ server: false }) }),
+      MastraModule.forRootAsync({ server: false, useFactory: () => ({}) }),
     ]) {
       const moduleRef = await Test.createTestingModule({
         imports: [mastraModule, SampleFeatureModule],
@@ -374,12 +367,11 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
     const customPrefixRef = await Test.createTestingModule({
       imports: [
         MastraModule.forRootAsync({
-          useFactory: () => ({
-            server: {
-              prefix: "/api/custom-mastra",
-              decorators: [],
-            },
-          }),
+          server: {
+            prefix: "/api/custom-mastra",
+            decorators: [],
+          },
+          useFactory: () => ({}),
         }),
         SampleFeatureModule,
       ],
@@ -582,14 +574,12 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       ];
       const mastraModule = asyncRegistration
         ? MastraModule.forRootAsync({
+            server: {
+              prefix: "/api/secured-mastra",
+              decorators,
+            },
             imports: [MastraSecurityModule],
-            useFactory: () =>
-              Promise.resolve({
-                server: {
-                  prefix: "/api/secured-mastra",
-                  decorators,
-                },
-              }),
+            useFactory: () => Promise.resolve({}),
           })
         : (() => {
             const configured = MastraModule.forRoot({

@@ -12,19 +12,24 @@ pnpm add mastra
 
 ## Quick Start
 
-Import `MastraModule` directly for zero-config headless mode (DI auto-discovery, UUIDv7 `idGenerator`, storage, and observability without HTTP routes or Studio), or pass `{ server: true }` / `{ server: { ... } }` to `forRoot` / `forRootAsync` to expose the Mastra HTTP API and Studio:
+Import `MastraModule` directly for zero-config headless mode (DI auto-discovery, UUIDv7 `idGenerator`, storage, and observability without HTTP routes or Studio), or pass synchronous top-level `server` (`boolean | MastraServerOptions`) and optional `studio` (`boolean | MastraStudioOptions`, with no `enabled` field — omitted `studio` follows `server`) to `MastraModule.forRoot(...)` / `MastraModule.forRootAsync(...)` to expose the Mastra HTTP API and Studio:
 
 ```typescript
 import { MastraModule } from "@nest-boot/mastra";
 import { Module } from "@nestjs/common";
 
 @Module({
-  imports: [MastraModule],
+  imports: [
+    MastraModule.forRoot({
+      server: true, // or { prefix: "/api/mastra", decorators: [...] }
+      studio: { hideCloudCta: true, telemetryDisabled: true }, // or true / false
+    }),
+  ],
 })
 export class AppModule {}
 ```
 
-NestJS owns the HTTP listener. Standalone Hono `server` fields (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`, `customRouteAuthConfig`) are forbidden in both TypeScript and at startup, including options returned by `forRootAsync`. Configure `@mastra/nestjs` adapter options (`prefix`, `decorators`, `bodyLimitOptions`, `rateLimitOptions`, `streamOptions`, `mcpOptions`, `shutdownOptions`) under `server`, define custom endpoints with NestJS controllers, and use `@nest-boot/auth` for authorization.
+NestJS owns the HTTP listener. Standalone Hono `server` fields (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`, `customRouteAuthConfig`, `apiPrefix`) are forbidden in both TypeScript and at startup. Configure `@mastra/nestjs` adapter options (`prefix`, `decorators`, `bodyLimitOptions`, `rateLimitOptions`, `streamOptions`, `mcpOptions`, `shutdownOptions`) under synchronous top-level `server` (on both `forRoot` and `forRootAsync`), define custom endpoints with NestJS controllers, and use `@nest-boot/auth` for authorization.
 
 API and Studio paths include the application's global prefix. For example, `app.setGlobalPrefix("v1")` serves the API at `/v1/api/mastra` and Studio at `/v1/api/mastra/studio`.
 
@@ -66,5 +71,5 @@ To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agen
 
 ## Routes
 
-- **Mastra HTTP API**: `/api/mastra/*` (mounted via dynamic controller; protected by `@GuardAuthorize("manage", Mastra)` by default and customizable via `server.decorators`).
+- **Mastra HTTP API**: `/api/mastra/*` (mounted via `configureController` on `MastraController` when top-level `server` is enabled; protected by `@GuardAuthorize("manage", Mastra)` by default and customizable via `server.decorators`).
 - **Mastra Studio**: `/api/mastra/studio` (served via Express middleware; static shell is unauthenticated while API calls go through `server.decorators`).

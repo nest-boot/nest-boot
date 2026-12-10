@@ -19,7 +19,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health
 
 - **`REDIS_URL`**：未显式传入 `connection` 时，自动通过 [`ConfigService`](/docs/config) 读取并使用 `parseRedisUrl` 解析连接配置。
 - **`QUEUE_PREFIX`**：未显式传入 `prefix` 时，作为全局 Redis 键前缀应用到所有队列。
-- **自动健康检查**：默认情况下（`healthCheck: true`），`QueueModule` 会自动挂载 [`HealthCheckModule`](/docs/health-check)，并为每个已注册队列添加 `queue.<name>` 健康指标（检查 Redis 就绪状态并返回 `{ paused }`）。传入 `healthCheck: false` 可关闭内置队列探针。
+- **自动健康检查**：默认情况下（`healthCheck: true`），`QueueModule` 会为每个已注册队列向 [`HealthCheckModule`](/docs/health-check) 的 `HealthCheckRegistry` 注册 `queue.<name>` 健康指标（检查 Redis 就绪状态并返回 `{ paused }`；在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可通过 `GET /health` 暴露）。传入 `healthCheck: false` 可关闭内置队列探针。
 
 ```ts title="src/app/modules/queue.module.ts"
 import { ConfigModule, ConfigService } from "@nest-boot/config";
@@ -328,7 +328,7 @@ pnpm add @nest-boot/queue-api @nest-boot/auth @nest-boot/database @nest-boot/gra
 
 ### 注册 `QueueApiModule`
 
-在 `AppModule` 中与 `DatabaseModule`、`GraphQLModule` 和 `AuthModule` 一起导入 `QueueApiModule`（如需向 `JobResolver` 附加限流守卫等自定义类装饰器，可使用 `QueueApiModule.forRoot({ decorators })` / `QueueApiModule.forRootAsync(...)`）：
+在 `AppModule` 中与 `DatabaseModule`、`GraphQLModule` 和 `AuthModule` 一起调用 `QueueApiModule.forRoot()` 以挂载 `JobResolver`（如需向 `JobResolver` 附加限流守卫等自定义类装饰器，可在 `QueueApiModule.forRoot({ decorators })` 或 `QueueApiModule.forRootAsync({ decorators, imports, ... })` 顶层同步传入 `decorators`）。仅导入静态 `QueueApiModule` 时只提供 `JobService` 与任务状态同步，不会挂载 `JobResolver`：
 
 ```ts title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -348,7 +348,7 @@ import { ReportModule } from "@/app/report/report.module.js";
     GraphQLModule,
     AuthModule,
     QueueModule,
-    QueueApiModule,
+    QueueApiModule.forRoot(),
     ReportModule,
   ],
 })

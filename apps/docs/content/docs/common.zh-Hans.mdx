@@ -1,6 +1,6 @@
 ---
 title: "通用基础原语 (Common)"
-description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单例核心 ConfigurableModuleBuilder、ConditionalModule、容器隔离动态控制器与编译期标识符类型。"
+description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单例核心 ConfigurableModuleBuilder、ConditionalModule、configureController 与编译期标识符类型。"
 ---
 
 `@nest-boot/common` 提供贯穿 Nest Boot v8 业务应用与可复用 `@nest-boot/*` 库包的核心运行时与编译期基础设施原语：
@@ -8,7 +8,7 @@ description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单�
 1. **`@Public()`（`IS_PUBLIC_KEY`）** —— 用于标记匿名公开访问的路由与 GraphQL Resolver 元数据装饰器。
 2. **`ConfigurableModuleBuilder`** —— Nest Boot 非全局单例核心（Singleton-Core）可配置模块工厂。
 3. **`ConditionalModule.registerWhen`** —— 基于异步 DI 提供者求值的按需条件模块加载器。
-4. **`createDynamicController` 与 `withDynamicController`** —— 容器级隔离的动态控制器挂载、动态路由前缀与类级增强器注入工具。
+4. **`configureController`** —— 配合 `ConfigurableModuleBuilder.setExtras(...)` 使用的同步控制器配置工具，按需创建容器隔离的控制器子类并附加路由前缀与类级增强器。
 5. **编译期标识符校验类型** —— `LowercaseIdentifier`、`KebabCaseIdentifier` 与 `SnakeCaseIdentifier`。
 
 ## 安装
@@ -102,7 +102,7 @@ export class PartnerTokenGuard implements CanActivate {
 
 - **业务模块直接导入静态模块类**：各业务模块只需显式导入静态模块类（`imports: [SmsModule]`）即可注入其导出的提供者，底层共享唯一一份 `*CoreModule` 单例实例与环境变量默认预设。
 - **根配置至多注册一次**：`AppModule` 可按需调用一次 `SmsModule.forRoot(options)` 或 `SmsModule.forRootAsync(options)` 注入覆盖选项。同一容器内重复调用 `.forRoot()` / `.forRootAsync()` 会立即报错 `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."`（不支持 `alwaysTransient`）。
-- **增强器导入自动透传**：在 `forRootAsync({ imports })` 中传入的非全局模块会在 `onModuleInit` 之前自动链接到单例 `*CoreModule` 中，使动态控制器与动态 Resolver 上的类装饰器（`options.decorators`）能够正常解析外部守卫、拦截器、管道和异常过滤器。
+- **同步结构扩展与导入透传**：`setExtras(defaults, transform)` 会将结构性配置（如控制器路由、类装饰器或功能开关）从 `MODULE_OPTIONS_TOKEN` 中剥离，并在 Nest 扫描元数据之前同步变换返回的 `DynamicModule`。在 `forRootAsync({ imports })` 中传入的非全局模块也会同步挂载到外层 `DynamicModule` 上，使 `setExtras` 添加的控制器和 Resolver 能够原生注入外部守卫、拦截器、管道和异常过滤器。
 
 定义模块时，`.build()` 生成的同步注册方法需要传入配置参数。要允许调用方省略参数，可以使用 Nest Boot 扩展的 `.build(defaultOptions)`。例如，`TemporaryDirectoryModule` 使用 `.build({})`，因此 `forRoot()` 会传入 `{}`。显式传参时使用调用方传入的整个对象。静态导入时，默认值仍由模块自身提供。
 
@@ -196,7 +196,7 @@ import { BillingModule } from "@/app/billing/billing.module.js";
 @Module({
   imports: [
     ConfigModule,
-    ConditionalModule.registerWhen(() => MetricsModule, {
+    ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) =>
@@ -214,95 +214,50 @@ export class AppModule {}
   中所有令牌的依赖树均为静态单例；请求级（`Scope.REQUEST`）依赖无法用于模块初始化期的条件判断。
 </Callout>
 
-## 4. `createDynamicController` 与 `withDynamicController`
+## 4. `configureController`
 
-当可复用模块暴露可选的 HTTP 端点（例如 `/health`、`/metrics` 或 `/api/mastra`），且其路由路径、`enabled` 开关或类装饰器（如 `Public()`、`UseGuards()`、`SkipThrottle()`）取决于异步 DI 配置时，如果直接在共享的控制器类上调用 `Reflect.defineMetadata` 修改元数据，会导致路由前缀与守卫在并发运行的多个 Nest 容器（例如并行 E2E 测试套件）之间互相污染。
+当可复用模块暴露 HTTP 端点（例如 `/health`、`/metrics` 或 `/api/mastra`），且其路由 `path` 或类装饰器 `decorators`（如 `Public()`、`UseGuards()`、`SkipThrottle()`）需要通过 `forRoot` / `forRootAsync` 自定义时，如果直接在共享的控制器类上调用 `Reflect.defineMetadata` 修改元数据，会导致路由前缀与守卫在并发运行的多个 Nest 容器（例如并行 E2E 测试套件）之间互相污染。
 
-### `createDynamicController`
+`configureController(BaseController, options?)` 是专为 `ConfigurableModuleBuilder.setExtras(...)` 设计的同步辅助函数：
 
-`createDynamicController(BaseController, { inject, useFactory })` 会生成不被修改的编译期占位子类 `controller` 以及配套的工厂提供者 `provider`，在模块初始化期间为当前容器挂载专属隔离的运行时控制器子类：
+- **无覆写直通**：当 `path` 为 `undefined` 且 `decorators` 为空数组时，直接原样返回 `BaseController`。
+- **容器隔离子类**：当传入了 `path` 或 `decorators` 时，同步生成一个继承自 `BaseController` 的独立子类（保留原类 `name`），按顺序原地应用所有类装饰器（若某个装饰器返回替换构造函数则立即抛出错误），并在子类上写入 `@Controller(path)` 元数据，全程不修改 `BaseController`。
+- **原生 NestJS 扫描**：由于 `configureController` 在 `forRoot` / `forRootAsync` 调用期间同步执行，NestJS 会按标准流程原生扫描返回的控制器——无缝支持元数据装饰器（`Public()`、`SkipThrottle()`）与类级增强器（`@UseGuards`、`@UseInterceptors`、`@UsePipes`、`@UseFilters`），无需运行时容器补丁。
 
-- **必须在同一个 `@Module()` 中同时注册 `controller` 与 `provider`**：确保 Nest 在实例化控制器及其增强器之前先完成 `provider` 求值。
-- **`enabled: false`**：将控制器（以及未被同模块其他组件共享的类级增强器）从宿主模块中干净解绑并移除，不挂载任何路由且不实例化其依赖。
-- **`path` 与 `decorators`**：在当前容器专属的运行时子类上动态应用 `@Controller(path)` 路由前缀、元数据装饰器（如 `Public()`）以及 Nest 类级增强器（`UseGuards()`、`UseInterceptors()`、`UsePipes()`、`UseFilters()`），全程不修改 `BaseController` 原类（注意：动态装饰器不可更改基类控制器声明的 `Scope` 或 `durable` 属性）。
-
-```ts title="packages/sms/src/sms-webhook.module.ts"
-import { createDynamicController, Public } from "@nest-boot/common";
-import { Module } from "@nestjs/common";
-
-import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
-import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
-import { MODULE_OPTIONS_TOKEN } from "./sms.constants.js";
-import { SmsCoreModule } from "./sms-core.module.js";
-
-const smsDeliveryController = createDynamicController(SmsDeliveryController, {
-  inject: [MODULE_OPTIONS_TOKEN],
-  useFactory: (options: SmsModuleOptions) => ({
-    enabled: options.webhookEnabled ?? true,
-    path: options.webhookPath ?? "webhooks/sms",
-    decorators: options.webhookDecorators ?? [Public()],
-  }),
-});
-
-@Module({
-  imports: [SmsCoreModule],
-  controllers: [smsDeliveryController.controller],
-  providers: [smsDeliveryController.provider],
-})
-export class SmsWebhookModule {}
-```
-
-### `withDynamicController`
-
-如果需要直接将动态控制器附加到 `forRoot` 或 `forRootAsync` 返回的 `DynamicModule` 上，可使用 `withDynamicController(dynamicModule, BaseController, factoryOptions)` 一次性注入配套的 `controller` 与 `provider`：
-
-```ts title="packages/sms/src/sms-http.module.ts"
-import { Public, withDynamicController } from "@nest-boot/common";
-import { type DynamicModule, Module } from "@nestjs/common";
-
-import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
-import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+```ts title="packages/sms/src/sms.module-definition.ts"
 import {
-  ASYNC_OPTIONS_TYPE,
+  ConfigurableModuleBuilder,
+  configureController,
+  Public,
+} from "@nest-boot/common";
+
+import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
+import type { SmsModuleExtras } from "./interfaces/sms-module-extras.interface.js";
+import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
+
+export const {
   ConfigurableModuleClass,
-  MODULE_OPTIONS_TOKEN,
+  MODULE_OPTIONS_TOKEN: BASE_MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
-} from "./sms-http.module-definition.js";
+  ASYNC_OPTIONS_TYPE,
+} = new ConfigurableModuleBuilder<SmsModuleOptions>()
+  .setClassMethodName("forRoot")
+  .setExtras<SmsModuleExtras>({ webhook: undefined }, (definition, extras) => {
+    if (extras.webhook === false) {
+      return definition;
+    }
 
-@Module({})
-export class SmsHttpModule extends ConfigurableModuleClass {
-  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
-    return withDynamicController(
-      super.forRoot(options),
-      SmsDeliveryController,
-      {
-        inject: [MODULE_OPTIONS_TOKEN],
-        useFactory: (resolved: SmsModuleOptions) => ({
-          enabled: resolved.webhookEnabled ?? true,
-          path: resolved.webhookPath ?? "webhooks/sms",
-          decorators: resolved.webhookDecorators ?? [Public()],
-        }),
-      },
-    );
-  }
+    const webhookController = configureController(SmsDeliveryController, {
+      path: extras.webhook?.path ?? "webhooks/sms",
+      decorators: extras.webhook?.decorators ?? [Public()],
+    });
 
-  static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE,
-  ): DynamicModule {
-    return withDynamicController(
-      super.forRootAsync(options),
-      SmsDeliveryController,
-      {
-        inject: [MODULE_OPTIONS_TOKEN],
-        useFactory: (resolved: SmsModuleOptions) => ({
-          enabled: resolved.webhookEnabled ?? true,
-          path: resolved.webhookPath ?? "webhooks/sms",
-          decorators: resolved.webhookDecorators ?? [Public()],
-        }),
-      },
-    );
-  }
-}
+    return {
+      ...definition,
+      controllers: [...(definition.controllers ?? []), webhookController],
+    };
+  })
+  .build();
 ```
 
 ## 5. 编译期标识符校验类型
