@@ -6,7 +6,7 @@ are provided separately by [`@nest-boot/queue-api`](../queue-api/README.md).
 
 ## Usage
 
-Set `REDIS_URL`, import `QueueModule` and register queue and processor providers:
+Set `REDIS_URL`, register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`) in `AppModule`, and import static `QueueModule` in each feature module that registers queue and processor providers:
 
 ```ts
 import {

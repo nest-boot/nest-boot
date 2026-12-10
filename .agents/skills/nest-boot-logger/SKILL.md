@@ -11,7 +11,7 @@ Record structured Pino logs correlated automatically with `@nest-boot/request-co
 
 1. **Import `Logger` from `@nest-boot/logger` and `LoggerModule` in every consuming module.**
    - Do **not** import `Logger` from `@nestjs/common` in business classes and never instantiate `new Logger()` manually.
-   - `LoggerModule` is a non-global singleton-core module: configure root Pino options at most once in `AppModule` via `LoggerModule` or `LoggerModule.forRoot(options)` / `forRootAsync(options)`, and import static `LoggerModule` directly in each feature module whose providers inject `Logger` (do not wrap it in a custom `@Global()` module).
+   - `LoggerModule` is a non-global singleton-core module: register `LoggerModule.forRoot()` (or `LoggerModule.forRoot(options)` / `forRootAsync(options)`) once in `AppModule`, and import static `LoggerModule` directly in each feature module whose providers inject `Logger` (never call `.forRoot()` / `.forRootAsync()` in feature modules, enforced by `app-structure/module-registration`; do not wrap it in a custom `@Global()` module).
 
 2. **Bootstrap NestJS with `bufferLogs: true` and `app.resolve(Logger)`.**
    Because `Logger` is `@Injectable({ scope: Scope.TRANSIENT })` (using `@Inject(INQUIRER)` to bind the injecting class name automatically as `context`), resolve it via `app.useLogger(await app.resolve(Logger))` in `src/main.ts`.

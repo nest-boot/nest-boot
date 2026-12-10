@@ -134,18 +134,18 @@ import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     RequestContextModule,
     DatabaseDynamicModule,
     AuthDynamicModule,
-    GraphQLModule,
-    ValidatorModule,
+    GraphQLModule.forRoot(),
+    ValidatorModule.forRoot(),
   ],
 })
 export class AppModule {}
 ```
 
-> **Feature module imports:** Configure `AuthModule.forRoot` / `forRootAsync` once at the application root, and import the static `AuthModule` class directly in any domain module that injects auth services.
+> **Root vs. feature module imports:** Register `AuthModule.forRoot(...)` / `AuthModule.forRootAsync(...)` once in `AppModule` (or via a `src/app/modules/auth.module.ts` dynamic registration constant), and import the static `AuthModule` class in feature modules that inject its providers (enforced by `app-structure/module-registration`).
 
 ### 4. Provision RLS Roles & Run Migrations
 

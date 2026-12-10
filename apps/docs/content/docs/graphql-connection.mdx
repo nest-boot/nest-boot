@@ -134,7 +134,7 @@ export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
 
 ### 3. Service (`ConnectionManager`) & Module Wiring
 
-Import `GraphQLConnectionModule` in the domain module, and inject `private readonly cm: ConnectionManager` inside the domain Service to run `this.cm.find(...)` and `this.cm.count(...)` with identical tenant `where` scoping:
+Register `GraphQLConnectionModule.forRoot()` (or `forRootAsync(...)`) once in `AppModule` when configuring root options, and import the static `GraphQLConnectionModule` class in each domain module whose Service injects `private readonly cm: ConnectionManager` (enforced by `app-structure/module-registration`) to run `this.cm.find(...)` and `this.cm.count(...)` with identical tenant `where` scoping:
 
 ```typescript title="src/app/issue/issue.module.ts"
 import { DatabaseModule } from "@nest-boot/database";

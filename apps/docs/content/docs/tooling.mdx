@@ -37,13 +37,13 @@ All presets target TypeScript `^6.0.0`, `"module": "nodenext"`, `"moduleResoluti
 
 ## `@nest-boot/eslint` Presets
 
-| Entry Point                                          | When to Use                                                                                                                                       |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@nest-boot/eslint/app`                              | Business applications (`src/app/<domain>/...` 4-layer boundaries, `@/app/...` cross-domain imports, ignores `src/database/migrations/**`)         |
-| `@nest-boot/eslint/library`                          | Reusable `@nest-boot/*` or internal packages (`src/index.ts`, role directories, `ConfigurableModuleBuilder` sibling module definitions)           |
-| `@nest-boot/eslint/base`                             | Framework-agnostic Node.js/TypeScript packages (strict TypeScript, JSDoc, `simple-import-sort`, Prettier, `max-lines` `500` source / `1000` test) |
-| `@nest-boot/eslint/eslint-plugin`                    | Custom ESLint plugin packages (adds `eslint-plugin-eslint-plugin` metadata checks)                                                                |
-| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | Standalone plugin integration on top of an existing TypeScript ESLint setup (`projectService: true` required)                                     |
+| Entry Point                                          | When to Use                                                                                                                                                                                                                        |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/app`                              | Business applications (`src/app/<domain>/...` 4-layer boundaries, `app-structure/module-registration` root `.forRoot()` vs. feature static module imports, `@/app/...` cross-domain imports, ignores `src/database/migrations/**`) |
+| `@nest-boot/eslint/library`                          | Reusable `@nest-boot/*` or internal packages (`src/index.ts`, role directories, `ConfigurableModuleBuilder` sibling module definitions)                                                                                            |
+| `@nest-boot/eslint/base`                             | Framework-agnostic Node.js/TypeScript packages (strict TypeScript, JSDoc, `simple-import-sort`, Prettier, `max-lines` `500` source / `1000` test)                                                                                  |
+| `@nest-boot/eslint/eslint-plugin`                    | Custom ESLint plugin packages (adds `eslint-plugin-eslint-plugin` metadata checks)                                                                                                                                                 |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | Standalone plugin integration on top of an existing TypeScript ESLint setup (`projectService: true` required)                                                                                                                      |
 
 ### Application Preset
 

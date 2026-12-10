@@ -70,7 +70,7 @@ export class PaymentWebhookService {
 
 ## Root Options & Schema Validation (`forRoot` / `forRootAsync`)
 
-When you need to customize `envFilePath` or validate startup environment variables with a Zod v4 `validationSchema`, configure `ConfigModule.forRoot(options)` (or `ConfigModule.forRootAsync(options)`) at most once in `AppModule`:
+Register `ConfigModule.forRoot()` (or `ConfigModule.forRootAsync(...)`) once in `AppModule`—even when using environment defaults—and import the static `ConfigModule` class in feature modules that inject `ConfigService` (enforced by `app-structure/module-registration`). When you need to customize `envFilePath` or validate startup environment variables with a Zod v4 `validationSchema`, pass options to `ConfigModule.forRoot(options)` (or extract a `src/app/modules/config.module.ts` dynamic registration constant):
 
 ```ts title="src/app/modules/config.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -146,24 +146,37 @@ export class StripeClientService {
 }
 ```
 
-Register the namespace in the owning domain module with `ConfigModule.forFeature(stripeConfig)`, or forward `stripeConfig.asProvider()` directly into any [`ConfigurableModuleBuilder`](/docs/common)-based module's `.forRootAsync(...)`:
+Register the namespace in the owning domain module with `ConfigModule.forFeature(stripeConfig)`, and forward `mailerConfig.asProvider()` into a root module's `.forRootAsync(...)` in `AppModule` (or `src/app/modules/*.module.ts`):
 
 ```ts title="src/app/billing/billing.module.ts"
 import { ConfigModule } from "@nest-boot/config";
-import { MailerModule } from "@nest-boot/mailer";
 import { Module } from "@nestjs/common";
 
-import { mailerConfig } from "./configs/mailer.config.js";
 import { stripeConfig } from "./configs/stripe.config.js";
 import { StripeClientService } from "./services/stripe-client.service.js";
 
 @Module({
-  imports: [
-    ConfigModule.forFeature(stripeConfig),
-    MailerModule.forRootAsync(mailerConfig.asProvider()),
-  ],
+  imports: [ConfigModule.forFeature(stripeConfig)],
   providers: [StripeClientService],
   exports: [StripeClientService],
 })
 export class BillingModule {}
+```
+
+```ts title="src/app/app.module.ts"
+import { ConfigModule } from "@nest-boot/config";
+import { MailerModule } from "@nest-boot/mailer";
+import { Module } from "@nestjs/common";
+
+import { BillingModule } from "@/app/billing/billing.module.js";
+import { mailerConfig } from "@/app/billing/configs/mailer.config.js";
+
+@Module({
+  imports: [
+    ConfigModule.forRoot(),
+    MailerModule.forRootAsync(mailerConfig.asProvider()),
+    BillingModule,
+  ],
+})
+export class AppModule {}
 ```

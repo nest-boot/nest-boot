@@ -36,10 +36,10 @@ import { ProjectModule } from "@/app/project/project.module.js";
 
 @Module({
   imports: [
-    DatabaseModule,
-    ValidatorModule,
-    GraphQLModule,
-    ScheduleModule,
+    DatabaseModule.forRoot(),
+    ValidatorModule.forRoot(),
+    GraphQLModule.forRoot(),
+    ScheduleModule.forRoot(),
     AuthDynamicModule,
     IssueModule,
     ProjectModule,

@@ -1,9 +1,6 @@
-import { type DynamicModule, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
-import {
-  ASYNC_OPTIONS_TYPE,
-  ConfigurableModuleClass,
-} from "./logger.module-definition.js";
+import { ConfigurableModuleClass } from "./logger.module-definition.js";
 import { LoggerCoreModule } from "./logger-core.module.js";
 
 /**
@@ -16,15 +13,4 @@ import { LoggerCoreModule } from "./logger-core.module.js";
   imports: [LoggerCoreModule],
   exports: [LoggerCoreModule],
 })
-export class LoggerModule extends ConfigurableModuleClass {
-  /**
-   * Registers the LoggerModule asynchronously with factory functions.
-   * @param options - Async configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE,
-  ): DynamicModule {
-    return super.forRootAsync(options);
-  }
-}
+export class LoggerModule extends ConfigurableModuleClass {}

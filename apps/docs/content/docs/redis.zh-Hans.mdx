@@ -15,7 +15,7 @@ pnpm add @nest-boot/redis @nest-boot/config @nest-boot/health-check ioredis
 
 ### 环境变量默认配置 (`REDIS_URL`)
 
-当完全通过环境变量连接 Redis 时，在 `AppModule` 中直接导入 `RedisModule` 即可。`RedisModule` 会从 `ConfigService` 读取 `REDIS_URL` 并通过 `parseRedisUrl` 解析连接参数；当未设置 `REDIS_URL` 时，`ioredis` 默认连接 `redis://localhost:6379`。
+当完全通过环境变量默认配置连接 Redis 时，在 `AppModule` 中注册一次 `RedisModule.forRoot()`，并在需要注入 `Redis` 的业务模块中导入静态 `RedisModule` 类（由 `app-structure/module-registration` 强制约束）。`RedisModule` 会从 `ConfigService` 读取 `REDIS_URL` 并通过 `parseRedisUrl` 解析连接参数；当未设置 `REDIS_URL` 时，`ioredis` 默认连接 `redis://localhost:6379`。
 
 ```bash title=".env"
 REDIS_URL=redis://localhost:6379/0
@@ -29,7 +29,7 @@ import { Module } from "@nestjs/common";
 import { CacheModule } from "@/app/cache/cache.module.js";
 
 @Module({
-  imports: [ConfigModule, RedisModule, CacheModule],
+  imports: [ConfigModule.forRoot(), RedisModule.forRoot(), CacheModule],
 })
 export class AppModule {}
 ```

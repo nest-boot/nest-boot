@@ -15,7 +15,7 @@ pnpm add @nest-boot/redis @nest-boot/config @nest-boot/health-check ioredis
 
 ### Environment Defaults (`REDIS_URL`)
 
-Import `RedisModule` directly in `AppModule` when connecting through environment configuration. `RedisModule` reads `REDIS_URL` from `ConfigService` and parses it via `parseRedisUrl`; when `REDIS_URL` is unset, `ioredis` connects to `redis://localhost:6379` by default.
+Register `RedisModule.forRoot()` once in `AppModule` when connecting through environment defaults, and import the static `RedisModule` class in feature modules that inject `Redis` (enforced by `app-structure/module-registration`). `RedisModule` reads `REDIS_URL` from `ConfigService` and parses it via `parseRedisUrl`; when `REDIS_URL` is unset, `ioredis` connects to `redis://localhost:6379` by default.
 
 ```bash title=".env"
 REDIS_URL=redis://localhost:6379/0
@@ -29,7 +29,7 @@ import { Module } from "@nestjs/common";
 import { CacheModule } from "@/app/cache/cache.module.js";
 
 @Module({
-  imports: [ConfigModule, RedisModule, CacheModule],
+  imports: [ConfigModule.forRoot(), RedisModule.forRoot(), CacheModule],
 })
 export class AppModule {}
 ```

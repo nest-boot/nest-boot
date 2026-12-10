@@ -28,7 +28,7 @@ CRYPT_SECRET=replace-with-32-byte-base64url-random-secret
 
 ### 2. Import `CryptModule`
 
-`CryptModule` shares a singleton core integrated with [`@nest-boot/config`](/docs/config). Import `CryptModule` directly in any module that injects `CryptService` (or in `AppModule` when using `@EncryptedProperty()` on database entities). At startup it resolves `CRYPT_SECRET` (falling back to `APP_SECRET`) and initializes `CryptService`:
+`CryptModule` shares a singleton core integrated with [`@nest-boot/config`](/docs/config). Register `CryptModule.forRoot()` (or `CryptModule.forRootAsync(...)`) once in `AppModule`, and import the static `CryptModule` class in any feature module that injects `CryptService` (enforced by `app-structure/module-registration`). At startup it resolves `CRYPT_SECRET` (falling back to `APP_SECRET`) and initializes `CryptService`:
 
 ```ts title="src/app/integration/integration.module.ts"
 import { CryptModule } from "@nest-boot/crypt";
@@ -87,7 +87,7 @@ Passing a domain-specific `context` prevents cross-column or cross-feature ciphe
 
 When `CryptModule` boots, it automatically calls `CryptService.init(secret)` to populate the static `CryptService.instance` singleton (`CryptService.encryptSync`, `CryptService.decryptSync`, `CryptService.encrypt`, `CryptService.decrypt`).
 
-This static singleton powers `@EncryptedProperty()` from `@nest-boot/database-crypt` so MikroORM entity columns are transparently encrypted at rest without manual service calls. Ensure `CryptModule` is imported in `AppModule`, then decorate entity properties with `@EncryptedProperty({ context })`:
+This static singleton powers `@EncryptedProperty()` from `@nest-boot/database-crypt` so MikroORM entity columns are transparently encrypted at rest without manual service calls. Ensure `CryptModule.forRoot()` is registered in `AppModule`, then decorate entity properties with `@EncryptedProperty({ context })`:
 
 ```ts title="src/app/integration/entities/webhook-endpoint.entity.ts"
 import { t } from "@mikro-orm/core";
@@ -109,7 +109,7 @@ See the [Database documentation](/docs/database) for full details on `@Encrypted
 
 ## Custom Secret Configuration
 
-Use `CryptModule.forRoot(...)` or `CryptModule.forRootAsync(...)` at the application root only when you need to supply a custom `secret` outside `CRYPT_SECRET` / `APP_SECRET`:
+Pass custom options to `CryptModule.forRoot(...)` or `CryptModule.forRootAsync(...)` in `AppModule` (or `src/app/modules/crypt.module.ts`) when you need to supply a custom `secret` outside `CRYPT_SECRET` / `APP_SECRET`:
 
 ```ts title="src/app/modules/crypt.module.ts"
 import { ConfigModule, ConfigService } from "@nest-boot/config";

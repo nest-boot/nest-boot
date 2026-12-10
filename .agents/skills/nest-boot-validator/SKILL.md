@@ -9,8 +9,8 @@ description: Validate HTTP and GraphQL DTOs, inputs, args, and mapped types with
 
 ## Core Principles
 
-1. **Import `ValidatorModule` at the application root.**
-   Importing `ValidatorModule` (or `ValidatorModule.forRoot({ createValidationException })` / `forRootAsync(...)`) registers the internal `ZodValidationPipe` globally via `APP_PIPE` inside a singleton core module (importing `ValidatorModule` in multiple modules never duplicates the pipe). Note that `ZodValidationPipe` is internal and not publicly exported.
+1. **Register `ValidatorModule.forRoot()` at the application root.**
+   Registering `ValidatorModule.forRoot()` (or `ValidatorModule.forRoot({ createValidationException })` / `forRootAsync(...)`) in `AppModule` registers the internal `ZodValidationPipe` globally via `APP_PIPE` inside a singleton core module (importing static `ValidatorModule` in feature modules never duplicates the pipe; never call `.forRoot()` / `.forRootAsync()` in feature modules). Note that `ZodValidationPipe` is internal and not publicly exported.
 
 2. **Decorate every validated DTO field with `@ZodField`.**
    - Pass a Zod schema or lazy factory `@ZodField((z) => z.string().trim().min(1))` (lazy factories also support recursive DTOs via `@ZodField(() => toZodSchema(NodeInput).array())`).

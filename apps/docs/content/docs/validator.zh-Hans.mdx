@@ -15,7 +15,7 @@ pnpm add @nest-boot/validator zod
 
 ## 注册 `ValidatorModule`
 
-在根模块 `AppModule` 中导入 `ValidatorModule`，模块会通过 Nest 的 `APP_PIPE` 令牌注册全局校验管道：
+在根模块 `AppModule` 中注册一次 `ValidatorModule.forRoot()`（或 `ValidatorModule.forRootAsync(...)`），模块会通过 Nest 的 `APP_PIPE` 令牌注册全局校验管道；业务模块如需显式依赖则导入静态 `ValidatorModule` 类（由 `app-structure/module-registration` 强制约束）：
 
 ```typescript title="src/app/app.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";
@@ -25,12 +25,12 @@ import { Module } from "@nestjs/common";
 import { UserModule } from "@/app/user/user.module.js";
 
 @Module({
-  imports: [ValidatorModule, GraphQLModule, UserModule],
+  imports: [ValidatorModule.forRoot(), GraphQLModule.forRoot(), UserModule],
 })
 export class AppModule {}
 ```
 
-`ValidatorModule` 底层采用单例核心模块设计：即使 `AppModule` 与内部同样导入了 `ValidatorModule` 的框架模块（如 `AuthModule`、`FileModule`、`CustomFieldModule`）同时导入它，也绝不会重复注册校验管道。
+`ValidatorModule` 底层采用单例核心模块设计：即使在 `AppModule` 中注册 `ValidatorModule.forRoot()`，同时与内部导入了静态 `ValidatorModule` 的框架模块（如 `AuthModule`、`FileModule`、`CustomFieldModule`）并存，也绝不会重复注册校验管道。
 
 若需在 REST 接口中全局自定义校验失败异常的响应格式，可在根模块调用一次 `ValidatorModule.forRoot(...)`（或 `forRootAsync(...)`）：
 

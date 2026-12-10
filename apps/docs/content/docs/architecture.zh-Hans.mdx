@@ -37,8 +37,10 @@ Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooli
 
 NestJS 的 `@Global()` 会掩盖真实依赖图并破坏集成测试隔离性。所有 `@nest-boot/*` 模块均基于 `@nest-boot/common` 的 [`ConfigurableModuleBuilder`](/docs/common) 实现单例核心模式：
 
-1. **在 `AppModule` 中至多配置一次根选项**：调用 `XxxModule.forRoot(options)` 或 `XxxModule.forRootAsync(options)`（若直接使用默认环境变量，可直接导入 `XxxModule`）。重复调用 `forRoot` / `forRootAsync` 会在启动时立即报错。
-2. **在消费该能力的业务模块中显式导入 `XxxModule`**：所有直接导入 `XxxModule` 的业务模块都会共享根模块初始化的同一个 `XxxCoreModule` 单例 Provider。
+1. **在 `AppModule` 中统一通过 `forRoot` / `forRootAsync` 注册所有可配置模块（至多一次）**：调用 `XxxModule.forRoot()` / `XxxModule.forRoot(options)` 或 `XxxModule.forRootAsync(options)`（或通过 `src/app/modules/*.module.ts` 导出动态模块注册常量）。重复调用 `forRoot` / `forRootAsync` 会在启动时立即报错。
+2. **在消费该能力的业务模块中显式导入静态 `XxxModule` 类（或调用 `.forFeature(...)`）**：禁止在业务模块中调用 `.forRoot()` / `.forRootAsync()`。所有静态导入都会共享根模块初始化的同一个 `XxxCoreModule` 单例 Provider。
+
+上述根模块与业务模块注册规范由 `@nest-boot/eslint/app` 中的 `app-structure/module-registration` 规则强制校验。
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -49,7 +51,12 @@ import { Module } from "@nestjs/common";
 import { BillingModule } from "@/app/billing/billing.module.js";
 
 @Module({
-  imports: [ConfigModule, CryptModule, DatabaseModule, BillingModule],
+  imports: [
+    ConfigModule.forRoot(),
+    CryptModule.forRoot(),
+    DatabaseModule.forRoot(),
+    BillingModule,
+  ],
 })
 export class AppModule {}
 ```

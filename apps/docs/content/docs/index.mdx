@@ -52,7 +52,7 @@ export default defineConfig([...app]);
 
 ### 3. Bootstrap `AppModule` and `main.ts`
 
-Nest Boot v8 modules do not use `@Global()`. Configure root options at most once in `AppModule` (or import the module class directly to use environment defaults), and import each required module explicitly in the feature modules that inject its providers:
+Nest Boot v8 modules do not use `@Global()`. Register every configurable module once in `AppModule` via `.forRoot()` / `.forRootAsync()` (or via a `src/app/modules/*.module.ts` dynamic registration constant), and import the static module class (or call `.forFeature(...)`) in each feature module that injects its providers (enforced by `app-structure/module-registration`):
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -64,12 +64,11 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     RequestContextModule,
-    LoggerModule,
-    ValidatorModule,
-    HealthCheckModule,
-  ],
+    LoggerModule.forRoot(),
+    ValidatorModule.forRoot(),
+    HealthCheckModule.forRoot(),  ],
 })
 export class AppModule {}
 ```

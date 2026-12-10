@@ -33,7 +33,7 @@ await app.listen(process.env.PORT ?? 3000);
 
 ### 2. Configure `LoggerModule` in `AppModule`
 
-Import `LoggerModule` directly in `AppModule` to use Nest Boot's defaults, or call `LoggerModule.forRoot(options)` / `LoggerModule.forRootAsync(options)` once at the composition root to customize redaction, serializers, or output streams:
+Register `LoggerModule.forRoot()` (or `LoggerModule.forRoot(options)` / `LoggerModule.forRootAsync(options)`) once in `AppModule`—even when using Nest Boot's defaults—and import the static `LoggerModule` class in feature modules that inject `Logger` (enforced by `app-structure/module-registration`):
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -44,7 +44,7 @@ import { OrderModule } from "./order/order.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     LoggerModule.forRoot({
       redact: [
         "req.headers.authorization",

@@ -34,10 +34,10 @@ import { AuthDynamicModule } from "@/app/modules/auth.module.js";
 
 @Module({
   imports: [
-    DatabaseModule,
-    GraphQLModule,
-    QueueModule,
-    ScheduleModule,
+    DatabaseModule.forRoot(),
+    GraphQLModule.forRoot(),
+    QueueModule.forRoot(),
+    ScheduleModule.forRoot(),
     AuthDynamicModule,
     FileModule.forRoot({
       upload: {

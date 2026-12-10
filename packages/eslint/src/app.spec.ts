@@ -687,4 +687,168 @@ describe("@nest-boot/eslint/app", () => {
       rmSync(cwd, { recursive: true, force: true });
     }
   });
+
+  it("enforces app-structure/module-registration in root AppModule and feature modules", async () => {
+    const packageRoot = resolve(import.meta.dirname, "..");
+    const cwd = mkdtempSync(join(packageRoot, ".eslint-app-registration-"));
+    try {
+      mkdirSync(join(cwd, "node_modules/@nest-boot/config"), {
+        recursive: true,
+      });
+      mkdirSync(join(cwd, "node_modules/@nest-boot/file"), {
+        recursive: true,
+      });
+      mkdirSync(join(cwd, "node_modules/@nestjs/common"), {
+        recursive: true,
+      });
+      mkdirSync(join(cwd, "src/app/modules"), { recursive: true });
+      mkdirSync(join(cwd, "src/app/issue"), { recursive: true });
+      mkdirSync(join(cwd, "src/app/project"), { recursive: true });
+
+      writeFileSync(
+        join(cwd, "package.json"),
+        JSON.stringify({ private: true, type: "module" }),
+      );
+      writeFileSync(
+        join(cwd, "tsconfig.json"),
+        JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            experimentalDecorators: true,
+            paths: { "@/*": ["./src/*"] },
+          },
+          include: ["src/**/*.ts"],
+        }),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nestjs/common/package.json"),
+        JSON.stringify({ name: "@nestjs/common", types: "./index.d.ts" }),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nestjs/common/index.d.ts"),
+        [
+          "export interface DynamicModule { module: unknown }",
+          "export function Module(_metadata?: unknown): ClassDecorator { return () => {}; }",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nest-boot/config/package.json"),
+        JSON.stringify({ name: "@nest-boot/config", types: "./index.d.ts" }),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nest-boot/config/index.d.ts"),
+        [
+          'import type { DynamicModule } from "@nestjs/common";',
+          "export class ConfigModule {",
+          "  static forRoot(_options?: Record<string, unknown>): DynamicModule { return { module: ConfigModule }; }",
+          "  static forRootAsync(_options: Record<string, unknown>): DynamicModule { return { module: ConfigModule }; }",
+          "}",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nest-boot/file/package.json"),
+        JSON.stringify({ name: "@nest-boot/file", types: "./index.d.ts" }),
+      );
+      writeFileSync(
+        join(cwd, "node_modules/@nest-boot/file/index.d.ts"),
+        [
+          'import type { DynamicModule } from "@nestjs/common";',
+          "export class FileModule {",
+          "  static forRoot(_options?: Record<string, unknown>): DynamicModule { return { module: FileModule }; }",
+          "}",
+          "export class WorkspaceFileModule {",
+          "  static forFeature(_owners: unknown[]): DynamicModule { return { module: WorkspaceFileModule }; }",
+          "}",
+        ].join("\n"),
+      );
+
+      writeFileSync(
+        join(cwd, "src/app/modules/config.module.ts"),
+        [
+          'import { ConfigModule } from "@nest-boot/config";',
+          "export const ConfigDynamicModule = ConfigModule.forRootAsync({});",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(cwd, "src/app/project/project.module.ts"),
+        [
+          'import { ConfigModule } from "@nest-boot/config";',
+          'import { WorkspaceFileModule } from "@nest-boot/file";',
+          'import { Module } from "@nestjs/common";',
+          "@Module({ imports: [ConfigModule, WorkspaceFileModule.forFeature([])] })",
+          "export class ProjectModule {}",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(cwd, "src/app/issue/issue.module.ts"),
+        [
+          'import { ConfigModule } from "@nest-boot/config";',
+          'import { FileModule } from "@nest-boot/file";',
+          'import { Module } from "@nestjs/common";',
+          'import { ConfigDynamicModule } from "@/app/modules/config.module.js";',
+          "@Module({ imports: [ConfigModule.forRoot(), FileModule.forRoot({}), ConfigDynamicModule] })",
+          "export class IssueModule {}",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(cwd, "src/app/app.module.ts"),
+        [
+          'import { ConfigModule } from "@nest-boot/config";',
+          'import { FileModule, WorkspaceFileModule } from "@nest-boot/file";',
+          'import { Module } from "@nestjs/common";',
+          'import { ConfigDynamicModule } from "@/app/modules/config.module.js";',
+          'import { ProjectModule } from "@/app/project/project.module.js";',
+          "@Module({ imports: [ConfigModule, FileModule.forRoot(), WorkspaceFileModule, ConfigDynamicModule, ProjectModule] })",
+          "export class AppModule {}",
+        ].join("\n"),
+      );
+
+      const eslint = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: app,
+      });
+
+      const results = await eslint.lintFiles([
+        "src/app/app.module.ts",
+        "src/app/project/project.module.ts",
+        "src/app/issue/issue.module.ts",
+      ]);
+      const byRel = Object.fromEntries(
+        results.map((res) => [
+          res.filePath.slice(cwd.length + 1),
+          res.messages.filter(
+            (m) => m.ruleId === "app-structure/module-registration",
+          ),
+        ]),
+      );
+
+      expect(byRel["src/app/project/project.module.ts"]).toEqual([]);
+      expect(byRel["src/app/app.module.ts"]).toEqual([
+        expect.objectContaining({
+          ruleId: "app-structure/module-registration",
+          messageId: "requireForRoot",
+          fix: expect.objectContaining({ text: ".forRoot()" }),
+        }),
+      ]);
+      expect(byRel["src/app/issue/issue.module.ts"]).toEqual([
+        expect.objectContaining({
+          ruleId: "app-structure/module-registration",
+          messageId: "disallowForRoot",
+          fix: expect.objectContaining({ text: "ConfigModule" }),
+        }),
+        expect.objectContaining({
+          ruleId: "app-structure/module-registration",
+          messageId: "disallowForRoot",
+        }),
+        expect.objectContaining({
+          ruleId: "app-structure/module-registration",
+          messageId: "disallowRootRegistration",
+        }),
+      ]);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
 });

@@ -26,7 +26,7 @@ pnpm add -D @mikro-orm/pglite
 
 ## Configuration & `DATABASE_URL`
 
-Importing `DatabaseModule` directly reads `DATABASE_URL` from [`@nest-boot/config`](/docs/config) (`ConfigService`) and forks an isolated `EntityManager` per [`@nest-boot/request-context`](/docs/request-context) execution scope:
+Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRootAsync(...)`) once in `AppModule`, and import `DatabaseModule.forFeature(...)` or the static `DatabaseModule` class in feature modules that inject its providers (enforced by `app-structure/module-registration`). By default it reads `DATABASE_URL` from [`@nest-boot/config`](/docs/config) (`ConfigService`) and forks an isolated `EntityManager` per [`@nest-boot/request-context`](/docs/request-context) execution scope:
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -35,7 +35,7 @@ import { Module } from "@nestjs/common";
 import { IssueModule } from "@/app/issue/issue.module.js";
 
 @Module({
-  imports: [DatabaseModule, IssueModule],
+  imports: [DatabaseModule.forRoot(), IssueModule],
 })
 export class AppModule {}
 ```
@@ -629,7 +629,7 @@ Use `@nest-boot/database-crypt` alongside [`@nest-boot/crypt`](/docs/crypt) to e
 pnpm add @nest-boot/database-crypt @nest-boot/crypt
 ```
 
-Import `CryptModule` (reads `CRYPT_SECRET` or `APP_SECRET`, minimum 32 characters) in your application and decorate entity properties with `@EncryptedProperty({ context })` for HKDF key domain separation:
+Register `CryptModule.forRoot()` once in `AppModule` (reads `CRYPT_SECRET` or `APP_SECRET`, minimum 32 characters), import the static `CryptModule` class in feature modules that need it, and decorate entity properties with `@EncryptedProperty({ context })` for HKDF key domain separation:
 
 ```typescript title="src/app/webhook/entities/webhook-endpoint.entity.ts"
 import { t } from "@mikro-orm/core";

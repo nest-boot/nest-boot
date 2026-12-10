@@ -15,7 +15,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health
 
 ## 根模块配置
 
-在 `AppModule` 中直接导入 `QueueModule` 即可使用环境变量默认配置，也可以通过 `QueueModule.forRoot(options)` 或 `QueueModule.forRootAsync(options)` 集中配置一次根选项：
+在 `AppModule` 中注册一次 `QueueModule.forRoot()`（或 `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`），并在声明 `@Queue()` 类或注入 `QueueManager` 的业务模块中导入静态 `QueueModule` 类（由 `app-structure/module-registration` 强制约束）：
 
 - **`REDIS_URL`**：未显式传入 `connection` 时，自动通过 [`ConfigService`](/docs/config) 读取并使用 `parseRedisUrl` 解析连接配置。
 - **`QUEUE_PREFIX`**：未显式传入 `prefix` 时，作为全局 Redis 键前缀应用到所有队列。
@@ -54,7 +54,12 @@ import { QueueDynamicModule } from "@/app/modules/queue.module.js";
 import { NotificationModule } from "@/app/notification/notification.module.js";
 
 @Module({
-  imports: [ConfigModule, LoggerModule, QueueDynamicModule, NotificationModule],
+  imports: [
+    ConfigModule.forRoot(),
+    LoggerModule.forRoot(),
+    QueueDynamicModule,
+    NotificationModule,
+  ],
 })
 export class AppModule {}
 ```
@@ -343,11 +348,11 @@ import { ReportModule } from "@/app/report/report.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
-    DatabaseModule,
-    GraphQLModule,
-    AuthModule,
-    QueueModule,
+    ConfigModule.forRoot(),
+    DatabaseModule.forRoot(),
+    GraphQLModule.forRoot(),
+    AuthModule.forRoot(),
+    QueueModule.forRoot(),
     QueueApiModule.forRoot(),
     ReportModule,
   ],

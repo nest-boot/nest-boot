@@ -22,7 +22,7 @@ pnpm add @nest-boot/graphql-rate-limit @nest-boot/graphql-logger @nest-boot/logg
 
 ## 模块配置与默认项
 
-在 `AppModule` 中导入 `GraphQLModule`（通常与 [`ValidatorModule`](/docs/validator)、`GraphQLRateLimitModule` 及 `GraphQLLoggerModule` 配合使用）：
+在 `AppModule` 中注册一次 `GraphQLModule.forRoot()`（或 `GraphQLModule.forRoot(options)` / `GraphQLModule.forRootAsync(options)`），并与 [`ValidatorModule`](/docs/validator)、`GraphQLRateLimitModule` 及 `GraphQLLoggerModule` 配合使用（由 `app-structure/module-registration` 强制约束）：
 
 ```typescript title="src/app/app.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";
@@ -36,18 +36,18 @@ import { IssueModule } from "@/app/issue/issue.module.js";
 
 @Module({
   imports: [
-    LoggerModule,
-    ValidatorModule,
-    GraphQLModule,
-    GraphQLLoggerModule,
-    GraphQLRateLimitModule,
+    LoggerModule.forRoot(),
+    ValidatorModule.forRoot(),
+    GraphQLModule.forRoot(),
+    GraphQLLoggerModule.forRoot(),
+    GraphQLRateLimitModule.forRoot(),
     IssueModule,
   ],
 })
 export class AppModule {}
 ```
 
-需要自定义 Apollo Server 选项时，可在根模块使用 `GraphQLModule.forRoot(options)` 或 `GraphQLModule.forRootAsync(options)`。
+需要自定义 Apollo Server 选项时，可在根模块向 `GraphQLModule.forRoot(options)` 或 `GraphQLModule.forRootAsync(options)` 传入配置；需要注入对应 Provider 的业务模块导入静态模块类即可。
 
 ### `GraphQLModule` 内置默认项
 
@@ -307,7 +307,7 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 
 ## 操作日志（`@nest-boot/graphql-logger`）
 
-将 `GraphQLLoggerModule` 与 [`LoggerModule`](/docs/logger) 一同导入后，内置的 Apollo Server 插件会在 `didResolveOperation` 阶段把当前 GraphQL 操作的结构化元数据绑定到请求级 Pino 日志上下文中：
+在 `AppModule` 中注册 `GraphQLLoggerModule.forRoot()` 并配合 [`LoggerModule.forRoot()`](/docs/logger) 后，内置的 Apollo Server 插件会在 `didResolveOperation` 阶段把当前 GraphQL 操作的结构化元数据绑定到请求级 Pino 日志上下文中：
 
 ```json
 {

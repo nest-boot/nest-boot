@@ -15,7 +15,7 @@ pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/conf
 
 ## Module Configuration
 
-Import `ScheduleModule` once in `AppModule` for default settings, or customize worker concurrency and Redis prefix options via `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`:
+Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`) once in `AppModule` (enforced by `app-structure/module-registration`):
 
 - **`concurrency`**: Maximum number of scheduled ticks processed concurrently by a single `schedule` worker instance. Defaults to `1`.
 - **`prefix`**: Redis key prefix for the internal `schedule` queue. When omitted, `ScheduleModule` checks `SCHEDULE_QUEUE_PREFIX` first and falls back to `QUEUE_PREFIX` from [`ConfigService`](/docs/config).
@@ -37,7 +37,7 @@ export const ScheduleDynamicModule = ScheduleModule.forRootAsync({
 });
 ```
 
-Mount `ScheduleDynamicModule` (or `ScheduleModule`) in `AppModule`:
+Mount `ScheduleDynamicModule` (or `ScheduleModule.forRoot()`) in `AppModule`:
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -50,9 +50,9 @@ import { ScheduleDynamicModule } from "@/app/modules/schedule.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
-    LoggerModule,
-    QueueModule,
+    ConfigModule.forRoot(),
+    LoggerModule.forRoot(),
+    QueueModule.forRoot(),
     ScheduleDynamicModule,
     BillingModule,
   ],

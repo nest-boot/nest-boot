@@ -26,7 +26,7 @@ pnpm add -D @mikro-orm/pglite
 
 ## 模块配置与 `DATABASE_URL`
 
-直接导入 `DatabaseModule` 时，模块会自动通过 [`@nest-boot/config`](/docs/config)（`ConfigService`）读取 `DATABASE_URL`，并在每个 [`@nest-boot/request-context`](/docs/request-context) 上下文中自动 fork 独立的 `EntityManager`：
+在 `AppModule` 中注册一次 `DatabaseModule.forRoot()`（或 `DatabaseModule.forRootAsync(...)`），并在业务模块中导入 `DatabaseModule.forFeature(...)` 或静态 `DatabaseModule` 类（由 `app-structure/module-registration` 强制约束）。默认情况下，模块会自动通过 [`@nest-boot/config`](/docs/config)（`ConfigService`）读取 `DATABASE_URL`，并在每个 [`@nest-boot/request-context`](/docs/request-context) 上下文中自动 fork 独立的 `EntityManager`：
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -35,7 +35,7 @@ import { Module } from "@nestjs/common";
 import { IssueModule } from "@/app/issue/issue.module.js";
 
 @Module({
-  imports: [DatabaseModule, IssueModule],
+  imports: [DatabaseModule.forRoot(), IssueModule],
 })
 export class AppModule {}
 ```
@@ -629,7 +629,7 @@ export class KnowledgeChunk extends BaseEntity {
 pnpm add @nest-boot/database-crypt @nest-boot/crypt
 ```
 
-在模块中直接导入 `CryptModule`（自动读取长度不少于 32 字符的 `CRYPT_SECRET` 或 `APP_SECRET`），并使用 `@EncryptedProperty({ context })` 为不同业务字段绑定独立的 HKDF 密钥派生上下文：
+在 `AppModule` 中注册一次 `CryptModule.forRoot()`（自动读取长度不少于 32 字符的 `CRYPT_SECRET` 或 `APP_SECRET`），在业务模块中导入静态 `CryptModule` 类，并使用 `@EncryptedProperty({ context })` 为不同业务字段绑定独立的 HKDF 密钥派生上下文：
 
 ```typescript title="src/app/webhook/entities/webhook-endpoint.entity.ts"
 import { t } from "@mikro-orm/core";

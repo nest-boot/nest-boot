@@ -12,6 +12,8 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/req
 
 ## Module Registration
 
+Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRoot(options)` / `forRootAsync(options)`, or a `src/app/modules/database.module.ts` dynamic registration) once in `AppModule`, and import `DatabaseModule.forFeature({ repositories })` or static `DatabaseModule` in feature modules (never call `.forRoot()` / `.forRootAsync()` or import `src/app/modules/*` in feature modules).
+
 `DatabaseModule` reads `DATABASE_URL` via `ConfigService` by default:
 
 - **PostgreSQL**: `DATABASE_URL=postgres://user:pass@localhost:5432/app` (supports `sslmode=disable|require|verify-ca|verify-full`, `sslrootcert`, `sslcert`, `sslkey`).

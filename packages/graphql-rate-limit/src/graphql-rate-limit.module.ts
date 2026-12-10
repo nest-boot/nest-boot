@@ -1,9 +1,6 @@
-import { type DynamicModule, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
-import {
-  ASYNC_OPTIONS_TYPE,
-  ConfigurableModuleClass,
-} from "./graphql-rate-limit.module-definition.js";
+import { ConfigurableModuleClass } from "./graphql-rate-limit.module-definition.js";
 import { GraphQLRateLimitCoreModule } from "./graphql-rate-limit-core.module.js";
 
 /**
@@ -17,15 +14,4 @@ import { GraphQLRateLimitCoreModule } from "./graphql-rate-limit-core.module.js"
   imports: [GraphQLRateLimitCoreModule],
   exports: [GraphQLRateLimitCoreModule],
 })
-export class GraphQLRateLimitModule extends ConfigurableModuleClass {
-  /**
-   * Registers the GraphQLRateLimitModule asynchronously with factory functions.
-   * @param options - Async configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE,
-  ): DynamicModule {
-    return super.forRootAsync(options);
-  }
-}
+export class GraphQLRateLimitModule extends ConfigurableModuleClass {}

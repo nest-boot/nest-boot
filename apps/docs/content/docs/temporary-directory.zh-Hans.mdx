@@ -13,7 +13,7 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/mi
 
 ## 模块注册
 
-在注入 `TemporaryDirectoryService` 的业务模块中直接导入 `TemporaryDirectoryModule` 即可，`prefix` 默认为 `"nest-boot-"`。要指定其他前缀，在 `AppModule` 中调用一次 `forRoot({ prefix: "my-app-" })`，也可以通过 `forRootAsync` 从配置服务读取。
+在 `AppModule` 中注册一次 `TemporaryDirectoryModule.forRoot()`（或 `TemporaryDirectoryModule.forRoot({ prefix: "my-app-" })` / `forRootAsync(...)`），并在每个需要注入 `TemporaryDirectoryService` 的业务模块中导入静态 `TemporaryDirectoryModule` 类（由 `app-structure/module-registration` 强制约束）。省略 `prefix` 时默认为 `"nest-boot-"`。
 
 例如，前缀 `"my-app-"` 对应的请求目录为 `<os.tmpdir()>/my-app-XXXXXX`。前缀必须是非空的文件名前缀。模块初始化时会拒绝 `.`、`..`，以及包含 `/`、`\`、`:` 或 NUL 字符的值。本包导出 `FilenamePrefix<Value>` 类型，用于检查传入 `forRoot` 和内联 `forRootAsync` 工厂的前缀字面量。从配置中读取的值会在启动时校验。
 

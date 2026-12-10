@@ -134,7 +134,7 @@ export class IssueCountArgs extends issueConnectionDefinition.CountArgs {}
 
 ### 3. Service（`ConnectionManager`）与模块装配
 
-在领域模块中直接导入 `GraphQLConnectionModule`，并在领域 Service 中注入 `private readonly cm: ConnectionManager`，以一致的租户 `where` 边界执行 `this.cm.find(...)` 与 `this.cm.count(...)`：
+在 `AppModule` 中按需注册一次 `GraphQLConnectionModule.forRoot()`（或 `forRootAsync(...)`），并在需要注入 `private readonly cm: ConnectionManager` 的领域模块中导入静态 `GraphQLConnectionModule` 类（由 `app-structure/module-registration` 强制约束），以一致的租户 `where` 边界执行 `this.cm.find(...)` 与 `this.cm.count(...)`：
 
 ```typescript title="src/app/issue/issue.module.ts"
 import { DatabaseModule } from "@nest-boot/database";

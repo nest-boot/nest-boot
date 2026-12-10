@@ -21,4 +21,4 @@ export const {
     },
     configureFileModule,
   )
-  .build();
+  .build({});

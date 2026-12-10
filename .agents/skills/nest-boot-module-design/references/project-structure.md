@@ -66,9 +66,41 @@ src/
             └── normalize-query.util.ts # Pure camelCase helper matching filename stem
 ```
 
-### Domain Module Wiring Rules
+### Root & Domain Module Wiring Rules (`app-structure/module-registration`)
+
+`@nest-boot/eslint/app` enforces the root-vs-feature split via `app-structure/module-registration` (with auto-fix for zero-arg `.forRoot()`):
+
+- In `src/app/app.module.ts`, ALWAYS register configurable `@nest-boot/*` modules with `.forRoot()` / `.forRootAsync()` or via `src/app/modules/*.module.ts` dynamic module constants. Non-configurable modules (`UserFileModule`, `WorkspaceFileModule`, `RequestContextModule`, `MiddlewareModule`, `CommandModule`) have no `.forRoot()`.
+- In `src/app/<domain>/<domain>.module.ts`, ALWAYS import static module classes or call `.forFeature(...)`—NEVER call `.forRoot()` / `.forRootAsync()` or import `src/app/modules/*`.
 
 ```ts
+// src/app/app.module.ts
+import { ConfigModule } from "@nest-boot/config";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { LoggerModule } from "@nest-boot/logger";
+import { ValidatorModule } from "@nest-boot/validator";
+import { Module } from "@nestjs/common";
+
+import { IssueModule } from "@/app/issue/issue.module.js";
+import { AuthDynamicModule } from "@/app/modules/auth.module.js";
+import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
+
+@Module({
+  imports: [
+    ConfigModule.forRoot(),
+    LoggerModule.forRoot(),
+    DatabaseDynamicModule,
+    AuthDynamicModule,
+    GraphQLModule.forRoot(),
+    ValidatorModule.forRoot(),
+    IssueModule,
+  ],
+})
+export class AppModule {}
+```
+
+```ts
+// src/app/issue/issue.module.ts
 import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";

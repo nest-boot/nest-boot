@@ -7,7 +7,7 @@ pnpm add @nest-boot/graphql @nest-boot/graphql-connection @nest-boot/graphql-rat
   @nest-boot/validator @apollo/server @as-integrations/express5 @nestjs/apollo @nestjs/graphql graphql
 ```
 
-Register `GraphQLModule`, `GraphQLRateLimitModule`, `GraphQLLoggerModule`, and `ValidatorModule` in `AppModule`:
+Register `GraphQLModule.forRoot()`, `GraphQLRateLimitModule.forRoot()`, `GraphQLLoggerModule.forRoot()`, and `ValidatorModule.forRoot()` (or `.forRootAsync(...)` / `src/app/modules/*.module.ts` dynamic registrations) in `AppModule`:
 
 ```ts
 import { GraphQLModule } from "@nest-boot/graphql";
@@ -18,10 +18,10 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ValidatorModule,
-    GraphQLModule,
-    GraphQLLoggerModule,
-    GraphQLRateLimitModule,
+    ValidatorModule.forRoot(),
+    GraphQLModule.forRoot(),
+    GraphQLLoggerModule.forRoot(),
+    GraphQLRateLimitModule.forRoot(),
   ],
 })
 export class AppModule {}
@@ -35,11 +35,11 @@ export class AppModule {}
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
 - Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes.
 
-Import `GraphQLConnectionModule` directly in each feature module whose Service injects `ConnectionManager`.
+Import static `GraphQLConnectionModule` directly in each feature module whose Service injects `ConnectionManager` (never call `.forRoot()` / `.forRootAsync()` in feature modules).
 
 ## Query Complexity & Leaky-Bucket Rate Limiting (`@nest-boot/graphql-rate-limit`)
 
-`GraphQLRateLimitModule` uses `RedisModule`'s shared `Redis` client automatically when `RedisModule` is imported (falling back to `MemoryGraphQLRateLimitDriver` per process unless explicit `driver` or `connection` options are supplied).
+`GraphQLRateLimitModule` uses `RedisModule`'s shared `Redis` client automatically when `RedisModule.forRoot()` is registered in `AppModule` (falling back to `MemoryGraphQLRateLimitDriver` per process unless explicit `driver` or `connection` options are supplied).
 
 Default budgets (modeled on Shopify's GraphQL Admin API):
 

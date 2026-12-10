@@ -421,11 +421,20 @@ const structure: Linter.Config[] = [
     },
   },
   {
+    name: "@nest-boot/eslint/app/root-module-registration",
+    files: ["src/app/app.module.ts"],
+    plugins: { "app-structure": appStructure },
+    rules: {
+      "app-structure/module-registration": ["error", "root"],
+    },
+  },
+  {
     name: "@nest-boot/eslint/app/domain-module-exports",
     files: ["src/app/*/*.module.ts"],
     ignores: ["src/app/modules/**"],
     plugins: { "app-structure": appStructure },
     rules: {
+      "app-structure/module-registration": ["error", "feature"],
       "app-structure/no-database-module-reexport": "error",
       "app-structure/no-repository-export": "error",
     },

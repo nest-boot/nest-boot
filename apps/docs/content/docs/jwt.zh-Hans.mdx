@@ -36,7 +36,7 @@ import { Module } from "@nestjs/common";
 import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
 
 @Module({
-  imports: [ConfigModule, DatabaseDynamicModule, JwtModule.forRoot()],
+  imports: [ConfigModule.forRoot(), DatabaseDynamicModule, JwtModule.forRoot()],
 })
 export class AppModule {}
 ```

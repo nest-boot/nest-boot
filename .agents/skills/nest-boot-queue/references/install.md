@@ -12,7 +12,7 @@ pnpm add @nest-boot/queue-api
 
 ## Module Registration
 
-`QueueModule` resolves `REDIS_URL` and optional `QUEUE_PREFIX` automatically via `ConfigService`. Configure root options at most once in `AppModule` (if overriding `connection`, `prefix`, `defaultJobOptions`, or `healthCheck`), and import `QueueModule` directly in every domain module declaring a `BaseQueue` subclass:
+`QueueModule` resolves `REDIS_URL` and optional `QUEUE_PREFIX` automatically via `ConfigService`. Register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `forRootAsync(options)` when overriding `connection`, `prefix`, `defaultJobOptions`, or `healthCheck`) once in `AppModule`, and import static `QueueModule` directly in every domain module declaring a `BaseQueue` subclass (never call `.forRoot()` / `.forRootAsync()` in feature modules):
 
 ```ts
 // src/app/notification/notification.module.ts
@@ -31,7 +31,7 @@ import { NotificationService } from "./services/notification.service.js";
 export class NotificationModule {}
 ```
 
-Import `ScheduleModule` once in `AppModule` when any domain module declares `@Cron`, `@Interval`, or `@Schedule` providers (`SCHEDULE_QUEUE_PREFIX` overrides `QUEUE_PREFIX` for the `schedule` queue if set).
+Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRootAsync(...)`) once in `AppModule` when any domain module declares `@Cron`, `@Interval`, or `@Schedule` providers (`SCHEDULE_QUEUE_PREFIX` overrides `QUEUE_PREFIX` for the `schedule` queue if set).
 
 ## Process Topologies & `nb queue start`
 

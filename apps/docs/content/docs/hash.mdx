@@ -28,7 +28,7 @@ HASH_SECRET=replace-with-32-byte-base64url-random-secret
 
 ### 2. Import `HashModule`
 
-`HashModule` uses a singleton core backed by [`@nest-boot/config`](/docs/config). Import `HashModule` directly in any module that injects `HashService`—it automatically resolves `HASH_SECRET`, falling back to `APP_SECRET`:
+`HashModule` uses a singleton core backed by [`@nest-boot/config`](/docs/config). Register `HashModule.forRoot()` (or `HashModule.forRootAsync(...)`) once in `AppModule`, and import the static `HashModule` class in any feature module that injects `HashService` (enforced by `app-structure/module-registration`)—it automatically resolves `HASH_SECRET`, falling back to `APP_SECRET`:
 
 ```ts title="src/app/recovery-code/recovery-code.module.ts"
 import { HashModule } from "@nest-boot/hash";
@@ -83,7 +83,7 @@ Even when your entire application shares a single `APP_SECRET` across [`@nest-bo
 
 ## Custom Secret Configuration
 
-Most applications should rely on `HASH_SECRET` or `APP_SECRET` with static `imports: [HashModule]`. Call `HashModule.forRoot(...)` or `HashModule.forRootAsync(...)` at the application root only when you need to supply a custom `secret` programmatically:
+Most applications register `HashModule.forRoot()` in `AppModule` (using `HASH_SECRET` or `APP_SECRET`) and import the static `HashModule` class in feature modules. Pass options to `HashModule.forRoot(...)` or `HashModule.forRootAsync(...)` when you need to supply a custom `secret` programmatically:
 
 ```ts title="src/app/modules/hash.module.ts"
 import { ConfigModule, ConfigService } from "@nest-boot/config";

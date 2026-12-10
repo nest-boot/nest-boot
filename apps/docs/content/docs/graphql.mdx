@@ -22,7 +22,7 @@ pnpm add @nest-boot/graphql-rate-limit @nest-boot/graphql-logger @nest-boot/logg
 
 ## Module Configuration & Defaults
 
-Import `GraphQLModule` (alongside [`ValidatorModule`](/docs/validator), `GraphQLRateLimitModule`, and `GraphQLLoggerModule`) in `AppModule`:
+Register `GraphQLModule.forRoot()` (or `GraphQLModule.forRoot(options)` / `GraphQLModule.forRootAsync(options)`) once in `AppModule` alongside [`ValidatorModule`](/docs/validator), `GraphQLRateLimitModule`, and `GraphQLLoggerModule` (enforced by `app-structure/module-registration`):
 
 ```typescript title="src/app/app.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";
@@ -36,18 +36,18 @@ import { IssueModule } from "@/app/issue/issue.module.js";
 
 @Module({
   imports: [
-    LoggerModule,
-    ValidatorModule,
-    GraphQLModule,
-    GraphQLLoggerModule,
-    GraphQLRateLimitModule,
+    LoggerModule.forRoot(),
+    ValidatorModule.forRoot(),
+    GraphQLModule.forRoot(),
+    GraphQLLoggerModule.forRoot(),
+    GraphQLRateLimitModule.forRoot(),
     IssueModule,
   ],
 })
 export class AppModule {}
 ```
 
-Pass `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(options)` when you need to customize Apollo Server options.
+Pass options to `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(options)` when you need to customize Apollo Server options, and import the static module classes in any feature module that needs their providers.
 
 ### `GraphQLModule` Built-In Defaults
 
@@ -307,7 +307,7 @@ Every GraphQL response includes the calculated query cost and remaining leaky-bu
 
 ## Operation Logging (`@nest-boot/graphql-logger`)
 
-Importing `GraphQLLoggerModule` alongside [`LoggerModule`](/docs/logger) registers an Apollo Server plugin that enriches the request-scoped Pino logger on `didResolveOperation` with structured operation metadata:
+Registering `GraphQLLoggerModule.forRoot()` alongside [`LoggerModule.forRoot()`](/docs/logger) in `AppModule` registers an Apollo Server plugin that enriches the request-scoped Pino logger on `didResolveOperation` with structured operation metadata:
 
 ```json
 {

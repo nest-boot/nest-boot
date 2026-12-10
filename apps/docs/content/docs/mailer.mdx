@@ -13,7 +13,7 @@ pnpm add @nest-boot/mailer nodemailer
 
 ## Environment Configuration
 
-When `MailerModule` is imported without explicit `forRoot` options, it resolves SMTP settings automatically from `@nest-boot/config`'s `ConfigService`:
+When `MailerModule.forRoot()` is registered without explicit transport options, it resolves SMTP settings automatically from `@nest-boot/config`'s `ConfigService`:
 
 | Environment Variable | Validation & Format                               | Maps To         | Description                                                                                                                                                                                                                        |
 | -------------------- | ------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,7 +40,7 @@ SMTP_FROM="Acme <no-reply@example.com>"
 
 ### Default Environment Registration
 
-Import `MailerModule` in `AppModule` to configure the shared singleton transport from your environment variables:
+Register `MailerModule.forRoot()` once in `AppModule` to configure the shared singleton transport from your environment variables, and import the static `MailerModule` class in feature modules that inject `Mailer` (enforced by `app-structure/module-registration`):
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -51,7 +51,12 @@ import { Module } from "@nestjs/common";
 import { OrderModule } from "./order/order.module.js";
 
 @Module({
-  imports: [ConfigModule, MailerModule, ViewModule, OrderModule],
+  imports: [
+    ConfigModule.forRoot(),
+    MailerModule.forRoot(),
+    ViewModule.forRoot(),
+    OrderModule,
+  ],
 })
 export class AppModule {}
 ```
@@ -67,7 +72,7 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     MailerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

@@ -27,7 +27,7 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-Register each domain's file reference owners in its own module via `WorkspaceFileModule.forFeature([Owner])` (or `UserFileModule.forFeature([UserOwner])`), which also re-exports `WorkspaceFileModule` (or `UserFileModule`) so the module can inject `WorkspaceFileService` (or `UserFileService`) directly. Service-only modules import bare `FileModule` (for `FileService`), `UserFileModule` (for `UserFileService`), or `WorkspaceFileModule` (for `WorkspaceFileService`):
+Register each domain's file reference owners in its own module via `WorkspaceFileModule.forFeature([Owner])` (or `UserFileModule.forFeature([UserOwner])`), which also re-exports `WorkspaceFileModule` (or `UserFileModule`) so the module can inject `WorkspaceFileService` (or `UserFileService`) directly. Service-only feature modules import static `FileModule` (for `FileService`, never `.forRoot()`), `UserFileModule` (for `UserFileService`), or `WorkspaceFileModule` (for `WorkspaceFileService`); `UserFileModule` and `WorkspaceFileModule` are non-configurable modules (no `.forRoot()`):
 
 ```ts
 import { DatabaseModule } from "@nest-boot/database";

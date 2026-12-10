@@ -19,7 +19,7 @@ Use `@nest-boot/database` (`^8.5.0`) and MikroORM `^7.2.13` with UUIDv7 `BaseEnt
 
 3. **Register `@Repository(Entity)` via `DatabaseModule.forFeature({ repositories })`.**
    - Declare `@Repository(Issue) export class IssueRepository extends EntityRepository<Issue> {}` without `@Injectable()` and without `@Entity({ repository })`.
-   - Register in the owning domain module: `DatabaseModule.forFeature({ repositories: [IssueRepository] })`. Do not put repositories in `@Module({ providers })`, do not import `DatabaseModule` alongside `forFeature`, and never export repositories from domain modules.
+   - Register `DatabaseModule.forRoot()` / `forRootAsync(...)` (or a `src/app/modules/database.module.ts` dynamic module constant) once in `AppModule`. In the owning domain module, use `DatabaseModule.forFeature({ repositories: [IssueRepository] })` (or static `DatabaseModule` when only `EntityManager` is needed)—never call `.forRoot()` / `.forRootAsync()` or import `src/app/modules/*` in feature modules, do not put repositories in `@Module({ providers })`, do not import `DatabaseModule` alongside `forFeature`, and never export repositories from domain modules.
    - When a custom repository exists for an entity, `@nest-boot/eslint` (`nest-boot/database-prefer-repository`) requires calling query/factory methods (`find*`, `count*`, `create`, `assign`, `upsert*`, `nativeUpdate`, `nativeDelete`, `qb`) on the injected `*Repository`, reserving `EntityManager` (`em`) strictly for Unit-of-Work boundaries (`persist`, `remove`, `flush`, `transactional`).
 
 4. **Keep custom repositories thin.**

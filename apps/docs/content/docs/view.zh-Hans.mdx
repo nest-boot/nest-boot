@@ -13,7 +13,7 @@ pnpm add @nest-boot/view liquidjs
 
 ## 模块配置与默认值
 
-在 `AppModule` 中直接导入 `ViewModule` 即可使用内置的 `views/` 目录默认配置，也可在根模块调用一次 `ViewModule.forRoot(options)` 或 `ViewModule.forRootAsync(options)` 自定义引擎参数。
+在 `AppModule` 中注册一次 `ViewModule.forRoot()`（或 `ViewModule.forRoot(options)` / `ViewModule.forRootAsync(options)`），并在需要注入 `Liquid` 的业务模块中导入静态 `ViewModule` 类（由 `app-structure/module-registration` 强制约束）。
 
 推荐在生产环境开启已解析模板 AST 缓存、在本地开发环境保持磁盘实时重读，可通过 `ViewModule.forRootAsync` 注入 `@nest-boot/config` 的 `ConfigService`：
 
@@ -26,7 +26,7 @@ import { InvoiceModule } from "./invoice/invoice.module.js";
 
 @Module({
   imports: [
-    ConfigModule,
+    ConfigModule.forRoot(),
     ViewModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
