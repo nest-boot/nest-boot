@@ -5,4 +5,6 @@ export const {
   MODULE_OPTIONS_TOKEN,
   OPTIONS_TYPE,
   ASYNC_OPTIONS_TYPE,
-} = new ConfigurableModuleBuilder().setClassMethodName("forRoot").build();
+} = new ConfigurableModuleBuilder<Record<string, never>>()
+  .setClassMethodName("forRoot")
+  .build();

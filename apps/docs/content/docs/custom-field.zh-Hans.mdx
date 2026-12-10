@@ -21,7 +21,7 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 1. 在每个支持自定义字段的业务领域模块中调用 `CustomFieldModule.forFeature([Owner])`。该调用会注册宿主实体类、挂载其 `HasCustomFields` GraphQL 字段解析器，在应用内至少注册了一个宿主实体时自动单例挂载 `CustomFieldRootResolver` 根级字段定义查询与变更，自动注册核心 `CustomFieldDefinition` 实体与 `CustomFieldRetentionScheduler` 定时清理任务，并**自动重新导出 `CustomFieldModule`**，因此该领域模块无需再单独导入静态 `CustomFieldModule` 即可直接注入 `CustomFieldService`，根模块 `AppModule` 也无需额外导入 `CustomFieldModule`。
 2. 对于自身不拥有自定义字段、仅需注入 `CustomFieldService` 的纯服务消费模块，直接导入静态 `CustomFieldModule`。
 
-`CustomFieldEnumRegistry` 会收集所有通过 `CustomFieldModule.forFeature(...)` 注册的宿主实体类（如 `Issue` 与 `Project`），按类名转换为 `UPPER_SNAKE_CASE`，自动填充 GraphQL `CustomFieldOwnerType` 枚举（`ISSUE`、`PROJECT`）：
+GraphQL schema 转换会根据当前应用通过 `forFeature` 注册的宿主生成 `CustomFieldOwnerType` 枚举。例如，`Issue` 和 `Project` 的枚举值分别是 `ISSUE` 和 `PROJECT`。同一进程中的不同应用可以注册不同宿主。做内省或生成客户端代码时，请使用应用初始化后的 `GraphQLSchemaHost.schema` 或生成的 SDL。
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
