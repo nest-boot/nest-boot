@@ -44,14 +44,12 @@ function resolveModuleExpression(
  * @param imports - Inline imports array containing the candidate.
  * @param entry - Bare class that would receive a root registration.
  * @param source - Parser services and lexical scope.
- * @param typeOf - Looks up the TypeScript type of an import entry.
  * @returns Whether every sibling has a known, distinct role.
  */
 function canAddRootRegistration(
   imports: TSESTree.ArrayExpression,
   entry: TSESTree.Expression,
   source: Readonly<TSESLint.SourceCode>,
-  typeOf: (value: TSESTree.Expression) => ts.Type,
 ): boolean {
   const isNestBoot = (specifier: string) => specifier.startsWith("@nest-boot/");
   const name = importedReferenceName(entry, source, isNestBoot);
@@ -80,11 +78,8 @@ function canAddRootRegistration(
             target !== name)),
       );
     }
-    // A DynamicModule constant may already register this module in another file.
-    return (
-      importedReferenceName(value, source, isNestBoot) !== name &&
-      typeOf(value).getConstructSignatures().length > 0
-    );
+    // A sibling module may already register the candidate in its own imports.
+    return false;
   });
 }
 
@@ -210,8 +205,6 @@ export const moduleRegistration: TSESLint.RuleModule<"requireForRoot"> = {
     if (!checker || !nodes) {
       return {};
     }
-    const typeOf = (value: TSESTree.Expression) =>
-      checker.getTypeAtLocation(nodes.get(value));
 
     return {
       Decorator(decorator) {
@@ -245,7 +238,7 @@ export const moduleRegistration: TSESLint.RuleModule<"requireForRoot"> = {
               entry === value &&
               supportsEmptyCall &&
               inlineImports &&
-              canAddRootRegistration(inlineImports, entry, sourceCode, typeOf)
+              canAddRootRegistration(inlineImports, entry, sourceCode)
                 ? (fixer) => fixer.insertTextAfter(entry, ".forRoot()")
                 : null,
           });

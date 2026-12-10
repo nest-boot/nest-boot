@@ -888,6 +888,10 @@ describe("@nest-boot/eslint/app", () => {
         ["[ConfigModule, ,]", ""],
         ["[TenantModule]", ""],
         ["[RequiredModule]", ""],
+        [
+          "[ConfigModule, SharedModule]",
+          "@Module({ imports: [ConfigModule.forRoot({})] }) class SharedModule {}",
+        ],
         ["[...shared]", "const shared = [ConfigModule] as const;"],
         ["shared", "const shared = [ConfigModule];"],
         ["[ConfigModule, ...others]", "declare const others: unknown[];"],
