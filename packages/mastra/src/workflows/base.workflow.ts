@@ -13,6 +13,7 @@ import type { BaseWorkflowLifecycleHooks } from "../interfaces/base-workflow-lif
 import type { BaseWorkflowConstructor } from "../types/base-workflow-constructor.type.js";
 import type { BaseWorkflowOptions } from "../types/base-workflow-options.type.js";
 import type { BaseWorkflowSchemas } from "../types/base-workflow-schemas.type.js";
+import type { InferOptionalSchema } from "../types/infer-optional-schema.type.js";
 import { resolveMastraId } from "../utils/resolve-mastra-id.util.js";
 
 const BASE_WORKFLOW_MARKER = Symbol("nest-mastra-base-workflow");
@@ -23,9 +24,6 @@ const BASE_WORKFLOW_MARKER = Symbol("nest-mastra-base-workflow");
  *    (such as `@nest-boot/schedule`) safely receive `undefined` instead of throwing `TypeError`.
  */
 const NON_THENABLE_SENTINEL = Object.freeze({});
-
-type InferOptionalSchema<TSchema extends PublicSchema | undefined> =
-  TSchema extends PublicSchema ? InferPublicSchema<TSchema> : unknown;
 
 /**
  * NestJS-native Mastra workflow base class factory directly extending Mastra `Workflow`.
