@@ -1,9 +1,11 @@
-import { ConditionalModule } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { HealthCheckModule } from "@nest-boot/health-check";
+import {
+  HealthCheckModule,
+  HealthCheckRegistry,
+} from "@nest-boot/health-check";
 import { RequestContextModule } from "@nest-boot/request-context";
 import { Module, Scope } from "@nestjs/common";
-import { DiscoveryModule, INQUIRER, ModuleRef } from "@nestjs/core";
+import { DiscoveryModule, INQUIRER } from "@nestjs/core";
 
 import { QueueStartCommand } from "./commands/queue-start.command.js";
 import {
@@ -24,11 +26,7 @@ import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
     ConfigModule,
     DiscoveryModule,
     RequestContextModule,
-    ConditionalModule.registerWhen(() => HealthCheckModule, {
-      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
-      useFactory: (options?: QueueModuleOptions) =>
-        options?.healthCheck !== false,
-    }),
+    HealthCheckModule,
   ],
   providers: [
     QueueManager,
@@ -37,16 +35,16 @@ import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
       inject: [
         QueueManager,
         { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
-        ModuleRef,
+        HealthCheckRegistry,
       ],
       useFactory: (
         queueManager: QueueManager,
         options: QueueModuleOptions | undefined,
-        moduleRef: ModuleRef,
+        healthCheckRegistry: HealthCheckRegistry,
       ): QueueHealthIndicator | null =>
         options?.healthCheck === false
           ? null
-          : new QueueHealthIndicator(queueManager, moduleRef),
+          : new QueueHealthIndicator(queueManager, healthCheckRegistry),
     },
     QueueStartCommand,
     {

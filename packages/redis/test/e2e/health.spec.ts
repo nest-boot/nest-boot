@@ -59,7 +59,7 @@ describe("Redis health HTTP integration", () => {
   }
 
   it.each([false, true])(
-    "mounts HealthCheckModule and registers only when healthCheck is enabled: %s",
+    "registers the Redis indicator only when healthCheck is enabled: %s",
     async (enabled) => {
       const { ping } = await createApp(enabled);
       expect(ping).not.toHaveBeenCalled();

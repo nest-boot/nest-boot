@@ -1,6 +1,5 @@
 import type { MikroORM } from "@mikro-orm/core";
 import { HealthCheckRegistry } from "@nest-boot/health-check";
-import type { ModuleRef } from "@nestjs/core";
 
 import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 
@@ -10,7 +9,7 @@ describe("DatabaseHealthIndicator", () => {
    * @param registry - Registry that owns the configured entries.
    * @returns Test setup and its mocked dependencies.
    */
-  function setup(registry?: HealthCheckRegistry) {
+  function setup(registry = new HealthCheckRegistry()) {
     const connection = {
       connected: false,
       ensureConnection: vi.fn(async () => {
@@ -29,10 +28,7 @@ describe("DatabaseHealthIndicator", () => {
       em: { getConnection: () => connection },
       checkConnection: connection.checkConnection,
     } as unknown as MikroORM;
-    const indicator = new DatabaseHealthIndicator(
-      orm,
-      registry ? ({ get: () => registry } as unknown as ModuleRef) : undefined,
-    );
+    const indicator = new DatabaseHealthIndicator(orm, registry);
     const ping = vi.spyOn(indicator, "pingCheck");
     return { connection, indicator, ping };
   }
@@ -94,9 +90,7 @@ describe("DatabaseHealthIndicator", () => {
       em: { getConnection: () => connection },
       checkConnection: connection.checkConnection,
     } as unknown as MikroORM;
-    const indicator = new DatabaseHealthIndicator(orm, {
-      get: () => registry,
-    } as unknown as ModuleRef);
+    const indicator = new DatabaseHealthIndicator(orm, registry);
 
     indicator.onModuleInit();
     expect(connection.ensureConnection).not.toHaveBeenCalled();
@@ -105,14 +99,6 @@ describe("DatabaseHealthIndicator", () => {
     expect(connection.ensureConnection).toHaveBeenCalledOnce();
     expect(connection.getNativeClient).toHaveBeenCalledOnce();
     expect(ready).toBe(true);
-  });
-
-  it("does not enable health checks without HealthCheckModule", () => {
-    const { connection, indicator, ping } = setup();
-    indicator.onModuleInit();
-    expect(connection.checkConnection).not.toHaveBeenCalled();
-    expect(ping).not.toHaveBeenCalled();
-    expect(connection.ensureConnection).not.toHaveBeenCalled();
   });
 
   it("reports cold-start initialization failure as down without crashing startup and recovers on later probes", async () => {
@@ -198,9 +184,7 @@ describe("DatabaseHealthIndicator", () => {
       checkConnection: connection.checkConnection,
     } as unknown as MikroORM;
 
-    const indicator = new DatabaseHealthIndicator(orm, {
-      get: () => registry,
-    } as unknown as ModuleRef);
+    const indicator = new DatabaseHealthIndicator(orm, registry);
     indicator.onModuleInit();
 
     expect(await check(registry)).toMatchObject({

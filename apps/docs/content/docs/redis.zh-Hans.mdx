@@ -92,7 +92,7 @@ export class TokenBucketService {
 
 ## 健康检查与优雅停机
 
-- **自动 `PING` 健康探针**：默认情况下（`healthCheck: true`），`RedisModule` 会通过 `ConditionalModule.registerWhen` 导入静态 [`HealthCheckModule`](/docs/health-check) 并向 `HealthCheckRegistry` 注册名为 `"redis"` 的健康指标（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可通过 `GET /health` 暴露）。每次探测都会检查 `redis.status === "ready"` 并在 `1000` 毫秒超时内校验 `PING === "PONG"`（在共享连接上自动复用尚未完成的并发 `PING` Promise）。在 `RedisModule.forRoot({ healthCheck: false })` 或 `forRootAsync` 中设置 `healthCheck: false` 即可禁用该指标。
+- **自动 `PING` 健康探针**：默认情况下（`healthCheck: true`），`RedisModule` 会向 `HealthCheckRegistry` 注册名为 `"redis"` 的健康指标（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可通过 `GET /health` 暴露）。每次探测都会检查 `redis.status === "ready"` 并在 `1000` 毫秒超时内校验 `PING === "PONG"`（在共享连接上自动复用尚未完成的并发 `PING` Promise）。在 `RedisModule.forRoot({ healthCheck: false })` 或 `forRootAsync` 中设置 `healthCheck: false` 即可禁用该指标。
 - **优雅关闭连接**：`RedisCoreModule` 实现了 `OnApplicationShutdown` 生命周期钩子，在 Nest 应用关闭时调用 `await this.redis.quit()`，确保执行中的命令响应处理完毕后再断开底层连接。
 
 ## 解析连接字符串 (`parseRedisUrl`)

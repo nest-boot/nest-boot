@@ -3,12 +3,7 @@ import {
   type HealthIndicatorResult,
   HealthIndicatorService,
 } from "@nest-boot/health-check";
-import {
-  Injectable,
-  type OnApplicationBootstrap,
-  Optional,
-} from "@nestjs/common";
-import { ModuleRef } from "@nestjs/core";
+import { Injectable, type OnApplicationBootstrap } from "@nestjs/common";
 
 import { QueueManager } from "./queue.manager.js";
 import { BaseQueue } from "./queues/base.queue.js";
@@ -22,29 +17,19 @@ export class QueueHealthIndicator implements OnApplicationBootstrap {
   /**
    * Creates a queue health indicator without creating queues or Redis connections.
    * @param queueManager - Manager of validated queue instances
-   * @param moduleRef - Optional Nest module reference for non-global registry lookup
+   * @param healthCheckRegistry - Shared health check registry
    */
   constructor(
     private readonly queueManager: QueueManager,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    private readonly healthCheckRegistry: HealthCheckRegistry,
   ) {}
 
   /** Registers one check per queue instance after application modules initialize. */
   onApplicationBootstrap(): void {
-    const registry = this.resolveRegistry();
-    if (!registry) {
-      return;
-    }
     for (const queue of this.queueManager.getQueues()) {
-      registry.register(() => this.check(`queue.${queue.name}`, queue));
-    }
-  }
-
-  private resolveRegistry(): HealthCheckRegistry | undefined {
-    try {
-      return this.moduleRef?.get(HealthCheckRegistry, { strict: false });
-    } catch {
-      return undefined;
+      this.healthCheckRegistry.register(() =>
+        this.check(`queue.${queue.name}`, queue),
+      );
     }
   }
 

@@ -1,8 +1,9 @@
-import { ConditionalModule } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { HealthCheckModule } from "@nest-boot/health-check";
+import {
+  HealthCheckModule,
+  HealthCheckRegistry,
+} from "@nest-boot/health-check";
 import { Module, type OnApplicationShutdown } from "@nestjs/common";
-import { ModuleRef } from "@nestjs/core";
 import { Redis } from "ioredis";
 
 import { MODULE_OPTIONS_TOKEN } from "./redis.constants.js";
@@ -13,14 +14,7 @@ import { resolveRedisOptions } from "./utils/resolve-redis-options.util.js";
 
 /** Internal singleton core module owning the ioredis client and shutdown lifecycle. */
 @Module({
-  imports: [
-    ConfigModule,
-    ConditionalModule.registerWhen(() => HealthCheckModule, {
-      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
-      useFactory: (options?: RedisModuleOptions) =>
-        options?.healthCheck !== false,
-    }),
-  ],
+  imports: [ConfigModule, HealthCheckModule],
   providers: [
     {
       provide: MODULE_OPTIONS_TOKEN,
@@ -41,14 +35,14 @@ import { resolveRedisOptions } from "./utils/resolve-redis-options.util.js";
     },
     {
       provide: RedisHealthIndicator,
-      inject: [Redis, MODULE_OPTIONS_TOKEN, ModuleRef],
+      inject: [Redis, MODULE_OPTIONS_TOKEN, HealthCheckRegistry],
       useFactory: (
         redis: Redis,
         options: RedisModuleOptions,
-        moduleRef: ModuleRef,
+        healthCheckRegistry: HealthCheckRegistry,
       ): RedisHealthIndicator | null =>
         options.healthCheck !== false
-          ? new RedisHealthIndicator(redis, moduleRef)
+          ? new RedisHealthIndicator(redis, healthCheckRegistry)
           : null,
     },
   ],

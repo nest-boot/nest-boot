@@ -82,7 +82,7 @@ describe("Database health HTTP integration", () => {
   }
 
   it.each([false, true])(
-    "mounts HealthCheckModule and registers the indicator only when healthCheck is enabled: %s",
+    "registers the indicator only when healthCheck is enabled: %s",
     async (enabled) => {
       const { probe } = await createApp(enabled);
       expect(probe).not.toHaveBeenCalled();
