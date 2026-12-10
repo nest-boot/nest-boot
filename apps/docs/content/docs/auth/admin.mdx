@@ -13,16 +13,12 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 @Module({
   imports: [
     AuthModule.forRootAsync({
+      admin: { enabled: true },
+      workspace: { enabled: true },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
-        admin: {
-          enabled: true,
-        },
-        workspace: {
-          enabled: true,
-        },
       }),
     }),
   ],

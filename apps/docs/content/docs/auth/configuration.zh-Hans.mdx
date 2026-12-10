@@ -5,6 +5,8 @@ description: "配置 AuthModule.forRoot 与 forRootAsync、按需功能开关、
 
 在应用根部调用一次 `AuthModule.forRoot(options)` 或 `AuthModule.forRootAsync(options)`。在 `forRootAsync` 中请始终注入 [`ConfigService`](/docs/config) 读取配置，切勿直接访问 `process.env`。
 
+在 `forRootAsync` 顶层设置 admin、workspace 和 API key 的启用开关。密钥、角色和邮件回调由 `useFactory` 返回。
+
 ## `AuthModule.forRootAsync` 完整配置示例
 
 传入 `as const` 权限数组与角色映射时，`AuthModule.forRoot` 和 `AuthModule.forRootAsync` 会自动推导自定义的 `UserPermission`、`WorkspacePermission`、`UserRole` 与 `WorkspaceRole` 字面量联合类型：
@@ -33,6 +35,14 @@ const managerPermissions = [
 @Module({
   imports: [
     AuthModule.forRootAsync({
+      workspace: { enabled: true },
+      admin: { enabled: true },
+      apiKey: {
+        enabled: true,
+        user: { enabled: true },
+        workspace: { enabled: true },
+        system: { enabled: true },
+      },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
@@ -46,15 +56,6 @@ const managerPermissions = [
           baseURL: appUrl,
           basePath: "/auth",
           trustedOrigins: [appUrl],
-          admin: {
-            enabled: true,
-          },
-          apiKey: {
-            enabled: true,
-            user: { enabled: true },
-            workspace: { enabled: true },
-            system: { enabled: true },
-          },
           user: {
             roles: {
               user: ["user-api-key:read", "user-api-key:write"] as const,
@@ -63,7 +64,6 @@ const managerPermissions = [
             deleteUser: { enabled: true },
           },
           workspace: {
-            enabled: true,
             permissions: managerPermissions,
             roles: {
               owner: managerPermissions,

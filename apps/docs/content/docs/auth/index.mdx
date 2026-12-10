@@ -106,6 +106,7 @@ import { Module } from "@nestjs/common";
       }),
     }),
     AuthModule.forRootAsync({
+      workspace: { enabled: true },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
@@ -117,9 +118,6 @@ import { Module } from "@nestjs/common";
         return {
           baseURL: appUrl,
           trustedOrigins: [appUrl],
-          workspace: {
-            enabled: true,
-          },
         };
       },
     }),

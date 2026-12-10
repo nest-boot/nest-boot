@@ -56,7 +56,6 @@ import { WorkspaceMember } from "./workspace/entities/workspace-member.entity.js
 import { WorkspaceService } from "./workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "./workspace/services/workspace-invitation.service.js";
 import { WorkspaceMemberService } from "./workspace/services/workspace-member.service.js";
-import { workspaceProviders } from "./workspace/workspace.providers.js";
 
 /** Singleton core module hosting authentication entities, resolvers, services, and middlewares. */
 @Module({
@@ -117,7 +116,6 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     ...authServiceProviders,
     ...adminProviders,
     ...apiKeyProviders,
-    ...workspaceProviders,
     AuthContextService,
     ApiKeyService,
     AccountService,

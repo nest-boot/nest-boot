@@ -7,10 +7,17 @@ import {
 import { ConfigurableModuleClass } from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
 import {
+  AUTH_RUNTIME_OPTIONS,
+  AuthOptionsModule,
+} from "./auth-options.module.js";
+import {
   DEFAULT_USER_PERMISSIONS,
   DEFAULT_USER_ROLES,
 } from "./core/constants/user.constants.js";
+import type { AuthFeatureOptions } from "./core/interfaces/auth-feature-options.interface.js";
 import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
+import { applyAuthFeatureOptions } from "./core/utils/apply-auth-feature-options.util.js";
+import { authResolvers } from "./core/utils/auth-resolvers.util.js";
 import {
   DEFAULT_WORKSPACE_PERMISSIONS,
   DEFAULT_WORKSPACE_ROLES,
@@ -47,7 +54,10 @@ export class AuthModule extends ConfigurableModuleClass {
       WorkspaceRole
     > = {},
   ): DynamicModule {
-    return super.forRoot(options as unknown as AuthModuleOptions);
+    return {
+      ...super.forRoot(options as unknown as AuthModuleOptions),
+      providers: authResolvers(options),
+    };
   }
 
   /**
@@ -70,10 +80,23 @@ export class AuthModule extends ConfigurableModuleClass {
         UserRole,
         WorkspaceRole
       >
-    >,
+    > &
+      AuthFeatureOptions,
   ): DynamicModule {
-    return super.forRootAsync(
-      options as unknown as ConfigurableModuleAsyncOptions<AuthModuleOptions>,
-    );
+    const { admin, workspace, apiKey, ...asyncOptions } = options;
+    const switches = { admin, workspace, apiKey };
+    return {
+      ...super.forRootAsync({
+        imports: [
+          AuthOptionsModule.registerAsync(
+            asyncOptions as unknown as ConfigurableModuleAsyncOptions<AuthModuleOptions>,
+          ),
+        ],
+        inject: [AUTH_RUNTIME_OPTIONS],
+        useFactory: (raw: AuthModuleOptions) =>
+          applyAuthFeatureOptions(raw, switches),
+      }),
+      providers: authResolvers(switches),
+    };
   }
 }

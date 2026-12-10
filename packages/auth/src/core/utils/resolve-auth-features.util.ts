@@ -1,13 +1,11 @@
-import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
+import type { AuthFeatureOptions } from "../interfaces/auth-feature-options.interface.js";
 
 /**
  * Resolves feature dependencies before provider, schema and entity registration.
  * @param options - Immutable authentication configuration.
  * @returns Enabled identity and credential features.
  */
-export function resolveAuthFeatures(
-  options: Pick<AuthModuleOptions, "admin" | "workspace" | "apiKey">,
-) {
+export function resolveAuthFeatures(options: AuthFeatureOptions) {
   const admin = options.admin?.enabled === true;
   const workspace = options.workspace?.enabled === true;
   const keys = options.apiKey?.enabled === true;

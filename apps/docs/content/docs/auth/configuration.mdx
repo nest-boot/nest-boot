@@ -5,6 +5,8 @@ description: "Configure AuthModule.forRoot and forRootAsync, opt-in feature swit
 
 Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once at the application root. Always inject [`ConfigService`](/docs/config) inside `forRootAsync` rather than reading `process.env` directly.
 
+Set the admin, workspace and API key switches alongside `useFactory`. Return runtime options such as secrets, roles and email callbacks from the factory.
+
 ## Full `AuthModule.forRootAsync` Example
 
 `AuthModule.forRoot` and `AuthModule.forRootAsync` infer strong literal union types for your custom `UserPermission`, `WorkspacePermission`, `UserRole`, and `WorkspaceRole` values automatically when you pass `as const` arrays:
@@ -33,6 +35,14 @@ const managerPermissions = [
 @Module({
   imports: [
     AuthModule.forRootAsync({
+      workspace: { enabled: true },
+      admin: { enabled: true },
+      apiKey: {
+        enabled: true,
+        user: { enabled: true },
+        workspace: { enabled: true },
+        system: { enabled: true },
+      },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
@@ -46,15 +56,6 @@ const managerPermissions = [
           baseURL: appUrl,
           basePath: "/auth",
           trustedOrigins: [appUrl],
-          admin: {
-            enabled: true,
-          },
-          apiKey: {
-            enabled: true,
-            user: { enabled: true },
-            workspace: { enabled: true },
-            system: { enabled: true },
-          },
           user: {
             roles: {
               user: ["user-api-key:read", "user-api-key:write"] as const,
@@ -63,7 +64,6 @@ const managerPermissions = [
             deleteUser: { enabled: true },
           },
           workspace: {
-            enabled: true,
             permissions: managerPermissions,
             roles: {
               owner: managerPermissions,

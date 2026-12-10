@@ -157,6 +157,7 @@ export * from "./core/interfaces/auth-account-info.interface.js";
 export * from "./core/interfaces/auth-change-email-confirmation-data.interface.js";
 export * from "./core/interfaces/auth-delete-account-verification-data.interface.js";
 export * from "./core/interfaces/auth-email-verification-data.interface.js";
+export type { AuthFeatureOptions } from "./core/interfaces/auth-feature-options.interface.js";
 export * from "./core/interfaces/auth-module-account-linking-options.interface.js";
 export * from "./core/interfaces/auth-module-account-options.interface.js";
 export * from "./core/interfaces/auth-module-change-email-options.interface.js";

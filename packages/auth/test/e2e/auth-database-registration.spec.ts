@@ -21,7 +21,9 @@ it.each([false, true])(
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
       baseURL: "http://localhost:3000",
     };
-    const factory = vi.fn(() => Promise.resolve(withAuthTestFeatures(options)));
+    const factory = vi.fn(() =>
+      Promise.resolve({ secret: options.secret, baseURL: options.baseURL }),
+    );
     const app = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
@@ -30,7 +32,17 @@ it.each([false, true])(
           entities: [],
         }),
         asyncOptions
-          ? AuthModule.forRootAsync({ useFactory: factory })
+          ? AuthModule.forRootAsync({
+              workspace: options.workspace,
+              admin: { enabled: true },
+              apiKey: {
+                enabled: true,
+                workspace: { enabled: true },
+                user: { enabled: true },
+                system: { enabled: true },
+              },
+              useFactory: factory,
+            })
           : AuthModule.forRoot(withAuthTestFeatures(options)),
       ],
     })
