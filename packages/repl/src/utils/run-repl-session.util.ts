@@ -40,14 +40,36 @@ export async function runReplSession(
   });
 
   let terminalClosed = false;
-  const exited = new Promise<void>((resolve) =>
-    server.once("exit", () => {
-      terminalClosed = true;
-      resolve();
-    }),
-  );
+  let closing = false;
+  let finish!: () => void;
+  const ended = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  server.once("exit", finish);
+  const onClose = () => {
+    terminalClosed = true;
+    // Node delays REPL exit while an evaluation is pending. On forced shutdown,
+    // readline's close event is sufficient: the terminal has been restored.
+    if (closing) {
+      finish();
+    }
+  };
+  server.once("close", onClose);
   const close = () => {
-    server.close();
+    if (closing) {
+      return;
+    }
+    closing = true;
+    if (terminalClosed) {
+      finish();
+      return;
+    }
+    // A failing TTY can synchronously emit another error from setRawMode(false).
+    queueMicrotask(() => {
+      if (!terminalClosed) {
+        server.close();
+      }
+    });
   };
   let failure: Error | undefined;
   const onError = (error: Error) => {
@@ -65,7 +87,7 @@ export async function runReplSession(
     defineDefaultCommandsOnRepl(server);
     process.stdin.pipe(input);
     publish(server);
-    await exited;
+    await ended;
     if (failure) {
       throw failure;
     }
@@ -73,8 +95,10 @@ export async function runReplSession(
     // Wait for readline to restore terminal mode, including on setup failure.
     if (!terminalClosed) {
       close();
-      await exited;
+      await ended;
     }
+    server.off("exit", finish);
+    server.off("close", onClose);
     signal.removeEventListener("abort", close);
     process.stdin.off("error", onError);
     server.off("error", onError);

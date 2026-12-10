@@ -12,9 +12,9 @@ const fixture = `
   class Root {}
   Module({providers: [{provide: "probe", useValue: {
     context: () => RequestContext.current(),
-    async onApplicationShutdown() {
+    async onApplicationShutdown(signal) {
       await new Promise(r => setTimeout(r, 15));
-      console.log("NEST_CLOSED");
+      console.log("NEST_CLOSED", signal);
     }
   }}]})(Root);
 `;
@@ -146,3 +146,74 @@ it("closes the terminal and Nest if connecting stdin fails during startup", asyn
     /MIDDLEWARE_DONE[\s\S]*NEST_CLOSED[\s\S]*REJECTED.*cannot attach stdin/,
   );
 });
+
+it.each(["signal", "stdin"])(
+  "unwinds a pending top-level await after %s shutdown",
+  async (reason) => {
+    if (reason === "signal" && process.platform === "win32") {
+      return;
+    }
+    const action =
+      reason === "signal"
+        ? 'process.kill(process.pid, "SIGTERM")'
+        : 'process.stdin.emit("error", new Error("input error"))';
+    const { code, signal, output } = await run(`
+    await repl(Root);
+    process.stdin.push(${JSON.stringify('await new Promise(() => { console.log("EVAL_PENDING"); setImmediate(() => ' + action + "); })\n")});
+  `);
+    expect(output).toMatch(
+      /EVAL_PENDING[\s\S]*MIDDLEWARE_DONE[\s\S]*NEST_CLOSED/,
+    );
+    if (reason === "signal") {
+      expect(output).toContain("NEST_CLOSED SIGTERM");
+      expect(signal).toBe("SIGTERM");
+    } else {
+      expect(code).toBe(1);
+    }
+  },
+);
+
+it("handles another input error raised while restoring the terminal", async () => {
+  const { code, output } = await run(`
+    const server = await repl(Root);
+    const close = server.close.bind(server);
+    let attempts = 0;
+    server.close = () => {
+      if (++attempts === 1) process.stdin.emit("error", new Error("raw mode restore failed"));
+      close();
+    };
+    server.once("close", () => console.log("CLOSE_ATTEMPTS", attempts));
+    process.stdin.emit("error", new Error("first read error"));
+  `);
+  expect(code).toBe(1);
+  expect(output).toContain("CLOSE_ATTEMPTS 1");
+  expect(output).toMatch(/MIDDLEWARE_DONE[\s\S]*NEST_CLOSED/);
+});
+
+it.skipIf(process.platform === "win32")(
+  "honors a once-listener prepended by the host after startup",
+  async () => {
+    const { code, signal, output } = await run(`
+    await repl(Root);
+    process.prependOnceListener("SIGTERM", () => console.log("HANDLED"));
+    process.kill(process.pid, "SIGTERM");
+  `);
+    expect(output).toContain("HANDLED");
+    expect(signal).toBeNull();
+    expect(code).toBe(0);
+  },
+);
+
+it.skipIf(process.platform === "win32")(
+  "honors SIGTERM after readline closed during an unfinished evaluation",
+  async () => {
+    const { signal, output } = await run(`
+    const server = await repl(Root);
+    server.once("close", () => process.kill(process.pid, "SIGTERM"));
+    server.context.closeTerminal = () => server.close();
+    process.stdin.push("await new Promise(() => setImmediate(closeTerminal))\\n");
+  `);
+    expect(signal).toBe("SIGTERM");
+    expect(output).toMatch(/MIDDLEWARE_DONE[\s\S]*NEST_CLOSED SIGTERM/);
+  },
+);
