@@ -23,6 +23,10 @@ export class CustomFieldEnumRegistry implements OnModuleDestroy {
    * @throws {Error} When two owners normalize to the same GraphQL enum value or concurrent apps conflict.
    */
   constructor(owners: ReadonlyMap<string, CustomFieldOwnerClass>) {
+    if (owners.size === 0) {
+      this.released = true;
+      return;
+    }
     const values: Record<string, string> = {};
     for (const name of owners.keys()) {
       const enumKey = underscore(
@@ -39,27 +43,17 @@ export class CustomFieldEnumRegistry implements OnModuleDestroy {
     const signature = JSON.stringify(
       Object.entries(values).sort(([a], [b]) => a.localeCompare(b)),
     );
-    if (
-      owners.size > 0 &&
-      activeApplications > 0 &&
-      activeSignature !== signature
-    ) {
+    if (activeApplications > 0 && activeSignature !== signature) {
       throw new Error(
         "Concurrent CustomFieldModule applications must register the same owner types",
       );
     }
-
-    if (owners.size > 0) {
-      for (const key of Object.keys(CustomFieldOwnerType)) {
-        Reflect.deleteProperty(CustomFieldOwnerType, key);
-      }
+    if (activeApplications === 0) {
       Object.assign(CustomFieldOwnerType, values);
       syncCustomFieldOwnerEnumValuesMap(CustomFieldOwnerType);
       activeSignature = signature;
-      activeApplications++;
-    } else {
-      this.released = true;
     }
+    activeApplications++;
   }
 
   /** Releases this application's active enum registration on module shutdown. */
@@ -71,6 +65,10 @@ export class CustomFieldEnumRegistry implements OnModuleDestroy {
     activeApplications--;
     if (activeApplications === 0) {
       activeSignature = undefined;
+      for (const key of Object.keys(CustomFieldOwnerType)) {
+        Reflect.deleteProperty(CustomFieldOwnerType, key);
+      }
+      syncCustomFieldOwnerEnumValuesMap(CustomFieldOwnerType);
     }
   }
 }
