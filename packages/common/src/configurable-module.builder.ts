@@ -12,7 +12,6 @@ import {
 import { GLOBAL_MODULE_METADATA } from "@nestjs/common/constants.js";
 import { ModuleRef, ModulesContainer } from "@nestjs/core";
 
-import type { ConfigurableModuleClass } from "./types/configurable-module-class.type.js";
 import { invalidateModuleRefCaches } from "./utils/invalidate-module-ref-caches.util.js";
 
 const DEFAULT_METHOD_KEY = "register";
@@ -179,11 +178,9 @@ export class ConfigurableModuleBuilder<
     FactoryClassMethodKey,
     ExtraModuleDefinitionOptions
   > & {
-    ConfigurableModuleClass: ConfigurableModuleClass<
-      ModuleOptions,
+    ConfigurableModuleClass: Record<
       StaticMethodKey,
-      FactoryClassMethodKey,
-      ExtraModuleDefinitionOptions
+      (options?: typeof defaultOptions) => DynamicModule
     >;
   };
   build(
@@ -333,26 +330,16 @@ export class ConfigurableModuleBuilder<
 
     const built = configured.build();
     tokenHolder.token = built.MODULE_OPTIONS_TOKEN;
-    if (defaultOptions === undefined) {
-      return built;
+    if (defaultOptions !== undefined) {
+      const moduleClass = built.ConfigurableModuleClass;
+      const register = moduleClass[methodName as `${StaticMethodKey}`];
+      // Nest uses the calling subclass as the dynamic module target.
+      Object.defineProperty(moduleClass, methodName, {
+        value(this: typeof moduleClass, options = defaultOptions) {
+          return Reflect.apply(register, this, [options]);
+        },
+      });
     }
-
-    const moduleClass = built.ConfigurableModuleClass;
-    const register = moduleClass[methodName as `${StaticMethodKey}`];
-    // Nest uses the calling subclass as the dynamic module target.
-    Object.defineProperty(moduleClass, methodName, {
-      value(this: typeof moduleClass, options = defaultOptions) {
-        return Reflect.apply(register, this, [options]);
-      },
-    });
-    return {
-      ...built,
-      ConfigurableModuleClass: moduleClass as ConfigurableModuleClass<
-        ModuleOptions,
-        StaticMethodKey,
-        FactoryClassMethodKey,
-        ExtraModuleDefinitionOptions
-      >,
-    };
+    return built;
   }
 }
