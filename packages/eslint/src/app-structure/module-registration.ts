@@ -187,18 +187,50 @@ function inspectStaticForRoot(
   return { hasForRoot: true, supportsEmptyCall };
 }
 
-export const moduleRegistration: TSESLint.RuleModule<"requireForRoot"> = {
+export const moduleRegistration: TSESLint.RuleModule<
+  "requireForRoot" | "disallowForRoot",
+  ["root" | "feature"]
+> = {
   meta: {
     type: "problem",
     fixable: "code",
-    schema: [],
+    schema: [{ type: "string", enum: ["root", "feature"] }],
+    defaultOptions: ["root"],
     messages: {
+      disallowForRoot:
+        "Register {{name}}.{{method}}() in AppModule. Import {{name}} or its feature registration in this module.",
       requireForRoot:
         "Remove the bare {{name}} import from AppModule if a root registration already exists. Otherwise register {{name}} via .forRoot() or .forRootAsync().",
     },
   },
   create(context) {
     const { sourceCode } = context;
+    if (context.options[0] === "feature") {
+      return {
+        CallExpression(node) {
+          const callee = node.callee;
+          if (callee.type !== AST_NODE_TYPES.MemberExpression) {
+            return;
+          }
+          const method = ASTUtils.getPropertyName(callee);
+          if (method !== "forRoot" && method !== "forRootAsync") {
+            return;
+          }
+          const name = importedReferenceName(
+            resolveModuleExpression(callee.object, sourceCode),
+            sourceCode,
+            (specifier) => specifier.startsWith("@nest-boot/"),
+          );
+          if (name) {
+            context.report({
+              node,
+              messageId: "disallowForRoot",
+              data: { name, method },
+            });
+          }
+        },
+      };
+    }
     const services = sourceCode.parserServices;
     const checker = services?.program?.getTypeChecker();
     const nodes = services?.esTreeNodeToTSNodeMap;

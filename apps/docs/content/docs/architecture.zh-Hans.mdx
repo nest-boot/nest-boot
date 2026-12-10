@@ -40,7 +40,7 @@ NestJS 的 `@Global()` 会掩盖真实依赖图并破坏集成测试隔离性。
 1. **在 `AppModule` 中统一通过 `forRoot` / `forRootAsync` 注册所有可配置模块（至多一次）**：调用 `XxxModule.forRoot()` / `XxxModule.forRoot(options)` 或 `XxxModule.forRootAsync(options)`（或通过 `src/app/modules/*.module.ts` 导出动态模块注册常量）。重复调用 `forRoot` / `forRootAsync` 会在启动时立即报错。
 2. **在消费该能力的业务模块中显式导入静态 `XxxModule` 类（或调用 `.forFeature(...)`）**：禁止在业务模块中调用 `.forRoot()` / `.forRootAsync()`。所有静态导入都会共享根模块初始化的同一个 `XxxCoreModule` 单例 Provider。
 
-根模块中来自 `@nest-boot/*` 的导入由 `@nest-boot/eslint/app` 中的 `app-structure/module-registration` 规则强制校验。
+应用 ESLint 预设检查 `@nest-boot/*` 模块的根注册，并禁止业务模块调用它们的 `forRoot()` 或 `forRootAsync()`。
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";

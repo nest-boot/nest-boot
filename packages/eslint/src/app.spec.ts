@@ -791,7 +791,7 @@ describe("@nest-boot/eslint/app", () => {
           'import { FileModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
           'import { ConfigDynamicModule } from "@/app/modules/config.module.js";',
-          "@Module({ imports: [ConfigModule.forRoot(), FileModule.forRoot({}), ConfigDynamicModule] })",
+          "@Module({ imports: [ConfigModule.forRootAsync({}), FileModule.forRoot({}), ConfigDynamicModule] })",
           "export class IssueModule {}",
         ].join("\n"),
       );
@@ -833,7 +833,12 @@ describe("@nest-boot/eslint/app", () => {
       expect(root.map((m) => m.messageId)).toEqual(["requireForRoot"]);
       // ConfigDynamicModule already configures ConfigModule.
       expect(root[0].fix).toBeUndefined();
-      expect(byRel["src/app/issue/issue.module.ts"]).toEqual([]);
+      const violations = byRel["src/app/issue/issue.module.ts"];
+      expect(violations.map((message) => message.messageId)).toEqual([
+        "disallowForRoot",
+        "disallowForRoot",
+      ]);
+      expect(violations.every((message) => !message.fix)).toBe(true);
 
       const path = join(cwd, "src/app/app.module.ts");
       const checkImports = async (
