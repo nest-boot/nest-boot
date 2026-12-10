@@ -7,10 +7,9 @@ import { FILE_REDIRECT_PATH } from "../file.constants.js";
 import type { FileModuleExtras } from "../interfaces/file-module-extras.interface.js";
 import { TemporaryFileUploadResolver } from "../resolvers/temporary-file-upload.resolver.js";
 import { resolveRedirectControllerOptions } from "./resolve-redirect-controller-options.util.js";
-import { resolveUploadResolverOptions } from "./resolve-upload-resolver-options.util.js";
 
 /**
- * Applies synchronous Pattern 1 structural options (`fileRedirectController`,
+ * Applies synchronous endpoint options (`fileRedirectController`,
  * `temporaryFileUploadResolver`) onto `FileModule`'s dynamic module definition.
  * @param definition - Base dynamic module definition from `ConfigurableModuleBuilder`.
  * @param extras - Synchronous structural options from `forRoot` / `forRootAsync`.
@@ -25,9 +24,16 @@ export function configureFileModule(
   const redirectOptions = resolveRedirectControllerOptions(
     extras.fileRedirectController,
   );
-  const uploadOptions = resolveUploadResolverOptions(
-    extras.temporaryFileUploadResolver,
-  );
+  const uploadOptions = extras.temporaryFileUploadResolver;
+  if (
+    uploadOptions !== false &&
+    uploadOptions !== undefined &&
+    (uploadOptions === null ||
+      typeof uploadOptions !== "object" ||
+      Array.isArray(uploadOptions))
+  ) {
+    throw new Error("File upload resolver options must be an object");
+  }
 
   const redirectController = redirectOptions
     ? configureController(FileRedirectController, redirectOptions)
@@ -45,17 +51,18 @@ export function configureFileModule(
       ]
     : [];
 
-  const uploadProviders: Provider[] = uploadOptions
-    ? [
-        {
-          provide: TemporaryFileUploadResolver,
-          useClass: configureResolver(
-            TemporaryFileUploadResolver,
-            uploadOptions,
-          ),
-        },
-      ]
-    : [];
+  const uploadProviders: Provider[] =
+    uploadOptions !== false
+      ? [
+          {
+            provide: TemporaryFileUploadResolver,
+            useClass: configureResolver(
+              TemporaryFileUploadResolver,
+              uploadOptions,
+            ),
+          },
+        ]
+      : [];
 
   return {
     ...definition,
@@ -68,7 +75,7 @@ export function configureFileModule(
     exports: [
       ...(definition.exports ?? []),
       coreModule,
-      ...(uploadOptions ? [TemporaryFileUploadResolver] : []),
+      ...(uploadOptions !== false ? [TemporaryFileUploadResolver] : []),
     ],
   };
 }

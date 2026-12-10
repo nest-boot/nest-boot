@@ -1,7 +1,6 @@
 import { Public } from "@nest-boot/common";
 
 import type { FileRedirectControllerOptions } from "../interfaces/file-redirect-controller-options.interface.js";
-import { assertClassDecorators } from "./assert-class-decorators.util.js";
 import { resolveDownloadPath } from "./resolve-download-path.util.js";
 
 /**
@@ -23,6 +22,5 @@ export function resolveRedirectControllerOptions(
   }
   const path = resolveDownloadPath(options?.path);
   const { decorators = [Public()] } = options ?? {};
-  assertClassDecorators(decorators, "redirect");
   return { path, decorators };
 }

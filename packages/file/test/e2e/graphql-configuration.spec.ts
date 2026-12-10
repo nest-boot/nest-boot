@@ -393,11 +393,9 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("applies custom upload decorators from forRootAsync and returns presigned upload targets", async () => {
-    const decoratedRef = await Test.createTestingModule({
+  it("presigns uploads with async options, custom decorators, and a restricted GraphQL schema", async () => {
+    @Module({
       imports: [
-        FileTestModule,
-        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
         FileModule.forRootAsync({
           temporaryFileUploadResolver: {
             decorators: [Public(), AllowUpload()],
@@ -417,10 +415,21 @@ describe("FileModule GraphQL registration", () => {
           },
         }),
       ],
-      providers: [
-        HealthQueryResolver,
-        { provide: APP_GUARD, useClass: UploadMetaGuard },
+      providers: [HealthQueryResolver],
+    })
+    class UploadModule {}
+
+    const decoratedRef = await Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        UploadModule,
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          graphiql: false,
+          include: [UploadModule, FileModule],
+        }),
       ],
+      providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],
     }).compile();
     const decoratedApp = decoratedRef.createNestApplication();
     decoratedApp.useLogger(false);
@@ -474,71 +483,24 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("includes resolvers with decorators from a configured FileModule", async () => {
-    @Module({
-      imports: [
-        FileModule.forRoot({
-          ...testStorage,
-          temporaryFileUploadResolver: {
-            decorators: [Public(), AllowUpload()],
-          },
-        }),
-      ],
-      providers: [HealthQueryResolver],
-      exports: [FileModule],
-    })
-    class FeatureImportingConfiguredModule {}
-
-    const configuredIncludedRef = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        FeatureImportingConfiguredModule,
-        GraphQLModule.forRoot({
-          autoSchemaFile: true,
-          graphiql: false,
-          include: [FeatureImportingConfiguredModule, FileModule],
-        }),
-      ],
-      providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],
-    }).compile();
-    const configuredIncludedApp = configuredIncludedRef.createNestApplication();
-    configuredIncludedApp.useLogger(false);
-    try {
-      await configuredIncludedApp.init();
-      const allowedIncluded = await request(
-        configuredIncludedApp.getHttpServer(),
-      )
-        .post("/graphql")
-        .send({
-          query:
-            'mutation { createTemporaryFileUploads(input: [{ name: "a.png", fileSize: 10, mimeType: "image/png" }]) { url } }',
-        })
-        .expect(200);
-      expect(allowedIncluded.body.errors).toBeUndefined();
-      expect(
-        allowedIncluded.body.data?.createTemporaryFileUploads,
-      ).toHaveLength(1);
-    } finally {
-      await configuredIncludedApp.close();
-    }
+  it("rejects malformed upload resolver options during module registration", () => {
+    expect(() =>
+      FileModule.forRoot({
+        ...testStorage,
+        temporaryFileUploadResolver: null as never,
+      }),
+    ).toThrow("File upload resolver options must be an object");
   });
 
-  it.each([
-    [
-      "forRoot",
-      () => FileModule.forRoot({ ...testStorage, upload: null as never }),
-    ],
-    [
-      "forRootAsync",
-      () =>
-        FileModule.forRootAsync({
-          useFactory: () => ({ ...testStorage, upload: null as never }),
-        }),
-    ],
-  ] as const)("rejects invalid upload options with %s", async (_, register) => {
+  it("rejects malformed upload settings returned by an async factory", async () => {
     await expect(
       Test.createTestingModule({
-        imports: [FileTestModule, register()],
+        imports: [
+          FileTestModule,
+          FileModule.forRootAsync({
+            useFactory: () => ({ ...testStorage, upload: null as never }),
+          }),
+        ],
       }).compile(),
     ).rejects.toThrow("File upload options must be an object");
   });

@@ -11,7 +11,7 @@ import {
   Scope,
   UseGuards,
 } from "@nestjs/common";
-import { APP_GUARD, Reflector } from "@nestjs/core";
+import { APP_GUARD, ContextIdFactory, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { graphql } from "graphql";
 
@@ -51,6 +51,7 @@ class RequireHeaderGuard implements CanActivate {
 }
 
 @Resolver(() => Widget)
+@Injectable({ scope: Scope.REQUEST })
 class WidgetResolver {
   @Query(() => Widget)
   widget(): Widget {
@@ -123,6 +124,16 @@ describe("configureResolver - e2e", () => {
     ]);
 
     try {
+      const first = await protectedApp.resolve(
+        WidgetResolver,
+        ContextIdFactory.create(),
+      );
+      const second = await protectedApp.resolve(
+        WidgetResolver,
+        ContextIdFactory.create(),
+      );
+      expect(first).not.toBe(second);
+
       const denied = await graphql({
         schema: protectedApp.get(GraphQLSchemaHost).schema,
         contextValue: { req: { allowed: false } },

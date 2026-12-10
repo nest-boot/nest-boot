@@ -24,7 +24,7 @@ describe("resolveRedirectControllerOptions", () => {
     });
   });
 
-  it("rejects non-object options, dynamic route segments, and invalid decorator arrays", () => {
+  it("rejects non-object options and dynamic route segments", () => {
     for (const invalid of [null, []] as const) {
       expect(() => {
         resolveRedirectControllerOptions(invalid as unknown as never);
@@ -34,17 +34,5 @@ describe("resolveRedirectControllerOptions", () => {
     expect(() => {
       resolveRedirectControllerOptions({ path: "/files/:id" });
     }).toThrow("File redirect path must contain only static URL segments");
-
-    expect(() => {
-      resolveRedirectControllerOptions({
-        decorators: null as unknown as ClassDecorator[],
-      });
-    }).toThrow("File redirect decorators must be an array");
-
-    expect(() => {
-      resolveRedirectControllerOptions({
-        decorators: ["bad" as unknown as ClassDecorator],
-      });
-    }).toThrow("File redirect decorators must be an array of class decorators");
   });
 });
