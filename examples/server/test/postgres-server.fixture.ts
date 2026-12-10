@@ -13,7 +13,7 @@ import {
 } from '@mikro-orm/postgresql';
 import { QueueManager } from '@nest-boot/queue';
 import type { INestApplicationContext } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
 
 import { startWorkspaceAgentModel } from './workspace-agent-model.fixture.js';
@@ -277,9 +277,9 @@ export function createPostgresE2eContext() {
   async function startWorker() {
     if (!retentionWorker) {
       const { AppModule } = await import('../src/app/app.module.js');
-      retentionWorker = await NestFactory.createApplicationContext(AppModule, {
-        logger: false,
-      });
+      retentionWorker = await (
+        await Test.createTestingModule({ imports: [AppModule] }).compile()
+      ).init();
       await retentionWorker.get(QueueManager).start(['schedule', 'file']);
     }
     return retentionWorker;

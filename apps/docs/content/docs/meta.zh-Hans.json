@@ -27,6 +27,7 @@
     "---运行时与可观测性---",
     "config",
     "request-context",
+    "repl",
     "middleware",
     "common",
     "command",

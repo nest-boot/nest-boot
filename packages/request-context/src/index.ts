@@ -15,4 +15,3 @@ export type { RequestContextRunOptions } from "./types/request-context-run-optio
 export type { RequestContextToken } from "./types/request-context-token.type.js";
 export { cookies } from "./utils/cookies.util.js";
 export { headers } from "./utils/headers.util.js";
-export { repl } from "./utils/repl.util.js";

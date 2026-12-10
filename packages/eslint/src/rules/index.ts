@@ -1,6 +1,7 @@
 import type { TSESLint } from "@typescript-eslint/utils";
 
 import type { PluginDocs } from "../utils/createRule.js";
+import commonNoDirectNestFactory from "./common-no-direct-nest-factory.js";
 import databaseEntityPropertyConfigFromTypes from "./database-entity-property-config-from-types.js";
 import databaseEntityPropertyDefiniteAssignment from "./database-entity-property-definite-assignment.js";
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
@@ -39,6 +40,7 @@ export const rules: Record<
   "graphql-field-definite-assignment": graphqlFieldDefiniteAssignment,
   "graphql-no-direct-nestjs-import": graphqlNoDirectNestjsImport,
   "graphql-require-description": graphqlRequireDescription,
+  "common-no-direct-nest-factory": commonNoDirectNestFactory,
   "logger-no-direct-nestjs-import": loggerNoDirectNestjsImport,
   "queue-processor-name": queueProcessorName,
   "queue-require-module-import": queueRequireModuleImport,

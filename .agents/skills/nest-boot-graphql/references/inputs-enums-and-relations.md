@@ -2,7 +2,7 @@
 
 ## 1. Enum Registration (`enums/*.enum.ts`)
 
-Declare every enum in `enums/<kebab>.enum.ts` and register its GraphQL type immediately in the same file, keeping the `name` identical to the TypeScript identifier:
+For a fixed enum, declare it in `enums/<kebab>.enum.ts` and register it in the same file. Keep the GraphQL name identical to the TypeScript identifier. If membership depends on feature registration, collect the configured values and descriptions during startup and register the same enum object that fields reference before generating the schema.
 
 ```ts
 import { registerEnumType } from "@nest-boot/graphql";

@@ -4,13 +4,15 @@
 
 ## Workspace Topology
 
-- `packages/*` — 32 publishable `@nest-boot/*` framework packages, governed by `@nest-boot/eslint/library`.
+- `packages/*` — 33 publishable `@nest-boot/*` framework packages, governed by `@nest-boot/eslint/library`.
 - `examples/server` — Reference Nest Boot v8 backend (MikroORM 7.2, PostgreSQL RLS, GraphQL, BullMQ, Mastra), governed by `@nest-boot/eslint/app`.
 - `examples/client` — Reference React + Vite + TanStack Router + GraphQL Codegen + Playwright frontend.
 - `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs Next.js documentation site (`/llms.txt`, `/llms-full.txt`).
 - `.agents/skills/*` — Official AI Agent Skills (single upstream source of truth; validated together with docs snippets by `pnpm skills:check`).
 
 ## Core Architectural Invariants
+
+- **Bootstrap**: Import `NestFactory` from `@nest-boot/common`. Use one bootstrap attempt per process, including CLI and REPL entry points.
 
 - **Native ESM & File Budget**: Always include explicit `.js` extensions on relative (`./`, `../`) and `@/` path-alias imports. Keep source files `<= 500` lines (`max-lines`).
 - **4-Layer Application Boundaries (`src/app/<domain>/`)**: `Entry (controllers, resolvers, processors, schedulers, commands, agents, tools, workflows, steps)` -> `services/` -> `repositories/` -> `Model (entities, dtos, enums, schemas, interfaces, types, connections)`. Pure `utils/` and Mastra AI providers must never inject repositories or MikroORM runtime handles (`EntityManager`, `MikroORM`); delegate persistence to `services/`.
