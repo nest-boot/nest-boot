@@ -19,13 +19,7 @@ export class TemporaryDirectoryRoot implements AsyncDisposable {
     if (this.closed) {
       throw new Error("Temporary directory context has finished");
     }
-    this.directory ??= mkdtempDisposable(join(tmpdir(), prefix)).catch(
-      (error: unknown) => {
-        this.directory = undefined;
-        throw error;
-      },
-    );
-    const child = this.createChild(this.directory, namespace);
+    const child = this.createChild(prefix, namespace);
     this.pending.add(child);
     try {
       return await child;
@@ -49,17 +43,23 @@ export class TemporaryDirectoryRoot implements AsyncDisposable {
   }
 
   /**
-   * @param directory - In-flight or completed root allocation.
+   * @param prefix - Validated request directory name prefix.
    * @param namespace - Optional validated namespace.
    * @returns The unique child directory path.
    */
   private async createChild(
-    directory: ReturnType<typeof mkdtempDisposable>,
+    prefix: string,
     namespace?: string,
   ): Promise<string> {
-    const { path } = await directory;
-    const parent = namespace === undefined ? path : join(path, namespace);
+    this.directory ??= mkdtempDisposable(join(tmpdir(), prefix)).catch(
+      (error: unknown) => {
+        this.directory = undefined;
+        throw error;
+      },
+    );
+    let parent = (await this.directory).path;
     if (namespace !== undefined) {
+      parent = join(parent, namespace);
       await mkdir(parent, { recursive: true });
     }
     return await mkdtemp(`${parent}${sep}`);

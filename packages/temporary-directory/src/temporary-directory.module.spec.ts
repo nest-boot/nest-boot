@@ -11,7 +11,6 @@ import { ModuleRef } from "@nestjs/core";
 import { Test, type TestingModule } from "@nestjs/testing";
 
 import { TemporaryDirectoryService } from "./services/temporary-directory.service.js";
-import { TEMPORARY_DIRECTORY_ROOT } from "./temporary-directory.constants.js";
 import { TemporaryDirectoryModule } from "./temporary-directory.module.js";
 
 describe("TemporaryDirectoryModule", () => {
@@ -30,22 +29,19 @@ describe("TemporaryDirectoryModule", () => {
   it("exports TemporaryDirectoryService and removes the system temp root with nested files after completion", async () => {
     const service = moduleRef.get(TemporaryDirectoryService);
     let root = "";
-    let childPath = "";
 
     await RequestContext.run(
       async () => {
-        childPath = await service.create("audio");
+        const childPath = await service.create("audio");
         root = dirname(dirname(childPath));
         expect(dirname(root)).toBe(tmpdir());
         expect(basename(root)).toMatch(/^nest-boot-.{6}$/);
 
         await writeFile(join(childPath, "input"), "audio");
-        await expect(stat(childPath)).resolves.toBeDefined();
       },
       { type: "test" },
     );
 
-    await expect(stat(childPath)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
@@ -53,12 +49,11 @@ describe("TemporaryDirectoryModule", () => {
     const service = moduleRef.get(TemporaryDirectoryService);
     const expected = new Error("callback failed");
     let root = "";
-    let childPath = "";
 
     await expect(
       RequestContext.run(
         async () => {
-          childPath = await service.create();
+          const childPath = await service.create();
           root = dirname(childPath);
           await writeFile(join(childPath, "input"), "audio");
           throw expected;
@@ -67,7 +62,6 @@ describe("TemporaryDirectoryModule", () => {
       ),
     ).rejects.toBe(expected);
 
-    await expect(stat(childPath)).rejects.toMatchObject({ code: "ENOENT" });
     await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });
   });
 });
@@ -120,6 +114,11 @@ describe("TemporaryDirectoryModule configuration", () => {
         ]);
         expect(first).not.toBe(second);
         expect(dirname(first)).toBe(dirname(second));
+        expect(basename(first)).toHaveLength(6);
+        expect(basename(second)).toHaveLength(6);
+        expect((await readdir(dirname(first))).sort()).toEqual(
+          [basename(first), basename(second)].sort(),
+        );
         expect(dirname(dirname(first))).toBe(tmpdir());
         expect(await roots()).toEqual([basename(dirname(first))]);
       }, options);
@@ -138,8 +137,10 @@ describe("TemporaryDirectoryModule configuration", () => {
     }).compile();
     try {
       await RequestContext.run(
-        (context) => {
-          expect(context.get(TEMPORARY_DIRECTORY_ROOT)).toBeUndefined();
+        async () => {
+          await expect(
+            optedIn.get(TemporaryDirectoryService).create(),
+          ).rejects.toThrow("Temporary directory context is not initialized");
         },
         { type: "test", moduleRef: other.get(ModuleRef) },
       );

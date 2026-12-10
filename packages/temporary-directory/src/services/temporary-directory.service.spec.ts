@@ -9,48 +9,13 @@ import { TemporaryDirectoryService } from "./temporary-directory.service.js";
 describe("TemporaryDirectoryService", () => {
   const service = new TemporaryDirectoryService();
 
-  beforeEach(() => {
+  beforeAll(() => {
     new TemporaryDirectoryCoreModule();
   });
 
   it("rejects creation outside an active request context", async () => {
     await expect(service.create()).rejects.toThrow(
       "Temporary directory requires an active RequestContext",
-    );
-  });
-
-  it("rejects creation when the context root is not initialized", async () => {
-    RequestContext.registerMiddleware(
-      "temporary-directory",
-      async (_context, next) => await next(),
-    );
-
-    await RequestContext.run(
-      async () => {
-        await expect(service.create()).rejects.toThrow(
-          "Temporary directory context is not initialized",
-        );
-      },
-      { type: "test" },
-    );
-  });
-
-  it("creates ungrouped random children inside the request root", async () => {
-    await RequestContext.run(
-      async () => {
-        const [first, second] = await Promise.all([
-          service.create(),
-          service.create(),
-        ]);
-
-        expect(first).not.toBe(second);
-        expect(dirname(first)).toBe(dirname(second));
-        expect(basename(first)).toHaveLength(6);
-        expect(basename(second)).toHaveLength(6);
-        await expect(stat(first)).resolves.toBeDefined();
-        await expect(stat(second)).resolves.toBeDefined();
-      },
-      { type: "test" },
     );
   });
 
