@@ -1,9 +1,6 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 
-import {
-  ConfigurableModuleClass,
-  type OPTIONS_TYPE,
-} from "./mastra.module-definition.js";
+import { ConfigurableModuleClass } from "./mastra.module-definition.js";
 import { MastraCoreModule } from "./mastra-core.module.js";
 import type { MastraModuleAsyncOptions } from "./types/mastra-module-async-options.type.js";
 
@@ -21,16 +18,6 @@ import type { MastraModuleAsyncOptions } from "./types/mastra-module-async-optio
   exports: [MastraCoreModule],
 })
 export class MastraModule extends ConfigurableModuleClass {
-  /**
-   * Configures `MastraModule` synchronously. Headless unless `options.server` is
-   * enabled (`true` or an options object with `enabled !== false`).
-   * @param options - Synchronous Mastra module options
-   * @returns Configured dynamic module
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Configures `MastraModule` asynchronously. Headless unless the resolved
    * options enable `server` (`true` or an options object with `enabled !== false`).

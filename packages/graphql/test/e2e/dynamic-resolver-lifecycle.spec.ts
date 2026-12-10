@@ -498,8 +498,8 @@ describe("dynamic resolver lifecycle and preview", () => {
     const nullOptionsRef = await Test.createTestingModule({
       imports: [
         GraphQLModule.forRootAsync({
-          useFactory: () =>
-            null as unknown as Parameters<typeof GraphQLModule.forRoot>[0],
+          // @ts-expect-error Exercise the runtime fallback for a null factory result.
+          useFactory: () => null,
         }),
       ],
     })

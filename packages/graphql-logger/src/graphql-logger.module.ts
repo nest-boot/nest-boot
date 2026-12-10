@@ -3,7 +3,6 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import {
   ASYNC_OPTIONS_TYPE,
   ConfigurableModuleClass,
-  OPTIONS_TYPE,
 } from "./graphql-logger.module-definition.js";
 import { GraphQLLoggerCoreModule } from "./graphql-logger-core.module.js";
 
@@ -18,15 +17,6 @@ import { GraphQLLoggerCoreModule } from "./graphql-logger-core.module.js";
   exports: [GraphQLLoggerCoreModule],
 })
 export class GraphQLLoggerModule extends ConfigurableModuleClass {
-  /**
-   * Registers the GraphQLLoggerModule with the given options.
-   * @param options - Configuration options for GraphQL logging
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE): DynamicModule {
-    return super.forRoot(options);
-  }
-
   /**
    * Registers the GraphQLLoggerModule asynchronously with factory functions.
    * @param options - Async configuration options

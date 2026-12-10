@@ -74,7 +74,7 @@ describe("ValidatorModule", () => {
 
       await expect(
         Test.createTestingModule({
-          imports: [registration, ValidatorModule.forRoot({})],
+          imports: [registration, ValidatorModule.forRoot()],
         }).compile(),
       ).rejects.toThrow(
         "ValidatorModule.forRoot() / forRootAsync() was registered multiple times",

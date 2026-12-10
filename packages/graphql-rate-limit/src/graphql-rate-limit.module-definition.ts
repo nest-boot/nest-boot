@@ -29,4 +29,4 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<GraphQLRateLimitModuleOptions>()
   .setClassMethodName("forRoot")
-  .build();
+  .build({});

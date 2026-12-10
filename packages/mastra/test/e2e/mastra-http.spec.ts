@@ -179,6 +179,7 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
     for (const mastraModule of [
       MastraModule,
+      MastraModule.forRoot(),
       MastraModule.forRoot({ server: false }),
       MastraModule.forRootAsync({ useFactory: () => ({ server: false }) }),
     ]) {

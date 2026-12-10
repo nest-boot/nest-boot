@@ -9,4 +9,4 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<GraphQLLoggerModuleOptions>()
   .setClassMethodName("forRoot")
-  .build();
+  .build({});
