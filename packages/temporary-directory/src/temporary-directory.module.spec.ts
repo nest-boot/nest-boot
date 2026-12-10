@@ -93,8 +93,10 @@ describe("TemporaryDirectoryModule configuration", () => {
         await RequestContext.run(
           async () => {
             const child = await service.create();
-            expect(dirname(dirname(child))).toBe(base.path);
-            expect(basename(dirname(child))).toHaveLength(6);
+            const requestRoot = dirname(child);
+            expect(dirname(requestRoot)).toBe(base.path);
+            expect(basename(requestRoot)).toHaveLength(6);
+            expect(await readdir(base.path)).toEqual([basename(requestRoot)]);
           },
           { type: "test", moduleRef: app.get(ModuleRef) },
         );

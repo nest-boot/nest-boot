@@ -3,14 +3,14 @@ import { basename, dirname } from "node:path";
 
 import { RequestContext } from "@nest-boot/request-context";
 
-import { TemporaryDirectoryCoreModule } from "../temporary-directory-core.module.js";
+import { TemporaryDirectoryModule } from "../temporary-directory.module.js";
 import { TemporaryDirectoryService } from "./temporary-directory.service.js";
 
 describe("TemporaryDirectoryService", () => {
   const service = new TemporaryDirectoryService();
 
   beforeEach(() => {
-    new TemporaryDirectoryCoreModule();
+    new TemporaryDirectoryModule();
   });
 
   it("rejects creation outside an active request context", async () => {
