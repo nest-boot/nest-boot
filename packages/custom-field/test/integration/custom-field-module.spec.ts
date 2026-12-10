@@ -29,8 +29,15 @@ class Owner implements CustomFieldOwner {
   workspace!: CustomFieldOwner["workspace"];
   customFields!: CustomFieldOwner["customFields"];
 }
-class Issue extends Owner {}
-class Project extends Owner {}
+@ObjectType({ implements: () => [HasCustomFields] })
+class Issue extends Owner {
+  @Field(() => ID) declare id: string;
+}
+
+@ObjectType({ implements: () => [HasCustomFields] })
+class Project extends Owner {
+  @Field(() => ID) declare id: string;
+}
 
 it("allows service-only imports without publishing custom field definition operations", async () => {
   @Resolver()
@@ -91,7 +98,7 @@ it("checks the owner instance and workspace when reading field values", async ()
   const ability = new AuthAbility([
     { action: "read", subject: Issue, conditions: { id: "allowed" } },
   ]);
-  const app = await compile(CustomFieldModule.forFeature([Issue]));
+  const app = await compile(CustomFieldModule.forFeature([Issue, Project]));
   try {
     const em = app.get(EntityManager);
     const find = vi.fn().mockResolvedValue([]);
@@ -219,39 +226,39 @@ it("batches field keys within each manager, workspace and resource type", async 
 });
 
 it("exposes field reads and optional value patches on the resource schema", async () => {
-  @ObjectType({ implements: () => [HasCustomFields] })
-  class Task extends Owner {
-    @Field(() => ID) declare id: string;
-  }
   @InputType()
-  class EditTaskInput extends mixinCustomFieldsInput() {}
-  @Resolver(() => Task)
-  class TaskResolver {
-    @Mutation(() => Task)
-    editTask(
-      @Args("input", { type: () => EditTaskInput }) input: EditTaskInput,
+  class EditIssueInput extends mixinCustomFieldsInput() {}
+  @Resolver(() => Issue)
+  class IssueResolver {
+    @Mutation(() => Issue)
+    editIssue(
+      @Args("input", { type: () => EditIssueInput }) input: EditIssueInput,
     ) {
       return input;
     }
   }
   @Module({
-    imports: [CustomFieldModule.forFeature([Task])],
-    providers: [TaskResolver],
+    imports: [CustomFieldModule.forFeature([Issue, Project])],
+    providers: [IssueResolver],
   })
-  class TaskModule {}
+  class IssueModule {}
   const module = await compile(
-    TaskModule,
-    GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+    IssueModule,
+    GraphQLModule.forRoot({
+      autoSchemaFile: true,
+      graphiql: false,
+      buildSchemaOptions: { orphanedTypes: [Project] },
+    }),
   );
   const app = module.createNestApplication();
   try {
     await app.init();
     const schema = app.get(GraphQLSchemaHost).schema;
-    const task = schema.getType("Task");
-    assert(isObjectType(task));
-    expect(String(task.getFields().customField.type)).toBe("CustomField");
-    expect(String(task.getFields().customFields.type)).toBe("[CustomField]!");
-    const complexity = task.getFields().customFields.extensions
+    const issue = schema.getType("Issue");
+    assert(isObjectType(issue));
+    expect(String(issue.getFields().customField.type)).toBe("CustomField");
+    expect(String(issue.getFields().customFields.type)).toBe("[CustomField]!");
+    const complexity = issue.getFields().customFields.extensions
       .complexity as (selection: {
       args: { keys: string[] };
       childComplexity: number;
@@ -260,7 +267,7 @@ it("exposes field reads and optional value patches on the resource schema", asyn
     expect(
       complexity({ args: { keys: ["size", "priority"] }, childComplexity: 2 }),
     ).toBe(6);
-    const input = schema.getType("EditTaskInput");
+    const input = schema.getType("EditIssueInput");
     assert(isInputObjectType(input));
     expect(String(input.getFields().customFields.type)).toBe(
       "[CustomFieldValueInput!]",

@@ -215,6 +215,14 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
     } finally {
       await app.close();
     }
+
+    class Task extends Owner {}
+    await expect(
+      compileCustomFieldModule(
+        IssueModule,
+        CustomFieldModule.forFeature([Task]),
+      ),
+    ).rejects.toThrow("CustomFieldOwnerType already has a different owner set");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

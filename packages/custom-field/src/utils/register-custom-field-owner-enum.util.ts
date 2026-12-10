@@ -1,15 +1,13 @@
 import { registerEnumType } from "@nest-boot/graphql";
 import { underscore } from "inflection";
 
+import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.schema.js";
-
-/** Shared enum reference used by the code-first decorators in this process. */
-export const CustomFieldOwnerType: Record<string, string> = {};
 
 /**
  * Registers the owners of the process's Nest application before schema generation.
  * @param names - Class names collected from active feature modules.
- * @throws {Error} When owner names normalize to the same GraphQL enum member.
+ * @throws {Error} When enum members collide or owners differ from the registered set.
  */
 export function registerCustomFieldOwnerEnum(names: Iterable<string>): void {
   const values: Record<string, string> = {};
@@ -26,10 +24,21 @@ export function registerCustomFieldOwnerEnum(names: Iterable<string>): void {
       description: `Custom fields attached to \`${name}\` resources.`,
     };
   }
-  if (
-    Object.keys(values).length === 0 ||
-    Object.keys(CustomFieldOwnerType).length > 0
-  ) {
+  const keys = Object.keys(values);
+  if (keys.length === 0) {
+    return;
+  }
+
+  const registeredCount = Object.keys(CustomFieldOwnerType).length;
+  if (registeredCount > 0) {
+    if (
+      registeredCount !== keys.length ||
+      keys.some((key) => CustomFieldOwnerType[key] !== values[key])
+    ) {
+      throw new Error(
+        "CustomFieldOwnerType already has a different owner set. Start a new process to change the registered owners.",
+      );
+    }
     return;
   }
 

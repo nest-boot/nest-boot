@@ -2,8 +2,8 @@ import { WorkspaceRole } from "@nest-boot/auth";
 import { Field, InputType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 
+import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { CustomFieldType } from "../enums/custom-field-type.enum.js";
-import { CustomFieldOwnerType } from "../utils/register-custom-field-owner-enum.util.js";
 
 @InputType({
   description:
