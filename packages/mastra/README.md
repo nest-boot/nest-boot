@@ -12,19 +12,17 @@ pnpm add mastra
 
 ## Quick Start
 
-Import `MastraModule` directly for zero-config headless mode (DI auto-discovery, UUIDv7 `idGenerator`, storage, and observability without HTTP routes or Studio), or pass `{ server: true }` / `{ server: { ... } }` to `forRoot` / `forRootAsync` to expose the Mastra HTTP API and Studio:
+Import `MastraModule` for headless operation. To serve the API and Studio, register `MastraServerModule.forRoot()` in the root module.
 
-```typescript
-import { MastraModule } from "@nest-boot/mastra";
+```ts title="src/app/app.module.ts"
+import { MastraServerModule } from "@nest-boot/mastra";
 import { Module } from "@nestjs/common";
 
-@Module({
-  imports: [MastraModule],
-})
+@Module({ imports: [MastraServerModule.forRoot()] })
 export class AppModule {}
 ```
 
-NestJS owns the HTTP listener. Standalone Hono `server` fields (`port`, `host`, `cors`, `middleware`, `apiRoutes`, `auth`, `customRouteAuthConfig`) are forbidden in both TypeScript and at startup, including options returned by `forRootAsync`. Configure `@mastra/nestjs` adapter options (`prefix`, `decorators`, `bodyLimitOptions`, `rateLimitOptions`, `streamOptions`, `mcpOptions`, `shutdownOptions`) under `server`, define custom endpoints with NestJS controllers, and use `@nest-boot/auth` for authorization.
+Pass `path`, `decorators`, and `studio` at registration time. Use `studio: false` for API-only deployments. Both registration methods accept HTTP adapter settings such as body limits and rate limits. With `forRootAsync`, return those settings from the factory.
 
 API and Studio paths include the application's global prefix. For example, `app.setGlobalPrefix("v1")` serves the API at `/v1/api/mastra` and Studio at `/v1/api/mastra/studio`.
 
@@ -66,5 +64,5 @@ To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agen
 
 ## Routes
 
-- **Mastra HTTP API**: `/api/mastra/*` (mounted via dynamic controller; protected by `@GuardAuthorize("manage", Mastra)` by default and customizable via `server.decorators`).
-- **Mastra Studio**: `/api/mastra/studio` (served via Express middleware; static shell is unauthenticated while API calls go through `server.decorators`).
+- **Mastra HTTP API**: `/api/mastra/*` (protected by `@GuardAuthorize("manage", Mastra)` by default and customizable via `decorators`).
+- **Mastra Studio**: `/api/mastra/studio` (served by a Nest controller; static shell is unauthenticated while API calls go through the API guard).

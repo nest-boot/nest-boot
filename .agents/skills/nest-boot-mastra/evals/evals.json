@@ -16,7 +16,7 @@
     {
       "id": 2,
       "prompt": "Why did NestJS startup hang or treat our `BaseWorkflow` provider strangely when we forgot `.commit()` at the end of `this.then(stepA).then(stepB)`, and should we configure `server: { port: 4111, cors: true }` on `MastraModule.forRoot`?",
-      "expected_output": "Explains that Mastra workflows define a `.then(...)` builder method which NestJS's async DI container mistakes for a Promise Thenable until `this.commit()` replaces `.then` with a non-callable sentinel, and explains that standalone Hono server options like port/cors are forbidden because NestJS owns HTTP/auth (use headless default or Nest-mounted server: true / { prefix }).",
+      "expected_output": "Explains that Mastra workflows define a `.then(...)` builder method which NestJS's async DI container mistakes for a Promise Thenable until `this.commit()` replaces `.then` with a non-callable sentinel, and explains that standalone Hono server options like port/cors are forbidden because NestJS owns HTTP/auth (use headless default or MastraServerModule.forRoot()).",
       "files": [],
       "expectations": [
         "Explains that BaseWorkflow.commit() finalizes the workflow graph and neutralizes .then so Nest DI does not treat the workflow instance as a Promise Thenable",

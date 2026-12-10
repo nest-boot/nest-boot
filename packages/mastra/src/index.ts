@@ -18,14 +18,13 @@ export type {
   MastraModuleAsyncOptions,
   MastraModuleOptions,
   MastraServerModuleOptions,
-  MastraServerOptions,
-  MastraStudioOptions,
 } from "./interfaces/index.js";
 export {
   DEFAULT_MASTRA_SERVER_PREFIX,
   MODULE_OPTIONS_TOKEN as MASTRA_MODULE_OPTIONS,
 } from "./mastra.constants.js";
 export { MastraModule } from "./mastra.module.js";
+export { MastraServerModule } from "./mastra-server.module.js";
 export { BaseStep } from "./steps/base.step.js";
 export { BaseTool } from "./tools/base.tool.js";
 export type {
@@ -50,8 +49,5 @@ export type {
   WorkflowRequestContext,
   WorkflowState,
 } from "./types/index.js";
-export { normalizeMastraServerOptions } from "./utils/normalize-mastra-server-options.util.js";
-export { normalizeMastraStudioOptions } from "./utils/normalize-mastra-studio-options.util.js";
 export { resolveMastraServerPrefix } from "./utils/resolve-mastra-server-prefix.util.js";
-export { resolveMastraStudioBasePath } from "./utils/resolve-mastra-studio-base-path.util.js";
 export { BaseWorkflow } from "./workflows/base.workflow.js";
