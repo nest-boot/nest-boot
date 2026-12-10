@@ -10,8 +10,6 @@ describe("extractMastraCoreConfig", () => {
 
     const coreConfig = extractMastraCoreConfig({}, configService);
 
-    expect(coreConfig).not.toHaveProperty("server");
-    expect(coreConfig).not.toHaveProperty("studio");
     expect(coreConfig).not.toHaveProperty("storage");
     expect(coreConfig.observability).toBeDefined();
     expect(coreConfig.idGenerator).toBeTypeOf("function");

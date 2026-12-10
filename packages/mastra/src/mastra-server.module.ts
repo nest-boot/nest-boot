@@ -11,12 +11,8 @@ import {
 import type { MastraController } from "./controllers/mastra.controller.js";
 import { MASTRA_CONTROLLER_TYPE } from "./mastra.constants.js";
 import { ConfigurableModuleClass } from "./mastra-server.module-definition.js";
-import { MastraServerCoreModule } from "./mastra-server-core.module.js";
-/** Exposes the server adapter and registers HTTP endpoints through forRoot. */
-@Module({
-  imports: [MastraServerCoreModule],
-  exports: [MastraServerCoreModule],
-})
+/** Registers the Mastra HTTP API and Studio through forRoot or forRootAsync. */
+@Module({})
 export class MastraServerModule
   extends ConfigurableModuleClass
   implements NestModule
