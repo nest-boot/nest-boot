@@ -1,5 +1,6 @@
-import { stat } from "node:fs/promises";
-import { basename, dirname } from "node:path";
+import { mkdir, mkdtempDisposable, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
 
 import { RequestContext } from "@nest-boot/request-context";
 
@@ -66,6 +67,33 @@ describe("TemporaryDirectoryService", () => {
       },
       { type: "test" },
     );
+  });
+
+  it("retries root allocation in the same request when the temp directory becomes available", async () => {
+    await using sandbox = await mkdtempDisposable(
+      join(tmpdir(), "retry-test-"),
+    );
+    const tempPath = join(sandbox.path, "tmp");
+    vi.stubEnv(process.platform === "win32" ? "TEMP" : "TMPDIR", tempPath);
+    try {
+      const child = await RequestContext.run(
+        async () => {
+          await expect(service.create()).rejects.toMatchObject({
+            code: "ENOENT",
+          });
+          await mkdir(tempPath);
+          return await service.create();
+        },
+        { type: "test" },
+      );
+
+      expect(dirname(dirname(child))).toBe(tempPath);
+      await expect(stat(dirname(child))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("finishes in-flight allocations and rejects allocations after the context ends", async () => {
