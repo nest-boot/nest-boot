@@ -11,7 +11,6 @@ import { MetricsModule } from '@nest-boot/metrics';
 import { QueueModule } from '@nest-boot/queue';
 import { RequestContextModule } from '@nest-boot/request-context';
 import { ScheduleModule } from '@nest-boot/schedule';
-import { TemporaryDirectoryModule } from '@nest-boot/temporary-directory';
 import { ValidatorModule } from '@nest-boot/validator';
 import { Module } from '@nestjs/common';
 
@@ -34,7 +33,6 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
     CommandModule,
     ConfigModule,
     RequestContextModule,
-    TemporaryDirectoryModule.forRoot(),
     LoggerModule,
     DatabaseDynamicModule,
     AuthDynamicModule,

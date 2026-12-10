@@ -3,19 +3,6 @@
 ## 1. Module Registration
 
 ```ts
-// src/app/app.module.ts
-import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
-import { Module } from "@nestjs/common";
-
-import { ArchiveImportModule } from "./archive-import/archive-import.module.js";
-
-@Module({
-  imports: [TemporaryDirectoryModule.forRoot(), ArchiveImportModule],
-})
-export class AppModule {}
-```
-
-```ts
 // src/app/archive-import/archive-import.module.ts
 import { FileModule } from "@nest-boot/file";
 import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";

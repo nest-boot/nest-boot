@@ -9,8 +9,8 @@ Manage bounded-lifetime temporary directories with `@nest-boot/temporary-directo
 
 ## Core Principles
 
-1. **Import `TemporaryDirectoryModule` in `AppModule` and in every consuming feature module.**
-   Use a static import for the default `baseDir` of `"nest-boot"`. To choose another directory name under the system temporary directory, configure `TemporaryDirectoryModule.forRoot({ baseDir: "my-app" })` or `forRootAsync` once in the root module. Importing it in `AppModule` registers the `"temporary-directory"` `RequestContext` middleware, and importing `TemporaryDirectoryModule` in each consuming domain module exposes `TemporaryDirectoryService` to Nest DI without violating `@nest-boot/eslint` module boundaries. Never wrap it in a custom `@Global()` module.
+1. **Import `TemporaryDirectoryModule` in each consuming feature module.**
+   A static import registers the request-context middleware and exposes `TemporaryDirectoryService` with the default `baseDir` of `"nest-boot"`. To override the shared directory name, configure `TemporaryDirectoryModule.forRoot({ baseDir: "my-app" })` or `forRootAsync` once in `AppModule`.
 
 2. **Allocate directories only inside an active, initialized `RequestContext`.**
    - HTTP/GraphQL requests, `@nest-boot/queue` processors, `@nest-boot/schedule` `@Cron`/`@Interval` handlers, and `@nest-boot/command` CLI commands already run inside an initialized root `RequestContext`.

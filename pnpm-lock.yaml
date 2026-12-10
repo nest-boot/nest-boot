@@ -540,9 +540,6 @@ importers:
       '@nest-boot/schedule':
         specifier: workspace:^
         version: link:../../packages/schedule
-      '@nest-boot/temporary-directory':
-        specifier: workspace:^
-        version: link:../../packages/temporary-directory
       '@nest-boot/validator':
         specifier: workspace:^
         version: link:../../packages/validator

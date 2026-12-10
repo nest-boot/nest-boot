@@ -13,21 +13,9 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/mi
 
 ## 模块注册
 
-直接导入 `TemporaryDirectoryModule` 时，`baseDir` 默认为 `"nest-boot"`。要指定其他目录名，在 `AppModule` 中调用一次 `forRoot({ baseDir: "my-app" })`，也可以通过 `forRootAsync` 从配置服务读取。业务模块继续直接导入 `TemporaryDirectoryModule`。
+在注入 `TemporaryDirectoryService` 的业务模块中直接导入 `TemporaryDirectoryModule` 即可，`baseDir` 默认为 `"nest-boot"`。要指定其他目录名，在 `AppModule` 中调用一次 `forRoot({ baseDir: "my-app" })`，也可以通过 `forRootAsync` 从配置服务读取。
 
 模块在系统临时目录下创建并保留 `baseDir`，每个请求仅清理自己的随机子目录。`baseDir` 必须是单个目录名。在 POSIX 系统上，已有目录必须属于应用运行用户，且只有所有者可以具有写权限。
-
-```ts title="src/app/app.module.ts"
-import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
-import { Module } from "@nestjs/common";
-
-import { ReportModule } from "./report/report.module.js";
-
-@Module({
-  imports: [TemporaryDirectoryModule.forRoot(), ReportModule],
-})
-export class AppModule {}
-```
 
 ```ts title="src/app/report/report.module.ts"
 import { FileModule } from "@nest-boot/file";

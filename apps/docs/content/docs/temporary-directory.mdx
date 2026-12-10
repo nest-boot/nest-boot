@@ -13,21 +13,9 @@ pnpm add @nest-boot/temporary-directory @nest-boot/request-context @nest-boot/mi
 
 ## Module Registration
 
-Import `TemporaryDirectoryModule` directly to use the default `baseDir` of `"nest-boot"`. To choose another directory name, call `forRoot({ baseDir: "my-app" })` once in `AppModule`, or use `forRootAsync` to read the name from a configuration service. Feature modules import `TemporaryDirectoryModule` directly.
+Import `TemporaryDirectoryModule` directly in the feature module that injects `TemporaryDirectoryService` to use the default `baseDir` of `"nest-boot"`. To choose another directory name, call `forRoot({ baseDir: "my-app" })` once in `AppModule`, or use `forRootAsync` to read the name from a configuration service.
 
 The module creates and retains `baseDir` under the system temporary directory. Each request cleans up its own random subdirectory. Use a single directory name. On POSIX systems, an existing parent must belong to the application user and only its owner may have write permission.
-
-```ts title="src/app/app.module.ts"
-import { TemporaryDirectoryModule } from "@nest-boot/temporary-directory";
-import { Module } from "@nestjs/common";
-
-import { ReportModule } from "./report/report.module.js";
-
-@Module({
-  imports: [TemporaryDirectoryModule.forRoot(), ReportModule],
-})
-export class AppModule {}
-```
 
 ```ts title="src/app/report/report.module.ts"
 import { FileModule } from "@nest-boot/file";

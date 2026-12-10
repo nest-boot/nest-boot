@@ -4,10 +4,10 @@
     {
       "id": 1,
       "prompt": "帮我在 Nest Boot v8 的 ExportModule 中使用 @nest-boot/temporary-directory 生成临时 ZIP 文件并上传到工作区文件存储，请问 TemporaryDirectoryModule 需要怎么注册？namespace 参数可以直接传用户上传的文件名吗？",
-      "expected_output": "Imports TemporaryDirectoryModule in both AppModule and ExportModule (no @Global() wrapper), passes a static ASCII namespace matching /^[A-Za-z0-9_-]{1,64}$/ rather than user filenames, awaits S3 upload before returning, and lets RequestContext clean up the temporary directory.",
+      "expected_output": "Imports TemporaryDirectoryModule directly in ExportModule for the default baseDir, passes a static ASCII namespace matching /^[A-Za-z0-9_-]{1,64}$/ rather than user filenames, awaits S3 upload before returning, and lets RequestContext clean up the temporary directory.",
       "files": [],
       "expectations": [
-        "Imports TemporaryDirectoryModule in AppModule and directly in ExportModule (explaining it is not @Global())",
+        "Imports TemporaryDirectoryModule directly in ExportModule and treats AppModule configuration as optional",
         "Rejects passing arbitrary user filenames as namespace because namespace must match /^[A-Za-z0-9_-]{1,64}$/",
         "Awaits all stream/upload work inside the active RequestContext without manual rm calls or persisting temporary paths"
       ]
