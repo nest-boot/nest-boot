@@ -326,5 +326,3 @@ export function defineMetricDescriptor<
   return descriptor;
 }
 ```
-
-Use `FilenamePrefix<Value>` for temporary directory name prefixes. It accepts `"nest-boot-"` and evaluates path-like literals such as `"../outside"` to `never`. A widened `string` remains a `string` and needs runtime validation.

@@ -7,7 +7,6 @@ export * from "./interfaces/dynamic-controller.interface.js";
 export * from "./interfaces/dynamic-controller-factory-options.interface.js";
 export * from "./interfaces/dynamic-controller-options.interface.js";
 export * from "./types/conditional-module-loader.type.js";
-export type { FilenamePrefix } from "./types/filename-prefix.type.js";
 export * from "./types/kebab-case-identifier.type.js";
 export * from "./types/lowercase-identifier.type.js";
 export * from "./types/snake-case-identifier.type.js";

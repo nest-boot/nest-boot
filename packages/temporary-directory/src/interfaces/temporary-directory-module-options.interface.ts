@@ -1,4 +1,4 @@
-import type { FilenamePrefix } from "@nest-boot/common";
+import type { FilenamePrefix } from "../types/filename-prefix.type.js";
 
 /**
  * Settings for request-scoped temporary directories.

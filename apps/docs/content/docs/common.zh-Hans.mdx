@@ -325,5 +325,3 @@ export function defineMetricDescriptor<
   return descriptor;
 }
 ```
-
-临时目录的文件名前缀可以使用 `FilenamePrefix<Value>`。它接受 `"nest-boot-"`，并将 `"../outside"` 等含路径语法的字面量判为 `never`。宽化后的 `string` 仍为 `string`，需要在运行时校验。
