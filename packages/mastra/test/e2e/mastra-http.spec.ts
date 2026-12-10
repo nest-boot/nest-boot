@@ -356,10 +356,11 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
         abort.abort();
       }
 
-      const missingAssetRes = await fetch(
-        `${baseUrl}/api/mastra/studio/assets/does-not-exist.js`,
-      );
-      expect(missingAssetRes.status).toBe(404);
+      for (const path of ["assets/does-not-exist.js", ".hidden"]) {
+        expect(
+          (await fetch(`${baseUrl}/api/mastra/studio/${path}`)).status,
+        ).toBe(404);
+      }
     } finally {
       await app.close();
     }
