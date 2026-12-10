@@ -4,7 +4,7 @@ import { DiscoveryModule } from "@nestjs/core";
 
 import { CommandRegistry } from "./command.registry.js";
 
-/** Import once in a CLI root module to discover commands in all imported modules. */
+/** Provides command discovery for the CLI context created by CommandFactory. */
 @Module({
   imports: [DiscoveryModule, RequestContextModule],
   providers: [CommandRegistry],

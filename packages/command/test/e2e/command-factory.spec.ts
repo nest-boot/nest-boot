@@ -64,7 +64,7 @@ class GreetingCommand extends BaseCommand {
 @Module({ providers: [GreetingService, GreetingCommand] })
 class FeatureModule {}
 
-@Module({ imports: [CommandModule, FeatureModule] })
+@Module({ imports: [FeatureModule] })
 class CliModule {}
 
 /**
@@ -244,11 +244,10 @@ it("executes a complete command even when it is also a prefix of another path", 
 it("supports a version without running a command", async () => {
   const output = capture();
   expect(
-    await CommandFactory.run(CliModule, {
-      args: ["--version"],
-      binaryVersion: "1.2.3",
-      context: output,
-    }),
+    await CommandFactory.run(
+      { module: class VersionModule {}, imports: [FeatureModule] },
+      { args: ["--version"], binaryVersion: "1.2.3", context: output },
+    ),
   ).toBe(0);
   expect(output.output()).toContain("1.2.3");
   expect(events).toEqual(["closed"]);

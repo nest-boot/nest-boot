@@ -1,4 +1,3 @@
-import { CommandModule } from "@nest-boot/command";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
@@ -10,7 +9,6 @@ import { TasksService } from "./tasks.service.js";
 
 @Module({
   imports: [
-    CommandModule,
     QueueModule,
     ScheduleModule.forRootAsync({
       useFactory: () => ({

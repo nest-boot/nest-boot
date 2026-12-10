@@ -3,6 +3,7 @@ import type { DynamicModule, Type } from "@nestjs/common";
 import { ModuleRef, NestFactory } from "@nestjs/core";
 import { Builtins, Cli } from "clipanion";
 
+import { CommandModule } from "./command.module.js";
 import { CommandRegistry } from "./command.registry.js";
 import type { CommandFactoryOptions } from "./interfaces/command-factory-options.interface.js";
 
@@ -11,7 +12,7 @@ export class CommandFactory {
   /**
    * Executes commands declared in the root module and its imported modules.
    * Called once by the CLI bootstrap in each process.
-   * @param rootModule - CLI root module importing CommandModule.
+   * @param rootModule - Application module containing or importing command providers.
    * @param options - Arguments, help configuration and Nest settings.
    * @returns The command exit code, also assigned to process.exitCode.
    */
@@ -20,11 +21,13 @@ export class CommandFactory {
     options: CommandFactoryOptions = {},
   ): Promise<number> {
     try {
-      const app = await NestFactory.createApplicationContext(rootModule, {
-        logger: false,
-        ...options.contextOptions,
-        abortOnError: false,
-      });
+      const app = await NestFactory.createApplicationContext(
+        {
+          module: class CommandRootModule {},
+          imports: [CommandModule, rootModule],
+        },
+        { logger: false, ...options.contextOptions, abortOnError: false },
+      );
       let exitCode: number;
       try {
         const cli = new Cli({ binaryName: "nb", ...options });

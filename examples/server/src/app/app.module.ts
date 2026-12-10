@@ -1,4 +1,3 @@
-import { CommandModule } from '@nest-boot/command';
 import { ConfigModule } from '@nest-boot/config';
 import { CustomFieldModule } from '@nest-boot/custom-field';
 import { FileModule } from '@nest-boot/file';
@@ -30,7 +29,6 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
 /** Root application composition module for the example server. */
 @Module({
   imports: [
-    CommandModule,
     ConfigModule,
     RequestContextModule,
     LoggerModule,

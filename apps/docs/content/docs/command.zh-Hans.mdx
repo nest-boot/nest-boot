@@ -19,24 +19,9 @@ pnpm add @nest-boot/command @nest-boot/request-context @nest-boot/middleware
 
 ## CLI 引导配置
 
-### 1. 在 `AppModule` 中导入 `CommandModule`
+### 1. 创建 `src/cli.ts`
 
-在根模块 `AppModule` 中导入一次 `CommandModule`。它会自动注册 `DiscoveryModule` 与 `RequestContextModule`，并在整个模块树中发现所有 `@Command(...)` 提供者：
-
-```ts title="src/app/app.module.ts"
-import { CommandModule } from "@nest-boot/command";
-import { ConfigModule } from "@nest-boot/config";
-import { Module } from "@nestjs/common";
-
-import { UserModule } from "./user/user.module.js";
-
-@Module({
-  imports: [ConfigModule, CommandModule, UserModule],
-})
-export class AppModule {}
-```
-
-### 2. 创建 `src/cli.ts`
+`CommandFactory.run` 会在 CLI 启动时同时导入 `CommandModule` 和应用根模块，并发现各业务模块注册的 `@Command` 提供者。已有应用可以从共享的 `AppModule` 中移除 `CommandModule`，这样 HTTP 进程就不会实例化命令注册表。
 
 在 `src/main.ts` 同级创建 `src/cli.ts`，调用 `CommandFactory.run(AppModule, options)`：
 
@@ -51,7 +36,7 @@ await CommandFactory.run(AppModule, {
 });
 ```
 
-### 3. 配置 `package.json` 脚本
+### 2. 配置 `package.json` 脚本
 
 在应用的 `package.json` 中暴露 `nb` 命令入口：
 
@@ -203,7 +188,7 @@ export class UserModule {}
 
 每次调用 `CommandFactory.run(rootModule, options)` 都会按以下生命周期执行：
 
-1. 通过 `NestFactory.createApplicationContext(rootModule, { logger: false, ...options.contextOptions, abortOnError: false })` 启动独立的 Nest 应用上下文。
+1. 通过 CLI 专用根模块启动独立的 Nest 应用上下文。该模块导入 `CommandModule` 和传入的 `rootModule`。
 2. 注册 Clipanion 内置的 `Builtins.HelpCommand`（配置 `binaryVersion` 时还会自动注册 `Builtins.VersionCommand`）以及所有已发现的 `@Command` 提供者。
 3. 在独立的根 `RequestContext` 中执行命令：
    ```ts
