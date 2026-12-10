@@ -35,12 +35,9 @@ Model Layer       entities/ · dtos/ · connections/ · enums/ · schemas/ · in
 
 ## 2. Non-Global Singleton-Core Modules
 
-NestJS `@Global()` hides dependency graphs and makes isolated integration tests fragile. Every `@nest-boot/*` package uses `@nest-boot/common`'s [`ConfigurableModuleBuilder`](/docs/common) instead:
+When an application needs root configuration, call `forRoot()` or `forRootAsync()` once in `src/app/app.module.ts`, including for third-party modules. An indirect dependency needs no additional registration. Nest Boot’s [`ConfigurableModuleBuilder`](/docs/common) rejects duplicate root registrations at startup.
 
-1. **Register every configurable module once in `AppModule`** using `XxxModule.forRoot()` / `XxxModule.forRoot(options)` or `XxxModule.forRootAsync(options)`. Calling `forRoot` / `forRootAsync` more than once throws at startup.
-2. **Import the static `XxxModule` class (or call `.forFeature(...)`) in each feature module** that injects its providers—never call `.forRoot()` / `.forRootAsync()` in feature modules. Every static import shares the same singleton `XxxCoreModule` providers initialized at the root.
-
-Call `forRoot()` and `forRootAsync()` only in `src/app/app.module.ts`, including for third-party modules. For complex configuration, pass an imported options factory to `useFactory`. ESLint can add an unambiguous zero-argument registration for a Nest Boot module in the root file.
+Feature modules import the static module or use `forFeature(...)` to access the providers they need. For complex root options, pass an imported factory to `useFactory`. ESLint can add an unambiguous zero-argument registration for a Nest Boot module in the root file.
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";

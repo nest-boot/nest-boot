@@ -727,7 +727,7 @@ describe("@nest-boot/eslint/app", () => {
       writeFileSync(
         join(cwd, "node_modules/@nestjs/common/index.d.ts"),
         [
-          "export interface DynamicModule { module: unknown }",
+          "export interface DynamicModule { module: new (...args: never[]) => unknown }",
           "export function Module(_metadata?: unknown): ClassDecorator { return () => {}; }",
         ].join("\n"),
       );
@@ -779,6 +779,10 @@ describe("@nest-boot/eslint/app", () => {
           'import { WorkspaceFileModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
           "class ExternalModule { static forRoot() { return ExternalModule; } }",
+          "const tree = { forRoot() { return 1; } }; tree.forRoot();",
+          "const catalog = { forRoot() { return { module: 'trees' }; } }; catalog.forRoot();",
+          "const factory = { async forRootAsync() { return { module: ExternalModule }; } };",
+          "factory.forRootAsync();",
           "@Module({ imports: [ConfigModule, WorkspaceFileModule.forFeature([]), ExternalModule.forRoot()] })",
           "export class ProjectModule { static forRoot() { return ProjectModule; } }",
         ].join("\n"),
@@ -832,7 +836,7 @@ describe("@nest-boot/eslint/app", () => {
         byRel["src/app/project/project.module.ts"].map(
           (message) => message.messageId,
         ),
-      ).toEqual(["disallowForRoot"]);
+      ).toEqual(["disallowForRoot", "disallowForRoot"]);
       expect(
         byRel["src/config-registration.ts"].map((m) => m.messageId),
       ).toEqual(["disallowForRoot"]);
@@ -889,6 +893,15 @@ describe("@nest-boot/eslint/app", () => {
           "{ providers: [Service] }",
         ),
       ).toEqual([]);
+      const sharedMetadata = await checkImports(
+        "",
+        "const metadata = { imports: [ConfigModule] } as const;",
+        "metadata",
+      );
+      expect(sharedMetadata.map((message) => message.messageId)).toEqual([
+        "requireForRoot",
+      ]);
+      expect(sharedMetadata[0].fix).toBeUndefined();
       const direct = await checkImports(
         "[ConfigModule, FileModule.forRoot({})]",
       );
