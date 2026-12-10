@@ -3,7 +3,7 @@ title: "健康检查 (Health Check)"
 description: "聚合就绪探针、基础设施模块自动指标注册、优雅停机流量摘除与链式自定义健康检查构建器。"
 ---
 
-`@nest-boot/health-check` 为 Nest Boot 应用提供共享的健康检查注册表、链式自定义探针构建器以及 `GET /health` 探测端点。框架基础设施模块默认会自动挂载 `HealthCheckModule` 并注册各自的连接探针，开箱暴露带有 `@Public()` 与 `VERSION_NEUTRAL` 标记的 `GET /health` 接口，可直接对接 Kubernetes 与负载均衡器就绪探针（Readiness Probe）。
+`@nest-boot/health-check` 为 Nest Boot 应用提供共享的健康检查注册表、链式自定义探针构建器以及按需挂载的 `GET /health` 探测端点。框架基础设施模块默认会自动将各自的连接探针注册到 `HealthCheckRegistry`，在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可暴露带有 `@Public()` 与 `VERSION_NEUTRAL` 标记的 `GET /health` 接口，直接对接 Kubernetes 与负载均衡器就绪探针（Readiness Probe）。
 
 ## 安装
 
@@ -12,16 +12,16 @@ pnpm add @nest-boot/health-check
 ```
 
 <Callout type="info">
-  `@nest-boot/database`、`@nest-boot/redis` 与 `@nest-boot/queue` 内部已依赖
-  `@nest-boot/health-check` 并会自动挂载
-  `HealthCheckModule`。当你需要编写业务自定义健康指标或通过
-  `HealthCheckModule.forRoot` 定制探测端点时，在项目中显式安装
-  `@nest-boot/health-check` 即可。
+  `@nest-boot/database`、`@nest-boot/redis` 与 `@nest-boot/queue` 内部仅导入静态
+  `HealthCheckModule` 将内置探针注册到 `HealthCheckRegistry`，不会自动暴露 HTTP
+  路由。请在项目中安装 `@nest-boot/health-check` 并在 `AppModule` 中调用
+  `HealthCheckModule.forRoot()` 挂载 `GET /health`（或在业务模块中直接导入静态
+  `HealthCheckModule` 注册自定义健康指标）。
 </Callout>
 
 ## 基础设施自动探针注册
 
-当应用导入以下任一 Nest Boot 模块时，框架会按需自动挂载 `HealthCheckModule` 并将内置健康指标注册至 `HealthCheckRegistry`：
+当应用导入以下任一 Nest Boot 模块时，对应模块会自动将内置健康指标注册至共享的 `HealthCheckRegistry`（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 后即可通过 HTTP 暴露这些探针）：
 
 | 模块                                         | 指标键名（Key）  | 默认超时 | 探测行为                                                                                                                        |
 | -------------------------------------------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------- |
@@ -49,34 +49,26 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-## 自定义探测端点（`forRoot` / `forRootAsync`）
+## 挂载与自定义探测端点（`forRoot` / `forRootAsync`）
 
-默认情况下，`HealthCheckController` 挂载在 `GET /health`，并具备以下特性：
+直接导入静态 `HealthCheckModule` 仅提供 `HealthCheckRegistry`、`HealthCheckService` 与 `HealthIndicatorService`，不会挂载任何 HTTP 控制器。如需对外暴露就绪探针，请在 `AppModule` 中调用一次 `HealthCheckModule.forRoot(options?)`（或 `HealthCheckModule.forRootAsync(options)`）。
+
+通过 `forRoot()` / `forRootAsync()` 挂载后，`HealthCheckController` 默认位于 `GET /health`，并具备以下特性：
 
 - 默认应用 `@nest-boot/common` 的 `@Public()` 装饰器，使全局鉴权守卫（如[身份认证与授权](/docs/auth)）放行未携带凭据的集群探针请求。
 - 声明 `VERSION_NEUTRAL`，启用 URI 版本控制（如 `/v1`）时不会改变探测路径。
 - 强制设置响应头 `Cache-Control: no-cache, no-store, must-revalidate` 并绕过 Nest `CacheInterceptor`，确保每次探测均实时评估最新状态。
 
-当应用未引入自动挂载的基础设施模块，或需要覆盖 `enabled`、`path` 及控制器 `decorators` 时，可在 `AppModule` 中调用一次 `HealthCheckModule.forRoot(options)` 或 `HealthCheckModule.forRootAsync(options)`：
+`path` 与 `decorators` 在 `forRoot` 和 `forRootAsync` 中均为同步顶层配置项：
 
 ```ts title="src/app/app.module.ts"
 import { Public } from "@nest-boot/common";
-import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { HealthCheckModule } from "@nest-boot/health-check";
 import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule,
-    HealthCheckModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        enabled: configService.get<string>("HEALTH_CHECK_ENABLED") !== "false",
-        path: "/health",
-        decorators: [Public()],
-      }),
-    }),
+    HealthCheckModule.forRoot({ path: "/readyz", decorators: [Public()] }),
   ],
 })
 export class AppModule {}
@@ -86,7 +78,6 @@ export class AppModule {}
 
 | 选项         | 类型               | 默认值       | 说明                                                                                                                                                                             |
 | ------------ | ------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`    | `boolean`          | `true`       | 设为 `false` 时卸载健康检查控制器，并忽略所有 `HealthCheckRegistry.register(...)` 调用。                                                                                         |
 | `path`       | `string`           | `"/health"`  | 非空且首尾无空白的探测路由路径（例如 `"/readyz"`）。                                                                                                                             |
 | `decorators` | `ClassDecorator[]` | `[Public()]` | 应用于控制器的类装饰器列表。同时支持元数据装饰器（`Public()`、`SkipThrottle()`）与 Nest 增强器（`UseGuards(...)`、`UseInterceptors(...)`、`UsePipes(...)`、`UseFilters(...)`）。 |
 

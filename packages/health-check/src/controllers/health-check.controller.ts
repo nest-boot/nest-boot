@@ -13,7 +13,7 @@ import { HealthCheckService } from "../services/health-check.service.js";
 const CACHE_KEY_METADATA = "cache_module:cache_key";
 
 /** Exposes the application's aggregated health check endpoint. */
-@Controller({ path: "/health", version: VERSION_NEUTRAL })
+@Controller({ version: VERSION_NEUTRAL })
 export class HealthCheckController {
   /**
    * Creates the health check controller.

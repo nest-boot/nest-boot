@@ -36,7 +36,7 @@ Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*`
    Match injected constructor parameter names to camelCase of the class name, using the standard short aliases enforced by `nest-boot/dependency-injection-parameter-name`: `em: EntityManager`, `orm: MikroORM`, `cm: ConnectionManager`.
 
 6. **Unified `AppModule` across HTTP, CLI, and REPL.**
-   `src/cli.ts` runs `await CommandFactory.run(AppModule)` via `@nest-boot/command` (`nb <command>`), sharing identical `ConfigModule`, entity discovery, queue registration, and `RequestContext` middlewares with `src/main.ts`. `DatabaseModule` and `QueueModule` automatically mount `HealthCheckModule` (`GET /health` or `/api/health`) unless `healthCheck: false` is set.
+   `src/cli.ts` runs `await CommandFactory.run(AppModule)` via `@nest-boot/command` (`nb <command>`), sharing identical `ConfigModule`, entity discovery, queue registration, and `RequestContext` middlewares with `src/main.ts`. Import `HealthCheckModule.forRoot()` to expose the health indicators registered by infrastructure modules.
 
 ## Choose the lifetime of module state
 

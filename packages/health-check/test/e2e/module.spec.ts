@@ -233,15 +233,13 @@ describe("HealthCheckModule HTTP integration", () => {
     await request(app.getHttpServer()).get("/api/health").expect(404);
   });
 
-  it.each(["direct", "sync", "async"] as const)(
+  it.each(["sync", "async"] as const)(
     "marks the controller with @Public() by default and returns ok when no indicators are registered (%s)",
     async (mode) => {
       const healthModule =
         mode === "sync"
-          ? HealthCheckModule.forRoot({})
-          : mode === "async"
-            ? HealthCheckModule.forRootAsync({ useFactory: () => ({}) })
-            : HealthCheckModule;
+          ? HealthCheckModule.forRoot()
+          : HealthCheckModule.forRootAsync({ useFactory: () => ({}) });
       const app = await createApp({
         healthModule,
         withFeatureChecks: false,
@@ -270,12 +268,10 @@ describe("HealthCheckModule HTTP integration", () => {
       ];
       const healthModule = asyncRegistration
         ? HealthCheckModule.forRootAsync({
+            path: "/readyz",
+            decorators,
             imports: [ProbeSecurityModule],
-            useFactory: () =>
-              Promise.resolve({
-                path: "/readyz",
-                decorators,
-              }),
+            useFactory: () => Promise.resolve({}),
           })
         : (() => {
             const configured = HealthCheckModule.forRoot({
@@ -307,7 +303,8 @@ describe("HealthCheckModule HTTP integration", () => {
         imports: [
           asyncRegistration
             ? HealthCheckModule.forRootAsync({
-                useFactory: () => ({ path: "/livez" }),
+                path: "/livez",
+                useFactory: () => ({}),
               })
             : HealthCheckModule.forRoot({ path: "/livez" }),
         ],
@@ -363,7 +360,7 @@ describe("HealthCheckModule HTTP integration", () => {
     }
 
     const moduleRef = await Test.createTestingModule({
-      imports: [HealthCheckModule],
+      imports: [HealthCheckModule.forRoot()],
       providers: [
         { provide: APP_INTERCEPTOR, useClass: GlobalCacheLikeInterceptor },
       ],
@@ -436,30 +433,18 @@ describe("HealthCheckModule HTTP integration", () => {
     expect(check).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])(
-    "unmounts /health and disables registry while keeping HealthCheckService injectable when enabled: false (async: %s)",
-    async (asyncRegistration) => {
-      const healthModule = asyncRegistration
-        ? HealthCheckModule.forRootAsync({
-            useFactory: async () => {
-              await Promise.resolve();
-              return { enabled: false };
-            },
-          })
-        : HealthCheckModule.forRoot({ enabled: false });
-      const app = await createApp({ healthModule });
+  it("does not expose /health when only bare HealthCheckModule is imported while keeping HealthCheckService injectable", async () => {
+    const app = await createApp({ healthModule: HealthCheckModule });
 
-      expect(app.get(HealthCheckRegistry).enabled).toBe(false);
-      expect(app.get(HealthCheckRegistry).healthIndicators).toEqual([]);
-      expect(await app.get(HealthCheckService).check()).toEqual({
-        status: "ok",
-        info: {},
-        error: {},
-        details: {},
-      });
-      await request(app.getHttpServer()).get("/health").expect(404);
-    },
-  );
+    expect(app.get(HealthCheckRegistry).healthIndicators).toHaveLength(1);
+    expect(await app.get(HealthCheckService).check()).toEqual({
+      status: "ok",
+      info: { feature: { status: "up" } },
+      error: {},
+      details: { feature: { status: "up" } },
+    });
+    await request(app.getHttpServer()).get("/health").expect(404);
+  });
 
   /**
    * Returns initialized test application and its exposed dependencies.
@@ -470,7 +455,7 @@ describe("HealthCheckModule HTTP integration", () => {
     const {
       configure,
       withFeatureChecks = true,
-      healthModule = HealthCheckModule,
+      healthModule = HealthCheckModule.forRoot(),
       withPublicGuard = false,
     } = options;
     const module = await Test.createTestingModule({

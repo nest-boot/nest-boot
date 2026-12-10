@@ -44,7 +44,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 - Replace `register()` / `registerAsync()` with **`forRoot(options)`** / **`forRootAsync(options)`** on `ConfigModule`, `CryptModule`, `HashModule`, `I18nModule`, `LoggerModule`, `MailerModule`, `RedisModule`, `MetricsModule`, `HealthCheckModule`, and `ViewModule`.
 - Configure `forRoot` / `forRootAsync` at most once in `AppModule` (or import the module class directly when defaults suffice), and **import the module class directly in every feature module** that injects its providers.
 - Replace `app.useGlobalPipes(new ZodValidationPipe())` in `main.ts` with `ValidatorModule` in `AppModule` (`ZodValidationPipe` is now registered internally via `APP_PIPE` and auto-imported by `AuthModule`, `FileModule`, and `CustomFieldModule`).
-- `DatabaseModule`, `RedisModule`, and `QueueModule` automatically mount `HealthCheckModule` (`GET /health`) and register their health indicators unless `healthCheck: false` is passed.
+- Database, Redis, and Queue register health indicators by default. Import `HealthCheckModule.forRoot()` to expose `GET /health`.
 
 ## 4. Database, Repositories, CLI & Native RLS
 

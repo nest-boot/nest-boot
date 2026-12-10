@@ -1,25 +1,21 @@
-import type { ResolvedMetricsEndpointOptions } from "../interfaces/resolved-metrics-endpoint-options.interface.js";
-import type { MetricsModuleOptions } from "../types/metrics-module-options.type.js";
+import type { MetricsEndpointOptions } from "../interfaces/metrics-endpoint-options.interface.js";
 
 /**
- * Resolves metrics endpoint routing and decorator options with defaults.
- * @param options - Optional user-supplied metrics module options.
- * @returns Validated metrics controller options.
+ * Resolves metrics endpoint routing options.
+ * @param options - Optional user-supplied metrics endpoint options.
+ * @returns Metrics controller options.
+ * @throws {Error} When `path` is invalid.
  */
 export function resolveMetricsOptions(
-  options: Pick<MetricsModuleOptions, "path" | "decorators"> = {},
-): ResolvedMetricsEndpointOptions {
-  const { path = "/metrics", decorators = [] } = options;
+  options: MetricsEndpointOptions = {},
+): MetricsEndpointOptions {
+  const { path } = options;
 
-  if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
+  if (
+    path !== undefined &&
+    (typeof path !== "string" || !path.trim() || path.trim() !== path)
+  ) {
     throw new Error("Metrics path must be a non-empty trimmed string");
   }
-  if (
-    !Array.isArray(decorators) ||
-    decorators.some((decorator) => typeof decorator !== "function")
-  ) {
-    throw new Error("Metrics decorators must be an array of class decorators");
-  }
-
-  return { path, decorators };
+  return options;
 }

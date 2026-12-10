@@ -29,7 +29,7 @@ Use `ConditionalModule.registerWhen(loader, options)` to conditionally load a se
 import { ConditionalModule } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 
-ConditionalModule.registerWhen(() => MetricsModule, {
+ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) =>

@@ -3,7 +3,7 @@ title: "监控指标 (Metrics)"
 description: "基于 prom-client 与 MetricsModule 暴露 Prometheus 进程指标与自定义业务应用指标。"
 ---
 
-`@nest-boot/metrics` 将 [`prom-client`](https://github.com/siimon/prom-client) 与 NestJS 集成，提供预配置了 Node.js 默认进程指标的隔离 `Registry` 单例，并自动暴露声明为 `VERSION_NEUTRAL` 的 `GET /metrics` 抓取端点。
+`@nest-boot/metrics` 将 [`prom-client`](https://github.com/siimon/prom-client) 与 NestJS 集成，提供预配置了 Node.js 默认进程指标的隔离 `Registry` 单例，并支持通过 `MetricsModule.forRoot()` 按需暴露声明为 `VERSION_NEUTRAL` 的 `GET /metrics` 抓取端点。
 
 ## 安装
 
@@ -13,7 +13,7 @@ pnpm add @nest-boot/metrics prom-client
 
 ## 模块注册
 
-在 `AppModule` 中直接导入 `MetricsModule` 即可启用默认配置，或在根模块调用一次 `MetricsModule.forRoot(options)` / `MetricsModule.forRootAsync(options)` 定制采集与路由参数。
+直接导入静态 `MetricsModule` 仅提供共享的 `Registry` 单例，不会挂载任何 HTTP 路由。请在 `AppModule` 中调用一次 `MetricsModule.forRoot(options?)` 或 `MetricsModule.forRootAsync(options)` 以挂载 `MetricsController`（`GET /metrics`），其中端点 `path` 与 `decorators` 作为同步顶层选项传入，Prometheus 采集器配置作为运行时选项传入或由 `useFactory` 返回。
 
 <Callout type="info">
   与 `HealthCheckModule` 不同，`MetricsModule` 的 `decorators` 默认值为
@@ -35,11 +35,11 @@ import { OrderModule } from "./order/order.module.js";
   imports: [
     ConfigModule,
     MetricsModule.forRootAsync({
+      path: "/metrics",
+      decorators: [Public()],
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        path: "/metrics",
-        decorators: [Public()],
         prefix: "acme_",
         labels: {
           env: configService.get<string>("NODE_ENV") ?? "development",
@@ -58,20 +58,20 @@ export class AppModule {}
 
 - 创建独立的 `prom-client` `Registry` 实例（以 `Registry` 类令牌导出，并由 `@nest-boot/metrics` 直接重导出），避免污染 `prom-client` 的全局静态注册表。
 - 调用 `collectDefaultMetrics({ ...collectorOptions, register: registry })`，自动采集 Node.js CPU 耗时、常驻内存与 V8 堆内存、事件循环延迟、活跃句柄/请求数及垃圾回收耗时直方图。
-- 将 `MetricsController` 挂载至 `GET /metrics`（设置 `app.setGlobalPrefix(...)` 时为 `GET /<globalPrefix>/metrics`），标记为 `VERSION_NEUTRAL`，并将响应 `Content-Type` 设为 `registry.contentType`。
+- 通过 `MetricsModule.forRoot()` / `MetricsModule.forRootAsync()` 注册时，将 `MetricsController` 挂载至 `GET /metrics`（设置 `app.setGlobalPrefix(...)` 时为 `GET /<globalPrefix>/metrics`），标记为 `VERSION_NEUTRAL`，并将响应 `Content-Type` 设为 `registry.contentType`。
 
-### `MetricsModuleOptions` 配置项
+### 配置项参考
 
-`MetricsModuleOptions` 支持 `path` 与 `decorators`，同时完整继承 `prom-client` 的 `DefaultMetricsCollectorConfiguration` 选项（`register` 除外，该注册表实例由 `MetricsModule` 托管并以 `Registry` 导出）：
+端点路由选项（`MetricsEndpointOptions`）在 `forRoot` / `forRootAsync` 顶层同步声明；采集器选项（`MetricsModuleOptions`，完整继承 `prom-client` 的 `DefaultMetricsCollectorConfiguration`，`register` 除外）在 `forRoot` 中一并传入或由 `forRootAsync` 的 `useFactory` 返回：
 
-| 选项                           | 类型                     | 默认值               | 说明                                                                                                          |
-| ------------------------------ | ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `path`                         | `string`                 | `"/metrics"`         | 非空且首尾无空白的 Prometheus 抓取 HTTP 路径。                                                                |
-| `decorators`                   | `ClassDecorator[]`       | `[]`                 | 应用于 `MetricsController` 的类装饰器列表（例如 `[Public()]` 或 `[Public(), UseGuards(ScrapeTokenGuard)]`）。 |
-| `prefix`                       | `string`                 | `""`                 | 为所有默认 Node.js 进程指标名称添加统一前缀（如 `"acme_"`）。                                                 |
-| `labels`                       | `Record<string, string>` | `{}`                 | 附加到默认采集指标上的静态标签。                                                                              |
-| `gcDurationBuckets`            | `number[]`               | `prom-client` 默认值 | 自定义 `nodejs_gc_duration_seconds` 直方图分桶（单位：秒）。                                                  |
-| `eventLoopMonitoringPrecision` | `number`                 | `10`                 | `nodejs_eventloop_lag_*` 事件循环延迟采样精度（单位：毫秒）。                                                 |
+| 选项                           | 配置位置     | 类型                     | 默认值               | 说明                                                                                                          |
+| ------------------------------ | ------------ | ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `path`                         | 顶层同步项   | `string`                 | `"/metrics"`         | 非空且首尾无空白的 Prometheus 抓取 HTTP 路径。                                                                |
+| `decorators`                   | 顶层同步项   | `ClassDecorator[]`       | `[]`                 | 应用于 `MetricsController` 的类装饰器列表（例如 `[Public()]` 或 `[Public(), UseGuards(ScrapeTokenGuard)]`）。 |
+| `prefix`                       | `useFactory` | `string`                 | `""`                 | 为所有默认 Node.js 进程指标名称添加统一前缀（如 `"acme_"`）。                                                 |
+| `labels`                       | `useFactory` | `Record<string, string>` | `{}`                 | 附加到默认采集指标上的静态标签。                                                                              |
+| `gcDurationBuckets`            | `useFactory` | `number[]`               | `prom-client` 默认值 | 自定义 `nodejs_gc_duration_seconds` 直方图分桶（单位：秒）。                                                  |
+| `eventLoopMonitoringPrecision` | `useFactory` | `number`                 | `10`                 | `nodejs_eventloop_lag_*` 事件循环延迟采样精度（单位：毫秒）。                                                 |
 
 ## 自定义业务应用指标
 
