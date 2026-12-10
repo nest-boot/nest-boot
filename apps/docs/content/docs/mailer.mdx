@@ -40,7 +40,7 @@ SMTP_FROM="Acme <no-reply@example.com>"
 
 ### Default Environment Registration
 
-Register `MailerModule.forRoot()` once in `AppModule` to configure the shared singleton transport from your environment variables, and import the static `MailerModule` class in feature modules that inject `Mailer` (enforced by `app-structure/module-registration`):
+Register `MailerModule.forRoot()` once in `AppModule` to configure the shared singleton transport from your environment variables, and import the static `MailerModule` class in feature modules that inject `Mailer`:
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";

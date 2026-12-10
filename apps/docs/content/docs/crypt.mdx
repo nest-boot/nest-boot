@@ -28,7 +28,7 @@ CRYPT_SECRET=replace-with-32-byte-base64url-random-secret
 
 ### 2. Import `CryptModule`
 
-`CryptModule` shares a singleton core integrated with [`@nest-boot/config`](/docs/config). Register `CryptModule.forRoot()` (or `CryptModule.forRootAsync(...)`) once in `AppModule`, and import the static `CryptModule` class in any feature module that injects `CryptService` (enforced by `app-structure/module-registration`). At startup it resolves `CRYPT_SECRET` (falling back to `APP_SECRET`) and initializes `CryptService`:
+`CryptModule` shares a singleton core integrated with [`@nest-boot/config`](/docs/config). Register `CryptModule.forRoot()` (or `CryptModule.forRootAsync(...)`) once in `AppModule`, and import the static `CryptModule` class in any feature module that injects `CryptService`. At startup it resolves `CRYPT_SECRET` (falling back to `APP_SECRET`) and initializes `CryptService`:
 
 ```ts title="src/app/integration/integration.module.ts"
 import { CryptModule } from "@nest-boot/crypt";

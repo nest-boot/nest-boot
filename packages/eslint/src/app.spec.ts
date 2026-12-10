@@ -779,7 +779,7 @@ describe("@nest-boot/eslint/app", () => {
           'import { Module } from "@nestjs/common";',
           "class ExternalModule { static forRoot() { return ExternalModule; } }",
           "@Module({ imports: [ConfigModule, WorkspaceFileModule.forFeature([]), ExternalModule.forRoot()] })",
-          "export class ProjectModule {}",
+          "export class ProjectModule { static forRoot() { return ProjectModule; } }",
         ].join("\n"),
       );
       writeFileSync(
@@ -831,13 +831,7 @@ describe("@nest-boot/eslint/app", () => {
       expect(root.map((m) => m.messageId)).toEqual(["requireForRoot"]);
       // ConfigDynamicModule already configures ConfigModule.
       expect(root[0].fix).toBeUndefined();
-      const feature = byRel["src/app/issue/issue.module.ts"];
-      expect(feature.map((m) => m.messageId)).toEqual([
-        "disallowForRoot",
-        "disallowForRoot",
-        "disallowRootRegistration",
-      ]);
-      expect(feature.every((m) => !m.fix)).toBe(true);
+      expect(byRel["src/app/issue/issue.module.ts"]).toEqual([]);
 
       const path = join(cwd, "src/app/app.module.ts");
       const checkImports = async (imports: string, declaration = "") => {

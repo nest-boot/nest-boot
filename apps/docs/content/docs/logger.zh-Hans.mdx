@@ -33,7 +33,7 @@ await app.listen(process.env.PORT ?? 3000);
 
 ### 2. 在 `AppModule` 中配置 `LoggerModule`
 
-在 `AppModule` 中注册一次 `LoggerModule.forRoot()`（或传入自定义选项调用 `LoggerModule.forRoot(options)` / `LoggerModule.forRootAsync(options)`）——即使使用默认配置也在根模块调用 `.forRoot()`，并在需要注入 `Logger` 的业务模块中导入静态 `LoggerModule` 类（由 `app-structure/module-registration` 强制约束）：
+在 `AppModule` 中注册一次 `LoggerModule.forRoot()`（或传入自定义选项调用 `LoggerModule.forRoot(options)` / `LoggerModule.forRootAsync(options)`）——即使使用默认配置也在根模块调用 `.forRoot()`，并在需要注入 `Logger` 的业务模块中导入静态 `LoggerModule` 类：
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";

@@ -70,7 +70,7 @@ export class PaymentWebhookService {
 
 ## Root Options & Schema Validation (`forRoot` / `forRootAsync`)
 
-Register `ConfigModule.forRoot()` (or `ConfigModule.forRootAsync(...)`) once in `AppModule`—even when using environment defaults—and import the static `ConfigModule` class in feature modules that inject `ConfigService` (enforced by `app-structure/module-registration`). When you need to customize `envFilePath` or validate startup environment variables with a Zod v4 `validationSchema`, pass options to `ConfigModule.forRoot(options)` (or extract a `src/app/modules/config.module.ts` dynamic registration constant):
+Register `ConfigModule.forRoot()` (or `ConfigModule.forRootAsync(...)`) once in `AppModule`—even when using environment defaults—and import the static `ConfigModule` class in feature modules that inject `ConfigService`. When you need to customize `envFilePath` or validate startup environment variables with a Zod v4 `validationSchema`, pass options to `ConfigModule.forRoot(options)` (or extract a `src/app/modules/config.module.ts` dynamic registration constant):
 
 ```ts title="src/app/modules/config.module.ts"
 import { ConfigModule } from "@nest-boot/config";

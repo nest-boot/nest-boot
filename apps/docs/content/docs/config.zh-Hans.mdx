@@ -70,7 +70,7 @@ export class PaymentWebhookService {
 
 ## 根配置与启动校验 (`forRoot` / `forRootAsync`)
 
-在 `AppModule` 中注册一次 `ConfigModule.forRoot()`（或 `ConfigModule.forRootAsync(...)`）——即使只使用默认环境变量预设，也在根模块调用 `.forRoot()`，并在需要注入 `ConfigService` 的业务模块中导入静态 `ConfigModule` 类（由 `app-structure/module-registration` 强制约束）。当需要自定义 `envFilePath` 或在应用启动时通过 Zod v4 `validationSchema` 校验环境变量时，传入配置项（或提取至 `src/app/modules/config.module.ts` 动态注册常量）：
+在 `AppModule` 中注册一次 `ConfigModule.forRoot()`（或 `ConfigModule.forRootAsync(...)`）——即使只使用默认环境变量预设，也在根模块调用 `.forRoot()`，并在需要注入 `ConfigService` 的业务模块中导入静态 `ConfigModule` 类。当需要自定义 `envFilePath` 或在应用启动时通过 Zod v4 `validationSchema` 校验环境变量时，传入配置项（或提取至 `src/app/modules/config.module.ts` 动态注册常量）：
 
 ```ts title="src/app/modules/config.module.ts"
 import { ConfigModule } from "@nest-boot/config";

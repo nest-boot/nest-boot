@@ -13,7 +13,7 @@ pnpm add @nest-boot/metrics prom-client
 
 ## 模块注册
 
-在业务模块中导入静态 `MetricsModule` 仅提供共享的 `Registry` 单例，不会挂载任何 HTTP 路由。请在 `AppModule` 中注册一次 `MetricsModule.forRoot(options?)` 或 `MetricsModule.forRootAsync(options)` 以挂载 `MetricsController`（`GET /metrics`），其中端点 `path` 与 `decorators` 作为同步顶层选项传入，Prometheus 采集器配置作为运行时选项传入或由 `useFactory` 返回（由 `app-structure/module-registration` 强制约束）。
+在业务模块中导入静态 `MetricsModule` 仅提供共享的 `Registry` 单例，不会挂载任何 HTTP 路由。请在 `AppModule` 中注册一次 `MetricsModule.forRoot(options?)` 或 `MetricsModule.forRootAsync(options)` 以挂载 `MetricsController`（`GET /metrics`），其中端点 `path` 与 `decorators` 作为同步顶层选项传入，Prometheus 采集器配置作为运行时选项传入或由 `useFactory` 返回。
 
 <Callout type="info">
   与 `HealthCheckModule` 不同，`MetricsModule` 的 `decorators` 默认值为

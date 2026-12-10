@@ -100,7 +100,7 @@ export class PartnerTokenGuard implements CanActivate {
 `@nest-boot/common` 的 `ConfigurableModuleBuilder` 实现了 Nest Boot v8 统一的**非全局单例核心（Singleton-Core）**架构：
 
 - **业务模块导入静态模块类**：各业务模块显式导入静态模块类（`imports: [SmsModule]`）即可注入其导出的提供者，底层共享唯一一份 `*CoreModule` 单例实例与环境变量默认预设；禁止在业务模块中调用 `.forRoot()` / `.forRootAsync()`。
-- **在根模块统一注册一次**：在 `AppModule` 中通过 `SmsModule.forRoot()` / `SmsModule.forRoot(options)` 或 `SmsModule.forRootAsync(options)`（或 `src/app/modules/*.module.ts` 动态注册常量）注册直接列在根模块 imports 中的可配置模块，每个模块只需注册一次（由 `@nest-boot/eslint/app` 中的 `app-structure/module-registration` 强制约束）。同一容器内重复调用 `.forRoot()` / `.forRootAsync()` 会立即报错 `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."`（不支持 `alwaysTransient`）。
+- **在根模块统一注册一次**：在 `AppModule` 中通过 `SmsModule.forRoot()` / `SmsModule.forRoot(options)` 或 `SmsModule.forRootAsync(options)`（或 `src/app/modules/*.module.ts` 动态注册常量）注册直接列在根模块 imports 中的可配置模块，每个模块只需注册一次。同一容器内重复调用 `.forRoot()` / `.forRootAsync()` 会立即报错 `"<Module>.forRoot() / forRootAsync() was registered multiple times; register root options at most once."`（不支持 `alwaysTransient`）。
 - **同步结构扩展与导入透传**：`setExtras(defaults, transform)` 会将结构性配置（如控制器路由、类装饰器或功能开关）从 `MODULE_OPTIONS_TOKEN` 中剥离，并在 Nest 扫描元数据之前同步变换返回的 `DynamicModule`。在 `forRootAsync({ imports })` 中传入的非全局模块也会同步挂载到外层 `DynamicModule` 上，使 `setExtras` 添加的控制器和 Resolver 能够原生注入外部守卫、拦截器、管道和异常过滤器。
 
 定义模块时，`.build()` 生成的同步注册方法需要传入配置参数。要允许调用方省略参数，可以使用 Nest Boot 扩展的 `.build(defaultOptions)`。例如，`TemporaryDirectoryModule` 使用 `.build({})`，因此 `forRoot()` 会传入 `{}`。显式传参时使用调用方传入的整个对象。静态导入时，默认值仍由模块自身提供。

@@ -425,7 +425,7 @@ const structure: Linter.Config[] = [
     files: ["src/app/app.module.ts"],
     plugins: { "app-structure": appStructure },
     rules: {
-      "app-structure/module-registration": ["error", "root"],
+      "app-structure/module-registration": "error",
     },
   },
   {
@@ -434,7 +434,6 @@ const structure: Linter.Config[] = [
     ignores: ["src/app/modules/**"],
     plugins: { "app-structure": appStructure },
     rules: {
-      "app-structure/module-registration": ["error", "feature"],
       "app-structure/no-database-module-reexport": "error",
       "app-structure/no-repository-export": "error",
     },

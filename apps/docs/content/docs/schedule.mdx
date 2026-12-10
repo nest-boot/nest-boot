@@ -15,7 +15,7 @@ pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/conf
 
 ## Module Configuration
 
-Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`) once in `AppModule` (enforced by `app-structure/module-registration`):
+Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`) once in `AppModule`:
 
 - **`concurrency`**: Maximum number of scheduled ticks processed concurrently by a single `schedule` worker instance. Defaults to `1`.
 - **`prefix`**: Redis key prefix for the internal `schedule` queue. When omitted, `ScheduleModule` checks `SCHEDULE_QUEUE_PREFIX` first and falls back to `QUEUE_PREFIX` from [`ConfigService`](/docs/config).

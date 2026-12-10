@@ -33,7 +33,7 @@ await app.listen(process.env.PORT ?? 3000);
 
 ### 2. Configure `LoggerModule` in `AppModule`
 
-Register `LoggerModule.forRoot()` (or `LoggerModule.forRoot(options)` / `LoggerModule.forRootAsync(options)`) once in `AppModule`—even when using Nest Boot's defaults—and import the static `LoggerModule` class in feature modules that inject `Logger` (enforced by `app-structure/module-registration`):
+Register `LoggerModule.forRoot()` (or `LoggerModule.forRoot(options)` / `LoggerModule.forRootAsync(options)`) once in `AppModule`—even when using Nest Boot's defaults—and import the static `LoggerModule` class in feature modules that inject `Logger`:
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";

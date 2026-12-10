@@ -28,7 +28,7 @@ CRYPT_SECRET=replace-with-32-byte-base64url-random-secret
 
 ### 2. 导入 `CryptModule`
 
-`CryptModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在 `AppModule` 中注册一次 `CryptModule.forRoot()`（或 `CryptModule.forRootAsync(...)`），在需要注入 `CryptService` 的业务模块中导入静态 `CryptModule` 类（由 `app-structure/module-registration` 强制约束）——模块启动时会自动读取 `CRYPT_SECRET`（未设置时回退至 `APP_SECRET`）并完成 `CryptService` 初始化：
+`CryptModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在 `AppModule` 中注册一次 `CryptModule.forRoot()`（或 `CryptModule.forRootAsync(...)`），在需要注入 `CryptService` 的业务模块中导入静态 `CryptModule` 类——模块启动时会自动读取 `CRYPT_SECRET`（未设置时回退至 `APP_SECRET`）并完成 `CryptService` 初始化：
 
 ```ts title="src/app/integration/integration.module.ts"
 import { CryptModule } from "@nest-boot/crypt";

@@ -70,7 +70,7 @@ src/
 
 ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments.
 
-`@nest-boot/eslint/app` enforces the root-vs-feature split via `app-structure/module-registration`:
+`@nest-boot/eslint/app` checks root imports from `@nest-boot/*` with `app-structure/module-registration`:
 
 - In `src/app/app.module.ts`, ALWAYS register configurable `@nest-boot/*` modules with `.forRoot()` / `.forRootAsync()` or via `src/app/modules/*.module.ts` dynamic module constants. Non-configurable modules (`UserFileModule`, `WorkspaceFileModule`, `RequestContextModule`, `MiddlewareModule`, `CommandModule`) have no `.forRoot()`.
 - In `src/app/<domain>/<domain>.module.ts`, ALWAYS import static module classes or call `.forFeature(...)`—NEVER call `.forRoot()` / `.forRootAsync()` or import `src/app/modules/*`.

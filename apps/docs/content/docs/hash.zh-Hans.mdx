@@ -28,7 +28,7 @@ HASH_SECRET=replace-with-32-byte-base64url-random-secret
 
 ### 2. 导入 `HashModule`
 
-`HashModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在 `AppModule` 中注册一次 `HashModule.forRoot()`（或 `HashModule.forRootAsync(...)`），在需要注入 `HashService` 的业务模块中导入静态 `HashModule` 类（由 `app-structure/module-registration` 强制约束）——模块会自动读取 `HASH_SECRET`，未配置时回退至 `APP_SECRET`：
+`HashModule` 采用单例核心架构并内置集成 [`@nest-boot/config`](/docs/config)。在 `AppModule` 中注册一次 `HashModule.forRoot()`（或 `HashModule.forRootAsync(...)`），在需要注入 `HashService` 的业务模块中导入静态 `HashModule` 类——模块会自动读取 `HASH_SECRET`，未配置时回退至 `APP_SECRET`：
 
 ```ts title="src/app/recovery-code/recovery-code.module.ts"
 import { HashModule } from "@nest-boot/hash";

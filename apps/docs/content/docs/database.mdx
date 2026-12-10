@@ -26,7 +26,7 @@ pnpm add -D @mikro-orm/pglite
 
 ## Configuration & `DATABASE_URL`
 
-Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRootAsync(...)`) once in `AppModule`, and import `DatabaseModule.forFeature(...)` or the static `DatabaseModule` class in feature modules that inject its providers (enforced by `app-structure/module-registration`). By default it reads `DATABASE_URL` from [`@nest-boot/config`](/docs/config) (`ConfigService`) and forks an isolated `EntityManager` per [`@nest-boot/request-context`](/docs/request-context) execution scope:
+Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRootAsync(...)`) once in `AppModule`, and import `DatabaseModule.forFeature(...)` or the static `DatabaseModule` class in feature modules that inject its providers. By default it reads `DATABASE_URL` from [`@nest-boot/config`](/docs/config) (`ConfigService`) and forks an isolated `EntityManager` per [`@nest-boot/request-context`](/docs/request-context) execution scope:
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";

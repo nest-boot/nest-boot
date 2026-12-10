@@ -22,7 +22,7 @@ pnpm add @nest-boot/graphql-rate-limit @nest-boot/graphql-logger @nest-boot/logg
 
 ## Module Configuration & Defaults
 
-Register `GraphQLModule.forRoot()` (or `GraphQLModule.forRoot(options)` / `GraphQLModule.forRootAsync(options)`) once in `AppModule` alongside [`ValidatorModule`](/docs/validator), `GraphQLRateLimitModule`, and `GraphQLLoggerModule` (enforced by `app-structure/module-registration`):
+Register `GraphQLModule.forRoot()` (or `GraphQLModule.forRoot(options)` / `GraphQLModule.forRootAsync(options)`) once in `AppModule` alongside [`ValidatorModule`](/docs/validator), `GraphQLRateLimitModule`, and `GraphQLLoggerModule`:
 
 ```typescript title="src/app/app.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";

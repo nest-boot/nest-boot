@@ -203,33 +203,17 @@ function inspectStaticForRoot(
   return { hasForRoot: true, supportsEmptyCall };
 }
 
-export const moduleRegistration: TSESLint.RuleModule<
-  "requireForRoot" | "disallowForRoot" | "disallowRootRegistration",
-  ["root" | "feature"]
-> = {
+export const moduleRegistration: TSESLint.RuleModule<"requireForRoot"> = {
   meta: {
     type: "problem",
     fixable: "code",
-    schema: [
-      {
-        type: "string",
-        enum: ["root", "feature"],
-        description:
-          "Enforce forRoot() in AppModule ('root') and disallow forRoot() in feature modules ('feature').",
-      },
-    ],
-    defaultOptions: ["feature"],
+    schema: [],
     messages: {
       requireForRoot:
         "Remove the bare {{name}} import from AppModule if a root registration already exists. Otherwise register {{name}} via .forRoot() or .forRootAsync().",
-      disallowForRoot:
-        "Do not call {{name}}.{{method}}() in a feature module. Configure root options once in AppModule (or src/app/modules/) and import the static {{name}} class here.",
-      disallowRootRegistration:
-        "Do not import root dynamic module registration {{name}} in a feature module. Import the static module class (or call .forFeature()) instead.",
     },
   },
   create(context) {
-    const mode = context.options[0] ?? "feature";
     const { sourceCode } = context;
 
     return {
@@ -238,75 +222,36 @@ export const moduleRegistration: TSESLint.RuleModule<
           decorator,
           sourceCode,
         )) {
-          if (mode === "root") {
-            if (value.type === AST_NODE_TYPES.CallExpression) {
-              continue;
-            }
-            const importedName = importedReferenceName(
-              value,
-              sourceCode,
-              (specifier) => specifier.startsWith("@nest-boot/"),
-            );
-            if (!importedName) {
-              continue;
-            }
-            const { hasForRoot, supportsEmptyCall } = inspectStaticForRoot(
-              value,
-              sourceCode,
-            );
-            if (!hasForRoot) {
-              continue;
-            }
-            context.report({
-              node: entry,
-              messageId: "requireForRoot",
-              data: { name: importedName },
-              fix:
-                entry === value &&
-                supportsEmptyCall &&
-                inlineImports &&
-                canAddRootRegistration(inlineImports, entry, sourceCode)
-                  ? (fixer) => fixer.insertTextAfter(entry, ".forRoot()")
-                  : null,
-            });
+          if (value.type === AST_NODE_TYPES.CallExpression) {
             continue;
           }
-
-          if (
-            value.type === AST_NODE_TYPES.CallExpression &&
-            value.callee.type === AST_NODE_TYPES.MemberExpression
-          ) {
-            const method = ASTUtils.getPropertyName(value.callee);
-            if (method === "forRoot" || method === "forRootAsync") {
-              const name = importedReferenceName(
-                resolveModuleExpression(value.callee.object, sourceCode),
-                sourceCode,
-                (specifier) => specifier.startsWith("@nest-boot/"),
-              );
-              if (!name) {
-                continue;
-              }
-              context.report({
-                node: entry,
-                messageId: "disallowForRoot",
-                data: { name, method },
-              });
-              continue;
-            }
-          }
-
-          const registrationName = importedReferenceName(
+          const importedName = importedReferenceName(
             value,
             sourceCode,
-            (specifier) => specifier.startsWith("@/app/modules/"),
+            (specifier) => specifier.startsWith("@nest-boot/"),
           );
-          if (registrationName) {
-            context.report({
-              node: entry,
-              messageId: "disallowRootRegistration",
-              data: { name: registrationName },
-            });
+          if (!importedName) {
+            continue;
           }
+          const { hasForRoot, supportsEmptyCall } = inspectStaticForRoot(
+            value,
+            sourceCode,
+          );
+          if (!hasForRoot) {
+            continue;
+          }
+          context.report({
+            node: entry,
+            messageId: "requireForRoot",
+            data: { name: importedName },
+            fix:
+              entry === value &&
+              supportsEmptyCall &&
+              inlineImports &&
+              canAddRootRegistration(inlineImports, entry, sourceCode)
+                ? (fixer) => fixer.insertTextAfter(entry, ".forRoot()")
+                : null,
+          });
         }
       },
     };

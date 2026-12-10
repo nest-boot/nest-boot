@@ -21,7 +21,7 @@ pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18nex
 
 ## 模块配置与默认值
 
-在 `AppModule` 中注册一次 `I18nModule.forRoot()`（或 `I18nModule.forRoot(options)` / `I18nModule.forRootAsync(options)`），并在需要注入 `i18next` 实例的业务模块中导入静态 `I18nModule` 类（由 `app-structure/module-registration` 强制约束）：
+在 `AppModule` 中注册一次 `I18nModule.forRoot()`（或 `I18nModule.forRoot(options)` / `I18nModule.forRootAsync(options)`），并在需要注入 `i18next` 实例的业务模块中导入静态 `I18nModule` 类：
 
 ```ts title="src/app/app.module.ts"
 import { I18nModule } from "@nest-boot/i18n";

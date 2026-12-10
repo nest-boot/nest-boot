@@ -22,7 +22,7 @@ pnpm add @nest-boot/graphql-rate-limit @nest-boot/graphql-logger @nest-boot/logg
 
 ## 模块配置与默认项
 
-在 `AppModule` 中注册一次 `GraphQLModule.forRoot()`（或 `GraphQLModule.forRoot(options)` / `GraphQLModule.forRootAsync(options)`），并与 [`ValidatorModule`](/docs/validator)、`GraphQLRateLimitModule` 及 `GraphQLLoggerModule` 配合使用（由 `app-structure/module-registration` 强制约束）：
+在 `AppModule` 中注册一次 `GraphQLModule.forRoot()`（或 `GraphQLModule.forRoot(options)` / `GraphQLModule.forRootAsync(options)`），并与 [`ValidatorModule`](/docs/validator)、`GraphQLRateLimitModule` 及 `GraphQLLoggerModule` 配合使用：
 
 ```typescript title="src/app/app.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";

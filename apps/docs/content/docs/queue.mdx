@@ -15,7 +15,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health
 
 ## Root Module Configuration
 
-Register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`) once in `AppModule`, and import the static `QueueModule` class in feature modules that declare a `@Queue()` class or inject `QueueManager` (enforced by `app-structure/module-registration`):
+Register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`) once in `AppModule`, and import the static `QueueModule` class in feature modules that declare a `@Queue()` class or inject `QueueManager`:
 
 - **`REDIS_URL`**: Resolved automatically from [`ConfigService`](/docs/config) via `parseRedisUrl` when `connection` is not explicitly provided.
 - **`QUEUE_PREFIX`**: Optional Redis key prefix applied across all queues when `prefix` is not explicitly set.

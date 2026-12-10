@@ -15,7 +15,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health
 
 ## 根模块配置
 
-在 `AppModule` 中注册一次 `QueueModule.forRoot()`（或 `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`），并在声明 `@Queue()` 类或注入 `QueueManager` 的业务模块中导入静态 `QueueModule` 类（由 `app-structure/module-registration` 强制约束）：
+在 `AppModule` 中注册一次 `QueueModule.forRoot()`（或 `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`），并在声明 `@Queue()` 类或注入 `QueueManager` 的业务模块中导入静态 `QueueModule` 类：
 
 - **`REDIS_URL`**：未显式传入 `connection` 时，自动通过 [`ConfigService`](/docs/config) 读取并使用 `parseRedisUrl` 解析连接配置。
 - **`QUEUE_PREFIX`**：未显式传入 `prefix` 时，作为全局 Redis 键前缀应用到所有队列。

@@ -15,7 +15,7 @@ pnpm add @nest-boot/validator zod
 
 ## Registering `ValidatorModule`
 
-Register `ValidatorModule.forRoot()` (or `ValidatorModule.forRootAsync(...)`) once in `AppModule` to register the global validation pipe via Nest's `APP_PIPE` token, and import the static `ValidatorModule` class in feature modules if needed (enforced by `app-structure/module-registration`):
+Register `ValidatorModule.forRoot()` (or `ValidatorModule.forRootAsync(...)`) once in `AppModule` to register the global validation pipe via Nest's `APP_PIPE` token, and import the static `ValidatorModule` class in feature modules if needed:
 
 ```typescript title="src/app/app.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";

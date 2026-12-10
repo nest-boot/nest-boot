@@ -145,7 +145,7 @@ import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
 export class AppModule {}
 ```
 
-> **根模块与业务模块导入约定：** 在 `AppModule` 中注册一次 `AuthModule.forRoot(...)` / `AuthModule.forRootAsync(...)`（或通过 `src/app/modules/auth.module.ts` 动态注册常量），在需要注入认证服务的业务领域模块中导入静态 `AuthModule` 类（由 `app-structure/module-registration` 强制约束）。
+> **根模块与业务模块导入约定：** 在 `AppModule` 中注册一次 `AuthModule.forRoot(...)` / `AuthModule.forRootAsync(...)`（或通过 `src/app/modules/auth.module.ts` 动态注册常量），在需要注入认证服务的业务领域模块中导入静态 `AuthModule` 类。
 
 ### 4. 初始化 RLS 数据库角色并执行迁移
 

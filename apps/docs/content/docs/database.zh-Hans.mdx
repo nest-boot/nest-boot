@@ -26,7 +26,7 @@ pnpm add -D @mikro-orm/pglite
 
 ## 模块配置与 `DATABASE_URL`
 
-在 `AppModule` 中注册一次 `DatabaseModule.forRoot()`（或 `DatabaseModule.forRootAsync(...)`），并在业务模块中导入 `DatabaseModule.forFeature(...)` 或静态 `DatabaseModule` 类（由 `app-structure/module-registration` 强制约束）。默认情况下，模块会自动通过 [`@nest-boot/config`](/docs/config)（`ConfigService`）读取 `DATABASE_URL`，并在每个 [`@nest-boot/request-context`](/docs/request-context) 上下文中自动 fork 独立的 `EntityManager`：
+在 `AppModule` 中注册一次 `DatabaseModule.forRoot()`（或 `DatabaseModule.forRootAsync(...)`），并在业务模块中导入 `DatabaseModule.forFeature(...)` 或静态 `DatabaseModule` 类。默认情况下，模块会自动通过 [`@nest-boot/config`](/docs/config)（`ConfigService`）读取 `DATABASE_URL`，并在每个 [`@nest-boot/request-context`](/docs/request-context) 上下文中自动 fork 独立的 `EntityManager`：
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";

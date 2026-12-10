@@ -15,7 +15,7 @@ pnpm add @nest-boot/validator zod
 
 ## 注册 `ValidatorModule`
 
-在根模块 `AppModule` 中注册一次 `ValidatorModule.forRoot()`（或 `ValidatorModule.forRootAsync(...)`），模块会通过 Nest 的 `APP_PIPE` 令牌注册全局校验管道；业务模块如需显式依赖则导入静态 `ValidatorModule` 类（由 `app-structure/module-registration` 强制约束）：
+在根模块 `AppModule` 中注册一次 `ValidatorModule.forRoot()`（或 `ValidatorModule.forRootAsync(...)`），模块会通过 Nest 的 `APP_PIPE` 令牌注册全局校验管道；业务模块如需显式依赖则导入静态 `ValidatorModule` 类：
 
 ```typescript title="src/app/app.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";
