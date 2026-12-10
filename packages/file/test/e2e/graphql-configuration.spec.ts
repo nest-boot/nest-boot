@@ -34,7 +34,6 @@ import {
   WorkspaceFileModule,
   WorkspaceFileService,
 } from "../../src/index.js";
-import { TemporaryFileUploadResolver } from "../../src/resolvers/temporary-file-upload.resolver.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 import { FileTestModule } from "../fixtures/file-test.module.js";
 
@@ -257,9 +256,6 @@ describe("FileModule GraphQL registration", () => {
       await directApp.init();
       expect(directRef.get(FileStorageService)).toBeInstanceOf(
         FileStorageService,
-      );
-      expect(directRef.get(TemporaryFileUploadResolver)).toBeInstanceOf(
-        TemporaryFileUploadResolver,
       );
       const schema = directRef.get(GraphQLSchemaHost).schema;
       expect(

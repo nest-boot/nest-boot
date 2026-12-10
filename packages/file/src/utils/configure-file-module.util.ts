@@ -1,9 +1,10 @@
 import { configureController } from "@nest-boot/common";
 import { configureResolver } from "@nest-boot/graphql";
-import type { DynamicModule, Provider, Type } from "@nestjs/common";
+import type { DynamicModule } from "@nestjs/common";
 
 import { FileRedirectController } from "../controllers/file-redirect.controller.js";
 import { FILE_REDIRECT_PATH } from "../file.constants.js";
+import { FileCoreModule } from "../file-core.module.js";
 import type { FileModuleExtras } from "../interfaces/file-module-extras.interface.js";
 import { TemporaryFileUploadResolver } from "../resolvers/temporary-file-upload.resolver.js";
 import { resolveRedirectControllerOptions } from "./resolve-redirect-controller-options.util.js";
@@ -13,13 +14,11 @@ import { resolveRedirectControllerOptions } from "./resolve-redirect-controller-
  * `temporaryFileUploadResolver`) onto `FileModule`'s dynamic module definition.
  * @param definition - Base dynamic module definition from `ConfigurableModuleBuilder`.
  * @param extras - Synchronous structural options from `forRoot` / `forRootAsync`.
- * @param coreModule - Reference to `FileCoreModule` for core service visibility.
  * @returns Dynamic module definition with native redirect controller and upload resolver attached.
  */
 export function configureFileModule(
   definition: DynamicModule,
   extras: FileModuleExtras,
-  coreModule: Type,
 ): DynamicModule {
   const redirectOptions = resolveRedirectControllerOptions(
     extras.fileRedirectController,
@@ -40,7 +39,7 @@ export function configureFileModule(
         {
           global: true,
           module: class FileRedirectRouteHostModule {},
-          imports: [coreModule],
+          imports: [FileCoreModule],
           controllers: [
             configureController(FileRedirectController, redirectOptions),
           ],
@@ -52,27 +51,14 @@ export function configureFileModule(
       ]
     : [];
 
-  const uploadProviders: Provider[] =
-    uploadOptions !== false
-      ? [
-          {
-            provide: TemporaryFileUploadResolver,
-            useClass: configureResolver(
-              TemporaryFileUploadResolver,
-              uploadOptions,
-            ),
-          },
-        ]
-      : [];
+  const uploadResolvers =
+    uploadOptions === false
+      ? []
+      : [configureResolver(TemporaryFileUploadResolver, uploadOptions)];
 
   return {
     ...definition,
-    imports: [...(definition.imports ?? []), coreModule, ...redirectImports],
-    providers: [...(definition.providers ?? []), ...uploadProviders],
-    exports: [
-      ...(definition.exports ?? []),
-      coreModule,
-      ...(uploadOptions !== false ? [TemporaryFileUploadResolver] : []),
-    ],
+    imports: [...(definition.imports ?? []), ...redirectImports],
+    providers: [...(definition.providers ?? []), ...uploadResolvers],
   };
 }

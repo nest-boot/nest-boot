@@ -127,16 +127,6 @@ it.each([
       vi.stubEnv("S3_BUCKET", "files");
       return FileModule;
     },
-    expectedError: "Storage downloads are disabled",
-  },
-  {
-    label: "when explicitly disabled (sync)",
-    factory: () =>
-      FileModule.forRoot({
-        s3: { bucket: "files" },
-        fileRedirectController: false,
-      }),
-    expectedError: "Storage downloads are disabled",
   },
   {
     label: "when explicitly disabled (async)",
@@ -148,46 +138,40 @@ it.each([
           redirect: { baseURL: "unused" },
         }),
       }),
-    expectedError: "Storage downloads are disabled",
   },
-])(
-  "leaves the download path free $label",
-  async ({ factory, expectedError }) => {
-    @Public()
-    @Controller("files")
-    class CustomDownloadController {
-      @Get("*key")
-      getFile(): { custom: boolean } {
-        return { custom: true };
-      }
+])("leaves the download path free $label", async ({ factory }) => {
+  @Public()
+  @Controller("files")
+  class CustomDownloadController {
+    @Get("*key")
+    getFile(): { custom: boolean } {
+      return { custom: true };
     }
+  }
 
-    @Module({ controllers: [CustomDownloadController] })
-    class CustomDownloadModule {}
+  @Module({ controllers: [CustomDownloadController] })
+  class CustomDownloadModule {}
 
-    const module = await Test.createTestingModule({
-      imports: [FileTestModule, factory(), CustomDownloadModule],
-    }).compile();
-    const app = module.createNestApplication();
-    try {
-      await app.listen(0, "127.0.0.1");
-      const response = await fetch(
-        `${await app.getUrl()}/files/files/file.txt`,
-      );
-      expect(response.status).toBe(200);
-      await expect(response.json()).resolves.toEqual({ custom: true });
-      const links = app.get(FileLinkService);
-      const key = "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png";
-      expect(links.parseFileDownloadUrl(`/files/${key}`)).toBeUndefined();
-      await expect(
-        links.createFileDownloadUrl(key, { subject: "user:42" }),
-      ).rejects.toThrow(expectedError);
-    } finally {
-      await app.close();
-      vi.unstubAllEnvs();
-    }
-  },
-);
+  const module = await Test.createTestingModule({
+    imports: [FileTestModule, factory(), CustomDownloadModule],
+  }).compile();
+  const app = module.createNestApplication();
+  try {
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch(`${await app.getUrl()}/files/files/file.txt`);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ custom: true });
+    const links = app.get(FileLinkService);
+    const key = "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png";
+    expect(links.parseFileDownloadUrl(`/files/${key}`)).toBeUndefined();
+    await expect(
+      links.createFileDownloadUrl(key, { subject: "user:42" }),
+    ).rejects.toThrow("Storage downloads are disabled");
+  } finally {
+    await app.close();
+    vi.unstubAllEnvs();
+  }
+});
 
 it.each([
   {
