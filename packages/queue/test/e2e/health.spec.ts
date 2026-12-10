@@ -133,11 +133,13 @@ describe("Queue health HTTP integration", () => {
       }).compile();
       app = module.createNestApplication();
       await app.listen(0, "127.0.0.1");
-      expect(app.get(HealthCheckRegistry).healthIndicators).toHaveLength(
-        enabled ? 1 : 0,
-      );
       await vi.waitFor(async () => {
-        expect((await health()).status).toBe(200);
+        const { status, body } = await health();
+        expect(status).toBe(200);
+        expect(body).toHaveProperty(
+          "details",
+          enabled ? { redis: expect.objectContaining({ status: "up" }) } : {},
+        );
       });
     },
   );
