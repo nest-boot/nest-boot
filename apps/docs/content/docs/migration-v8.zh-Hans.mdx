@@ -44,7 +44,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 - 将 `ConfigModule`、`CryptModule`、`HashModule`、`I18nModule`、`LoggerModule`、`MailerModule`、`RedisModule`、`MetricsModule`、`HealthCheckModule`、`ViewModule` 上的 `register()` / `registerAsync()` 统一改为 **`forRoot(options)`** / **`forRootAsync(options)`**。
 - 在 `AppModule` 中至多配置一次根选项（默认环境变量下可直接导入模块类），并在**每个注入其 Provider 的业务模块中显式导入对应模块类**以共享单例。
 - 移除 `main.ts` 中的 `app.useGlobalPipes(new ZodValidationPipe())`，改在 `AppModule` 中导入 `ValidatorModule`（内部通过 `APP_PIPE` 注册全局管道，且 `AuthModule`、`FileModule`、`CustomFieldModule` 已自动导入）。
-- `DatabaseModule`、`RedisModule` 与 `QueueModule` 默认自动挂载 `HealthCheckModule`（`GET /health`）并注册各自的健康探针（可通过 `healthCheck: false` 按模块关闭）。
+- Database、Redis 和 Queue 默认注册健康指标。在根模块导入 `HealthCheckModule.forRoot()` 即可挂载 `GET /health`。
 
 ## 4. 数据库、自定义仓储、CLI 与原生 RLS
 

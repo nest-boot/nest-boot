@@ -1,18 +1,17 @@
 # @nest-boot/health-check
 
-Shared health check indicator registration, custom indicator sessions, and `GET /health` execution for Nest Boot on NestJS 12. Infrastructure modules (`DatabaseModule`, `RedisModule`, and `QueueModule`) automatically mount `HealthCheckModule` and register their indicators into `HealthCheckRegistry` unless `healthCheck: false` is configured on that module, exposing `GET /health` marked with `@Public()` and `VERSION_NEUTRAL` by default.
+Shared health check indicator registration, custom indicator sessions, and `GET /health` execution for Nest Boot on NestJS 12. Infrastructure modules (`DatabaseModule`, `RedisModule`, and `QueueModule`) import `HealthCheckModule` and register their indicators into `HealthCheckRegistry` unless `healthCheck: false` is configured on that module.
 
-Applications only need to call `HealthCheckModule.forRoot` / `HealthCheckModule.forRootAsync` in `AppModule` when overriding `path`, `decorators`, or `enabled` (or import `HealthCheckModule` directly when no auto-registering infrastructure modules are used):
+Call `HealthCheckModule.forRoot({ path?, decorators? })` (or `HealthCheckModule.forRootAsync({ path?, decorators?, ... })`) in `AppModule` to mount the `GET /health` HTTP endpoint (marked with `@Public()` and `VERSION_NEUTRAL` by default). Omitting `HealthCheckModule.forRoot()` / `forRootAsync()` leaves `/health` unmounted while keeping `HealthCheckRegistry`, `HealthIndicatorService`, and programmatic `HealthCheckService.check()` available:
 
 ```ts
 HealthCheckModule.forRoot({
-  enabled: true,
   path: "/readyz",
   decorators: [UseGuards(InternalProbeGuard)],
 });
 ```
 
-Setting `enabled: false` (synchronously or via `forRootAsync`) unmounts the `/health` controller and ignores all registered indicators.
+`path` and `decorators` are synchronous top-level options on both `HealthCheckModule.forRoot` and `HealthCheckModule.forRootAsync`.
 
 Register custom indicators through `HealthCheckRegistry.register(...indicators)` and inject `HealthIndicatorService` (compatible with NestJS Custom Health Indicators: `check(key).up()`, `check(key).down()`, `check(key).degraded()`, and `check(key).attempt()`):
 
@@ -63,7 +62,7 @@ app.setGlobalPrefix("api", {
 });
 ```
 
-By default, `HealthCheckModule` applies `Public()` from `@nest-boot/common` so global `AuthGuard` setups allow unauthenticated health probes without depending on `@nest-boot/auth`. Pass `decorators` in `forRoot` or `forRootAsync` (including metadata decorators or DI-injected `@UseGuards`, `@UseInterceptors`, `@UsePipes`, and `@UseFilters`) to customize access control.
+By default, `HealthCheckModule.forRoot()` applies `Public()` from `@nest-boot/common` so global `AuthGuard` setups allow unauthenticated health probes without depending on `@nest-boot/auth`. Pass synchronous top-level `decorators` in `forRoot` or `forRootAsync` (including metadata decorators or DI-injected `@UseGuards`, `@UseInterceptors`, `@UsePipes`, and `@UseFilters`) to customize access control.
 
 ## Package tests
 

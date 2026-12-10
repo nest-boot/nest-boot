@@ -83,11 +83,22 @@ describe("MetricsModule HTTP integration", () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
+  it("keeps the registry available without exposing a route on a bare import", async () => {
+    const ref = await Test.createTestingModule({
+      imports: [MetricsModule],
+    }).compile();
+    const app = ref.createNestApplication();
+    apps.push(app);
+    await app.init();
+    expect(app.get(Registry)).toBeInstanceOf(Registry);
+    await request(app.getHttpServer()).get("/metrics").expect(404);
+  });
+
   it.each(["api", "v2/nested"])(
     "follows the global prefix %s and stays VERSION_NEUTRAL under URI versioning",
     async (prefix) => {
       const moduleRef = await Test.createTestingModule({
-        imports: [MetricsModule],
+        imports: [MetricsModule.forRoot()],
       }).compile();
       const app = moduleRef.createNestApplication();
       apps.push(app);
@@ -114,7 +125,7 @@ describe("MetricsModule HTTP integration", () => {
 
   it("should expose the content type configured on the registry", async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [MetricsModule],
+      imports: [MetricsModule.forRoot()],
     }).compile();
     moduleRef.get(Registry).setContentType(Registry.OPENMETRICS_CONTENT_TYPE);
     const app = moduleRef.createNestApplication();
@@ -133,10 +144,6 @@ describe("MetricsModule HTTP integration", () => {
 
   it.each([
     {
-      mode: "direct",
-      expectedMetric: "process_cpu_user_seconds_total",
-    },
-    {
       mode: "sync",
       expectedMetric: "sync_e2e_process_cpu_user_seconds_total",
       expectedLabel: 'service="metrics-e2e"',
@@ -154,11 +161,9 @@ describe("MetricsModule HTTP integration", () => {
               labels: { service: "metrics-e2e" },
               prefix: "sync_e2e_",
             })
-          : mode === "async"
-            ? MetricsModule.forRootAsync({
-                useFactory: () => Promise.resolve({ prefix: "async_e2e_" }),
-              })
-            : MetricsModule;
+          : MetricsModule.forRootAsync({
+              useFactory: () => Promise.resolve({ prefix: "async_e2e_" }),
+            });
       const moduleRef = await Test.createTestingModule({
         imports: [metricsModule],
         providers: [{ provide: APP_GUARD, useClass: PublicAwareAuthGuard }],
@@ -195,12 +200,12 @@ describe("MetricsModule HTTP integration", () => {
       ];
       const metricsModule = asyncRegistration
         ? MetricsModule.forRootAsync({
+            path: "/internal/metrics",
+            decorators,
             imports: [ScrapeAuthModule],
             useFactory: () =>
               Promise.resolve({
                 prefix: "custom_async_",
-                path: "/internal/metrics",
-                decorators,
               }),
           })
         : (() => {

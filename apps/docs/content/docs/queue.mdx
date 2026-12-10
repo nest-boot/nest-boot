@@ -19,7 +19,7 @@ Import `QueueModule` in `AppModule` to use environment defaults, or configure ro
 
 - **`REDIS_URL`**: Resolved automatically from [`ConfigService`](/docs/config) via `parseRedisUrl` when `connection` is not explicitly provided.
 - **`QUEUE_PREFIX`**: Optional Redis key prefix applied across all queues when `prefix` is not explicitly set.
-- **Automatic Health Checks**: By default (`healthCheck: true`), `QueueModule` mounts [`HealthCheckModule`](/docs/health-check) and registers a `queue.<name>` indicator for every discovered queue (checking Redis readiness and reporting `{ paused }`). Pass `healthCheck: false` to disable built-in queue probes.
+- **Automatic Health Checks**: By default (`healthCheck: true`), `QueueModule` registers a `queue.<name>` indicator into [`HealthCheckModule`](/docs/health-check)'s `HealthCheckRegistry` for every discovered queue (checking Redis readiness and reporting `{ paused }`; mount `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`). Pass `healthCheck: false` to disable built-in queue probes.
 
 ```ts title="src/app/modules/queue.module.ts"
 import { ConfigModule, ConfigService } from "@nest-boot/config";

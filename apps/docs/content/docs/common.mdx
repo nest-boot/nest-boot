@@ -196,7 +196,7 @@ import { BillingModule } from "@/app/billing/billing.module.js";
 @Module({
   imports: [
     ConfigModule,
-    ConditionalModule.registerWhen(() => MetricsModule, {
+    ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) =>

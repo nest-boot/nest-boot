@@ -36,7 +36,7 @@ describe("Redis health HTTP integration", () => {
           ? RedisModule.forRootAsync({ useFactory: () => ({ db: 0 }) })
           : RedisModule;
     const module = await Test.createTestingModule({
-      imports: [redisModule],
+      imports: [...(enabled ? [HealthCheckModule.forRoot()] : []), redisModule],
     })
       .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
       .compile();
@@ -83,9 +83,9 @@ describe("Redis health HTTP integration", () => {
     },
   );
 
-  it("unmounts /health when HealthCheckModule.forRoot({ enabled: false }) overrides auto-registration", async () => {
+  it("does not expose /health unless HealthCheckModule.forRoot() is imported", async () => {
     const module = await Test.createTestingModule({
-      imports: [HealthCheckModule.forRoot({ enabled: false }), RedisModule],
+      imports: [RedisModule],
     })
       .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
       .compile();
@@ -94,7 +94,6 @@ describe("Redis health HTTP integration", () => {
     await client.ping();
     await app.listen(0, "127.0.0.1");
 
-    expect(app.get(HealthCheckRegistry).healthIndicators).toEqual([]);
     expect((await health()).status).toBe(404);
   });
 

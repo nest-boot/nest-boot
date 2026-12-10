@@ -32,7 +32,7 @@ export class QueueHealthIndicator implements OnApplicationBootstrap {
   /** Registers one check per queue instance after application modules initialize. */
   onApplicationBootstrap(): void {
     const registry = this.resolveRegistry();
-    if (!registry?.enabled) {
+    if (!registry) {
       return;
     }
     for (const queue of this.queueManager.getQueues()) {

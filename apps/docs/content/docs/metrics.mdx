@@ -3,7 +3,7 @@ title: "Metrics"
 description: "Expose Prometheus process and custom application metrics with prom-client and MetricsModule."
 ---
 
-`@nest-boot/metrics` integrates [`prom-client`](https://github.com/siimon/prom-client) with NestJS, providing an isolated `Registry` singleton pre-configured with default Node.js process metrics and a `VERSION_NEUTRAL` `GET /metrics` scraping endpoint.
+`@nest-boot/metrics` integrates [`prom-client`](https://github.com/siimon/prom-client) with NestJS, providing an isolated `Registry` singleton pre-configured with default Node.js process metrics and an opt-in `VERSION_NEUTRAL` `GET /metrics` scraping endpoint via `MetricsModule.forRoot()`.
 
 ## Installation
 
@@ -13,7 +13,7 @@ pnpm add @nest-boot/metrics prom-client
 
 ## Module Registration
 
-Import `MetricsModule` directly in `AppModule` for default settings, or configure `MetricsModule.forRoot(options)` / `MetricsModule.forRootAsync(options)` once at the composition root.
+Bare `MetricsModule` provides the shared `Registry` singleton without mounting an HTTP route. Call `MetricsModule.forRoot(options?)` or `MetricsModule.forRootAsync(options)` once in `AppModule` to mount `MetricsController` at `GET /metrics` (or pass custom synchronous top-level `path` / `decorators` alongside runtime Prometheus collector options).
 
 <Callout type="info">
   Unlike `HealthCheckModule`, `MetricsModule` defaults `decorators` to `[]` so
@@ -36,11 +36,11 @@ import { OrderModule } from "./order/order.module.js";
   imports: [
     ConfigModule,
     MetricsModule.forRootAsync({
+      path: "/metrics",
+      decorators: [Public()],
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        path: "/metrics",
-        decorators: [Public()],
         prefix: "acme_",
         labels: {
           env: configService.get<string>("NODE_ENV") ?? "development",
@@ -59,20 +59,20 @@ Out of the box, `MetricsModule`:
 
 - Instantiates a dedicated `prom-client` `Registry` (exported under the `Registry` class token—re-exported by `@nest-boot/metrics`) rather than mutating `prom-client`'s global static registry.
 - Calls `collectDefaultMetrics({ ...collectorOptions, register: registry })` to record Node.js CPU, resident and V8 heap memory, event loop lag, active handles/requests, and garbage collection histograms.
-- Mounts `MetricsController` at `GET /metrics` (or `GET /<globalPrefix>/metrics` when `app.setGlobalPrefix(...)` is active) with `VERSION_NEUTRAL` and sets `Content-Type` to `registry.contentType`.
+- When registered via `MetricsModule.forRoot()` / `MetricsModule.forRootAsync()`, mounts `MetricsController` at `GET /metrics` (or `GET /<globalPrefix>/metrics` when `app.setGlobalPrefix(...)` is active) with `VERSION_NEUTRAL` and sets `Content-Type` to `registry.contentType`.
 
-### `MetricsModuleOptions` Reference
+### Configuration Reference
 
-`MetricsModuleOptions` accepts `path` and `decorators` alongside all `prom-client` `DefaultMetricsCollectorConfiguration` options (except `register`, which is owned and exported as `Registry` by `MetricsModule`):
+Endpoint routing (`MetricsEndpointOptions`) is configured synchronously at the top level of `forRoot` / `forRootAsync`, while collector settings (`MetricsModuleOptions` — all `prom-client` `DefaultMetricsCollectorConfiguration` options except `register`) are passed in `forRoot` or returned by `forRootAsync`'s `useFactory`:
 
-| Option                         | Type                     | Default               | Description                                                                                                              |
-| ------------------------------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `path`                         | `string`                 | `"/metrics"`          | Non-empty trimmed HTTP path for the Prometheus scrape endpoint.                                                          |
-| `decorators`                   | `ClassDecorator[]`       | `[]`                  | Class decorators applied to `MetricsController` (for example `[Public()]` or `[Public(), UseGuards(ScrapeTokenGuard)]`). |
-| `prefix`                       | `string`                 | `""`                  | Optional prefix prepended to all default Node.js process metric names (for example `"acme_"`).                           |
-| `labels`                       | `Record<string, string>` | `{}`                  | Static labels attached to collected default metrics.                                                                     |
-| `gcDurationBuckets`            | `number[]`               | `prom-client` default | Custom histogram buckets (in seconds) for `nodejs_gc_duration_seconds`.                                                  |
-| `eventLoopMonitoringPrecision` | `number`                 | `10`                  | Sampling resolution in milliseconds for `nodejs_eventloop_lag_*` gauges.                                                 |
+| Option                         | Placement    | Type                     | Default               | Description                                                                                                              |
+| ------------------------------ | ------------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `path`                         | Top-level    | `string`                 | `"/metrics"`          | Non-empty trimmed HTTP path for the Prometheus scrape endpoint.                                                          |
+| `decorators`                   | Top-level    | `ClassDecorator[]`       | `[]`                  | Class decorators applied to `MetricsController` (for example `[Public()]` or `[Public(), UseGuards(ScrapeTokenGuard)]`). |
+| `prefix`                       | `useFactory` | `string`                 | `""`                  | Optional prefix prepended to all default Node.js process metric names (for example `"acme_"`).                           |
+| `labels`                       | `useFactory` | `Record<string, string>` | `{}`                  | Static labels attached to collected default metrics.                                                                     |
+| `gcDurationBuckets`            | `useFactory` | `number[]`               | `prom-client` default | Custom histogram buckets (in seconds) for `nodejs_gc_duration_seconds`.                                                  |
+| `eventLoopMonitoringPrecision` | `useFactory` | `number`                 | `10`                  | Sampling resolution in milliseconds for `nodejs_eventloop_lag_*` gauges.                                                 |
 
 ## Custom Application Metrics
 

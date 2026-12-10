@@ -40,7 +40,7 @@ export class DatabaseHealthIndicator
   /** Registers the deferred database health check without opening connections at startup. */
   onModuleInit(): void {
     const registry = this.resolveRegistry();
-    if (!registry?.enabled) {
+    if (!registry) {
       return;
     }
 

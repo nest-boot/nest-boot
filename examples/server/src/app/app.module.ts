@@ -5,6 +5,7 @@ import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
 import { JwtModule } from '@nest-boot/jwt';
 import { LoggerModule } from '@nest-boot/logger';
 import { MastraModule } from '@nest-boot/mastra';
+import { HealthCheckModule } from '@nest-boot/health-check';
 import { MetricsModule } from '@nest-boot/metrics';
 import { QueueModule } from '@nest-boot/queue';
 import { RequestContextModule } from '@nest-boot/request-context';
@@ -38,7 +39,8 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
     GraphQLLoggerModule,
     GraphQLRateLimitDynamicModule,
     JwtModule,
-    MetricsModule,
+    HealthCheckModule.forRoot(),
+    MetricsModule.forRoot(),
     MastraModule,
     QueueModule,
     ScheduleModule,

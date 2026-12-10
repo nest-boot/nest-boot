@@ -39,8 +39,9 @@ export default [...app];
 ```ts
 import { ConditionalModule } from "@nest-boot/common";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { MetricsModule } from "@nest-boot/metrics";
 
-ConditionalModule.registerWhen(() => MetricsModule, {
+ConditionalModule.registerWhen(() => MetricsModule.forRoot(), {
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (config: ConfigService) =>
@@ -101,6 +102,6 @@ pnpm exec nb queue start --queue file --queue schedule
 
 For compiled production deployments (`NODE_ENV=production`), `nb` (or `node dist/cli.js`) executes `dist/cli.js`.
 
-## Automatic Health Checks (`@nest-boot/health-check`)
+## Health Checks and Metrics
 
-`DatabaseModule` and `QueueModule` (including `ScheduleModule`) automatically mount `HealthCheckModule` and register `"database"` and `"queue.<name>"` health indicators at `GET /health` (or `GET /api/health` when a global prefix `api` is configured, marked `@Public()`). Pass `healthCheck: false` in `forRoot` options only when disabling built-in probes intentionally.
+Import `HealthCheckModule.forRoot()` or `MetricsModule.forRoot()` to expose the corresponding HTTP endpoint. Bare imports expose services only. Pass `path` and `decorators` at registration time, including with `forRootAsync()`. Database, Redis, and Queue modules register their health indicators unless configured with `healthCheck: false`.
