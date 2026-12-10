@@ -6,7 +6,7 @@ Shared NestJS decorators, metadata constants, configurable module builder, condi
 
 `ConfigurableModuleBuilder` extends Nest's `ConfigurableModuleBuilder` so `forRoot(options)` / `forRootAsync(options)` configures module options at most once per application while direct module imports (`imports: [XxxModule]`) share the same singleton `XxxCoreModule` providers.
 
-If the module options accept an empty object, the generated synchronous method also accepts no arguments. Calling `forRoot()` supplies `{}` to the options provider. Modules with required options still require an argument.
+Use `build({})` when `{}` is a valid default for the module. The generated synchronous method then accepts `forRoot()` and supplies those defaults to the options provider. Plain `build()` keeps the options argument required.
 
 ## `ConditionalModule`
 

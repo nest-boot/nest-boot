@@ -5,4 +5,4 @@ import type { TemporaryDirectoryModuleOptions } from "./interfaces/temporary-dir
 export const { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } =
   new ConfigurableModuleBuilder<TemporaryDirectoryModuleOptions>()
     .setClassMethodName("forRoot")
-    .build();
+    .build({});
