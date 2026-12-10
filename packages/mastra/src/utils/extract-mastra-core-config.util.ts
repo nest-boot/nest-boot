@@ -3,19 +3,19 @@ import type { ConfigService } from "@nest-boot/config";
 import { omit } from "lodash-es";
 import { v7 as uuidv7 } from "uuid";
 
-import type { ResolvedMastraModuleOptions } from "../types/resolved-mastra-module-options.type.js";
+import type { MastraModuleOptions } from "../types/mastra-module-options.type.js";
 import { createDefaultMastraObservability } from "./create-default-mastra-observability.util.js";
 import { createDefaultMastraStorage } from "./create-default-mastra-storage.util.js";
 
 /**
- * Extracts `@mastra/core` constructor config from already-validated `MastraModuleOptions`
+ * Extracts `@mastra/core` constructor config from runtime module options
  * and instantiates default storage, observability, and UUIDv7 `idGenerator` when omitted.
- * @param options - Validated Mastra module options
+ * @param options - Mastra runtime options
  * @param configService - Nest Boot ConfigService instance
  * @returns Core `Mastra` constructor config
  */
 export function extractMastraCoreConfig(
-  options: ResolvedMastraModuleOptions,
+  options: MastraModuleOptions,
   configService: ConfigService,
 ): MastraConfig {
   const mastraConfig = omit(options, ["server", "studio"]);

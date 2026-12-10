@@ -15,7 +15,7 @@ Build type-safe Redis background execution on `@nest-boot/queue` (`^8.4.0`, Bull
    - `@nest-boot/queue-api` is optional: call `QueueApiModule.forRoot({ decorators? })` (or `forRootAsync({ decorators?, ... })`, with `decorators` as a synchronous top-level option) in `AppModule` to listen to `QueueEvents`, sync monotonic snapshots into a UUIDv7 `JobEntity` (`job` table, auto-registered via `DatabaseModule.forFeature`), prune rows older than 30 days daily, and mount `JobResolver` for `@QueueVisible()` queues.
 
 2. **Import `QueueModule` in every module declaring a `BaseQueue` or `QueueManager`.**
-   Configure root options at most once via `QueueModule` or `QueueModule.forRoot(options)` / `forRootAsync(options)` (reads `REDIS_URL` and `QUEUE_PREFIX` by default and registers `queue.<name>` health indicators with `HealthCheckRegistry` unless `healthCheck: false`). Import static `QueueModule` in each feature module whose `providers` declare a `@Queue()` subclass (`BaseQueue` injects transient `QUEUE_OPTIONS_BINDER` via `INQUIRER`).
+   Configure root options at most once via `QueueModule` or `QueueModule.forRoot(options)` / `forRootAsync(options)` (reads `REDIS_URL` and `QUEUE_PREFIX` by default and mounts `queue.<name>` health checks unless `healthCheck: false`). Import static `QueueModule` in each feature module whose `providers` declare a `@Queue()` subclass (`BaseQueue` injects transient `QUEUE_OPTIONS_BINDER` via `INQUIRER`).
 
 3. **Keep `jobSchemas` as an un-widened Zod literal (`z.input` validation-only semantics).**
    - Declare `readonly jobSchemas = { "send-email": { data: z.object({ ... }), result: z.object({ ... }) } }` on `BaseQueue` subclasses without widening to `: JobSchemas` or adding `as const`.

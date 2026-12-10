@@ -12,7 +12,7 @@ import { resolveAuthWorkspace } from "./resolve-auth-workspace.util.js";
 
 describe("authenticated workspace scope", () => {
   it("returns no workspace outside an active request", () => {
-    expect(resolveAuthWorkspace({ features: { workspace: true } })).toBeNull();
+    expect(resolveAuthWorkspace({ workspace: { enabled: true } })).toBeNull();
   });
   it.each([
     "active",
@@ -39,7 +39,7 @@ describe("authenticated workspace scope", () => {
           workspace: state === "unselected" ? null : workspace,
           member,
         });
-        expect(resolveAuthWorkspace({ features: { workspace: true } })).toBe(
+        expect(resolveAuthWorkspace({ workspace: { enabled: true } })).toBe(
           state === "active" ? workspace : null,
         );
       },
@@ -68,7 +68,7 @@ describe("authenticated workspace scope", () => {
           permissions: state === "empty-key" ? [] : grants,
         });
         const options = withAuthTestFeatures({
-          features: { workspace: state !== "disabled-feature" },
+          workspace: { enabled: state !== "disabled-feature" },
           ...(state === "configuration-ceiling"
             ? {
                 apiKey: {

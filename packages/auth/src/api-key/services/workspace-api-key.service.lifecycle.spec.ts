@@ -74,7 +74,7 @@ describe("API-key management lifecycle", () => {
           const options: AuthModuleOptions =
             reason === "catalog"
               ? {
-                  features: { workspace: true },
+                  workspace: { enabled: true },
                   apiKey: {
                     user: { allowedPermissions: ["user-api-key:write"] },
                     workspace: {
@@ -82,7 +82,7 @@ describe("API-key management lifecycle", () => {
                     },
                   },
                 }
-              : { features: { workspace: true } };
+              : { workspace: { enabled: true } };
           const { service, em, authorization, writeQuery } =
             createService(options);
           vi.mocked(authorization.authorize).mockRestore();

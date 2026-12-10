@@ -47,7 +47,7 @@ describe("framework-owned request abilities", () => {
       );
       const ability = buildRequestAbility(
         withAuthTestFeatures({
-          features: { workspace: enabled },
+          workspace: { enabled },
           buildAbility: configure,
         }),
       );
@@ -73,7 +73,7 @@ describe("framework-owned request abilities", () => {
     const fields = ["title", "secret"];
     const ability = buildRequestAbility(
       withAuthTestFeatures({
-        features: { workspace: true },
+        workspace: { enabled: true },
         buildAbility: ({ builder: rules }) => {
           rules.can("update", "Article", fields, conditions);
           rules.cannot("update", "Article", "secret");
@@ -132,7 +132,7 @@ describe("framework-owned request abilities", () => {
       }),
     });
     const ability = buildRequestAbility(
-      withAuthTestFeatures({ features: { workspace: true } }),
+      withAuthTestFeatures({ workspace: { enabled: true } }),
     );
     expect(ability.can("read", User)).toBe(true);
     expect(ability.can("delete", User)).toBe(false);
@@ -161,7 +161,7 @@ describe("framework-owned request abilities", () => {
       });
       stageIdentity({ user, member, workspace, apiKey });
       const ability = buildRequestAbility(
-        withAuthTestFeatures({ features: { workspace: true } }),
+        withAuthTestFeatures({ workspace: { enabled: true } }),
       );
       expect(ability.can("read", Workspace)).toBe(true);
       expect(ability.can("update", Workspace)).toBe(true);
@@ -172,7 +172,7 @@ describe("framework-owned request abilities", () => {
       stageIdentity({ member });
       expect(
         buildRequestAbility(
-          withAuthTestFeatures({ features: { workspace: true } }),
+          withAuthTestFeatures({ workspace: { enabled: true } }),
         ).can("update", Workspace),
       ).toBe(false);
     },
@@ -184,7 +184,7 @@ describe("framework-owned request abilities", () => {
       Object.assign(new User(), { roles: [], permissions: ["article:read"] }),
     );
     const options = {
-      features: { workspace: true },
+      workspace: { enabled: true },
       buildAbility: ({ builder: rules, permissions }: BuildAbilityContext) => {
         if (permissions.includes("article:read")) {
           rules.can("read", "Article", { authorId: "me" });
@@ -285,8 +285,8 @@ describe("framework-owned request abilities", () => {
               "article:unassigned",
             ],
           },
-          features: { workspace: true },
           workspace: {
+            enabled: true,
             permissions: ["article:read", "article:archive"],
           },
           buildAbility: configure,

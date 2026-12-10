@@ -83,7 +83,7 @@ describe("auth enum registration", () => {
   const register = (options: AuthModuleOptions) => {
     const registry = new AuthEnumRegistry({
       ...options,
-      features: { workspace: true, ...options.features },
+      workspace: { ...options.workspace, enabled: true },
     });
     registrations.push(registry);
     return registry;
@@ -118,6 +118,7 @@ describe("auth enum registration", () => {
     register({
       user: { permissions: ["user:read"] },
       workspace: {
+        enabled: true,
         permissions: ["project:read", "project:write"],
       },
       apiKey: {
@@ -155,7 +156,7 @@ describe("auth enum registration", () => {
   it("uses the full scope catalog for empty API-key enum configuration", async () => {
     register({
       user: { permissions: ["user:read"] },
-      workspace: { permissions: ["project:read"] },
+      workspace: { enabled: true, permissions: ["project:read"] },
       apiKey: {
         user: { allowedPermissions: [] },
         workspace: { allowedPermissions: [] },
@@ -184,6 +185,7 @@ describe("auth enum registration", () => {
         permissions: ["user:read", "user-api-key:read"],
       },
       workspace: {
+        enabled: true,
         roles: { "team-owner": [] },
         permissions: ["project:write"],
       },

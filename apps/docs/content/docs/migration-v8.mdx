@@ -44,7 +44,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 - Replace `register()` / `registerAsync()` with **`forRoot(options)`** / **`forRootAsync(options)`** on `ConfigModule`, `CryptModule`, `HashModule`, `I18nModule`, `LoggerModule`, `MailerModule`, `RedisModule`, `MetricsModule`, `HealthCheckModule`, and `ViewModule`.
 - Configure `forRoot` / `forRootAsync` at most once in `AppModule` (or import the module class directly when defaults suffice), and **import the module class directly in every feature module** that injects its providers.
 - Replace `app.useGlobalPipes(new ZodValidationPipe())` in `main.ts` with `ValidatorModule` in `AppModule` (`ZodValidationPipe` is now registered internally via `APP_PIPE` and auto-imported by `AuthModule`, `FileModule`, and `CustomFieldModule`).
-- `DatabaseModule`, `RedisModule`, and `QueueModule` automatically register their health indicators into `HealthCheckRegistry` unless `healthCheck: false` is passed; call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`.
+- Database, Redis, and Queue register health indicators by default. Import `HealthCheckModule.forRoot()` to expose `GET /health`.
 
 ## 4. Database, Repositories, CLI & Native RLS
 
@@ -62,8 +62,8 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 
 ## 5. Unified `@nest-boot/auth` & Three-Tier API Keys
 
-- **Opt-in features**: Pass synchronous top-level `features` on `AuthModule.forRoot({ features, ... })` or `AuthModule.forRootAsync({ features, useFactory, ... })` (`features.workspace`, `features.admin`, `features.apiKey.user`, `features.apiKey.workspace`, and `features.apiKey.system` all default to `false`). `AuthModule` registers enabled entities, services, and resolvers automatically (`withAuthDatabaseConfig`, `AuthModuleOptions.entities`, `AuthModuleOptions.secondaryStorage`, and `Base*` auth entity classes are removed).
-- **Service split**: `AdminUserService` (active when `features.admin: true`) now owns administrative user CRUD, role/permission updates, password resets, `banUser`/`unbanUser`, and `impersonateUser`/`stopImpersonating`. `UserService` retains core user queries, password policy, effective permissions, and `isAdmin()`. `User.members` is removed—query memberships through `WorkspaceMemberService`.
+- **Opt-in features**: `workspace.enabled`, `admin.enabled`, `apiKey.enabled`, `apiKey.user.enabled`, `apiKey.workspace.enabled`, and `apiKey.system.enabled` all default to `false`. Enable the scopes your application uses; `AuthModule` registers enabled entities with `DatabaseModule` automatically (`withAuthDatabaseConfig`, `AuthModuleOptions.entities`, `AuthModuleOptions.secondaryStorage`, and `Base*` auth entity classes are removed).
+- **Service split**: `AdminUserService` (active when `admin.enabled: true`) now owns administrative user CRUD, role/permission updates, password resets, `banUser`/`unbanUser`, and `impersonateUser`/`stopImpersonating`. `UserService` retains core user queries, password policy, effective permissions, and `isAdmin()`. `User.members` is removed—query memberships through `WorkspaceMemberService`.
 - **Permanent workspace deletion**: Workspace deletion is now permanent (`Workspace.deletedAt` and `app.operation` soft-delete policies are removed), cascading to memberships, member API keys, and invitations via foreign keys. Write a data-preserving migration to reconcile any legacy soft-deleted workspaces before upgrading existing databases.
 - **Permission catalogs & native CASL `buildAbility`**:
   - Built-in permission prefixes are `user:*`, `session:*`, `user-api-key:*`, `workspace:*`, `workspace-member:*` (including `workspace-member:invite`), `workspace-api-key:*`, `system-account:*`, and `system-account-api-key:*`.
@@ -81,7 +81,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 
 - **Typed `jobSchemas` & named handlers**: Declare `readonly jobSchemas = { sendEmail: { data: z.object(...) } }` on `@Queue()` `BaseQueue` classes (replacing `BaseQueue<Data, Result, Name>` generics), and implement matching `async processSendEmail(job: Job<EmailQueue, "sendEmail">)` methods on `@Processor(EmailQueue)` `BaseProcessor` classes (replacing generic `process(job)` and event decorators).
 - **Module wiring & CLI**: Import `QueueModule` in `AppModule` and in every feature module providing a `@Queue()` class; pass queue options to `super(options)` if overriding root defaults. Start workers via `pnpm exec nb queue start` (`queue:migrate` is removed).
-- **Persisted job history (`@nest-boot/queue-api`)**: Install `@nest-boot/queue-api`, call `QueueApiModule.forRoot()` in `AppModule`, and decorate queryable queue classes with `@QueueVisible()` (replacing `expose: true`). Replace `job` / `jobs` GraphQL queries with scoped `userJob` / `userJobs`, `workspaceJob` / `workspaceJobs`, and `systemJob` / `systemJobs`.
+- **Persisted job history (`@nest-boot/queue-api`)**: Install `@nest-boot/queue-api`, import `QueueApiModule.forRoot()`, and decorate queryable queue classes with `@QueueVisible()` (replacing `expose: true`). Replace `job` / `jobs` GraphQL queries with scoped `userJob` / `userJobs`, `workspaceJob` / `workspaceJobs`, and `systemJob` / `systemJobs`.
 
 ## 7. GraphQL & ESLint Rule IDs
 

@@ -83,6 +83,17 @@ describe("MetricsModule HTTP integration", () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
+  it("keeps the registry available without exposing a route on a bare import", async () => {
+    const ref = await Test.createTestingModule({
+      imports: [MetricsModule],
+    }).compile();
+    const app = ref.createNestApplication();
+    apps.push(app);
+    await app.init();
+    expect(app.get(Registry)).toBeInstanceOf(Registry);
+    await request(app.getHttpServer()).get("/metrics").expect(404);
+  });
+
   it.each(["api", "v2/nested"])(
     "follows the global prefix %s and stays VERSION_NEUTRAL under URI versioning",
     async (prefix) => {

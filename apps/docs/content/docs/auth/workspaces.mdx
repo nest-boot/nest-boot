@@ -3,7 +3,7 @@ title: "Workspaces"
 description: "Multi-tenant workspace selection, verified vs unverified workspace scope, USER vs SERVICE_ACCOUNT members, email invitations, and workspace lifecycle APIs."
 ---
 
-Setting `features: { workspace: true }` at the top level of [`AuthModule`](/docs/auth/configuration) enables multi-tenant `Workspace`, `WorkspaceMember`, and `WorkspaceInvitation` entities, workspace GraphQL operations, CASL tenant rules, and PostgreSQL RLS workspace scoping.
+Setting `workspace: { enabled: true }` in [`AuthModule`](/docs/auth/configuration) enables multi-tenant `Workspace`, `WorkspaceMember`, and `WorkspaceInvitation` entities, workspace GraphQL operations, CASL tenant rules, and PostgreSQL RLS workspace scoping.
 
 ## Request Workspace Resolution
 

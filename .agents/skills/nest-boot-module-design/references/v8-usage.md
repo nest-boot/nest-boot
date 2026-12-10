@@ -102,10 +102,6 @@ pnpm exec nb queue start --queue file --queue schedule
 
 For compiled production deployments (`NODE_ENV=production`), `nb` (or `node dist/cli.js`) executes `dist/cli.js`.
 
-## Health Checks, Metrics & JWKS Endpoints
+## Health Checks and Metrics
 
-Infrastructure modules that expose HTTP controllers use synchronous top-level options via `ConfigurableModuleBuilder.setExtras(...)` (powered by `configureController(BaseController, { path?, decorators? })` from `@nest-boot/common`):
-
-- **`@nest-boot/health-check`**: `DatabaseModule` and `QueueModule` (including `ScheduleModule`) automatically register `"database"` and `"queue.<name>"` health indicators with `HealthCheckRegistry` unless `healthCheck: false` is set. Bare `HealthCheckModule` only provides `HealthCheckRegistry` and does **not** mount a controller. Call `HealthCheckModule.forRoot({ path?, decorators? })` (or `forRootAsync(...)`) in `AppModule` to mount `GET /health` (or `GET /api/health` when a global prefix `api` is configured, marked `@Public()` by default; omit `.forRoot()` to disable the route—the legacy `enabled` option is removed).
-- **`@nest-boot/metrics`**: Call `MetricsModule.forRoot({ path?, decorators? })` (or `forRootAsync(...)`) in `AppModule` to mount `/metrics` (`path` and `decorators` are synchronous top-level options).
-- **`@nest-boot/jwt`**: Call `JwtModule.forRoot({ jwks?: false | { path?, decorators? } })` (or `forRootAsync(...)`) in `AppModule` to mount `/.well-known/jwks.json` (pass `jwks: false` to omit `JwksController`; `jwks` is a synchronous top-level option).
+Import `HealthCheckModule.forRoot()` or `MetricsModule.forRoot()` to expose the corresponding HTTP endpoint. Bare imports expose services only. Pass `path` and `decorators` at registration time, including with `forRootAsync()`. Database, Redis, and Queue modules register their health indicators unless configured with `healthCheck: false`.

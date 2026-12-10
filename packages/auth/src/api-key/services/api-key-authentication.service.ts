@@ -1,7 +1,6 @@
 import { EntityManager, Reference } from "@mikro-orm/core";
-import { Inject, Injectable, UnauthorizedException } from "@nestjs/common";
+import { Injectable, UnauthorizedException } from "@nestjs/common";
 
-import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
@@ -22,8 +21,7 @@ import { hashApiKey } from "../utils/hash-api-key.util.js";
 export class ApiKeyAuthenticationService {
   constructor(
     private readonly em: EntityManager,
-    @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: AuthModuleOptions = {},
+    private readonly options: AuthModuleOptions,
   ) {}
 
   /**

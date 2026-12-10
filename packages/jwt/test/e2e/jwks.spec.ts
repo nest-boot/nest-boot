@@ -31,9 +31,8 @@ import { Test } from "@nestjs/testing";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import { type Observable } from "rxjs";
 
-import { JwksController } from "../../src/controllers/jwks.controller.js";
 import { Jwk } from "../../src/entities/jwk.entity.js";
-import type { JwtModuleExtras } from "../../src/interfaces/jwt-module-extras.interface.js";
+import type { JwksOptions } from "../../src/interfaces/jwks-options.interface.js";
 import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.interface.js";
 import { JwtModule } from "../../src/jwt.module.js";
 import { JwtService } from "../../src/services/jwt.service.js";
@@ -205,7 +204,7 @@ describe("standalone JWT module", () => {
           dbName: "memory://",
           entities: [],
         }),
-        JwtModule.forRoot(),
+        JwtModule,
       ],
       controllers: [ProtectedController],
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
@@ -255,10 +254,8 @@ describe("standalone JWT module", () => {
     ).resolves.toContain("BEGIN PRIVATE KEY");
 
     const jwksResponse = await fetch(`${url}/.well-known/jwks.json`);
-    expect(jwksResponse.status).toBe(200);
-    const jwksBody = (await jwksResponse.json()) as {
-      keys: { kid: string }[];
-    };
+    expect(jwksResponse.status).toBe(404);
+    const jwksBody = await jwt.getJwks();
     expect(jwksBody.keys).toHaveLength(1);
     expect(jwksBody.keys[0]?.kid).toBe(decodeProtectedHeader(token).kid);
   });
@@ -283,7 +280,7 @@ describe("standalone JWT module", () => {
         ConsumerModule,
         JwtModule.forRoot({
           issuer: "http://override.example",
-          jwks: { path: "/custom/jwks.json" },
+          path: "/custom/jwks.json",
         }),
       ],
     })
@@ -316,23 +313,21 @@ describe("standalone JWT module", () => {
       const url = await createApp(
         {
           issuer: "http://localhost",
-          jwks: {
-            path,
-            ...(asyncOptions
-              ? {
-                  decorators: [
-                    Public(),
-                    (target) => {
-                      SetMetadata("skipThrottle", true)(target);
-                      skipThrottleMetadata = Reflect.getMetadata(
-                        "skipThrottle",
-                        target,
-                      );
-                    },
-                  ],
-                }
-              : {}),
-          },
+          path,
+          ...(asyncOptions
+            ? {
+                decorators: [
+                  Public(),
+                  (target) => {
+                    SetMetadata("skipThrottle", true)(target);
+                    skipThrottleMetadata = Reflect.getMetadata(
+                      "skipThrottle",
+                      target,
+                    );
+                  },
+                ],
+              }
+            : {}),
         },
         "api",
         asyncOptions,
@@ -363,22 +358,20 @@ describe("standalone JWT module", () => {
   );
 
   it.each([false, true])(
-    "supports @UseGuards, @UseInterceptors, @UsePipes, and @UseFilters in jwks.decorators (async options: %s)",
+    "supports @UseGuards, @UseInterceptors, @UsePipes, and @UseFilters in decorators (async options: %s)",
     async (asyncOptions) => {
       const path = "/keys/enhanced.json";
       const url = await createApp(
         {
           issuer: "http://localhost",
-          jwks: {
-            path,
-            decorators: [
-              Public(),
-              UseGuards(InjectableJwksGuard),
-              UseInterceptors(InjectableJwksInterceptor),
-              UsePipes(InjectableJwksPipe),
-              UseFilters(InjectableJwksFilter),
-            ],
-          },
+          path,
+          decorators: [
+            Public(),
+            UseGuards(InjectableJwksGuard),
+            UseInterceptors(InjectableJwksInterceptor),
+            UsePipes(InjectableJwksPipe),
+            UseFilters(InjectableJwksFilter),
+          ],
         },
         undefined,
         asyncOptions,
@@ -392,7 +385,6 @@ describe("standalone JWT module", () => {
         true,
       );
 
-      expect(JwksController).toBeDefined();
       expect(instantiatedPipePath).toBe(path);
 
       const okResponse = await fetch(`${url}${path}`);
@@ -742,7 +734,7 @@ describe("standalone JWT module", () => {
    * @returns URL of the listening server.
    */
   async function createApp(
-    overrides: JwtModuleOptions & JwtModuleExtras = {},
+    overrides: JwtModuleOptions & JwksOptions = {},
     prefix?: string,
     asyncOptions = false,
     exclude: string[] = [],
@@ -750,12 +742,13 @@ describe("standalone JWT module", () => {
     withGlobalGuard = false,
   ) {
     vi.stubEnv("CRYPT_SECRET", secret);
-    const { jwks, ...runtimeOptions } = overrides;
+    const { path, decorators, ...runtimeOptions } = overrides;
     @Module({
       imports: [
         asyncOptions
           ? JwtModule.forRootAsync({
-              ...(jwks !== undefined ? { jwks } : {}),
+              ...(path !== undefined ? { path } : {}),
+              ...(decorators !== undefined ? { decorators } : {}),
               useFactory: () => Promise.resolve(runtimeOptions),
             })
           : JwtModule.forRoot(overrides),

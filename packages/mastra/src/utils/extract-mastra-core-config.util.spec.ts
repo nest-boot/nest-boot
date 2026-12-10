@@ -4,20 +4,12 @@ import { z } from "zod";
 import { extractMastraCoreConfig } from "./extract-mastra-core-config.util.js";
 
 describe("extractMastraCoreConfig", () => {
-  it("strips Nest-only server and studio options while initializing default observability and UUIDv7 idGenerator", () => {
+  it("initializes default observability and UUIDv7 IDs", () => {
     const configService = new ConfigService({});
     Reflect.set(configService, "skipProcessEnv", true);
 
-    const coreConfig = extractMastraCoreConfig(
-      {
-        server: { prefix: "/mastra" },
-        studio: true,
-      },
-      configService,
-    );
+    const coreConfig = extractMastraCoreConfig({}, configService);
 
-    expect(coreConfig).not.toHaveProperty("server");
-    expect(coreConfig).not.toHaveProperty("studio");
     expect(coreConfig).not.toHaveProperty("storage");
     expect(coreConfig.observability).toBeDefined();
     expect(coreConfig.idGenerator).toBeTypeOf("function");

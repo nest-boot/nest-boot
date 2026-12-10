@@ -64,7 +64,8 @@ function createService(
     {
       secret:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
-      features: { admin: true, workspace: true },
+      admin: { enabled: true },
+      workspace: { enabled: true },
       user,
       buildAbility: user.buildAbility,
       session: { expiresIn: 3600 },

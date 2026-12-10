@@ -25,7 +25,7 @@ import { withAuthTestFeatures } from "./enabled-auth-features.fixture.js";
 
 /** Default module options shared across system account e2e tests. */
 export const SYSTEM_ACCOUNT_TEST_OPTIONS: AuthModuleOptions = {
-  features: { workspace: true },
+  workspace: { enabled: true },
   apiKey: {
     system: {
       defaultPrefix: "machine_",

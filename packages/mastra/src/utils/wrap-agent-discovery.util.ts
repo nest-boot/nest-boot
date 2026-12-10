@@ -12,8 +12,6 @@ import { installLockedMethodWrapper } from "./install-locked-method-wrapper.util
 import { wrapDiscoveryMethod } from "./wrap-discovery-method.util.js";
 import { wrapExecutionToolFieldMethod } from "./wrap-execution-tool-field-method.util.js";
 
-const WRAPPED_AGENT_FORK = Symbol("nest-mastra-wrapped-agent-fork");
-
 /**
  * Wraps an `Agent` instance's capability discovery surfaces (`listTools`, `listAgents`,
  * `listWorkflows`, per-call `listToolsets` / `listClientTools`, `getDefaultOptions`,
@@ -59,14 +57,11 @@ export function wrapAgentDiscovery(agent: MastraAgent): void {
     };
   });
 
-  const currentFork = Reflect.get(agent, "__fork") as
-    | ((() => MastraAgent) & { [WRAPPED_AGENT_FORK]?: true })
-    | undefined;
-  if (typeof currentFork === "function" && !currentFork[WRAPPED_AGENT_FORK]) {
-    const wrappedFork = function (
+  installLockedMethodWrapper(agent, "__fork", (currentFork) => {
+    return function (
       this: MastraAgent & DiscoveryWrappedPrimitive,
       ...args: unknown[]
-    ): MastraAgent {
+    ) {
       const forked = Reflect.apply(currentFork, this, args) as MastraAgent &
         DiscoveryWrappedPrimitive;
       Object.defineProperty(forked, SOURCE_PRIMITIVE, {
@@ -77,18 +72,6 @@ export function wrapAgentDiscovery(agent: MastraAgent): void {
       });
       wrapAgentDiscovery(forked);
       return forked;
-    } as (() => MastraAgent) & { [WRAPPED_AGENT_FORK]?: true };
-
-    Object.defineProperty(wrappedFork, WRAPPED_AGENT_FORK, {
-      value: true,
-      enumerable: false,
-    });
-
-    Object.defineProperty(agent, "__fork", {
-      value: wrappedFork,
-      configurable: false,
-      enumerable: false,
-      writable: false,
-    });
-  }
+    };
+  });
 }

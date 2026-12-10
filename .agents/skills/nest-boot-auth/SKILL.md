@@ -7,17 +7,17 @@ description: Configure and use authentication, multi-workspace tenancy, three-ti
 
 `@nest-boot/auth` (`^8.8.0`) unifies Better Auth (`^1.7.2`), built-in MikroORM entities, GraphQL resolvers/connections, workspace multi-tenancy, three-tier API keys, CASL (`^7.0.0`) authorization, and PostgreSQL RLS session variables in a single `AuthModule`.
 
-> **v8 consolidation note**: `@nest-boot/auth-graphql`, `AuthGraphQLModule`, `withAuthDatabaseConfig()`, `Base*` replacement entities, `assertCan`, and `getAbility` are removed in v8. `AuthModule` auto-registers its enabled concrete entities via `DatabaseModule.forFeature()`, installs `AuthGuard` as a global `APP_GUARD`, and wires `AuthMiddleware` automatically.
+> **v8 consolidation note**: `@nest-boot/auth-graphql`, `AuthGraphQLModule`, `withAuthDatabaseConfig()`, `Base*` replacement entities, `assertCan`, and `getAbility` are removed in v8. `AuthModule` auto-registers its enabled concrete entities via `DatabaseModule.forFeatureAsync()`, installs `AuthGuard` as a global `APP_GUARD`, and wires `AuthMiddleware` automatically.
 
 ## Core Principles
 
-1. **Synchronous top-level `features` at root, static `AuthModule` in feature modules.**
-   Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once in `AppModule` (or `src/app/modules/auth.module.ts`), strongly typed over your `UserPermission`, `WorkspacePermission`, `UserRole`, and `WorkspaceRole` literal unions. Enable optional module capabilities synchronously via top-level `features` (never returned from `useFactory`):
-   - `emailAndPassword` (enabled by default; `requireEmailVerification: true` by default) and flat `providers` (built-in social + OIDC/OAuth) live in runtime options (`forRoot` / `useFactory`).
-   - `features: { workspace: true }` — enables `Workspace`, `WorkspaceMember` (`USER | SERVICE_ACCOUNT`), `WorkspaceInvitation`, and `x-workspace` header / `workspace` cookie resolution (configure `workspace: { permissions, roles, sendWorkspaceInvitationEmail }` in runtime options).
-   - `features: { admin: true }` — enables `AdminUserService`, admin user/session GraphQL operations, impersonation, and `SystemAccount` management APIs.
-   - `features: { apiKey: { user: true, workspace: true, system: true } }` — enables API-key authentication and owner-scoped management APIs (`apiKey.workspace: true` requires `features.workspace: true`; `SystemApiKey` management APIs also require `features.admin: true`; configure prefixes/permission ceilings in runtime `apiKey` options).
-   - Import static `AuthModule` in domain modules that inject auth services.
+1. **Opt-in feature flags at root, static `AuthModule` in feature modules.**
+   Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once in `AppModule` (or `src/app/modules/auth.module.ts`), strongly typed over your `UserPermission`, `WorkspacePermission`, `UserRole`, and `WorkspaceRole` literal unions. Enable capabilities explicitly:
+   - `emailAndPassword` (enabled by default; `requireEmailVerification: true` by default) and flat `providers` (built-in social + OIDC/OAuth).
+   - `workspace: { enabled: true }` — enables `Workspace`, `WorkspaceMember` (`USER | SERVICE_ACCOUNT`), `WorkspaceInvitation`, and `x-workspace` header / `workspace` cookie resolution.
+   - `admin: { enabled: true }` — enables `AdminUserService`, admin user/session GraphQL operations, impersonation, and `SystemAccount` management APIs.
+   - `apiKey: { enabled: true, user: { enabled: true }, workspace: { enabled: true }, system: { enabled: true } }`.
+     Import static `AuthModule` in domain modules that inject auth services.
 
 2. **Distinguish selected workspace from verified workspace scope.**
    - `@SelectedWorkspace()` (`SELECTED_WORKSPACE`) reflects the raw workspace target requested via `x-workspace` header (UUID or slug; takes precedence over `workspace` cookie).

@@ -304,7 +304,9 @@ recovery period are omitted from lists while they await cleanup.
 
 ## Health checks
 
-`AppModule` imports `HealthCheckModule.forRoot()` to expose `GET /api/health`, while `DatabaseModule` and `ScheduleModule` (via `QueueModule`) register their indicators into `HealthCheckRegistry` automatically. `DatabaseModule` registers the
+`DatabaseModule` and `ScheduleModule` (via `QueueModule`) automatically mount
+`HealthCheckModule` and expose `GET /api/health` without requiring a manual
+`HealthCheckModule` import in `AppModule`. `DatabaseModule` registers the
 existing ORM connection as `database` and initializes MikroORM's lazy
 connection during startup. Runtime probes report a closed connection as unhealthy
 until the application restores it; the example needs no custom indicator code.
@@ -442,7 +444,7 @@ The example client manages system keys under `/admin/api-keys` and accounts unde
 
 GraphQL key queries and lifecycle mutations use scoped `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` objects, connections, and `Create*ApiKeyResult` payloads. Credential lists are available from `User`, `WorkspaceMember`, and `SystemAccount`, with `workspaceApiKeys` and `systemApiKeys` providing aggregates. Each key exposes its permission-checked owner relation (`user`, `member`, or `systemAccount`) and Exclusive Arc audit relations (`createdBy`, `lastModifiedBy`, `revokedBy`, alongside `lastModifiedAt`) without a generic owner union or raw `createdById` scalar.
 
-The example explicitly enables `features: { admin: true, workspace: true, apiKey: { user: true, workspace: true, system: true } }` on `AuthModule.forRootAsync(...)`. These features are opt-in in `AuthModule`. System authentication requires `features.apiKey.system: true`; only management APIs additionally require `features.admin: true`. API keys have no single-key delete mutation and use a permanent `revokedAt` timestamp: `revoke*ApiKey` transitions a key into a strictly read-only terminal state (`Revoked` in the client, rejecting any subsequent `update*ApiKey` call), while physical row removal occurs via `ON DELETE CASCADE` when the owning identity is deleted.
+The example explicitly enables `admin`, `workspace`, the API-key master switch, and the `apiKey.user` / `apiKey.workspace` / `apiKey.system` scopes. These features are opt-in in AuthModule. System authentication requires the master switch and explicit `apiKey.system.enabled: true`; only management APIs additionally require administration. API keys have no single-key delete mutation and use a permanent `revokedAt` timestamp: `revoke*ApiKey` transitions a key into a strictly read-only terminal state (`Revoked` in the client, rejecting any subsequent `update*ApiKey` call), while physical row removal occurs via `ON DELETE CASCADE` when the owning identity is deleted.
 
 ## TODO
 

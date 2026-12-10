@@ -22,25 +22,17 @@ When `idGenerator`, `storage`, and `observability` are omitted from `MastraModul
 - **Default UUIDv7 `idGenerator`**: Generates time-ordered UUIDv7 identifiers (`() => uuidv7()`) by default unless overridden via `MastraModule.forRoot({ idGenerator })`.
 - **PostgreSQL Storage (`"mastra"` schema)**: Resolves `MASTRA_DATABASE_URL ?? DATABASE_URL` and initializes `@mastra/pg` `PostgresStore` under `schemaName: "mastra"` (`@nest-boot/database` ignores the `"mastra"` schema during MikroORM schema diffs so migrations never drop Mastra's internal tables).
 - **ClickHouse Observability**: When `MASTRA_CLICKHOUSE_URL` is configured, combines `PostgresStore` and `ObservabilityStorageClickhouseVNext` inside a `MastraCompositeStore`, exporting traces through `MastraStorageExporter` with `SensitiveDataFilter` redaction enabled by default.
-- **Optional Mastra HTTP Server & Studio (`MastraModuleExtras`)**: `server` and `studio` are synchronous top-level options on both `MastraModule.forRoot` and `MastraModule.forRootAsync` (not returned by `useFactory`). Setting `server: true` (or `server: { prefix, decorators }`) mounts `MastraController` under `/api/mastra` (protected by `[GuardAuthorize("manage", Mastra)]` by default) and serves Mastra Studio at `/api/mastra/studio`. Customize Studio with `studio: false` (disable Studio while keeping HTTP routes), `studio: true`, or `studio: { hideCloudCta, telemetryDisabled }` (both default to `true`).
+- **Mastra HTTP API and Studio** — Register `MastraServerModule.forRoot()` to expose the API at `/api/mastra` and the Studio UI at `/api/mastra/studio`. Both the API and Studio require `manage` on `Mastra` by default. Install the optional `mastra` package for the UI, or pass `studio: false` to serve only the API.
 
-```ts title="src/app/modules/mastra.module.ts"
-import { MastraModule } from "@nest-boot/mastra";
+```ts title="src/app/app.module.ts"
+import { MastraServerModule } from "@nest-boot/mastra";
+import { Module } from "@nestjs/common";
 
-export const MastraDynamicModule = MastraModule.forRoot({
-  server: {
-    prefix: "/api/mastra",
-  },
-  studio: {
-    hideCloudCta: true,
-    telemetryDisabled: true,
-  },
-});
+@Module({ imports: [MastraServerModule.forRoot()] })
+export class AppModule {}
 ```
 
-When using `MastraModule.forRootAsync`, place `server` and `studio` at the top level alongside `imports` / `inject`, and return runtime `MastraModuleOptions` (`idGenerator`, `storage`, `observability`, etc.) from `useFactory`. To conditionally mount Mastra HTTP routes or Studio based on `ConfigService`, wrap `MastraModule.forRoot(...)` with [`ConditionalModule.registerWhen`](/docs/common#3-conditionalmoduleregisterwhen).
-
-Import `MastraDynamicModule` (or `MastraModule` for headless defaults) once in `AppModule`, and import static `MastraModule` in any feature module that injects `Mastra`.
+`path`, `decorators`, and `studio` are registration options on both `forRoot` and `forRootAsync`. The async factory supplies adapter settings such as `bodyLimitOptions`. Import `MastraModule` alone for headless usage.
 
 ## Tools, DTO Schema Reuse & `@MastraAuthorize`
 

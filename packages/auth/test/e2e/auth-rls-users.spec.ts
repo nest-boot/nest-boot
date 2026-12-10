@@ -280,7 +280,7 @@ describe("Auth services and native RLS user boundaries", () => {
       permissions: ["workspace:update"],
     });
     await admin.persist([user, workspace, member]).flush();
-    const options: AuthModuleOptions = { features: { workspace: true } };
+    const options: AuthModuleOptions = { workspace: { enabled: true } };
     const readContext = async (authenticated: boolean) => {
       const em = orm.em.fork({ session: { role: "anonymous" } });
       const middleware = new AuthMiddleware(
@@ -452,7 +452,7 @@ describe("Auth services and native RLS user boundaries", () => {
             },
       );
       const options = {
-        features: { workspace: true },
+        workspace: { enabled: true },
       } satisfies AuthModuleOptions;
       const middleware = new AuthMiddleware(
         withAuthTestFeatures(options),
@@ -597,7 +597,7 @@ describe("Auth services and native RLS user boundaries", () => {
     expect(await anonymous.findOne(User, target.id)).toBeNull();
 
     const options: AuthModuleOptions = {
-      features: { workspace: true },
+      workspace: { enabled: true },
       buildAbility: ({ builder: rules }) => {
         rules.cannot(["read"], User, { id: { $ne: target.id } });
       },
@@ -674,7 +674,7 @@ describe("Auth services and native RLS user boundaries", () => {
     });
     await admin.persist([actor, target, session]).flush();
     const options: AuthModuleOptions = {
-      features: { workspace: true },
+      workspace: { enabled: true },
       user: {
         permissions: ["account-admin:manage"],
         roles: { user: [] },

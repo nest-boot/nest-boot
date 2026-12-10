@@ -23,7 +23,6 @@ import { createEmailVerificationConfig } from "./create-email-verification-confi
 import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js";
 import { createUserConfig } from "./create-user-config.util.js";
 import { resolveAuthBasePath } from "./resolve-auth-base-path.util.js";
-import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
 import { splitAuthProviders } from "./split-auth-providers.util.js";
 import { validateAuthOptions } from "./validate-auth-options.util.js";
 
@@ -109,9 +108,10 @@ export function resolveBetterAuthOptions(
     database: mikroOrmAdapter({
       defaultUserRole: options.user?.defaultRole ?? DEFAULT_USER_ROLE,
       orm,
-      entities: resolveAuthFeatures(options).workspace
-        ? { ...authEntityMap, ...workspaceEntityMap }
-        : authEntityMap,
+      entities:
+        options.workspace?.enabled === true
+          ? { ...authEntityMap, ...workspaceEntityMap }
+          : authEntityMap,
     }),
   };
 

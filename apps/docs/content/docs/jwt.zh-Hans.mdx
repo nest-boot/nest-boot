@@ -26,7 +26,7 @@ APP_URL=http://localhost:3000
 APP_SECRET=replace-with-32-byte-base64url-random-secret
 ```
 
-在 `AppModule` 中注册 `JwtModule.forRoot()` 以挂载公开的 JWKS 端点（如果仅需使用 `JwtService` 而无需暴露 `JwksController`，直接导入静态 `JwtModule` 即可），随后生成并执行数据库迁移以创建 `jwk` 表：
+在 `AppModule` 中导入 `JwtModule.forRoot()`，随后生成并执行数据库迁移以创建 `jwk` 表：
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -102,7 +102,7 @@ export class ShareLinkTokenService {
 
 ### `GET /.well-known/jwks.json`
 
-调用 `JwtModule.forRoot()`（或 `JwtModule.forRootAsync(...)`）会在 `GET /.well-known/jwks.json` 挂载 `JwksController`（`VERSION_NEUTRAL`，响应头带 `Cache-Control: no-cache`），除非显式传入 `jwks: false`。仅导入静态 `JwtModule` 时只提供 `JwtService`，不会挂载 `JwksController`。
+`JwtModule.forRoot()` 和 `forRootAsync()` 在 `GET /.well-known/jwks.json` 挂载 `JwksController`（`VERSION_NEUTRAL`，响应头带 `Cache-Control: no-cache`）。
 
 控制器默认应用 `@nest-boot/common` 的 `[Public()]` 装饰器，因此即使启用了 [`@nest-boot/auth`](/docs/auth) 的全局 `AuthGuard`，外部验签服务与资源服务器仍可直接拉取公钥集：
 
@@ -132,7 +132,7 @@ export class ShareLinkTokenService {
 
 ## 自定义模块配置
 
-在 `AppModule`（或 `src/app/modules/jwt.module.ts`）中调用一次 `JwtModule.forRoot(...)` 或 `JwtModule.forRootAsync(...)`。其中 `jwks`（`false` 或 `{ path?, decorators? }`）作为同步顶层选项传入，`issuer`、`alg`、`rotationInterval` 与 `gracePeriod` 等运行时选项则由 `useFactory` 返回：
+如需自定义 `issuer`、JWKS 路由路径、控制器装饰器、签名算法（`"Ed25519" | "ES256" | "ES512"`）或轮换周期，可在 `AppModule`（或 `src/app/modules/jwt.module.ts`）中调用一次 `JwtModule.forRoot(...)` 或 `JwtModule.forRootAsync(...)`：
 
 ```ts title="src/app/modules/jwt.module.ts"
 import { Public } from "@nest-boot/common";
@@ -140,10 +140,8 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { JwtModule } from "@nest-boot/jwt";
 
 export const JwtDynamicModule = JwtModule.forRootAsync({
-  jwks: {
-    path: "/.well-known/jwks.json",
-    decorators: [Public()],
-  },
+  path: "/.well-known/jwks.json",
+  decorators: [Public()],
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => ({
@@ -157,17 +155,16 @@ export const JwtDynamicModule = JwtModule.forRootAsync({
 
 ## API 参考
 
-### `JwtModuleExtras` 与 `JwtModuleOptions`
+### `JwtModuleOptions` 与 `JwksOptions`
 
-| 选项               | 配置位置     | 类型                              | 默认值                                                       | 说明                                                                                                             |
-| ------------------ | ------------ | --------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `jwks`             | 顶层同步项   | `false \| JwksOptions`            | `{ path: "/.well-known/jwks.json", decorators: [Public()] }` | 同步 JWKS 控制器配置，或设为 `false` 禁用 `JwksController` 挂载。                                                |
-| `jwks.path`        | 顶层同步项   | `string`                          | `"/.well-known/jwks.json"`                                   | 暴露公开 JSON Web Key Set 的字面量绝对 HTTP 路径（`VERSION_NEUTRAL`）。                                          |
-| `jwks.decorators`  | 顶层同步项   | `ClassDecorator[]`                | `[Public()]`                                                 | 应用于 `JwksController` 的类装饰器数组（支持元数据装饰器与 `@UseGuards` 等增强器）；传 `[]` 则遵循全局认证守卫。 |
-| `issuer`           | `useFactory` | `string`                          | `APP_URL`                                                    | 必填的 JWT `iss` 声明值。若 `issuer` 与 `APP_URL` 均未配置，启动时将抛出错误。                                   |
-| `alg`              | `useFactory` | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                                                  | 生成新 `Jwk` 密钥对时使用的非对称 JWS 签名算法。                                                                 |
-| `rotationInterval` | `useFactory` | `number`                          | `2592000`（30 天）                                           | 单个签名密钥用于签发新令牌的活跃时长（正整数秒）。                                                               |
-| `gracePeriod`      | `useFactory` | `number`                          | `2592000`（30 天）                                           | 签名密钥过期后继续用于 `verify()` 验签并保留在 `getJwks()` 中的宽限时长（非负整数秒）。                          |
+| 选项               | 类型                              | 默认值                     | 说明                                                                                                             |
+| ------------------ | --------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `issuer`           | `string`                          | `APP_URL`                  | 必填的 JWT `iss` 声明值。若 `issuer` 与 `APP_URL` 均未配置，启动时将抛出错误。                                   |
+| `path`             | `string`                          | `"/.well-known/jwks.json"` | 暴露公开 JSON Web Key Set 的字面量绝对 HTTP 路径（`VERSION_NEUTRAL`）。                                          |
+| `decorators`       | `ClassDecorator[]`                | `[Public()]`               | 应用于 `JwksController` 的类装饰器数组（支持元数据装饰器与 `@UseGuards` 等增强器）；传 `[]` 则遵循全局认证守卫。 |
+| `alg`              | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                | 生成新 `Jwk` 密钥对时使用的非对称 JWS 签名算法。                                                                 |
+| `rotationInterval` | `number`                          | `2592000`（30 天）         | 单个签名密钥用于签发新令牌的活跃时长（正整数秒）。                                                               |
+| `gracePeriod`      | `number`                          | `2592000`（30 天）         | 签名密钥过期后继续用于 `verify()` 验签并保留在 `getJwks()` 中的宽限时长（非负整数秒）。                          |
 
 ### `JwtSignOptions` 与 `JwtVerifyOptions`
 

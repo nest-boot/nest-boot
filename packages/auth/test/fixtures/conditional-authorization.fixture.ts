@@ -108,7 +108,7 @@ function fixture() {
     workspace,
     userService: new UserService(
       result.em,
-      withAuthTestFeatures({ features: { workspace: true } }),
+      withAuthTestFeatures({ workspace: { enabled: true } }),
     ),
     sessionService: new SessionService(
       {},
@@ -118,35 +118,35 @@ function fixture() {
     userApiKeyService: new UserApiKeyService(
       result.em,
       withAuthTestFeatures({
-        features: { workspace: true },
+        workspace: { enabled: true },
       }),
       createTestApiKeyService(
         result.em,
         withAuthTestFeatures({
-          features: { workspace: true },
+          workspace: { enabled: true },
         }),
       ),
     ),
     workspaceApiKeyService: new WorkspaceApiKeyService(
       result.em,
       withAuthTestFeatures({
-        features: { workspace: true },
+        workspace: { enabled: true },
       }),
       createTestApiKeyService(
         result.em,
         withAuthTestFeatures({
-          features: { workspace: true },
+          workspace: { enabled: true },
         }),
       ),
       new WorkspaceMemberService(
         result.em,
         withAuthTestFeatures({
-          features: { workspace: true },
+          workspace: { enabled: true },
         }),
         createTestAuthContext(
           result.em,
           withAuthTestFeatures({
-            features: { workspace: true },
+            workspace: { enabled: true },
           }),
         ),
       ),

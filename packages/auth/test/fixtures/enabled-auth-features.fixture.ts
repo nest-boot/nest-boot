@@ -14,17 +14,17 @@ export function withAuthTestFeatures<Options extends AuthModuleOptions>(
   if (cached) {
     return cached;
   }
-  const workspaceEnabled = options.features?.workspace === true;
-  const enabled: AuthModuleOptions = {
+  const enabled = {
     ...options,
-    features: {
-      admin: true,
-      ...options.features,
-      apiKey: {
-        system: true,
-        user: true,
-        workspace: workspaceEnabled,
-        ...options.features?.apiKey,
+    admin: { enabled: true, ...options.admin },
+    apiKey: {
+      ...options.apiKey,
+      enabled: options.apiKey?.enabled ?? true,
+      system: { enabled: true, ...options.apiKey?.system },
+      user: { enabled: true, ...options.apiKey?.user },
+      workspace: {
+        enabled: options.workspace?.enabled === true,
+        ...options.apiKey?.workspace,
       },
     },
   };

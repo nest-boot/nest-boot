@@ -26,7 +26,7 @@ describe("auth enum registration", () => {
   it("rejects concurrent schemas with different optional features even when enums match", () => {
     register({});
     expect(
-      () => new AuthEnumRegistry({ features: { workspace: true } }),
+      () => new AuthEnumRegistry({ workspace: { enabled: true } }),
     ).toThrow("Concurrent AuthModule");
   });
 });

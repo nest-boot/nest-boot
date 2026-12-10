@@ -1,4 +1,4 @@
-import type { InferPublicSchema, PublicSchema } from "@mastra/core/schema";
+import type { PublicSchema } from "@mastra/core/schema";
 import {
   Tool as MastraTool,
   type ToolExecuteContext,
@@ -9,14 +9,11 @@ import {
 import type { BaseToolSchemas } from "../interfaces/base-tool-schemas.interface.js";
 import type { BaseToolConstructor } from "../types/base-tool-constructor.type.js";
 import type { BaseToolOptions } from "../types/base-tool-options.type.js";
+import type { InferOptionalSchema } from "../types/infer-optional-schema.type.js";
+import type { SchemaLike } from "../types/schema-like.type.js";
 import { resolveMastraId } from "../utils/resolve-mastra-id.util.js";
 
 const BASE_TOOL_MARKER = Symbol("nest-mastra-base-tool");
-
-type SchemaLike = PublicSchema | undefined;
-
-type InferOptionalSchema<TSchema extends SchemaLike> =
-  TSchema extends PublicSchema ? InferPublicSchema<TSchema> : unknown;
 
 /**
  * NestJS-native Mastra tool base class factory.

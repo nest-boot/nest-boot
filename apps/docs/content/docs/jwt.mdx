@@ -26,7 +26,7 @@ APP_URL=http://localhost:3000
 APP_SECRET=replace-with-32-byte-base64url-random-secret
 ```
 
-Register `JwtModule.forRoot()` in `AppModule` to mount the public JWKS endpoint (or import bare `JwtModule` if you only need `JwtService` without exposing `JwksController`), then generate and apply your MikroORM migration so the `jwk` table exists:
+Import `JwtModule.forRoot()` in `AppModule`, then generate and apply your MikroORM migration so the `jwk` table exists:
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -102,7 +102,7 @@ export class ShareLinkTokenService {
 
 ### `GET /.well-known/jwks.json`
 
-Calling `JwtModule.forRoot()` (or `JwtModule.forRootAsync(...)`) mounts `JwksController` at `GET /.well-known/jwks.json` (`VERSION_NEUTRAL` with `Cache-Control: no-cache`) unless `jwks: false` is passed. Bare `JwtModule` provides `JwtService` without mounting `JwksController`.
+`JwtModule.forRoot()` mounts `JwksController` at `GET /.well-known/jwks.json` (`VERSION_NEUTRAL` with `Cache-Control: no-cache`).
 
 By default, the controller is decorated with `[Public()]` from `@nest-boot/common`, so external verifiers and resource servers can fetch active verification keys even when [`@nest-boot/auth`](/docs/auth)'s global `AuthGuard` is active:
 
@@ -132,7 +132,7 @@ Keys are persisted in the `jwk` table (`Jwk` entity) and managed lazily without 
 
 ## Custom Configuration
 
-Configure `JwtModule.forRoot(...)` or `JwtModule.forRootAsync(...)` at most once in `AppModule` (or `src/app/modules/jwt.module.ts`). Pass `jwks` (`false` or `{ path?, decorators? }`) synchronously at the top level, and return runtime options (`issuer`, `alg`, `rotationInterval`, `gracePeriod`) from `useFactory`:
+Configure `JwtModule.forRoot(...)` or `JwtModule.forRootAsync(...)` at most once in `AppModule` (or `src/app/modules/jwt.module.ts`) to customize the `issuer`, JWKS route path, controller decorators, signing algorithm (`"Ed25519" | "ES256" | "ES512"`), or rotation timings:
 
 ```ts title="src/app/modules/jwt.module.ts"
 import { Public } from "@nest-boot/common";
@@ -140,10 +140,8 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { JwtModule } from "@nest-boot/jwt";
 
 export const JwtDynamicModule = JwtModule.forRootAsync({
-  jwks: {
-    path: "/.well-known/jwks.json",
-    decorators: [Public()],
-  },
+  path: "/.well-known/jwks.json",
+  decorators: [Public()],
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => ({
@@ -157,17 +155,16 @@ export const JwtDynamicModule = JwtModule.forRootAsync({
 
 ## API Reference
 
-### `JwtModuleExtras` & `JwtModuleOptions`
+### `JwtModuleOptions` & `JwksOptions`
 
-| Option             | Placement    | Type                              | Default                                                      | Description                                                                                                                                                       |
-| ------------------ | ------------ | --------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `jwks`             | Top-level    | `false \| JwksOptions`            | `{ path: "/.well-known/jwks.json", decorators: [Public()] }` | Synchronous JWKS controller configuration, or `false` to omit `JwksController`.                                                                                   |
-| `jwks.path`        | Top-level    | `string`                          | `"/.well-known/jwks.json"`                                   | Literal absolute HTTP route path serving the public JSON Web Key Set (`VERSION_NEUTRAL`).                                                                         |
-| `jwks.decorators`  | Top-level    | `ClassDecorator[]`                | `[Public()]`                                                 | Class decorators applied to `JwksController` (supports metadata decorators and Nest enhancers such as `@UseGuards`). Pass `[]` to require default authentication. |
-| `issuer`           | `useFactory` | `string`                          | `APP_URL`                                                    | Required JWT `iss` claim value. Startup throws if both `issuer` and `APP_URL` are unset.                                                                          |
-| `alg`              | `useFactory` | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                                                  | Asymmetric JWS algorithm used when generating new `Jwk` key pairs.                                                                                                |
-| `rotationInterval` | `useFactory` | `number`                          | `2592000` (30 days)                                          | Positive integer seconds a signing key actively signs new tokens before rotating.                                                                                 |
-| `gracePeriod`      | `useFactory` | `number`                          | `2592000` (30 days)                                          | Non-negative integer seconds an expired signing key remains valid for `verify()` and published in `getJwks()`.                                                    |
+| Option             | Type                              | Default                    | Description                                                                                                                                                       |
+| ------------------ | --------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer`           | `string`                          | `APP_URL`                  | Required JWT `iss` claim value. Startup throws if both `issuer` and `APP_URL` are unset.                                                                          |
+| `path`             | `string`                          | `"/.well-known/jwks.json"` | Literal absolute HTTP route path serving the public JSON Web Key Set (`VERSION_NEUTRAL`).                                                                         |
+| `decorators`       | `ClassDecorator[]`                | `[Public()]`               | Class decorators applied to `JwksController` (supports metadata decorators and Nest enhancers such as `@UseGuards`). Pass `[]` to require default authentication. |
+| `alg`              | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                | Asymmetric JWS algorithm used when generating new `Jwk` key pairs.                                                                                                |
+| `rotationInterval` | `number`                          | `2592000` (30 days)        | Positive integer seconds a signing key actively signs new tokens before rotating.                                                                                 |
+| `gracePeriod`      | `number`                          | `2592000` (30 days)        | Non-negative integer seconds an expired signing key remains valid for `verify()` and published in `getJwks()`.                                                    |
 
 ### `JwtSignOptions` & `JwtVerifyOptions`
 

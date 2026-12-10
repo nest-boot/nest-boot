@@ -12,7 +12,7 @@ export class MockAuthModule {}
  * @returns Auth services using the default role and permission catalog.
  */
 export function createAuthServices(em: EntityManager = {} as EntityManager) {
-  const options = { features: { workspace: true } };
+  const options = { workspace: { enabled: true } };
   return {
     users: new UserService(em, options),
     workspaces: new WorkspaceService(

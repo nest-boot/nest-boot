@@ -103,9 +103,6 @@ import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 
 export const AuthDynamicModule = AuthModule.forRootAsync({
-  features: {
-    workspace: true,
-  },
   imports: [ConfigModule],
   inject: [ConfigService],
   useFactory: (configService: ConfigService) => {
@@ -117,6 +114,9 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
     return {
       baseURL: appUrl,
       trustedOrigins: [appUrl],
+      workspace: {
+        enabled: true,
+      },
     };
   },
 });
@@ -125,6 +125,7 @@ export const AuthDynamicModule = AuthModule.forRootAsync({
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
 import { GraphQLModule } from "@nest-boot/graphql";
+import { RequestContextModule } from "@nest-boot/request-context";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 
@@ -134,6 +135,7 @@ import { DatabaseDynamicModule } from "@/app/modules/database.module.js";
 @Module({
   imports: [
     ConfigModule,
+    RequestContextModule,
     DatabaseDynamicModule,
     AuthDynamicModule,
     GraphQLModule,
@@ -167,33 +169,33 @@ pnpm exec nb database migration up
 
 Use these transport parameter decorators in Controllers and GraphQL Resolvers (all read from [`RequestContext`](/docs/request-context) and resolve to `null` when absent):
 
-| Decorator                | Type                      | `RequestContext` Token | RLS Session Variable           | Resolution & Nullability Notes                                                                                                                                                                                                                                                                 |
-| ------------------------ | ------------------------- | ---------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@AuthUser()`            | `User \| null`            | `User`                 | `app.auth.user.id`             | Populated for Cookie sessions, `UserApiKey`, and `USER`-owned `WorkspaceApiKey`. **`null`** for `SERVICE_ACCOUNT` `WorkspaceApiKey`, `SystemApiKey`, and `@Public()` anonymous requests.                                                                                                       |
-| `@AuthSession()`         | `Session \| null`         | `Session`              | —                              | Populated **only** for Cookie sessions. **`null`** for all API-key requests (`UserApiKey`, `WorkspaceApiKey`, `SystemApiKey`) and anonymous requests.                                                                                                                                          |
-| `@AuthApiKey()`          | `ApiKeyRecord \| null`    | `ApiKey`               | —                              | Populated **only** when authenticated via `Authorization: Bearer <key>`. **`null`** for Cookie sessions and anonymous requests.                                                                                                                                                                |
-| `@AuthWorkspace()`       | `Workspace \| null`       | `Workspace`            | `app.auth.workspace.id`        | **Verified** workspace scope. Populated only when `features.workspace: true` **and** the caller holds an `ACTIVE` `WorkspaceMember` in the selected workspace (or uses a `SystemApiKey` with an effective `workspace:*` grant). Always authorize tenant operations against `@AuthWorkspace()`. |
-| `@AuthWorkspaceMember()` | `WorkspaceMember \| null` | `WorkspaceMember`      | `app.auth.workspace_member.id` | Active `USER` or `SERVICE_ACCOUNT` membership in `@AuthWorkspace()`. **`null`** outside an authorized workspace or for `SystemApiKey` and anonymous requests.                                                                                                                                  |
-| `@SelectedWorkspace()`   | `Workspace \| null`       | `SELECTED_WORKSPACE`   | `app.selected.workspace.id`    | **Unverified** target `Workspace` matched by `X-Workspace` header (UUID or slug) or `workspace` cookie **regardless of authentication or membership**. Never treat `@SelectedWorkspace()` as proof of workspace access.                                                                        |
+| Decorator                | Type                      | `RequestContext` Token | RLS Session Variable           | Resolution & Nullability Notes                                                                                                                                                                                                                                                                |
+| ------------------------ | ------------------------- | ---------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@AuthUser()`            | `User \| null`            | `User`                 | `app.auth.user.id`             | Populated for Cookie sessions, `UserApiKey`, and `USER`-owned `WorkspaceApiKey`. **`null`** for `SERVICE_ACCOUNT` `WorkspaceApiKey`, `SystemApiKey`, and `@Public()` anonymous requests.                                                                                                      |
+| `@AuthSession()`         | `Session \| null`         | `Session`              | —                              | Populated **only** for Cookie sessions. **`null`** for all API-key requests (`UserApiKey`, `WorkspaceApiKey`, `SystemApiKey`) and anonymous requests.                                                                                                                                         |
+| `@AuthApiKey()`          | `ApiKeyRecord \| null`    | `ApiKey`               | —                              | Populated **only** when authenticated via `Authorization: Bearer <key>`. **`null`** for Cookie sessions and anonymous requests.                                                                                                                                                               |
+| `@AuthWorkspace()`       | `Workspace \| null`       | `Workspace`            | `app.auth.workspace.id`        | **Verified** workspace scope. Populated only when `workspace.enabled: true` **and** the caller holds an `ACTIVE` `WorkspaceMember` in the selected workspace (or uses a `SystemApiKey` with an effective `workspace:*` grant). Always authorize tenant operations against `@AuthWorkspace()`. |
+| `@AuthWorkspaceMember()` | `WorkspaceMember \| null` | `WorkspaceMember`      | `app.auth.workspace_member.id` | Active `USER` or `SERVICE_ACCOUNT` membership in `@AuthWorkspace()`. **`null`** outside an authorized workspace or for `SystemApiKey` and anonymous requests.                                                                                                                                 |
+| `@SelectedWorkspace()`   | `Workspace \| null`       | `SELECTED_WORKSPACE`   | `app.selected.workspace.id`    | **Unverified** target `Workspace` matched by `X-Workspace` header (UUID or slug) or `workspace` cookie **regardless of authentication or membership**. Never treat `@SelectedWorkspace()` as proof of workspace access.                                                                       |
 
 ## Exported Services
 
-Import static `AuthModule` in feature modules to inject these services. Optional feature services are registered on the NestJS module graph synchronously based on top-level `features`—when an optional feature is disabled, its services, entities, and resolvers are omitted rather than registered:
+Import static `AuthModule` in feature modules to inject these services. Optional feature services are registered via conditional factory providers—**when an optional feature is disabled in `AuthModuleOptions`, NestJS injects `null` for that service token at runtime**:
 
-| Service                      | Required Feature Flag                                          | Responsibility                                                                                                                                   |
-| ---------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AuthService`                | Always enabled                                                 | Sign-up, sign-in, social OAuth, sign-out, email verification, password reset/change, profile updates, self-deletion, and linked provider tokens. |
-| `UserService`                | Always enabled                                                 | Authorized `User` lookups/pagination/counts, `getPasswordPolicy()`, `getEffectiveUserPermissions()`, `hasPermissions()`, and `isAdmin()`.        |
-| `SessionService`             | Always enabled                                                 | Active session resolution, paginated user sessions, self/admin session revocation, and `setSessionCookie()`.                                     |
-| `AccountService`             | Always enabled                                                 | Session-only paginated OAuth/credential `Account` inspection with secrets omitted.                                                               |
-| `WorkspaceService`           | `features.workspace: true`                                     | Workspace creation, slug lookups, updates, permanent deletion, and platform workspace administration (`*PlatformWorkspace`).                     |
-| `WorkspaceMemberService`     | `features.workspace: true`                                     | `USER` and `SERVICE_ACCOUNT` member queries/counts, role & permission assignment, member removal, and `leaveWorkspace()`.                        |
-| `WorkspaceInvitationService` | `features.workspace: true`                                     | Creating, delivering, querying, accepting, rejecting, and canceling workspace email invitations.                                                 |
-| `AdminUserService`           | `features.admin: true`                                         | Administrative user CRUD, `setUserRoles()`, `setUserPermissions()`, `setUserPassword()`, `banUser()` / `unbanUser()`, and user impersonation.    |
-| `SystemAccountService`       | `features.admin: true`                                         | Managing independent non-human `SystemAccount` principals and their platform permission ceilings.                                                |
-| `UserApiKeyService`          | `features.apiKey.user: true`                                   | Creating, listing, updating, and permanently revoking personal `user_` API keys.                                                                 |
-| `WorkspaceApiKeyService`     | `features.workspace: true` & `features.apiKey.workspace: true` | Creating (including atomic `SERVICE_ACCOUNT` creation), listing, updating, and revoking `ws_` API keys.                                          |
-| `SystemApiKeyService`        | `features.admin: true` & `features.apiKey.system: true`        | Administrative issuance, listing, updating, and permanent revocation of `sys_` API keys.                                                         |
+| Service                      | Required Feature Flag                                                                     | Responsibility                                                                                                                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AuthService`                | Always enabled                                                                            | Sign-up, sign-in, social OAuth, sign-out, email verification, password reset/change, profile updates, self-deletion, and linked provider tokens. |
+| `UserService`                | Always enabled                                                                            | Authorized `User` lookups/pagination/counts, `getPasswordPolicy()`, `getEffectiveUserPermissions()`, `hasPermissions()`, and `isAdmin()`.        |
+| `SessionService`             | Always enabled                                                                            | Active session resolution, paginated user sessions, self/admin session revocation, and `setSessionCookie()`.                                     |
+| `AccountService`             | Always enabled                                                                            | Session-only paginated OAuth/credential `Account` inspection with secrets omitted.                                                               |
+| `WorkspaceService`           | `workspace.enabled: true` (`null` when disabled)                                          | Workspace creation, slug lookups, updates, permanent deletion, and platform workspace administration (`*PlatformWorkspace`).                     |
+| `WorkspaceMemberService`     | `workspace.enabled: true` (`null` when disabled)                                          | `USER` and `SERVICE_ACCOUNT` member queries/counts, role & permission assignment, member removal, and `leaveWorkspace()`.                        |
+| `WorkspaceInvitationService` | `workspace.enabled: true` (`null` when disabled)                                          | Creating, delivering, querying, accepting, rejecting, and canceling workspace email invitations.                                                 |
+| `AdminUserService`           | `admin.enabled: true` (`null` when disabled)                                              | Administrative user CRUD, `setUserRoles()`, `setUserPermissions()`, `setUserPassword()`, `banUser()` / `unbanUser()`, and user impersonation.    |
+| `SystemAccountService`       | `admin.enabled: true` (`null` when disabled)                                              | Managing independent non-human `SystemAccount` principals and their platform permission ceilings.                                                |
+| `UserApiKeyService`          | `apiKey.enabled` & `apiKey.user.enabled` (`null` when disabled)                           | Creating, listing, updating, and permanently revoking personal `user_` API keys.                                                                 |
+| `WorkspaceApiKeyService`     | `apiKey.enabled`, `workspace.enabled` & `apiKey.workspace.enabled` (`null` when disabled) | Creating (including atomic `SERVICE_ACCOUNT` creation), listing, updating, and revoking `ws_` API keys.                                          |
+| `SystemApiKeyService`        | `admin.enabled`, `apiKey.enabled` & `apiKey.system.enabled` (`null` when disabled)        | Administrative issuance, listing, updating, and permanent revocation of `sys_` API keys.                                                         |
 
 ## Section Guide
 

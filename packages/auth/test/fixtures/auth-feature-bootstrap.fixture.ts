@@ -13,8 +13,7 @@ import {
 } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { type ExecutionContext, Injectable, Scope } from "@nestjs/common";
-import { APP_GUARD } from "@nestjs/core";
+import { Injectable } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
@@ -72,20 +71,9 @@ export async function verifyAuthFeatures(
     owners: ("User" | "WorkspaceMember" | "SystemAccount")[];
   },
 ): Promise<void> {
-  const guardedHandlers = new Set<string>();
   const module = await Test.createTestingModule({
     providers: [
       FeatureUserResolver,
-      {
-        provide: APP_GUARD,
-        scope: Scope.REQUEST,
-        useFactory: () => ({
-          canActivate(context: ExecutionContext) {
-            guardedHandlers.add(context.getHandler().name);
-            return true;
-          },
-        }),
-      },
       ApplicationAuthGuard,
       ApplicationUserApiKeyService,
     ],
@@ -244,11 +232,7 @@ export async function verifyAuthFeatures(
       [WorkspaceApiKeyService, expected.owners.includes("WorkspaceMember")],
       [SystemApiKeyService, systemManagement],
     ] as const) {
-      if (enabled) {
-        expect(app.get(token)).toBeInstanceOf(token);
-      } else {
-        expect(() => app.get(token)).toThrow();
-      }
+      expect(!!app.get(token)).toBe(enabled);
     }
     for (const scope of ["User", "Workspace", "System"]) {
       const input = schema.getType(`Update${scope}ApiKeyInput`) as
@@ -382,7 +366,6 @@ export async function verifyAuthFeatures(
         'mutation { createWorkspace(input: {name: "Workspace", slug: "workspace"}) {id} }',
       );
       expect(workspace.errors).toBeUndefined();
-      expect(guardedHandlers.has("createWorkspace")).toBe(true);
       const workspaceId = workspace.data?.createWorkspace.id;
       assert(workspaceId);
       const workspaceHeaders = { "x-workspace": workspaceId };

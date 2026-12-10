@@ -522,13 +522,13 @@ describe("independent system accounts with real persistence and authentication",
         new SystemApiKeyService(
           em,
           {
-            features: { apiKey: { system: true } },
+            apiKey: { enabled: true, system: { enabled: true } },
           },
           createTestApiKeyService(em, {
-            features: { apiKey: { system: true } },
+            apiKey: { enabled: true, system: { enabled: true } },
           }),
           new SystemAccountService(em, {
-            features: { apiKey: { system: true } },
+            apiKey: { enabled: true, system: { enabled: true } },
           }),
         ).getSystemApiKeyPermissions(),
       ).rejects.toThrow("Administration is disabled");

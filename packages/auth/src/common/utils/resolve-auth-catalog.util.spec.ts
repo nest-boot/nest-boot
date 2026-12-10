@@ -11,12 +11,12 @@ describe("additive auth configuration", () => {
       roles: { editor: ["article:read"] },
     };
     const first = resolveAuthCatalog(
-      { features: { workspace: true }, user: configured },
+      { workspace: { enabled: true }, user: configured },
       "user",
     );
     expect(
       resolveAuthCatalog(
-        { features: { workspace: true }, user: configured },
+        { workspace: { enabled: true }, user: configured },
         "user",
       ),
     ).toBe(first);
@@ -29,10 +29,7 @@ describe("additive auth configuration", () => {
     );
     expect(
       resolveAuthCatalog(
-        {
-          features: { workspace: true },
-          user: { permissions: ["other:read"] },
-        },
+        { workspace: { enabled: true }, user: { permissions: ["other:read"] } },
         "user",
       ).permissions,
     ).not.toContain("article:read");
@@ -41,7 +38,7 @@ describe("additive auth configuration", () => {
   });
   it("extends permission catalogs and same-name roles while preserving built-in roles", () => {
     const options = {
-      features: { workspace: true },
+      workspace: { enabled: true },
       user: {
         permissions: ["article:read", "user:read"],
         roles: { admin: ["article:read"], editor: ["article:read"] },
@@ -66,19 +63,21 @@ describe("additive auth configuration", () => {
       expect(
         resolveAuthCatalog(
           {
-            features: { workspace: true },
+            workspace: { enabled: true },
             [scope]: {
+              ...(scope === "workspace" ? { enabled: true } : {}),
               permissions: [],
               roles: {},
             },
           },
           scope,
         ),
-      ).toEqual(resolveAuthCatalog({ features: { workspace: true } }, scope));
+      ).toEqual(resolveAuthCatalog({ workspace: { enabled: true } }, scope));
       const result = resolveAuthCatalog(
         {
-          features: { workspace: true },
+          workspace: { enabled: true },
           [scope]: {
+            ...(scope === "workspace" ? { enabled: true } : {}),
             permissions: ["article:read"],
           },
         },
@@ -96,7 +95,7 @@ describe("optional workspace behavior", () => {
     const user = { permissions: ["report:read"] };
     const disabled = resolveAuthCatalog({ user }, "user");
     const enabled = resolveAuthCatalog(
-      { user, features: { workspace: true } },
+      { user, workspace: { enabled: true } },
       "user",
     );
     expect(enabled.permissions).toContain("workspace:create");

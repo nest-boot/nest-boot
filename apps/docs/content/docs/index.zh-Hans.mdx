@@ -95,15 +95,15 @@ await app.listen(Number(configService.get("PORT") ?? 3000));
 
 ### 工程工具与基础原语
 
-| 包名                         | 文档入口                            | 核心职责                                                                                        |
-| ---------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)     | ESLint v9 flat config 预设（`app`、`library`、`base`）及 15 条领域/类型同步规则                 |
-| `@nest-boot/tsconfig`        | [工程规范与预设](/docs/tooling)     | 面向应用与库的 TypeScript 6 `NodeNext` 原生 ESM 共享配置                                        |
-| `@nest-boot/common`          | [通用基础原语](/docs/common)        | `@Public()`、单例核心 `ConfigurableModuleBuilder`、`ConditionalModule` 与 `configureController` |
-| `@nest-boot/config`          | [环境配置](/docs/config)            | `.env` / `.testing.env` 自动加载、`ConfigService`、`forFeature` 与 `registerAs`                 |
-| `@nest-boot/request-context` | [请求上下文](/docs/request-context) | 贯通 HTTP、GraphQL、队列、定时任务、CLI 与 REPL 的 `AsyncLocalStorage` 上下文                   |
-| `@nest-boot/repl`            | [REPL](/docs/repl)                  | 在独立进程内启动带请求上下文的 Nest 交互式会话                                                  |
-| `@nest-boot/middleware`      | [中间件编排](/docs/middleware)      | 支持拓扑顺序（`before`、`after`、`dependencies`）与路由排除的中间件管理                         |
+| 包名                         | 文档入口                            | 核心职责                                                                                |
+| ---------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)     | ESLint v9 flat config 预设（`app`、`library`、`base`）及 15 条领域/类型同步规则         |
+| `@nest-boot/tsconfig`        | [工程规范与预设](/docs/tooling)     | 面向应用与库的 TypeScript 6 `NodeNext` 原生 ESM 共享配置                                |
+| `@nest-boot/common`          | [通用基础原语](/docs/common)        | `@Public()`、单例核心 `ConfigurableModuleBuilder`、`ConditionalModule` 与动态控制器工厂 |
+| `@nest-boot/config`          | [环境配置](/docs/config)            | `.env` / `.testing.env` 自动加载、`ConfigService`、`forFeature` 与 `registerAs`         |
+| `@nest-boot/request-context` | [请求上下文](/docs/request-context) | 贯通 HTTP、GraphQL、队列、定时任务、CLI 与 REPL 的 `AsyncLocalStorage` 上下文           |
+| `@nest-boot/repl`            | [REPL](/docs/repl)                  | 在独立进程内启动带请求上下文的 Nest 交互式会话                                          |
+| `@nest-boot/middleware`      | [中间件编排](/docs/middleware)      | 支持拓扑顺序（`before`、`after`、`dependencies`）与路由排除的中间件管理                 |
 
 ### 数据持久化与 GraphQL API
 

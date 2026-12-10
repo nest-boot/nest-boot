@@ -1,6 +1,5 @@
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { DEFAULT_SYSTEM_ACCOUNT_PERMISSIONS } from "../constants/system-account.constants.js";
 
 const catalogs = new WeakMap<
@@ -60,7 +59,7 @@ export function resolveApiKeyPermissionCatalog(
         (permission) =>
           allowlist.has(permission) &&
           (scope !== "systemAccount" ||
-            resolveAuthFeatures(options).workspace ||
+            options.workspace?.enabled === true ||
             !permission.startsWith("workspace:")),
       ),
     ),

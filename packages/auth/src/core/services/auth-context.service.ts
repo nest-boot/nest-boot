@@ -26,7 +26,6 @@ import type { AuthContextPatch } from "../interfaces/auth-context-patch.interfac
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { buildRequestAbility } from "../utils/build-request-ability.util.js";
 import { clearAuthenticationContext } from "../utils/clear-authentication-context.util.js";
-import { resolveAuthFeatures } from "../utils/resolve-auth-features.util.js";
 
 /**
  * Internal coordinator synchronizing request identity, database RLS scope, CASL ability,
@@ -253,7 +252,7 @@ export class AuthContextService {
     user: User,
     workspace: Workspace | null,
   ): Promise<WorkspaceMember | null> {
-    if (!resolveAuthFeatures(this.options).workspace || !workspace) {
+    if (this.options.workspace?.enabled !== true || !workspace) {
       return null;
     }
     return await runAuthQuery(this.em, (em) =>
@@ -323,9 +322,10 @@ export class AuthContextService {
     member: WorkspaceMember | null;
     workspace: Workspace | null;
   } {
-    const member = resolveAuthFeatures(this.options).workspace
-      ? resolveRequestWorkspaceMember()
-      : null;
+    const member =
+      this.options.workspace?.enabled === true
+        ? resolveRequestWorkspaceMember()
+        : null;
     if (member) {
       RequestContext.set(WorkspaceMember, member);
     } else {

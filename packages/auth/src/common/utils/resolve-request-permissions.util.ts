@@ -4,7 +4,6 @@ import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.j
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { resolveRequestWorkspaceMember } from "../../workspace/utils/resolve-request-workspace-member.util.js";
 import { REQUEST_PERMISSIONS } from "../constants/resolve-request-permissions.constants.js";
 import type { RequestPermissions } from "../interfaces/request-permissions.interface.js";
@@ -32,9 +31,10 @@ export function resolveRequestPermissions(
     return cached.permissions;
   }
   const user = RequestContext.get(User);
-  const member = resolveAuthFeatures(options).workspace
-    ? resolveRequestWorkspaceMember()
-    : null;
+  const member =
+    options.workspace?.enabled === true
+      ? resolveRequestWorkspaceMember()
+      : null;
   const apiKey = getCurrentApiKey();
   const keyPermissions = Array.isArray(apiKey?.permissions)
     ? apiKey.permissions

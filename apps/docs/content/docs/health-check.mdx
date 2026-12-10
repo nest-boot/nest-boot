@@ -52,7 +52,7 @@ export class AppModule {}
 
 ## Mounting & Customizing the Endpoint (`forRoot` / `forRootAsync`)
 
-Bare `HealthCheckModule` only provides `HealthCheckRegistry`, `HealthCheckService`, and `HealthIndicatorService` without mounting an HTTP controller. To expose the readiness probe, call `HealthCheckModule.forRoot(options?)` (or `HealthCheckModule.forRootAsync(options)`) once in `AppModule`. If you do not want to expose `/health`, simply omit `HealthCheckModule.forRoot()` (or gate it with [`ConditionalModule.registerWhen`](/docs/common#3-conditionalmoduleregisterwhen)).
+Bare `HealthCheckModule` only provides `HealthCheckRegistry`, `HealthCheckService`, and `HealthIndicatorService` without mounting an HTTP controller. To expose the readiness probe, call `HealthCheckModule.forRoot(options?)` (or `HealthCheckModule.forRootAsync(options)`) once in `AppModule`.
 
 When mounted via `forRoot()` / `forRootAsync()`, `HealthCheckController` defaults to `GET /health` with:
 
@@ -63,27 +63,13 @@ When mounted via `forRoot()` / `forRootAsync()`, `HealthCheckController` default
 `path` and `decorators` are synchronous top-level options on both `forRoot` and `forRootAsync`:
 
 ```ts title="src/app/app.module.ts"
-import { ConditionalModule, Public } from "@nest-boot/common";
-import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { Public } from "@nest-boot/common";
 import { HealthCheckModule } from "@nest-boot/health-check";
 import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule,
-    ConditionalModule.registerWhen(
-      () =>
-        HealthCheckModule.forRoot({
-          path: "/health",
-          decorators: [Public()],
-        }),
-      {
-        imports: [ConfigModule],
-        inject: [ConfigService],
-        useFactory: (configService: ConfigService) =>
-          configService.get<string>("HEALTH_CHECK_ENABLED") !== "false",
-      },
-    ),
+    HealthCheckModule.forRoot({ path: "/readyz", decorators: [Public()] }),
   ],
 })
 export class AppModule {}

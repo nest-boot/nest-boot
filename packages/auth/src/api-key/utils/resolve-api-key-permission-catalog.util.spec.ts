@@ -7,7 +7,7 @@ describe("API key catalog snapshots", () => {
     (scope) => {
       const permission = scope === "member" ? "workspace:update" : "user:read";
       const options = {
-        features: { workspace: true },
+        workspace: { enabled: true },
         apiKey: {
           [scope === "member"
             ? "workspace"
@@ -40,7 +40,7 @@ describe("API key catalog snapshots", () => {
 
   it("reuses immutable catalogs and isolates scopes and module configurations", () => {
     const options = {
-      features: { workspace: true },
+      workspace: { enabled: true },
       apiKey: {
         user: { allowedPermissions: [], defaultPermissions: [] },
         workspace: {
@@ -66,7 +66,7 @@ describe("API key catalog snapshots", () => {
     options.apiKey.workspace.defaultPermissions.push("workspace:delete");
     expect(workspace.defaults).toEqual(["workspace:update"]);
     expect(
-      resolveApiKeyPermissionCatalog({ features: { workspace: true } }, "user")
+      resolveApiKeyPermissionCatalog({ workspace: { enabled: true } }, "user")
         .allowed,
     ).toContain("user:read");
   });

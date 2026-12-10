@@ -9,9 +9,11 @@ it.each([
   async ({ admin, user, owners }) => {
     await verifyAuthFeatures(
       {
-        features: {
-          admin,
-          apiKey: { system: true, user },
+        admin: { enabled: admin },
+        apiKey: {
+          enabled: true,
+          system: { enabled: true },
+          user: { enabled: user },
         },
       },
       { admin, workspace: false, owners: [...owners] },

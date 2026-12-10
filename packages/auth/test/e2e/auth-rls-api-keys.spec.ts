@@ -82,7 +82,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
           },
         },
       });
-      const options = withAuthTestFeatures({ features: { workspace: true } });
+      const options = withAuthTestFeatures({ workspace: { enabled: true } });
       const authContext = createTestAuthContext(em, options);
       const service = new WorkspaceMemberService(em, options, authContext);
       const resolver = new WorkspaceResolver(
@@ -96,7 +96,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
           stageIdentity({ user, workspace, member: actor });
           createTestAuthContext(
             undefined,
-            withAuthTestFeatures({ features: { workspace: true } }),
+            withAuthTestFeatures({ workspace: { enabled: true } }),
           ).refresh();
           const page = await service.getWorkspaceMemberConnectionByWorkspace(
             workspace,
@@ -161,13 +161,13 @@ describe("Auth services and native API-key RLS boundaries", () => {
       const options: AuthModuleOptions =
         role === "automation"
           ? {
-              features: { workspace: true },
               workspace: {
+                enabled: true,
                 defaultRole: "automation",
                 roles: { automation: ["workspace:read"] },
               },
             }
-          : { features: { workspace: true } };
+          : { workspace: { enabled: true } };
       const em = orm.em.fork({
         session: {
           role: "authenticated",
@@ -357,28 +357,28 @@ describe("Auth services and native API-key RLS boundaries", () => {
         });
         createTestAuthContext(
           undefined,
-          withAuthTestFeatures({ features: { workspace: true } }),
+          withAuthTestFeatures({ workspace: { enabled: true } }),
         ).refresh();
         const service = new WorkspaceApiKeyService(
           em,
           withAuthTestFeatures({
-            features: { workspace: true },
+            workspace: { enabled: true },
           }),
           createTestApiKeyService(
             em,
             withAuthTestFeatures({
-              features: { workspace: true },
+              workspace: { enabled: true },
             }),
           ),
           new WorkspaceMemberService(
             em,
             withAuthTestFeatures({
-              features: { workspace: true },
+              workspace: { enabled: true },
             }),
             createTestAuthContext(
               em,
               withAuthTestFeatures({
-                features: { workspace: true },
+                workspace: { enabled: true },
               }),
             ),
           ),
@@ -402,7 +402,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
         stageIdentity({ apiKey: inherited });
         createTestAuthContext(
           undefined,
-          withAuthTestFeatures({ features: { workspace: true } }),
+          withAuthTestFeatures({ workspace: { enabled: true } }),
         ).refresh();
         const fullPage = await service.getWorkspaceApiKeyConnection(workspace, {
           first: 10,
@@ -445,10 +445,10 @@ describe("Auth services and native API-key RLS boundaries", () => {
     const service = new WorkspaceMemberService(
       scoped,
       {
-        features: { workspace: true },
+        workspace: { enabled: true },
       },
       createTestAuthContext(scoped, {
-        features: { workspace: true },
+        workspace: { enabled: true },
       }),
     );
     const context = new RequestContext({ type: "test" });
@@ -467,7 +467,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
     await RequestContext.run(async () => {
       createTestAuthContext(
         undefined,
-        withAuthTestFeatures({ features: { workspace: true } }),
+        withAuthTestFeatures({ workspace: { enabled: true } }),
       ).refresh();
       const pendingWorkspace = await scoped.findOneOrFail(
         Workspace,

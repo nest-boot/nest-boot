@@ -255,8 +255,8 @@ describe("permission management", () => {
       "workspace:delete",
     ];
     const options = {
-      features: { workspace: true },
       workspace: {
+        enabled: true,
         permissions,
         creatorRole: "founder",
         roles: {

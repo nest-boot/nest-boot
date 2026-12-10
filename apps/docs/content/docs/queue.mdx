@@ -330,7 +330,7 @@ pnpm add @nest-boot/queue-api @nest-boot/auth @nest-boot/database @nest-boot/gra
 
 ### Registering `QueueApiModule`
 
-Call `QueueApiModule.forRoot()` in `AppModule` alongside `DatabaseModule`, `GraphQLModule`, and `AuthModule` to mount `JobResolver` (pass synchronous top-level `decorators` via `QueueApiModule.forRoot({ decorators })` or `QueueApiModule.forRootAsync({ decorators, imports, ... })` to attach extra class decorators such as rate-limit guards). Bare `QueueApiModule` only provides `JobService` and job synchronization without mounting `JobResolver`:
+Register `QueueApiModule.forRoot()` in `AppModule` to expose job queries. Pass resolver `decorators` at the top level of `forRoot()` or `forRootAsync()`. A static `QueueApiModule` import provides job services and synchronization without exposing queries.
 
 ```ts title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";

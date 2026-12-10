@@ -76,10 +76,13 @@ function createService(
   const hashServiceHash: Mock = vi.fn();
   const hashService = { hash: hashServiceHash } as unknown as HashService;
   const resolvedOptions = {
-    features: {
-      admin: true,
-      workspace: true,
-      apiKey: { user: true, workspace: true, system: true },
+    admin: { enabled: true },
+    workspace: { enabled: true },
+    apiKey: {
+      enabled: true,
+      user: { enabled: true },
+      workspace: { enabled: true },
+      system: { enabled: true },
     },
     emailAndPassword: {
       ...emailAndPassword,

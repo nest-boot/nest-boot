@@ -2,6 +2,7 @@ import {
   ConfigurableModuleBuilder,
   configureController,
 } from "@nest-boot/common";
+import { RouterModule } from "@nestjs/core";
 
 import { HealthCheckController } from "./controllers/health-check.controller.js";
 import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
@@ -17,12 +18,16 @@ export const {
   .setExtras<HealthCheckModuleOptions>(
     { path: undefined, decorators: undefined },
     (definition, extras) => {
-      const resolved = resolveHealthCheckOptions(extras);
+      const { path, decorators } = resolveHealthCheckOptions(extras);
       return {
         ...definition,
+        imports: [
+          ...(definition.imports ?? []),
+          RouterModule.register([{ path, module: definition.module }]),
+        ],
         controllers: [
           ...(definition.controllers ?? []),
-          configureController(HealthCheckController, resolved),
+          configureController(HealthCheckController, { decorators }),
         ],
       };
     },

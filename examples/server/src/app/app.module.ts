@@ -8,6 +8,7 @@ import { LoggerModule } from '@nest-boot/logger';
 import { MastraModule } from '@nest-boot/mastra';
 import { MetricsModule } from '@nest-boot/metrics';
 import { QueueModule } from '@nest-boot/queue';
+import { RequestContextModule } from '@nest-boot/request-context';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { ValidatorModule } from '@nest-boot/validator';
 import { Module } from '@nestjs/common';
@@ -29,6 +30,7 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
 @Module({
   imports: [
     ConfigModule,
+    RequestContextModule,
     LoggerModule,
     DatabaseDynamicModule,
     AuthDynamicModule,

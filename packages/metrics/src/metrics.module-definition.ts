@@ -2,6 +2,7 @@ import {
   ConfigurableModuleBuilder,
   configureController,
 } from "@nest-boot/common";
+import { RouterModule } from "@nestjs/core";
 
 import { MetricsController } from "./controllers/metrics.controller.js";
 import type { MetricsEndpointOptions } from "./interfaces/metrics-endpoint-options.interface.js";
@@ -18,12 +19,18 @@ export const {
   .setExtras<MetricsEndpointOptions>(
     { path: undefined, decorators: undefined },
     (definition, extras) => {
-      const resolved = resolveMetricsOptions(extras);
+      const { path, decorators } = resolveMetricsOptions(extras);
       return {
         ...definition,
+        imports: [
+          ...(definition.imports ?? []),
+          RouterModule.register([
+            { path: path ?? "/metrics", module: definition.module },
+          ]),
+        ],
         controllers: [
           ...(definition.controllers ?? []),
-          configureController(MetricsController, resolved),
+          configureController(MetricsController, { decorators }),
         ],
       };
     },

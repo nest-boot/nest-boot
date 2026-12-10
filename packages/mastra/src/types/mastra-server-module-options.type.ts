@@ -2,8 +2,14 @@ import type { MastraModuleOptions as MastraCoreModuleOptions } from "@mastra/nes
 
 export type MastraServerModuleOptions = Omit<
   MastraCoreModuleOptions,
-  "mastra" | "tools" | "auth" | "customRouteAuthConfig"
+  "prefix" | "mastra" | "tools" | "auth" | "customRouteAuthConfig"
 > & {
+  /** API mount path, defaulting to `/api/mastra`. */
+  path?: string;
+  /** API controller decorators, defaulting to GuardAuthorize("manage", Mastra). */
+  decorators?: ClassDecorator[];
+  /** Serve the Studio UI at `${path}/studio`. Defaults to true. */
+  studio?: boolean;
   /** Authentication belongs to NestJS guards and `@nest-boot/auth`. */
   auth?: never;
   /** Custom routes belong to NestJS controllers. */
@@ -18,6 +24,6 @@ export type MastraServerModuleOptions = Omit<
   middleware?: never;
   /** CORS belongs to the host NestJS application. */
   cors?: never;
-  /** Use `server.prefix` instead of `@mastra/core`'s `apiPrefix`. */
+  /** Use `path` instead of `@mastra/core`'s `apiPrefix`. */
   apiPrefix?: never;
 };

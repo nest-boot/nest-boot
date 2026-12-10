@@ -1,3 +1,4 @@
+import type { AuthModuleAdminOptions } from "../../admin/interfaces/auth-module-admin-options.interface.js";
 import type { AuthModuleApiKeyOptions } from "../../api-key/interfaces/auth-module-api-key-options.interface.js";
 import type {
   DEFAULT_WORKSPACE_PERMISSIONS,
@@ -11,7 +12,6 @@ import type {
 import type { AuthMaybePromise } from "../types/auth-maybe-promise.type.js";
 import type { AuthModuleProvider } from "../types/auth-module-provider.type.js";
 import type { BuildAbilityCallback } from "../types/build-ability-callback.type.js";
-import type { AuthFeaturesOptions } from "./auth-features-options.interface.js";
 import type { AuthModuleAccountOptions } from "./auth-module-account-options.interface.js";
 import type { AuthModuleEmailAndPasswordOptions } from "./auth-module-email-and-password-options.interface.js";
 import type { AuthModuleEmailVerificationOptions } from "./auth-module-email-verification-options.interface.js";
@@ -48,6 +48,8 @@ export interface AuthModuleOptions<
 
   /** OAuth account persistence and state-validation options. */
   account?: AuthModuleAccountOptions;
+  /** Optional administration APIs and independent system accounts. Disabled by default. */
+  admin?: AuthModuleAdminOptions;
 
   /** Session lifecycle and Cookie cache options. */
   session?: AuthModuleSessionOptions;
@@ -64,26 +66,19 @@ export interface AuthModuleOptions<
   /** Email verification delivery and lifecycle options. */
   emailVerification?: AuthModuleEmailVerificationOptions;
 
-  /** Optional workspace lifecycle, roles, and invitation options. Enable via top-level `features.workspace`. */
+  /** Optional workspace features. Set `enabled: true` to enable them. */
   workspace?: AuthModuleWorkspaceOptions<
     WorkspacePermission | (typeof DEFAULT_WORKSPACE_PERMISSIONS)[number],
     WorkspaceRole | keyof typeof DEFAULT_WORKSPACE_ROLES
   >;
 
-  /** API-key prefix and permission defaults and grant limits. Enable scopes via top-level `features.apiKey`. */
+  /** API-key prefix and permission defaults and grant limits. */
   apiKey?: AuthModuleApiKeyOptions<
     NoInfer<UserPermission | (typeof DEFAULT_USER_PERMISSIONS)[number]>,
     NoInfer<
       WorkspacePermission | (typeof DEFAULT_WORKSPACE_PERMISSIONS)[number]
     >
   >;
-
-  /**
-   * Internal resolved feature topology populated from top-level `features` extras.
-   * Configure features at the top level of `AuthModule.forRoot` / `AuthModule.forRootAsync`.
-   * @internal
-   */
-  readonly features?: AuthFeaturesOptions;
 
   /** Built-in social and custom OAuth providers, identified by `id`. */
   providers?: readonly AuthModuleProvider[];

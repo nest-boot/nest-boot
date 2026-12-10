@@ -51,7 +51,7 @@ export class AppModule {}
 
 ## 挂载与自定义探测端点（`forRoot` / `forRootAsync`）
 
-直接导入静态 `HealthCheckModule` 仅提供 `HealthCheckRegistry`、`HealthCheckService` 与 `HealthIndicatorService`，不会挂载任何 HTTP 控制器。如需对外暴露就绪探针，请在 `AppModule` 中调用一次 `HealthCheckModule.forRoot(options?)`（或 `HealthCheckModule.forRootAsync(options)`）；若不需要暴露 `/health` 端点，不调用 `HealthCheckModule.forRoot()` 即可（或配合 [`ConditionalModule.registerWhen`](/docs/common#3-conditionalmoduleregisterwhen) 按环境条件挂载）。
+直接导入静态 `HealthCheckModule` 仅提供 `HealthCheckRegistry`、`HealthCheckService` 与 `HealthIndicatorService`，不会挂载任何 HTTP 控制器。如需对外暴露就绪探针，请在 `AppModule` 中调用一次 `HealthCheckModule.forRoot(options?)`（或 `HealthCheckModule.forRootAsync(options)`）。
 
 通过 `forRoot()` / `forRootAsync()` 挂载后，`HealthCheckController` 默认位于 `GET /health`，并具备以下特性：
 
@@ -62,27 +62,13 @@ export class AppModule {}
 `path` 与 `decorators` 在 `forRoot` 和 `forRootAsync` 中均为同步顶层配置项：
 
 ```ts title="src/app/app.module.ts"
-import { ConditionalModule, Public } from "@nest-boot/common";
-import { ConfigModule, ConfigService } from "@nest-boot/config";
+import { Public } from "@nest-boot/common";
 import { HealthCheckModule } from "@nest-boot/health-check";
 import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule,
-    ConditionalModule.registerWhen(
-      () =>
-        HealthCheckModule.forRoot({
-          path: "/health",
-          decorators: [Public()],
-        }),
-      {
-        imports: [ConfigModule],
-        inject: [ConfigService],
-        useFactory: (configService: ConfigService) =>
-          configService.get<string>("HEALTH_CHECK_ENABLED") !== "false",
-      },
-    ),
+    HealthCheckModule.forRoot({ path: "/readyz", decorators: [Public()] }),
   ],
 })
 export class AppModule {}

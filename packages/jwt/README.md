@@ -22,17 +22,15 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-Use `JwtModule.forRoot` or `JwtModule.forRootAsync` to customize runtime options
-(such as `issuer`) or pass the synchronous top-level `jwks?: false | { path?, decorators? }`
-option to customize or omit the JWKS HTTP controller:
+Pass `path` and `decorators` at the top level of either registration method.
+Issuer, algorithm, rotation interval, and grace period support async factories.
 
 ```ts
 JwtModule.forRoot({
-  jwks: { path: "/.well-known/jwks.json", decorators: [Public()] },
+  path: "/keys/jwks.json",
+  decorators: [Public()],
+  alg: "ES256",
 });
-
-// Omit JwksController while keeping JwtService available
-JwtModule.forRoot({ jwks: false });
 ```
 
 The issuer defaults to `APP_URL`. Set `issuer` to override this value. Signing private keys are transparently encrypted at rest via `@EncryptedProperty({ context: "jwt", lazy: true, hidden: true })` using
@@ -46,7 +44,7 @@ to Ed25519, with 30 days each for the rotation interval and the grace period.
 
 Keep the JWKS route outside the global prefix when using the default well-known
 path. Use `app.get(JwtService).jwksPath` in the host application's prefix exclusions.
-`jwks.decorators` defaults to `[Public()]` from `@nest-boot/common` so global
+`decorators` defaults to `[Public()]` from `@nest-boot/common` so global
 authentication guards allow access automatically; pass additional class decorators
 (for example `[Public(), SkipThrottle()]` or `UseGuards(...)` / `UseInterceptors(...)`)
 when needed.

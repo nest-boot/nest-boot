@@ -5,11 +5,9 @@ import {
   type WorkflowFinishCallbackResult,
   type WorkflowStartCallbackInfo,
 } from "@mastra/core/workflows";
-import { MastraService } from "@mastra/nestjs";
 import { MastraStorageExporter, Observability } from "@mastra/observability";
 import { PostgresStore } from "@mastra/pg";
-import { type CanActivate, Injectable, Module, Scope } from "@nestjs/common";
-import { ModulesContainer } from "@nestjs/core";
+import { Injectable, Module, Scope } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
@@ -18,8 +16,6 @@ import {
   BaseStep,
   BaseTool,
   BaseWorkflow,
-  DEFAULT_MASTRA_SERVER_PREFIX,
-  MastraController,
   MastraModule,
 } from "../../src/index.js";
 import { MastraManager } from "../../src/mastra.manager.js";
@@ -192,7 +188,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
 
     try {
       const mastra = moduleRef.get(Mastra);
-      const mastraService = moduleRef.get(MastraService);
       const writerAgent = moduleRef.get(WriterAgent);
       const seoAgent = moduleRef.get(SeoReviewerAgent);
       const directAgent = moduleRef.get(DirectMastraAgent);
@@ -200,10 +195,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
       const publishWorkflow = moduleRef.get(ArticlePublishWorkflow);
       const customWorkflow = moduleRef.get(CustomIdWorkflow);
 
-      expect(mastraService.getMastra()).toBe(mastra);
-      expect(mastraService.getOptions().prefix).toBe(
-        DEFAULT_MASTRA_SERVER_PREFIX,
-      );
       expect(mastra.getStorage()).toBeInstanceOf(InMemoryStore);
       expect(mastra.observability).toBeInstanceOf(Observability);
       expect(z.uuidv7().safeParse(mastra.generateId()).success).toBe(true);
@@ -255,7 +246,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
     const syncModuleRef = await Test.createTestingModule({
       imports: [
         MastraModule.forRoot({
-          server: true,
           agents: {
             "preconfigured-agent": preconfiguredAgent,
           },
@@ -268,18 +258,6 @@ describe("MastraModule provider discovery & storage (e2e)", () => {
     await syncModuleRef.init();
 
     try {
-      const modulesContainer = syncModuleRef.get(ModulesContainer);
-      const controllerWrapper = [...modulesContainer.values()]
-        .flatMap((mod) => [...mod.controllers.values()])
-        .find((wrapper) => wrapper.instance instanceof MastraController);
-      expect(controllerWrapper?.metatype).toBeDefined();
-      const guards = Reflect.getMetadata(
-        "__guards__",
-        controllerWrapper?.metatype as object,
-      ) as CanActivate[];
-      expect(guards).toHaveLength(1);
-      expect(typeof guards[0]?.canActivate).toBe("function");
-
       const mastra = syncModuleRef.get(Mastra);
       expect(mastra.getAgent("preconfigured-agent")).toBe(preconfiguredAgent);
       expect(mastra.getAgent("writer")).toBe(syncModuleRef.get(WriterAgent));

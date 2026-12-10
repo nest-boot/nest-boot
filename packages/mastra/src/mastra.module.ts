@@ -1,32 +1,8 @@
-import { type DynamicModule, Module } from "@nestjs/common";
+import { Module } from "@nestjs/common";
 
 import { ConfigurableModuleClass } from "./mastra.module-definition.js";
 import { MastraCoreModule } from "./mastra-core.module.js";
-import type { MastraModuleAsyncOptions } from "./types/mastra-module-async-options.type.js";
 
-/**
- * NestJS-native Mastra module.
- *
- * Runs in headless mode by default (sharing a single `Mastra` instance and
- * automatically discovering all singleton `BaseAgent` / `Agent` and
- * `BaseWorkflow` / `Workflow` providers). When `server` is enabled via `forRoot`
- * or `forRootAsync`, mounts a configured `MastraController` at `server.prefix`
- * (defaulting to `/api/mastra`) and bundled Mastra Studio at `${prefix}/studio`.
- */
-@Module({
-  imports: [MastraCoreModule],
-  exports: [MastraCoreModule],
-})
-export class MastraModule extends ConfigurableModuleClass {
-  /**
-   * Configures `MastraModule` asynchronously. Headless unless `options.server`
-   * is enabled (`true` or an options object).
-   * @param options - Asynchronous Mastra module options.
-   * @returns Configured dynamic module.
-   */
-  static override forRootAsync(
-    options: MastraModuleAsyncOptions,
-  ): DynamicModule {
-    return super.forRootAsync(options);
-  }
-}
+/** Provides the shared Mastra runtime without registering HTTP endpoints. */
+@Module({ imports: [MastraCoreModule], exports: [MastraCoreModule] })
+export class MastraModule extends ConfigurableModuleClass {}

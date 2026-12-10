@@ -40,7 +40,7 @@ const fieldNames = (fields: { name: string }[]) =>
   fields.map(({ name }) => name);
 
 const authOptions: AuthModuleOptions = {
-  features: { workspace: true },
+  workspace: { enabled: true },
   user: { adminRoles: ["operator"], roles: { operator: [] } },
 };
 

@@ -31,7 +31,7 @@ describe("auth GraphQL schema", () => {
     registry?.onModuleDestroy();
   });
   it("builds the built-in schema without application type registration", async () => {
-    registry = new AuthEnumRegistry({ features: { workspace: true } });
+    registry = new AuthEnumRegistry({ workspace: { enabled: true } });
     const moduleRef = await Test.createTestingModule({
       imports: [GraphQLSchemaBuilderModule],
     }).compile();
