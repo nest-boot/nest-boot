@@ -57,6 +57,8 @@ export class AppModule {}
 
 When using `FileModule.forRootAsync`, pass structural `FileModuleExtras` (`fileRedirectController`, `temporaryFileUploadResolver`) synchronously at the top level and return runtime `FileModuleOptions` (`s3`, `upload`, `redirect`, `queue`) from `useFactory`.
 
+When upgrading, replace `redirect.enabled: false` with `fileRedirectController: false`. Move `redirect.path` and `redirect.decorators` to `fileRedirectController`, and move `upload.decorators` to `temporaryFileUploadResolver.decorators`. Replace the old `user` and `workspace` root options with imports of the corresponding scope modules. Startup rejects these legacy options.
+
 ### Environment Variables
 
 When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resolves configuration automatically via [`@nest-boot/config`](/docs/config):

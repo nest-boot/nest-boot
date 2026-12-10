@@ -36,6 +36,26 @@ export function resolveFileOptions(
     throw new Error("File redirect options must be an object");
   }
 
+  const { redirect, upload } = rawOptions;
+  if (
+    redirect &&
+    ("enabled" in redirect || "path" in redirect || "decorators" in redirect)
+  ) {
+    throw new Error(
+      "Move redirect.enabled, redirect.path and redirect.decorators to the top-level fileRedirectController option",
+    );
+  }
+  if (upload && "decorators" in upload) {
+    throw new Error(
+      "Move upload.decorators to the top-level temporaryFileUploadResolver option",
+    );
+  }
+  if ("user" in rawOptions || "workspace" in rawOptions) {
+    throw new Error(
+      "Replace file user and workspace options with UserFileModule and WorkspaceFileModule imports",
+    );
+  }
+
   return {
     ...rawOptions,
     s3: resolveS3Options(rawOptions.s3, configService),

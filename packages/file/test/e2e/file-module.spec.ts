@@ -220,6 +220,38 @@ describe("FileModule", () => {
     );
   });
 
+  it.each([
+    [{ redirect: { expiresIn: 60, enabled: false } }, "fileRedirectController"],
+    [
+      { redirect: { expiresIn: 60, path: "private-files" } },
+      "fileRedirectController",
+    ],
+    [{ redirect: { expiresIn: 60, decorators: [] } }, "fileRedirectController"],
+    [
+      { upload: { expiresIn: 60, decorators: [] } },
+      "temporaryFileUploadResolver",
+    ],
+    [{ user: { enabled: false } }, "UserFileModule and WorkspaceFileModule"],
+    [
+      { workspace: { enabled: false } },
+      "UserFileModule and WorkspaceFileModule",
+    ],
+  ] as const)(
+    "rejects legacy factory options %j",
+    async (legacy, replacement) => {
+      await expect(
+        compile(
+          FileModule.forRootAsync({
+            useFactory: () => ({
+              s3: { bucket: "registered-bucket" },
+              ...legacy,
+            }),
+          }),
+        ),
+      ).rejects.toThrow(replacement);
+    },
+  );
+
   it("reads S3 configuration through ConfigService instead of process.env directly", async () => {
     vi.stubEnv("APP_SECRET", "short");
     vi.stubEnv("S3_BUCKET", "ambient-bucket");
