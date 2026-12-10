@@ -2,7 +2,10 @@ import { mkdtempDisposable, readdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
-import { RequestContext } from "@nest-boot/request-context";
+import {
+  RequestContext,
+  RequestContextModule,
+} from "@nest-boot/request-context";
 import { ModuleRef } from "@nestjs/core";
 import { Test, type TestingModule } from "@nestjs/testing";
 
@@ -88,6 +91,26 @@ describe("TemporaryDirectoryModule configuration", () => {
       );
     } finally {
       await app.close();
+    }
+  });
+
+  it("leaves requests in an application without the module untouched", async () => {
+    const optedIn = await Test.createTestingModule({
+      imports: [TemporaryDirectoryModule],
+    }).compile();
+    const other = await Test.createTestingModule({
+      imports: [RequestContextModule],
+    }).compile();
+    try {
+      await RequestContext.run(
+        (context) => {
+          expect(context.get(TEMPORARY_DIRECTORY_ROOT)).toBeUndefined();
+        },
+        { type: "test", moduleRef: other.get(ModuleRef) },
+      );
+    } finally {
+      await other.close();
+      await optedIn.close();
     }
   });
 

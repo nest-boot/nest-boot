@@ -7,6 +7,7 @@ import {
   RequestContextModule,
 } from "@nest-boot/request-context";
 import { Global, Inject, Module, Optional } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 
 import type { TemporaryDirectoryModuleOptions } from "./interfaces/temporary-directory-module-options.interface.js";
 import { TEMPORARY_DIRECTORY_ROOT } from "./temporary-directory.constants.js";
@@ -45,8 +46,12 @@ export class TemporaryDirectoryCoreModule {
     RequestContext.registerMiddleware(
       "temporary-directory",
       async (context, next) => {
-        // The middleware registry also serves other Nest application contexts in this process.
-        const { basePath } = context.get(TemporaryDirectoryCoreModule) ?? this;
+        const core = context.get(TemporaryDirectoryCoreModule);
+        if (!core && context.get(ModuleRef)) {
+          return await next();
+        }
+        // Standalone RequestContext.run() calls have no Nest container to resolve.
+        const { basePath } = core ?? this;
         await mkdir(basePath, { recursive: true, mode: 0o700 });
         // A predictable parent under a shared system temp directory may already exist.
         const stat = await lstat(basePath);
