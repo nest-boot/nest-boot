@@ -12,20 +12,19 @@ import { ApplicationConfig } from "@nestjs/core";
 
 import {
   DEFAULT_FILE_URL_EXPIRES_IN,
-  FILE_REDIRECT_ROUTE_OPTIONS_TOKEN,
+  FILE_REDIRECT_PATH,
   MISSING_FILE_DOWNLOAD_SEGMENT,
   MODULE_OPTIONS_TOKEN,
 } from "../file.constants.js";
 import type { FileDownloadUrlOptions } from "../interfaces/file-download-url-options.interface.js";
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
 import type { FileRedirectOptions } from "../interfaces/file-redirect-options.interface.js";
-import type { FileRedirectRouteState } from "../interfaces/file-redirect-route-state.interface.js";
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
 import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js";
 import { isPermanentFileKey } from "../utils/is-permanent-file-key.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
-import { resolveDownloadPath } from "../utils/resolve-download-path.util.js";
+import { DEFAULT_FILE_PATH } from "../utils/resolve-download-path.util.js";
 import { FileStorageService } from "./file-storage.service.js";
 
 const DOWNLOAD_JWT_SCOPE = {
@@ -39,9 +38,7 @@ export class FileLinkService {
   private readonly downloadBasePath: string;
   private readonly downloadExpiresIn: number;
   private readonly redirectOptions: FileRedirectOptions;
-  private readonly redirectEnabled: boolean;
   private readonly downloadOrigin: string;
-  private readonly downloadPath: string;
 
   constructor(
     private readonly fileStorageService: FileStorageService,
@@ -51,14 +48,12 @@ export class FileLinkService {
     @Optional()
     private readonly applicationConfig?: ApplicationConfig,
     @Optional()
-    @Inject(FILE_REDIRECT_ROUTE_OPTIONS_TOKEN)
-    redirectRoute?: FileRedirectRouteState,
+    @Inject(FILE_REDIRECT_PATH)
+    private readonly downloadPath?: string,
   ) {
-    this.redirectEnabled = redirectRoute?.enabled ?? false;
     this.redirectOptions = options.redirect ?? {};
-    this.downloadPath = resolveDownloadPath(redirectRoute?.path);
     const base =
-      this.redirectEnabled && this.redirectOptions.baseURL
+      this.downloadPath && this.redirectOptions.baseURL
         ? new URL(this.redirectOptions.baseURL)
         : undefined;
     if (base && base.protocol !== "http:" && base.protocol !== "https:") {
@@ -88,7 +83,7 @@ export class FileLinkService {
     key: string,
     options: FileDownloadUrlOptions,
   ): Promise<string> {
-    if (!this.redirectEnabled) {
+    if (!this.downloadPath) {
       throw new Error("Storage downloads are disabled");
     }
     if (typeof options.subject !== "string" || !options.subject.trim()) {
@@ -150,7 +145,7 @@ export class FileLinkService {
    * @returns Decoded storage key when the link matches the download route, otherwise `undefined`.
    */
   parseFileDownloadUrl(url: string): string | undefined {
-    if (!this.redirectEnabled) {
+    if (!this.downloadPath) {
       return undefined;
     }
     const pathname = this.extractDownloadPathname(url);
@@ -186,7 +181,7 @@ export class FileLinkService {
    * @internal
    */
   async resolveRedirectUrl(key: string, token: unknown): Promise<string> {
-    if (!this.redirectEnabled) {
+    if (!this.downloadPath) {
       throw new NotFoundException();
     }
     if (typeof token !== "string" || !isPermanentFileKey(key)) {
@@ -243,7 +238,8 @@ export class FileLinkService {
   private appDownloadRoutePrefix(): string {
     const prefix =
       this.applicationConfig?.getGlobalPrefix().replace(/^\/+|\/+$/g, "") ?? "";
-    const routePath = `/${this.downloadPath}/*key`;
+    const path = this.downloadPath ?? DEFAULT_FILE_PATH;
+    const routePath = `/${path}/*key`;
     const excluded = this.applicationConfig
       ?.getGlobalPrefixOptions()
       .exclude?.some(
@@ -252,9 +248,7 @@ export class FileLinkService {
             route.requestMethod === RequestMethod.GET) &&
           route.pathRegex.test(routePath),
       );
-    return prefix && !excluded
-      ? `/${prefix}/${this.downloadPath}/`
-      : `/${this.downloadPath}/`;
+    return prefix && !excluded ? `/${prefix}/${path}/` : `/${path}/`;
   }
 
   private isObjectKey(key: string): boolean {

@@ -5,11 +5,11 @@ import { type DynamicModule, Module } from "@nestjs/common";
 
 import { FILE_REFERENCE_OWNERS } from "./file.constants.js";
 import { FileCoreModule } from "./file-core.module.js";
+import { FileFeatureModule } from "./file-feature.module.js";
 import { UserFileResolver } from "./resolvers/user-file.resolver.js";
 import { UserFilesResolver } from "./resolvers/user-files.resolver.js";
 import { UserFileService } from "./services/user-file.service.js";
 import type { UserFileReferenceOwner } from "./types/user-file-reference-owner.type.js";
-import { UserFileFeatureModule } from "./user-file-feature.module.js";
 import { createFileOwnerResolver } from "./utils/create-file-owner-resolver.util.js";
 import { resolveFileOwnerScope } from "./utils/resolve-file-owner-scope.util.js";
 
@@ -47,7 +47,7 @@ export class UserFileModule {
       TypeMetadataStorage.getObjectTypesMetadata().map(({ target }) => target),
     );
     return {
-      module: UserFileFeatureModule,
+      module: FileFeatureModule,
       imports: [UserFileModule],
       providers: [
         { provide: FILE_REFERENCE_OWNERS, useValue: entities },

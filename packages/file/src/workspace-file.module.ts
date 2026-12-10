@@ -5,13 +5,13 @@ import { type DynamicModule, Module } from "@nestjs/common";
 
 import { FILE_REFERENCE_OWNERS } from "./file.constants.js";
 import { FileCoreModule } from "./file-core.module.js";
+import { FileFeatureModule } from "./file-feature.module.js";
 import { WorkspaceFileResolver } from "./resolvers/workspace-file.resolver.js";
 import { WorkspaceFilesResolver } from "./resolvers/workspace-files.resolver.js";
 import { WorkspaceFileService } from "./services/workspace-file.service.js";
 import type { WorkspaceFileReferenceOwner } from "./types/workspace-file-reference-owner.type.js";
 import { createFileOwnerResolver } from "./utils/create-file-owner-resolver.util.js";
 import { resolveFileOwnerScope } from "./utils/resolve-file-owner-scope.util.js";
-import { WorkspaceFileFeatureModule } from "./workspace-file-feature.module.js";
 
 /**
  * Enables workspace-owned managed files (`WorkspaceFileService`, `WorkspaceFileResolver`,
@@ -52,7 +52,7 @@ export class WorkspaceFileModule {
       TypeMetadataStorage.getObjectTypesMetadata().map(({ target }) => target),
     );
     return {
-      module: WorkspaceFileFeatureModule,
+      module: FileFeatureModule,
       imports: [WorkspaceFileModule],
       providers: [
         { provide: FILE_REFERENCE_OWNERS, useValue: entities },

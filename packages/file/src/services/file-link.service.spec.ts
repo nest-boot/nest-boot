@@ -10,7 +10,6 @@ import {
 import { ApplicationConfig } from "@nestjs/core";
 
 import type { FileModuleOptions } from "../interfaces/file-module-options.interface.js";
-import type { FileRedirectRouteState } from "../interfaces/file-redirect-route-state.interface.js";
 import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
 
@@ -22,19 +21,25 @@ const getSignedUrlMock = vi.mocked(getSignedUrl);
  * @param options - Bucket and redirect settings for this test.
  * @param config - Application route prefix and exclusions.
  * @param jwt - Test signer and verifier.
- * @param redirectRoute - Synchronous redirect controller mount state.
+ * @param downloadPath - Registered download path, or null when disabled.
  * @returns The configured link service.
  */
 function createLinks(
   options: FileModuleOptions,
   config?: ApplicationConfig,
   jwt: Pick<JwtService, "sign" | "verify"> = { sign: vi.fn(), verify: vi.fn() },
-  redirectRoute: FileRedirectRouteState = { enabled: true, path: "files" },
+  downloadPath: string | null = "files",
 ) {
   const storage = FileStorageService.fromOptions({
     s3: { rootPath: "", bucketEndpoint: false, ...options.s3 },
   });
-  return new FileLinkService(storage, jwt, options, config, redirectRoute);
+  return new FileLinkService(
+    storage,
+    jwt,
+    options,
+    config,
+    downloadPath ?? undefined,
+  );
 }
 
 const keyBase = "files/2026/01/31/019b7cd3-9dad-71d1-80b4-00c04fd430c8";
@@ -134,7 +139,7 @@ describe("FileLinkService", () => {
       { s3: { bucket: "uploads" } },
       undefined,
       undefined,
-      { enabled: false, path: "files" },
+      null,
     );
     expect(disabled.parseFileDownloadUrl("/files/a.txt")).toBeUndefined();
     await expect(

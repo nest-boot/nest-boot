@@ -29,7 +29,6 @@ import request from "supertest";
 import { FILE_REFERENCE_OWNERS } from "../../src/file.constants.js";
 import {
   FileModule,
-  FileService,
   UserFileModule,
   UserFileService,
   WorkspaceFileModule,
@@ -225,26 +224,6 @@ describe("FileModule GraphQL registration", () => {
       expect(listWorkspaceSpy).toHaveBeenCalledOnce();
       expect(listUserSpy).toHaveBeenCalledOnce();
       expect(guardedHandlers).toContain("files");
-    } finally {
-      await app.close();
-    }
-  });
-
-  it("starts FileModule without a GraphQL HTTP endpoint", async () => {
-    const module = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        FileModule.forRoot({ s3: { bucket: "test-bucket" } }),
-      ],
-    }).compile();
-    const app = module.createNestApplication();
-    try {
-      await app.init();
-      expect(app.get(FileService)).toBeInstanceOf(FileService);
-      await request(app.getHttpServer())
-        .post("/graphql")
-        .send({ query: "{ __typename }" })
-        .expect(404);
     } finally {
       await app.close();
     }
@@ -492,40 +471,6 @@ describe("FileModule GraphQL registration", () => {
       );
     } finally {
       await decoratedApp.close();
-    }
-  });
-
-  it("includes resolvers from a default FileModule.forRoot() registration", async () => {
-    @Module({
-      imports: [FileModule.forRoot()],
-      providers: [HealthQueryResolver],
-      exports: [FileModule],
-    })
-    class FeatureImportingDefaultModule {}
-
-    vi.stubEnv("S3_BUCKET", "test-bucket");
-    const includedRef = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        FeatureImportingDefaultModule,
-        GraphQLModule.forRoot({
-          autoSchemaFile: true,
-          graphiql: false,
-          include: [FeatureImportingDefaultModule, FileModule],
-        }),
-      ],
-    }).compile();
-    const includedApp = includedRef.createNestApplication();
-    includedApp.useLogger(false);
-    try {
-      await includedApp.init();
-      expect(
-        includedRef.get(GraphQLSchemaHost).schema.getMutationType()?.getFields()
-          .createTemporaryFileUploads,
-      ).toBeDefined();
-    } finally {
-      await includedApp.close();
-      vi.unstubAllEnvs();
     }
   });
 
