@@ -68,15 +68,15 @@ it.each(["process.stdin", "server"])(
 );
 
 it.skipIf(process.platform === "win32")(
-  "finishes Nest shutdown before honoring SIGTERM",
+  "closes the standalone session gracefully on SIGTERM",
   async () => {
-    const { signal, output } = await run(`
+    const { code, signal, output } = await run(`
     const server = await repl(Root);
     server.once("exit", () => console.log("TERMINAL_CLOSED"));
-    setInterval(() => {}, 60000);
     process.kill(process.pid, "SIGTERM");
   `);
-    expect(signal).toBe("SIGTERM");
+    expect(signal).toBeNull();
+    expect(code).toBe(0);
     expect(output).toMatch(
       /TERMINAL_CLOSED[\s\S]*MIDDLEWARE_DONE[\s\S]*NEST_CLOSED/,
     );
@@ -166,7 +166,8 @@ it.each(["signal", "stdin"])(
     );
     if (reason === "signal") {
       expect(output).toContain("NEST_CLOSED SIGTERM");
-      expect(signal).toBe("SIGTERM");
+      expect(signal).toBeNull();
+      expect(code).toBe(0);
     } else {
       expect(code).toBe(1);
     }
@@ -191,14 +192,16 @@ it("handles another input error raised while restoring the terminal", async () =
 });
 
 it.skipIf(process.platform === "win32")(
-  "honors a once-listener prepended by the host after startup",
+  "leaves the host running after closing Nest on SIGTERM",
   async () => {
     const { code, signal, output } = await run(`
     await repl(Root);
-    process.prependOnceListener("SIGTERM", () => console.log("HANDLED"));
+    process.prependOnceListener("SIGTERM", () => {
+      setTimeout(() => console.log("HOST_FINISHED"), 100);
+    });
     process.kill(process.pid, "SIGTERM");
   `);
-    expect(output).toContain("HANDLED");
+    expect(output).toMatch(/NEST_CLOSED SIGTERM[\s\S]*HOST_FINISHED/);
     expect(signal).toBeNull();
     expect(code).toBe(0);
   },
@@ -207,13 +210,14 @@ it.skipIf(process.platform === "win32")(
 it.skipIf(process.platform === "win32")(
   "honors SIGTERM after readline closed during an unfinished evaluation",
   async () => {
-    const { signal, output } = await run(`
+    const { code, signal, output } = await run(`
     const server = await repl(Root);
     server.once("close", () => process.kill(process.pid, "SIGTERM"));
     server.context.closeTerminal = () => server.close();
     process.stdin.push("await new Promise(() => setImmediate(closeTerminal))\\n");
   `);
-    expect(signal).toBe("SIGTERM");
+    expect(signal).toBeNull();
+    expect(code).toBe(0);
     expect(output).toMatch(/MIDDLEWARE_DONE[\s\S]*NEST_CLOSED SIGTERM/);
   },
 );

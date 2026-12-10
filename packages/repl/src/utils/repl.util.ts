@@ -22,25 +22,11 @@ export async function repl(module: Type | DynamicModule): Promise<REPLServer> {
   });
   let started = false;
   const termination = new AbortController();
-  let resumeDefaultTermination = false;
-  // A prepended once-listener removes itself synchronously before it runs.
-  // Count it for this delivery, but not for a later OS signal.
-  let removedHostListener = false;
-  const onRemoveListener = (event: string | symbol) => {
-    if (event === "SIGTERM") {
-      removedHostListener = true;
-      queueMicrotask(() => {
-        removedHostListener = false;
-      });
-    }
-  };
+  // Closing the session releases Nest's resources. The host owns process exit.
   const onSigterm = () => {
-    resumeDefaultTermination ||=
-      !removedHostListener && process.listenerCount("SIGTERM") === 1;
     termination.abort();
   };
-  process.on("removeListener", onRemoveListener);
-  process.prependListener("SIGTERM", onSigterm);
+  process.on("SIGTERM", onSigterm);
   /**
    * Keeps middleware active until the terminal exits.
    * @param publish - Resolves the caller with the running REPL.
@@ -50,12 +36,11 @@ export async function repl(module: Type | DynamicModule): Promise<REPLServer> {
       const { globalScope } = new ReplContext(app);
       Logger.log(REPL_INITIALIZED_MESSAGE);
       await RequestContext.run(
-        async () => {
-          await runReplSession(globalScope, termination.signal, (server) => {
+        () =>
+          runReplSession(globalScope, termination.signal, (server) => {
             started = true;
             publish(server);
-          });
-        },
+          }),
         { moduleRef: app.get(ModuleRef), parent: null, type: "repl" },
       );
       if (!started) {
@@ -69,14 +54,7 @@ export async function repl(module: Type | DynamicModule): Promise<REPLServer> {
         const context: Pick<NestApplicationContext, "close"> = app;
         await context.close(termination.signal.aborted ? "SIGTERM" : undefined);
       } finally {
-        process.off("removeListener", onRemoveListener);
         process.off("SIGTERM", onSigterm);
-        if (
-          resumeDefaultTermination &&
-          process.listenerCount("SIGTERM") === 0
-        ) {
-          process.kill(process.pid, "SIGTERM");
-        }
       }
     }
   }
