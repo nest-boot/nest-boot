@@ -8,21 +8,17 @@ export class TemporaryDirectoryRoot implements AsyncDisposable {
   private closed = false;
 
   /**
-   * @param basePath - Shared parent directory under the system temporary directory.
-   */
-  constructor(private readonly basePath: string) {}
-
-  /**
    * Allocates a child, sharing the initial root allocation across callers.
+   * @param basePath - Shared parent directory of the calling application.
    * @param namespace - Optional validated namespace.
    * @returns The unique child directory path.
    * @throws {Error} When the owning context has finished.
    */
-  async create(namespace?: string): Promise<string> {
+  async create(basePath: string, namespace?: string): Promise<string> {
     if (this.closed) {
       throw new Error("Temporary directory context has finished");
     }
-    this.directory ??= this.allocateRoot().catch((error: unknown) => {
+    this.directory ??= this.allocateRoot(basePath).catch((error: unknown) => {
       this.directory = undefined;
       throw error;
     });
@@ -50,22 +46,23 @@ export class TemporaryDirectoryRoot implements AsyncDisposable {
   }
 
   /**
+   * @param basePath - Shared parent directory under the system temp directory.
    * @returns The disposable root directory.
    * @throws {Error} If the shared parent is outside the application's control.
    */
-  private async allocateRoot() {
-    await mkdir(this.basePath, { recursive: true, mode: 0o700 });
-    const stat = await lstat(this.basePath);
+  private async allocateRoot(basePath: string) {
+    await mkdir(basePath, { recursive: true, mode: 0o700 });
+    const stat = await lstat(basePath);
     const uid = process.getuid?.();
     if (
       !stat.isDirectory() ||
       (uid !== undefined && (stat.uid !== uid || (stat.mode & 0o022) !== 0))
     ) {
       throw new Error(
-        `Temporary base directory must be owned and controlled by the application user: ${this.basePath}`,
+        `Temporary base directory must be owned and controlled by the application user: ${basePath}`,
       );
     }
-    return await mkdtempDisposable(`${this.basePath}${sep}`);
+    return await mkdtempDisposable(`${basePath}${sep}`);
   }
 
   /**

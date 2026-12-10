@@ -185,6 +185,13 @@ describe("TemporaryDirectoryModule configuration", () => {
           },
           { type: "test", moduleRef: app.get(ModuleRef) },
         );
+        await RequestContext.run(
+          async () => {
+            const child = await service.create();
+            expect(dirname(dirname(child))).toBe(base.path);
+          },
+          { type: "worker" },
+        );
         expect(await readdir(base.path)).toEqual([]);
       } finally {
         await otherApp.close();
