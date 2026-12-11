@@ -1,5 +1,5 @@
-/** Synchronous HTTP endpoint options for {@link MetricsModule}. */
-export interface MetricsControllerOptions {
+/** Synchronous module registration extras for {@link MetricsModule}. */
+export interface MetricsModuleExtrasOptions {
   /** HTTP route path, defaulting to `"/metrics"`. */
   path?: string;
 

@@ -9,4 +9,4 @@
 
 Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Requires `@nestjs/common` 12.6.1 or later in the v12 series for decorators that return a replacement class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
 
-Use `MetricsControllerOptions` for the metrics controller path and decorators. `MetricsEndpointOptions` is a deprecated alias.
+Use `MetricsModuleExtrasOptions` for the metrics controller path and decorators. `MetricsEndpointOptions` is a deprecated alias.

@@ -1,4 +1,4 @@
-import type { MetricsControllerOptions } from "../interfaces/metrics-controller-options.interface.js";
+import type { MetricsModuleExtrasOptions } from "../interfaces/metrics-module-extras-options.interface.js";
 
-/** @deprecated Use `MetricsControllerOptions`. */
-export type MetricsEndpointOptions = MetricsControllerOptions;
+/** @deprecated Use `MetricsModuleExtrasOptions`. */
+export type MetricsEndpointOptions = MetricsModuleExtrasOptions;
