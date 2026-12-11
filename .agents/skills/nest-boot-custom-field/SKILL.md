@@ -10,11 +10,13 @@ description: Add workspace-scoped dynamic custom fields, role-restricted field d
 ## Core Principles
 
 1. **Register owners per domain via `CustomFieldModule.forFeature([Owner])` (no root import needed).**
-   - In each domain module whose entity owns custom fields, import `CustomFieldModule.forFeature([Issue])`. This registers owner field resolvers, collects the current application’s owners into the process-wide `CustomFieldOwnerType` enum (such as `ISSUE` / `PROJECT`), mounts root GraphQL definition queries/mutations once when at least one owner is registered, wires `CustomFieldDefinition` and `CustomFieldRetentionScheduler`, and exports `CustomFieldService` so the domain module can inject it directly without also importing bare `CustomFieldModule`. `AppModule` does not need to import `CustomFieldModule`.
+   - Import `CustomFieldModule.forFeature([Issue])` in the owning domain module. Register each owner once and at least one owner across the application to populate `CustomFieldOwnerType`. The feature re-exports `CustomFieldModule` for direct `CustomFieldService` injection.
+   - `CustomFieldModule` hosts the root definition operations and a shared resolver for all GraphQL types implementing `HasCustomFields`. The core module shares `CustomFieldService`, `CustomFieldDefinition` registration, and `CustomFieldRetentionScheduler`.
    - Bootstrap through `NestFactory` from `@nest-boot/common` and start a fresh process to change the registered owners. After feature discovery, `GraphQLSchemaFactory.create()` and the executable schema see the same enum members.
    - In service-only modules that do not own custom fields but inject `CustomFieldService`, import bare `CustomFieldModule`.
 
 2. **Compose `mixinCustomFields` (`HasCustomFields`) on the entity and `mixinCustomFieldsInput` on DTOs.**
+   - Use `HasCustomFields` for both the TypeScript property contract and the GraphQL interface. Leave the JSONB property undecorated by `@Field` so all GraphQL reads use the shared resolver's permission checks.
    - Entity: `@ObjectType({ implements: () => [HasCustomFields] }) @Entity() export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity))` — adds a `GIN`-indexed `customFields` JSONB column (`defaultRaw: "'{}'::jsonb"`) keyed internally by `CustomFieldDefinition.id`.
    - Input DTOs: `export class CreateIssueInput extends mixinCustomFieldsInput()` (adds `customFields?: CustomFieldValueInput[] | null` validated by `changesSchema.nullish()`), and `UpdateIssueInput extends ZodPartialType(CreateIssueInput, PartialType)`.
 

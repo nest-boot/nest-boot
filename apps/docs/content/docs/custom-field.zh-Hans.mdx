@@ -18,8 +18,10 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 
 ## 模块注册
 
-1. 在每个支持自定义字段的业务领域模块中调用 `CustomFieldModule.forFeature([Owner])`。该调用会注册宿主实体类、挂载其 `HasCustomFields` GraphQL 字段解析器，在应用内至少注册了一个宿主实体时自动单例挂载 `CustomFieldRootResolver` 根级字段定义查询与变更，自动注册核心 `CustomFieldDefinition` 实体与 `CustomFieldRetentionScheduler` 定时清理任务，并**导出 `CustomFieldService`**，领域模块可以直接注入该服务，无需额外导入静态 `CustomFieldModule`，根模块 `AppModule` 也无需额外导入 `CustomFieldModule`。
-2. 对于自身不拥有自定义字段、仅需注入 `CustomFieldService` 的纯服务消费模块，直接导入静态 `CustomFieldModule`。
+1. 在 `Issue` 所属的业务模块中导入 `CustomFieldModule.forFeature([Issue])`。每个宿主只注册一次。整个应用至少要注册一个宿主，GraphQL 才能生成 `CustomFieldOwnerType` 枚举。业务模块可以直接注入 `CustomFieldService`，无需在 `AppModule` 中额外导入。
+2. 只使用 `CustomFieldService` 的模块可以直接导入 `CustomFieldModule`，由其他业务模块注册宿主。
+
+`CustomFieldModule` 提供字段定义的查询和变更操作，并为 `HasCustomFields` 提供共享的字段解析器。在每个宿主的 GraphQL 对象类型上声明 `implements: () => [HasCustomFields]`，即可查询 `customField` 和 `customFields`。所有宿主共享核心模块中的服务、`CustomFieldDefinition` 实体注册和定时清理任务。
 
 Nest Boot 收集各模块通过 `forFeature()` 注册的宿主，然后在生成 schema 前调用 `registerEnumType()`。例如，`Issue` 和 `Project` 对应枚举成员 `ISSUE` 和 `PROJECT`。每个进程只设置一次枚举。通过 `@nest-boot/common` 的 `NestFactory` 启动应用。重启或更换宿主时，请使用新的进程。生成的 SDL 和在已配置应用中直接调用 `GraphQLSchemaFactory.create()` 都会包含这些成员。
 
@@ -71,6 +73,8 @@ export class IssueModule {}
 ## 宿主实体与输入 DTO 组合
 
 ### 实体组合（`mixinCustomFields` 与 `HasCustomFields`）
+
+`HasCustomFields` 同时声明实体上 JSONB 属性的 TypeScript 类型和 GraphQL 接口。请勿直接公开存储的 JSON 文档。共享解析器会先检查权限，再按请求的键返回字段值。
 
 在 `mixinWorkspace(BaseEntity)` 之上叠加 `mixinCustomFields(...)`，并在 `@ObjectType` 中声明 `implements: () => [HasCustomFields]`：
 

@@ -7,7 +7,7 @@ import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.s
 /**
  * Registers the owners of the process's Nest application before schema generation.
  * @param names - Class names collected from active feature modules.
- * @throws {Error} When enum members collide or owners differ from the registered set.
+ * @throws {Error} When owners are missing, enum members collide, or the registered set changes.
  */
 export function registerCustomFieldOwnerEnum(names: Iterable<string>): void {
   const values: Record<string, string> = {};
@@ -26,7 +26,9 @@ export function registerCustomFieldOwnerEnum(names: Iterable<string>): void {
   }
   const keys = Object.keys(values);
   if (keys.length === 0) {
-    return;
+    throw new Error(
+      "Register at least one custom field owner with CustomFieldModule.forFeature([Owner]).",
+    );
   }
 
   const registeredCount = Object.keys(CustomFieldOwnerType).length;

@@ -2,7 +2,7 @@ import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
 import { BaseEntity } from "@nest-boot/database";
 import { ObjectType } from "@nest-boot/graphql";
 
-import type { WithCustomFields } from "../interfaces/with-custom-fields.interface.js";
+import type { HasCustomFields } from "../interfaces/has-custom-fields.interface.js";
 import type { JsonValue } from "../types/json-value.type.js";
 
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
@@ -14,7 +14,7 @@ const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
  */
 export function mixinCustomFields<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
-): EntityCtor<InstanceType<TBase> & WithCustomFields> {
+): EntityCtor<InstanceType<TBase> & HasCustomFields> {
   if (
     typeof base !== "function" ||
     (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
@@ -26,7 +26,7 @@ export function mixinCustomFields<TBase extends EntityCtor<BaseEntity>>(
 
   const cached = mixinCache.get(base);
   if (cached) {
-    return cached as EntityCtor<InstanceType<TBase> & WithCustomFields>;
+    return cached as EntityCtor<InstanceType<TBase> & HasCustomFields>;
   }
 
   const schema = defineEntity({
@@ -46,7 +46,7 @@ export function mixinCustomFields<TBase extends EntityCtor<BaseEntity>>(
   ObjectType({ isAbstract: true })(schema.class);
 
   const created = schema.class as EntityCtor<
-    InstanceType<TBase> & WithCustomFields
+    InstanceType<TBase> & HasCustomFields
   >;
   mixinCache.set(base, created);
   return created;

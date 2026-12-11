@@ -8,7 +8,7 @@ import { registerCustomFieldOwnerEnum } from "./register-custom-field-owner-enum
  * Collects the feature registrations visible to this Nest application.
  * @param discoveryService - Provider discovery for the application container.
  * @returns The single registration for each resource key.
- * @throws {Error} When owner classes have duplicate names or GraphQL enum members.
+ * @throws {Error} When owners are missing or have duplicate names or GraphQL enum members.
  */
 export function collectCustomFieldOwners(discoveryService: DiscoveryService) {
   const entities = new Map<string, CustomFieldOwnerClass>();

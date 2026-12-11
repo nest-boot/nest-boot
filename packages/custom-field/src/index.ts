@@ -4,7 +4,6 @@ export { CustomFieldDefinition } from "./entities/custom-field-definition.entity
 export { CustomFieldType } from "./enums/custom-field-type.enum.js";
 export { type CustomFieldsInput } from "./interfaces/custom-fields-input.interface.js";
 export { HasCustomFields } from "./interfaces/has-custom-fields.interface.js";
-export { type WithCustomFields } from "./interfaces/with-custom-fields.interface.js";
 export { changesSchema } from "./schemas/custom-field-changes.schema.js";
 export { CustomFieldService } from "./services/custom-field.service.js";
 export { mixinCustomFields } from "./utils/mixin-custom-fields.util.js";
