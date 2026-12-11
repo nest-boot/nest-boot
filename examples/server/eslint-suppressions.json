@@ -1,0 +1,17 @@
+{
+  "src/app/issue-status/services/issue-status.service.ts": {
+    "nest-boot/database-prefer-repository": {
+      "count": 1
+    }
+  },
+  "src/app/issue/services/issue.service.ts": {
+    "nest-boot/database-prefer-repository": {
+      "count": 1
+    }
+  },
+  "src/app/project/services/project.service.ts": {
+    "nest-boot/database-prefer-repository": {
+      "count": 1
+    }
+  }
+}

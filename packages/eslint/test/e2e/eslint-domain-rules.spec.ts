@@ -407,7 +407,7 @@ export class BillingModule {}
           ({ ruleId }) => ruleId === "nest-boot/database-prefer-repository",
         )
         .map(({ messageId }) => messageId),
-    ).toEqual(["preferRepository"]);
+    ).toEqual(["preferRepository", "requireRepository"]);
 
     const moduleResult = results.find((r) => r.filePath === moduleFile);
     expect(moduleResult?.messages).toEqual([]);

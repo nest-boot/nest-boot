@@ -47,10 +47,10 @@ const typedRuleTester = new RuleTester({
 
 typedRuleTester.run("database-prefer-repository", rule, {
   valid: [
-    // Entities without a dedicated @Repository may still use EntityManager directly.
+    // Non-service helpers may use EntityManager for entities without a dedicated repository.
     `
       ${setup}
-      class AuditService {
+      class AuditHelper {
         constructor(private readonly em: EntityManager) {}
         async manage(log: AuditLog) {
           const created = this.em.create(AuditLog, { id: "1" });
@@ -143,7 +143,7 @@ typedRuleTester.run("database-prefer-repository", rule, {
     // Raw query builder table names do not trigger entity checks.
     `
       ${setup}
-      class RawQueryService {
+      class RawQueryHelper {
         constructor(private readonly em: SqlEntityManager) {}
         build() {
           const args = [User, {}] as const;
@@ -209,6 +209,30 @@ typedRuleTester.run("database-prefer-repository", rule, {
     },
   ],
   invalid: [
+    {
+      filename: "audit.service.ts",
+      code: `${header}
+        @Entity() class AuditLog extends BaseEntity {}
+        function save(em: EntityManager, entry: AuditLog) {
+          return em.transactional(async tx => {
+            tx.create(AuditLog, {});
+            tx.assign(entry, {});
+            await tx["findOne"](AuditLog, {});
+            await tx.nativeDelete(AuditLog, {});
+            await tx.flush();
+          });
+        }`,
+      errors: Array.from({ length: 4 }, () => ({
+        messageId: "requireRepository" as const,
+      })),
+    },
+    {
+      code: `${header}
+        class AuditService {
+          read(em: SqlEntityManager) { return em.execute("select 1"); }
+        }`,
+      errors: [{ messageId: "requireRepository" }],
+    },
     {
       code: `
         ${setup}

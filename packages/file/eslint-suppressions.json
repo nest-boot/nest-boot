@@ -1,0 +1,12 @@
+{
+  "src/services/file-lifecycle.service.ts": {
+    "nest-boot/database-prefer-repository": {
+      "count": 11
+    }
+  },
+  "src/services/file.service.ts": {
+    "nest-boot/database-prefer-repository": {
+      "count": 4
+    }
+  }
+}
