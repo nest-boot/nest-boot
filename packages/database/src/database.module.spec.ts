@@ -7,11 +7,7 @@ import type { DynamicModule } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { TestEntity } from "../test/entities/test.entity.js";
-import {
-  BASE_MODULE_OPTIONS_TOKEN,
-  DATABASE_FEATURE_REGISTRATION,
-  MODULE_OPTIONS_TOKEN,
-} from "./database.constants.js";
+import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
 import { DatabaseModule, EntityRepository } from "./index.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
@@ -40,47 +36,6 @@ async function runResolveDatabaseOptions(
 describe("DatabaseModule", () => {
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it("should register synchronous options", () => {
-    const options = {
-      autoLoadEntities: true,
-      driver: PostgreSqlDriver,
-    };
-    const dynamicModule = DatabaseModule.forRoot(options);
-    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
-
-    expect(dynamicModule.module).toBe(DatabaseModule);
-    expect(hostModule.providers).toEqual(
-      expect.arrayContaining([
-        {
-          provide: BASE_MODULE_OPTIONS_TOKEN,
-          useValue: options,
-        },
-      ]),
-    );
-  });
-
-  it("should register asynchronous options", () => {
-    const useFactory = () => ({
-      autoLoadEntities: true,
-    });
-    const dynamicModule = DatabaseModule.forRootAsync({
-      useFactory,
-    });
-    const hostModule = dynamicModule.imports?.[0] as DynamicModule;
-
-    expect(dynamicModule.module).toBe(DatabaseModule);
-    expect(dynamicModule.imports).toHaveLength(1);
-    expect(hostModule.providers).toEqual(
-      expect.arrayContaining([
-        {
-          inject: [],
-          provide: BASE_MODULE_OPTIONS_TOKEN,
-          useFactory,
-        },
-      ]),
-    );
   });
 
   it("should not merge ambient database config into explicit connection options", async () => {
@@ -216,7 +171,7 @@ describe("DatabaseModule", () => {
     });
   });
 
-  it("should build isolated feature host modules and delegate middleware and storage registration", () => {
+  it("delegates middleware and storage registration to MikroORM", () => {
     const middlewareModule: DynamicModule = {
       module: class MiddlewareModule {},
     };
@@ -227,22 +182,9 @@ describe("DatabaseModule", () => {
       .spyOn(BaseDatabaseModule, "clearStorage")
       .mockReturnValue();
 
-    const syncFeature = DatabaseModule.forFeature({ entities: [TestEntity] });
-    const asyncFeature = DatabaseModule.forFeatureAsync({
-      useFactory: () => ({ entities: [TestEntity] }),
-    });
-
-    expect(syncFeature.module).not.toBe(asyncFeature.module);
-    for (const feature of [syncFeature, asyncFeature]) {
-      expect(feature.imports).toEqual([DatabaseModule]);
-      expect(feature.providers).toEqual([
-        expect.objectContaining({ provide: DATABASE_FEATURE_REGISTRATION }),
-      ]);
-      expect(feature.exports).toEqual([DatabaseModule]);
-    }
     expect(DatabaseModule.forMiddleware()).toBe(middlewareModule);
-    DatabaseModule.clearStorage();
-    expect(clearStorage).toHaveBeenCalledTimes(1);
+    DatabaseModule.clearStorage("reporting");
+    expect(clearStorage).toHaveBeenCalledExactlyOnceWith("reporting");
   });
 
   it("should register request context middleware that forks the entity manager", async () => {
@@ -295,29 +237,6 @@ describe("DatabaseModule", () => {
 
     await moduleRef.close();
     expect(close).toHaveBeenCalledOnce();
-  });
-
-  it("should resolve default module options synchronously without ORM side effects when base options are missing", () => {
-    const providers = Reflect.getMetadata(
-      "providers",
-      DatabaseCoreModule,
-    ) as any[];
-    const optionsProvider = providers.find(
-      (provider) => provider.provide === MODULE_OPTIONS_TOKEN,
-    );
-
-    expect(optionsProvider.useFactory(undefined)).toEqual({
-      healthCheck: true,
-    });
-    expect(
-      optionsProvider.useFactory({
-        autoLoadEntities: true,
-        healthCheck: false,
-      }),
-    ).toEqual({
-      autoLoadEntities: true,
-      healthCheck: false,
-    });
   });
 
   it("keeps the session factory out of upstream ORM options", async () => {

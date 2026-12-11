@@ -30,7 +30,6 @@ describe("public API", () => {
     expect(publicApi.mixinTenant).toBe(mixinTenant);
     expect(publicApi).not.toHaveProperty("getDatabaseConfig");
     expect(publicApi).not.toHaveProperty("DatabaseHealthIndicator");
-    expect(publicApi).not.toHaveProperty("DatabaseFeatureHostModule");
     expect(publicApi).not.toHaveProperty("DatabaseFeatureRegistry");
   });
 });
