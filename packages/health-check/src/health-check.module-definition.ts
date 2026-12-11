@@ -1,8 +1,8 @@
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
 } from "@nest-boot/common";
-import { RouterModule } from "@nestjs/core";
+import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { HealthCheckController } from "./controllers/health-check.controller.js";
 import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
@@ -21,13 +21,12 @@ export const {
       const { path, decorators } = resolveHealthCheckOptions(extras);
       return {
         ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          RouterModule.register([{ path, module: definition.module }]),
-        ],
         controllers: [
           ...(definition.controllers ?? []),
-          configureController(HealthCheckController, { decorators }),
+          createDynamicController(HealthCheckController, [
+            ...decorators,
+            Controller({ path, version: VERSION_NEUTRAL }),
+          ]),
         ],
       };
     },

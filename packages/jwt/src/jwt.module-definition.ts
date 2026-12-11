@@ -1,9 +1,12 @@
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
 } from "@nest-boot/common";
-import type { DynamicModule } from "@nestjs/common";
-import { RouterModule } from "@nestjs/core";
+import {
+  Controller,
+  type DynamicModule,
+  VERSION_NEUTRAL,
+} from "@nestjs/common";
 
 import { JwksController } from "./controllers/jwks.controller.js";
 import type { JwksOptions } from "./interfaces/jwks-options.interface.js";
@@ -30,14 +33,13 @@ export const {
       };
       return {
         ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          pathHost,
-          RouterModule.register([{ path, module: definition.module }]),
-        ],
+        imports: [...(definition.imports ?? []), pathHost],
         controllers: [
           ...(definition.controllers ?? []),
-          configureController(JwksController, { decorators }),
+          createDynamicController(JwksController, [
+            ...decorators,
+            Controller({ path, version: VERSION_NEUTRAL }),
+          ]),
         ],
       };
     },

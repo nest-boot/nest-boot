@@ -16,10 +16,13 @@ import {
 import { GuardAuthorize } from "@nest-boot/auth";
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
 } from "@nest-boot/common";
-import type { DynamicModule } from "@nestjs/common";
-import { RouterModule } from "@nestjs/core";
+import {
+  Controller,
+  type DynamicModule,
+  VERSION_NEUTRAL,
+} from "@nestjs/common";
 
 import { MastraController } from "./controllers/mastra.controller.js";
 import { MASTRA_CONTROLLER_TYPE } from "./mastra.constants.js";
@@ -40,16 +43,13 @@ export const {
     { path: undefined, decorators: undefined, studio: true },
     (definition, extras): DynamicModule => {
       const prefix = resolveMastraServerPrefix(extras.path);
-      const controller = configureController(MastraController, {
-        decorators: extras.decorators ?? [GuardAuthorize("manage", Mastra)],
-      });
+      const controller = createDynamicController(MastraController, [
+        ...(extras.decorators ?? [GuardAuthorize("manage", Mastra)]),
+        Controller({ path: prefix, version: VERSION_NEUTRAL }),
+      ]);
       return {
         ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          MastraModule,
-          RouterModule.register([{ path: prefix, module: definition.module }]),
-        ],
+        imports: [...(definition.imports ?? []), MastraModule],
         controllers: [controller],
         providers: [
           ...(definition.providers ?? []),

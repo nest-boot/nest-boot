@@ -1,6 +1,10 @@
-import { configureController } from "@nest-boot/common";
+import { createDynamicController } from "@nest-boot/common";
 import { configureResolver } from "@nest-boot/graphql";
-import type { DynamicModule } from "@nestjs/common";
+import {
+  Controller,
+  type DynamicModule,
+  VERSION_NEUTRAL,
+} from "@nestjs/common";
 
 import { FileRedirectController } from "../controllers/file-redirect.controller.js";
 import { FILE_REDIRECT_PATH } from "../file.constants.js";
@@ -42,7 +46,13 @@ export function configureFileModule(
           module: class FileRedirectRouteHostModule {},
           imports: [FileCoreModule, ...imports],
           controllers: [
-            configureController(FileRedirectController, redirectOptions),
+            createDynamicController(FileRedirectController, [
+              ...redirectOptions.decorators,
+              Controller({
+                path: redirectOptions.path,
+                version: VERSION_NEUTRAL,
+              }),
+            ]),
           ],
           providers: [
             { provide: FILE_REDIRECT_PATH, useValue: redirectOptions.path },

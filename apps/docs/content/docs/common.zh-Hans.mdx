@@ -1,13 +1,13 @@
 ---
 title: "通用基础原语 (Common)"
-description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单例核心 ConfigurableModuleBuilder、configureController 与编译期标识符类型。"
+description: "Nest Boot v8 核心运行时与库开发原语：@Public()、单例核心 ConfigurableModuleBuilder、createDynamicController 与编译期标识符类型。"
 ---
 
 `@nest-boot/common` 提供贯穿 Nest Boot v8 业务应用与可复用 `@nest-boot/*` 库包的核心运行时与编译期基础设施原语：
 
 1. **`@Public()`（`IS_PUBLIC_KEY`）** —— 用于标记匿名公开访问的路由与 GraphQL Resolver 元数据装饰器。
 2. **`ConfigurableModuleBuilder`** —— Nest Boot 非全局单例核心（Singleton-Core）可配置模块工厂。
-3. **`configureController`** —— 配合 `ConfigurableModuleBuilder.setExtras(...)` 使用的同步控制器配置工具，按需创建容器隔离的控制器子类并附加路由前缀与类级增强器。
+3. **`createDynamicController`** —— 配合 `ConfigurableModuleBuilder.setExtras(...)` 使用的同步控制器配置工具，按需创建容器隔离的控制器子类并附加路由前缀与类级增强器。
 4. **编译期标识符校验类型** —— `LowercaseIdentifier`、`KebabCaseIdentifier` 与 `SnakeCaseIdentifier`。
 
 ## 安装
@@ -178,22 +178,17 @@ export class SmsModule extends ConfigurableModuleClass {}
 
 消费应用在 `AppModule` 中集中调用一次 `SmsModule.forRoot()` / `SmsModule.forRootAsync(...)`，同时在各个领域模块中通过静态导入 `imports: [SmsModule]` 共享注入同一个 `SmsService` 实例。
 
-## 3. `configureController`
+## 3. `createDynamicController`
 
-当可复用模块暴露 HTTP 端点（例如 `/health`、`/metrics` 或 `/api/mastra`），且其路由 `path` 或类装饰器 `decorators`（如 `Public()`、`UseGuards()`、`SkipThrottle()`）需要通过 `forRoot` / `forRootAsync` 自定义时，如果直接在共享的控制器类上调用 `Reflect.defineMetadata` 修改元数据，会导致路由前缀与守卫在并发运行的多个 Nest 容器（例如并行 E2E 测试套件）之间互相污染。
-
-`configureController(BaseController, options?)` 是专为 `ConfigurableModuleBuilder.setExtras(...)` 设计的同步辅助函数：
-
-- **无覆写直通**：当 `path` 为 `undefined` 且 `decorators` 为空数组时，直接原样返回 `BaseController`。
-- **容器隔离子类**：当传入了 `path` 或 `decorators` 时，同步生成一个继承自 `BaseController` 的独立子类（保留原类 `name`），按顺序原地应用所有类装饰器（若某个装饰器返回替换构造函数则立即抛出错误），并在子类上写入 `@Controller(path)` 元数据，全程不修改 `BaseController`。
-- **原生 NestJS 扫描**：由于 `configureController` 在 `forRoot` / `forRootAsync` 调用期间同步执行，NestJS 会按标准流程原生扫描返回的控制器——无缝支持元数据装饰器（`Public()`、`SkipThrottle()`）与类级增强器（`@UseGuards`、`@UseInterceptors`、`@UsePipes`、`@UseFilters`），无需运行时容器补丁。
+在 `setExtras()` 中使用 `createDynamicController(Base, decorators?, name?)` 创建子类。按数组顺序应用装饰器，最后使用 `Controller({ path, version: VERSION_NEUTRAL })` 注册不带版本号的端点。替换类必须继承传给装饰器的类。最后执行的 `Controller()` 决定控制器配置，包括 scope 和 host。
 
 ```ts title="packages/sms/src/sms.module-definition.ts"
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
   Public,
 } from "@nest-boot/common";
+import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
 import type { SmsModuleExtras } from "./interfaces/sms-module-extras.interface.js";
@@ -211,10 +206,10 @@ export const {
       return definition;
     }
 
-    const webhookController = configureController(SmsDeliveryController, {
-      path: extras.webhook?.path ?? "webhooks/sms",
-      decorators: extras.webhook?.decorators ?? [Public()],
-    });
+    const webhookController = createDynamicController(SmsDeliveryController, [
+      ...(extras.webhook?.decorators ?? [Public()]),
+      Controller({ path: extras.webhook?.path ?? "webhooks/sms", version: VERSION_NEUTRAL }),
+    ]);
 
     return {
       ...definition,

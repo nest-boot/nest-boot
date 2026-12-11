@@ -29,16 +29,17 @@ import { IS_PUBLIC_KEY, Public } from "@nest-boot/common";
 
 Apply `@Public()` to a controller or route handler to mark it as publicly accessible (`IS_PUBLIC_KEY` metadata set to `true`), or `@Public(false)` to override a class-level marker on a specific handler.
 
-## `configureController`
+## `createDynamicController`
 
-Use `configureController(BaseController, { path, decorators })` inside `ConfigurableModuleBuilder.setExtras()` to create an isolated controller subclass with custom route `path` and class `decorators` (including `@Public()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, and `@UseFilters()`) synchronously before NestJS scans module metadata:
+Use `createDynamicController` to decorate a controller subclass before Nest scans the routes. A replacement class must extend the class passed to its decorator. The final `Controller()` sets the controller options, including scope and host.
 
 ```ts
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
   Public,
 } from "@nest-boot/common";
+import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 export const { ConfigurableModuleClass } =
   new ConfigurableModuleBuilder<WebhookModuleOptions>()
@@ -49,7 +50,13 @@ export const { ConfigurableModuleClass } =
         ...definition,
         controllers: [
           ...(definition.controllers ?? []),
-          configureController(WebhookController, extras),
+          createDynamicController(WebhookController, [
+            ...(extras.decorators ?? []),
+            Controller({
+              path: extras.path ?? "/webhooks",
+              version: VERSION_NEUTRAL,
+            }),
+          ]),
         ],
       }),
     )

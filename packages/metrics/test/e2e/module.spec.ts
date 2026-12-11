@@ -7,6 +7,7 @@ import {
   Injectable,
   Module,
   type NestInterceptor,
+  Scope,
   UnauthorizedException,
   UseGuards,
   UseInterceptors,
@@ -21,7 +22,7 @@ import { MetricsModule, Registry } from "../../src/index.js";
 
 const SCRAPE_TOKEN = Symbol("SCRAPE_TOKEN");
 
-@Injectable()
+@Injectable({ scope: Scope.REQUEST })
 class PublicAwareAuthGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
