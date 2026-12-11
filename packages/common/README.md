@@ -44,9 +44,9 @@ import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 export const { ConfigurableModuleClass } =
   new ConfigurableModuleBuilder<WebhookModuleOptions>()
     .setClassMethodName("forRoot")
-    .setExtras<{ path?: string; decorators?: readonly ClassDecorator[] }>(
-      { path: undefined, decorators: undefined },
-      (definition, { path = "/webhooks", decorators = [Public()] }) => ({
+    .setExtras<{ path: string; decorators: readonly ClassDecorator[] }>(
+      { path: "/webhooks", decorators: [Public()] },
+      (definition, { path, decorators }) => ({
         ...definition,
         controllers: [
           ...(definition.controllers ?? []),

@@ -15,9 +15,9 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<MetricsModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<MetricsEndpointOptions>(
-    { path: undefined, decorators: undefined },
-    (definition, { path = "/metrics", decorators = [] }) => {
+  .setExtras<Required<MetricsEndpointOptions>>(
+    { path: "/metrics", decorators: [] },
+    (definition, { path, decorators }) => {
       if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
         throw new Error("Metrics path must be a non-empty trimmed string");
       }

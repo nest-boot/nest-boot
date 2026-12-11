@@ -14,10 +14,10 @@ export const {
   optionsInjectionToken: FILE_BASE_OPTIONS_TOKEN,
 })
   .setClassMethodName("forRoot")
-  .setExtras<FileModuleExtras>(
+  .setExtras<Required<FileModuleExtras>>(
     {
-      fileRedirectController: undefined,
-      temporaryFileUploadResolver: undefined,
+      fileRedirectController: {},
+      temporaryFileUploadResolver: {},
     },
     configureFileModule,
   )

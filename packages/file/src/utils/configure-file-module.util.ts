@@ -22,11 +22,11 @@ import { resolveDownloadPath } from "./resolve-download-path.util.js";
  */
 export function configureFileModule(
   definition: DynamicModule,
-  extras: FileModuleExtras,
+  extras: Required<FileModuleExtras>,
 ): DynamicModule {
   const {
-    fileRedirectController: redirect = {},
-    temporaryFileUploadResolver: upload = {},
+    fileRedirectController: redirect,
+    temporaryFileUploadResolver: upload,
   } = extras;
   const imports = [...(definition.imports ?? [])];
   const providers = [...(definition.providers ?? [])];

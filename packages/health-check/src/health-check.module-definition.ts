@@ -15,9 +15,9 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<object>()
   .setClassMethodName("forRoot")
-  .setExtras<HealthCheckModuleOptions>(
-    { path: undefined, decorators: undefined },
-    (definition, { path = "/health", decorators = [Public()] }) => {
+  .setExtras<Required<HealthCheckModuleOptions>>(
+    { path: "/health", decorators: [Public()] },
+    (definition, { path, decorators }) => {
       if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
         throw new Error("Health check path must be a non-empty trimmed string");
       }

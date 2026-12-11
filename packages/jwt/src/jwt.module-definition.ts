@@ -22,12 +22,9 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<JwtModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<JwksOptions>(
-    { path: undefined, decorators: undefined },
-    (
-      definition,
-      { path = "/.well-known/jwks.json", decorators = [Public()] },
-    ) => {
+  .setExtras<Required<JwksOptions>>(
+    { path: "/.well-known/jwks.json", decorators: [Public()] },
+    (definition, { path, decorators }) => {
       assertJwksPath(path);
       const pathHost: DynamicModule = {
         global: true,

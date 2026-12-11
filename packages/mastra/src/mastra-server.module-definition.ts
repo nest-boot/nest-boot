@@ -25,7 +25,10 @@ import {
 } from "@nestjs/common";
 
 import { MastraController } from "./controllers/mastra.controller.js";
-import { MASTRA_CONTROLLER_TYPE } from "./mastra.constants.js";
+import {
+  DEFAULT_MASTRA_SERVER_PREFIX,
+  MASTRA_CONTROLLER_TYPE,
+} from "./mastra.constants.js";
 import { MastraModule } from "./mastra.module.js";
 import { MastraStudioService } from "./services/mastra-studio.service.js";
 import type { MastraServerModuleOptions } from "./types/mastra-server-module-options.type.js";
@@ -39,12 +42,15 @@ export const {
   Omit<MastraServerModuleOptions, "path" | "decorators" | "studio">
 >()
   .setClassMethodName("forRoot")
-  .setExtras<Pick<MastraServerModuleOptions, "path" | "decorators" | "studio">>(
-    { path: undefined, decorators: undefined, studio: undefined },
-    (
-      definition,
-      { path, decorators = [GuardAuthorize("manage", Mastra)], studio = true },
-    ): DynamicModule => {
+  .setExtras<
+    Required<Pick<MastraServerModuleOptions, "path" | "decorators" | "studio">>
+  >(
+    {
+      path: DEFAULT_MASTRA_SERVER_PREFIX,
+      decorators: [GuardAuthorize("manage", Mastra)],
+      studio: true,
+    },
+    (definition, { path, decorators, studio }): DynamicModule => {
       const prefix = resolveMastraServerPrefix(path);
       const controller = createDynamicController(MastraController, [
         ...decorators,

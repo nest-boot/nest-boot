@@ -201,9 +201,9 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<SmsModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<SmsModuleExtras>(
-    { webhook: undefined },
-    (definition, { webhook = {} }) => {
+  .setExtras<Required<SmsModuleExtras>>(
+    { webhook: {} },
+    (definition, { webhook }) => {
       if (webhook === false) return definition;
 
       const { path = "webhooks/sms", decorators = [Public()] } = webhook;
