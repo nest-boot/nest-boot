@@ -13,13 +13,13 @@ import {
 import { FileRedirectController } from "./controllers/file-redirect.controller.js";
 import {
   BASE_MODULE_OPTIONS_TOKEN as FILE_BASE_OPTIONS_TOKEN,
+  DEFAULT_FILE_PATH,
   FILE_REDIRECT_PATH,
 } from "./file.constants.js";
 import { FileCoreModule } from "./file-core.module.js";
 import type { FileModuleExtrasOptions } from "./interfaces/file-module-extras-options.interface.js";
 import type { FileModuleOptions } from "./interfaces/file-module-options.interface.js";
 import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
-import { resolveDownloadPath } from "./utils/resolve-download-path.util.js";
 
 export const {
   ConfigurableModuleClass,
@@ -43,8 +43,7 @@ export const {
       const providers = [...(definition.providers ?? [])];
 
       if (redirect !== false) {
-        const { path: configuredPath, decorators = [Public()] } = redirect;
-        const path = resolveDownloadPath(configuredPath);
+        const { path = DEFAULT_FILE_PATH, decorators = [Public()] } = redirect;
         imports.push({
           global: true,
           module: class FileRedirectRouteHostModule {},
