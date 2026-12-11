@@ -5,7 +5,7 @@ import {
 import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { MetricsController } from "./controllers/metrics.controller.js";
-import type { MetricsEndpointOptions } from "./interfaces/metrics-endpoint-options.interface.js";
+import type { MetricsControllerOptions } from "./interfaces/metrics-controller-options.interface.js";
 import type { MetricsModuleOptions } from "./types/metrics-module-options.type.js";
 
 export const {
@@ -15,7 +15,7 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<MetricsModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<Required<MetricsEndpointOptions>>(
+  .setExtras<Required<MetricsControllerOptions>>(
     { path: "/metrics", decorators: [] },
     (definition, { path, decorators }) => {
       if (typeof path !== "string" || !path.trim() || path.trim() !== path) {

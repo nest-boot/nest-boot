@@ -63,7 +63,7 @@ Out of the box, `MetricsModule`:
 
 ### Configuration Reference
 
-Endpoint routing (`MetricsEndpointOptions`) is configured synchronously at the top level of `forRoot` / `forRootAsync`, while collector settings (`MetricsModuleOptions` — all `prom-client` `DefaultMetricsCollectorConfiguration` options except `register`) are passed in `forRoot` or returned by `forRootAsync`'s `useFactory`:
+Endpoint routing (`MetricsControllerOptions`) is configured synchronously at the top level of `forRoot` / `forRootAsync`, while collector settings (`MetricsModuleOptions` — all `prom-client` `DefaultMetricsCollectorConfiguration` options except `register`) are passed in `forRoot` or returned by `forRootAsync`'s `useFactory`:
 
 | Option                         | Placement    | Type                     | Default               | Description                                                                                                              |
 | ------------------------------ | ------------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
