@@ -1,8 +1,8 @@
 import {
+  Controller,
   Get,
   Header,
   HttpStatus,
-  Injectable,
   Param,
   Query,
   Res,
@@ -13,7 +13,7 @@ import { MISSING_FILE_DOWNLOAD_SEGMENT } from "../file.constants.js";
 import { FileLinkService } from "../services/file-link.service.js";
 
 /** Validates storage download requests and redirects to S3. */
-@Injectable()
+@Controller()
 export abstract class FileRedirectController {
   /**
    * Creates a FileRedirectController instance.

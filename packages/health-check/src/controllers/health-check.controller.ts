@@ -1,4 +1,4 @@
-import { Get, Injectable, Res, SetMetadata } from "@nestjs/common";
+import { Controller, Get, Res, SetMetadata } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 
 import type { HealthCheckResult } from "../interfaces/health-check-result.interface.js";
@@ -7,7 +7,7 @@ import { HealthCheckService } from "../services/health-check.service.js";
 const CACHE_KEY_METADATA = "cache_module:cache_key";
 
 /** Exposes the application's aggregated health check endpoint. */
-@Injectable()
+@Controller()
 export abstract class HealthCheckController {
   /**
    * Creates the health check controller.

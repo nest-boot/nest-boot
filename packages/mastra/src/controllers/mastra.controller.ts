@@ -12,6 +12,7 @@ import {
 } from "@mastra/nestjs";
 import {
   All,
+  Controller,
   Get,
   Header,
   Inject,
@@ -47,6 +48,7 @@ interface RequestWithMastraMetadata extends Request {
  * (default `/api/mastra`), reusing `@mastra/nestjs` services and interceptors while
  * keeping full control over NestJS routing, guards, and authorization.
  */
+@Controller()
 export abstract class MastraController {
   constructor(
     @Inject(MASTRA_OPTIONS)
