@@ -1,6 +1,8 @@
+import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { expectTypeOf } from "vitest";
 
+import { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
 import {
   defineComplexity,
   Extensions,
@@ -15,7 +17,7 @@ import {
   ResolveField,
   Resolver,
 } from "../index.js";
-import { applyDefaultFieldComplexity } from "./apply-default-field-complexity.util.js";
+import { transformQuerySchema } from "./transform-query-schema.util.js";
 
 class Book {
   title!: string;
@@ -49,9 +51,18 @@ describe("decorator complexity metadata", () => {
         .get(GraphQLSchemaFactory)
         .create([PricedBookResolver]);
 
-      applyDefaultFieldComplexity(schema);
+      const source = schema.getQueryType()?.getFields().pricedBook;
+      assert.isDefined(source);
+      const extensions = source.extensions;
+      const mapped = await transformQuerySchema(
+        schema,
+        [],
+        new GraphQLExceptionFilter(new Logger()),
+      );
+      expect(source.extensions).toBe(extensions);
+      expect(source.extensions.complexity).toBeUndefined();
 
-      expect(schema.getQueryType()?.getFields().pricedBook.extensions).toEqual({
+      expect(mapped.getQueryType()?.getFields().pricedBook.extensions).toEqual({
         catalog: "books",
         complexity: 5,
       });

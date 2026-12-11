@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import { Test } from "@nestjs/testing";
 import type { GraphQLSchema } from "graphql";
 import { graphql, isObjectType } from "graphql/index.js";
@@ -124,90 +125,107 @@ describe("field complexity defaults", () => {
       await app.close();
     }
   });
-  it("fills native field costs after Nest merges resolver and model metadata", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "graphql-schema-"));
-    const schemaFile = join(directory, "schema.gql");
-    const prepare = vi.fn(async (args: Record<string, unknown>) => args);
-    const feature: GraphQLRootQueryFeature = {
-      prepareArgs: (field) =>
-        field.name === "published" ? prepare : undefined,
-      configure(field) {
-        if (field.name === "published") {
-          field.description = "Published report from the root query feature.";
+  it.each([false, true])(
+    "composes complexity and root query features with transformAutoSchemaFile=%s",
+    async (transformAutoSchemaFile) => {
+      const directory = await mkdtemp(join(tmpdir(), "graphql-schema-"));
+      const schemaFile = join(directory, "schema.gql");
+      const prepare = vi.fn(async (args: Record<string, unknown>) => args);
+      const feature: GraphQLRootQueryFeature = {
+        prepareArgs: (_field, name) =>
+          name === "published" ? prepare : undefined,
+        configure(field, name) {
+          if (name === "published") {
+            return {
+              ...field,
+              description: "Published report from the root query feature.",
+            };
+          }
+          return undefined;
+        },
+      };
+      const transformSchema = vi.fn((schema: GraphQLSchema) => {
+        expect(
+          schema.getQueryType()?.getFields().published.extensions.complexity,
+        ).toBe(BaseReport.complexity);
+        return mapSchema(schema, {
+          [MapperKind.QUERY_ROOT_FIELD]: (field, name) =>
+            name === "published"
+              ? {
+                  ...field,
+                  description:
+                    (field.description ?? "") + " Application transform.",
+                  resolve: () => ({ title: "Runtime report" }),
+                }
+              : undefined,
+        });
+      });
+      const module = await Test.createTestingModule({
+        imports: [
+          GraphQLModule.forRoot({
+            autoSchemaFile: schemaFile,
+            transformAutoSchemaFile,
+            transformResolvers: () => ({}),
+            graphiql: false,
+            transformSchema,
+          }),
+        ],
+        providers: [
+          ReportQueries,
+          ReportOwnerResolver,
+          { provide: GraphQLRootQueryFeature, useValue: feature },
+        ],
+      }).compile();
+      const app = module.createNestApplication({ logger: false });
+
+      try {
+        await app.init();
+        const { schema } = app.get(GraphQLSchemaHost);
+        const query = schema.getQueryType()?.getFields();
+        expect(query?.published.extensions.complexity).toBe(
+          BaseReport.complexity,
+        );
+        expect(query?.freeReport.extensions.complexity).toBe(0);
+        expect(query?.reports.extensions.complexity).toBeUndefined();
+        expect(query?.owner.extensions.complexity).toBeUndefined();
+        expect(
+          schema.getMutationType()?.getFields().publishReport.extensions,
+        ).toMatchObject({
+          complexity: BaseReport.complexity,
+          mutationComplexity: 7,
+        });
+        expect(transformSchema).toHaveBeenCalledTimes(
+          transformAutoSchemaFile ? 2 : 1,
+        );
+        expect(
+          await graphql({ schema, source: "{ published { title } }" }),
+        ).toEqual({
+          data: { published: { title: "Runtime report" } },
+        });
+        expect(prepare).toHaveBeenCalledOnce();
+        expect(query?.published.description).toBe(
+          "Published report from the root query feature. Application transform.",
+        );
+        const sdl = await readFile(schemaFile, "utf8");
+        expect(sdl.includes("Application transform.")).toBe(
+          transformAutoSchemaFile,
+        );
+        expect(sdl).toContain("Published report from the root query feature.");
+
+        const owner = schema.getType("ReportOwner");
+        if (!isObjectType(owner)) {
+          throw new Error("Expected a ReportOwner object type");
         }
-      },
-    };
-    const transformSchema = vi.fn((schema: GraphQLSchema) => {
-      expect(
-        schema.getQueryType()?.getFields().published.extensions.complexity,
-      ).toBe(BaseReport.complexity);
-      const field = schema.getQueryType()?.getFields().published;
-      if (!field) {
-        throw new Error("Missing published query");
+        const fields = owner.getFields();
+        expect(fields.report.extensions.complexity).toBe(BaseReport.complexity);
+        expect(fields.freeType.extensions.complexity).toBe(0);
+        expect(fields.freeField.extensions.complexity).toBe(0);
+        expect(fields.overrideField.extensions.complexity).toBe(7);
+        expect(fields.latest.extensions.complexity).toBe(BaseReport.complexity);
+      } finally {
+        await app.close();
+        await rm(directory, { recursive: true, force: true });
       }
-      field.resolve = () => ({ title: "Runtime report" });
-      return schema;
-    });
-    const module = await Test.createTestingModule({
-      imports: [
-        GraphQLModule.forRoot({
-          autoSchemaFile: schemaFile,
-          transformResolvers: () => ({}),
-          graphiql: false,
-          transformSchema,
-        }),
-      ],
-      providers: [
-        ReportQueries,
-        ReportOwnerResolver,
-        { provide: GraphQLRootQueryFeature, useValue: feature },
-      ],
-    }).compile();
-    const app = module.createNestApplication({ logger: false });
-
-    try {
-      await app.init();
-      const { schema } = app.get(GraphQLSchemaHost);
-      const query = schema.getQueryType()?.getFields();
-      expect(query?.published.extensions.complexity).toBe(
-        BaseReport.complexity,
-      );
-      expect(query?.freeReport.extensions.complexity).toBe(0);
-      expect(query?.reports.extensions.complexity).toBeUndefined();
-      expect(query?.owner.extensions.complexity).toBeUndefined();
-      expect(
-        schema.getMutationType()?.getFields().publishReport.extensions,
-      ).toMatchObject({
-        complexity: BaseReport.complexity,
-        mutationComplexity: 7,
-      });
-      expect(transformSchema).toHaveBeenCalledOnce();
-      expect(
-        await graphql({ schema, source: "{ published { title } }" }),
-      ).toEqual({
-        data: { published: { title: "Runtime report" } },
-      });
-      expect(prepare).toHaveBeenCalledOnce();
-      expect(query?.published.description).toBe(
-        "Published report from the root query feature.",
-      );
-      expect(await readFile(schemaFile, "utf8")).toContain(
-        "Published report from the root query feature.",
-      );
-
-      const owner = schema.getType("ReportOwner");
-      if (!isObjectType(owner)) {
-        throw new Error("Expected a ReportOwner object type");
-      }
-      const fields = owner.getFields();
-      expect(fields.report.extensions.complexity).toBe(BaseReport.complexity);
-      expect(fields.freeType.extensions.complexity).toBe(0);
-      expect(fields.freeField.extensions.complexity).toBe(0);
-      expect(fields.overrideField.extensions.complexity).toBe(7);
-      expect(fields.latest.extensions.complexity).toBe(BaseReport.complexity);
-    } finally {
-      await app.close();
-      await rm(directory, { recursive: true, force: true });
-    }
-  });
+    },
+  );
 });

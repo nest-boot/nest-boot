@@ -82,6 +82,17 @@ it("prices prepared arguments using the selected children and settles using the 
       requestedQueryCost: 8,
       actualQueryCost: 6,
     });
+    const aliased = await request(app.getHttpServer())
+      .post("/graphql")
+      .send({
+        query:
+          "{ a: summary(factor: 1, savedFactor: 2) { title } b: summary(factor: 1, savedFactor: 3) { title } }",
+      })
+      .expect(200);
+    expect(aliased.body).toMatchObject({
+      data: { a: { title: "Summary" }, b: { title: "Summary" } },
+      extensions: { cost: { requestedQueryCost: 10, actualQueryCost: 9 } },
+    });
     const reduced = await query(4, 1);
     expect(reduced.errors).toBeUndefined();
     expect(reduced.extensions.cost).toMatchObject({

@@ -1,4 +1,9 @@
+import type { GraphQLResolveInfo } from "graphql";
+
 export const MODULE_OPTIONS_TOKEN = Symbol("GRAPHQL_MODULE_OPTIONS");
 
-/** Execution hook used to reserve additional query cost before applying saved arguments. */
-export const RESERVE_EXPANDED_ARGS_COST = Symbol("reserveExpandedArgsCost");
+// Apollo and the resolver share one info object per field execution, including aliases.
+export const EXPANDED_ARGS_COST_RESERVATIONS = new WeakMap<
+  GraphQLResolveInfo,
+  (args: Record<string, unknown>) => Promise<void>
+>();

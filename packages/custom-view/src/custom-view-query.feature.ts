@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import {
   coerceInputValue,
-  type GraphQLField,
+  type GraphQLFieldConfig,
   GraphQLID,
   type GraphQLResolveInfo,
   Kind,
@@ -39,11 +39,12 @@ export class CustomViewQueryFeature extends GraphQLRootQueryFeature {
   }
 
   override configure(
-    field: GraphQLField<unknown, unknown>,
+    field: Readonly<GraphQLFieldConfig<unknown, unknown>>,
+    name: string,
     returnType: unknown,
   ) {
-    const definition = field.args.find(({ name }) => name === "filter")
-      ?.extensions[CONNECTION_DEFINITION_EXTENSION];
+    const definition =
+      field.args?.filter?.extensions?.[CONNECTION_DEFINITION_EXTENSION];
     if (typeof definition !== "function") {
       return;
     }
@@ -63,39 +64,37 @@ export class CustomViewQueryFeature extends GraphQLRootQueryFeature {
       return;
     }
     if (matches.length > 1) {
-      throw new Error(`Ambiguous custom view resource on Query.${field.name}`);
+      throw new Error(`Ambiguous custom view resource on Query.${name}`);
     }
-    const existing = field.args.find((arg) => arg.name === "customViewId");
-    if (existing?.extensions[resourceExtension]) {
+    const existing = field.args?.customViewId;
+    if (existing?.extensions?.[resourceExtension]) {
       return;
     }
     if (existing) {
-      throw new Error(`Query.${field.name} already declares customViewId`);
+      throw new Error(`Query.${name} already declares customViewId`);
     }
-    field.args = [
-      ...field.args,
-      {
-        name: "customViewId",
-        type: GraphQLID,
-        description: "Apply a visible saved view for this resource.",
-        defaultValue: undefined,
-        deprecationReason: undefined,
-        astNode: undefined,
-        extensions: {
-          [resourceExtension]: () => ({
-            resource,
-            count: returnType === Count,
-          }),
+    return {
+      ...field,
+      args: {
+        ...field.args,
+        customViewId: {
+          type: GraphQLID,
+          description: "Apply a visible saved view for this resource.",
+          extensions: {
+            [resourceExtension]: () => ({
+              resource,
+              count: returnType === Count,
+            }),
+          },
         },
       },
-    ];
+    };
   }
 
-  override prepareArgs(field: GraphQLField<unknown, unknown>) {
-    const registration = field.args.find((arg) => arg.name === "customViewId")
-      ?.extensions[resourceExtension] as
-      | (() => { resource: Resource; count: boolean })
-      | undefined;
+  override prepareArgs(field: Readonly<GraphQLFieldConfig<unknown, unknown>>) {
+    const registration = field.args?.customViewId?.extensions?.[
+      resourceExtension
+    ] as (() => { resource: Resource; count: boolean }) | undefined;
     if (!registration) {
       return undefined;
     }
@@ -136,7 +135,7 @@ export class CustomViewQueryFeature extends GraphQLRootQueryFeature {
           expanded.query = definition.query;
         }
       }
-      const filter = field.args.find((arg) => arg.name === "filter");
+      const filter = field.args?.filter;
       if (definition.filter != null && filter) {
         const input =
           args.filter == null
@@ -152,7 +151,7 @@ export class CustomViewQueryFeature extends GraphQLRootQueryFeature {
         });
       }
       if (!count && definition.orderBy != null) {
-        const order = field.args.find((arg) => arg.name === "orderBy");
+        const order = field.args?.orderBy;
         const supplied = info.fieldNodes[0].arguments?.find(
           (arg) => arg.name.value === "orderBy",
         )?.value;
