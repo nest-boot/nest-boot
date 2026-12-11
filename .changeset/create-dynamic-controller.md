@@ -2,6 +2,7 @@
 "@nest-boot/auth": minor
 "@nest-boot/common": minor
 "@nest-boot/file": minor
+"@nest-boot/graphql": patch
 "@nest-boot/health-check": minor
 "@nest-boot/jwt": minor
 "@nest-boot/mastra": minor

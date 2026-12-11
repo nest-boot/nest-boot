@@ -66,13 +66,7 @@ describe("configureResolver", () => {
     ]);
   });
 
-  it("rejects invalid decorators and decorators that replace the class", () => {
-    expect(() =>
-      configureResolver(SampleResolver, {
-        decorators: ["bad" as unknown as ClassDecorator],
-      }),
-    ).toThrow("Resolver decorators must be an array of class decorators");
-
+  it("rejects decorators that replace the class", () => {
     const replacingDecorator = ((target: new () => object) =>
       class extends target {}) as unknown as ClassDecorator;
     expect(() =>

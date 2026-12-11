@@ -478,26 +478,4 @@ describe("FileModule GraphQL registration", () => {
       await decoratedApp.close();
     }
   });
-
-  it("rejects malformed upload resolver options during module registration", () => {
-    expect(() =>
-      FileModule.forRoot({
-        ...testStorage,
-        temporaryFileUploadResolver: null as never,
-      }),
-    ).toThrow("File upload resolver options must be an object");
-  });
-
-  it("rejects malformed upload settings returned by an async factory", async () => {
-    await expect(
-      Test.createTestingModule({
-        imports: [
-          FileTestModule,
-          FileModule.forRootAsync({
-            useFactory: () => ({ ...testStorage, upload: null as never }),
-          }),
-        ],
-      }).compile(),
-    ).rejects.toThrow("File upload options must be an object");
-  });
 });

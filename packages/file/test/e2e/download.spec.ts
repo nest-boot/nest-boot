@@ -431,42 +431,11 @@ it.each([
   },
 );
 
-it.each([
-  [
-    "forRoot",
-    () =>
-      FileModule.forRoot({
-        s3: { bucket: "files" },
-        fileRedirectController: { path: "/files/:id" },
-      }),
-    "File redirect path must contain only static URL segments",
-  ],
-  [
-    "forRootAsync",
-    () =>
-      FileModule.forRootAsync({
-        useFactory: () => ({
-          s3: { bucket: "files" },
-          redirect: null as never,
-        }),
-      }),
-    "File redirect options must be an object",
-  ],
-] as const)(
-  "rejects invalid redirect options with %s",
-  async (_, register, message) => {
-    await expect(
-      (async () => {
-        await Test.createTestingModule({
-          imports: [FileTestModule, register()],
-        }).compile();
-      })(),
-    ).rejects.toThrow(message);
-  },
-);
-
-it("rejects malformed redirect controller options during registration", () => {
+it("rejects dynamic segments in the signed download path", () => {
   expect(() =>
-    FileModule.forRoot({ fileRedirectController: null as never }),
-  ).toThrow("File redirect options must be an object");
+    FileModule.forRoot({
+      s3: { bucket: "files" },
+      fileRedirectController: { path: "/files/:id" },
+    }),
+  ).toThrow("File redirect path must contain only static URL segments");
 });

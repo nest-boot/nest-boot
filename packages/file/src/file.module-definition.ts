@@ -43,13 +43,6 @@ export const {
       const providers = [...(definition.providers ?? [])];
 
       if (redirect !== false) {
-        if (
-          !redirect ||
-          typeof redirect !== "object" ||
-          Array.isArray(redirect)
-        ) {
-          throw new Error("File redirect options must be an object");
-        }
         const { path: configuredPath, decorators = [Public()] } = redirect;
         const path = resolveDownloadPath(configuredPath);
         imports.push({
@@ -68,9 +61,6 @@ export const {
       }
 
       if (upload !== false) {
-        if (!upload || typeof upload !== "object" || Array.isArray(upload)) {
-          throw new Error("File upload resolver options must be an object");
-        }
         providers.push(configureResolver(TemporaryFileUploadResolver, upload));
       }
 
