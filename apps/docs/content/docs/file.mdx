@@ -133,7 +133,11 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-Calling `WorkspaceFileModule.forFeature([Comment])` wires a stored generated foreign-key column (`ON DELETE CASCADE`) onto `file_reference` (captured by `nb database migration create`) and automatically attaches a cursor-paginated `files(first: 20): WorkspaceFileConnection!` `@ResolveField` onto the `Comment` GraphQL `@ObjectType` (and equivalently `UserFileConnection!` for non-root GraphQL owners registered with `UserFileModule.forFeature(...)`).
+`WorkspaceFileModule.forFeature([Comment])` registers the generated foreign key on `file_reference` (`ON DELETE CASCADE`). To expose `Comment.files(first: 20)`, extend `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))` on the `@ObjectType()` entity. Use `mixinUserFileReferences(mixinUser(BaseEntity))` for a user-scoped owner. Both mixins are exported by `@nest-boot/file`.
+
+Place the file mixin above plain base classes and ORM-only mixins. If a plain base class separates it from the concrete GraphQL type, declare the corresponding `HasWorkspaceFileReferences` or `HasUserFileReferences` interface in `@ObjectType({ implements: ... })`.
+
+When generating SDL directly with `GraphQLSchemaFactory.create()`, include `WorkspaceFileReferenceOwnerResolver` or `UserFileReferenceOwnerResolver` for the file scopes in that schema to include the pagination arguments.
 
 ## Upload & Ingestion Flows
 

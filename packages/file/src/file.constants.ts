@@ -20,6 +20,9 @@ export const STORAGE_TOKEN_META_KEY = "storage-upload-token";
 
 /** Per-domain registration of file reference owner entities. */
 export const FILE_REFERENCE_OWNERS = Symbol("FILE_REFERENCE_OWNERS");
+export const FILE_REFERENCE_GRAPHQL_SCOPE = Symbol(
+  "FILE_REFERENCE_GRAPHQL_SCOPE",
+);
 
 export const isSafeInlinePreviewMimeType = picomatch(
   [
