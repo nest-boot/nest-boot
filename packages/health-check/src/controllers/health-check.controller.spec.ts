@@ -5,6 +5,8 @@ import { HealthCheckRegistry } from "../health-check.registry.js";
 import { HealthCheckService } from "../services/health-check.service.js";
 import { HealthCheckController } from "./health-check.controller.js";
 
+class TestHealthCheckController extends HealthCheckController {}
+
 describe("HealthCheckController", () => {
   beforeEach(() => {
     vi.spyOn(Logger.prototype, "error").mockImplementation(() => undefined);
@@ -77,6 +79,6 @@ function createController(service: HealthCheckService) {
   host.httpAdapter = adapter as unknown as HttpAdapterHost["httpAdapter"];
   return {
     adapter,
-    controller: new HealthCheckController(service, host),
+    controller: new TestHealthCheckController(service, host),
   };
 }

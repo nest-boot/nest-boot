@@ -12,7 +12,6 @@ import {
 } from "@mastra/nestjs";
 import {
   All,
-  Controller,
   Get,
   Header,
   Inject,
@@ -27,7 +26,6 @@ import {
   type StreamableFile,
   UseFilters,
   UseInterceptors,
-  VERSION_NEUTRAL,
 } from "@nestjs/common";
 import { ApplicationConfig } from "@nestjs/core";
 import type { Request, Response } from "express";
@@ -49,8 +47,7 @@ interface RequestWithMastraMetadata extends Request {
  * (default `/api/mastra`), reusing `@mastra/nestjs` services and interceptors while
  * keeping full control over NestJS routing, guards, and authorization.
  */
-@Controller({ version: VERSION_NEUTRAL })
-export class MastraController {
+export abstract class MastraController {
   constructor(
     @Inject(MASTRA_OPTIONS)
     private readonly options: MastraCoreModuleOptions,

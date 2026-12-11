@@ -14,6 +14,8 @@ import type { Request, Response } from "express";
 import type { MastraStudioService } from "../services/mastra-studio.service.js";
 import { MastraController } from "./mastra.controller.js";
 
+class TestMastraController extends MastraController {}
+
 /**
  * Builds a minimal Express-like request object for `MastraController` unit tests.
  * @param overrides - Partial request properties and custom header overrides
@@ -81,7 +83,7 @@ function createControllerHarness(options: ControllerHarnessOptions = {}) {
     applicationConfig.setGlobalPrefix(options.globalPrefix);
   }
 
-  const controller = new MastraController(
+  const controller = new TestMastraController(
     {
       mastra: {} as Mastra,
       prefix: "/api/mastra",
