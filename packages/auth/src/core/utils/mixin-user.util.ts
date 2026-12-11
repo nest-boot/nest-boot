@@ -6,14 +6,14 @@ import {
 } from "@nest-boot/database";
 
 import { User } from "../entities/user.entity.js";
+import type { HasUser } from "../interfaces/has-user.interface.js";
 import type { MixinUserOptions } from "../interfaces/mixin-user-options.interface.js";
-import type { WithUser } from "../interfaces/with-user.interface.js";
 
 type UserMixinFields<TPolicy, TNullable> = true extends TNullable
-  ? WithUser<true>
+  ? HasUser<true>
   : false extends TPolicy
     ? { user: Ref<User> }
-    : WithUser;
+    : HasUser;
 
 const DEFAULT_USER_VARIABLE = "app.auth.user.id";
 

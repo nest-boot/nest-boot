@@ -8,8 +8,8 @@ import {
 import { ObjectType } from "@nest-boot/graphql";
 
 import { BaseEntity } from "../entities/base.entity.js";
+import type { HasSoftDelete } from "../interfaces/has-soft-delete.interface.js";
 import type { MixinSoftDeleteOptions } from "../interfaces/mixin-soft-delete-options.interface.js";
-import type { WithSoftDelete } from "../interfaces/with-soft-delete.interface.js";
 import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
 
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
@@ -25,7 +25,7 @@ let mixinSequence = 0;
 export function mixinSoftDelete<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
   options?: MixinSoftDeleteOptions,
-): EntityCtor<InstanceType<TBase> & WithSoftDelete> {
+): EntityCtor<InstanceType<TBase> & HasSoftDelete> {
   assertAbstractBaseEntity(base, "mixinSoftDelete");
 
   const hasCustomOptions =
@@ -35,7 +35,7 @@ export function mixinSoftDelete<TBase extends EntityCtor<BaseEntity>>(
   if (!hasCustomOptions) {
     const cached = mixinCache.get(base);
     if (cached) {
-      return cached as EntityCtor<InstanceType<TBase> & WithSoftDelete>;
+      return cached as EntityCtor<InstanceType<TBase> & HasSoftDelete>;
     }
   }
 
@@ -79,7 +79,7 @@ export function mixinSoftDelete<TBase extends EntityCtor<BaseEntity>>(
   }
 
   const created = schema.class as EntityCtor<
-    InstanceType<TBase> & WithSoftDelete
+    InstanceType<TBase> & HasSoftDelete
   >;
   if (!hasCustomOptions) {
     mixinCache.set(base, created);

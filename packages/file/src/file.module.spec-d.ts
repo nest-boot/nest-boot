@@ -1,4 +1,4 @@
-import type { User, WithUser, WithWorkspace, Workspace } from "@nest-boot/auth";
+import type { HasUser, HasWorkspace, User, Workspace } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import { expectTypeOf } from "vitest";
 
@@ -14,19 +14,19 @@ type WorkspaceOwner = Parameters<
 
 declare class PlainScopedResource {
   id: string;
-  workspace: WithWorkspace["workspace"];
+  workspace: HasWorkspace["workspace"];
 }
 declare class WorkspaceScopedResource extends BaseEntity {
-  workspace: WithWorkspace["workspace"];
+  workspace: HasWorkspace["workspace"];
 }
 declare class UserScopedResource extends BaseEntity {
-  user: WithUser["user"];
+  user: HasUser["user"];
 }
 declare class NullableWorkspaceResource extends BaseEntity {
-  workspace: WithWorkspace<true>["workspace"];
+  workspace: HasWorkspace<true>["workspace"];
 }
 declare class NullableUserResource extends BaseEntity {
-  user: WithUser<true>["user"];
+  user: HasUser<true>["user"];
 }
 
 expectTypeOf(UserScopedResource).toExtend<UserOwner>();

@@ -521,6 +521,8 @@ export class IssueDigestService {
 
 ## Entity Mixins & Column Extensions
 
+Use `HasPosition` and `HasSoftDelete` from `@nest-boot/database` to describe the fields a function requires. For example, an argument of type `HasPosition & HasSoftDelete` accepts any entity with both capabilities. `@nest-boot/auth` exports `HasUser`, `HasWorkspace`, and `HasWorkspaceMember` for scoped relations. Composed types such as `WithLoadBy` keep the `With` prefix.
+
 ### Fractional Ordering (`mixinPosition` & `generatePositions`)
 
 `mixinPosition(BaseEntity)` adds a `position: string` column (`TEXT COLLATE "C"`) protected by an ASCII Base-94 check constraint, enabling $O(1)$ drag-and-drop reordering without renumbering neighboring rows. Use `generatePositions(prev, next, count?)` to compute lexicographically ordered keys between any two neighbors:

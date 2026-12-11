@@ -3,7 +3,7 @@ import { WorkspaceMember } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { ObjectType } from '@nest-boot/graphql';
 
-import type { WithArchive } from '../interfaces/with-archive.interface.js';
+import type { HasArchive } from '../interfaces/has-archive.interface.js';
 
 const MEMBER_ID_EXPR =
   "nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid";
@@ -18,7 +18,7 @@ const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
  */
 export function mixinArchive<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
-): EntityCtor<InstanceType<TBase> & WithArchive> {
+): EntityCtor<InstanceType<TBase> & HasArchive> {
   if (
     typeof base !== 'function' ||
     (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
@@ -30,7 +30,7 @@ export function mixinArchive<TBase extends EntityCtor<BaseEntity>>(
 
   const cached = mixinCache.get(base);
   if (cached) {
-    return cached as EntityCtor<InstanceType<TBase> & WithArchive>;
+    return cached as EntityCtor<InstanceType<TBase> & HasArchive>;
   }
 
   const schema = defineEntity({
@@ -59,7 +59,7 @@ export function mixinArchive<TBase extends EntityCtor<BaseEntity>>(
   schema.setClass(schema.class);
   ObjectType({ isAbstract: true })(schema.class);
 
-  const created = schema.class as EntityCtor<InstanceType<TBase> & WithArchive>;
+  const created = schema.class as EntityCtor<InstanceType<TBase> & HasArchive>;
   mixinCache.set(base, created);
   return created;
 }

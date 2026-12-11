@@ -6,7 +6,7 @@ import {
 } from '@nest-boot/auth';
 import { Parent, ResolveField, Resolver } from '@nest-boot/graphql';
 
-import type { WithAudit } from '../interfaces/with-audit.interface.js';
+import type { HasAudit } from '../interfaces/has-audit.interface.js';
 import { resolveWorkspaceMemberActor } from './resolve-workspace-member-actor.util.js';
 
 type Constructor<T = object> = abstract new (...args: any[]) => T;
@@ -43,7 +43,7 @@ export function mixinAuditResolver<TBase extends Constructor = Constructor>(
         'The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.',
     })
     async createdBy(
-      @Parent() entity: WithAudit,
+      @Parent() entity: HasAudit,
       @AuthWorkspace() workspace: Workspace | null,
       @AuthWorkspaceMember() member: WorkspaceMember | null,
     ) {
@@ -59,7 +59,7 @@ export function mixinAuditResolver<TBase extends Constructor = Constructor>(
       description:
         'When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation.',
     })
-    lastModifiedAt(@Parent() entity: WithAudit): Date | null {
+    lastModifiedAt(@Parent() entity: HasAudit): Date | null {
       return entity.lastModifiedAt;
     }
 
@@ -69,7 +69,7 @@ export function mixinAuditResolver<TBase extends Constructor = Constructor>(
         'The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace.',
     })
     async lastModifiedBy(
-      @Parent() entity: WithAudit,
+      @Parent() entity: HasAudit,
       @AuthWorkspace() workspace: Workspace | null,
       @AuthWorkspaceMember() member: WorkspaceMember | null,
     ) {

@@ -6,7 +6,7 @@ import {
 } from '@nest-boot/auth';
 import { Parent, ResolveField, Resolver } from '@nest-boot/graphql';
 
-import type { WithTrash } from '../interfaces/with-trash.interface.js';
+import type { HasTrash } from '../interfaces/has-trash.interface.js';
 import { resolveWorkspaceMemberActor } from './resolve-workspace-member-actor.util.js';
 
 type Constructor<T = object> = abstract new (...args: any[]) => T;
@@ -42,7 +42,7 @@ export function mixinTrashResolver<TBase extends Constructor = Constructor>(
       description:
         'When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period.',
     })
-    trashedAt(@Parent() entity: WithTrash): Date | null {
+    trashedAt(@Parent() entity: HasTrash): Date | null {
       return entity.trashedAt;
     }
 
@@ -52,7 +52,7 @@ export function mixinTrashResolver<TBase extends Constructor = Constructor>(
         'The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace.',
     })
     async trashedBy(
-      @Parent() entity: WithTrash,
+      @Parent() entity: HasTrash,
       @AuthWorkspace() workspace: Workspace | null,
       @AuthWorkspaceMember() member: WorkspaceMember | null,
     ) {

@@ -3,7 +3,7 @@ import { WorkspaceMember } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { ObjectType } from '@nest-boot/graphql';
 
-import type { WithAudit } from '../interfaces/with-audit.interface.js';
+import type { HasAudit } from '../interfaces/has-audit.interface.js';
 
 const MEMBER_ID_DEFAULT =
   "(NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid";
@@ -20,7 +20,7 @@ const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
  */
 export function mixinAudit<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
-): EntityCtor<InstanceType<TBase> & WithAudit> {
+): EntityCtor<InstanceType<TBase> & HasAudit> {
   if (
     typeof base !== 'function' ||
     (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
@@ -32,7 +32,7 @@ export function mixinAudit<TBase extends EntityCtor<BaseEntity>>(
 
   const cached = mixinCache.get(base);
   if (cached) {
-    return cached as EntityCtor<InstanceType<TBase> & WithAudit>;
+    return cached as EntityCtor<InstanceType<TBase> & HasAudit>;
   }
 
   const schema = defineEntity({
@@ -68,7 +68,7 @@ export function mixinAudit<TBase extends EntityCtor<BaseEntity>>(
   schema.setClass(schema.class);
   ObjectType({ isAbstract: true })(schema.class);
 
-  const created = schema.class as EntityCtor<InstanceType<TBase> & WithAudit>;
+  const created = schema.class as EntityCtor<InstanceType<TBase> & HasAudit>;
   mixinCache.set(base, created);
   return created;
 }
