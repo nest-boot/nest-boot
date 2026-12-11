@@ -65,7 +65,7 @@ export class AdminUserModerationService {
     input: BanUserOptions = {},
   ): Promise<User> {
     return await runAuthQuery(this.em, async (queryEm) => {
-      const user = await this.resolveUser(target, queryEm);
+      const user = await this.resolveUser(target);
       authorize("ban", user);
       this.assertIdentityRevocationCanCommit(user);
 
@@ -100,7 +100,7 @@ export class AdminUserModerationService {
             // Persist the final use in the same transaction before revoking identity.
             if (apiKey?.ownerType === "user" && apiKey.user?.id === user.id) {
               const now = new Date();
-              await this.apiKeyRepository.withManager(tx).nativeUpdate(
+              await this.apiKeyRepository.nativeUpdate(
                 { id: apiKey.id },
                 {
                   lastUsedAt: now,
@@ -108,7 +108,7 @@ export class AdminUserModerationService {
                 },
               );
             }
-            await this.sessionRepository.withManager(tx).nativeDelete({
+            await this.sessionRepository.nativeDelete({
               $or: [{ user: String(user.id) }, { impersonatedBy: user }],
             });
             await tx.persist(user).flush();
@@ -170,7 +170,7 @@ export class AdminUserModerationService {
   ): Promise<AuthenticatedSession> {
     assertCurrentUser(administrator);
     return await runAuthQuery(this.em, async (queryEm) => {
-      const user = await this.resolveUser(target, queryEm);
+      const user = await this.resolveUser(target);
       authorize("impersonate", user);
       const adminRoles = new Set(
         this.options.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES,
@@ -187,7 +187,7 @@ export class AdminUserModerationService {
       }
       const session = await queryEm.transactional(
         async (tx) => {
-          const created = this.createSession(tx, user, {
+          const created = this.createSession(user, {
             ...input,
             impersonatedBy: administrator,
           });
@@ -225,9 +225,10 @@ export class AdminUserModerationService {
           const impersonatedBy = Reference.unwrapReference<User>(
             impersonatedByReference,
           );
-          const administrator = await this.userRepository
-            .withManager(tx)
-            .findOne({ id: String(impersonatedBy.id) }, { filters: false });
+          const administrator = await this.userRepository.findOne(
+            { id: String(impersonatedBy.id) },
+            { filters: false },
+          );
           if (!administrator) {
             return null;
           }
@@ -240,7 +241,7 @@ export class AdminUserModerationService {
             return "banned-administrator" as const;
           }
 
-          const session = this.createSession(tx, administrator, input);
+          const session = this.createSession(administrator, input);
           tx.remove(currentSession).persist(session);
           await tx.flush();
           return { session, user: administrator };
@@ -263,12 +264,11 @@ export class AdminUserModerationService {
   }
 
   private createSession(
-    em: EntityManager,
     user: User,
     input: ImpersonationOptions & { impersonatedBy?: User } = {},
   ): Session {
     const expiresIn = this.options.session?.expiresIn ?? 60 * 60 * 24 * 7;
-    return this.sessionRepository.withManager(em).create({
+    return this.sessionRepository.create({
       expiresAt: new Date(Date.now() + expiresIn * 1000),
       impersonatedBy: input.impersonatedBy ?? null,
       ipAddress: input.ipAddress ?? null,
@@ -278,16 +278,14 @@ export class AdminUserModerationService {
     });
   }
 
-  private async resolveUser(
-    user: User | string,
-    em: EntityManager = this.em,
-  ): Promise<User> {
+  private async resolveUser(user: User | string): Promise<User> {
     if (typeof user !== "string") {
       return user;
     }
-    const entity = await this.userRepository
-      .withManager(em)
-      .findOne({ id: user }, { refresh: true });
+    const entity = await this.userRepository.findOne(
+      { id: user },
+      { refresh: true },
+    );
     if (!entity) {
       throw new NotFoundException("User not found");
     }

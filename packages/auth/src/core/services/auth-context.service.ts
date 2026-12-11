@@ -182,15 +182,13 @@ export class AuthContextService {
    * @returns Persisted user associated with the authenticated session.
    */
   async adoptSession(token: string): Promise<User> {
-    const data = await runAuthQuery(this.em, async (em) => {
-      const session = await this.sessionRepository.withManager(em).findOne({
+    const data = await runAuthQuery(this.em, async () => {
+      const session = await this.sessionRepository.findOne({
         token,
         expiresAt: { $gt: new Date() },
       });
       const user = session
-        ? await this.userRepository
-            .withManager(em)
-            .findOne({ id: session.user.id })
+        ? await this.userRepository.findOne({ id: session.user.id })
         : null;
       return { session, user };
     });
@@ -290,8 +288,8 @@ export class AuthContextService {
     if (!members || this.options.features?.workspace !== true || !workspace) {
       return null;
     }
-    return await runAuthQuery(this.em, (em) =>
-      members.withManager(em).findOne({ status: "ACTIVE", user, workspace }),
+    return await runAuthQuery(this.em, () =>
+      members.findOne({ status: "ACTIVE", user, workspace }),
     );
   }
 
@@ -301,8 +299,8 @@ export class AuthContextService {
    * @returns Persisted user entity.
    */
   async loadRegisteredUser(id: string): Promise<User> {
-    return await runAuthQuery(this.em, (em) =>
-      this.userRepository.withManager(em).findOneOrFail({ id }),
+    return await runAuthQuery(this.em, () =>
+      this.userRepository.findOneOrFail({ id }),
     );
   }
 

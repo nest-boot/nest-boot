@@ -242,7 +242,7 @@ export class UserApiKeyService {
     const now = new Date();
     const entity = await this.em.transactional(
       async (em) => {
-        const entity = this.apiKeyRepository.withManager(em).create({
+        const entity = this.apiKeyRepository.create({
           ...data,
           owner: user,
           createdByUser: actorRef,

@@ -93,8 +93,8 @@ export class CustomFieldService {
       { where: { workspace: this.workspace.id, ownerType } },
     );
   }
-  private findDefinition(id: string, em: EntityManager, lock: boolean) {
-    return this.customFieldDefinitionRepository.withManager(em).findOne(
+  private findDefinition(id: string, lock: boolean) {
+    return this.customFieldDefinitionRepository.findOne(
       {
         workspace: this.workspace.id,
         id: parseCustomFieldInput(z.uuid(), id),
@@ -103,14 +103,14 @@ export class CustomFieldService {
     );
   }
   async getDefinition(id: string) {
-    const d = await this.findDefinition(id, this.em, false);
+    const d = await this.findDefinition(id, false);
     if (d) {
       authorize("read", this.registration(d.ownerType));
     }
     return d;
   }
-  private async lockManagedDefinition(id: string, em: EntityManager) {
-    const definition = await this.findDefinition(id, em, true);
+  private async lockManagedDefinition(id: string) {
+    const definition = await this.findDefinition(id, true);
     if (!definition) {
       throw new NotFoundException("Custom field definition not found");
     }
@@ -152,9 +152,7 @@ export class CustomFieldService {
     this.validateDefinitionAccessRules(data);
     return await this.em.transactional(
       async (em) => {
-        const definition = this.customFieldDefinitionRepository
-          .withManager(em)
-          .create(data);
+        const definition = this.customFieldDefinitionRepository.create(data);
         await this.saveDefinition(em, definition);
         return definition;
       },
@@ -196,7 +194,7 @@ export class CustomFieldService {
   }: UpdateCustomFieldDefinitionInput) {
     return await this.em.transactional(
       async (em) => {
-        const d = await this.lockManagedDefinition(id, em);
+        const d = await this.lockManagedDefinition(id);
         const patch = {
           ...parseCustomFieldInput(
             customFieldDefinitionSchema.partial(),
@@ -219,8 +217,8 @@ export class CustomFieldService {
   }
   async deleteDefinition(id: string) {
     return await this.em.transactional(
-      async (em) => {
-        const definition = await this.lockManagedDefinition(id, em);
+      async () => {
+        const definition = await this.lockManagedDefinition(id);
         definition.deletedAt = new Date();
         return definition.id;
       },
@@ -244,16 +242,16 @@ export class CustomFieldService {
     const scope = `${workspace}:${ownerType}`;
     let loader = scopes.get(scope);
     if (!loader) {
+      // The batch may dispatch after another manager becomes current.
+      const definitions = this.customFieldDefinitionRepository.withManager(em);
       loader = new DataLoader<string, CustomFieldDefinition | null>(
         async (keys) => {
-          const definitions = await this.customFieldDefinitionRepository
-            .withManager(em)
-            .find({
-              workspace,
-              ownerType,
-              key: { $in: [...new Set(keys)] },
-            });
-          const byKey = new Map(definitions.map((d) => [d.key, d]));
+          const rows = await definitions.find({
+            workspace,
+            ownerType,
+            key: { $in: [...new Set(keys)] },
+          });
+          const byKey = new Map(rows.map((d) => [d.key, d]));
           return keys.map((key) => byKey.get(key) ?? null);
         },
         // A later mutation in this request can rename or delete a definition.

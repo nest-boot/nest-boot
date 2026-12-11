@@ -160,12 +160,10 @@ export class ApiKeyService {
         },
       );
       if (!row) {
-        const persisted = await this.apiKeyRepository
-          .withManager(this.manager)
-          .findOne(
-            { id: apiKey.id, ownerType: apiKey.ownerType },
-            { refresh: true, disableIdentityMap: true },
-          );
+        const persisted = await this.apiKeyRepository.findOne(
+          { id: apiKey.id, ownerType: apiKey.ownerType },
+          { refresh: true, disableIdentityMap: true },
+        );
         if (persisted?.revokedAt) {
           throw new BadRequestException("API key is revoked");
         }
@@ -248,12 +246,10 @@ export class ApiKeyService {
         candidate.lastUsedAt = revokedAt;
       }
     } else {
-      const persisted = await this.apiKeyRepository
-        .withManager(this.manager)
-        .findOne(
-          { id: apiKey.id, ownerType: apiKey.ownerType },
-          { refresh: true, disableIdentityMap: true },
-        );
+      const persisted = await this.apiKeyRepository.findOne(
+        { id: apiKey.id, ownerType: apiKey.ownerType },
+        { refresh: true, disableIdentityMap: true },
+      );
       if (!persisted?.revokedAt) {
         throw new NotFoundException("API key not found");
       }

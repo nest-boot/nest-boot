@@ -85,6 +85,21 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
         await orm.close(true);
       }
     });
+    it("reads invitation identity without changing an explicitly scoped repository outside a transaction", async () => {
+      const em = orm.em.fork({
+        session: { role, variables: { "app.auth.workspace.id": "one" } },
+      });
+      const repository = new UserRepository(em as SqlEntityManager, User);
+      await expect(
+        repository.findIdForWorkspaceInvitation("two@example.com"),
+      ).resolves.toBe(hiddenId);
+      await expect(
+        repository.findOne(
+          { email: "two@example.com" },
+          { fields: ["id"], filters: false },
+        ),
+      ).resolves.toBeNull();
+    });
     it.each([false, true])(
       "restores the caller role and reuses its physical connection (failure=%s)",
       async (failure) => {

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { EventArgs } from "@mikro-orm/core";
-import { EntityManager } from "@mikro-orm/pglite";
+import { EntityManager, type EventArgs } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
@@ -157,8 +156,11 @@ describe("system account and API-key lifecycle", () => {
         accounts.updateSystemAccount(issued.account.id, { enabled: true }),
       ).rejects.toThrow(/exceed issuer permissions/i);
       expect(
-        (await orm.em.fork().findOneOrFail(SystemAccount, issued.account.id))
-          .enabled,
+        (
+          await orm.em
+            .fork({ disableContextResolution: true })
+            .findOneOrFail(SystemAccount, issued.account.id)
+        ).enabled,
       ).toBe(false);
       const narrowed = await accounts.updateSystemAccount(issued.account.id, {
         enabled: true,
@@ -351,14 +353,17 @@ describe("system account and API-key lifecycle", () => {
     ]);
     const results = await asAdministrator(
       async () =>
-        await Promise.all([
-          createTestApiKeyService(first, withAuthTestFeatures(options)).revoke(
-            snapshots[0],
+        await Promise.all(
+          [first, second].map((em, index) =>
+            RequestContext.run(() => {
+              RequestContext.set(EntityManager, em);
+              return createTestApiKeyService(
+                em,
+                withAuthTestFeatures(options),
+              ).revoke(snapshots[index]);
+            }),
           ),
-          createTestApiKeyService(second, withAuthTestFeatures(options)).revoke(
-            snapshots[1],
-          ),
-        ]),
+        ),
     );
     expect(results[0].revokedAt).toBeInstanceOf(Date);
     expect(results[1].revokedAt).toEqual(results[0].revokedAt);
@@ -466,7 +471,7 @@ describe("system account and API-key lifecycle", () => {
     const { orm, asAdministrator, issue, withKey } = harness;
     const issued = await issue(["user:read"]);
     await asAdministrator(async () => {
-      const em = orm.em.fork({ useContext: false });
+      const em = orm.em.fork({ disableContextResolution: true });
       RequestContext.set(EntityManager, em);
       await expect(
         em.transactional(async (tx) => {

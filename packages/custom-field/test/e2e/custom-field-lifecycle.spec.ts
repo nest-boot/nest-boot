@@ -1,4 +1,9 @@
-import { type Ref, t, UnderscoreNamingStrategy } from "@mikro-orm/core";
+import {
+  EntityManager,
+  type Ref,
+  t,
+  UnderscoreNamingStrategy,
+} from "@mikro-orm/core";
 import {
   Entity,
   Filter,
@@ -47,6 +52,8 @@ let orm: MikroORM;
 beforeAll(async () => {
   orm = await MikroORM.init({
     dbName: "memory://",
+    context: () =>
+      RequestContext.isActive() ? RequestContext.get(EntityManager) : undefined,
     metadataCache: { enabled: false },
     namingStrategy: class extends UnderscoreNamingStrategy {
       override propertyToColumnName(name: string, object?: boolean) {
@@ -79,6 +86,7 @@ async function createFixture() {
   await em.flush();
   const ability = new AuthAbility([{ action: "manage", subject: "all" }]);
   const requestContext = new RequestContext({ type: "test" });
+  requestContext.set(EntityManager, em);
   requestContext.set(Workspace, workspace);
   requestContext.set(AuthAbility, ability);
   const setWorkspace = (value: Workspace | null) => {
@@ -97,7 +105,7 @@ async function createFixture() {
   };
   const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
   const service = new CustomFieldService(
-    testRepositories(em).customFieldDefinition,
+    testRepositories(orm.em).customFieldDefinition,
     new ConnectionManager(em),
     em,
     owners,
@@ -367,7 +375,7 @@ it("hides a deleted definition immediately and purges its values in batches", as
       });
       const scheduler = new CustomFieldRetentionScheduler(
         new CustomFieldRetentionService(
-          testRepositories(em).customFieldDefinition,
+          testRepositories(orm.em).customFieldDefinition,
           em,
           owners,
         ),
@@ -449,7 +457,7 @@ it("only updates the selected workspace when owners share a local ID", async () 
     await em.flush();
 
     await new CustomFieldRetentionService(
-      testRepositories(em).customFieldDefinition,
+      testRepositories(orm.em).customFieldDefinition,
       em,
       owners,
     ).purgeDeletedFieldValues();

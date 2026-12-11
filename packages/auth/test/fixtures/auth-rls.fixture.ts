@@ -1,4 +1,6 @@
+import { EntityManager } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
+import { RequestContext } from "@nest-boot/request-context";
 
 import { entities, Workspace, workspaceEntities } from "../../src/index.js";
 
@@ -12,6 +14,8 @@ export const AUTH_RLS_BOUNDARY_WORKSPACE_ID =
  */
 export async function createAuthRlsOrm(): Promise<MikroORM> {
   const orm = await MikroORM.init({
+    context: () =>
+      RequestContext.isActive() ? RequestContext.get(EntityManager) : undefined,
     metadataCache: { enabled: false },
     dbName: "memory://",
     entities: [...entities, ...workspaceEntities],

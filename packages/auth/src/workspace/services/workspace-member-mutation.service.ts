@@ -42,7 +42,7 @@ interface MutateLockedWorkspaceMemberOptions {
   member: WorkspaceMember;
   action: string;
   refresh?: boolean;
-  mutate: (tx: EntityManager, lockedWorkspaceMember: WorkspaceMember) => void;
+  mutate: (lockedWorkspaceMember: WorkspaceMember) => void;
 }
 
 /** Internal collaborator handling transactional workspace member creation, updates, and removals. */
@@ -99,13 +99,14 @@ export class WorkspaceMemberMutationService {
     return await this.em.transactional(
       async (tx) => {
         await this.workspaceRepository.lockForUpdate(workspace, tx);
-        const existing = await this.workspaceMemberRepository
-          .withManager(tx)
-          .findOne({ user, workspace }, { filters: false });
+        const existing = await this.workspaceMemberRepository.findOne(
+          { user, workspace },
+          { filters: false },
+        );
         if (existing) {
           throw new ConflictException("User is already a member");
         }
-        const member = this.workspaceMemberRepository.withManager(tx).create({
+        const member = this.workspaceMemberRepository.create({
           name: user.name,
           email: user.email.trim().toLowerCase(),
           permissions,
@@ -116,7 +117,7 @@ export class WorkspaceMemberMutationService {
         });
         authorize("write", member);
         await tx.persist(member).flush();
-        await this.workspaceInvitationRepository.withManager(tx).nativeUpdate(
+        await this.workspaceInvitationRepository.nativeUpdate(
           {
             email: user.email.trim().toLowerCase(),
             status: "pending",
@@ -170,7 +171,7 @@ export class WorkspaceMemberMutationService {
     return await this.em.transactional(
       async (tx) => {
         await this.workspaceRepository.lockForUpdate(workspace, tx);
-        const member = this.workspaceMemberRepository.withManager(tx).create({
+        const member = this.workspaceMemberRepository.create({
           name: name.trim(),
           user: null,
           email: null,
@@ -237,11 +238,9 @@ export class WorkspaceMemberMutationService {
       member: resolved,
       action: "write",
       refresh: true,
-      mutate: (tx, lockedWorkspaceMember) => {
+      mutate: (lockedWorkspaceMember) => {
         assertCanUpdateFields(lockedWorkspaceMember);
-        this.workspaceMemberRepository
-          .withManager(tx)
-          .assign(lockedWorkspaceMember, changes);
+        this.workspaceMemberRepository.assign(lockedWorkspaceMember, changes);
       },
     });
     this.syncCurrentMember(updated);
@@ -269,7 +268,7 @@ export class WorkspaceMemberMutationService {
       workspace,
       member: resolved,
       action: "set-roles",
-      mutate: (_tx, lockedWorkspaceMember) => {
+      mutate: (lockedWorkspaceMember) => {
         lockedWorkspaceMember.roles = roles;
       },
     });
@@ -304,7 +303,7 @@ export class WorkspaceMemberMutationService {
       member: resolved,
       action: "set-permissions",
       refresh: true,
-      mutate: (_tx, lockedWorkspaceMember) => {
+      mutate: (lockedWorkspaceMember) => {
         lockedWorkspaceMember.permissions = normalizedPermissions;
       },
     });
@@ -395,14 +394,16 @@ export class WorkspaceMemberMutationService {
         const lockOptions = refresh
           ? { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
           : { lockMode: LockMode.PESSIMISTIC_WRITE };
-        const lockedWorkspaceMember = await this.workspaceMemberRepository
-          .withManager(tx)
-          .findOne({ id: member.id, workspace }, lockOptions);
+        const lockedWorkspaceMember =
+          await this.workspaceMemberRepository.findOne(
+            { id: member.id, workspace },
+            lockOptions,
+          );
         if (!lockedWorkspaceMember) {
           throw new NotFoundException("Workspace member not found");
         }
         authorize(action, lockedWorkspaceMember);
-        mutate(tx, lockedWorkspaceMember);
+        mutate(lockedWorkspaceMember);
         await tx.flush();
         return lockedWorkspaceMember;
       },
@@ -417,9 +418,8 @@ export class WorkspaceMemberMutationService {
   ): Promise<WorkspaceMember> {
     return await this.em.transactional(
       async (tx) => {
-        const lockedWorkspaceMember = await this.workspaceMemberRepository
-          .withManager(tx)
-          .findOne(
+        const lockedWorkspaceMember =
+          await this.workspaceMemberRepository.findOne(
             { id: member.id, workspace },
             { lockMode: LockMode.PESSIMISTIC_WRITE },
           );

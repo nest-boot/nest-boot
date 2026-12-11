@@ -112,11 +112,12 @@ export class WorkspaceInvitationLifecycleService {
           const [member, invitation, inviterWorkspaceMember] =
             await Promise.all([
               userId
-                ? this.workspaceMemberRepository
-                    .withManager(tx)
-                    .findOne({ workspace, user: userId }, { filters: false })
+                ? this.workspaceMemberRepository.findOne(
+                    { workspace, user: userId },
+                    { filters: false },
+                  )
                 : Promise.resolve(null),
-              this.workspaceInvitationRepository.withManager(tx).findOne(
+              this.workspaceInvitationRepository.findOne(
                 {
                   email,
                   status: "pending",
@@ -125,7 +126,7 @@ export class WorkspaceInvitationLifecycleService {
                 { filters: false },
               ),
               sendWorkspaceInvitationEmail
-                ? this.workspaceMemberRepository.withManager(tx).findOne(
+                ? this.workspaceMemberRepository.findOne(
                     {
                       status: "ACTIVE",
                       user: inviter,
@@ -154,16 +155,14 @@ export class WorkspaceInvitationLifecycleService {
             await tx.flush();
           }
 
-          const created = this.workspaceInvitationRepository
-            .withManager(tx)
-            .create({
-              email,
-              expiresAt: new Date(now.getTime() + expiresIn * 1000),
-              inviter,
-              roles,
-              status: "pending",
-              workspace,
-            });
+          const created = this.workspaceInvitationRepository.create({
+            email,
+            expiresAt: new Date(now.getTime() + expiresIn * 1000),
+            inviter,
+            roles,
+            status: "pending",
+            workspace,
+          });
           authorize("write", created);
           await tx.persist(created).flush();
           return { created, inviterWorkspaceMember };
@@ -249,15 +248,13 @@ export class WorkspaceInvitationLifecycleService {
       assertUserSession(user);
       return await queryEm.transactional(
         async (tx) => {
-          const invitation = await this.workspaceInvitationRepository
-            .withManager(tx)
-            .findOne(
-              { id: invitationId },
-              {
-                filters: false,
-                populate: ["workspace"],
-              },
-            );
+          const invitation = await this.workspaceInvitationRepository.findOne(
+            { id: invitationId },
+            {
+              filters: false,
+              populate: ["workspace"],
+            },
+          );
           if (!invitation) {
             return null;
           }
@@ -290,15 +287,16 @@ export class WorkspaceInvitationLifecycleService {
             );
           }
 
-          const existing = await this.workspaceMemberRepository
-            .withManager(tx)
-            .findOne({ user, workspace }, { filters: false });
+          const existing = await this.workspaceMemberRepository.findOne(
+            { user, workspace },
+            { filters: false },
+          );
           if (existing) {
             throw new ConflictException("User is already a member");
           }
 
           const { roles } = resolveAuthCatalog(this.authOptions, "workspace");
-          const member = this.workspaceMemberRepository.withManager(tx).create({
+          const member = this.workspaceMemberRepository.create({
             name: user.name,
             email: user.email.trim().toLowerCase(),
             permissions: [],
@@ -356,12 +354,9 @@ export class WorkspaceInvitationLifecycleService {
     user: User,
     invitation: WorkspaceInvitation | string,
   ): Promise<WorkspaceInvitation> {
-    return await runAuthQuery(this.em, async (queryEm) => {
+    return await runAuthQuery(this.em, async () => {
       assertUserSession(user);
-      const resolved = await this.resolveInvitationForAction(
-        invitation,
-        queryEm,
-      );
+      const resolved = await this.resolveInvitationForAction(invitation);
       if (resolved.email.toLowerCase() !== user.email.trim().toLowerCase()) {
         throw new ForbiddenException(
           "Workspace invitation belongs to another email address",
@@ -370,16 +365,14 @@ export class WorkspaceInvitationLifecycleService {
       if (resolved.status !== "pending") {
         throw new BadRequestException("Workspace invitation is not pending");
       }
-      const updated = await this.workspaceInvitationRepository
-        .withManager(queryEm)
-        .nativeUpdate(
-          {
-            email: user.email.trim().toLowerCase(),
-            id: resolved.id,
-            status: "pending",
-          },
-          { status: "rejected" },
-        );
+      const updated = await this.workspaceInvitationRepository.nativeUpdate(
+        {
+          email: user.email.trim().toLowerCase(),
+          id: resolved.id,
+          status: "pending",
+        },
+        { status: "rejected" },
+      );
       if (updated !== 1) {
         throw new BadRequestException("Workspace invitation is not pending");
       }
@@ -390,14 +383,14 @@ export class WorkspaceInvitationLifecycleService {
 
   private async resolveInvitationForAction(
     invitation: WorkspaceInvitation | string,
-    em: EntityManager = this.em,
   ): Promise<WorkspaceInvitation> {
     if (typeof invitation !== "string") {
       return invitation;
     }
-    const entity = await this.workspaceInvitationRepository
-      .withManager(em)
-      .findOne({ id: invitation }, { populate: ["workspace"], refresh: true });
+    const entity = await this.workspaceInvitationRepository.findOne(
+      { id: invitation },
+      { populate: ["workspace"], refresh: true },
+    );
     if (!entity) {
       throw new NotFoundException("Workspace invitation not found");
     }

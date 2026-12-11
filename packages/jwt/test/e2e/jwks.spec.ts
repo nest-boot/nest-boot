@@ -471,6 +471,29 @@ describe("standalone JWT module", () => {
     }
   });
 
+  it("inserts only the signing key and rolls it back with the caller's transaction", async () => {
+    await createApp({ issuer: "http://auth.example" });
+    const signer = app.get(JwtService);
+    const claims = {
+      type: "download+jwt",
+      audience: "files",
+      subject: "user:1",
+      expiresIn: 60,
+    };
+    const rollback = new Error("rollback");
+    await expect(
+      sharedOrm.em.transactional(async (tx) => {
+        // This incomplete key would fail an insert if signing flushed the caller's unit of work.
+        tx.persist(new Jwk());
+        const token = await signer.sign({}, claims);
+        const rows = await tx.execute<{ id: string }[]>('select id from "jwk"');
+        expect(rows).toEqual([{ id: decodeProtectedHeader(token).kid }]);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(await sharedOrm.em.fork().count(Jwk)).toBe(0);
+  });
+
   it("rotates keys on schedule, re-acquires stalled keys, and keeps tokens verifiable through exp", async () => {
     vi.stubEnv("AUTH_URL", "http://auth.example");
     vi.stubEnv("APP_URL", "http://app.example");

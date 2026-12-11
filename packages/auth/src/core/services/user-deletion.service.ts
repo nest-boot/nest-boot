@@ -32,22 +32,20 @@ export class UserDeletionService {
   ): Promise<User | null> {
     const scoped = !!this.em.getContext(false).getSessionContext();
     return await this.em.transactional(
-      async (em) => {
-        const user = await this.userRepository
-          .withManager(em)
-          .findOne(
-            { id: userId },
-            scoped
-              ? { refresh: true }
-              : { filters: false, lockMode: LockMode.PESSIMISTIC_WRITE },
-          );
+      async () => {
+        const user = await this.userRepository.findOne(
+          { id: userId },
+          scoped
+            ? { refresh: true }
+            : { filters: false, lockMode: LockMode.PESSIMISTIC_WRITE },
+        );
         if (!user) {
           return null;
         }
 
         await beforeDelete?.();
         // Delete only the root; foreign keys clean up dependants even under RLS.
-        const count = await this.userRepository.withManager(em).nativeDelete({
+        const count = await this.userRepository.nativeDelete({
           id: userId,
         });
         if (count !== 1) {
