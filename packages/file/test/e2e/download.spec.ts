@@ -131,26 +131,9 @@ it("signs and redirects a file link with the JWT module imported by FileModule",
   }
 });
 
-it.each([
-  {
-    label: "when only the static module is imported",
-    factory: () => {
-      vi.stubEnv("S3_BUCKET", "files");
-      return FileModule;
-    },
-  },
-  {
-    label: "when explicitly disabled (async)",
-    factory: () =>
-      FileModule.forRootAsync({
-        fileRedirectController: false,
-        useFactory: () => ({
-          s3: { bucket: "files" },
-          redirect: { baseURL: "unused" },
-        }),
-      }),
-  },
-])("leaves the download path free $label", async ({ factory }) => {
+it("leaves the download path free when only the static module is imported", async () => {
+  vi.stubEnv("S3_BUCKET", "files");
+
   @Public()
   @Controller("files")
   class CustomDownloadController {
@@ -164,7 +147,7 @@ it.each([
   class CustomDownloadModule {}
 
   const module = await Test.createTestingModule({
-    imports: [FileTestModule, factory(), CustomDownloadModule],
+    imports: [FileTestModule, FileModule, CustomDownloadModule],
   }).compile();
   const app = module.createNestApplication();
   try {

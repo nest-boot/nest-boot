@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common/constants.js";
 import { Field, ObjectType, Query, Resolver } from "@nestjs/graphql";
 
-import { configureResolver } from "./configure-resolver.util.js";
+import { createDynamicResolver } from "./create-dynamic-resolver.util.js";
 
 class BaseGuard {
   canActivate() {
@@ -34,19 +34,17 @@ class SampleResolver {
   }
 }
 
-describe("configureResolver", () => {
+describe("createDynamicResolver", () => {
   it("returns the base resolver unchanged when no decorators are provided", () => {
-    expect(configureResolver(SampleResolver)).toBe(SampleResolver);
-    expect(configureResolver(SampleResolver, {})).toBe(SampleResolver);
-    expect(configureResolver(SampleResolver, { decorators: [] })).toBe(
-      SampleResolver,
-    );
+    expect(createDynamicResolver(SampleResolver)).toBe(SampleResolver);
+    expect(createDynamicResolver(SampleResolver, [])).toBe(SampleResolver);
   });
 
   it("creates an isolated subclass with decorators without mutating the base resolver", () => {
-    const Configured = configureResolver(SampleResolver, {
-      decorators: [UseGuards(ExtraGuard), SetMetadata("role", "admin")],
-    });
+    const Configured = createDynamicResolver(SampleResolver, [
+      UseGuards(ExtraGuard),
+      SetMetadata("role", "admin"),
+    ]);
 
     expect(Configured).not.toBe(SampleResolver);
     expect(Configured.name).toBe("SampleResolver");
@@ -70,9 +68,7 @@ describe("configureResolver", () => {
     const replacingDecorator = ((target: new () => object) =>
       class extends target {}) as unknown as ClassDecorator;
     expect(() =>
-      configureResolver(SampleResolver, {
-        decorators: [replacingDecorator],
-      }),
+      createDynamicResolver(SampleResolver, [replacingDecorator]),
     ).toThrow("Resolver decorators cannot replace the resolver class");
   });
 });

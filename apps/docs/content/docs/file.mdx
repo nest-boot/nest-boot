@@ -78,8 +78,8 @@ When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resol
 
 | Option                        | Location            | Purpose and defaults                                                                                          |
 | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `fileRedirectController`      | Top-level           | Mounts the public download route at `/files/*key`. Set to `false` to disable the route and signing.           |
-| `temporaryFileUploadResolver` | Top-level           | Enables `createTemporaryFileUploads` with optional class decorators. Set to `false` to disable it.            |
+| `fileRedirectController`      | Top-level           | Mounts the public download route at `/files/*key`.           |
+| `temporaryFileUploadResolver` | Top-level           | Enables `createTemporaryFileUploads` with optional class decorators.            |
 | `s3`                          | `useFactory` result | S3 settings. Defaults to environment variables.                                                               |
 | `upload`                      | `useFactory` result | Upload limits, timeout and SSRF protection. Defaults to a 1-day expiry, a 30-second timeout and a 1 GB limit. |
 | `redirect`                    | `useFactory` result | Public URL and token lifetime. Defaults to root-relative URLs and a 1-day expiry.                             |

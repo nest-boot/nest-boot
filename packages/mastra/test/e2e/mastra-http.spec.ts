@@ -152,7 +152,14 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
 
   it("enforces default @GuardAuthorize('manage', Mastra) fail-closed and honors NestJS guards for both API and Studio", async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [MastraServerModule.forRoot(), SampleFeatureModule],
+      imports: [
+        MastraServerModule.forRoot({
+          path: undefined,
+          decorators: undefined,
+          studio: undefined,
+        }),
+        SampleFeatureModule,
+      ],
     }).compile();
     const app = moduleRef.createNestApplication();
     app.useLogger(false);

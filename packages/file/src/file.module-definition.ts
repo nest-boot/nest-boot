@@ -3,7 +3,7 @@ import {
   createDynamicController,
   Public,
 } from "@nest-boot/common";
-import { configureResolver } from "@nest-boot/graphql";
+import { createDynamicResolver } from "@nest-boot/graphql";
 import {
   Controller,
   type DynamicModule,
@@ -30,45 +30,43 @@ export const {
   optionsInjectionToken: FILE_BASE_OPTIONS_TOKEN,
 })
   .setClassMethodName("forRoot")
-  .setExtras<Required<FileModuleExtrasOptions>>(
+  .setExtras<FileModuleExtrasOptions>(
     {
-      fileRedirectController: {},
-      temporaryFileUploadResolver: {},
+      fileRedirectController: undefined,
+      temporaryFileUploadResolver: undefined,
     },
     (
       definition,
       { fileRedirectController: redirect, temporaryFileUploadResolver: upload },
       optionsHost,
     ): DynamicModule => {
-      if (redirect !== false) {
-        const { path = DEFAULT_FILE_PATH, decorators = [Public()] } = redirect;
-        optionsHost.imports = [FileCoreModule, ...(optionsHost.imports ?? [])];
-        optionsHost.controllers = [
-          ...(optionsHost.controllers ?? []),
-          createDynamicController(FileRedirectController, [
-            ...decorators,
-            Controller({ path, version: VERSION_NEUTRAL }),
-          ]),
-        ];
-        optionsHost.providers = [
-          ...(optionsHost.providers ?? []),
-          { provide: FILE_REDIRECT_PATH, useValue: path },
-        ];
-        optionsHost.exports = [
-          ...(optionsHost.exports ?? []),
-          FILE_REDIRECT_PATH,
-        ];
-      }
-
-      if (upload === false) {
-        return definition;
-      }
+      const { path = DEFAULT_FILE_PATH, decorators = [Public()] } =
+        redirect ?? {};
+      optionsHost.imports = [FileCoreModule, ...(optionsHost.imports ?? [])];
+      optionsHost.controllers = [
+        ...(optionsHost.controllers ?? []),
+        createDynamicController(FileRedirectController, [
+          ...decorators,
+          Controller({ path, version: VERSION_NEUTRAL }),
+        ]),
+      ];
+      optionsHost.providers = [
+        ...(optionsHost.providers ?? []),
+        { provide: FILE_REDIRECT_PATH, useValue: path },
+      ];
+      optionsHost.exports = [
+        ...(optionsHost.exports ?? []),
+        FILE_REDIRECT_PATH,
+      ];
 
       return {
         ...definition,
         providers: [
           ...(definition.providers ?? []),
-          configureResolver(TemporaryFileUploadResolver, upload),
+          createDynamicResolver(
+            TemporaryFileUploadResolver,
+            upload?.decorators,
+          ),
         ],
       };
     },

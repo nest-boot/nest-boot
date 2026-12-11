@@ -15,9 +15,9 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<MetricsModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<Required<MetricsModuleExtrasOptions>>(
-    { path: "/metrics", decorators: [] },
-    (definition, { path, decorators }) => ({
+  .setExtras<MetricsModuleExtrasOptions>(
+    { path: undefined, decorators: undefined },
+    (definition, { path = "/metrics", decorators = [] }) => ({
       ...definition,
       controllers: [
         ...(definition.controllers ?? []),

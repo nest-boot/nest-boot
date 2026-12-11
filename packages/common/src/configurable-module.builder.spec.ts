@@ -19,9 +19,9 @@ describe("ConfigurableModuleBuilder", () => {
       })
         .setClassMethodName("forRoot")
         .setFactoryMethodName("createCustomOptions")
-        .setExtras<{ tag: string }>(
-          { tag: "default" },
-          (definition, { tag }) => ({
+        .setExtras<{ tag?: string }>(
+          { tag: undefined },
+          (definition, { tag = "default" }) => ({
             ...definition,
             providers: [
               ...(definition.providers ?? []),
@@ -78,6 +78,7 @@ describe("ConfigurableModuleBuilder", () => {
     }
 
     const asyncDef = GlobalCustomModule.forRootAsync({
+      tag: undefined,
       useClass: OptionsFactory,
     });
     expect(asyncDef.providers).toEqual(
@@ -86,6 +87,7 @@ describe("ConfigurableModuleBuilder", () => {
           provide: MODULE_OPTIONS_TOKEN,
           inject: [OptionsFactory],
         }),
+        { provide: "EXTRA_TAG", useValue: "default" },
       ]),
     );
   });

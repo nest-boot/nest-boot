@@ -16,7 +16,7 @@ import { Test } from "@nestjs/testing";
 import { graphql } from "graphql";
 
 import {
-  configureResolver,
+  createDynamicResolver,
   Field,
   GraphQLModule,
   GraphQLSchemaHost,
@@ -68,15 +68,15 @@ const { ConfigurableModuleClass } = new ConfigurableModuleBuilder<
   Record<string, never>
 >()
   .setClassMethodName("forRoot")
-  .setExtras<{ decorators: readonly ClassDecorator[] }>(
-    { decorators: [] },
+  .setExtras<{ decorators?: readonly ClassDecorator[] }>(
+    { decorators: undefined },
     (definition, { decorators }) => ({
       ...definition,
       providers: [
         ...(definition.providers ?? []),
         {
           provide: WidgetResolver,
-          useClass: configureResolver(WidgetResolver, { decorators }),
+          useClass: createDynamicResolver(WidgetResolver, decorators),
         },
       ],
       exports: [...(definition.exports ?? []), WidgetResolver],
@@ -87,7 +87,7 @@ const { ConfigurableModuleClass } = new ConfigurableModuleBuilder<
 @Module({})
 class WidgetModule extends ConfigurableModuleClass {}
 
-describe("configureResolver - e2e", () => {
+describe("createDynamicResolver - e2e", () => {
   it("isolates resolver decorators across apps and executes request-scoped APP_GUARD", async () => {
     const guardedHandlers: string[] = [];
 

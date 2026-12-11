@@ -78,8 +78,8 @@ export class AppModule {}
 
 | 配置项                        | 位置                | 用途与默认值                                                               |
 | ----------------------------- | ------------------- | -------------------------------------------------------------------------- |
-| `fileRedirectController`      | 顶层                | 默认在 `/files/*key` 挂载公开下载路由。设置为 `false` 同时关闭路由和签名。 |
-| `temporaryFileUploadResolver` | 顶层                | 默认启用 `createTemporaryFileUploads`，可添加类装饰器。设为 `false` 关闭。 |
+| `fileRedirectController`      | 顶层                | 默认在 `/files/*key` 挂载公开下载路由。 |
+| `temporaryFileUploadResolver` | 顶层                | 启用 `createTemporaryFileUploads`，可添加类装饰器。 |
 | `s3`                          | `useFactory` 返回值 | S3 配置，默认读取环境变量。                                                |
 | `upload`                      | `useFactory` 返回值 | 上传限制、超时和 SSRF 防护。默认有效期 1 天，超时 30 秒，文件上限 1 GB。   |
 | `redirect`                    | `useFactory` 返回值 | 公开下载地址和令牌有效期。默认使用根相对地址，有效期 1 天。                |

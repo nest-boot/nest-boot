@@ -239,7 +239,11 @@ describe("HealthCheckModule HTTP integration", () => {
       const healthModule =
         mode === "sync"
           ? HealthCheckModule.forRoot()
-          : HealthCheckModule.forRootAsync({ useFactory: () => ({}) });
+          : HealthCheckModule.forRootAsync({
+              path: undefined,
+              decorators: undefined,
+              useFactory: () => ({}),
+            });
       const app = await createApp({
         healthModule,
         withFeatureChecks: false,

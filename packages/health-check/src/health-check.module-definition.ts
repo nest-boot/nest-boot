@@ -15,9 +15,9 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<object>()
   .setClassMethodName("forRoot")
-  .setExtras<Required<HealthCheckModuleExtrasOptions>>(
-    { path: "/health", decorators: [Public()] },
-    (definition, { path, decorators }) => ({
+  .setExtras<HealthCheckModuleExtrasOptions>(
+    { path: undefined, decorators: undefined },
+    (definition, { path = "/health", decorators = [Public()] }) => ({
       ...definition,
       controllers: [
         ...(definition.controllers ?? []),
