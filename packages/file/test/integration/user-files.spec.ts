@@ -83,9 +83,10 @@ it("isolates user files from other users and from workspace files even when both
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
+    const jobEm = orm.em.fork({ useContext: true });
     const imports = new FileLifecycleService(
-      em,
-      testRepositories(orm.em).file,
+      jobEm,
+      testRepositories(jobEm).file,
       storage,
       queue,
     );

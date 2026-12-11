@@ -130,14 +130,12 @@ export class FileLifecycleService {
   }
 
   async processImport(id: string, lastAttempt: boolean): Promise<void> {
-    const em = this.em.fork();
-    const importable = this.importableCriteria(em);
+    const importable = this.importableCriteria();
     if (!importable) {
       return;
     }
     const where: FilterQuery<File> = { $and: [{ id }, importable] };
-    const files = this.fileRepository.withManager(em);
-    const claimed = await files.nativeUpdate(
+    const claimed = await this.fileRepository.nativeUpdate(
       where,
       { status: FileStatus.PROCESSING },
       { filters },
@@ -146,7 +144,10 @@ export class FileLifecycleService {
       return;
     }
     try {
-      const file = await files.findOne(where, { filters, refresh: true });
+      const file = await this.fileRepository.findOne(where, {
+        filters,
+        refresh: true,
+      });
       if (!file?.originalSource) {
         return;
       }
@@ -156,7 +157,7 @@ export class FileLifecycleService {
         { id, date: file.createdAt },
       );
       // Reserve a single immutable destination before attempting an S3 write.
-      const reserved = await em.transactional(
+      const reserved = await this.em.transactional(
         async () => {
           const record = await this.fileRepository.findOne(where, {
             filters,
@@ -182,7 +183,7 @@ export class FileLifecycleService {
       if (!reserved) {
         return;
       }
-      await em.transactional(
+      await this.em.transactional(
         async () => {
           const record = await this.fileRepository.findOne(where, {
             filters,
@@ -199,7 +200,7 @@ export class FileLifecycleService {
       if (!lastAttempt && !(error instanceof BadRequestException)) {
         throw new Error("File import attempt failed");
       }
-      const failed = await files.nativeUpdate(
+      const failed = await this.fileRepository.nativeUpdate(
         where,
         { status: FileStatus.FAILED, originalSource: null },
         { filters },
@@ -210,16 +211,15 @@ export class FileLifecycleService {
     }
   }
 
-  async reconcileImports(em: EntityManager = this.em): Promise<void> {
-    const importable = this.importableCriteria(em);
+  async reconcileImports(): Promise<void> {
+    const importable = this.importableCriteria();
     if (!importable) {
       return;
     }
-    const repository = this.fileRepository.withManager(em);
     const cutoff = new Date(Date.now() - 60_000);
     let cursor: string | undefined;
     for (;;) {
-      const files: Pick<File, "id">[] = await repository.find(
+      const files: Pick<File, "id">[] = await this.fileRepository.find(
         {
           $and: [
             importable,
@@ -234,7 +234,7 @@ export class FileLifecycleService {
       for (const { id } of files) {
         const job = await this.fileQueue.enqueue(id);
         if ((await job.getState()) === "failed") {
-          await repository.nativeUpdate(
+          await this.fileRepository.nativeUpdate(
             { $and: [{ id }, importable] },
             { status: FileStatus.FAILED, originalSource: null },
             { filters },
@@ -250,23 +250,22 @@ export class FileLifecycleService {
 
   /**
    * Reaps deleted, orphaned and abandoned pending objects, retrying S3 failures on the next run.
-   * @param em - Manager for the retention run.
    */
-  async purgeDeletedFiles(em: EntityManager = this.em): Promise<void> {
-    const scopes = this.resolveScopes(em);
+  async purgeDeletedFiles(): Promise<void> {
+    const scopes = this.resolveScopes();
     if (!scopes) {
       return;
     }
     const where = File.purgeCriteria(new Date(Date.now() - 86_400_000), scopes);
-    const files = await this.fileRepository.withManager(em).find(where, {
+    const files = await this.fileRepository.find(where, {
       fields: ["id"],
       filters,
     });
     const failures: unknown[] = [];
     for (const { id } of files) {
       try {
-        await em.transactional(
-          async (em) => {
+        await this.em.transactional(
+          async () => {
             const file = await this.fileRepository.findOne(
               { $and: [{ id }, where] },
               {
@@ -278,7 +277,7 @@ export class FileLifecycleService {
               if (file.storageKey) {
                 await this.fileStorageService.deleteObject(file.storageKey);
               }
-              em.remove(file);
+              this.em.remove(file);
             }
           },
           { clear: true },
@@ -292,10 +291,8 @@ export class FileLifecycleService {
     }
   }
 
-  private resolveScopes(
-    em: EntityManager,
-  ): { user: boolean; workspace: boolean } | null {
-    const metadata = em.getMetadata();
+  private resolveScopes(): { user: boolean; workspace: boolean } | null {
+    const metadata = this.em.getMetadata();
     if (!metadata.has(File)) {
       return null;
     }
@@ -305,8 +302,8 @@ export class FileLifecycleService {
     return user || workspace ? { user, workspace } : null;
   }
 
-  private importableCriteria(em: EntityManager): FilterQuery<File> | null {
-    const scopes = this.resolveScopes(em);
+  private importableCriteria(): FilterQuery<File> | null {
+    const scopes = this.resolveScopes();
     if (!scopes) {
       return null;
     }
