@@ -10,6 +10,7 @@ import {
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -40,7 +41,11 @@ function fixture() {
   return {
     em,
     account,
-    service: new SystemAccountService(em, options),
+    service: new SystemAccountService(
+      testRepositories(em).systemAccount,
+      em,
+      options,
+    ),
   };
 }
 
@@ -56,9 +61,13 @@ apiKeyTest(
       { id: account.id },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );
-    expect(em.nativeDelete).toHaveBeenCalledWith(SystemAccount, {
-      id: account.id,
-    });
+    expect(em.nativeDelete).toHaveBeenCalledWith(
+      SystemAccount,
+      {
+        id: account.id,
+      },
+      undefined,
+    );
     expect(em.nativeUpdate).not.toHaveBeenCalled();
   },
 );

@@ -4,6 +4,9 @@ import { ScheduleModule } from "@nest-boot/schedule";
 import { Module, type ModuleMetadata } from "@nestjs/common";
 import { Test, type TestingModuleOptions } from "@nestjs/testing";
 
+import { CustomFieldDefinitionRepository } from "../src/repositories/custom-field-definition.repository.js";
+import { testRepositories } from "./fixtures/repositories.fixture.js";
+
 @Module({})
 class MockInfrastructureModule {}
 
@@ -17,6 +20,8 @@ export function compileCustomFieldModule(
   options?: TestingModuleOptions,
 ) {
   return Test.createTestingModule({ imports }, options)
+    .overrideProvider(CustomFieldDefinitionRepository)
+    .useValue(testRepositories().customFieldDefinition)
     .overrideProvider(MikroORM)
     .useValue({
       em: {

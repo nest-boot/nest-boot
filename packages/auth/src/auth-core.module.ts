@@ -20,6 +20,8 @@ import { apiKeyProviders } from "./api-key/api-key.providers.js";
 import { ApiKey } from "./api-key/entities/api-key.entity.js";
 import { SystemAccount } from "./api-key/entities/system-account.entity.js";
 import { ApiKeyUsageInterceptor } from "./api-key/interceptors/api-key-usage.interceptor.js";
+import { ApiKeyRepository } from "./api-key/repositories/api-key.repository.js";
+import { SystemAccountRepository } from "./api-key/repositories/system-account.repository.js";
 import { ApiKeyService } from "./api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "./api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "./api-key/services/user-api-key.service.js";
@@ -40,6 +42,9 @@ import { AuthGuard } from "./core/guards/auth.guard.js";
 import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
 import { AuthMiddleware } from "./core/middlewares/auth.middleware.js";
 import { AuthHandlerMiddleware } from "./core/middlewares/auth-handler.middleware.js";
+import { AccountRepository } from "./core/repositories/account.repository.js";
+import { SessionRepository } from "./core/repositories/session.repository.js";
+import { UserRepository } from "./core/repositories/user.repository.js";
 import { AuthResolver } from "./core/resolvers/auth.resolver.js";
 import { SessionResolver } from "./core/resolvers/session.resolver.js";
 import { UserResolver } from "./core/resolvers/user.resolver.js";
@@ -55,6 +60,9 @@ import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-optio
 import { Workspace } from "./workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "./workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "./workspace/entities/workspace-member.entity.js";
+import { WorkspaceRepository } from "./workspace/repositories/workspace.repository.js";
+import { WorkspaceInvitationRepository } from "./workspace/repositories/workspace-invitation.repository.js";
+import { WorkspaceMemberRepository } from "./workspace/repositories/workspace-member.repository.js";
 import { WorkspaceService } from "./workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "./workspace/services/workspace-invitation.service.js";
 import { WorkspaceMemberService } from "./workspace/services/workspace-member.service.js";
@@ -99,6 +107,14 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     }),
   ],
   providers: [
+    WorkspaceMemberRepository,
+    WorkspaceInvitationRepository,
+    WorkspaceRepository,
+    AccountRepository,
+    UserRepository,
+    SessionRepository,
+    ApiKeyRepository,
+    SystemAccountRepository,
     {
       provide: MODULE_OPTIONS_TOKEN,
       inject: [
@@ -150,6 +166,14 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     },
   ],
   exports: [
+    WorkspaceMemberRepository,
+    WorkspaceInvitationRepository,
+    WorkspaceRepository,
+    AccountRepository,
+    UserRepository,
+    SessionRepository,
+    ApiKeyRepository,
+    SystemAccountRepository,
     MODULE_OPTIONS_TOKEN,
     AdminUserService,
     ApiKeyService,

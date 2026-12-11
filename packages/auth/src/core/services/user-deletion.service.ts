@@ -2,15 +2,20 @@ import { EntityManager, LockMode } from "@mikro-orm/core";
 import { Injectable, NotFoundException } from "@nestjs/common";
 
 import { User } from "../entities/user.entity.js";
+import { UserRepository } from "../repositories/user.repository.js";
 
 /** Coordinates transactional deletion of users and auth-owned dependants. */
 @Injectable()
 export class UserDeletionService {
   /**
    * Creates the internal user-deletion coordinator.
+   * @param userRepository - Repository for user records.
    * @param em - Entity manager used for persistence.
    */
-  constructor(private readonly em: EntityManager) {}
+  constructor(
+    private readonly userRepository: UserRepository,
+    private readonly em: EntityManager,
+  ) {}
 
   /**
    * Deletes one user and its foreign-key dependants atomically.
@@ -28,20 +33,21 @@ export class UserDeletionService {
     const scoped = !!this.em.getContext(false).getSessionContext();
     return await this.em.transactional(
       async (em) => {
-        const user = await em.findOne(
-          User,
-          { id: userId },
-          scoped
-            ? { refresh: true }
-            : { filters: false, lockMode: LockMode.PESSIMISTIC_WRITE },
-        );
+        const user = await this.userRepository
+          .withManager(em)
+          .findOne(
+            { id: userId },
+            scoped
+              ? { refresh: true }
+              : { filters: false, lockMode: LockMode.PESSIMISTIC_WRITE },
+          );
         if (!user) {
           return null;
         }
 
         await beforeDelete?.();
         // Delete only the root; foreign keys clean up dependants even under RLS.
-        const count = await em.nativeDelete(User, {
+        const count = await this.userRepository.withManager(em).nativeDelete({
           id: userId,
         });
         if (count !== 1) {

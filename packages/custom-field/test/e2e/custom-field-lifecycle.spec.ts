@@ -25,6 +25,7 @@ import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import { CustomFieldRetentionService } from "../../src/services/custom-field-retention.service.js";
 import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
 import { mixinCustomFields } from "../../src/utils/mixin-custom-fields.util.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 @Entity()
 @Filter({ name: "active", cond: { deletedAt: null }, default: true })
@@ -95,7 +96,12 @@ async function createFixture() {
     }
   };
   const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
-  const service = new CustomFieldService(new ConnectionManager(em), em, owners);
+  const service = new CustomFieldService(
+    testRepositories(em).customFieldDefinition,
+    new ConnectionManager(em),
+    em,
+    owners,
+  );
   const definitionInput = {
     ownerType: "Issue",
     key: "estimate",
@@ -360,7 +366,11 @@ it("hides a deleted definition immediately and purges its values in batches", as
         tx.persist(newIssue);
       });
       const scheduler = new CustomFieldRetentionScheduler(
-        new CustomFieldRetentionService(em, owners),
+        new CustomFieldRetentionService(
+          testRepositories(em).customFieldDefinition,
+          em,
+          owners,
+        ),
       );
       owners.clear();
       await scheduler.purgeDeletedFieldValues();
@@ -438,7 +448,11 @@ it("only updates the selected workspace when owners share a local ID", async () 
     });
     await em.flush();
 
-    await new CustomFieldRetentionService(em, owners).purgeDeletedFieldValues();
+    await new CustomFieldRetentionService(
+      testRepositories(em).customFieldDefinition,
+      em,
+      owners,
+    ).purgeDeletedFieldValues();
 
     const clean = em.fork();
     expect(

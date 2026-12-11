@@ -26,13 +26,14 @@ import {
 } from "@nestjs/common";
 
 import { File } from "../entities/file.entity.js";
-import { FileReference } from "../entities/file-reference.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { BaseCreateFileInput } from "../inputs/base-create-file.input.js";
 import type { BaseFileFieldsInput } from "../inputs/base-file-fields.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
 import type { FileObject } from "../objects/file.object.js";
+import { FileRepository } from "../repositories/file.repository.js";
+import { FileReferenceRepository } from "../repositories/file-reference.repository.js";
 import { filenameSchema } from "../schemas/filename.schema.js";
 import { FileLifecycleService } from "./file-lifecycle.service.js";
 import { FileLinkService } from "./file-link.service.js";
@@ -47,6 +48,8 @@ interface ScopedFileConfig<TView extends FileObject> {
 @Injectable()
 export class FileService {
   constructor(
+    private readonly fileRepository: FileRepository,
+    private readonly fileReferenceRepository: FileReferenceRepository,
     private readonly fileLinkService: FileLinkService,
     private readonly fileLifecycleService: FileLifecycleService,
     private readonly fileStorageService: FileStorageService,
@@ -102,8 +105,8 @@ export class FileService {
     }
     const manager = this.authenticatedEm as SqlEntityManager;
     const references = owner
-      ? manager
-          .createQueryBuilder(FileReference)
+      ? this.fileReferenceRepository
+          .createQueryBuilder()
           .select("file")
           .where({
             ownerType: wrap(owner, true).__meta.tableName,
@@ -152,10 +155,12 @@ export class FileService {
     const where: FilterQuery<File> = {
       $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere],
     };
-    const file = await this.authenticatedEm.findOne(File, where, {
-      filters: { activeFile: false },
-      refresh: true,
-    });
+    const file = await this.fileRepository
+      .withManager(this.authenticatedEm)
+      .findOne(where, {
+        filters: { activeFile: false },
+        refresh: true,
+      });
     return file ? config.toView(file) : null;
   }
 
@@ -269,7 +274,7 @@ export class FileService {
           fileIdOrEntity,
           "update",
         );
-        em.assign(
+        this.fileRepository.withManager(em).assign(
           file,
           {
             filename: input.filename,
@@ -327,8 +332,7 @@ export class FileService {
     fileIdOrEntity: IdOrEntity<File> | TView,
     action: "update" | "delete",
   ) {
-    const file = await em.findOne(
-      File,
+    const file = await this.fileRepository.withManager(em).findOne(
       { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
       {
         filters: { activeFile: action === "update" },

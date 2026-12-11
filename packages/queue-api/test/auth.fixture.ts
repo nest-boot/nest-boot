@@ -2,6 +2,8 @@ import type { EntityManager } from "@mikro-orm/core";
 import { UserService, WorkspaceService } from "@nest-boot/auth";
 import { Module } from "@nestjs/common";
 
+import { testRepositories } from "./fixtures/repositories.fixture.js";
+
 /** Empty module replacing AuthModule when tests supply mock auth services. */
 @Module({})
 export class MockAuthModule {}
@@ -14,11 +16,13 @@ export class MockAuthModule {}
 export function createAuthServices(em: EntityManager = {} as EntityManager) {
   const options = { features: { workspace: true } };
   return {
-    users: new UserService(em, options),
+    users: new UserService(testRepositories(em).user, em, options),
     workspaces: new WorkspaceService(
+      testRepositories(em).workspace,
+      testRepositories(em).workspaceMember,
       em,
       options,
-      undefined as unknown as ConstructorParameters<typeof WorkspaceService>[2],
+      {} as ConstructorParameters<typeof WorkspaceService>[4],
     ),
   };
 }

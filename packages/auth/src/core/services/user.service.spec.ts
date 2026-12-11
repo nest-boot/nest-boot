@@ -4,6 +4,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 import type { Mocked } from "vitest";
 
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import * as authorizeUtil from "../../common/utils/authorize.util.js";
 import * as getAuthAbilityUtil from "../../common/utils/get-auth-ability.util.js";
@@ -50,7 +51,7 @@ function createService(options: AuthModuleOptions = {}) {
     getAuthAbility,
     em,
     sessionContext,
-    service: new UserService(em, {
+    service: new UserService(testRepositories(em).user, em, {
       ...options,
       features: { admin: true, ...options.features },
     }),
@@ -83,15 +84,19 @@ describe("UserService", () => {
     em.findOne.mockResolvedValue(user);
 
     await expect(service.getUser("user-1")).resolves.toBe(user);
-    expect(em.findOne).toHaveBeenCalledWith(User, { id: "user-1" });
+    expect(em.findOne).toHaveBeenCalledWith(User, { id: "user-1" }, undefined);
     expect(authorize).toHaveBeenCalledWith("read", User);
 
     await expect(service.getUserByEmail(" Alice@Example.com ")).resolves.toBe(
       user,
     );
-    expect(em.findOne).toHaveBeenLastCalledWith(User, {
-      email: "alice@example.com",
-    });
+    expect(em.findOne).toHaveBeenLastCalledWith(
+      User,
+      {
+        email: "alice@example.com",
+      },
+      undefined,
+    );
   });
 
   it("paginates and counts users with list authorization and request RLS context", async () => {

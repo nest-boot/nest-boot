@@ -8,6 +8,7 @@ import { Module } from "@nestjs/common";
 import { Job } from "./entities/job.entity.js";
 import { JobProcessor } from "./processors/job.processor.js";
 import { JobQueue } from "./queues/job.queue.js";
+import { JobRepository } from "./repositories/job.repository.js";
 import { JobService } from "./services/job.service.js";
 
 /** Singleton core module hosting job queue, processor, and service. */
@@ -19,7 +20,7 @@ import { JobService } from "./services/job.service.js";
     RequestContextModule,
     DatabaseModule.forFeature({ entities: [Job] }),
   ],
-  providers: [JobQueue, JobProcessor, JobService],
+  providers: [JobRepository, JobQueue, JobProcessor, JobService],
   exports: [JobService],
 })
 export class QueueApiCoreModule {}

@@ -17,6 +17,7 @@ import {
 } from "@nestjs/common";
 
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
+import { SystemAccountRepository } from "../../api-key/repositories/system-account.repository.js";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
@@ -37,6 +38,7 @@ import { assertSystemAccountAdministrator } from "../utils/assert-system-account
 @Injectable()
 export class SystemAccountService {
   constructor(
+    private readonly systemAccountRepository: SystemAccountRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
@@ -71,7 +73,8 @@ export class SystemAccountService {
     this.assertAccess("read");
     return await runAuthQuery(
       this.em,
-      async (em) => await em.findOne(SystemAccount, { id }),
+      async (em) =>
+        await this.systemAccountRepository.withManager(em).findOne({ id }),
     );
   }
 
@@ -110,7 +113,7 @@ export class SystemAccountService {
     return await runAuthQuery(this.em, (manager) =>
       manager.transactional(
         async (em) => {
-          const account = em.create(SystemAccount, {
+          const account = this.systemAccountRepository.withManager(em).create({
             name: input.name,
             permissions,
             createdBy: user.id,
@@ -145,11 +148,9 @@ export class SystemAccountService {
     return await runAuthQuery(this.em, (em) =>
       em.transactional(
         async (tx) => {
-          const account = await tx.findOne(
-            SystemAccount,
-            { id },
-            { lockMode: LockMode.PESSIMISTIC_WRITE },
-          );
+          const account = await this.systemAccountRepository
+            .withManager(tx)
+            .findOne({ id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
           if (!account) {
             throw new NotFoundException("System account not found");
           }
@@ -162,11 +163,13 @@ export class SystemAccountService {
               permissions ?? account.permissions,
             );
           }
-          tx.assign(
-            account,
-            { name: input.name, enabled: input.enabled, permissions },
-            { ignoreUndefined: true },
-          );
+          this.systemAccountRepository
+            .withManager(tx)
+            .assign(
+              account,
+              { name: input.name, enabled: input.enabled, permissions },
+              { ignoreUndefined: true },
+            );
           authorize("write", account);
           for (const [field, value] of Object.entries(input)) {
             if (value !== undefined) {
@@ -191,16 +194,16 @@ export class SystemAccountService {
     return await runAuthQuery(this.em, (em) =>
       em.transactional(
         async (tx) => {
-          const account = await tx.findOne(
-            SystemAccount,
-            { id },
-            { lockMode: LockMode.PESSIMISTIC_WRITE },
-          );
+          const account = await this.systemAccountRepository
+            .withManager(tx)
+            .findOne({ id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
           if (!account) {
             throw new NotFoundException("System account not found");
           }
           authorize("write", account);
-          await tx.nativeDelete(SystemAccount, { id });
+          await this.systemAccountRepository
+            .withManager(tx)
+            .nativeDelete({ id });
           return account;
         },
         { clear: true },

@@ -216,7 +216,9 @@ it("batches field keys within each manager, workspace and resource type", async 
       { type: "test" },
     );
     expect(transaction.find).toHaveBeenCalledTimes(1);
-    expect(manager.find.mock.calls).toEqual([
+    expect(
+      manager.find.mock.calls.map(([entity, where]) => [entity, where]),
+    ).toEqual([
       [
         CustomFieldDefinition,
         {

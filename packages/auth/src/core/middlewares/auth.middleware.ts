@@ -1,4 +1,3 @@
-import { EntityManager } from "@mikro-orm/core";
 import { cookies } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -9,12 +8,10 @@ import {
   UnauthorizedException,
 } from "@nestjs/common";
 import type { NextFunction, Request, Response } from "express";
-import { z } from "zod";
 
 import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
 import { extractApiKey } from "../../api-key/utils/extract-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
-import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import type { AuthContextPatch } from "../interfaces/auth-context-patch.interface.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
@@ -29,7 +26,6 @@ export class AuthMiddleware implements NestMiddleware {
    * @param options - Authentication module configuration.
    * @param sessionService - Service for session queries and revocation.
    * @param apiKeyAuthenticationService - Service for validating or managing API keys.
-   * @param em - Entity manager used for persistence.
    * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
@@ -38,7 +34,6 @@ export class AuthMiddleware implements NestMiddleware {
     private readonly options: AuthModuleOptions = {},
     private readonly sessionService: SessionService,
     private readonly apiKeyAuthenticationService: ApiKeyAuthenticationService,
-    private readonly em: EntityManager,
     private readonly authContextService: AuthContextService,
   ) {}
 
@@ -133,13 +128,6 @@ export class AuthMiddleware implements NestMiddleware {
     if (!selector) {
       return null;
     }
-    if (z.uuid().safeParse(selector).success) {
-      return await this.em.findOne(Workspace, { id: selector });
-    }
-    const parsed = urlIdentifierSchema.safeParse(selector);
-    if (!parsed.success) {
-      throw new BadRequestException("Invalid workspace slug");
-    }
-    return await this.em.findOne(Workspace, { slug: parsed.data });
+    return await this.authContextService.findSelectedWorkspace(selector);
   }
 }

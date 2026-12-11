@@ -15,6 +15,7 @@ import { FileStatus } from "../enums/file-status.enum.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
 import type { FileObject } from "../objects/file.object.js";
 import { FileQueue } from "../queues/file.queue.js";
+import { FileRepository } from "../repositories/file.repository.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
 import { FileStorageService } from "./file-storage.service.js";
 
@@ -24,6 +25,7 @@ const filters = { activeFile: false };
 @Injectable()
 export class FileLifecycleService {
   constructor(
+    private readonly fileRepository: FileRepository,
     private readonly fileStorageService: FileStorageService,
     private readonly fileQueue: FileQueue,
   ) {}
@@ -62,13 +64,12 @@ export class FileLifecycleService {
     // A failed copy or owner rollback leaves a committed key for the retention task.
     await em.transactional(
       async (pending) => {
-        await pending.insert(file);
+        await this.fileRepository.withManager(pending).insert(file);
       },
       { propagation: "requires_new", clear: true },
     );
     const publishPending = async (tx: EntityManager) => {
-      const pending = await tx.findOneOrFail(
-        File,
+      const pending = await this.fileRepository.withManager(tx).findOneOrFail(
         { id: file.id, status: FileStatus.PENDING },
         {
           filters,
@@ -137,17 +138,16 @@ export class FileLifecycleService {
       return;
     }
     const where: FilterQuery<File> = { $and: [{ id }, importable] };
-    const claimed = await em.nativeUpdate(
-      File,
-      where,
-      { status: FileStatus.PROCESSING },
-      { filters },
-    );
+    const claimed = await this.fileRepository
+      .withManager(em)
+      .nativeUpdate(where, { status: FileStatus.PROCESSING }, { filters });
     if (!claimed) {
       return;
     }
     try {
-      const file = await em.findOne(File, where, { filters, refresh: true });
+      const file = await this.fileRepository
+        .withManager(em)
+        .findOne(where, { filters, refresh: true });
       if (!file?.originalSource) {
         return;
       }
@@ -159,10 +159,12 @@ export class FileLifecycleService {
       // Reserve a single immutable destination before attempting an S3 write.
       const reserved = await em.transactional(
         async (tx) => {
-          const record = await tx.findOne(File, where, {
-            filters,
-            lockMode: LockMode.PESSIMISTIC_WRITE,
-          });
+          const record = await this.fileRepository
+            .withManager(tx)
+            .findOne(where, {
+              filters,
+              lockMode: LockMode.PESSIMISTIC_WRITE,
+            });
           if (!record) {
             return false;
           }
@@ -185,10 +187,12 @@ export class FileLifecycleService {
       }
       await em.transactional(
         async (tx) => {
-          const record = await tx.findOne(File, where, {
-            filters,
-            lockMode: LockMode.PESSIMISTIC_WRITE,
-          });
+          const record = await this.fileRepository
+            .withManager(tx)
+            .findOne(where, {
+              filters,
+              lockMode: LockMode.PESSIMISTIC_WRITE,
+            });
           if (!record) {
             return;
           }
@@ -200,12 +204,13 @@ export class FileLifecycleService {
       if (!lastAttempt && !(error instanceof BadRequestException)) {
         throw new Error("File import attempt failed");
       }
-      const failed = await em.nativeUpdate(
-        File,
-        where,
-        { status: FileStatus.FAILED, originalSource: null },
-        { filters },
-      );
+      const failed = await this.fileRepository
+        .withManager(em)
+        .nativeUpdate(
+          where,
+          { status: FileStatus.FAILED, originalSource: null },
+          { filters },
+        );
       if (failed) {
         throw new UnrecoverableError("File import failed");
       }
@@ -220,28 +225,30 @@ export class FileLifecycleService {
     const cutoff = new Date(Date.now() - 60_000);
     let cursor: string | undefined;
     for (;;) {
-      const files: Pick<File, "id">[] = await em.find(
-        File,
-        {
-          $and: [
-            importable,
-            {
-              updatedAt: { $lt: cutoff },
-              ...(cursor && { id: { $gt: cursor } }),
-            },
-          ],
-        },
-        { fields: ["id"], filters, orderBy: { id: "asc" }, limit: 100 },
-      );
+      const files: Pick<File, "id">[] = await this.fileRepository
+        .withManager(em)
+        .find(
+          {
+            $and: [
+              importable,
+              {
+                updatedAt: { $lt: cutoff },
+                ...(cursor && { id: { $gt: cursor } }),
+              },
+            ],
+          },
+          { fields: ["id"], filters, orderBy: { id: "asc" }, limit: 100 },
+        );
       for (const { id } of files) {
         const job = await this.fileQueue.enqueue(id);
         if ((await job.getState()) === "failed") {
-          await em.nativeUpdate(
-            File,
-            { $and: [{ id }, importable] },
-            { status: FileStatus.FAILED, originalSource: null },
-            { filters },
-          );
+          await this.fileRepository
+            .withManager(em)
+            .nativeUpdate(
+              { $and: [{ id }, importable] },
+              { status: FileStatus.FAILED, originalSource: null },
+              { filters },
+            );
         }
       }
       if (files.length < 100) {
@@ -261,7 +268,7 @@ export class FileLifecycleService {
       return;
     }
     const where = File.purgeCriteria(new Date(Date.now() - 86_400_000), scopes);
-    const files = await em.find(File, where, {
+    const files = await this.fileRepository.withManager(em).find(where, {
       fields: ["id"],
       filters,
     });
@@ -270,8 +277,7 @@ export class FileLifecycleService {
       try {
         await em.transactional(
           async (em) => {
-            const file = await em.findOne(
-              File,
+            const file = await this.fileRepository.withManager(em).findOne(
               { $and: [{ id }, where] },
               {
                 filters,

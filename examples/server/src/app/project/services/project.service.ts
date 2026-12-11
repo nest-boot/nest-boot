@@ -1,5 +1,4 @@
 import { EntityManager, type FilterQuery, LockMode } from '@mikro-orm/core';
-import type { SqlEntityManager } from '@mikro-orm/sql';
 import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
 import {
@@ -246,7 +245,7 @@ export class ProjectService {
   }
 
   async purgeDeletedProjects(): Promise<void> {
-    await this.em.transactional(async (em) => {
+    await this.em.transactional(async () => {
       const projects = await this.projectRepository.find(
         { trashedAt: { $lte: trashCutoff() } },
         { fields: ['id'], lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -255,12 +254,7 @@ export class ProjectService {
         return;
       }
       const ids = projects.map(({ id }) => id);
-      // Clear only the project side of the workspace-scoped Issue–Project relation.
-      await (em as SqlEntityManager).execute(
-        'update issue set project_id = null where project_id = any(?::uuid[])',
-        [`{${ids.join(',')}}`],
-        'run',
-      );
+      await this.projectRepository.detachIssues(ids);
       await this.projectRepository.nativeDelete({ id: { $in: ids } });
     });
   }

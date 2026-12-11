@@ -167,6 +167,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
     expect(em.create).toHaveBeenCalledWith(
       WorkspaceInvitation,
       expect.objectContaining({ roles: ["viewer"] }),
+      undefined,
     );
   });
   it("creates and accepts an email-bound invitation", async () => {
@@ -306,6 +307,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
       expect(em.create).toHaveBeenCalledWith(
         WorkspaceInvitation,
         expect.objectContaining({ email }),
+        undefined,
       );
       if (registered) {
         expect(em.findOne).toHaveBeenCalledWith(
@@ -480,6 +482,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
       WorkspaceInvitation,
       { id: invitation.id, status: "pending" },
       { status: "canceled" },
+      undefined,
     );
   });
   it("ignores expired pending invitations when creating a replacement", async () => {
@@ -531,6 +534,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
         status: "pending",
       }),
       { status: "canceled" },
+      undefined,
     );
   });
   it("rejects a concurrent invitation cancellation", async () => {
@@ -587,6 +591,7 @@ describe("WorkspaceInvitationService lifecycle", () => {
           status: "pending",
         },
         { status: "rejected" },
+        undefined,
       );
     },
   );

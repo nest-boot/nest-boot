@@ -7,11 +7,14 @@ import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../../src/workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { WorkspaceService } from "../../src/workspace/services/workspace.service.js";
-import { WorkspaceInvitationService } from "../../src/workspace/services/workspace-invitation.service.js";
-import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
 import { mockAuthorization } from "../mock-authorization.js";
 import { createTestAuthContext } from "./auth-context.fixture.js";
+import {
+  createTestWorkspaceInvitationService,
+  createTestWorkspaceMemberService,
+} from "./management-services.fixture.js";
 import { persistedEntity } from "./persisted-entity.fixture.js";
+import { testRepositories } from "./repositories.fixture.js";
 
 /**
  * Returns workspace fixture with deterministic identifiers.
@@ -121,12 +124,21 @@ export function createWorkspaceServices(
   return {
     authorization,
     em,
-    workspaceService: new WorkspaceService(em, options, authContext),
-    workspaceMemberService: new WorkspaceMemberService(
+    workspaceService: new WorkspaceService(
+      testRepositories(em).workspace,
+      testRepositories(em).workspaceMember,
       em,
       options,
       authContext,
     ),
-    workspaceInvitationService: new WorkspaceInvitationService(em, options),
+    workspaceMemberService: createTestWorkspaceMemberService(
+      em,
+      options,
+      authContext,
+    ),
+    workspaceInvitationService: createTestWorkspaceInvitationService(
+      em,
+      options,
+    ),
   };
 }

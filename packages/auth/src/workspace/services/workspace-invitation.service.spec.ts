@@ -4,6 +4,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
 
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
+import { createTestWorkspaceInvitationService } from "../../../test/fixtures/management-services.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import {
   createTestUser,
@@ -25,7 +26,6 @@ import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.conn
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
-import { WorkspaceInvitationService } from "./workspace-invitation.service.js";
 
 describe("WorkspaceInvitationService", () => {
   afterEach(() => {
@@ -316,14 +316,22 @@ describe("WorkspaceInvitationService", () => {
         args,
       ),
     ).resolves.toBe(connection);
-    expect(em.findOne).toHaveBeenCalledWith(WorkspaceInvitation, {
-      email: "alice@example.com",
-      id: invitation.id,
-    });
-    expect(em.findOne).toHaveBeenCalledWith(WorkspaceInvitation, {
-      id: invitation.id,
-      workspace,
-    });
+    expect(em.findOne).toHaveBeenCalledWith(
+      WorkspaceInvitation,
+      {
+        email: "alice@example.com",
+        id: invitation.id,
+      },
+      undefined,
+    );
+    expect(em.findOne).toHaveBeenCalledWith(
+      WorkspaceInvitation,
+      {
+        id: invitation.id,
+        workspace,
+      },
+      undefined,
+    );
     expect(find).toHaveBeenNthCalledWith(
       1,
       WorkspaceInvitationConnection,
@@ -413,7 +421,7 @@ describe("read authorization", () => {
       async (scenario) => {
         const { em } = createWorkspaceServices();
         restoreAuthorization();
-        const service = new WorkspaceInvitationService(em, options);
+        const service = createTestWorkspaceInvitationService(em, options);
         const workspace = createTestWorkspace();
         const invitation = Object.assign(createTestWorkspaceInvitation(), {
           email: "recipient@example.com",
@@ -548,7 +556,7 @@ describe("read authorization", () => {
     ])("checks $name independently of RLS", async (scenario) => {
       const { em } = createWorkspaceServices();
       restoreAuthorization();
-      const service = new WorkspaceInvitationService(em, options);
+      const service = createTestWorkspaceInvitationService(em, options);
       const invitation = Object.assign(createTestWorkspaceInvitation(), {
         email: "recipient@example.com",
         workspace: ref(Workspace, createTestWorkspace()),
@@ -646,7 +654,7 @@ describe("read authorization", () => {
     it("allows the recipient's own invitation without a management ability", async () => {
       const { em } = createWorkspaceServices();
       restoreAuthorization();
-      const service = new WorkspaceInvitationService(em, options);
+      const service = createTestWorkspaceInvitationService(em, options);
       const invitation = Object.assign(createTestWorkspaceInvitation(), {
         email: "recipient@example.com",
       });
@@ -702,10 +710,14 @@ describe("conditional authorization", () => {
                   );
             if (kind === "user-invitation") {
               await expect(read()).resolves.toBe(entity);
-              expect(em.findOne).toHaveBeenLastCalledWith(WorkspaceInvitation, {
-                id: entity.id,
-                email: user.email.toLowerCase(),
-              });
+              expect(em.findOne).toHaveBeenLastCalledWith(
+                WorkspaceInvitation,
+                {
+                  id: entity.id,
+                  email: user.email.toLowerCase(),
+                },
+                undefined,
+              );
             } else {
               await expect(read()).rejects.toThrow(ForbiddenException);
             }

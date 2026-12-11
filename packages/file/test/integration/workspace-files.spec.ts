@@ -17,6 +17,7 @@ import { FileRetentionScheduler } from "../../src/schedulers/file-retention.sche
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 it("checks conditional create permissions against the inspected file before reserving or copying it", async () => {
   const mapping = createFileMapping();
@@ -34,7 +35,11 @@ it("checks conditional create permissions against the inspected file before rese
 
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
-    const imports = new FileLifecycleService(storage, queue);
+    const imports = new FileLifecycleService(
+      testRepositories().file,
+      storage,
+      queue,
+    );
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
@@ -45,6 +50,8 @@ it("checks conditional create permissions against the inspected file before rese
       },
     });
     const baseFiles = new FileService(
+      testRepositories(requestEm).file,
+      testRepositories(requestEm).fileReference,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       imports,
       storage,
@@ -174,7 +181,11 @@ it("isolates file queries, edits and signed links across workspaces until retent
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
-    const imports = new FileLifecycleService(storage, queue);
+    const imports = new FileLifecycleService(
+      testRepositories().file,
+      storage,
+      queue,
+    );
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
@@ -190,7 +201,14 @@ it("isolates file queries, edits and signed links across workspaces until retent
         variables: { "app.auth.workspace.id": target?.id ?? "" },
       });
     };
-    const baseFiles = new FileService(links, imports, storage, requestEm);
+    const baseFiles = new FileService(
+      testRepositories(requestEm).file,
+      testRepositories(requestEm).fileReference,
+      links,
+      imports,
+      storage,
+      requestEm,
+    );
     const files = new WorkspaceFileService(baseFiles);
     const resolver = new WorkspaceFileResolver(files);
     const ownerResolver = new WorkspaceFilesResolver(files);
@@ -394,7 +412,11 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     const enqueue = vi
       .spyOn(queue, "enqueue")
       .mockRejectedValueOnce(new Error("Redis unavailable"));
-    const imports = new FileLifecycleService(storage, queue);
+    const imports = new FileLifecycleService(
+      testRepositories().file,
+      storage,
+      queue,
+    );
     const ability = new AuthAbility([
       { action: "manage", subject: WorkspaceFile },
     ]);

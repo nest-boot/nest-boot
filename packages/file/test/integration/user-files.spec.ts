@@ -19,6 +19,7 @@ import { FileLifecycleService } from "../../src/services/file-lifecycle.service.
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 import { resolveOwnerMetadataScope } from "../../src/utils/resolve-owner-metadata-scope.util.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 it("isolates user files from other users and from workspace files even when both session variables are set", async () => {
   const orm = await MikroORM.init({
@@ -82,7 +83,11 @@ it("isolates user files from other users and from workspace files even when both
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
-    const imports = new FileLifecycleService(storage, queue);
+    const imports = new FileLifecycleService(
+      testRepositories().file,
+      storage,
+      queue,
+    );
 
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
@@ -96,7 +101,14 @@ it("isolates user files from other users and from workspace files even when both
         },
       },
     });
-    const baseFiles = new FileService(links, imports, storage, requestEm);
+    const baseFiles = new FileService(
+      testRepositories(requestEm).file,
+      testRepositories(requestEm).fileReference,
+      links,
+      imports,
+      storage,
+      requestEm,
+    );
     const userFiles = new UserFileService(baseFiles);
     const workspaceFiles = new WorkspaceFileService(baseFiles);
     const userService = {

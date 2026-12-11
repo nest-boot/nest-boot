@@ -4,6 +4,8 @@ import { RequestContext } from "@nest-boot/request-context";
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { expectTypeOf, type Mock, type Mocked } from "vitest";
 
+import { createTestAdminUserService } from "../../../test/fixtures/management-services.fixture.js";
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import * as assertCanGrantPermissionsUtil from "../../common/utils/assert-can-grant-permissions.util.js";
 import * as authorizeUtil from "../../common/utils/authorize.util.js";
@@ -16,7 +18,6 @@ import type { AuthModuleOptions } from "../../core/interfaces/auth-module-option
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import type { UserDeletionService } from "../../core/services/user-deletion.service.js";
 import type { CreateUserOptions } from "../interfaces/create-user-options.interface.js";
-import { AdminUserService } from "./admin-user.service.js";
 
 // Unit tests freeze and rewind time; keep generated IDs independent of that clock.
 vi.mock("sonyflake-js", () => {
@@ -127,12 +128,19 @@ function createService(
       };
       return sessionContext;
     },
-    service: new AdminUserService(
+    service: createTestAdminUserService(
       em,
       resolvedOptions,
       hashService,
       userDeletionService,
-      new AuthContextService(em, resolvedOptions),
+      new AuthContextService(
+        testRepositories(em).workspace,
+        testRepositories(em).session,
+        testRepositories(em).user,
+        testRepositories(em).workspaceMember,
+        em,
+        resolvedOptions,
+      ),
     ),
   };
 }
@@ -478,6 +486,7 @@ describe("AdminUserService", () => {
         name: "Alice",
         permissions: ["user:read"],
       }),
+      undefined,
     );
     expect(em.create).toHaveBeenNthCalledWith(
       2,
@@ -487,6 +496,7 @@ describe("AdminUserService", () => {
         password: "hashed-password",
         providerId: "credential",
       }),
+      undefined,
     );
     expect(em.persist).toHaveBeenCalledTimes(2);
     expect(em.flush).toHaveBeenCalledTimes(2);
@@ -526,6 +536,7 @@ describe("AdminUserService", () => {
         accountId: "generated-user-id",
         user: expect.objectContaining({ id: "generated-user-id" }),
       }),
+      undefined,
     );
   });
 
@@ -545,6 +556,7 @@ describe("AdminUserService", () => {
       1,
       User,
       expect.objectContaining({ roles: ["customer"] }),
+      undefined,
     );
   });
 
@@ -566,13 +578,21 @@ describe("AdminUserService", () => {
         image: undefined,
       }),
     ).resolves.toBe(user);
-    expect(em.assign).toHaveBeenLastCalledWith(user, { name: "Renamed" });
+    expect(em.assign).toHaveBeenLastCalledWith(
+      user,
+      { name: "Renamed" },
+      undefined,
+    );
     expect(user.email).toBe("original@example.com");
     expect(authorization.authorize).toHaveBeenCalledWith("update", user);
     expect(authorization.authorize).not.toHaveBeenCalledWith("set-email", user);
 
     await service.updateUser(user, { name: undefined, image: null });
-    expect(em.assign).toHaveBeenLastCalledWith(user, { image: null });
+    expect(em.assign).toHaveBeenLastCalledWith(
+      user,
+      { image: null },
+      undefined,
+    );
     expect(user.image).toBeNull();
 
     await service.updateUser(user, { email: " New@Example.com " });
@@ -704,6 +724,7 @@ describe("AdminUserService", () => {
         providerId: "credential",
         user: expect.objectContaining({ id: "user-1" }),
       }),
+      undefined,
     );
 
     await expect(service.setUserPassword(user, "123456")).rejects.toThrow(

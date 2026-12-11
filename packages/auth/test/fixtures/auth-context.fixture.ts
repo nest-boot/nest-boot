@@ -15,6 +15,7 @@ import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-op
 import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import type { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
+import { testRepositories } from "./repositories.fixture.js";
 
 /**
  * Constructs the real provider with a native manager or the fixture's persistence mock.
@@ -30,7 +31,14 @@ export function createTestAuthContext(
     getSessionContext: vi.fn(),
     setSessionContext: vi.fn(),
   }) as EntityManager;
-  return new AuthContextService(manager, options as AuthModuleOptions);
+  return new AuthContextService(
+    testRepositories(manager).workspace,
+    testRepositories(manager).session,
+    testRepositories(manager).user,
+    testRepositories(manager).workspaceMember,
+    manager,
+    options as AuthModuleOptions,
+  );
 }
 /**
  * Constructs shared credential persistence with its real context dependency.
@@ -42,7 +50,11 @@ export function createTestApiKeyService(
   em: EntityManager,
   options: AuthModuleOptions = {},
 ): ApiKeyService {
-  return new ApiKeyService(em, createTestAuthContext(em, options));
+  return new ApiKeyService(
+    testRepositories(em).apiKey,
+    em,
+    createTestAuthContext(em, options),
+  );
 }
 /**
  * Stages fixture identities without issuing database session changes.

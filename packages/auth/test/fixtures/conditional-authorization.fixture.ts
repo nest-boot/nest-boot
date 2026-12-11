@@ -9,11 +9,12 @@ import { SessionService } from "../../src/core/services/session.service.js";
 import { UserService } from "../../src/core/services/user.service.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
-import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
 import { createTestApiKeyService } from "./auth-context.fixture.js";
 import { createTestAuthContext } from "./auth-context.fixture.js";
 import { withAuthTestFeatures } from "./enabled-auth-features.fixture.js";
+import { createTestWorkspaceMemberService } from "./management-services.fixture.js";
 import { persistedEntity } from "./persisted-entity.fixture.js";
+import { testRepositories } from "./repositories.fixture.js";
 import { createWorkspaceServices } from "./workspace-service.fixture.js";
 
 /**
@@ -107,15 +108,19 @@ function fixture() {
     user,
     workspace,
     userService: new UserService(
+      testRepositories(result.em).user,
       result.em,
       withAuthTestFeatures({ features: { workspace: true } }),
     ),
     sessionService: new SessionService(
+      testRepositories(result.em).session,
+      testRepositories(result.em).user,
       {},
       result.em,
       createTestAuthContext(result.em, {}),
     ),
     userApiKeyService: new UserApiKeyService(
+      testRepositories(result.em).apiKey,
       result.em,
       withAuthTestFeatures({ features: { workspace: true } }),
       createTestApiKeyService(
@@ -124,13 +129,15 @@ function fixture() {
       ),
     ),
     workspaceApiKeyService: new WorkspaceApiKeyService(
+      testRepositories(result.em).apiKey,
+      testRepositories(result.em).workspaceMember,
       result.em,
       withAuthTestFeatures({ features: { workspace: true } }),
       createTestApiKeyService(
         result.em,
         withAuthTestFeatures({ features: { workspace: true } }),
       ),
-      new WorkspaceMemberService(
+      createTestWorkspaceMemberService(
         result.em,
         withAuthTestFeatures({ features: { workspace: true } }),
         createTestAuthContext(

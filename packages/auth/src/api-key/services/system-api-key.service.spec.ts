@@ -13,6 +13,7 @@ import {
 } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -52,10 +53,12 @@ function fixture(field: string) {
     em,
     account,
     service: new SystemApiKeyService(
+      testRepositories(em).apiKey,
+      testRepositories(em).systemAccount,
       em,
       options,
       createTestApiKeyService(em, options),
-      new SystemAccountService(em, options),
+      new SystemAccountService(testRepositories(em).systemAccount, em, options),
     ),
   };
 }

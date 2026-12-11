@@ -14,9 +14,7 @@ import {
   User,
   Workspace,
   WorkspaceApiKeyService,
-  WorkspaceInvitationService,
   WorkspaceMember,
-  WorkspaceMemberService,
   WorkspaceMemberType,
   WorkspaceService,
 } from "../../src/index.js";
@@ -31,6 +29,11 @@ import {
   createAuthRlsOrm,
 } from "../fixtures/auth-rls.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import {
+  createTestWorkspaceInvitationService,
+  createTestWorkspaceMemberService,
+} from "../fixtures/management-services.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 describe("Auth services and native API-key RLS boundaries", () => {
   let orm: MikroORM;
@@ -84,11 +87,21 @@ describe("Auth services and native API-key RLS boundaries", () => {
       });
       const options = withAuthTestFeatures({ features: { workspace: true } });
       const authContext = createTestAuthContext(em, options);
-      const service = new WorkspaceMemberService(em, options, authContext);
+      const service = createTestWorkspaceMemberService(
+        em,
+        options,
+        authContext,
+      );
       const resolver = new WorkspaceResolver(
-        new WorkspaceService(em, options, authContext),
+        new WorkspaceService(
+          testRepositories(em).workspace,
+          testRepositories(em).workspaceMember,
+          em,
+          options,
+          authContext,
+        ),
         service,
-        new WorkspaceInvitationService(em, options),
+        createTestWorkspaceInvitationService(em, options),
       );
       await RequestContext.run(
         async () => {
@@ -186,7 +199,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
             undefined,
             withAuthTestFeatures(options),
           ).refresh();
-          const members = new WorkspaceMemberService(
+          const members = createTestWorkspaceMemberService(
             em,
             options,
             createTestAuthContext(em, options),
@@ -200,10 +213,12 @@ describe("Auth services and native API-key RLS boundaries", () => {
             },
           );
           const service = new WorkspaceApiKeyService(
+            testRepositories(em).apiKey,
+            testRepositories(em).workspaceMember,
             em,
             withAuthTestFeatures(options),
             createTestApiKeyService(em, withAuthTestFeatures(options)),
-            new WorkspaceMemberService(
+            createTestWorkspaceMemberService(
               em,
               withAuthTestFeatures(options),
               createTestAuthContext(em, withAuthTestFeatures(options)),
@@ -360,13 +375,15 @@ describe("Auth services and native API-key RLS boundaries", () => {
           withAuthTestFeatures({ features: { workspace: true } }),
         ).refresh();
         const service = new WorkspaceApiKeyService(
+          testRepositories(em).apiKey,
+          testRepositories(em).workspaceMember,
           em,
           withAuthTestFeatures({ features: { workspace: true } }),
           createTestApiKeyService(
             em,
             withAuthTestFeatures({ features: { workspace: true } }),
           ),
-          new WorkspaceMemberService(
+          createTestWorkspaceMemberService(
             em,
             withAuthTestFeatures({ features: { workspace: true } }),
             createTestAuthContext(
@@ -434,7 +451,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
       },
     };
     const scoped = orm.em.fork({ session });
-    const service = new WorkspaceMemberService(
+    const service = createTestWorkspaceMemberService(
       scoped,
       { features: { workspace: true } },
       createTestAuthContext(scoped, { features: { workspace: true } }),

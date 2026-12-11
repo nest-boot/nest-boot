@@ -1,7 +1,0 @@
-{
-  "src/services/jwt.service.ts": {
-    "nest-boot/database-prefer-repository": {
-      "count": 4
-    }
-  }
-}

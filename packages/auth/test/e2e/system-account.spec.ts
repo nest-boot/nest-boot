@@ -26,6 +26,7 @@ import {
   createTestAuthContext,
 } from "../fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 import {
   createSystemAccountTestHarness,
   SYSTEM_ACCOUNT_TEST_OPTIONS as options,
@@ -106,6 +107,8 @@ describe("independent system accounts with real persistence and authentication",
         "app.auth.workspace.id": otherWorkspace.id,
       });
       const service = new WorkspaceService(
+        testRepositories(em).workspace,
+        testRepositories(em).workspaceMember,
         em,
         options,
         createTestAuthContext(em, options),
@@ -118,6 +121,7 @@ describe("independent system accounts with real persistence and authentication",
         await service.getPlatformWorkspace(otherWorkspace.id),
       ).toMatchObject({ id: otherWorkspace.id });
       const users = await new UserService(
+        testRepositories(em).user,
         em,
         withAuthTestFeatures(options),
       ).getUserConnection({ first: 100 });
@@ -142,14 +146,21 @@ describe("independent system accounts with real persistence and authentication",
       const { ordinary, asAdministrator, issue, withKey } = harness;
       const attempt = async (em: EntityManager) => {
         const accounts = new SystemAccountService(
+          testRepositories(em).systemAccount,
           em,
           withAuthTestFeatures(options),
         );
         const keys = new SystemApiKeyService(
+          testRepositories(em).apiKey,
+          testRepositories(em).systemAccount,
           em,
           withAuthTestFeatures(options),
           createTestApiKeyService(em, withAuthTestFeatures(options)),
-          new SystemAccountService(em, withAuthTestFeatures(options)),
+          new SystemAccountService(
+            testRepositories(em).systemAccount,
+            em,
+            withAuthTestFeatures(options),
+          ),
         );
         await expect(
           accounts.createSystemAccount({
@@ -193,6 +204,8 @@ describe("independent system accounts with real persistence and authentication",
       ).toEqual([]);
       await expect(
         new WorkspaceService(
+          testRepositories(em).workspace,
+          testRepositories(em).workspaceMember,
           em,
           options,
           createTestAuthContext(em, options),
@@ -267,6 +280,8 @@ describe("independent system accounts with real persistence and authentication",
     await admin.persist(memberKey).flush();
     await withKey(apiKey, async (em) => {
       const service = new WorkspaceService(
+        testRepositories(em).workspace,
+        testRepositories(em).workspaceMember,
         em,
         options,
         createTestAuthContext(em, options),
@@ -347,6 +362,7 @@ describe("independent system accounts with real persistence and authentication",
         withAuthTestFeatures(configuration),
       ).refresh();
       const accounts = new SystemAccountService(
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
       );
@@ -361,10 +377,16 @@ describe("independent system accounts with real persistence and authentication",
         permissions: ["user:read"],
       });
       const keys = new SystemApiKeyService(
+        testRepositories(em).apiKey,
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
         createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
+        new SystemAccountService(
+          testRepositories(em).systemAccount,
+          em,
+          withAuthTestFeatures(configuration),
+        ),
       );
       await expect(
         keys.createSystemApiKey({
@@ -392,14 +414,21 @@ describe("independent system accounts with real persistence and authentication",
         withAuthTestFeatures(configuration),
       ).refresh();
       const accounts = new SystemAccountService(
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
       );
       const keys = new SystemApiKeyService(
+        testRepositories(em).apiKey,
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
         createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
+        new SystemAccountService(
+          testRepositories(em).systemAccount,
+          em,
+          withAuthTestFeatures(configuration),
+        ),
       );
       await expect(
         accounts.createSystemAccount({ name: "Blocked" }),
@@ -445,14 +474,21 @@ describe("independent system accounts with real persistence and authentication",
         withAuthTestFeatures(configuration),
       ).refresh();
       const accounts = new SystemAccountService(
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
       );
       const keys = new SystemApiKeyService(
+        testRepositories(em).apiKey,
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
         createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
+        new SystemAccountService(
+          testRepositories(em).systemAccount,
+          em,
+          withAuthTestFeatures(configuration),
+        ),
       );
       await expect(
         accounts.createSystemAccount({ name: "Blocked" }),
@@ -496,6 +532,7 @@ describe("independent system accounts with real persistence and authentication",
       expect(RequestContext.get(User)?.id).toBe(administrator.id);
       await expect(
         new SystemAccountService(
+          testRepositories(scoped).systemAccount,
           scoped,
           withAuthTestFeatures(options),
         ).createSystemAccount({
@@ -504,10 +541,16 @@ describe("independent system accounts with real persistence and authentication",
       ).rejects.toThrow(/session/i);
       await expect(
         new SystemApiKeyService(
+          testRepositories(scoped).apiKey,
+          testRepositories(scoped).systemAccount,
           scoped,
           withAuthTestFeatures(options),
           createTestApiKeyService(scoped, withAuthTestFeatures(options)),
-          new SystemAccountService(scoped, withAuthTestFeatures(options)),
+          new SystemAccountService(
+            testRepositories(scoped).systemAccount,
+            scoped,
+            withAuthTestFeatures(options),
+          ),
         ).createSystemApiKey({
           systemAccountId: "00000000-0000-4000-8000-000000000001",
           name: "Denied",
@@ -520,12 +563,14 @@ describe("independent system accounts with real persistence and authentication",
     await harness.asAdministrator(async (accounts, _keys, em) => {
       await expect(
         new SystemApiKeyService(
+          testRepositories(em).apiKey,
+          testRepositories(em).systemAccount,
           em,
           { features: { apiKey: { enabled: true, system: true } } },
           createTestApiKeyService(em, {
             features: { apiKey: { enabled: true, system: true } },
           }),
-          new SystemAccountService(em, {
+          new SystemAccountService(testRepositories(em).systemAccount, em, {
             features: { apiKey: { enabled: true, system: true } },
           }),
         ).getSystemApiKeyPermissions(),
@@ -552,6 +597,8 @@ describe("independent system accounts with real persistence and authentication",
       ).refresh();
       await expect(
         new WorkspaceService(
+          testRepositories(em).workspace,
+          testRepositories(em).workspaceMember,
           em,
           configuration,
           createTestAuthContext(em, configuration),
@@ -584,6 +631,34 @@ describe("independent system accounts with real persistence and authentication",
     const stored = await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id);
     expect(stored.permissions).toEqual(["user:read", "workspace:read-any"]);
     const authentication = new ApiKeyAuthenticationService(
+      testRepositories(
+        orm.em.fork({
+          session: {
+            role: "authenticated",
+          },
+        }),
+      ).apiKey,
+      testRepositories(
+        orm.em.fork({
+          session: {
+            role: "authenticated",
+          },
+        }),
+      ).systemAccount,
+      testRepositories(
+        orm.em.fork({
+          session: {
+            role: "authenticated",
+          },
+        }),
+      ).user,
+      testRepositories(
+        orm.em.fork({
+          session: {
+            role: "authenticated",
+          },
+        }),
+      ).workspaceMember,
       orm.em.fork({
         session: {
           role: "authenticated",

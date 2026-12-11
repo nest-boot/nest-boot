@@ -25,6 +25,8 @@ import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthenticatedSession } from "../interfaces/authenticated-session.interface.js";
+import { SessionRepository } from "../repositories/session.repository.js";
+import { UserRepository } from "../repositories/user.repository.js";
 import type { BetterAuthAdapter } from "../types/better-auth-adapter.type.js";
 import { adaptBetterAuth } from "../utils/adapt-better-auth.util.js";
 import { createSessionCookieOptions } from "../utils/create-session-cookie-options.util.js";
@@ -37,11 +39,15 @@ import { AuthContextService } from "./auth-context.service.js";
 export class SessionService {
   /**
    * Creates a new SessionService instance.
+   * @param sessionRepository - Repository for session records.
+   * @param userRepository - Repository for user records.
    * @param auth - Internal Better Auth instance.
    * @param em - Entity manager used to resolve application entities.
    * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
+    private readonly sessionRepository: SessionRepository,
+    private readonly userRepository: UserRepository,
     @Inject(AUTH_TOKEN)
     auth: unknown,
     private readonly em: EntityManager,
@@ -123,7 +129,7 @@ export class SessionService {
     if (!self) {
       authorize("read", User);
     }
-    const user = await this.em.findOne(User, {
+    const user = await this.userRepository.findOne({
       id: String(session.impersonatedBy.id),
     });
     if (user && !self) {
@@ -161,8 +167,7 @@ export class SessionService {
       }
       const revoked = await em.transactional(
         async (em) => {
-          const session = await em.findOne(
-            Session,
+          const session = await this.sessionRepository.withManager(em).findOne(
             {
               id,
               user: String(user.id),
@@ -204,8 +209,7 @@ export class SessionService {
       }
       const count = await em.transactional(
         async (em) => {
-          const sessions = await em.find(
-            Session,
+          const sessions = await this.sessionRepository.withManager(em).find(
             {
               $or: [{ user: String(user.id) }, { impersonatedBy: user }],
             },
@@ -218,7 +222,7 @@ export class SessionService {
             return 0;
           }
           // Delete only the locked, authorized snapshot; never include unchecked new sessions.
-          return await em.nativeDelete(Session, {
+          return await this.sessionRepository.withManager(em).nativeDelete({
             id: { $in: sessions.map(({ id }) => id) },
           });
         },
@@ -238,7 +242,9 @@ export class SessionService {
     if (typeof user !== "string") {
       return user;
     }
-    const entity = await em.findOne(User, { id: user }, { refresh: true });
+    const entity = await this.userRepository
+      .withManager(em)
+      .findOne({ id: user }, { refresh: true });
     if (!entity) {
       throw new NotFoundException("User not found");
     }
@@ -280,8 +286,8 @@ export class SessionService {
     }
 
     const [user, session] = await Promise.all([
-      em.findOne(User, { id: data.user.id }),
-      em.findOne(Session, {
+      this.userRepository.withManager(em).findOne({ id: data.user.id }),
+      this.sessionRepository.withManager(em).findOne({
         token: data.session.token,
       }),
     ]);
@@ -318,7 +324,7 @@ export class SessionService {
 
       // Better Auth already authorized this list; the credential-bearing entities
       // are needed internally by revocation. GraphQL uses getSessionConnectionByUser without credential columns.
-      const sessions = await em.find(Session, {
+      const sessions = await this.sessionRepository.withManager(em).find({
         token: { $in: data.map(({ token }) => token) },
       });
       const sessionsByToken = new Map(
