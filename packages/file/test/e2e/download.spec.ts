@@ -16,7 +16,7 @@ import {
   UseInterceptors,
   VersioningType,
 } from "@nestjs/common";
-import { APP_GUARD, Reflector, RouterModule } from "@nestjs/core";
+import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { Observable } from "rxjs";
 
@@ -259,13 +259,7 @@ it.each([
       }),
     }[registration];
     const module = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        registeredModule,
-        ...(registration === "async"
-          ? [RouterModule.register([{ path: "business", module: FileModule }])]
-          : []),
-      ],
+      imports: [FileTestModule, registeredModule],
       controllers: [ProtectedController],
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
     })
