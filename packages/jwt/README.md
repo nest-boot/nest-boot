@@ -43,7 +43,7 @@ or grace period. An empty key table returns an empty key set. Signing defaults
 to Ed25519, with 30 days each for the rotation interval and the grace period.
 
 Keep the JWKS route outside the global prefix when using the default well-known
-path. Use `app.get(JwtService).jwksPath` in the host application's prefix exclusions.
+path. Reuse the same path in `JwtModule.forRoot({ path })` and the global prefix exclusions.
 `decorators` defaults to `[Public()]` from `@nest-boot/common` so global
 authentication guards allow access automatically; pass additional class decorators
 (for example `[Public(), SkipThrottle()]` or `UseGuards(...)` / `UseInterceptors(...)`)

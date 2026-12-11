@@ -188,7 +188,6 @@ export class AppModule {}
 
 | Member     | Signature                                                           | Description                                                                                                       |
 | ---------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `jwksPath` | `string`                                                            | Resolved HTTP path of the public JWKS endpoint.                                                                   |
 | `sign`     | `(payload: JWTPayload, options: JwtSignOptions) => Promise<string>` | Signs `payload` with an active database-backed `Jwk`, lazily creating or rotating keys as needed.                 |
 | `verify`   | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | Verifies `token` against active and grace-period `Jwk` public keys; throws `UnauthorizedException` on failure.    |
 | `getJwks`  | `() => Promise<JSONWebKeySet>`                                      | Returns the public `JSONWebKeySet` (`use: "sig"`, `kid`, `alg`) for all keys within their active or grace window. |

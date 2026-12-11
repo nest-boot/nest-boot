@@ -188,7 +188,6 @@ export class AppModule {}
 
 | 成员       | 签名                                                                | 说明                                                                                      |
 | ---------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `jwksPath` | `string`                                                            | 已解析的公开 JWKS HTTP 路径。                                                             |
 | `sign`     | `(payload: JWTPayload, options: JwtSignOptions) => Promise<string>` | 使用活跃的数据库 `Jwk` 签发 JWT，必要时自动惰性创建或轮换密钥。                           |
 | `verify`   | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | 对照活跃期与宽限期内的 `Jwk` 公钥校验令牌；失败时抛出 `UnauthorizedException`。           |
 | `getJwks`  | `() => Promise<JSONWebKeySet>`                                      | 返回所有处于活跃期或宽限期内密钥的公开 `JSONWebKeySet`（含 `use: "sig"`、`kid`、`alg`）。 |
