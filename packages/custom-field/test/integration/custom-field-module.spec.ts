@@ -9,17 +9,18 @@ import {
   InputType,
   Mutation,
   ObjectType,
-  Query,
   Resolver,
 } from "@nest-boot/graphql";
 import { RequestContext } from "@nest-boot/request-context";
 import { Module } from "@nestjs/common";
-import { graphql, isInputObjectType, isObjectType } from "graphql";
+import { isInputObjectType, isObjectType } from "graphql";
 
 import { CustomFieldModule } from "../../src/custom-field.module.js";
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
 import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
+import { CustomFieldOwnerResolver } from "../../src/resolvers/custom-field-owner.resolver.js";
+import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import { mixinCustomFieldsInput } from "../../src/utils/mixin-custom-fields-input.util.js";
 import { compileCustomFieldModule as compile } from "../custom-field-module.fixture.js";
@@ -39,44 +40,59 @@ class Project extends Owner {
   @Field(() => ID) declare id: string;
 }
 
-it("allows service-only imports without publishing custom field definition operations", async () => {
-  @Resolver()
-  class HealthResolver {
-    @Query(() => String)
-    health() {
-      return "ok";
-    }
-  }
-  @Module({ imports: [CustomFieldModule], providers: [HealthResolver] })
-  class HealthModule {
-    constructor(readonly customFieldService: CustomFieldService) {}
-  }
-  const module = await compile(
-    HealthModule,
-    GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+it("requires an owner across the application before registering the GraphQL enum", async () => {
+  await expect(compile([CustomFieldModule])).rejects.toThrow(
+    "Register at least one custom field owner with CustomFieldModule.forFeature([Owner])",
   );
-  const app = module.createNestApplication();
-  try {
-    await app.init();
-    const schema = app.get(GraphQLSchemaHost).schema;
-    expect(await graphql({ schema, source: "{ health }" })).toEqual({
-      data: { health: "ok" },
-    });
-    expect(app.get(HealthModule).customFieldService).toBe(
-      app.get(CustomFieldService),
-    );
-    expect(schema.getType("CustomFieldOwnerType")).toBeUndefined();
-    expect(
-      schema.getQueryType()?.getFields().customFieldDefinitions,
-    ).toBeUndefined();
-  } finally {
-    await app.close();
-  }
 });
+
+it.each(["forRoot", "forRootAsync"] as const)(
+  "shares services and resolvers across %s, static and feature imports",
+  async (method) => {
+    @Module({ imports: [CustomFieldModule] })
+    class ConsumerModule {
+      constructor(readonly customFieldService: CustomFieldService) {}
+    }
+    const root =
+      method === "forRoot"
+        ? CustomFieldModule.forRoot()
+        : CustomFieldModule.forRootAsync({ useFactory: () => ({}) });
+    const app = await compile([
+      root,
+      ConsumerModule,
+      CustomFieldModule.forFeature([Issue]),
+      CustomFieldModule.forFeature([Project]),
+    ]);
+    try {
+      expect(app.get(ConsumerModule).customFieldService).toBe(
+        app.get(CustomFieldService),
+      );
+      expect(app.get(CustomFieldOwnerResolver, { each: true })).toHaveLength(1);
+      expect(app.get(CustomFieldRootResolver, { each: true })).toHaveLength(1);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+it.each(["reference", "deep-hash"] as const)(
+  "detects duplicate owners across separate registrations with %s module IDs",
+  async (moduleIdGeneratorAlgorithm) => {
+    await expect(
+      compile(
+        [
+          CustomFieldModule.forFeature([Issue]),
+          CustomFieldModule.forFeature([Issue]),
+        ],
+        { moduleIdGeneratorAlgorithm },
+      ),
+    ).rejects.toThrow("Duplicate custom field owner: Issue");
+  },
+);
 
 it("rejects duplicate owner classes", async () => {
   await expect(
-    compile(CustomFieldModule.forFeature([Issue, Issue])),
+    compile([CustomFieldModule.forFeature([Issue, Issue])]),
   ).rejects.toThrow("Duplicate custom field owner: Issue");
 });
 
@@ -84,7 +100,7 @@ it("rejects different owner names with the same GraphQL enum value", async () =>
   class IssueLabel extends Owner {}
   class Issue_label extends Owner {}
   await expect(
-    compile(CustomFieldModule.forFeature([IssueLabel, Issue_label])),
+    compile([CustomFieldModule.forFeature([IssueLabel, Issue_label])]),
   ).rejects.toThrow("Duplicate CustomFieldOwnerType enum value: ISSUE_LABEL");
 });
 
@@ -98,7 +114,7 @@ it("checks the owner instance and workspace when reading field values", async ()
   const ability = new AuthAbility([
     { action: "read", subject: Issue, conditions: { id: "allowed" } },
   ]);
-  const app = await compile(CustomFieldModule.forFeature([Issue, Project]));
+  const app = await compile([CustomFieldModule.forFeature([Issue, Project])]);
   try {
     const em = app.get(EntityManager);
     const find = vi.fn().mockResolvedValue([]);
@@ -131,7 +147,7 @@ it("checks the owner instance and workspace when reading field values", async ()
 });
 
 it("batches field keys within each manager, workspace and resource type", async () => {
-  const app = await compile(CustomFieldModule.forFeature([Issue, Project]));
+  const app = await compile([CustomFieldModule.forFeature([Issue, Project])]);
   const ability = new AuthAbility([{ action: "read", subject: "all" }]);
   const authorization = vi.spyOn(ability, "authorize");
   try {
@@ -242,14 +258,14 @@ it("exposes field reads and optional value patches on the resource schema", asyn
     providers: [IssueResolver],
   })
   class IssueModule {}
-  const module = await compile(
+  const module = await compile([
     IssueModule,
     GraphQLModule.forRoot({
       autoSchemaFile: true,
       graphiql: false,
       buildSchemaOptions: { orphanedTypes: [Project] },
     }),
-  );
+  ]);
   const app = module.createNestApplication();
   try {
     await app.init();

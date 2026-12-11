@@ -2,21 +2,21 @@ import { MikroORM } from "@mikro-orm/core";
 import { AuthModule } from "@nest-boot/auth";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module, type ModuleMetadata } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModuleOptions } from "@nestjs/testing";
 
 @Module({})
 class MockInfrastructureModule {}
 
 /**
- * @param modules - Static or dynamic modules under test.
+ * @param imports - Static or dynamic modules under test.
+ * @param options - Nest testing container options.
  * @returns A compiled application container.
  */
 export function compileCustomFieldModule(
-  ...modules: NonNullable<ModuleMetadata["imports"]>
+  imports: NonNullable<ModuleMetadata["imports"]>,
+  options?: TestingModuleOptions,
 ) {
-  return Test.createTestingModule({
-    imports: modules,
-  })
+  return Test.createTestingModule({ imports }, options)
     .overrideProvider(MikroORM)
     .useValue({
       em: {

@@ -7,7 +7,8 @@ import { CustomFieldService } from "../services/custom-field.service.js";
 
 @Resolver(() => HasCustomFields)
 export class CustomFieldOwnerResolver {
-  constructor(readonly customFieldService: CustomFieldService) {}
+  constructor(private readonly customFieldService: CustomFieldService) {}
+
   @ResolveField(() => CustomField, {
     nullable: true,
     description:
@@ -25,6 +26,7 @@ export class CustomFieldOwnerResolver {
     const [field] = await this.customFieldService.read(owner, [key]);
     return field;
   }
+
   @ResolveField(() => [CustomField], {
     nullable: "items",
     description:

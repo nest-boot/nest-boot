@@ -76,11 +76,11 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
   const directory = await mkdtemp(join(tmpdir(), "custom-field-schema-"));
   const path = join(directory, "schema.gql");
   try {
-    const module = await compileCustomFieldModule(
+    const module = await compileCustomFieldModule([
       GraphQLModule.forRoot({ autoSchemaFile: path, graphiql: false }),
       IssueModule,
       ProjectModule,
-    );
+    ]);
     const app = module.createNestApplication();
     try {
       const raw = await module
@@ -170,6 +170,11 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
               customField(key: "size") { jsonValue }
               customFields(keys: ["priority"]) { jsonValue }
             }
+            project {
+              ... on HasCustomFields {
+                customFields(keys: ["size"]) { jsonValue }
+              }
+            }
           }`,
         }),
       ).toEqual({
@@ -177,6 +182,7 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
           customFieldDefinition: null,
           customFieldDefinitions: { edges: [] },
           issue: { customField: null, customFields: [null] },
+          project: { customFields: [null] },
         },
       });
       expect(lookup).toHaveBeenCalledWith("missing");
@@ -186,6 +192,7 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
       );
       expect(read).toHaveBeenCalledWith(expect.any(Issue), ["size"]);
       expect(read).toHaveBeenCalledWith(expect.any(Issue), ["priority"]);
+      expect(read).toHaveBeenCalledWith(expect.any(Project), ["size"]);
 
       const update = vi
         .spyOn(service, "updateDefinition")
@@ -218,10 +225,10 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
 
     class Task extends Owner {}
     await expect(
-      compileCustomFieldModule(
+      compileCustomFieldModule([
         IssueModule,
         CustomFieldModule.forFeature([Task]),
-      ),
+      ]),
     ).rejects.toThrow("CustomFieldOwnerType already has a different owner set");
   } finally {
     await rm(directory, { recursive: true, force: true });

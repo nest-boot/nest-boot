@@ -2,7 +2,7 @@
 
 ## 1. Module Registration, Entity, DTO & Service Integration
 
-Call `CustomFieldModule.forFeature([Owner])` in each owning domain module—it wires `CustomFieldDefinition`, `CustomFieldRetentionScheduler`, and `CustomFieldRootResolver` automatically and exports `CustomFieldService` so the domain module can inject it directly (`AppModule` does not need to import `CustomFieldModule`; service-only modules that do not own custom fields import bare `CustomFieldModule`):
+Register each owner once with `CustomFieldModule.forFeature([Owner])` in its domain module. The application needs at least one owner for its GraphQL enum. The shared `CustomFieldModule` supplies the resolvers and exports `CustomFieldService`. Modules that only consume the service can import it directly. No root import is required.
 
 ```ts
 // src/app/project/project.module.ts
