@@ -45,17 +45,14 @@ export const { ConfigurableModuleClass } =
   new ConfigurableModuleBuilder<WebhookModuleOptions>()
     .setClassMethodName("forRoot")
     .setExtras<{ path?: string; decorators?: readonly ClassDecorator[] }>(
-      { path: "/webhooks", decorators: [Public()] },
-      (definition, extras) => ({
+      { path: undefined, decorators: undefined },
+      (definition, { path = "/webhooks", decorators = [Public()] }) => ({
         ...definition,
         controllers: [
           ...(definition.controllers ?? []),
           createDynamicController(WebhookController, [
-            ...(extras.decorators ?? []),
-            Controller({
-              path: extras.path ?? "/webhooks",
-              version: VERSION_NEUTRAL,
-            }),
+            ...decorators,
+            Controller({ path, version: VERSION_NEUTRAL }),
           ]),
         ],
       }),

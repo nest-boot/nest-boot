@@ -201,21 +201,24 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<SmsModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<SmsModuleExtras>({ webhook: undefined }, (definition, extras) => {
-    if (extras.webhook === false) {
-      return definition;
-    }
+  .setExtras<SmsModuleExtras>(
+    { webhook: undefined },
+    (definition, { webhook = {} }) => {
+      if (webhook === false) return definition;
 
-    const webhookController = createDynamicController(SmsDeliveryController, [
-      ...(extras.webhook?.decorators ?? [Public()]),
-      Controller({ path: extras.webhook?.path ?? "webhooks/sms", version: VERSION_NEUTRAL }),
-    ]);
-
-    return {
-      ...definition,
-      controllers: [...(definition.controllers ?? []), webhookController],
-    };
-  })
+      const { path = "webhooks/sms", decorators = [Public()] } = webhook;
+      return {
+        ...definition,
+        controllers: [
+          ...(definition.controllers ?? []),
+          createDynamicController(SmsDeliveryController, [
+            ...decorators,
+            Controller({ path, version: VERSION_NEUTRAL }),
+          ]),
+        ],
+      };
+    },
+  )
   .build({});
 ```
 
