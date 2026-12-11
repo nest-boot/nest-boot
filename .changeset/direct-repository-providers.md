@@ -1,6 +1,6 @@
 ---
-"@nest-boot/database": major
-"@nest-boot/eslint": major
+"@nest-boot/database": minor
+"@nest-boot/eslint": minor
 ---
 
 Register `@Repository(Entity)` classes directly in Nest module `providers` and optionally export them by class. Import `DatabaseModule` to supply the entity manager. Nest Boot discovers the entities and shares MikroORM's cached repository instances.
