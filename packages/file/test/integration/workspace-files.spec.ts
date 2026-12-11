@@ -37,7 +37,7 @@ it("checks conditional create permissions against the inspected file before rese
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileLifecycleService(
       em,
-      testRepositories().file,
+      testRepositories(orm.em).file,
       storage,
       queue,
     );
@@ -45,6 +45,7 @@ it("checks conditional create permissions against the inspected file before rese
       "grant select, insert, update on all tables in schema public to authenticated",
     );
     const requestEm = em.fork({
+      useContext: true,
       session: {
         role: "authenticated",
         variables: { "app.auth.workspace.id": workspace.id },
@@ -184,14 +185,14 @@ it("isolates file queries, edits and signed links across workspaces until retent
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileLifecycleService(
       em,
-      testRepositories().file,
+      testRepositories(orm.em).file,
       storage,
       queue,
     );
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
-    const requestEm = em.fork();
+    const requestEm = em.fork({ useContext: true });
     const selectWorkspace = (target: Workspace | null) => {
       if (target) {
         RequestContext.set(Workspace, target);
@@ -416,7 +417,7 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
       .mockRejectedValueOnce(new Error("Redis unavailable"));
     const imports = new FileLifecycleService(
       em,
-      testRepositories().file,
+      testRepositories(orm.em).file,
       storage,
       queue,
     );

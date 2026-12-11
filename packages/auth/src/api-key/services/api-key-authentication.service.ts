@@ -42,14 +42,14 @@ export class ApiKeyAuthenticationService {
     if (!features.apiKey) {
       throw new UnauthorizedException("API keys are disabled");
     }
-    return await runAuthQuery(this.em, async (em) => {
+    return await runAuthQuery(this.em, async () => {
       const owners: ("user" | "workspace_member" | "system_account")[] = [
         ...(features.userApiKey ? ["user" as const] : []),
         ...(features.workspaceApiKey ? ["workspace_member" as const] : []),
         ...(features.systemApiKey ? ["system_account" as const] : []),
       ];
       const key = hashApiKey(plaintext);
-      const apiKey = await this.apiKeyRepository.withManager(em).findOne(
+      const apiKey = await this.apiKeyRepository.findOne(
         {
           key,
           ownerType: { $in: owners },
@@ -72,11 +72,12 @@ export class ApiKeyAuthenticationService {
         throw new UnauthorizedException("Invalid API key");
       }
       if (apiKey.ownerType === "system_account") {
-        const systemAccount = await this.systemAccountRepository
-          .withManager(em)
-          .findOne(ownerId, {
+        const systemAccount = await this.systemAccountRepository.findOne(
+          ownerId,
+          {
             refresh: true,
-          });
+          },
+        );
         if (!systemAccount?.enabled) {
           throw new UnauthorizedException("Invalid API key");
         }
@@ -88,9 +89,9 @@ export class ApiKeyAuthenticationService {
         };
       }
       if (apiKey.ownerType === "user") {
-        const user = await this.userRepository
-          .withManager(em)
-          .findOne(ownerId, { refresh: true });
+        const user = await this.userRepository.findOne(ownerId, {
+          refresh: true,
+        });
         if (!user) {
           throw new UnauthorizedException("Invalid API key");
         }
@@ -103,12 +104,10 @@ export class ApiKeyAuthenticationService {
         assertApiKeyOwner(apiKey, "user");
         return { apiKey, ownerType: "user", user };
       }
-      const member = await this.workspaceMemberRepository
-        .withManager(em)
-        .findOne(ownerId, {
-          refresh: true,
-          populate: ["workspace", "user"],
-        });
+      const member = await this.workspaceMemberRepository.findOne(ownerId, {
+        refresh: true,
+        populate: ["workspace", "user"],
+      });
       if (!member) {
         throw new UnauthorizedException("Invalid API key");
       }
@@ -156,7 +155,8 @@ export class ApiKeyAuthenticationService {
     if (isolated) {
       manager.clearSessionContext();
     }
-    return () => this.writeUsage(manager, apiKey);
+    const repository = this.apiKeyRepository.withManager(manager);
+    return () => this.writeUsage(repository, apiKey);
   }
 
   /**
@@ -165,20 +165,18 @@ export class ApiKeyAuthenticationService {
    * @returns Key metadata after recording its last-used timestamp.
    */
   async recordUsage(apiKey: ApiKeyRecord): Promise<ApiKeyRecord> {
-    return await this.writeUsage(this.em, apiKey);
+    return await this.writeUsage(this.apiKeyRepository, apiKey);
   }
 
   private async writeUsage(
-    manager: EntityManager,
+    repository: Pick<ApiKeyRepository, "nativeUpdate">,
     apiKey: ApiKeyRecord,
   ): Promise<ApiKeyRecord> {
     const now = new Date();
-    await this.apiKeyRepository
-      .withManager(manager)
-      .nativeUpdate(
-        { id: apiKey.id, ownerType: apiKey.ownerType },
-        { lastUsedAt: now, updatedAt: now },
-      );
+    await repository.nativeUpdate(
+      { id: apiKey.id, ownerType: apiKey.ownerType },
+      { lastUsedAt: now, updatedAt: now },
+    );
     apiKey.lastUsedAt = now;
     apiKey.updatedAt = now;
     return apiKey;

@@ -149,7 +149,7 @@ export class IssueStatusService {
     const current = requireWorkspace(workspace);
     authorize('update', current);
     return await this.em.transactional(async (em) => {
-      await this.workspaceRepository.withManager(em).findOneOrFail(current.id, {
+      await this.workspaceRepository.findOneOrFail(current.id, {
         lockMode: LockMode.PESSIMISTIC_WRITE,
       });
       const statuses = await this.issueStatusRepository.find(

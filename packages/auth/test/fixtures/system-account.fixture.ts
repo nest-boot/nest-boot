@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import { EntityManager, MikroORM } from "@mikro-orm/pglite";
+import { EntityManager as ContextEntityManager } from "@mikro-orm/core";
+import { type EntityManager, MikroORM } from "@mikro-orm/pglite";
 import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import type { Request } from "express";
 
@@ -73,6 +74,10 @@ export interface SystemAccountTestHarness {
 export async function createSystemAccountTestHarness(): Promise<SystemAccountTestHarness> {
   const orm = await MikroORM.init({
     dbName: "memory://",
+    context: () =>
+      RequestContext.isActive()
+        ? RequestContext.get(ContextEntityManager)
+        : undefined,
     metadataCache: { enabled: false },
     entities: [...entities, ...workspaceEntities],
   });
@@ -129,7 +134,7 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
             variables: { "app.auth.user.id": user.id },
           },
         });
-        RequestContext.set(EntityManager, em);
+        RequestContext.set(ContextEntityManager, em);
         RequestContext.set(User, user);
         RequestContext.set(Session, Object.assign(new Session(), { user }));
         createTestAuthContext(
@@ -138,13 +143,13 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
         ).refresh();
         return await callback(
           new SystemAccountService(
-            testRepositories(em).systemAccount,
+            testRepositories(orm.em).systemAccount,
             em,
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
           ),
           new SystemApiKeyService(
-            testRepositories(em).apiKey,
-            testRepositories(em).systemAccount,
+            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).systemAccount,
             em,
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
             createTestApiKeyService(
@@ -152,7 +157,7 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
               withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
             ),
             new SystemAccountService(
-              testRepositories(em).systemAccount,
+              testRepositories(orm.em).systemAccount,
               em,
               withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
             ),
@@ -185,7 +190,7 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
     await RequestContext.run(
       async () => {
         const em = orm.em.fork();
-        RequestContext.set(EntityManager, em);
+        RequestContext.set(ContextEntityManager, em);
         RequestContext.set(REQUEST, {
           headers: {
             authorization: `Bearer ${plaintext}`,
@@ -198,11 +203,11 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
             getCurrentAuthenticatedSession: () => Promise.resolve(null),
           } as unknown as SessionService,
           new ApiKeyAuthenticationService(
-            testRepositories(orm.em.fork()).apiKey,
-            testRepositories(orm.em.fork()).systemAccount,
-            testRepositories(orm.em.fork()).user,
-            testRepositories(orm.em.fork()).workspaceMember,
-            orm.em.fork(),
+            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).systemAccount,
+            testRepositories(orm.em).user,
+            testRepositories(orm.em).workspaceMember,
+            orm.em,
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
           ),
           createTestAuthContext(

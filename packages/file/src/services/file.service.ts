@@ -103,7 +103,7 @@ export class FileService {
     if (owner) {
       authorize("read", owner);
     }
-    const manager = this.authenticatedEm as SqlEntityManager;
+    const manager = this.requireAuthenticatedManager() as SqlEntityManager;
     const references = owner
       ? this.fileReferenceRepository
           .createQueryBuilder()
@@ -155,12 +155,11 @@ export class FileService {
     const where: FilterQuery<File> = {
       $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere],
     };
-    const file = await this.fileRepository
-      .withManager(this.authenticatedEm)
-      .findOne(where, {
-        filters: { activeFile: false },
-        refresh: true,
-      });
+    this.requireAuthenticatedManager();
+    const file = await this.fileRepository.findOne(where, {
+      filters: { activeFile: false },
+      refresh: true,
+    });
     return file ? config.toView(file) : null;
   }
 
@@ -219,7 +218,7 @@ export class FileService {
   ): Promise<TView> {
     const ability = getAuthAbility();
     const file = config.createFile();
-    const em = this.authenticatedEm;
+    const em = this.requireAuthenticatedManager();
 
     const sourceName = basename(
       URL.parse(input.originalSource)?.pathname ?? "",
@@ -266,15 +265,14 @@ export class FileService {
     fileIdOrEntity: IdOrEntity<File> | TView,
     input: BaseFileFieldsInput,
   ): Promise<TView> {
-    const updated = await this.authenticatedEm.transactional(
-      async (em) => {
+    const updated = await this.requireAuthenticatedManager().transactional(
+      async () => {
         const file = await this.lockFileForWrite(
-          em,
           config,
           fileIdOrEntity,
           "update",
         );
-        this.fileRepository.withManager(em).assign(
+        this.fileRepository.assign(
           file,
           {
             filename: input.filename,
@@ -295,10 +293,9 @@ export class FileService {
     config: ScopedFileConfig<TView>,
     fileIdOrEntity: IdOrEntity<File> | TView,
   ): Promise<string> {
-    return await this.authenticatedEm.transactional(
-      async (em) => {
+    return await this.requireAuthenticatedManager().transactional(
+      async () => {
         const file = await this.lockFileForWrite(
-          em,
           config,
           fileIdOrEntity,
           "delete",
@@ -311,7 +308,7 @@ export class FileService {
     );
   }
 
-  private get authenticatedEm(): EntityManager {
+  private requireAuthenticatedManager(): EntityManager {
     if (this.em.getSessionContext()?.role !== "authenticated") {
       throw new UnauthorizedException();
     }
@@ -327,12 +324,11 @@ export class FileService {
   }
 
   private async lockFileForWrite<TView extends FileObject>(
-    em: EntityManager,
     config: ScopedFileConfig<TView>,
     fileIdOrEntity: IdOrEntity<File> | TView,
     action: "update" | "delete",
   ) {
-    const file = await this.fileRepository.withManager(em).findOne(
+    const file = await this.fileRepository.findOne(
       { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
       {
         filters: { activeFile: action === "update" },

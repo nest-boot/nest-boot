@@ -157,7 +157,7 @@ export class SessionService {
   @PreAuthorize("revoke", Session)
   async revokeSession(target: User | string, id: string): Promise<boolean> {
     return await runAuthQuery(this.em, async (em) => {
-      const user = await this.resolveUserForRevocation(em, target);
+      const user = await this.resolveUserForRevocation(target);
       const current = RequestContext.isActive()
         ? RequestContext.get(Session)
         : null;
@@ -167,7 +167,7 @@ export class SessionService {
       }
       const revoked = await em.transactional(
         async (em) => {
-          const session = await this.sessionRepository.withManager(em).findOne(
+          const session = await this.sessionRepository.findOne(
             {
               id,
               user: String(user.id),
@@ -198,7 +198,7 @@ export class SessionService {
   @PreAuthorize("revoke", Session)
   async revokeUserSessions(target: User | string): Promise<number> {
     return await runAuthQuery(this.em, async (em) => {
-      const user = await this.resolveUserForRevocation(em, target);
+      const user = await this.resolveUserForRevocation(target);
       const current = RequestContext.isActive()
         ? RequestContext.get(Session)
         : null;
@@ -208,8 +208,8 @@ export class SessionService {
         this.assertRevocationCanCommit();
       }
       const count = await em.transactional(
-        async (em) => {
-          const sessions = await this.sessionRepository.withManager(em).find(
+        async () => {
+          const sessions = await this.sessionRepository.find(
             {
               $or: [{ user: String(user.id) }, { impersonatedBy: user }],
             },
@@ -222,7 +222,7 @@ export class SessionService {
             return 0;
           }
           // Delete only the locked, authorized snapshot; never include unchecked new sessions.
-          return await this.sessionRepository.withManager(em).nativeDelete({
+          return await this.sessionRepository.nativeDelete({
             id: { $in: sessions.map(({ id }) => id) },
           });
         },
@@ -235,16 +235,14 @@ export class SessionService {
     });
   }
 
-  private async resolveUserForRevocation(
-    em: EntityManager,
-    user: User | string,
-  ): Promise<User> {
+  private async resolveUserForRevocation(user: User | string): Promise<User> {
     if (typeof user !== "string") {
       return user;
     }
-    const entity = await this.userRepository
-      .withManager(em)
-      .findOne({ id: user }, { refresh: true });
+    const entity = await this.userRepository.findOne(
+      { id: user },
+      { refresh: true },
+    );
     if (!entity) {
       throw new NotFoundException("User not found");
     }
@@ -256,7 +254,7 @@ export class SessionService {
    * @returns Application entities for a valid session, otherwise `null`.
    */
   async getCurrentAuthenticatedSession(): Promise<AuthenticatedSession | null> {
-    return await runAuthQuery(this.em, async (em) => {
+    return await runAuthQuery(this.em, async () => {
       const requestHeaders = headers();
       const candidates = [requestHeaders];
       if (requestHeaders.has("cookie") && requestHeaders.has("authorization")) {
@@ -266,7 +264,7 @@ export class SessionService {
       }
 
       for (const candidate of candidates) {
-        const session = await this.resolveSession(em, candidate);
+        const session = await this.resolveSession(candidate);
         if (session) {
           return session;
         }
@@ -277,7 +275,6 @@ export class SessionService {
   }
 
   private async resolveSession(
-    em: EntityManager,
     requestHeaders: HeadersInit,
   ): Promise<AuthenticatedSession | null> {
     const data = await this.auth.api.getSession({ headers: requestHeaders });
@@ -286,8 +283,8 @@ export class SessionService {
     }
 
     const [user, session] = await Promise.all([
-      this.userRepository.withManager(em).findOne({ id: data.user.id }),
-      this.sessionRepository.withManager(em).findOne({
+      this.userRepository.findOne({ id: data.user.id }),
+      this.sessionRepository.findOne({
         token: data.session.token,
       }),
     ]);
@@ -314,7 +311,7 @@ export class SessionService {
    */
   async listCurrentUserSessions(): Promise<Session[]> {
     const requestHeaders = await this.getCurrentSessionHeaders();
-    return await runAuthQuery(this.em, async (em) => {
+    return await runAuthQuery(this.em, async () => {
       const data = await this.auth.api.listSessions({
         headers: requestHeaders,
       });
@@ -324,7 +321,7 @@ export class SessionService {
 
       // Better Auth already authorized this list; the credential-bearing entities
       // are needed internally by revocation. GraphQL uses getSessionConnectionByUser without credential columns.
-      const sessions = await this.sessionRepository.withManager(em).find({
+      const sessions = await this.sessionRepository.find({
         token: { $in: data.map(({ token }) => token) },
       });
       const sessionsByToken = new Map(

@@ -85,7 +85,7 @@ it("isolates user files from other users and from workspace files even when both
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileLifecycleService(
       em,
-      testRepositories().file,
+      testRepositories(orm.em).file,
       storage,
       queue,
     );
@@ -94,6 +94,7 @@ it("isolates user files from other users and from workspace files even when both
       "grant select, insert, update on all tables in schema public to authenticated",
     );
     const requestEm = em.fork({
+      useContext: true,
       session: {
         role: "authenticated",
         variables: {

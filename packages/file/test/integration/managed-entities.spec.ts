@@ -314,6 +314,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
 
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const requestEm = em.fork({
+      useContext: true,
       session: {
         role: "authenticated",
         variables: {
@@ -328,7 +329,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       new FileLifecycleService(
         requestEm,
-        testRepositories().file,
+        testRepositories(orm.em).file,
         storage,
         Object.create(FileQueue.prototype) as FileQueue,
       ),
@@ -446,7 +447,7 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     const lifecycle = new FileLifecycleService(
       em,
-      testRepositories().file,
+      testRepositories(orm.em).file,
       storage,
       queue,
     );
@@ -467,7 +468,7 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     const lifecycle = new FileLifecycleService(
       unmappedOrm.em.fork(),
-      testRepositories().file,
+      testRepositories(unmappedOrm.em).file,
       storage,
       queue,
     );

@@ -73,8 +73,7 @@ export class SystemAccountService {
     this.assertAccess("read");
     return await runAuthQuery(
       this.em,
-      async (em) =>
-        await this.systemAccountRepository.withManager(em).findOne({ id }),
+      async () => await this.systemAccountRepository.findOne({ id }),
     );
   }
 
@@ -113,7 +112,7 @@ export class SystemAccountService {
     return await runAuthQuery(this.em, (manager) =>
       manager.transactional(
         async (em) => {
-          const account = this.systemAccountRepository.withManager(em).create({
+          const account = this.systemAccountRepository.create({
             name: input.name,
             permissions,
             createdBy: user.id,
@@ -148,9 +147,10 @@ export class SystemAccountService {
     return await runAuthQuery(this.em, (em) =>
       em.transactional(
         async (tx) => {
-          const account = await this.systemAccountRepository
-            .withManager(tx)
-            .findOne({ id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+          const account = await this.systemAccountRepository.findOne(
+            { id },
+            { lockMode: LockMode.PESSIMISTIC_WRITE },
+          );
           if (!account) {
             throw new NotFoundException("System account not found");
           }
@@ -163,13 +163,11 @@ export class SystemAccountService {
               permissions ?? account.permissions,
             );
           }
-          this.systemAccountRepository
-            .withManager(tx)
-            .assign(
-              account,
-              { name: input.name, enabled: input.enabled, permissions },
-              { ignoreUndefined: true },
-            );
+          this.systemAccountRepository.assign(
+            account,
+            { name: input.name, enabled: input.enabled, permissions },
+            { ignoreUndefined: true },
+          );
           authorize("write", account);
           for (const [field, value] of Object.entries(input)) {
             if (value !== undefined) {
@@ -193,17 +191,16 @@ export class SystemAccountService {
     this.assertAccess("write");
     return await runAuthQuery(this.em, (em) =>
       em.transactional(
-        async (tx) => {
-          const account = await this.systemAccountRepository
-            .withManager(tx)
-            .findOne({ id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+        async () => {
+          const account = await this.systemAccountRepository.findOne(
+            { id },
+            { lockMode: LockMode.PESSIMISTIC_WRITE },
+          );
           if (!account) {
             throw new NotFoundException("System account not found");
           }
           authorize("write", account);
-          await this.systemAccountRepository
-            .withManager(tx)
-            .nativeDelete({ id });
+          await this.systemAccountRepository.nativeDelete({ id });
           return account;
         },
         { clear: true },
