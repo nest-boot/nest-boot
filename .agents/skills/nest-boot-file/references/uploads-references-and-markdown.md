@@ -53,7 +53,7 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-Because `Comment` is registered via `WorkspaceFileModule.forFeature([Comment])`, GraphQL automatically exposes `Comment.files(first: 20): WorkspaceFileConnection!` and `WorkspaceFile.isUsed` / `files(used: false)` accurately reflects active references.
+To expose `Comment.files(first: 20)`, make the `@ObjectType()` entity extend `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))`. For user-scoped owners, use `mixinUserFileReferences(mixinUser(BaseEntity))`. Import the file-reference mixins from `@nest-boot/file`.
 
 ## 2. Markdown Image Persistence & Dynamic Signing Pattern
 

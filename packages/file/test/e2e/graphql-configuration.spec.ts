@@ -10,6 +10,8 @@ import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import {
   GraphQLForbiddenError,
   GraphQLModule,
+  GraphQLSchemaBuilderModule,
+  GraphQLSchemaFactory,
   GraphQLSchemaHost,
   ObjectType,
   Query,
@@ -24,14 +26,20 @@ import {
 } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
+import { isObjectType } from "graphql";
 import request from "supertest";
 
 import { FILE_REFERENCE_OWNERS } from "../../src/file.constants.js";
 import {
   FileModule,
+  HasWorkspaceFileReferences,
+  mixinUserFileReferences,
+  mixinWorkspaceFileReferences,
   UserFileModule,
+  UserFileReferenceOwnerResolver,
   UserFileService,
   WorkspaceFileModule,
+  WorkspaceFileReferenceOwnerResolver,
   WorkspaceFileService,
 } from "../../src/index.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
@@ -80,13 +88,21 @@ describe("FileModule GraphQL registration", () => {
     @Entity()
     class InternalNote extends mixinWorkspace(BaseEntity) {}
 
-    @ObjectType("PublishedNote")
+    class PublishedNoteBase extends mixinWorkspaceFileReferences(
+      mixinWorkspace(BaseEntity),
+    ) {}
+
+    @ObjectType("PublishedNote", {
+      implements: () => [HasWorkspaceFileReferences],
+    })
     @Entity()
-    class PublicNote extends mixinWorkspace(BaseEntity) {}
+    class PublicNote extends PublishedNoteBase {}
 
     @ObjectType("PersonalDraft")
     @Entity()
-    class PersonalDraft extends mixinUser(BaseEntity) {}
+    class PersonalDraft extends mixinUserFileReferences(
+      mixinUser(BaseEntity),
+    ) {}
 
     @Public()
     @Resolver()
@@ -100,6 +116,32 @@ describe("FileModule GraphQL registration", () => {
       draft() {
         return new PersonalDraft();
       }
+    }
+
+    const schemaBuilder = await Test.createTestingModule({
+      imports: [GraphQLSchemaBuilderModule],
+    }).compile();
+    try {
+      const factory = schemaBuilder.get(GraphQLSchemaFactory);
+      const rootSchema = await factory.create([NoteResolver]);
+      const schema = await factory.create([
+        NoteResolver,
+        UserFileReferenceOwnerResolver,
+        WorkspaceFileReferenceOwnerResolver,
+      ]);
+      for (const typeName of ["PublishedNote", "PersonalDraft"]) {
+        const rootType = rootSchema.getType(typeName);
+        expect(
+          isObjectType(rootType) && rootType.getFields().files,
+        ).toBeTruthy();
+        const type = schema.getType(typeName);
+        expect(
+          isObjectType(type) &&
+            type.getFields().files.args.map(({ name }) => name),
+        ).toEqual(expect.arrayContaining(["first", "after", "last", "before"]));
+      }
+    } finally {
+      await schemaBuilder.close();
     }
 
     const guardedHandlers = new Set<string>();
@@ -210,8 +252,8 @@ describe("FileModule GraphQL registration", () => {
         .post("/graphql")
         .send({
           query: `{
-            note { files { edges { cursor } } }
-            draft { files { edges { cursor } } }
+            note { files(first: 2, after: "workspace-cursor") { edges { cursor } } }
+            draft { files(last: 3, before: "user-cursor") { edges { cursor } } }
           }`,
         })
         .expect(200);
@@ -220,8 +262,16 @@ describe("FileModule GraphQL registration", () => {
         note: { files: { edges: [] } },
         draft: { files: { edges: [] } },
       });
-      expect(listWorkspaceSpy).toHaveBeenCalledOnce();
-      expect(listUserSpy).toHaveBeenCalledOnce();
+      expect(listWorkspaceSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ first: 2, after: "workspace-cursor" }),
+        undefined,
+        { owner: expect.any(PublicNote) },
+      );
+      expect(listUserSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ last: 3, before: "user-cursor" }),
+        undefined,
+        { owner: expect.any(PersonalDraft) },
+      );
       expect(guardedHandlers).toContain("files");
     } finally {
       await app.close();
@@ -229,6 +279,9 @@ describe("FileModule GraphQL registration", () => {
   });
 
   it("applies the global guard to uploads with default decorators and omits workspace mutations unless WorkspaceFileModule is imported", async () => {
+    @Entity()
+    class StorageNote extends mixinUserFileReferences(mixinUser(BaseEntity)) {}
+
     const directRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -242,7 +295,8 @@ describe("FileModule GraphQL registration", () => {
             secretAccessKey: "secret-key",
           },
         }),
-        UserFileModule,
+        DatabaseModule.forFeature({ entities: [StorageNote] }),
+        UserFileModule.forFeature([StorageNote]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [
@@ -292,7 +346,9 @@ describe("FileModule GraphQL registration", () => {
 
     @ObjectType("EnabledUserNote")
     @Entity()
-    class EnabledUserNote extends mixinUser(BaseEntity) {}
+    class EnabledUserNote extends mixinUserFileReferences(
+      mixinUser(BaseEntity),
+    ) {}
 
     expect(() =>
       UserFileModule.forFeature([DisabledWorkspaceNote as never]),

@@ -19,6 +19,7 @@ import {
   mixinPosition,
   SearchableProperty,
 } from '@nest-boot/database';
+import { mixinWorkspaceFileReferences } from '@nest-boot/file';
 import {
   Field,
   GraphQLDate,
@@ -63,8 +64,10 @@ import { Project } from '@/app/project/entities/project.entity.js';
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
 export class Issue extends mixinCustomFields(
-  mixinPosition(
-    mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
+  mixinWorkspaceFileReferences(
+    mixinPosition(
+      mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
+    ),
   ),
 ) {
   @Field(() => Int, {

@@ -1,6 +1,4 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { Workspace } from "@nest-boot/auth";
-import { TypeMetadataStorage } from "@nest-boot/graphql";
 import { type DynamicModule, Module } from "@nestjs/common";
 
 import { FILE_REFERENCE_OWNERS } from "./file.constants.js";
@@ -10,8 +8,9 @@ import { WorkspaceFileResolver } from "./resolvers/workspace-file.resolver.js";
 import { WorkspaceFilesResolver } from "./resolvers/workspace-files.resolver.js";
 import { WorkspaceFileService } from "./services/workspace-file.service.js";
 import type { WorkspaceFileReferenceOwner } from "./types/workspace-file-reference-owner.type.js";
-import { createFileOwnerResolver } from "./utils/create-file-owner-resolver.util.js";
+import { hasFileReferenceObjectType } from "./utils/has-file-reference-object-type.util.js";
 import { resolveFileOwnerScope } from "./utils/resolve-file-owner-scope.util.js";
+import { WorkspaceFileReferencesModule } from "./workspace-file-references.module.js";
 
 /**
  * Enables workspace-owned managed files (`WorkspaceFileService`, `WorkspaceFileResolver`,
@@ -29,11 +28,15 @@ import { resolveFileOwnerScope } from "./utils/resolve-file-owner-scope.util.js"
   exports: [WorkspaceFileService],
 })
 export class WorkspaceFileModule {
+  private static readonly referencesModule: DynamicModule = {
+    module: WorkspaceFileReferencesModule,
+    imports: [WorkspaceFileModule],
+  };
+
   /**
-   * Registers workspace-scoped file reference owners, attaches paginated `files` fields to
-   * GraphQL object owners, and re-exports `WorkspaceFileModule` for `WorkspaceFileService` injection.
+   * Registers workspace-scoped file reference owners and re-exports `WorkspaceFileModule`.
    * @param owners - `Workspace` or `BaseEntity` subclasses belonging to a workspace.
-   * @returns Feature module registering workspace-scoped reference owners and field resolvers.
+   * @returns Feature module registering workspace-scoped reference owners.
    * @throws {Error} When any supplied owner does not belong to the workspace scope.
    */
   static forFeature(
@@ -48,18 +51,15 @@ export class WorkspaceFileModule {
         );
       }
     }
-    const objectTypes = new Set(
-      TypeMetadataStorage.getObjectTypesMetadata().map(({ target }) => target),
-    );
+
     return {
       module: FileFeatureModule,
-      imports: [WorkspaceFileModule],
-      providers: [
-        { provide: FILE_REFERENCE_OWNERS, useValue: entities },
-        ...entities
-          .filter((owner) => owner !== Workspace && objectTypes.has(owner))
-          .map((owner) => createFileOwnerResolver(owner, "workspace")),
-      ],
+      imports: entities.some((owner) =>
+        hasFileReferenceObjectType(owner, "workspace"),
+      )
+        ? [WorkspaceFileModule, WorkspaceFileModule.referencesModule]
+        : [WorkspaceFileModule],
+      providers: [{ provide: FILE_REFERENCE_OWNERS, useValue: entities }],
       exports: [WorkspaceFileModule],
     };
   }

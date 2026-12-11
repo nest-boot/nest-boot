@@ -647,7 +647,7 @@ export type CancelWorkspaceInvitationPayload = {
 };
 
 /** A Markdown discussion message posted on an issue in a workspace. */
-export type Comment = {
+export type Comment = HasWorkspaceFileReferences & {
   __typename?: "Comment";
   /** The comment’s message body in Markdown, with embedded workspace file URLs signed on read. */
   body: Scalars["String"]["output"];
@@ -1214,76 +1214,94 @@ export type HasCustomFieldsCustomFieldsArgs = {
   keys: Array<Scalars["String"]["input"]>;
 };
 
-/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
-export type Issue = HasCustomFields & {
-  __typename?: "Issue";
-  /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true. */
-  archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** The workspace member who archived the resource. Null while active or if the member is no longer visible in the workspace. */
-  archivedBy?: Maybe<WorkspaceMember>;
-  /** The workspace member assigned to the issue. Null if unassigned or if the member is no longer visible in the workspace. */
-  assignee?: Maybe<WorkspaceMember>;
-  /** When the issue entered a canceled or duplicate issue status, in UTC. Cleared when moved out of those status categories. */
-  canceledAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** Direct sub-issues under this issue, ordered by `subIssuePosition` ascending by default. Read each child’s `children` connection to traverse deeper levels. */
-  children: IssueConnection;
-  /** Comments posted on this issue, ordered chronologically by `createdAt` ascending by default. */
-  comments: CommentConnection;
-  /** When the issue entered a completed issue status, in UTC. Null when the issue is not in a completed status. */
-  completedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** When the resource was created, in UTC. */
-  createdAt: Scalars["DateTime"]["output"];
-  /** The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace. */
-  createdBy?: Maybe<WorkspaceMember>;
-  /** Reads a single custom field on this resource by its definition `key`. Returns null if the definition does not exist or the caller lacks read access. */
-  customField?: Maybe<CustomField>;
-  /** Reads multiple custom fields on this resource in the same order as `keys`, returning null entries for unknown or unreadable keys. */
-  customFields: Array<Maybe<CustomField>>;
-  /** The issue description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored. */
-  description?: Maybe<Scalars["String"]["output"]>;
-  /** The issue due date in YYYY-MM-DD format, or null if unset. */
-  dueDate?: Maybe<Scalars["Date"]["output"]>;
-  /** Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated. */
-  estimate?: Maybe<Scalars["Int"]["output"]>;
+/** A resource with references to managed workspace files. */
+export type HasWorkspaceFileReferences = {
   /** Managed workspace files actively referenced by this resource. */
   files: WorkspaceFileConnection;
-  /** The resource's unique UUIDv7 identifier, stable across updates and renames. */
-  id: Scalars["ID"]["output"];
-  /** Incoming issue relations where this issue is the target `relatedIssue` and the source issue is not in the trash. Combine with `relations` to inspect all links involving this issue. */
-  inverseRelations: IssueRelationConnection;
-  /** Labels assigned to this issue, ordered by `name` ascending by default. */
-  labels: IssueLabelConnection;
-  /** When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation. */
-  lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace. */
-  lastModifiedBy?: Maybe<WorkspaceMember>;
-  /** Sequential issue number unique within the workspace, starting at 1. */
-  number: Scalars["Int"]["output"];
-  /** The parent issue. Null if this is a top-level issue or if the parent issue is currently in the trash. */
-  parent?: Maybe<Issue>;
-  /** Lexicographical sort key ordering the issue in manually sorted workspace lists, with lower values first. */
-  position: Scalars["String"]["output"];
-  /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority. */
-  priority?: Maybe<Scalars["Int"]["output"]>;
-  /** The project that the issue belongs to. Null if the issue is not associated with any project. */
-  project?: Maybe<Project>;
-  /** Outgoing issue relations where this issue is the source `issue` and the target issue is not in the trash. Also read `inverseRelations` to find incoming and symmetric `RELATED` links. */
-  relations: IssueRelationConnection;
-  /** When the issue first entered a started or completed issue status, in UTC. Cleared when moved back to triage, backlog, or an unstarted status. */
-  startedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** The issue’s current issue status in the workspace. Its `type` determines lifecycle category and timestamps. */
-  status: IssueStatus;
-  /** Lexicographical sort key ordering this issue among direct sub-issues of the same parent, with lower values first. Null for top-level issues. */
-  subIssuePosition?: Maybe<Scalars["String"]["output"]>;
-  /** The issue title shown in lists and headers. */
-  title: Scalars["String"]["output"];
-  /** When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period. */
-  trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
-  /** The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace. */
-  trashedBy?: Maybe<WorkspaceMember>;
-  /** When the resource record was last updated, in UTC. */
-  updatedAt: Scalars["DateTime"]["output"];
 };
+
+/** A resource with references to managed workspace files. */
+export type HasWorkspaceFileReferencesFilesArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<WorkspaceFileOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
+export type Issue = HasCustomFields &
+  HasWorkspaceFileReferences & {
+    __typename?: "Issue";
+    /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true. */
+    archivedAt?: Maybe<Scalars["DateTime"]["output"]>;
+    /** The workspace member who archived the resource. Null while active or if the member is no longer visible in the workspace. */
+    archivedBy?: Maybe<WorkspaceMember>;
+    /** The workspace member assigned to the issue. Null if unassigned or if the member is no longer visible in the workspace. */
+    assignee?: Maybe<WorkspaceMember>;
+    /** When the issue entered a canceled or duplicate issue status, in UTC. Cleared when moved out of those status categories. */
+    canceledAt?: Maybe<Scalars["DateTime"]["output"]>;
+    /** Direct sub-issues under this issue, ordered by `subIssuePosition` ascending by default. Read each child’s `children` connection to traverse deeper levels. */
+    children: IssueConnection;
+    /** Comments posted on this issue, ordered chronologically by `createdAt` ascending by default. */
+    comments: CommentConnection;
+    /** When the issue entered a completed issue status, in UTC. Null when the issue is not in a completed status. */
+    completedAt?: Maybe<Scalars["DateTime"]["output"]>;
+    /** When the resource was created, in UTC. */
+    createdAt: Scalars["DateTime"]["output"];
+    /** The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace. */
+    createdBy?: Maybe<WorkspaceMember>;
+    /** Reads a single custom field on this resource by its definition `key`. Returns null if the definition does not exist or the caller lacks read access. */
+    customField?: Maybe<CustomField>;
+    /** Reads multiple custom fields on this resource in the same order as `keys`, returning null entries for unknown or unreadable keys. */
+    customFields: Array<Maybe<CustomField>>;
+    /** The issue description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored. */
+    description?: Maybe<Scalars["String"]["output"]>;
+    /** The issue due date in YYYY-MM-DD format, or null if unset. */
+    dueDate?: Maybe<Scalars["Date"]["output"]>;
+    /** Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated. */
+    estimate?: Maybe<Scalars["Int"]["output"]>;
+    /** Managed workspace files actively referenced by this resource. */
+    files: WorkspaceFileConnection;
+    /** The resource's unique UUIDv7 identifier, stable across updates and renames. */
+    id: Scalars["ID"]["output"];
+    /** Incoming issue relations where this issue is the target `relatedIssue` and the source issue is not in the trash. Combine with `relations` to inspect all links involving this issue. */
+    inverseRelations: IssueRelationConnection;
+    /** Labels assigned to this issue, ordered by `name` ascending by default. */
+    labels: IssueLabelConnection;
+    /** When a workspace member last modified the resource, in UTC. Null if the resource has not been modified by a member since creation. */
+    lastModifiedAt?: Maybe<Scalars["DateTime"]["output"]>;
+    /** The workspace member who last modified the resource. Null if never modified by a member or if the member is no longer visible in the workspace. */
+    lastModifiedBy?: Maybe<WorkspaceMember>;
+    /** Sequential issue number unique within the workspace, starting at 1. */
+    number: Scalars["Int"]["output"];
+    /** The parent issue. Null if this is a top-level issue or if the parent issue is currently in the trash. */
+    parent?: Maybe<Issue>;
+    /** Lexicographical sort key ordering the issue in manually sorted workspace lists, with lower values first. */
+    position: Scalars["String"]["output"];
+    /** Use 0 for Urgent, 1 for High, 2 for Medium, or 3 for Low. Null means no priority. */
+    priority?: Maybe<Scalars["Int"]["output"]>;
+    /** The project that the issue belongs to. Null if the issue is not associated with any project. */
+    project?: Maybe<Project>;
+    /** Outgoing issue relations where this issue is the source `issue` and the target issue is not in the trash. Also read `inverseRelations` to find incoming and symmetric `RELATED` links. */
+    relations: IssueRelationConnection;
+    /** When the issue first entered a started or completed issue status, in UTC. Cleared when moved back to triage, backlog, or an unstarted status. */
+    startedAt?: Maybe<Scalars["DateTime"]["output"]>;
+    /** The issue’s current issue status in the workspace. Its `type` determines lifecycle category and timestamps. */
+    status: IssueStatus;
+    /** Lexicographical sort key ordering this issue among direct sub-issues of the same parent, with lower values first. Null for top-level issues. */
+    subIssuePosition?: Maybe<Scalars["String"]["output"]>;
+    /** The issue title shown in lists and headers. */
+    title: Scalars["String"]["output"];
+    /** When the resource was moved to the trash, in UTC. Null while not in the trash, including after restoration. Trashed resources are excluded from lists unless `includeTrashed` is true and can be restored during the 30-day retention period. */
+    trashedAt?: Maybe<Scalars["DateTime"]["output"]>;
+    /** The workspace member who moved the resource to the trash. Null while not in the trash or if the member is no longer visible in the workspace. */
+    trashedBy?: Maybe<WorkspaceMember>;
+    /** When the resource record was last updated, in UTC. */
+    updatedAt: Scalars["DateTime"]["output"];
+  };
 
 /** A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields. */
 export type IssueChildrenArgs = {

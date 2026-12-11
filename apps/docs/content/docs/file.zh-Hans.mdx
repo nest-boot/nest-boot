@@ -133,7 +133,11 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-调用 `WorkspaceFileModule.forFeature([Comment])` 后，框架会在 `file_reference` 表上注册带 `ON DELETE CASCADE` 的生成外键列（由 `nb database migration create` 自动捕获），并自动在 `Comment` GraphQL `@ObjectType` 上挂载支持游标分页的 `files(first: 20): WorkspaceFileConnection!` `@ResolveField`（对于通过 `UserFileModule.forFeature(...)` 注册的非根用户作用域 GraphQL 实体，则对应挂载 `UserFileConnection!`）。
+`WorkspaceFileModule.forFeature([Comment])` 会在 `file_reference` 表上注册带 `ON DELETE CASCADE` 的生成外键。要公开 `Comment.files(first: 20)`，在带 `@ObjectType()` 的实体上继承 `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))`。用户作用域实体使用 `mixinUserFileReferences(mixinUser(BaseEntity))`。两个 mixin 均由 `@nest-boot/file` 导出。
+
+将文件引用 mixin 放在普通基类和纯 ORM mixin 的外层。如果文件引用 mixin 和具体 GraphQL 类型之间有普通基类，在 `@ObjectType({ implements: ... })` 中显式声明对应的 `HasWorkspaceFileReferences` 或 `HasUserFileReferences` 接口。
+
+直接用 `GraphQLSchemaFactory.create()` 生成 SDL 时，将对应作用域的 `WorkspaceFileReferenceOwnerResolver` 或 `UserFileReferenceOwnerResolver` 加入 resolver 列表，以包含分页参数。
 
 ## 文件上传与导入流程
 

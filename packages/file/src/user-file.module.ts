@@ -1,6 +1,5 @@
 import type { EntityCtor } from "@mikro-orm/core";
-import { AuthModule, User } from "@nest-boot/auth";
-import { TypeMetadataStorage } from "@nest-boot/graphql";
+import { AuthModule } from "@nest-boot/auth";
 import { type DynamicModule, Module } from "@nestjs/common";
 
 import { FILE_REFERENCE_OWNERS } from "./file.constants.js";
@@ -10,7 +9,8 @@ import { UserFileResolver } from "./resolvers/user-file.resolver.js";
 import { UserFilesResolver } from "./resolvers/user-files.resolver.js";
 import { UserFileService } from "./services/user-file.service.js";
 import type { UserFileReferenceOwner } from "./types/user-file-reference-owner.type.js";
-import { createFileOwnerResolver } from "./utils/create-file-owner-resolver.util.js";
+import { UserFileReferencesModule } from "./user-file-references.module.js";
+import { hasFileReferenceObjectType } from "./utils/has-file-reference-object-type.util.js";
 import { resolveFileOwnerScope } from "./utils/resolve-file-owner-scope.util.js";
 
 /**
@@ -24,11 +24,15 @@ import { resolveFileOwnerScope } from "./utils/resolve-file-owner-scope.util.js"
   exports: [UserFileService],
 })
 export class UserFileModule {
+  private static readonly referencesModule: DynamicModule = {
+    module: UserFileReferencesModule,
+    imports: [UserFileModule],
+  };
+
   /**
-   * Registers user-scoped file reference owners, attaches paginated `files` fields to
-   * GraphQL object owners, and re-exports `UserFileModule` for `UserFileService` injection.
+   * Registers user-scoped file reference owners and re-exports `UserFileModule`.
    * @param owners - `User` or `BaseEntity` subclasses belonging to a user.
-   * @returns Feature module registering user-scoped reference owners and field resolvers.
+   * @returns Feature module registering user-scoped reference owners.
    * @throws {Error} When any supplied owner does not belong to the user scope.
    */
   static forFeature(
@@ -43,18 +47,15 @@ export class UserFileModule {
         );
       }
     }
-    const objectTypes = new Set(
-      TypeMetadataStorage.getObjectTypesMetadata().map(({ target }) => target),
-    );
+
     return {
       module: FileFeatureModule,
-      imports: [UserFileModule],
-      providers: [
-        { provide: FILE_REFERENCE_OWNERS, useValue: entities },
-        ...entities
-          .filter((owner) => owner !== User && objectTypes.has(owner))
-          .map((owner) => createFileOwnerResolver(owner, "user")),
-      ],
+      imports: entities.some((owner) =>
+        hasFileReferenceObjectType(owner, "user"),
+      )
+        ? [UserFileModule, UserFileModule.referencesModule]
+        : [UserFileModule],
+      providers: [{ provide: FILE_REFERENCE_OWNERS, useValue: entities }],
       exports: [UserFileModule],
     };
   }

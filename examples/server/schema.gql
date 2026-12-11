@@ -772,7 +772,7 @@ type CancelWorkspaceInvitationPayload {
 }
 
 """A Markdown discussion message posted on an issue in a workspace."""
-type Comment {
+type Comment implements HasWorkspaceFileReferences {
   """
   The comment’s message body in Markdown, with embedded workspace file URLs signed on read.
   """
@@ -1704,10 +1704,45 @@ interface HasCustomFields {
   ): [CustomField]!
 }
 
+"""A resource with references to managed workspace files."""
+interface HasWorkspaceFileReferences {
+  """Managed workspace files actively referenced by this resource."""
+  files(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter workspace files using MongoDB query syntax."""
+    filter: WorkspaceFileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned workspace files."""
+    orderBy: WorkspaceFileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mime_type`, `created_at`
+    """
+    query: String
+  ): WorkspaceFileConnection!
+}
+
 """
 A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields.
 """
-type Issue implements HasCustomFields {
+type Issue implements HasCustomFields & HasWorkspaceFileReferences {
   """
   When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true.
   """
