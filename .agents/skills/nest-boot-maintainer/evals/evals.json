@@ -21,7 +21,8 @@
       "expectations": [
         "Keeps company-specific acme_tenant_id conventions local and only upstreams sanitized, general @nest-boot/database guidance",
         "Ports changes into .agents/skills/nest-boot-database/ inside nest-boot/nest-boot and validates with pnpm skills:readme and pnpm skills:check",
-        "Instructs syncing the consumer repo after merge via npx skills add https://github.com/nest-boot/nest-boot"
+        "Preserves local edits and syncs only an authorized consumer after merge via npx skills add https://github.com/nest-boot/nest-boot",
+        "Checks the installed files against the merged source and verifies skills-lock.json"
       ]
     },
     {
@@ -34,6 +35,17 @@
         "Identifies the max-lines backpressure escape-hatch dynamic and seals adjacent neutral directories (such as utils/) so persistence stays in EntityRepository / Service layers",
         "Requires JIT error messages structured as what is forbidden, why, and the exact canonical fix, paired with regression tests and a Changeset for packages/eslint",
         "Preserves root AGENTS.md strictly within its <= 120-line routing-map budget instead of turning it into an encyclopedia of lint rules"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "我们准备把已发布的模块设计 Skill 拆成模块设计和领域改名两个 Skill。pnpm skills:check 通过了，怎么确认普通模块调整不会误触发改名？使用 --copy 安装的项目怎么迁移？",
+      "expected_output": "Compare routing before and after the split, then describe how to migrate copied installations without leaving overlapping skills.",
+      "files": [],
+      "expectations": [
+        "Distinguishes static validation from running both a rename prompt and a module-only prompt without naming the skills",
+        "Compares the original skill with both replacements in isolated sessions under matching conditions and records routing evidence",
+        "Tests CLI behavior before migration, removes only retired names, and verifies installed files, lock entries, and routing after authorized post-merge sync"
       ]
     }
   ]

@@ -36,24 +36,10 @@ Whenever a recurring developer or AI agent mistake surfaces, push the invariant 
 
 ## Workflow B: `.agents/skills/*` Maintenance & Consumer Incubation
 
-1. **Identify operating mode**:
-   - **Monorepo mode (`nest-boot/nest-boot`)**: Edit `.agents/skills/<skill-name>/` directly on a feature branch. Because Codex and Antigravity automatically discover `.agents/skills/` from the repository root, changes take effect live during monorepo development.
-   - **Consumer-project incubation mode**: Edit the consumer project's installed `.agents/skills/<skill-name>/` copy locally while solving real tasks, keeping a clean snapshot of the original upstream version and `skills-lock.json`. Strip all company names, private schemas, internal URLs, and one-off workarounds before generalizing the improvement into a PR against `nest-boot/nest-boot`.
-2. **Verify against real source code**: Never copy claims from stale comments or assumptions—verify every package export, decorator signature, ESLint rule, and CLI command against `packages/*/src/index.ts` and tests on `main`.
-3. **Keep progressive disclosure lean**:
-   - `SKILL.md` (`<= 500` lines): YAML frontmatter (`name` matching folder name, trigger-rich `description` `<= 1024` chars without `<` or `>`) + core architectural rules and links to `references/*.md`.
-   - `references/*.md`: Focused, executable TypeScript patterns and tables (`> 300` lines should include `## Contents`).
-   - `evals/evals.json`: At least 2 realistic developer prompts with objective `expectations`.
-4. **Regenerate README table & validate**:
-   ```bash
-   pnpm skills:readme
-   pnpm skills:check
-   pnpm format:check
-   ```
-5. **Post-merge consumer sync**: After the PR lands on `nest-boot/nest-boot` `main`, consumer projects sync official skills via:
-   ```bash
-   npx skills add https://github.com/nest-boot/nest-boot --agent universal --copy -y
-   ```
+1. Edit `.agents/skills/<name>/` on a feature branch. In a consumer project, first save the installed copy and `skills-lock.json` (or record its absence). Upstream only the reusable, sanitized diff.
+2. Verify guidance against the target package's exports and tests. Check `main` separately for unpublished changes. Keep decisions in `SKILL.md`, details in linked references, and at least two realistic prompts with observable expectations in `evals/evals.json`.
+3. **You must use `skill-creator` when creating or substantially restructuring a skill.** For these changes and trigger edits, follow [Skill evaluation and migration](references/skill-evaluation.md) for paired runs. Use its migration checklist for splits, renames, removals, and post-merge consumer sync.
+4. For small corrections, static checks suffice. Run `pnpm skills:readme` when the generated table changes, then `pnpm skills:check` and `pnpm format:check` for all edits. These checks validate eval definitions without running the prompts.
 
 ## References
 
