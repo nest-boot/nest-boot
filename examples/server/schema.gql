@@ -1715,6 +1715,9 @@ input CustomViewOrderInput {
 enum CustomViewResourceType {
   """Views of ISSUE resources."""
   ISSUE
+
+  """Views of PROJECT resources."""
+  PROJECT
 }
 
 """
@@ -4404,6 +4407,9 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter projects using MongoDB query syntax."""
     filter: ProjectFilter
 
@@ -4442,6 +4448,9 @@ type Query {
   Counts projects in the current workspace matching the supplied filter and lifecycle visibility flags.
   """
   projectsCount(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter projects using MongoDB query syntax."""
     filter: ProjectFilter
 
@@ -7031,6 +7040,9 @@ enum WorkspaceCustomViewOrderField {
 enum WorkspaceCustomViewResourceType {
   """Views of ISSUE resources."""
   ISSUE
+
+  """Views of PROJECT resources."""
+  PROJECT
 }
 
 """

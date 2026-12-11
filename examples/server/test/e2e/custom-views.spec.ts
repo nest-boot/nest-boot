@@ -4,7 +4,7 @@ import {
 } from '../postgres-server.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 
-describe('Issue custom views (e2e)', () => {
+describe('Workspace custom views (e2e)', () => {
   const ctx = createPostgresE2eContext();
   const { gql } = ctx;
   const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
@@ -105,5 +105,48 @@ describe('Issue custom views (e2e)', () => {
       { ...scope, variables: { id: invalid } },
     );
     expect(rejected.body.errors?.[0].extensions.code).toBe('BAD_USER_INPUT');
+  });
+
+  it('uses a Project view to filter the list and count independently of pagination', async () => {
+    const owner = await createAuthenticatedUser('Project views');
+    const workspace = await createWorkspace(owner, 'Project views');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const created = await gql(
+      `mutation {
+        alpha: createProject(input: { name: "Alpha", priority: 1 }) { id }
+        beta: createProject(input: { name: "Beta", priority: 1 }) { id }
+        other: createProject(input: { name: "Gamma", priority: 2 }) { id }
+        view: createWorkspaceCustomView(input: {
+          resourceType: PROJECT
+          name: "Priority one"
+          definition: { filter: { priority: 1 }, orderBy: { field: "NAME", direction: DESC } }
+        }) { id resourceType }
+      }`,
+      scope,
+    );
+    expectNoGraphQLErrors(created);
+    const { view, beta } = created.body.data;
+    expect(view.resourceType).toBe('PROJECT');
+    const result = await gql(
+      `query ($view: ID!) {
+        projects(first: 1, customViewId: $view) { edges { node { id } } pageInfo { hasNextPage } }
+        projectsCount(customViewId: $view) { count }
+      }`,
+      { ...scope, variables: { view: view.id } },
+    );
+    expectNoGraphQLErrors(result);
+    expect(result.body.data).toEqual({
+      projects: {
+        edges: [{ node: { id: beta.id } }],
+        pageInfo: { hasNextPage: true },
+      },
+      projectsCount: { count: 2 },
+    });
+
+    const wrongResource = await gql(
+      'query ($view: ID!) { issuesCount(customViewId: $view) { count } }',
+      { ...scope, variables: { view: view.id } },
+    );
+    expect(wrongResource.body.errors?.[0]?.extensions.code).toBe('NOT_FOUND');
   });
 });

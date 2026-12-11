@@ -1235,6 +1235,8 @@ export type CustomViewOrderInput = {
 export const CustomViewResourceType = {
   /** Views of ISSUE resources. */
   ISSUE: "ISSUE",
+  /** Views of PROJECT resources. */
+  PROJECT: "PROJECT",
 } as const;
 
 export type CustomViewResourceType =
@@ -2909,6 +2911,7 @@ export type QueryProjectLabelsArgs = {
 export type QueryProjectsArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
@@ -2919,6 +2922,7 @@ export type QueryProjectsArgs = {
 };
 
 export type QueryProjectsCountArgs = {
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
   includeTrashed?: Scalars["Boolean"]["input"];
@@ -4388,6 +4392,8 @@ export type WorkspaceCustomViewOrderField =
 export const WorkspaceCustomViewResourceType = {
   /** Views of ISSUE resources. */
   ISSUE: "ISSUE",
+  /** Views of PROJECT resources. */
+  PROJECT: "PROJECT",
 } as const;
 
 export type WorkspaceCustomViewResourceType =

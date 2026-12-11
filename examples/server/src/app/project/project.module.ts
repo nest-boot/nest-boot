@@ -1,5 +1,6 @@
 import { AuthModule } from '@nest-boot/auth';
 import { CustomFieldModule } from '@nest-boot/custom-field';
+import { CustomViewModule } from '@nest-boot/custom-view';
 import { DatabaseModule } from '@nest-boot/database';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { ScheduleModule } from '@nest-boot/schedule';
@@ -7,6 +8,7 @@ import { Module } from '@nestjs/common';
 
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 
+import { ProjectConnection } from './dtos/project.connection.js';
 import { Project } from './entities/project.entity.js';
 import { ProjectRepository } from './repositories/project.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
@@ -36,6 +38,7 @@ const tools = [
   imports: [
     DatabaseModule,
     CustomFieldModule.forFeature([Project]),
+    CustomViewModule.forFeature([ProjectConnection]),
     AuthModule,
     GraphQLConnectionModule,
     ProjectStatusModule,
