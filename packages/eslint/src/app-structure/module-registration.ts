@@ -16,7 +16,7 @@ interface NestModuleImportEntry {
 }
 
 /**
- * Follows array constants through TypeScript assertions commonly used in module metadata.
+ * Follows local constants through TypeScript assertions commonly used in module metadata.
  * @param expression - Import entry or array expression.
  * @param sourceCode - Lexical bindings for local constants.
  * @returns The expression that supplies the runtime value.
@@ -105,8 +105,12 @@ function collectNestModuleImports(
   ) {
     return [];
   }
-  const metadata = call.arguments[0];
-  if (metadata?.type !== AST_NODE_TYPES.ObjectExpression) {
+  const argument = call.arguments[0];
+  if (!argument || argument.type === AST_NODE_TYPES.SpreadElement) {
+    return [];
+  }
+  const metadata = resolveModuleExpression(argument, sourceCode);
+  if (metadata.type !== AST_NODE_TYPES.ObjectExpression) {
     return [];
   }
 
@@ -144,7 +148,10 @@ function collectNestModuleImports(
       results.push({
         entry,
         value: resolveModuleExpression(entry, sourceCode),
-        inlineImports: entry.parent === prop.value ? imported : undefined,
+        inlineImports:
+          metadata === argument && entry.parent === prop.value
+            ? imported
+            : undefined,
       });
     }
   }
@@ -209,32 +216,73 @@ export const moduleRegistration: TSESLint.RuleModule<
   },
   create(context) {
     const { sourceCode } = context;
-    if (context.options[0] === "feature") {
-      return {
-        CallExpression(node) {
-          const callee = node.callee;
-          if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-            return;
-          }
-          const method = ASTUtils.getPropertyName(callee);
-          if (method !== "forRoot" && method !== "forRootAsync") {
-            return;
-          }
-          context.report({
-            node,
-            messageId: "disallowForRoot",
-            data: { name: sourceCode.getText(callee.object), method },
-          });
-        },
-      };
-    }
     const services = sourceCode.parserServices;
     const checker = services?.program?.getTypeChecker();
     const nodes = services?.esTreeNodeToTSNodeMap;
+    if (context.options[0] === "feature") {
+      const reported = new Set<TSESTree.CallExpression>();
+      const checkCall = (node: TSESTree.CallExpression, inImports: boolean) => {
+        const callee = node.callee;
+        if (
+          callee.type !== AST_NODE_TYPES.MemberExpression ||
+          reported.has(node)
+        ) {
+          return;
+        }
+        const method = ASTUtils.getPropertyName(callee);
+        if (method !== "forRoot" && method !== "forRootAsync") {
+          return;
+        }
+        if (!inImports) {
+          if (!checker || !nodes) {
+            return;
+          }
+          const call = nodes.get(node);
+          const result = checker.getAwaitedType(
+            checker.getTypeAtLocation(call),
+          );
+          // Outside Nest imports, a constructor alone could be an ordinary class factory.
+          const returnsDynamicModule = (
+            result?.isUnion() ? result.types : [result]
+          ).some((type) => {
+            const module = type?.getProperty("module");
+            return (
+              module &&
+              checker
+                .getTypeOfSymbolAtLocation(module, call)
+                .getConstructSignatures().length > 0
+            );
+          });
+          if (!returnsDynamicModule) {
+            return;
+          }
+        }
+        reported.add(node);
+        context.report({
+          node,
+          messageId: "disallowForRoot",
+          data: { name: sourceCode.getText(callee.object), method },
+        });
+      };
+      return {
+        CallExpression(node) {
+          checkCall(node, false);
+        },
+        Decorator(decorator) {
+          for (const { value } of collectNestModuleImports(
+            decorator,
+            sourceCode,
+          )) {
+            if (value.type === AST_NODE_TYPES.CallExpression) {
+              checkCall(value, true);
+            }
+          }
+        },
+      };
+    }
     if (!checker || !nodes) {
       return {};
     }
-
     return {
       Decorator(decorator) {
         for (const { entry, value, inlineImports } of collectNestModuleImports(
