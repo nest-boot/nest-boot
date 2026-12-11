@@ -19,15 +19,12 @@ describe("resolveAuthFeatures", () => {
     },
     {
       label:
-        "keeps scope credentials off when apiKey.enabled is false or scopes are omitted",
+        "keeps scope credentials off when features.apiKey.enabled is false or scopes are omitted",
       options: {
-        admin: { enabled: false },
-        workspace: { enabled: true },
-        apiKey: {
-          enabled: false,
-          user: { enabled: true },
-          workspace: { enabled: true },
-          system: { enabled: true },
+        features: {
+          admin: false,
+          workspace: true,
+          apiKey: { enabled: false, user: true, workspace: true, system: true },
         },
       },
       expected: {
@@ -44,10 +41,9 @@ describe("resolveAuthFeatures", () => {
     },
     {
       label:
-        "keeps apiKey persistence and GraphQL off when apiKey.enabled has no active scope",
+        "keeps apiKey persistence and GraphQL off when features.apiKey.enabled has no active scope",
       options: {
-        admin: { enabled: true },
-        apiKey: { enabled: true, system: { enabled: false } },
+        features: { admin: true, apiKey: { enabled: true, system: false } },
       },
       expected: {
         admin: true,
@@ -62,10 +58,12 @@ describe("resolveAuthFeatures", () => {
       },
     },
     {
-      label: "requires workspace.enabled for workspaceApiKey",
+      label: "requires features.workspace for workspaceApiKey",
       options: {
-        workspace: { enabled: false },
-        apiKey: { enabled: true, workspace: { enabled: true } },
+        features: {
+          workspace: false,
+          apiKey: { enabled: true, workspace: true },
+        },
       },
       expected: {
         admin: false,
@@ -83,11 +81,9 @@ describe("resolveAuthFeatures", () => {
       label:
         "enables user and workspace API keys independently of administration",
       options: {
-        workspace: { enabled: true },
-        apiKey: {
-          enabled: true,
-          user: { enabled: true },
-          workspace: { enabled: true },
+        features: {
+          workspace: true,
+          apiKey: { enabled: true, user: true, workspace: true },
         },
       },
       expected: {
@@ -106,8 +102,7 @@ describe("resolveAuthFeatures", () => {
       label:
         "enables system API-key authentication without GraphQL management when admin is disabled",
       options: {
-        admin: { enabled: false },
-        apiKey: { enabled: true, system: { enabled: true } },
+        features: { admin: false, apiKey: { enabled: true, system: true } },
       },
       expected: {
         admin: false,
@@ -125,8 +120,7 @@ describe("resolveAuthFeatures", () => {
       label:
         "enables system API-key management when both admin and system keys are enabled",
       options: {
-        admin: { enabled: true },
-        apiKey: { enabled: true, system: { enabled: true } },
+        features: { admin: true, apiKey: { enabled: true, system: true } },
       },
       expected: {
         admin: true,
@@ -141,6 +135,6 @@ describe("resolveAuthFeatures", () => {
       },
     },
   ])("$label", ({ options, expected }) => {
-    expect(resolveAuthFeatures(options)).toEqual(expected);
+    expect(resolveAuthFeatures(options.features)).toEqual(expected);
   });
 });

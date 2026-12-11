@@ -20,7 +20,6 @@ export * from "./admin/dtos/user-id.input.js";
 export * from "./admin/dtos/user-permission-option.object.js";
 export * from "./admin/dtos/user-role-option.object.js";
 export * from "./admin/enums/system-account-permission.enum.js";
-export * from "./admin/interfaces/auth-module-admin-options.interface.js";
 export * from "./admin/interfaces/ban-user-options.interface.js";
 export type { CreateSystemAccountOptions } from "./admin/interfaces/create-system-account-options.interface.js";
 export * from "./admin/interfaces/create-user-options.interface.js";

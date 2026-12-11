@@ -51,7 +51,7 @@ export class SystemAccountService {
     return resolveApiKeyPermissionCatalog(this.options, "systemAccount")
       .permissions.filter(
         (permission) =>
-          this.options.workspace?.enabled === true ||
+          this.options.features?.workspace === true ||
           !permission.startsWith("workspace:"),
       )
       .map((permission) => ({
@@ -209,7 +209,7 @@ export class SystemAccountService {
   }
 
   private assertAccess(action: "read" | "write") {
-    if (!resolveAuthFeatures(this.options).admin) {
+    if (!resolveAuthFeatures(this.options.features).admin) {
       throw new ForbiddenException("Administration is disabled");
     }
     const user = assertSystemAccountAdministrator(this.options);

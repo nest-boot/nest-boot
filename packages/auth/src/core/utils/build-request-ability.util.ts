@@ -33,7 +33,7 @@ export function buildRequestAbility(
   const member =
     scope !== undefined
       ? scope.member
-      : options.workspace?.enabled === true
+      : options.features?.workspace === true
         ? resolveRequestWorkspaceMember()
         : null;
   const workspace =
@@ -46,7 +46,7 @@ export function buildRequestAbility(
       user,
       workspace,
       selectedWorkspace:
-        options.workspace?.enabled === true
+        options.features?.workspace === true
           ? (RequestContext.get<Workspace | null>(SELECTED_WORKSPACE) ?? null)
           : null,
       member,

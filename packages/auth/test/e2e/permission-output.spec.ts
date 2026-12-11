@@ -92,17 +92,21 @@ describe("permission output after catalog removal", () => {
         }),
         GraphQLModule.forRoot({ autoSchemaFile: true }),
         AuthModule.forRoot({
+          features: {
+            admin: true,
+            apiKey: {
+              enabled: true,
+              user: true,
+              workspace: true,
+              system: true,
+            },
+            workspace: true,
+          },
           secret: "permission-output-test-secret-long-enough",
           baseURL: "http://localhost:3000",
-          admin: { enabled: true },
-          apiKey: {
-            enabled: true,
-            user: { enabled: true },
-            workspace: { enabled: true },
-            system: { enabled: true },
-          },
+
           user: { permissions: ["project:read"] },
-          workspace: { enabled: true, permissions: ["task:read"] },
+          workspace: { permissions: ["task:read"] },
           emailAndPassword: { requireEmailVerification: false },
           buildAbility: ({ builder: rules, permissions }) => {
             if (permissions.includes("project:read")) {

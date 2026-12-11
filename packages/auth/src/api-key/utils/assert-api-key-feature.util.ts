@@ -12,7 +12,7 @@ export function assertApiKeyFeature(
   options: AuthModuleOptions,
   scope: "userApiKey" | "workspaceApiKey" | "systemApiKey",
 ): void {
-  if (!resolveAuthFeatures(options)[scope]) {
+  if (!resolveAuthFeatures(options.features)[scope]) {
     throw new ForbiddenException("This API-key scope is disabled");
   }
 }

@@ -43,18 +43,15 @@ Administration, workspaces and API keys are independent startup features, all di
 
 ```typescript
 AuthModule.forRoot({
-  admin: { enabled: true },
-  workspace: { enabled: true },
-  apiKey: {
-    enabled: true,
-    user: { enabled: true },
-    system: { enabled: true },
-    workspace: { enabled: true },
+  features: {
+    admin: true,
+    workspace: true,
+    apiKey: { enabled: true, user: true, system: true, workspace: true },
   },
 });
 ```
 
-`admin.enabled` registers user/session administration and independent system accounts. `apiKey.enabled` is the master switch. User keys require `apiKey.user.enabled: true`; workspace keys additionally require `workspace.enabled` and `apiKey.workspace.enabled: true`. System-account authentication requires the master switch and `apiKey.system.enabled: true`, and defaults to false independently of `admin.enabled`. System-account/key management APIs additionally require administration. Enabling APIs does not grant actor permissions: configure roles as before. The example explicitly enables its features and grants ordinary users personal key read/write permissions.
+`features.admin` registers user/session administration and independent system accounts. `features.apiKey.enabled` is the master switch. User keys require `features.apiKey.user: true`; workspace keys additionally require `features.workspace` and `features.apiKey.workspace: true`. System-account authentication requires the master switch and `features.apiKey.system: true`, and defaults to false independently of `features.admin`. System-account/key management APIs additionally require administration. Enabling APIs does not grant actor permissions: configure roles as before. The example explicitly enables its features and grants ordinary users personal key read/write permissions.
 
 System-only applications register SystemAccount and ApiKey for authentication without exposing system-account GraphQL types or management endpoints. Provision credentials through a trusted seeder or internal ORM code and use them on application-owned APIs; built-in user/system management APIs stay disabled until administration is enabled.
 
@@ -65,8 +62,7 @@ The former `apiKey.member.*` configuration is removed; use `apiKey.workspace.*`.
 ## Optional workspaces
 
 Workspace features are disabled by default. Enable them with
-`AuthModule.forRoot({ workspace: { enabled: true } })`, or return the same options
-from `forRootAsync()`. Omission, `{}`, and `enabled: false` all keep them disabled.
+`AuthModule.forRoot({ features: { workspace: true } })`, or pass the same `features` object alongside `useFactory` in `forRootAsync()`.
 
 This is a startup setting. Use a fresh process when changing feature modes,
 because Nest GraphQL retains type and resolver metadata for the process lifetime.
@@ -83,7 +79,7 @@ selectors and grants no workspace permissions. Independently enabled user or sys
 `apiKey.workspace` configuration requires workspace features. Workspace services resolve
 to `null` when disabled and should only be injected by applications enabling the feature.
 
-Existing applications must set `workspace.enabled: true` before generating migrations
+Existing applications must set `features.workspace: true` before generating migrations
 to retain workspace tables. `User.members` was removed to prevent automatic discovery
 of optional entities; use `WorkspaceMemberService` for membership queries.
 
@@ -122,7 +118,7 @@ each with its own permission enum and concrete identity field. They do not
 inherit ORM state or expose stored credential hashes.
 
 `AuthModule` registers the core entities through `DatabaseModule` automatically and
-includes workspace models when `workspace.enabled` is true. Use the application's
+includes workspace models when `features.workspace` is true. Use the application's
 `nb database` commands for schema, migration, and seeding operations; no separate
 `mikro-orm.config.ts` is needed. Direct MikroORM consumers register the required entity classes and native API-key schema explicitly. All Auth models share the application database schema; Auth does not read database environment configuration or configure SQL search paths.
 
@@ -310,7 +306,7 @@ the authenticated `{ user, session }` pair; `listCurrentUserSessions()` replaces
 Better Auth API names, configuration keys, and input properties are unchanged.
 
 User creation, profile/password/role/permission administration, bans, and identity
-impersonation live in `AdminUserService` (registered only when `admin.enabled` is true),
+impersonation live in `AdminUserService` (registered only when `features.admin` is true),
 while `UserService` retains core RLS-scoped user queries, password policy, and
 effective permission inspection.
 `WorkspaceMemberService` owns member lookups, pagination, profile updates, roles,

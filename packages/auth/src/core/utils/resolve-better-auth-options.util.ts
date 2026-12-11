@@ -109,7 +109,7 @@ export function resolveBetterAuthOptions(
       defaultUserRole: options.user?.defaultRole ?? DEFAULT_USER_ROLE,
       orm,
       entities:
-        options.workspace?.enabled === true
+        options.features?.workspace === true
           ? { ...authEntityMap, ...workspaceEntityMap }
           : authEntityMap,
     }),

@@ -59,13 +59,14 @@ class FeatureUserResolver {
 /**
  * Boots the actual module graph, checks optional schema/models, and exercises a session.
  * @param options - Feature configuration being tested.
+ * @param options.features - Switches passed to root registration.
  * @param expected - Independently specified API and persistence expectations.
  * @param expected.admin - Whether administrative management APIs should exist.
  * @param expected.workspace - Whether workspace identities should exist.
  * @param expected.owners - Credential owner types expected in persistence.
  */
 export async function verifyAuthFeatures(
-  options: AuthFeatureOptions,
+  options: { features?: AuthFeatureOptions },
   expected: {
     admin: boolean;
     workspace: boolean;

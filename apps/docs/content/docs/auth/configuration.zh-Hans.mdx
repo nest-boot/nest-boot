@@ -5,7 +5,7 @@ description: "配置 AuthModule.forRoot 与 forRootAsync、按需功能开关、
 
 在应用根部调用一次 `AuthModule.forRoot(options)` 或 `AuthModule.forRootAsync(options)`。在 `forRootAsync` 中请始终注入 [`ConfigService`](/docs/config) 读取配置，切勿直接访问 `process.env`。
 
-在 `forRootAsync` 顶层设置 admin、workspace 和 API key 的启用开关。密钥、角色和邮件回调由 `useFactory` 返回。
+两种注册方式都在顶层 `features` 中设置功能开关。密钥、角色和邮件回调由 `useFactory` 返回。
 
 ## `AuthModule.forRootAsync` 完整配置示例
 
@@ -35,13 +35,10 @@ const managerPermissions = [
 @Module({
   imports: [
     AuthModule.forRootAsync({
-      workspace: { enabled: true },
-      admin: { enabled: true },
-      apiKey: {
-        enabled: true,
-        user: { enabled: true },
-        workspace: { enabled: true },
-        system: { enabled: true },
+      features: {
+        workspace: true,
+        admin: true,
+        apiKey: { enabled: true, user: true, workspace: true, system: true },
       },
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -141,14 +138,14 @@ export class AppModule {}
 
 `AuthModule` 仅根据已开启的功能开关动态注册对应的 MikroORM 实体、GraphQL 类型/枚举/Resolver 与领域服务：
 
-| 功能开关                                      | 默认值   | 自动注册的实体                                        | 解锁的能力                                                                                                                                         |
-| --------------------------------------------- | -------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| _（核心模块）_                                | 始终开启 | `User`、`Account`、`Session`、`Verification`          | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                              |
-| `workspace.enabled`                           | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation` | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。 |
-| `admin.enabled`                               | `false`  | `SystemAccount`                                       | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                  |
-| `apiKey.enabled` + `apiKey.user.enabled`      | `false`  | `ApiKey`                                              | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                           |
-| `apiKey.enabled` + `apiKey.workspace.enabled` | `false`  | `ApiKey`（要求同时开启 `workspace.enabled: true`）    | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                            |
-| `apiKey.enabled` + `apiKey.system.enabled`    | `false`  | `ApiKey`、`SystemAccount`                             | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `admin.enabled: true`。   |
+| 功能开关                                                | 默认值   | 自动注册的实体                                        | 解锁的能力                                                                                                                                         |
+| ------------------------------------------------------- | -------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _（核心模块）_                                          | 始终开启 | `User`、`Account`、`Session`、`Verification`          | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                              |
+| `features.workspace`                                    | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation` | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。 |
+| `features.admin`                                        | `false`  | `SystemAccount`                                       | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                  |
+| `features.apiKey.enabled` + `features.apiKey.user`      | `false`  | `ApiKey`                                              | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                           |
+| `features.apiKey.enabled` + `features.apiKey.workspace` | `false`  | `ApiKey`（要求同时开启 `features.workspace: true`）   | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                            |
+| `features.apiKey.enabled` + `features.apiKey.system`    | `false`  | `ApiKey`、`SystemAccount`                             | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin: true`。  |
 
 ## 会话、凭证与账号生命周期选项
 
@@ -261,7 +258,7 @@ const roles: AuthModuleRoles = {
 
 ### 平台用户权限（23 项）
 
-> **注意：** 表中 4 项 `workspace:*` 平台权限仅在 `workspace.enabled: true` 时激活。**`SystemAccount` 可用**列标出了 `SystemAccount` 与 `SystemApiKey` 唯一支持的 **6 项平台级权限**。
+> **注意：** 表中 4 项 `workspace:*` 平台权限仅在 `features.workspace: true` 时激活。**`SystemAccount` 可用**列标出了 `SystemAccount` 与 `SystemApiKey` 唯一支持的 **6 项平台级权限**。
 
 | 权限标识符                     | GraphQL 枚举值                  | 默认授予的用户角色 | `SystemAccount` 可用 | 说明                                                                                       |
 | ------------------------------ | ------------------------------- | ------------------ | -------------------- | ------------------------------------------------------------------------------------------ |
@@ -291,7 +288,7 @@ const roles: AuthModuleRoles = {
 
 ### 工作区权限（12 项）
 
-在 `workspace.enabled: true` 时启用，且严格限定在已通过校验的 `@AuthWorkspace()` 作用域内生效：
+在 `features.workspace: true` 时启用，且严格限定在已通过校验的 `@AuthWorkspace()` 作用域内生效：
 
 | 权限标识符                         | GraphQL 枚举值                      | 默认授予的工作区角色       | 说明                                                                                                         |
 | ---------------------------------- | ----------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------ |

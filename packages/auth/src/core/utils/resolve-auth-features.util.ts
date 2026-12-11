@@ -5,14 +5,14 @@ import type { AuthFeatureOptions } from "../interfaces/auth-feature-options.inte
  * @param options - Immutable authentication configuration.
  * @returns Enabled identity and credential features.
  */
-export function resolveAuthFeatures(options: AuthFeatureOptions) {
-  const admin = options.admin?.enabled === true;
-  const workspace = options.workspace?.enabled === true;
+export function resolveAuthFeatures(options: AuthFeatureOptions = {}) {
+  const admin = options.admin === true;
+  const workspace = options.workspace === true;
   const keys = options.apiKey?.enabled === true;
-  const userApiKey = keys && options.apiKey?.user?.enabled === true;
+  const userApiKey = keys && options.apiKey?.user === true;
   const workspaceApiKey =
-    keys && workspace && options.apiKey?.workspace?.enabled === true;
-  const systemApiKey = keys && options.apiKey?.system?.enabled === true;
+    keys && workspace && options.apiKey?.workspace === true;
+  const systemApiKey = keys && options.apiKey?.system === true;
   const systemApiKeyManagement = admin && systemApiKey;
   return {
     admin,

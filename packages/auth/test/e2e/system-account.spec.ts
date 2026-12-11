@@ -521,14 +521,12 @@ describe("independent system accounts with real persistence and authentication",
       await expect(
         new SystemApiKeyService(
           em,
-          {
-            apiKey: { enabled: true, system: { enabled: true } },
-          },
+          { features: { apiKey: { enabled: true, system: true } } },
           createTestApiKeyService(em, {
-            apiKey: { enabled: true, system: { enabled: true } },
+            features: { apiKey: { enabled: true, system: true } },
           }),
           new SystemAccountService(em, {
-            apiKey: { enabled: true, system: { enabled: true } },
+            features: { apiKey: { enabled: true, system: true } },
           }),
         ).getSystemApiKeyPermissions(),
       ).rejects.toThrow("Administration is disabled");

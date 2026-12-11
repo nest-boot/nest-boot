@@ -15,13 +15,10 @@ import { Project } from "@/app/project/entities/project.entity.js";
 @Module({
   imports: [
     AuthModule.forRootAsync({
-      workspace: { enabled: true },
-      admin: { enabled: true },
-      apiKey: {
-        enabled: true,
-        user: { enabled: true },
-        workspace: { enabled: true },
-        system: { enabled: true },
+      features: {
+        workspace: true,
+        admin: true,
+        apiKey: { enabled: true, user: true, workspace: true, system: true },
       },
       imports: [ConfigModule, MailerModule],
       inject: [ConfigService, Mailer],

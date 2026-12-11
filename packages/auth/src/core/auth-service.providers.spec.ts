@@ -51,9 +51,7 @@ describe("auth service execution boundaries", () => {
     const service = await createProvider(
       type,
       em,
-      withAuthTestFeatures({
-        workspace: { enabled: true },
-      }),
+      withAuthTestFeatures({ features: { workspace: true } }),
     );
     await RequestContext.run(
       async () => {
@@ -113,7 +111,7 @@ describe("auth service execution boundaries", () => {
       }
       const type = AdminUserService;
       const service = await createProvider(type, em, {
-        admin: { enabled: true },
+        features: { admin: true },
       });
       await RequestContext.run(
         async () => {
@@ -182,7 +180,7 @@ describe("auth service execution boundaries", () => {
       }
       const type = WorkspaceService;
       const service = await createProvider(type, em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
       });
       await RequestContext.run(
         async () => {
@@ -251,7 +249,7 @@ describe("auth service execution boundaries", () => {
       } as unknown as EntityManager;
       mockAuthorization();
       const service = await createProvider(type, current, {
-        workspace: { enabled: true },
+        features: { workspace: true },
       });
       await RequestContext.run(
         async () => {

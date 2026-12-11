@@ -101,6 +101,7 @@ expectTypeOf(invalidRole).toEqualTypeOf<never>();
 expectTypeOf(invalidPermission).toEqualTypeOf<never>();
 
 AuthModule.forRoot({
+  features: { workspace: true },
   buildAbility: ({ builder, permissions }) => {
     expectTypeOf(builder).toEqualTypeOf<AbilityBuilder<AuthAbility>>();
     expectTypeOf<BuildAbilityContext["builder"]>().toEqualTypeOf<
@@ -126,7 +127,6 @@ AuthModule.forRoot({
     adminRoles: ["super-admin"],
   },
   workspace: {
-    enabled: true,
     permissions: ["workspace-api-key:write"],
     roles: { "team-owner": ["workspace-api-key:write", "workspace:update"] },
     creatorRole: "team-owner",
@@ -156,8 +156,8 @@ AuthModule.forRoot({
   },
 });
 AuthModule.forRoot({
+  features: { workspace: true },
   workspace: {
-    enabled: true,
     roles: { leader: [], guest: [] },
     // @ts-expect-error The creator role must reference a configured key.
     creatorRole: "missing-role",
@@ -213,8 +213,9 @@ AuthModule.forRootAsync({
 
 declare const dynamicPermission: string;
 AuthModule.forRoot({
+  features: { workspace: true },
   user: { permissions: ["report:read"] },
-  workspace: { enabled: true, permissions: ["project:read"] },
+  workspace: { permissions: ["project:read"] },
   apiKey: {
     user: { defaultPermissions: ["user:read", "report:read", "project:read"] },
     workspace: { defaultPermissions: ["project:read"] },
@@ -245,8 +246,9 @@ AuthModule.forRoot({
   },
 });
 AuthModule.forRoot({
+  features: { workspace: true },
   user: { permissions: ["report:read"] },
-  workspace: { enabled: true, permissions: ["project:read"] },
+  workspace: { permissions: ["project:read"] },
   buildAbility: ({
     builder: { can, cannot },
     user,
@@ -283,9 +285,9 @@ AuthModule.forRoot({
 /** Checks legacy-option rejection without executing the invalid module configuration. */
 function removedApiKeyConfiguration() {
   AuthModule.forRoot({
+    features: { apiKey: { enabled: true } },
     apiKey: {
-      enabled: true,
-      // @ts-expect-error use apiKey.workspace instead of the removed member configuration
+      // @ts-expect-error Use apiKey.workspace.
       member: { enabled: true },
     },
   });
@@ -299,14 +301,12 @@ function removedApiKeyConfiguration() {
 removedApiKeyConfiguration;
 
 AuthModule.forRoot({
-  admin: { enabled: true },
+  features: { admin: true, apiKey: { enabled: true, system: true } },
   apiKey: {
-    enabled: true,
     system: {
-      enabled: true,
       defaultPrefix: "machine_",
       defaultPermissions: ["user:read"],
-      // @ts-expect-error system keys accept only the platform permission catalog
+      // @ts-expect-error System keys accept only platform permissions.
       allowedPermissions: ["report:read"],
     },
   },

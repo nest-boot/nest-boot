@@ -20,7 +20,7 @@ import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
  * @param options - Synchronous feature switches.
  * @returns Resolver providers for enabled features.
  */
-export function authResolvers(options: AuthFeatureOptions) {
+export function authResolvers(options?: AuthFeatureOptions) {
   const features = resolveAuthFeatures(options);
   return [
     ...(features.admin

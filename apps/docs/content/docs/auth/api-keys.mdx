@@ -7,26 +7,17 @@ description: "Three-tier polymorphic API keys (UserApiKey, WorkspaceApiKey, Syst
 
 ## Enabling API Keys
 
-Enable the master `apiKey.enabled` switch along with the specific credential tiers your application needs in [`AuthModule`](/docs/auth/configuration):
+Enable the master `features.apiKey.enabled` switch along with the specific credential tiers your application needs in [`AuthModule`](/docs/auth/configuration):
 
-```ts title="src/app/common/auth-api-key.config.ts"
-import type { AuthModuleApiKeyOptions } from "@nest-boot/auth";
+```ts title="src/app/app.module.ts"
+import { AuthModule } from "@nest-boot/auth";
 
-export const apiKeyConfig: AuthModuleApiKeyOptions = {
-  enabled: true,
-  user: {
-    enabled: true,
-    defaultPrefix: "user_",
+AuthModule.forRoot({
+  features: {
+    workspace: true,
+    apiKey: { enabled: true, user: true, workspace: true, system: true },
   },
-  workspace: {
-    enabled: true, // Requires workspace.enabled: true
-    defaultPrefix: "ws_",
-  },
-  system: {
-    enabled: true, // Management APIs additionally require admin.enabled: true
-    defaultPrefix: "sys_",
-  },
-};
+});
 ```
 
 ## Three-Tier API Key Comparison
@@ -35,7 +26,7 @@ export const apiKeyConfig: AuthModuleApiKeyOptions = {
 | ----------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Owning Principal**                | `User`                                                                                                       | `WorkspaceMember` (`USER` or `SERVICE_ACCOUNT`)                                                                                | `SystemAccount` (independent non-human platform account)                                                                                             |
 | **Default Prefix**                  | `user_`                                                                                                      | `ws_`                                                                                                                          | `sys_`                                                                                                                                               |
-| **Required Flags**                  | `apiKey.enabled` + `apiKey.user.enabled`                                                                     | `apiKey.enabled` + `workspace.enabled` + `apiKey.workspace.enabled`                                                            | Auth: `apiKey.enabled` + `apiKey.system.enabled`; Management: + `admin.enabled`                                                                      |
+| **Required Flags**                  | `features.apiKey.enabled` + `features.apiKey.user`                                                           | `features.apiKey.enabled` + `features.workspace` + `features.apiKey.workspace`                                                 | Auth: `features.apiKey.enabled` + `features.apiKey.system`; Management: + `features.admin`                                                           |
 | **Permission Catalog**              | `UserPermission ∪ WorkspacePermission`                                                                       | `WorkspacePermission` only                                                                                                     | **Only the 6 platform permissions**: `user:read`, `user:update`, `user:delete`, `workspace:read-any`, `workspace:update-any`, `workspace:delete-any` |
 | **Empty `permissions: null \| []`** | **Inherits** all live grants of the owning `User` (and active `WorkspaceMember` when `X-Workspace` is sent). | **Inherits** all live workspace grants of the owning `WorkspaceMember`.                                                        | **Grants 0 permissions** (zero operations permitted).                                                                                                |
 | **Non-Empty `permissions`**         | Intersects with owner's live grants (`owner ∩ key`).                                                         | Intersects with member's live grants (`member ∩ key`).                                                                         | Intersects with `SystemAccount` & config (`account ∩ key ∩ allowed`).                                                                                |
@@ -48,7 +39,7 @@ export const apiKeyConfig: AuthModuleApiKeyOptions = {
 
 Each scope (`apiKey.user`, `apiKey.workspace`, `apiKey.system`) supports `allowedPermissions` and `defaultPermissions`:
 
-1. **`allowedPermissions` (Server-wide ceiling)**: Restricts which permissions from that tier's catalog may ever be assigned to a key (`defaultPermissions` must be a subset of `allowedPermissions`). For `SystemAccount` and `SystemApiKey`, only the 6 platform permissions (`user:read`, `user:update`, `user:delete`, `workspace:read-any`, `workspace:update-any`, `workspace:delete-any`) are ever eligible, and the three `workspace:*-any` permissions require `workspace.enabled: true`.
+1. **`allowedPermissions` (Server-wide ceiling)**: Restricts which permissions from that tier's catalog may ever be assigned to a key (`defaultPermissions` must be a subset of `allowedPermissions`). For `SystemAccount` and `SystemApiKey`, only the 6 platform permissions (`user:read`, `user:update`, `user:delete`, `workspace:read-any`, `workspace:update-any`, `workspace:delete-any`) are ever eligible, and the three `workspace:*-any` permissions require `features.workspace: true`.
 2. **`defaultPermissions` vs `permissions: undefined` vs `permissions: null | []`**:
    - **Omitting `permissions` (`undefined`)** on `create*ApiKey` applies the tier's configured `defaultPermissions` (which defaults to `[]`).
    - **Passing `permissions: null` or `permissions: []`** explicitly stores an empty list `[]`, bypassing `defaultPermissions`:
@@ -106,7 +97,7 @@ API keys have **no single-key delete mutation** and **no re-enable toggle**:
 | `Workspace.apiKey`           | Field    | `workspace-api-key:read`                                                              | `id: ID!`                                     | `WorkspaceApiKey`                     | Fetches one `WorkspaceApiKey` on `currentWorkspace` by UUID.                                                                          |
 | `WorkspaceMember.apiKeys`    | Field    | `workspace-api-key:read` + member read                                                | `WorkspaceApiKeyConnectionArgs`               | `WorkspaceApiKeyConnection!`          | Cursor-paginates `WorkspaceApiKey` records owned by a specific `WorkspaceMember`.                                                     |
 
-### `SystemAccount` & `SystemApiKey` (Requires `admin.enabled: true`)
+### `SystemAccount` & `SystemApiKey` (Requires `features.admin: true`)
 
 All `SystemAccount` and `SystemApiKey` operations require an authenticated **admin User Cookie session**:
 

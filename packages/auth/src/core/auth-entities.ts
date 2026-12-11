@@ -20,7 +20,7 @@ export const entities = [
   SystemAccount,
 ];
 
-/** Workspace entities, registered only when `workspace.enabled` is true. */
+/** Workspace entities, registered only when `features.workspace` is true. */
 export const workspaceEntities = [
   Workspace,
   WorkspaceMember,

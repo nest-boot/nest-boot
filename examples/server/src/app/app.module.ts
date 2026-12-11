@@ -41,13 +41,10 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
       session: createSessionContext,
     }),
     AuthModule.forRootAsync({
-      workspace: { enabled: true },
-      admin: { enabled: true },
-      apiKey: {
-        enabled: true,
-        user: { enabled: true },
-        workspace: { enabled: true },
-        system: { enabled: true },
+      features: {
+        workspace: true,
+        admin: true,
+        apiKey: { enabled: true, user: true, workspace: true, system: true },
       },
       imports: [ConfigModule],
       inject: [ConfigService],

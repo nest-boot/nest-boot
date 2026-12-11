@@ -84,7 +84,7 @@ describe("API-key management", () => {
         `checks conditional read restrictions on the loaded ${scope} key`,
         async () => {
           const options: AuthModuleOptions = {
-            workspace: { enabled: true },
+            features: { workspace: true },
             buildAbility: ({ builder: { cannot } }) => {
               cannot("read", UserApiKey, { revokedAt: { $ne: null } });
               cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
@@ -125,7 +125,7 @@ describe("API-key management", () => {
         `rejects a ${scope} connection page containing a conditionally denied key without changing pagination`,
         async () => {
           const options: AuthModuleOptions = {
-            workspace: { enabled: true },
+            features: { workspace: true },
             buildAbility: ({ builder: { cannot } }) => {
               cannot("read", UserApiKey, { revokedAt: { $ne: null } });
               cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
@@ -182,7 +182,7 @@ describe("API-key management", () => {
             const options: AuthModuleOptions =
               reason === "catalog"
                 ? {
-                    workspace: { enabled: true },
+                    features: { workspace: true },
                     apiKey: {
                       user: { allowedPermissions: ["user-api-key:write"] },
                       workspace: {
@@ -190,7 +190,7 @@ describe("API-key management", () => {
                       },
                     },
                   }
-                : { workspace: { enabled: true } };
+                : { features: { workspace: true } };
             const { service, em, authorization, writeQuery } =
               createService(options);
             vi.mocked(authorization.authorize).mockRestore();
@@ -721,7 +721,7 @@ describe("conditional service authorization", () => {
 for (const field of ["name", "permissions", "expiresAt", "prefix"] as const) {
   apiKeyTest(`rejects creation when ${field} is not writable`, async () => {
     const configuration: AuthModuleOptions = {
-      workspace: { enabled: true },
+      features: { workspace: true },
       buildAbility: ({ builder: { cannot } }) => {
         cannot("write", UserApiKey, [field]);
       },

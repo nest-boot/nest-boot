@@ -54,7 +54,7 @@ describe("Auth services and native workspace RLS boundaries", () => {
           },
         },
       });
-    const options = { workspace: { enabled: true } };
+    const options = { features: { workspace: true } };
     const workspaceServiceFor = (em: EntityManager) =>
       new WorkspaceService(em, options, createTestAuthContext(em, options));
     const invitationServiceFor = (em: EntityManager) =>

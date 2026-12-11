@@ -80,7 +80,7 @@ export class AuthEnumRegistry implements OnModuleDestroy {
       ],
     ] as const;
     const signature = JSON.stringify([
-      resolveAuthFeatures(options),
+      resolveAuthFeatures(options.features),
       enums.map(([, values]) =>
         Object.entries(values).sort(([a], [b]) => a.localeCompare(b)),
       ),

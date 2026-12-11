@@ -60,7 +60,7 @@ describe("AuthContextService", () => {
       "uses the same %s member for abilities, delegation and database scope",
       async (state) => {
         const em = manager();
-        const options = { workspace: { enabled: true } };
+        const options = { features: { workspace: true } };
         const workspace = persistedEntity(new Workspace());
         const user =
           credential === "service-account-key"
@@ -160,7 +160,7 @@ describe("AuthContextService", () => {
     });
     await RequestContext.run(
       () => {
-        const options = { workspace: { enabled: true } };
+        const options = { features: { workspace: true } };
         stageIdentity({ workspace, member });
         createTestAuthContext(
           undefined,
@@ -183,7 +183,7 @@ describe("AuthContextService", () => {
         createTestAuthContext(
           em,
           withAuthTestFeatures({
-            workspace: { enabled: true },
+            features: { workspace: true },
             user: { permissions: ["post:read"] },
             buildAbility,
           }),
@@ -235,7 +235,7 @@ describe("AuthContextService", () => {
         stageIdentity({ user, workspace, member: first });
         createTestAuthContext(
           em,
-          withAuthTestFeatures({ workspace: { enabled: true } }),
+          withAuthTestFeatures({ features: { workspace: true } }),
         ).initialize({});
         expect(em.setSessionContext).toHaveBeenLastCalledWith({
           role: "authenticated",
@@ -248,7 +248,7 @@ describe("AuthContextService", () => {
         });
         createTestAuthContext(
           em,
-          withAuthTestFeatures({ workspace: { enabled: true } }),
+          withAuthTestFeatures({ features: { workspace: true } }),
         ).update({ member: second });
         expect(em.setSessionContext).toHaveBeenLastCalledWith({
           role: "authenticated",
@@ -262,7 +262,7 @@ describe("AuthContextService", () => {
         second.status = "DISABLED";
         createTestAuthContext(
           em,
-          withAuthTestFeatures({ workspace: { enabled: true } }),
+          withAuthTestFeatures({ features: { workspace: true } }),
         ).clearMember();
         expect(em.setSessionContext).toHaveBeenLastCalledWith({
           role: "authenticated",
@@ -288,7 +288,7 @@ describe("AuthContextService", () => {
     );
   });
   it("shares one immutable permission snapshot between abilities and delegation until publication", async () => {
-    const options: AuthModuleOptions = { workspace: { enabled: true } };
+    const options: AuthModuleOptions = { features: { workspace: true } };
 
     const roles = vi.fn(() => ["admin"]);
     const user = Object.assign(persistedEntity(new User()), {
@@ -393,7 +393,7 @@ describe("AuthContextService", () => {
     );
   });
   it("isolates child-context snapshots from the parent identity", async () => {
-    const options = { workspace: { enabled: true } };
+    const options = { features: { workspace: true } };
     const user = Object.assign(persistedEntity(new User()), {
       roles: ["admin"],
     });
@@ -425,13 +425,12 @@ describe("AuthContextService", () => {
     async (failure) => {
       const em = manager();
       const options: AuthModuleOptions = {
+        features: { workspace: true },
         buildAbility: () => {
           if (failure === "ability") {
             throw new Error("Ability failed");
           }
         },
-
-        workspace: { enabled: true },
       };
       if (failure === "database") {
         vi.mocked(em.setSessionContext).mockImplementationOnce(() => {
@@ -484,11 +483,10 @@ describe("AuthContextService", () => {
   );
   it("does not leave a partially prepared ability after a builder fails", async () => {
     const options: AuthModuleOptions = {
+      features: { workspace: true },
       buildAbility: () => {
         throw new Error("Failed");
       },
-
-      workspace: { enabled: true },
     };
     await RequestContext.run(
       () => {
@@ -515,7 +513,7 @@ describe("AuthContextService", () => {
     "clears workspace scope with the correct credential lifetime for %s",
     async (ownerType) => {
       const em = manager();
-      const options = { workspace: { enabled: true } };
+      const options = { features: { workspace: true } };
       await RequestContext.run(
         () => {
           const user =
@@ -548,7 +546,7 @@ describe("AuthContextService", () => {
           ).refresh();
           createTestAuthContext(
             em,
-            withAuthTestFeatures({ workspace: { enabled: true } }),
+            withAuthTestFeatures({ features: { workspace: true } }),
           ).clearWorkspace();
           expect(
             resolveRequestPermissions(withAuthTestFeatures(options)).workspace,
@@ -579,24 +577,24 @@ describe("AuthContextService", () => {
     expect(RequestContext.isActive()).toBe(false);
     createTestAuthContext(
       undefined,
-      withAuthTestFeatures({ workspace: { enabled: true } }),
+      withAuthTestFeatures({ features: { workspace: true } }),
     ).refresh();
     createTestAuthContext(
       em,
-      withAuthTestFeatures({ workspace: { enabled: true } }),
+      withAuthTestFeatures({ features: { workspace: true } }),
     ).update({ user: persistedEntity(new User()) });
     createTestAuthContext(
       em,
-      withAuthTestFeatures({ workspace: { enabled: true } }),
+      withAuthTestFeatures({ features: { workspace: true } }),
     ).update({ user: persistedEntity(new User()) });
     createTestAuthContext(
       em,
-      withAuthTestFeatures({ workspace: { enabled: true } }),
+      withAuthTestFeatures({ features: { workspace: true } }),
     ).clearWorkspace();
     expect(em.setSessionContext).not.toHaveBeenCalled();
     expect(
       resolveRequestPermissions(
-        withAuthTestFeatures({ workspace: { enabled: true } }),
+        withAuthTestFeatures({ features: { workspace: true } }),
       ),
     ).toEqual({
       user: [],
@@ -621,7 +619,7 @@ describe("AuthContextService", () => {
         stageIdentity({ user, workspace, member });
         createTestAuthContext(
           em,
-          withAuthTestFeatures({ workspace: { enabled: false } }),
+          withAuthTestFeatures({ features: { workspace: false } }),
         ).initialize({});
         expect(RequestContext.get(WorkspaceMember)).toBeUndefined();
         expect(RequestContext.get(Workspace)).toBeUndefined();
@@ -646,6 +644,7 @@ describe("post-commit authorization", () => {
       "retains API-key ceilings and fails closed if the custom builder throws (failure=%s)",
       async (failure) => {
         const options: AuthModuleOptions = {
+          features: { workspace: true },
           buildAbility: () => {
             if (failure) {
               throw new Error("Invalid ability configuration");
@@ -656,7 +655,6 @@ describe("post-commit authorization", () => {
             roles: { admin: ["user:read", "user:delete"] },
           },
           workspace: {
-            enabled: true,
             roles: { owner: ["workspace:read", "workspace:delete"] },
           },
         };

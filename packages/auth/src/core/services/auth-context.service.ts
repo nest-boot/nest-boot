@@ -252,7 +252,7 @@ export class AuthContextService {
     user: User,
     workspace: Workspace | null,
   ): Promise<WorkspaceMember | null> {
-    if (this.options.workspace?.enabled !== true || !workspace) {
+    if (this.options.features?.workspace !== true || !workspace) {
       return null;
     }
     return await runAuthQuery(this.em, (em) =>
@@ -323,7 +323,7 @@ export class AuthContextService {
     workspace: Workspace | null;
   } {
     const member =
-      this.options.workspace?.enabled === true
+      this.options.features?.workspace === true
         ? resolveRequestWorkspaceMember()
         : null;
     if (member) {

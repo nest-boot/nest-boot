@@ -50,7 +50,10 @@ function createService(options: AuthModuleOptions = {}) {
     getAuthAbility,
     em,
     sessionContext,
-    service: new UserService(em, { admin: { enabled: true }, ...options }),
+    service: new UserService(em, {
+      ...options,
+      features: { admin: true, ...options.features },
+    }),
   };
 }
 
@@ -185,7 +188,7 @@ describe("UserService", () => {
     ).toEqual([]);
 
     const { service } = createService({
-      workspace: { enabled: true },
+      features: { workspace: true },
       user: {
         permissions: ["user:read"],
         roles: {

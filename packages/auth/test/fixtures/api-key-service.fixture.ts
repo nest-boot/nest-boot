@@ -112,7 +112,7 @@ export function apiKeyTest(
 export function createService(
   configuration: Pick<
     AuthModuleOptions,
-    "apiKey" | "user" | "workspace" | "buildAbility"
+    "features" | "apiKey" | "user" | "workspace" | "buildAbility"
   > = {},
 ) {
   const writeQuery: Record<"update" | "where" | "returning" | "execute", Mock> =
@@ -154,7 +154,7 @@ export function createService(
   em.transactional.mockImplementation(async (callback) => await callback(em));
   const options = {
     ...configuration,
-    workspace: { ...configuration.workspace, enabled: true },
+    features: { workspace: true, ...configuration.features },
   } as unknown as AuthModuleOptions;
   const authorization = {
     assertCurrentUser: vi

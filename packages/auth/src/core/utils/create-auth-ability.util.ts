@@ -45,7 +45,7 @@ export function createAuthAbility(
       : [],
   );
   const workspacePermissions = Object.freeze(
-    options.workspace?.enabled === true && context.workspace
+    options.features?.workspace === true && context.workspace
       ? context.workspacePermissions.filter((permission) =>
           isAuthPermissionEnabled(options, "workspace", permission),
         )
@@ -53,8 +53,8 @@ export function createAuthAbility(
   );
   const snapshot: AbilityContext = {
     ...context,
-    workspace: options.workspace?.enabled === true ? context.workspace : null,
-    member: options.workspace?.enabled === true ? context.member : null,
+    workspace: options.features?.workspace === true ? context.workspace : null,
+    member: options.features?.workspace === true ? context.member : null,
     userPermissions,
     workspacePermissions,
     permissions: Object.freeze([
@@ -74,7 +74,7 @@ export function createAuthAbility(
   for (const permission of DEFAULT_USER_PERMISSIONS) {
     if (
       (permission.startsWith("workspace:") &&
-        options.workspace?.enabled !== true) ||
+        options.features?.workspace !== true) ||
       !snapshot.userPermissions.includes(permission)
     ) {
       continue;

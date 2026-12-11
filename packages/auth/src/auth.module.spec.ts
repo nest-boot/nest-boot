@@ -115,16 +115,19 @@ describe("AuthModule", () => {
     );
   });
 
-  it.each([undefined, {}, { enabled: false }])(
+  it.each([undefined, false])(
     "uses only base adapter models when workspace is %j",
     (workspace) => {
       getAuthProvider().useFactory(
-        { secret, workspace },
+        { secret, features: { workspace } },
         { em: {} },
         undefined,
         undefined,
         undefined,
-        createTestAuthContext({ em: {} }?.em, { secret, workspace }),
+        createTestAuthContext({ em: {} }?.em, {
+          secret,
+          features: { workspace },
+        }),
       );
       expect(mockMikroOrmAdapter).toHaveBeenCalledWith(
         expect.objectContaining({ entities: authEntityMap }),
@@ -136,14 +139,19 @@ describe("AuthModule", () => {
   it("rejects the removed apiKey.member configuration with its replacement path", () => {
     expect(() =>
       getAuthProvider().useFactory(
-        { secret, apiKey: { enabled: true, member: { enabled: true } } },
+        {
+          features: { apiKey: { enabled: true } },
+          secret,
+          apiKey: { member: { enabled: true } },
+        },
         { em: {} },
         undefined,
         undefined,
         undefined,
         createTestAuthContext({ em: {} }?.em, {
+          features: { apiKey: { enabled: true } },
           secret,
-          apiKey: { enabled: true, member: { enabled: true } },
+          apiKey: { member: { enabled: true } },
         }),
       ),
     ).toThrow("apiKey.member has been removed; use apiKey.workspace");
@@ -151,17 +159,17 @@ describe("AuthModule", () => {
   it("rejects member API-key configuration without enabled workspace features", () => {
     expect(() =>
       getAuthProvider().useFactory(
-        { secret, apiKey: { enabled: true, workspace: { enabled: true } } },
+        { features: { apiKey: { enabled: true, workspace: true } }, secret },
         { em: {} },
         undefined,
         undefined,
         undefined,
         createTestAuthContext({ em: {} }?.em, {
+          features: { apiKey: { enabled: true, workspace: true } },
           secret,
-          apiKey: { enabled: true, workspace: { enabled: true } },
         }),
       ),
-    ).toThrow("apiKey.workspace requires workspace.enabled: true");
+    ).toThrow("features.apiKey.workspace requires features.workspace: true");
     expect(mockBetterAuth).not.toHaveBeenCalled();
   });
 
@@ -184,14 +192,14 @@ describe("AuthModule", () => {
 
   it("accepts system authentication without enabling administrative APIs", () => {
     getAuthProvider().useFactory(
-      { secret, apiKey: { enabled: true, system: { enabled: true } } },
+      { features: { apiKey: { enabled: true, system: true } }, secret },
       { em: {} },
       undefined,
       undefined,
       undefined,
       createTestAuthContext({ em: {} }?.em, {
+        features: { apiKey: { enabled: true, system: true } },
         secret,
-        apiKey: { enabled: true, system: { enabled: true } },
       }),
     );
     expect(mockBetterAuth).toHaveBeenCalledOnce();
@@ -206,13 +214,13 @@ describe("AuthModule", () => {
       sendMail: vi.fn(),
     } as unknown as Mailer;
     const auth = authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       mailer,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -310,7 +318,7 @@ describe("AuthModule", () => {
     process.env.APP_NAME = "Environment app";
     process.env.AUTH_URL = "https://environment.example.com";
     const options = {
-      workspace: { enabled: true },
+      features: { workspace: true },
       secret,
       appName: "Configured app",
       baseURL: "https://configured.example.com",
@@ -327,7 +335,7 @@ describe("AuthModule", () => {
       createTestAuthContext({ em: {} }?.em, options),
     );
     const upstreamOptions = { ...options };
-    Reflect.deleteProperty(upstreamOptions, "workspace");
+    Reflect.deleteProperty(upstreamOptions, "features");
     expect(mockBetterAuth).toHaveBeenCalledWith(
       expect.objectContaining(upstreamOptions),
     );
@@ -379,7 +387,7 @@ describe("AuthModule", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
         user: {
           roles: { "super-admin": ["user:read"] },
@@ -392,7 +400,7 @@ describe("AuthModule", () => {
       undefined,
       undefined,
       createTestAuthContext({ em: {} }?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
         user: {
           roles: { "super-admin": ["user:read"] },
@@ -442,13 +450,13 @@ describe("AuthModule", () => {
       expect(() =>
         authProvider.useFactory(
           {
+            features: { workspace: true },
             secret,
             user: {
               permissions: ["user:read", "report:export"],
               roles: { user: [], admin: ["user:read"] },
             },
             workspace: {
-              enabled: true,
               permissions: ["workspace:update"],
               roles: { owner: ["workspace:update"], member: [] },
             },
@@ -459,13 +467,13 @@ describe("AuthModule", () => {
           undefined,
           undefined,
           createTestAuthContext({ em: {} }?.em, {
+            features: { workspace: true },
             secret,
             user: {
               permissions: ["user:read", "report:export"],
               roles: { user: [], admin: ["user:read"] },
             },
             workspace: {
-              enabled: true,
               permissions: ["workspace:update"],
               roles: { owner: ["workspace:update"], member: [] },
             },
@@ -490,8 +498,8 @@ describe("AuthModule", () => {
     [
       "workspace",
       {
+        features: { workspace: true },
         workspace: {
-          enabled: true,
           permissions: ["workspace:update"],
           roles: { owner: ["unknown:delete"] },
         },
@@ -505,7 +513,7 @@ describe("AuthModule", () => {
       expect(() =>
         authProvider.useFactory(
           withAuthTestFeatures({
-            workspace: { enabled: true },
+            features: { workspace: true },
             secret,
             ...config,
           }),
@@ -520,7 +528,7 @@ describe("AuthModule", () => {
               em: {},
             }?.em,
             withAuthTestFeatures({
-              workspace: { enabled: true },
+              features: { workspace: true },
               secret,
               ...config,
             }),
@@ -556,8 +564,8 @@ describe("AuthModule", () => {
     [
       "workspace defaultRole",
       {
+        features: { workspace: true },
         workspace: {
-          enabled: true,
           defaultRole: "viewer",
           permissions: [],
           roles: { member: [], owner: [] },
@@ -568,8 +576,8 @@ describe("AuthModule", () => {
     [
       "workspace creatorRole",
       {
+        features: { workspace: true },
         workspace: {
-          enabled: true,
           creatorRole: "creator",
           permissions: [],
           roles: { member: [], owner: [] },
@@ -582,7 +590,7 @@ describe("AuthModule", () => {
     expect(() =>
       authProvider.useFactory(
         withAuthTestFeatures({
-          workspace: { enabled: true },
+          features: { workspace: true },
           secret,
           ...config,
         }),
@@ -597,7 +605,7 @@ describe("AuthModule", () => {
             em: {},
           }?.em,
           withAuthTestFeatures({
-            workspace: { enabled: true },
+            features: { workspace: true },
             secret,
             ...config,
           }),
@@ -658,7 +666,7 @@ describe("AuthModule", () => {
     expect(() =>
       authProvider.useFactory(
         withAuthTestFeatures({
-          workspace: { enabled: true },
+          features: { workspace: true },
           secret,
           ...config,
         }),
@@ -673,7 +681,7 @@ describe("AuthModule", () => {
             em: {},
           }?.em,
           withAuthTestFeatures({
-            workspace: { enabled: true },
+            features: { workspace: true },
             secret,
             ...config,
           }),

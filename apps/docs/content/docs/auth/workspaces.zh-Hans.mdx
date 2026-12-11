@@ -3,7 +3,7 @@ title: "多租户工作区"
 description: "多租户工作区请求解析、已验证与未验证工作区作用域边界、USER 与 SERVICE_ACCOUNT 成员模型、邮件邀请生命周期及工作区 API 参考。"
 ---
 
-在 [`AuthModule`](/docs/auth/configuration) 中设置 `workspace: { enabled: true }` 后，将自动启用多租户 `Workspace`、`WorkspaceMember` 与 `WorkspaceInvitation` 实体、工作区 GraphQL 操作、CASL 租户级权限规则以及 PostgreSQL RLS 工作区行级隔离。
+在 [`AuthModule`](/docs/auth/configuration) 中设置 `features: { workspace: true }` 后，将自动启用多租户 `Workspace`、`WorkspaceMember` 与 `WorkspaceInvitation` 实体、工作区 GraphQL 操作、CASL 租户级权限规则以及 PostgreSQL RLS 工作区行级隔离。
 
 ## 请求工作区解析机制
 

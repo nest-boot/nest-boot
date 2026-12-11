@@ -119,7 +119,7 @@ export class AuthMiddleware implements NestMiddleware {
   }
 
   private async findSelectedWorkspace(req: Request): Promise<Workspace | null> {
-    if (this.options.workspace?.enabled !== true) {
+    if (this.options.features?.workspace !== true) {
       return null;
     }
     const header = req.headers["x-workspace"];

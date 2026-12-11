@@ -83,7 +83,7 @@ describe("auth enum registration", () => {
   const register = (options: AuthModuleOptions) => {
     const registry = new AuthEnumRegistry({
       ...options,
-      workspace: { ...options.workspace, enabled: true },
+      features: { workspace: true, ...options.features },
     });
     registrations.push(registry);
     return registry;
@@ -116,11 +116,9 @@ describe("auth enum registration", () => {
   });
   it("keeps stored API-key grants serializable after tightening the allowlist", async () => {
     register({
+      features: { workspace: true },
       user: { permissions: ["user:read"] },
-      workspace: {
-        enabled: true,
-        permissions: ["project:read", "project:write"],
-      },
+      workspace: { permissions: ["project:read", "project:write"] },
       apiKey: {
         user: { allowedPermissions: ["user:read", "project:read"] },
         workspace: { allowedPermissions: ["user:read", "project:read"] },
@@ -155,8 +153,9 @@ describe("auth enum registration", () => {
   });
   it("uses the full scope catalog for empty API-key enum configuration", async () => {
     register({
+      features: { workspace: true },
       user: { permissions: ["user:read"] },
-      workspace: { enabled: true, permissions: ["project:read"] },
+      workspace: { permissions: ["project:read"] },
       apiKey: {
         user: { allowedPermissions: [] },
         workspace: { allowedPermissions: [] },
@@ -180,12 +179,12 @@ describe("auth enum registration", () => {
   });
   it("builds configured roles and scope-specific API-key permissions", async () => {
     register({
+      features: { workspace: true },
       user: {
         roles: { "super-admin": [] },
         permissions: ["user:read", "user-api-key:read"],
       },
       workspace: {
-        enabled: true,
         roles: { "team-owner": [] },
         permissions: ["project:write"],
       },

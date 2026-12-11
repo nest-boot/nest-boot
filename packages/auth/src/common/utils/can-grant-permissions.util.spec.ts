@@ -17,7 +17,7 @@ describe("permission delegation", () => {
     "checks %s roles, direct grants, and credential limits through one snapshot",
     async (scope) => {
       const options = {
-        workspace: { enabled: true },
+        features: { workspace: true },
         [scope]: {
           ...(scope === "workspace" ? { enabled: true } : {}),
           permissions: ["report:read", "report:write", "report:delete"],
@@ -101,7 +101,7 @@ describe("permission delegation", () => {
     await RequestContext.run(
       () => {
         expect(() => {
-          assertApiKeyPermissionCeiling({ workspace: { enabled: true } }, [
+          assertApiKeyPermissionCeiling({ features: { workspace: true } }, [
             "report:write",
           ]);
         }).not.toThrow();
@@ -122,25 +122,25 @@ describe("permission delegation", () => {
         });
         expect(
           canGrantPermissions(
-            withAuthTestFeatures({ workspace: { enabled: true } }),
+            withAuthTestFeatures({ features: { workspace: true } }),
             "workspace",
             ["report:read"],
           ),
         ).toBe(true);
         expect(
           canGrantPermissions(
-            withAuthTestFeatures({ workspace: { enabled: true } }),
+            withAuthTestFeatures({ features: { workspace: true } }),
             "user",
             ["report:read"],
           ),
         ).toBe(false);
         expect(() => {
-          assertApiKeyPermissionCeiling({ workspace: { enabled: true } }, [
+          assertApiKeyPermissionCeiling({ features: { workspace: true } }, [
             "report:read",
           ]);
         }).not.toThrow();
         expect(() => {
-          assertApiKeyPermissionCeiling({ workspace: { enabled: true } }, [
+          assertApiKeyPermissionCeiling({ features: { workspace: true } }, [
             "report:write",
           ]);
         }).toThrow("authenticating API key permissions: report:write");
@@ -151,13 +151,13 @@ describe("permission delegation", () => {
           }),
         });
         expect(() => {
-          assertApiKeyPermissionCeiling({ workspace: { enabled: true } }, [
+          assertApiKeyPermissionCeiling({ features: { workspace: true } }, [
             "report:read",
           ]);
         }).not.toThrow();
         expect(
           canGrantPermissions(
-            withAuthTestFeatures({ workspace: { enabled: true } }),
+            withAuthTestFeatures({ features: { workspace: true } }),
             "workspace",
             ["report:read"],
           ),

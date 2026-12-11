@@ -15,7 +15,7 @@ import { assertUserSession } from "../../core/utils/assert-user-session.util.js"
 export function assertSystemAccountAdministrator(
   options: AuthModuleOptions,
 ): User {
-  if (options.admin?.enabled !== true) {
+  if (options.features?.admin !== true) {
     throw new ForbiddenException("Administration is disabled");
   }
   const user = RequestContext.isActive() ? RequestContext.get(User) : null;

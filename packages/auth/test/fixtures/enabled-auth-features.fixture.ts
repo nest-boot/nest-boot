@@ -16,15 +16,15 @@ export function withAuthTestFeatures<Options extends AuthModuleOptions>(
   }
   const enabled = {
     ...options,
-    admin: { enabled: true, ...options.admin },
-    apiKey: {
-      ...options.apiKey,
-      enabled: options.apiKey?.enabled ?? true,
-      system: { enabled: true, ...options.apiKey?.system },
-      user: { enabled: true, ...options.apiKey?.user },
-      workspace: {
-        enabled: options.workspace?.enabled === true,
-        ...options.apiKey?.workspace,
+    features: {
+      admin: true,
+      ...options.features,
+      apiKey: {
+        enabled: true,
+        system: true,
+        user: true,
+        workspace: options.features?.workspace === true,
+        ...options.features?.apiKey,
       },
     },
   };

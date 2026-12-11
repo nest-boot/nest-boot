@@ -4,20 +4,17 @@ import {
   Module,
 } from "@nestjs/common";
 
-import { ConfigurableModuleClass } from "./auth.module-definition.js";
-import { AuthCoreModule } from "./auth-core.module.js";
 import {
-  AUTH_RUNTIME_OPTIONS,
-  AuthOptionsModule,
-} from "./auth-options.module.js";
+  ASYNC_OPTIONS_TYPE,
+  ConfigurableModuleClass,
+} from "./auth.module-definition.js";
+import { AuthCoreModule } from "./auth-core.module.js";
 import {
   DEFAULT_USER_PERMISSIONS,
   DEFAULT_USER_ROLES,
 } from "./core/constants/user.constants.js";
 import type { AuthFeatureOptions } from "./core/interfaces/auth-feature-options.interface.js";
 import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
-import { applyAuthFeatureOptions } from "./core/utils/apply-auth-feature-options.util.js";
-import { authResolvers } from "./core/utils/auth-resolvers.util.js";
 import {
   DEFAULT_WORKSPACE_PERMISSIONS,
   DEFAULT_WORKSPACE_ROLES,
@@ -54,10 +51,7 @@ export class AuthModule extends ConfigurableModuleClass {
       WorkspaceRole
     > = {},
   ): DynamicModule {
-    return {
-      ...super.forRoot(options as unknown as AuthModuleOptions),
-      providers: authResolvers(options),
-    };
+    return super.forRoot(options as unknown as AuthModuleOptions);
   }
 
   /**
@@ -74,29 +68,17 @@ export class AuthModule extends ConfigurableModuleClass {
     const WorkspaceRole extends string = keyof typeof DEFAULT_WORKSPACE_ROLES,
   >(
     options: ConfigurableModuleAsyncOptions<
-      AuthModuleOptions<
-        UserPermission,
-        WorkspacePermission,
-        UserRole,
-        WorkspaceRole
+      Omit<
+        AuthModuleOptions<
+          UserPermission,
+          WorkspacePermission,
+          UserRole,
+          WorkspaceRole
+        >,
+        "features"
       >
-    > &
-      AuthFeatureOptions,
+    > & { features?: AuthFeatureOptions },
   ): DynamicModule {
-    const { admin, workspace, apiKey, ...asyncOptions } = options;
-    const switches = { admin, workspace, apiKey };
-    return {
-      ...super.forRootAsync({
-        imports: [
-          AuthOptionsModule.registerAsync(
-            asyncOptions as unknown as ConfigurableModuleAsyncOptions<AuthModuleOptions>,
-          ),
-        ],
-        inject: [AUTH_RUNTIME_OPTIONS],
-        useFactory: (raw: AuthModuleOptions) =>
-          applyAuthFeatureOptions(raw, switches),
-      }),
-      providers: authResolvers(switches),
-    };
+    return super.forRootAsync(options as unknown as typeof ASYNC_OPTIONS_TYPE);
   }
 }

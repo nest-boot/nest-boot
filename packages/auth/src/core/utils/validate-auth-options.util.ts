@@ -20,7 +20,7 @@ import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
  * @param options - Authentication module configuration.
  */
 export function validateAuthOptions(options: AuthModuleOptions): void {
-  const features = resolveAuthFeatures(options);
+  const features = resolveAuthFeatures(options.features);
   const { roles: userRoles, permissions: userPermissions } = resolveAuthCatalog(
     options,
     "user",
@@ -29,7 +29,7 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
     resolveAuthCatalog(options, "workspace");
 
   assertAuthRolePermissions(userRoles, userPermissions, "user");
-  if (options.workspace?.enabled === true) {
+  if (options.features?.workspace === true) {
     assertAuthRolePermissions(
       workspaceRoles,
       workspacePermissions,
@@ -37,11 +37,13 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
     );
   }
   if (
-    options.apiKey?.enabled === true &&
-    options.apiKey.workspace?.enabled === true &&
+    options.features?.apiKey?.enabled === true &&
+    options.features?.apiKey?.workspace === true &&
     !features.workspace
   ) {
-    throw new Error("apiKey.workspace requires workspace.enabled: true");
+    throw new Error(
+      "features.apiKey.workspace requires features.workspace: true",
+    );
   }
   if (
     options.apiKey &&
@@ -107,7 +109,7 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
     options.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES,
     "user.adminRoles",
   );
-  if (options.workspace?.enabled !== true) {
+  if (options.features?.workspace !== true) {
     return;
   }
   assertAuthRolesExist(

@@ -59,26 +59,26 @@ describe("unified request abilities", () => {
           stageIdentity({ ...current, apiKey });
           expect(
             buildRequestAbility(
-              withAuthTestFeatures({ workspace: { enabled: true } }),
+              withAuthTestFeatures({ features: { workspace: true } }),
             ).can("read", current.member),
           ).toBe(true);
           expect(
             buildRequestAbility(
-              withAuthTestFeatures({ workspace: { enabled: true } }),
+              withAuthTestFeatures({ features: { workspace: true } }),
             ).can("write", current.member),
           ).toBe(false);
           current.member.permissions = [];
           stageIdentity({ member: current.member });
           expect(
             buildRequestAbility(
-              withAuthTestFeatures({ workspace: { enabled: true } }),
+              withAuthTestFeatures({ features: { workspace: true } }),
             ).can("read", current.member),
           ).toBe(false);
           current.member.status = "DISABLED";
           stageIdentity({ member: current.member });
           expect(
             buildRequestAbility(
-              withAuthTestFeatures({ workspace: { enabled: true } }),
+              withAuthTestFeatures({ features: { workspace: true } }),
             ).can("read", WorkspaceMember),
           ).toBe(false);
         },
@@ -95,8 +95,9 @@ describe("unified request abilities", () => {
           stageIdentity(current);
           const ability = buildRequestAbility(
             withAuthTestFeatures({
+              features: { workspace: true },
               user: { permissions: ["report:read"] },
-              workspace: { enabled: true, permissions: ["report:read"] },
+              workspace: { permissions: ["report:read"] },
               buildAbility: ({ builder: { can, cannot }, permissions }) => {
                 if (permissions.includes("report:read")) {
                   can("read", "Report");
@@ -125,7 +126,7 @@ describe("unified request abilities", () => {
           stageIdentity(first);
           createTestAuthContext(
             undefined,
-            withAuthTestFeatures({ workspace: { enabled: true } }),
+            withAuthTestFeatures({ features: { workspace: true } }),
           ).refresh();
           const second = identity();
           second.member.user = ref(User, first.user);
@@ -135,7 +136,7 @@ describe("unified request abilities", () => {
           };
           createTestAuthContext(
             em,
-            withAuthTestFeatures({ workspace: { enabled: true } }),
+            withAuthTestFeatures({ features: { workspace: true } }),
           ).update({
             selectedWorkspace: second.workspace,
             member: second.member,
@@ -166,7 +167,7 @@ describe("unified request abilities", () => {
           const configure = vi.fn();
           stageIdentity(current);
           const options = withAuthTestFeatures({
-            workspace: { enabled: true },
+            features: { workspace: true },
             buildAbility: configure,
           });
           const authContextService = createTestAuthContext(undefined, options);
@@ -202,7 +203,7 @@ describe("unified request abilities", () => {
           const current = identity();
           stageIdentity(current);
           const ability = buildRequestAbility(
-            withAuthTestFeatures({ workspace: { enabled: true } }),
+            withAuthTestFeatures({ features: { workspace: true } }),
           );
           const restored = createMongoAbility(serializeAbilityRules(ability));
           for (const Entity of [
@@ -279,7 +280,7 @@ describe("unified request abilities", () => {
             const configure = vi.fn();
             const ability = buildRequestAbility(
               withAuthTestFeatures({
-                workspace: { enabled: true },
+                features: { workspace: true },
                 buildAbility: configure,
               }),
             );
@@ -310,8 +311,9 @@ describe("unified request abilities", () => {
             stageIdentity(current);
             const ability = buildRequestAbility(
               withAuthTestFeatures({
+                features: { workspace: true },
                 user: { permissions: ["report:read"] },
-                workspace: { enabled: true, permissions: ["report:read"] },
+                workspace: { permissions: ["report:read"] },
                 buildAbility: ({ builder: { can }, permissions }) => {
                   if (permissions.includes("report:read")) {
                     can("read", ["PersonalReport", "WorkspaceReport"]);
@@ -343,7 +345,7 @@ describe("unified request abilities", () => {
             const configure = vi.fn();
             const ability = buildRequestAbility(
               withAuthTestFeatures({
-                workspace: { enabled: true },
+                features: { workspace: true },
                 buildAbility: configure,
               }),
             );
@@ -369,7 +371,8 @@ describe("unified request abilities", () => {
           const current = identity();
           current.member.permissions = ["report:read"];
           const options: AuthModuleOptions = {
-            workspace: { enabled: true, permissions: ["report:read"] },
+            features: { workspace: true },
+            workspace: { permissions: ["report:read"] },
             buildAbility: ({ builder: { can }, workspace, permissions }) => {
               if (workspace && permissions.includes("report:read")) {
                 can("read", "Report", {
@@ -412,7 +415,7 @@ describe("session transitions and profile reloads", () => {
    */
   function createTransitionMocks(
     findOne = vi.fn(),
-    options: AuthModuleOptions = { workspace: { enabled: true } },
+    options: AuthModuleOptions = { features: { workspace: true } },
   ) {
     const em = {
       getContext: vi.fn().mockReturnThis(),
@@ -533,7 +536,7 @@ describe("session transitions and profile reloads", () => {
     const { service, em } = createTransitionMocks(
       vi.fn().mockResolvedValueOnce(session).mockResolvedValueOnce(user),
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         buildAbility: () => {
           throw new Error("Invalid rules");
         },

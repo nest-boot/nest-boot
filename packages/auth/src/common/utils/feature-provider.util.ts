@@ -25,6 +25,8 @@ export function featureProvider<Instance, Args extends unknown[]>(
     provide: token,
     inject: [MODULE_OPTIONS_TOKEN, ...inject],
     useFactory: (options: AuthModuleOptions = {}, ...args: Args) =>
-      resolveAuthFeatures(options)[feature] ? factory(options, ...args) : null,
+      resolveAuthFeatures(options.features)[feature]
+        ? factory(options, ...args)
+        : null,
   };
 }

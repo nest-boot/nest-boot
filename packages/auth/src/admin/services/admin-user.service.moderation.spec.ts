@@ -62,10 +62,10 @@ function createService(
 
   const options = resolveAuthModuleOptions(
     {
+      features: { admin: true, workspace: true },
       secret:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
-      admin: { enabled: true },
-      workspace: { enabled: true },
+
       user,
       buildAbility: user.buildAbility,
       session: { expiresIn: 3600 },

@@ -10,20 +10,21 @@ import { AuthModule } from "../../src/auth.module.js";
 import { entities } from "../../src/core/auth-entities.js";
 import { workspaceEntities } from "../../src/core/auth-entities.js";
 import { User } from "../../src/core/entities/user.entity.js";
-import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
 
 it.each([false, true])(
   "registers every concrete auth entity without a CLI config (async: %s)",
   async (asyncOptions) => {
-    const options = {
-      workspace: { enabled: true },
+    const features = {
+      admin: true,
+      workspace: true,
+      apiKey: { enabled: true, workspace: true, user: true, system: true },
+    };
+    const settings = {
       secret:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
       baseURL: "http://localhost:3000",
     };
-    const factory = vi.fn(() =>
-      Promise.resolve({ secret: options.secret, baseURL: options.baseURL }),
-    );
+    const factory = vi.fn(() => Promise.resolve(settings));
     const app = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
@@ -32,18 +33,8 @@ it.each([false, true])(
           entities: [],
         }),
         asyncOptions
-          ? AuthModule.forRootAsync({
-              workspace: options.workspace,
-              admin: { enabled: true },
-              apiKey: {
-                enabled: true,
-                workspace: { enabled: true },
-                user: { enabled: true },
-                system: { enabled: true },
-              },
-              useFactory: factory,
-            })
-          : AuthModule.forRoot(withAuthTestFeatures(options)),
+          ? AuthModule.forRootAsync({ features, useFactory: factory })
+          : AuthModule.forRoot({ features, ...settings }),
       ],
     })
       .overrideProvider(HashService)

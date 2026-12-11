@@ -3,7 +3,7 @@ title: "后台管理"
 description: "平台用户后台管理、角色与权限分配、封禁与解封、会话强制下线、用户身份模拟（Impersonation）与跨租户平台工作区管理。"
 ---
 
-在 [`AuthModule`](/docs/auth/configuration) 中设置 `admin: { enabled: true }` 后，将自动启用平台用户后台管理（`AdminUserService`、`AdminUserResolver`）、会话强制管理与用户身份模拟（`AdminSessionResolver`），以及独立的平台系统账号 [`SystemAccount`](/docs/auth/api-keys) 管理（`SystemAccountService`、`SystemAccountResolver`）。
+在 [`AuthModule`](/docs/auth/configuration) 中设置 `features: { admin: true }` 后，将自动启用平台用户后台管理（`AdminUserService`、`AdminUserResolver`）、会话强制管理与用户身份模拟（`AdminSessionResolver`），以及独立的平台系统账号 [`SystemAccount`](/docs/auth/api-keys) 管理（`SystemAccountService`、`SystemAccountResolver`）。
 
 ```ts title="src/app/app.module.ts"
 import { Module } from "@nestjs/common";
@@ -13,8 +13,7 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 @Module({
   imports: [
     AuthModule.forRootAsync({
-      admin: { enabled: true },
-      workspace: { enabled: true },
+      features: { admin: true, workspace: true },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -101,7 +100,7 @@ mutation StopImpersonation {
 
 ## 跨租户平台工作区管理
 
-当启用 `workspace: { enabled: true }` 时，`WorkspaceResolver` 与 `WorkspaceService` 提供受 `workspace:read-any`、`workspace:update-any`、`workspace:delete-any` 保护的跨租户平台管理能力——无论人工管理员还是持有上述权限的 [`SystemApiKey`](/docs/auth/api-keys)，无需加入目标工作区也无需携带 `X-Workspace` 请求头即可直接操作：
+当启用 `features: { workspace: true }` 时，`WorkspaceResolver` 与 `WorkspaceService` 提供受 `workspace:read-any`、`workspace:update-any`、`workspace:delete-any` 保护的跨租户平台管理能力——无论人工管理员还是持有上述权限的 [`SystemApiKey`](/docs/auth/api-keys)，无需加入目标工作区也无需携带 `X-Workspace` 请求头即可直接操作：
 
 ```graphql
 query ListAllPlatformWorkspaces {
