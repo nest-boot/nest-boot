@@ -32,8 +32,8 @@ export const {
   .setClassMethodName("forRoot")
   .setExtras<FileModuleExtrasOptions>(
     {
-      fileRedirectController: {},
-      temporaryFileUploadResolver: {},
+      fileRedirectController: undefined,
+      temporaryFileUploadResolver: undefined,
     },
     (
       definition,
