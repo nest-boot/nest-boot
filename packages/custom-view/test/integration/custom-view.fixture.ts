@@ -126,6 +126,11 @@ class IssueResolver {
   children(@Args() args: IssueArgs) {
     return this.cm.find(IssueConnection, args);
   }
+
+  @ResolveField(() => Count, { description: "Nested issue count." })
+  childrenCount(@Args() args: IssueCountArgs) {
+    return this.cm.count(IssueConnection, args);
+  }
 }
 
 let directory: string;

@@ -160,13 +160,36 @@ it("binds shared views to the owning workspace member and enforces database visi
         expect(
           (await apply(personal.id, criteria)).errors?.[0]?.message,
         ).toMatch(/not found/i);
-        const nested = await graphql({
-          schema: executable,
-          source:
-            '{ issues(first: 1) { edges { node { children(first: 1, customViewId: "id") { pageInfo { hasNextPage } } } } } }',
+        const nested = (id: string) =>
+          graphql({
+            schema: executable,
+            contextValue: { req: {} },
+            source: `query($id: ID!, $filter: IssueFilter!) {
+            issues(first: 1) { edges { node {
+              children(first: 2, customViewId: $id, filter: $filter) { edges { node { priority } } }
+              childrenCount(customViewId: $id, filter: $filter) { count }
+            } } }
+          }`,
+            variableValues: { id, filter: { issue_priority: { $gt: 2 } } },
+          });
+        expect(await nested(shared.id)).toEqual({
+          data: {
+            issues: {
+              edges: [
+                {
+                  node: {
+                    children: {
+                      edges: [4, 3].map((priority) => ({ node: { priority } })),
+                    },
+                    childrenCount: { count: 2 },
+                  },
+                },
+              ],
+            },
+          },
         });
-        expect(nested.errors?.[0]?.message).toMatch(
-          /Unknown argument "customViewId"/,
+        expect((await nested(personal.id)).errors?.[0]?.message).toMatch(
+          /not found/i,
         );
         const page = await graphql({
           schema: executable,

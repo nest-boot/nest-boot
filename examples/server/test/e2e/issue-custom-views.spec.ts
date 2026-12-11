@@ -7,10 +7,10 @@ import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 describe('Issue custom views (e2e)', () => {
   const ctx = createPostgresE2eContext();
   const { gql } = ctx;
-  const { createAuthenticatedUser, createWorkspace } =
+  const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
     createWorkspaceAuthHelpers(ctx);
 
-  it('applies an Issue view to root lists and counts with the same cost and business validation as explicit filters', async () => {
+  it('applies an Issue view to root lists, counts and project issues, preserving project scope and filter costs', async () => {
     const owner = await createAuthenticatedUser('Issue views');
     const home = await createWorkspace(owner, 'Issue views');
     const scope = { workspaceId: home.id, cookies: owner.cookies };
@@ -53,6 +53,52 @@ describe('Issue custom views (e2e)', () => {
     expect(saved.body.extensions.cost.actualQueryCost).toBe(
       direct.body.extensions.cost.actualQueryCost,
     );
+    const projects = await gql(
+      'mutation { a: createProject(input: { name: "A" }) { id } b: createProject(input: { name: "B" }) { id } }',
+      scope,
+    );
+    expectNoGraphQLErrors(projects);
+    const projectId: string = projects.body.data.a.id;
+    const [status] = await workspaceIssueStatuses(scope);
+    const createIssue = async (project: string, priority: number) => {
+      const result = await gql(
+        'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+        {
+          ...scope,
+          variables: {
+            input: {
+              title: 'Nested view',
+              statusId: status.id,
+              projectId: project,
+              priority,
+            },
+          },
+        },
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.createIssue.id as string;
+    };
+    const match = await createIssue(projectId, 2);
+    await createIssue(projectId, 3);
+    await createIssue(projects.body.data.b.id, 2);
+    const nested = await gql(
+      'query ($project: ID!, $view: ID!) { project(id: $project) { issues(first: 3, customViewId: $view) { edges { node { id } } } } }',
+      { ...scope, variables: { project: projectId, view: viewId } },
+    );
+    const explicit = await gql(
+      'query ($project: ID!, $filter: IssueFilter!) { project(id: $project) { issues(first: 3, query: "priority:1 OR priority:2", filter: $filter) { edges { node { id } } } } }',
+      { ...scope, variables: { project: projectId, filter: savedFilter } },
+    );
+    expectNoGraphQLErrors(nested);
+    expectNoGraphQLErrors(explicit);
+    expect(nested.body.data).toEqual({
+      project: { issues: { edges: [{ node: { id: match } }] } },
+    });
+    expect(nested.body.data).toEqual(explicit.body.data);
+    expect(nested.body.extensions.cost).toMatchObject({
+      requestedQueryCost: explicit.body.extensions.cost.requestedQueryCost,
+      actualQueryCost: explicit.body.extensions.cost.actualQueryCost,
+    });
     const invalid = await save({ filter: { priority: 2147483648 } });
     const rejected = await gql(
       'query ($id: ID!) { issuesCount(customViewId: $id) { count } }',

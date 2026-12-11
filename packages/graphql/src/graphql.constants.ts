@@ -7,3 +7,5 @@ export const EXPANDED_ARGS_COST_RESERVATIONS = new WeakMap<
   GraphQLResolveInfo,
   (args: Record<string, unknown>) => Promise<void>
 >();
+
+export const PREPARED_ARGS_EXTENSION = "nestBootPreparedArgs";

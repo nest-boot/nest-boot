@@ -50,7 +50,7 @@ mutation {
 
 两种范围分别提供列表、按 ID 查询、创建、更新和删除操作。例如使用 `workspaceCustomViews(resourceType: ISSUE, first: 20)` 列出 Issue 视图。账号资源使用 `userCustomViews` 和 `createUserCustomView`。每个入口只接受对应范围已注册的资源类型。按 ID 更新时，可以重命名视图或整体替换定义；传入空定义可清除所有条件。
 
-将 ID 传给 `issues(customViewId: $id, first: 20)` 或 `issuesCount(customViewId: $id)`。注册后，对应的根查询会自动接受该参数。认证中间件在查找视图前建立当前身份。框架先检查资源读取权限和视图可见性，再将展开后的参数传给 resolver 的 guard 和 pipe。计数只使用搜索和筛选条件。本次请求的 `query` 和 `filter` 可以继续筛选视图中的记录，结果必须同时满足视图条件和请求条件。传入非空的 `orderBy` 会覆盖本次列表的排序，省略或传入 `null` 时沿用视图排序。每次列表请求单独提供分页参数。
+将 ID 传给 `issues(customViewId: $id, first: 20)` 或 `issuesCount(customViewId: $id)`。同一次注册也会让匹配的子列表和子计数字段接受该参数。例如，`project(id: $projectId) { issues(first: 20, customViewId: $id) { edges { node { id } } } }` 只返回该项目中符合视图条件的事项。每次执行子字段时，限流插件都会在调用 resolver 前预扣展开参数增加的成本。认证中间件在查找视图前建立当前身份。框架先检查资源读取权限和视图可见性，再将展开后的参数传给 resolver 的 guard 和 pipe。计数只使用搜索和筛选条件。本次请求的 `query` 和 `filter` 可以继续筛选视图中的记录，结果必须同时满足视图条件和请求条件。传入非空的 `orderBy` 会覆盖本次列表的排序，省略或传入 `null` 时沿用视图排序。每次列表请求单独提供分页参数。
 
 ## 所有者与共享
 

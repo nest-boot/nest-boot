@@ -1379,6 +1379,7 @@ export type Issue = HasCustomFields &
 export type IssueChildrenArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
@@ -1672,6 +1673,7 @@ export type IssueStatus = {
 export type IssueStatusIssuesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
@@ -2493,6 +2495,7 @@ export type ProjectCustomFieldsArgs = {
 export type ProjectIssuesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];

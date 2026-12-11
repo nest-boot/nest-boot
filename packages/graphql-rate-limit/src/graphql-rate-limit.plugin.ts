@@ -9,6 +9,7 @@ import {
   type FieldComplexityEstimatorArgs,
   GraphQLSchemaHost,
   GraphQLTooManyRequestsError,
+  PREPARED_ARGS_EXTENSION,
   registerExpandedArgsCost,
 } from "@nest-boot/graphql";
 import { Plugin } from "@nestjs/apollo";
@@ -17,6 +18,7 @@ import { ModuleRef } from "@nestjs/core";
 import {
   type FieldNode,
   GraphQLError,
+  isInterfaceType,
   OperationTypeNode,
   TypeNameMetaFieldDef,
 } from "graphql/index.js";
@@ -87,10 +89,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
     };
     let deferredVariableError: GraphQLError | undefined;
     let reserved = false;
-    const requestedFields = new Map<
-      FieldNode,
-      { estimate: ComplexityEstimatorArgs; cost: number }[]
-    >();
+    const childCosts = new Map<FieldNode, number>();
 
     return {
       didResolveOperation: async (args) => {
@@ -134,10 +133,13 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
                   field,
                   mutationSelections?.has(field.node) === true,
                 );
-                if (field.type === schema.getQueryType()) {
-                  const entries = requestedFields.get(field.node) ?? [];
-                  entries.push({ estimate: field, cost });
-                  requestedFields.set(field.node, entries);
+                // The same fragment node can be visited under several response paths.
+                // A concrete implementor may prepare arguments on an interface field.
+                if (
+                  field.field.extensions[PREPARED_ARGS_EXTENSION] ||
+                  isInterfaceType(field.type)
+                ) {
+                  childCosts.set(field.node, field.childComplexity);
                 }
                 return cost;
               },
@@ -203,18 +205,20 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
               type: info.parentType,
             };
 
-            if (info.parentType === schema.getQueryType()) {
+            if (field?.extensions[PREPARED_ARGS_EXTENSION]) {
               registerExpandedArgsCost(info, async (expanded) => {
-                let extra = 0;
-                for (const node of new Set(info.fieldNodes)) {
-                  for (const entry of requestedFields.get(node) ?? []) {
-                    extra +=
-                      estimateCost(
-                        { ...entry.estimate, args: expanded },
-                        false,
-                      ) - entry.cost;
-                  }
-                }
+                // Reprice this invocation once, even when several selections merge or
+                // the same fragment executes for multiple parents.
+                const childComplexity = [...new Set(info.fieldNodes)].reduce(
+                  (sum, node) => sum + (childCosts.get(node) ?? 0),
+                  0,
+                );
+                const estimate = { ...estimatorArgs, childComplexity };
+                const extra =
+                  estimateCost(
+                    { ...estimate, args: expanded },
+                    isRootMutation,
+                  ) - estimateCost(estimate, isRootMutation);
                 if (extra <= 0) {
                   estimatorArgs.args = expanded;
                   return;
@@ -224,7 +228,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
                     "Expanded query exceeds maximum complexity",
                   );
                 }
-                // Include in-flight reservations when root fields execute concurrently.
+                // Include in-flight reservations when sibling fields execute concurrently.
                 cost.requestedQueryCost += extra;
                 try {
                   const status = await this.storage.subPoint(request, extra);

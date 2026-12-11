@@ -1851,6 +1851,9 @@ type Issue implements HasCustomFields & HasWorkspaceFileReferences {
     """Returns the elements that come before the specified cursor."""
     before: String
 
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter issues using MongoDB query syntax."""
     filter: IssueFilter
 
@@ -2477,6 +2480,9 @@ type IssueStatus {
 
     """Returns the elements that come before the specified cursor."""
     before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
 
     """Filter issues using MongoDB query syntax."""
     filter: IssueFilter
@@ -3673,6 +3679,9 @@ type Project implements HasCustomFields {
 
     """Returns the elements that come before the specified cursor."""
     before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
 
     """Filter issues using MongoDB query syntax."""
     filter: IssueFilter

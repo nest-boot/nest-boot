@@ -10,7 +10,7 @@ import { graphql, isObjectType } from "graphql/index.js";
 import {
   Field,
   GraphQLModule,
-  GraphQLRootQueryFeature,
+  GraphQLQueryFieldFeature,
   GraphQLSchemaHost,
   Mutation,
   ObjectType,
@@ -126,14 +126,21 @@ describe("field complexity defaults", () => {
     }
   });
   it.each([false, true])(
-    "composes complexity and root query features with transformAutoSchemaFile=%s",
+    "composes complexity and query field features with transformAutoSchemaFile=%s",
     async (transformAutoSchemaFile) => {
       const directory = await mkdtemp(join(tmpdir(), "graphql-schema-"));
       const schemaFile = join(directory, "schema.gql");
       const prepare = vi.fn(async (args: Record<string, unknown>) => args);
-      const feature: GraphQLRootQueryFeature = {
-        prepareArgs: (_field, name) =>
-          name === "published" ? prepare : undefined,
+      const prepareLatest = vi.fn(
+        async (args: Record<string, unknown>) => args,
+      );
+      const feature: GraphQLQueryFieldFeature = {
+        prepareArgs: (_field, name, parentType) => {
+          if (parentType === "ReportOwner" && name === "latest") {
+            return prepareLatest;
+          }
+          return name === "published" ? prepare : undefined;
+        },
         configure(field, name) {
           if (name === "published") {
             return {
@@ -149,6 +156,13 @@ describe("field complexity defaults", () => {
           schema.getQueryType()?.getFields().published.extensions.complexity,
         ).toBe(BaseReport.complexity);
         return mapSchema(schema, {
+          [MapperKind.OBJECT_FIELD]: (field, name, parentType) =>
+            parentType === "ReportOwner" && name === "latest"
+              ? {
+                  ...field,
+                  resolve: () => ({ title: "Runtime nested report" }),
+                }
+              : undefined,
           [MapperKind.QUERY_ROOT_FIELD]: (field, name) =>
             name === "published"
               ? {
@@ -173,7 +187,7 @@ describe("field complexity defaults", () => {
         providers: [
           ReportQueries,
           ReportOwnerResolver,
-          { provide: GraphQLRootQueryFeature, useValue: feature },
+          { provide: GraphQLQueryFieldFeature, useValue: feature },
         ],
       }).compile();
       const app = module.createNestApplication({ logger: false });
@@ -198,11 +212,19 @@ describe("field complexity defaults", () => {
           transformAutoSchemaFile ? 2 : 1,
         );
         expect(
-          await graphql({ schema, source: "{ published { title } }" }),
+          await graphql({
+            schema,
+            rootValue: { owner: {} },
+            source: "{ published { title } owner { latest { title } } }",
+          }),
         ).toEqual({
-          data: { published: { title: "Runtime report" } },
+          data: {
+            published: { title: "Runtime report" },
+            owner: { latest: { title: "Runtime nested report" } },
+          },
         });
         expect(prepare).toHaveBeenCalledOnce();
+        expect(prepareLatest).toHaveBeenCalledOnce();
         expect(query?.published.description).toBe(
           "Published report from the root query feature. Application transform.",
         );

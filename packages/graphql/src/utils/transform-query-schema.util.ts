@@ -1,10 +1,17 @@
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
-import type { GraphQLFieldConfig, GraphQLSchema } from "graphql";
+import {
+  defaultFieldResolver,
+  type GraphQLFieldConfig,
+  type GraphQLSchema,
+} from "graphql";
 
 import { RETURN_TYPE_FOR_COMPLEXITY } from "../constants/field-complexity-defaults.constants.js";
-import { EXPANDED_ARGS_COST_RESERVATIONS } from "../graphql.constants.js";
+import {
+  EXPANDED_ARGS_COST_RESERVATIONS,
+  PREPARED_ARGS_EXTENSION,
+} from "../graphql.constants.js";
 import type { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
-import type { GraphQLRootQueryFeature } from "../graphql-root-query-feature.js";
+import type { GraphQLQueryFieldFeature } from "../graphql-query-field-feature.js";
 import type { GraphQLModuleOptions } from "../types/graphql-module-options.type.js";
 import { withDefaultFieldComplexity } from "./with-default-field-complexity.util.js";
 
@@ -18,26 +25,25 @@ import { withDefaultFieldComplexity } from "./with-default-field-complexity.util
  */
 export async function transformQuerySchema(
   schema: GraphQLSchema,
-  features: GraphQLRootQueryFeature[],
+  features: GraphQLQueryFieldFeature[],
   exceptionFilter: GraphQLExceptionFilter,
   transform?: GraphQLModuleOptions["transformSchema"],
 ): Promise<GraphQLSchema> {
   /**
    * Composes argument preparation around the final resolver for a single field.
    * @param field - Field configuration from the active schema.
-   * @param name - Public query field name.
+   * @param name - Public field name.
+   * @param parentType - Name of the declaring type.
    * @returns A new configuration when a transform applies, or the original field.
    */
   function prepareField(
     field: GraphQLFieldConfig<unknown, unknown>,
     name: string,
+    parentType: string,
   ): GraphQLFieldConfig<unknown, unknown> {
-    const resolve = field.resolve;
-    if (!resolve) {
-      return field;
-    }
+    const resolve = field.resolve ?? defaultFieldResolver;
     const transforms = features.flatMap((feature) => {
-      const prepare = feature.prepareArgs?.(field, name);
+      const prepare = feature.prepareArgs?.(field, name, parentType);
       return prepare ? [prepare] : [];
     });
     if (!transforms.length) {
@@ -45,6 +51,7 @@ export async function transformQuerySchema(
     }
     return {
       ...field,
+      extensions: { ...field.extensions, [PREPARED_ARGS_EXTENSION]: true },
       async resolve(source, args, context, info) {
         let expanded: Record<string, unknown> = args;
         try {
@@ -62,20 +69,23 @@ export async function transformQuerySchema(
     };
   }
   const configured = mapSchema(schema, {
-    [MapperKind.OBJECT_FIELD]: withDefaultFieldComplexity,
-    [MapperKind.INTERFACE_FIELD]: withDefaultFieldComplexity,
     [MapperKind.INPUT_OBJECT_FIELD]: withDefaultFieldComplexity,
-    [MapperKind.QUERY_ROOT_FIELD]: (original, name) => {
+    [MapperKind.MUTATION_ROOT_FIELD]: withDefaultFieldComplexity,
+    [MapperKind.SUBSCRIPTION_ROOT_FIELD]: withDefaultFieldComplexity,
+    [MapperKind.COMPOSITE_FIELD]: (original, name, parentType) => {
       let field = original;
       const target = original.extensions?.[RETURN_TYPE_FOR_COMPLEXITY];
       if (features.length && typeof target === "function") {
         const returnType: unknown = target();
         for (const feature of features) {
-          field = feature.configure(field, name, returnType) ?? field;
+          field =
+            feature.configure(field, name, returnType, parentType) ?? field;
         }
       }
       field = withDefaultFieldComplexity(field);
-      return transform ? field : prepareField(field, name);
+      return transform || !features.length
+        ? field
+        : prepareField(field, name, parentType);
     },
   });
   if (!transform) {
@@ -83,6 +93,10 @@ export async function transformQuerySchema(
   }
   const result = (await transform(configured)) ?? configured;
   return features.length
-    ? mapSchema(result, { [MapperKind.QUERY_ROOT_FIELD]: prepareField })
+    ? mapSchema(result, {
+        [MapperKind.OBJECT_FIELD]: prepareField,
+        [MapperKind.MUTATION_ROOT_FIELD]: (field) => field,
+        [MapperKind.SUBSCRIPTION_ROOT_FIELD]: (field) => field,
+      })
     : result;
 }

@@ -8,7 +8,7 @@ import type { GraphQLSchema } from "graphql";
 import { MODULE_OPTIONS_TOKEN } from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./graphql.module-definition.js";
-import { GraphQLRootQueryFeature } from "./graphql-root-query-feature.js";
+import { GraphQLQueryFieldFeature } from "./graphql-query-field-feature.js";
 import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 import { transformQuerySchema } from "./utils/transform-query-schema.util.js";
 
@@ -72,7 +72,7 @@ const graphqlOptionsModule = {
         const providers = isRuntimeMode
           ? discovery
               .getProviders()
-              .filter((provider) => provider.token === GraphQLRootQueryFeature)
+              .filter((provider) => provider.token === GraphQLQueryFieldFeature)
           : [];
         const { autoSchemaFile } = {
           autoSchemaFile: isRuntimeMode ? "schema.gql" : true,
@@ -107,7 +107,7 @@ const graphqlOptionsModule = {
             return await transformQuerySchema(
               schema,
               providers.map(
-                (provider) => provider.instance as GraphQLRootQueryFeature,
+                (provider) => provider.instance as GraphQLQueryFieldFeature,
               ),
               exceptionFilter,
               transform,

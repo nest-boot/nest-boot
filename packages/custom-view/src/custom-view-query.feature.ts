@@ -1,4 +1,4 @@
-import { GraphQLRootQueryFeature } from "@nest-boot/graphql";
+import { GraphQLQueryFieldFeature } from "@nest-boot/graphql";
 import {
   CONNECTION_DEFINITION_EXTENSION,
   type ConnectionClass,
@@ -29,7 +29,7 @@ const resourceExtension = "nestBootCustomViewResource";
 type Resource = ReturnType<typeof describeViewResource>;
 
 @Injectable()
-export class CustomViewQueryFeature extends GraphQLRootQueryFeature {
+export class CustomViewQueryFeature extends GraphQLQueryFieldFeature {
   constructor(
     private readonly customViewRegistryService: CustomViewRegistryService,
     private readonly userCustomViewService: UserCustomViewService,
@@ -42,6 +42,7 @@ export class CustomViewQueryFeature extends GraphQLRootQueryFeature {
     field: Readonly<GraphQLFieldConfig<unknown, unknown>>,
     name: string,
     returnType: unknown,
+    parentType: string,
   ) {
     const definition =
       field.args?.filter?.extensions?.[CONNECTION_DEFINITION_EXTENSION];
@@ -64,14 +65,16 @@ export class CustomViewQueryFeature extends GraphQLRootQueryFeature {
       return;
     }
     if (matches.length > 1) {
-      throw new Error(`Ambiguous custom view resource on Query.${name}`);
+      throw new Error(
+        `Ambiguous custom view resource on ${parentType}.${name}`,
+      );
     }
     const existing = field.args?.customViewId;
     if (existing?.extensions?.[resourceExtension]) {
       return;
     }
     if (existing) {
-      throw new Error(`Query.${name} already declares customViewId`);
+      throw new Error(`${parentType}.${name} already declares customViewId`);
     }
     return {
       ...field,

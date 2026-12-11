@@ -3,10 +3,11 @@ import {
   Field,
   type FieldComplexityEstimatorArgs,
   GraphQLModule,
-  GraphQLRootQueryFeature,
+  GraphQLQueryFieldFeature,
   Int,
   ObjectType,
   Query,
+  ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
 import { Test } from "@nestjs/testing";
@@ -39,16 +40,18 @@ class SummaryResolver {
   }
 }
 
+const feature: GraphQLQueryFieldFeature = {
+  configure: () => undefined,
+  prepareArgs: (_field, name) =>
+    name !== "summary"
+      ? undefined
+      : async (args) =>
+          args.savedFactor == null
+            ? args
+            : { ...args, factor: args.savedFactor },
+};
+
 it("prices prepared arguments using the selected children and settles using the effective arguments", async () => {
-  const feature: GraphQLRootQueryFeature = {
-    configure: vi.fn(),
-    prepareArgs: () => async (args) => {
-      if (args.savedFactor == null) {
-        return args;
-      }
-      return { ...args, factor: args.savedFactor };
-    },
-  };
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
@@ -56,7 +59,7 @@ it("prices prepared arguments using the selected children and settles using the 
     ],
     providers: [
       SummaryResolver,
-      { provide: GraphQLRootQueryFeature, useValue: feature },
+      { provide: GraphQLQueryFieldFeature, useValue: feature },
     ],
   }).compile();
   const app = module.createNestApplication({ logger: false });
@@ -102,6 +105,94 @@ it("prices prepared arguments using the selected children and settles using the 
     expect((await query(1, 6)).errors?.[0]?.extensions.code).toBe(
       "TOO_MANY_REQUESTS",
     );
+  } finally {
+    await app.close();
+  }
+});
+
+@ObjectType()
+class Group {}
+
+const resolvedSummary = vi.fn(() => ({ title: "Summary" }));
+
+@Resolver(() => Group)
+class GroupResolver {
+  @Query(() => [Group], {
+    complexity: ({ args, childComplexity, resolved }) =>
+      resolved ? 0 : (args.first as number) * childComplexity,
+  })
+  groups(@Args("first", { type: () => Int }) first: number) {
+    return Array.from({ length: Math.min(first, 2) }, () => ({}));
+  }
+
+  @ResolveField(() => Summary, { nullable: true })
+  summary(
+    @Args("factor", { type: () => Int }) _factor: number,
+    @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
+  ) {
+    return resolvedSummary();
+  }
+}
+
+it("reserves each nested expansion once per returned parent and enforces a shared limit before resolution", async () => {
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      GraphQLRateLimitModule.forRoot({ maxComplexity: 24 }),
+    ],
+    providers: [
+      GroupResolver,
+      { provide: GraphQLQueryFieldFeature, useValue: feature },
+    ],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    const run = async (first: number, factor: number, saved: number) => {
+      resolvedSummary.mockClear();
+      const response = await request(app.getHttpServer())
+        .post("/graphql")
+        .send({
+          query: `{ a: groups(first: ${first}) { ...Details } b: groups(first: ${first}) { ...Details } }
+        fragment Details on Group { summary(factor: ${factor}, savedFactor: ${saved}) { title } }`,
+        })
+        .expect(200);
+      return response.body as {
+        extensions: {
+          cost: { requestedQueryCost: number; actualQueryCost: number };
+        };
+        errors?: { extensions: { code: string } }[];
+      };
+    };
+    const direct = await run(2, 3, 3);
+    const expanded = await run(2, 1, 3);
+    expect(expanded.errors).toBeUndefined();
+    expect(expanded.extensions.cost).toMatchObject({
+      requestedQueryCost: 24,
+      actualQueryCost: 20,
+    });
+    expect(expanded.extensions.cost.requestedQueryCost).toBe(
+      direct.extensions.cost.requestedQueryCost,
+    );
+    expect(resolvedSummary).toHaveBeenCalledTimes(4);
+    const shortPage = await run(3, 1, 2);
+    expect(shortPage.extensions.cost).toMatchObject({
+      requestedQueryCost: 20,
+      actualQueryCost: 16,
+    });
+    const empty = await run(0, 1, 100);
+    expect(empty.extensions.cost).toMatchObject({
+      requestedQueryCost: 0,
+      actualQueryCost: 0,
+    });
+    expect(resolvedSummary).not.toHaveBeenCalled();
+    const rejected = await run(2, 1, 4);
+    expect(rejected.errors?.[0]?.extensions.code).toBe("TOO_MANY_REQUESTS");
+    expect(resolvedSummary).toHaveBeenCalledTimes(2);
+    expect(rejected.extensions.cost).toMatchObject({
+      requestedQueryCost: 20,
+      actualQueryCost: 12,
+    });
   } finally {
     await app.close();
   }

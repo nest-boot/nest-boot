@@ -1,6 +1,6 @@
 import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
-import { GraphQLRootQueryFeature } from "@nest-boot/graphql";
+import { GraphQLQueryFieldFeature } from "@nest-boot/graphql";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
@@ -20,7 +20,7 @@ import { WorkspaceCustomViewService } from "./services/workspace-custom-view.ser
   ],
   providers: [
     CustomViewQueryFeature,
-    { provide: GraphQLRootQueryFeature, useExisting: CustomViewQueryFeature },
+    { provide: GraphQLQueryFieldFeature, useExisting: CustomViewQueryFeature },
     CustomViewRegistryService,
     UserCustomViewService,
     WorkspaceCustomViewService,
