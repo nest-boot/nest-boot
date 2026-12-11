@@ -1,5 +1,3 @@
-import { posix } from "node:path";
-
 import { JwtService } from "@nest-boot/jwt";
 import {
   BadRequestException,
@@ -240,7 +238,10 @@ export class FileLinkService {
   private appDownloadRoutePrefix(): string {
     const prefix = this.applicationConfig?.getGlobalPrefix() ?? "";
     const path = this.downloadPath ?? DEFAULT_FILE_PATH;
-    const routePath = posix.join("/", path, "*key");
+    // Match Nest's slash joining at segment boundaries and preserve interior slashes.
+    const controllerPath = path.startsWith("/") ? path : `/${path}`;
+    const routePrefix = `${controllerPath.replace(/\/$/, "")}/`;
+    const routePath = `${routePrefix}*key`;
     const excluded = this.applicationConfig
       ?.getGlobalPrefixOptions()
       .exclude?.some(
@@ -249,7 +250,10 @@ export class FileLinkService {
             route.requestMethod === RequestMethod.GET) &&
           route.pathRegex.test(routePath),
       );
-    return posix.join("/", excluded ? "" : prefix, path, "/");
+    const prefixedPath = excluded
+      ? routePrefix
+      : `${prefix.replace(/\/$/, "")}${routePrefix}`;
+    return prefixedPath.startsWith("/") ? prefixedPath : `/${prefixedPath}`;
   }
 
   private isObjectKey(key: string): boolean {

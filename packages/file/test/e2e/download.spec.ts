@@ -190,27 +190,29 @@ it.each([
     path: undefined,
     route: "files",
     excluded: false,
+    prefix: "",
   },
   {
     registration: "sync",
     path: "/media/download/",
     route: "media/download",
     excluded: false,
+    prefix: "gateway//api",
   },
   {
     registration: "async",
-    path: "assets/signed",
-    route: "assets/signed",
+    path: "assets//signed",
+    route: "assets//signed",
     excluded: true,
+    prefix: "gateway/api",
   },
 ] as const)(
   "mounts the $registration download route at $route (excluded: $excluded) with @Public() and a version-neutral GET",
-  async ({ registration, path: configuredPath, route, excluded }) => {
+  async ({ registration, path: configuredPath, route, excluded, prefix }) => {
     vi.stubEnv("S3_BUCKET", "files");
     getSignedUrlMock.mockResolvedValue(
       "https://files.example.com/image.png?signature=example",
     );
-    const prefix = registration === "default" ? "" : "gateway/api";
     const rootPath = registration === "async" ? "tenant-a" : "";
     const key =
       "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.preview #? %.png";
