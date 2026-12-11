@@ -32,7 +32,7 @@ import { decodeJwt, decodeProtectedHeader } from "jose";
 import { type Observable } from "rxjs";
 
 import { Jwk } from "../../src/entities/jwk.entity.js";
-import type { JwksOptions } from "../../src/interfaces/jwks-options.interface.js";
+import type { JwtModuleExtrasOptions } from "../../src/interfaces/jwt-module-extras-options.interface.js";
 import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.interface.js";
 import { JwtModule } from "../../src/jwt.module.js";
 import { JwtService } from "../../src/services/jwt.service.js";
@@ -734,7 +734,7 @@ describe("standalone JWT module", () => {
    * @returns URL of the listening server.
    */
   async function createApp(
-    overrides: JwtModuleOptions & JwksOptions = {},
+    overrides: JwtModuleOptions & JwtModuleExtrasOptions = {},
     prefix?: string,
     asyncOptions = false,
     exclude: string[] = [],

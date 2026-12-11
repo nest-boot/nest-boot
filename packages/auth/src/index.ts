@@ -227,6 +227,7 @@ export { SessionService } from "./core/services/session.service.js";
 export * from "./core/services/user.service.js";
 export * from "./core/types/auth-account-selector.type.js";
 export * from "./core/types/auth-maybe-promise.type.js";
+export type { AuthModuleExtrasOptions } from "./core/types/auth-module-extras-options.type.js";
 export * from "./core/types/auth-module-provider.type.js";
 export * from "./core/types/auth-module-roles.type.js";
 export * from "./core/types/auth-module-social-provider-id.type.js";

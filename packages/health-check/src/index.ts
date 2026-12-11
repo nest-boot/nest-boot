@@ -3,7 +3,7 @@ export * from "./health-check.module.js";
 export * from "./health-check.registry.js";
 export * from "./health-check-attempt.js";
 export * from "./health-indicator-session.js";
-export * from "./interfaces/health-check-module-options.interface.js";
+export * from "./interfaces/health-check-module-extras-options.interface.js";
 export * from "./interfaces/health-check-result.interface.js";
 export * from "./services/health-check.service.js";
 export * from "./services/health-indicator.service.js";

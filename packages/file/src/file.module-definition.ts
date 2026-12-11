@@ -16,7 +16,7 @@ import {
   FILE_REDIRECT_PATH,
 } from "./file.constants.js";
 import { FileCoreModule } from "./file-core.module.js";
-import type { FileModuleExtras } from "./interfaces/file-module-extras.interface.js";
+import type { FileModuleExtrasOptions } from "./interfaces/file-module-extras-options.interface.js";
 import type { FileModuleOptions } from "./interfaces/file-module-options.interface.js";
 import { TemporaryFileUploadResolver } from "./resolvers/temporary-file-upload.resolver.js";
 import { resolveDownloadPath } from "./utils/resolve-download-path.util.js";
@@ -30,7 +30,7 @@ export const {
   optionsInjectionToken: FILE_BASE_OPTIONS_TOKEN,
 })
   .setClassMethodName("forRoot")
-  .setExtras<Required<FileModuleExtras>>(
+  .setExtras<Required<FileModuleExtrasOptions>>(
     {
       fileRedirectController: {},
       temporaryFileUploadResolver: {},

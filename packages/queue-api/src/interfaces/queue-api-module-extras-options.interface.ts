@@ -1,5 +1,5 @@
 /** Configuration options for {@link QueueApiModule}. */
-export interface QueueApiModuleOptions {
+export interface QueueApiModuleExtrasOptions {
   /**
    * Additional class decorators applied to `JobResolver`, defaulting to `[]`.
    *

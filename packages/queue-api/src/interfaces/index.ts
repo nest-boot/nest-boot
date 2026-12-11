@@ -1,1 +1,1 @@
-export type { QueueApiModuleOptions } from "./queue-api-module-options.interface.js";
+export type { QueueApiModuleExtrasOptions } from "./queue-api-module-extras-options.interface.js";

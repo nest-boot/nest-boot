@@ -31,6 +31,7 @@ import {
 } from "./mastra.constants.js";
 import { MastraModule } from "./mastra.module.js";
 import { MastraStudioService } from "./services/mastra-studio.service.js";
+import type { MastraServerModuleExtrasOptions } from "./types/mastra-server-module-extras-options.type.js";
 import type { MastraServerModuleOptions } from "./types/mastra-server-module-options.type.js";
 import { resolveMastraServerPrefix } from "./utils/resolve-mastra-server-prefix.util.js";
 export const {
@@ -39,12 +40,10 @@ export const {
   OPTIONS_TYPE,
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<
-  Omit<MastraServerModuleOptions, "path" | "decorators" | "studio">
+  Omit<MastraServerModuleOptions, keyof MastraServerModuleExtrasOptions>
 >()
   .setClassMethodName("forRoot")
-  .setExtras<
-    Required<Pick<MastraServerModuleOptions, "path" | "decorators" | "studio">>
-  >(
+  .setExtras<Required<MastraServerModuleExtrasOptions>>(
     {
       path: DEFAULT_MASTRA_SERVER_PREFIX,
       decorators: [GuardAuthorize("manage", Mastra)],

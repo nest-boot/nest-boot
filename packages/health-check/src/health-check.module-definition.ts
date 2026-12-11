@@ -6,7 +6,7 @@ import {
 import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { HealthCheckController } from "./controllers/health-check.controller.js";
-import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
+import type { HealthCheckModuleExtrasOptions } from "./interfaces/health-check-module-extras-options.interface.js";
 
 export const {
   ConfigurableModuleClass,
@@ -15,7 +15,7 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<object>()
   .setClassMethodName("forRoot")
-  .setExtras<Required<HealthCheckModuleOptions>>(
+  .setExtras<Required<HealthCheckModuleExtrasOptions>>(
     { path: "/health", decorators: [Public()] },
     (definition, { path, decorators }) => {
       if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
