@@ -123,11 +123,11 @@ import { CommentService } from "./services/comment.service.js";
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ repositories: [CommentRepository] }),
+    DatabaseModule,
     FileModule,
     WorkspaceFileModule.forFeature([Comment]),
   ],
-  providers: [CommentService, CommentResolver],
+  providers: [CommentRepository, CommentService, CommentResolver],
   exports: [CommentService],
 })
 export class CommentModule {}

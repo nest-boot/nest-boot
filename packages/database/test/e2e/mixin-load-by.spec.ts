@@ -35,12 +35,8 @@ class AccountItemService {
 }
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({
-      repositories: [AccountItemRepository],
-    }),
-  ],
-  providers: [AccountItemService],
+  imports: [DatabaseModule],
+  providers: [AccountItemRepository, AccountItemService],
   exports: [AccountItemService],
 })
 class AccountItemModule {}

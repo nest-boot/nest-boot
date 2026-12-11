@@ -1,5 +1,6 @@
 import {
   AST_NODE_TYPES,
+  ASTUtils,
   type TSESLint,
   type TSESTree,
 } from "@typescript-eslint/utils";
@@ -21,6 +22,16 @@ import {
   resolveCanonicalClassSymbol,
   resolveReferencedClassName,
 } from "../utils/database-repository.js";
+
+// These static keys participate in Nest's custom provider classification and wiring.
+const providerKeys = new Set([
+  "provide",
+  "inject",
+  "useFactory",
+  "useClass",
+  "useValue",
+  "useExisting",
+]);
 
 const validIdentifierPattern =
   /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u;
@@ -94,6 +105,9 @@ export default createRule<
   | "missingDecorator"
   | "missingBaseClass"
   | "noInjectable"
+  | "noConstructor"
+  | "noPropertyInjection"
+  | "reservedStatic"
   | "repositoryName"
   | "mismatchedEntityType"
 >({
@@ -102,29 +116,99 @@ export default createRule<
     type: "problem",
     docs: {
       description:
-        "enforce @Repository(Entity), EntityRepository inheritance, and naming conventions on custom repository classes",
+        "enforce repository naming, entity binding, and MikroORM-managed construction",
       recommended: true,
       requiresTypeChecking: true,
     },
     schema: [],
     messages: {
       noEntityRepositoryOption:
-        'Bind custom repositories with "@Repository(Entity)" instead of "@Entity({ repository })".',
+        '"@Entity({ repository })" bypasses Nest provider registration. Remove the repository option and annotate the repository class with "@Repository(Entity)".',
       missingDecorator:
-        'Decorate concrete EntityRepository subclasses with "@Repository(Entity)".',
+        'This concrete repository lacks a factory for Nest. Add "@Repository(Entity)" from "@nest-boot/database" to the class.',
       missingBaseClass:
-        'Classes decorated with "@Repository" must extend "EntityRepository" from "@nest-boot/database".',
+        '"@Repository(Entity)" requires the Nest Boot repository API. Extend "EntityRepository<Entity>" from "@nest-boot/database".',
       noInjectable:
-        'Remove "@Injectable()" from repository classes; register them via "DatabaseModule.forFeature({ repositories })" instead.',
+        '"@Injectable()" is redundant because "@Repository(Entity)" provides a Nest factory. Remove "@Injectable()" and list the class in module providers.',
+      noConstructor:
+        "MikroORM controls repository construction. Remove the constructor and inject dependencies into the owning service.",
+      noPropertyInjection:
+        '"@{{decorator}}()" has no effect on this property because MikroORM creates the repository. Move the injection to the owning service.',
+      reservedStatic:
+        '"@Repository(Entity)" reserves static "{{name}}" for Nest provider registration. Rename this member.',
       repositoryName:
-        'Repository for "{{entityName}}" must be named "{{expectedName}}".',
+        'Repository names must match their entity. Rename the repository for "{{entityName}}" to "{{expectedName}}".',
       mismatchedEntityType:
-        'EntityRepository type argument "{{actualName}}" must match @Repository entity "{{expectedName}}".',
+        '"EntityRepository<{{actualName}}>" disagrees with the runtime binding "@Repository({{expectedName}})". Use "EntityRepository<{{expectedName}}>" to match it.',
     },
   },
   create(context) {
     const source = context.sourceCode;
     const services = getOptionalParserServices(source);
+
+    const isNestDecorator = (decorator: TSESTree.Decorator, name: string) => {
+      const { expression } = decorator;
+      const target =
+        expression.type === AST_NODE_TYPES.CallExpression
+          ? expression.callee
+          : expression;
+      return isBoundImportedSymbol(
+        source,
+        target,
+        "@nestjs/common",
+        name,
+        context.filename,
+      );
+    };
+
+    const checkMembers = (node: ClassNode) => {
+      for (const member of node.body.body) {
+        if (!("key" in member)) {
+          continue;
+        }
+
+        if (
+          member.type === AST_NODE_TYPES.MethodDefinition &&
+          member.kind === "constructor"
+        ) {
+          context.report({ node: member.key, messageId: "noConstructor" });
+          continue;
+        }
+
+        if (
+          member.static &&
+          member.key.type !== AST_NODE_TYPES.PrivateIdentifier
+        ) {
+          const name =
+            !member.computed && ASTUtils.isIdentifier(member.key)
+              ? member.key.name
+              : ASTUtils.getStringIfConstant(
+                  member.key,
+                  source.getScope(member),
+                );
+          if (name && providerKeys.has(name)) {
+            context.report({
+              node: member.key,
+              messageId: "reservedStatic",
+              data: { name },
+            });
+          }
+        }
+
+        for (const decorator of member.decorators) {
+          const name = ["Inject", "Optional"].find((key) =>
+            isNestDecorator(decorator, key),
+          );
+          if (name) {
+            context.report({
+              node: decorator,
+              messageId: "noPropertyInjection",
+              data: { decorator: name },
+            });
+          }
+        }
+      }
+    };
 
     const checkClass = (node: ClassNode): void => {
       const entityDecorator = findEntityDecorator(
@@ -189,25 +273,15 @@ export default createRule<
       }
 
       for (const decorator of node.decorators) {
-        const target =
-          decorator.expression.type === AST_NODE_TYPES.CallExpression
-            ? decorator.expression.callee
-            : decorator.expression;
-        if (
-          isBoundImportedSymbol(
-            source,
-            target,
-            "@nestjs/common",
-            "Injectable",
-            context.filename,
-          )
-        ) {
+        if (isNestDecorator(decorator, "Injectable")) {
           context.report({
             node: decorator,
             messageId: "noInjectable",
           });
         }
       }
+
+      checkMembers(node);
 
       if (!repositoryDecorator) {
         return;
@@ -257,25 +331,18 @@ export default createRule<
         typeArgSymbol?.name ??
         resolveReferencedClassName(typeArg.typeName, source, services);
 
-      if (entitySymbol && typeArgSymbol) {
-        if (typeArgSymbol !== entitySymbol) {
-          context.report({
-            node: typeArg,
-            messageId: "mismatchedEntityType",
-            data: {
-              actualName: actualName ?? source.getText(typeArg),
-              expectedName: entityName,
-            },
-          });
-        }
-        return;
-      }
-
-      if (actualName && actualName !== entityName) {
+      const mismatched =
+        entitySymbol && typeArgSymbol
+          ? typeArgSymbol !== entitySymbol
+          : actualName && actualName !== entityName;
+      if (mismatched) {
         context.report({
           node: typeArg,
           messageId: "mismatchedEntityType",
-          data: { actualName, expectedName: entityName },
+          data: {
+            actualName: source.getText(typeArg),
+            expectedName: source.getText(entityArg),
+          },
         });
       }
     };

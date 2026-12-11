@@ -16,15 +16,10 @@ import { SetProjectLabelsTool } from './tools/set-project-labels.tool.js';
 const tools = [ListProjectLabelsTool, SetProjectLabelsTool];
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({
-      repositories: [ProjectLabelRepository, ProjectLabelAssignmentRepository],
-    }),
-    AuthModule,
-    GraphQLConnectionModule,
-    ProjectModule,
-  ],
+  imports: [DatabaseModule, AuthModule, GraphQLConnectionModule, ProjectModule],
   providers: [
+    ProjectLabelRepository,
+    ProjectLabelAssignmentRepository,
     ProjectLabelService,
     ProjectLabelResolver,
     ProjectLabelsResolver,

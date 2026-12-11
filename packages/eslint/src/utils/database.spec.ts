@@ -14,7 +14,6 @@ import {
 import {
   findTsRepositoryDecoratorCall,
   isMikroOrmEntityManagerMethod,
-  isRepositoryClassReference,
   resolveCanonicalClassSymbol,
   resolveReferencedClassName,
 } from "./database-repository.js";
@@ -116,9 +115,6 @@ describe("database ESLint utilities", () => {
 
     expect(
       isBoundImportedSymbol(source, literalExpr, "@nest-boot/database", "User"),
-    ).toBe(false);
-    expect(
-      isRepositoryClassReference(memberExpr, source, "sample.ts", null),
     ).toBe(false);
     expect(resolveReferencedClassName(memberExpr, source, null)).toBeNull();
     expect(resolveReferencedClassName(qualifiedName, source, null)).toBeNull();

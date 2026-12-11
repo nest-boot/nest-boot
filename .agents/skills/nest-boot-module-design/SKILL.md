@@ -23,7 +23,7 @@ Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*`
 2. **Strict four-layer dependency direction (`Entry -> Service -> Repository -> Entity/DTO`).**
    - **Entries** (`controllers/`, `resolvers/`, `processors/`, `commands/`, `schedulers/`) handle transport, CLI, or background triggers and delegate to Services. Entries never import `*Repository`, `EntityManager`, or `ConnectionManager` directly.
    - **Services** (`services/`) own domain policies, CASL authorization (`@PreAuthorize`, `authorize`), and transaction boundaries (`em.transactional`). Services never import Entries.
-   - **Repositories** (`repositories/`) are module-private single-entity persistence collaborators (`@Repository(Entity) class XRepository extends EntityRepository<X>`). Domain modules never export Repositories (`app-structure/no-repository-export`) or re-export `DatabaseModule`.
+   - **Repositories** (`repositories/`) are single-entity persistence collaborators (`@Repository(Entity) class XRepository extends EntityRepository<X>`). Register them in `providers` and export only the repositories other modules need. Do not re-export `DatabaseModule`.
    - **Models** (`entities/`, `dtos/`, `enums/`, `schemas/`) hold persistence/contract definitions and never import Repositories, Services, or Entries.
 
 3. **One primary declaration per file and first-principles splitting under the 500-line limit.**

@@ -75,19 +75,19 @@ export class AppModule {}
 
 ### Built-In Defaults
 
-| Option                         | Default                                                | Behavior                                                                                                                                                                              |
-| ------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dataloader`                   | `DataloaderType.ALL`                                   | Batches concurrent `Ref.load()` and `Collection.load()` calls automatically per contextual `EntityManager`.                                                                           |
-| `entityRepository`             | `EntityRepository`                                     | Base SQL repository providing DataLoader `load` / `loadOrFail`, `findOneOrFail`, and `chunkById`.                                                                                     |
-| `findOneOrFailHandler`         | `NotFoundException`                                    | Throws NestJS HTTP `404` (`"<Entity> not found"`) on missing records.                                                                                                                 |
-| `timezone`                     | `"UTC"`                                                | Normalizes database timestamp serialization to UTC.                                                                                                                                   |
-| `metadataProvider`             | `TsMorphMetadataProvider`                              | Reflects TypeScript types accurately without brittle emit artifacts.                                                                                                                  |
-| `metadataCache`                | `{ enabled: false }`                                   | Disabled by default so dynamic `@Entity({ policies })` SQL callbacks evaluate cleanly.                                                                                                |
-| `schemaGenerator.ignoreSchema` | `["mastra"]`                                           | Leaves external `@nest-boot/mastra` storage schemas untouched during schema diffs and migrations.                                                                                     |
-| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`   | Merged automatically with entities registered via `DatabaseModule.forFeature` and framework modules (`AuthModule`, `FileModule`, `JwtModule`, `QueueApiModule`, `CustomFieldModule`). |
-| `migrations`                   | `dist/database/migrations` (`src/database/migrations`) | Output and execution paths for `nb database migration`.                                                                                                                               |
-| `seeder`                       | `dist/database/seeders` (`src/database/seeders`)       | Output and execution paths for `nb database seeder` (`defaultSeeder: "DatabaseSeeder"`).                                                                                              |
-| `healthCheck`                  | `true`                                                 | Registers a database connectivity probe into `HealthCheckRegistry` unless `healthCheck: false` is passed (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`). |
+| Option                         | Default                                                | Behavior                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dataloader`                   | `DataloaderType.ALL`                                   | Batches concurrent `Ref.load()` and `Collection.load()` calls automatically per contextual `EntityManager`.                                                                                       |
+| `entityRepository`             | `EntityRepository`                                     | Base SQL repository providing DataLoader `load` / `loadOrFail`, `findOneOrFail`, and `chunkById`.                                                                                                 |
+| `findOneOrFailHandler`         | `NotFoundException`                                    | Throws NestJS HTTP `404` (`"<Entity> not found"`) on missing records.                                                                                                                             |
+| `timezone`                     | `"UTC"`                                                | Normalizes database timestamp serialization to UTC.                                                                                                                                               |
+| `metadataProvider`             | `TsMorphMetadataProvider`                              | Reflects TypeScript types accurately without brittle emit artifacts.                                                                                                                              |
+| `metadataCache`                | `{ enabled: false }`                                   | Disabled by default so dynamic `@Entity({ policies })` SQL callbacks evaluate cleanly.                                                                                                            |
+| `schemaGenerator.ignoreSchema` | `["mastra"]`                                           | Leaves external `@nest-boot/mastra` storage schemas untouched during schema diffs and migrations.                                                                                                 |
+| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`   | Merged automatically with entities from repository providers, `DatabaseModule.forFeature` and framework modules (`AuthModule`, `FileModule`, `JwtModule`, `QueueApiModule`, `CustomFieldModule`). |
+| `migrations`                   | `dist/database/migrations` (`src/database/migrations`) | Output and execution paths for `nb database migration`.                                                                                                                                           |
+| `seeder`                       | `dist/database/seeders` (`src/database/seeders`)       | Output and execution paths for `nb database seeder` (`defaultSeeder: "DatabaseSeeder"`).                                                                                                          |
+| `healthCheck`                  | `true`                                                 | Registers a database connectivity probe into `HealthCheckRegistry` unless `healthCheck: false` is passed (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`).             |
 
 ## Modeling Entities with `BaseEntity`
 
@@ -187,6 +187,10 @@ export class Issue extends BaseEntity {
 
 Declare a repository per persisted entity using `@Repository(Entity)` extending `EntityRepository<Entity>`. Do **not** add `@Injectable()` to the repository or `{ repository }` to `@Entity()`.
 
+MikroORM constructs the repository and Nest receives it from a factory. Omit the constructor and property decorators `@Inject()` and `@Optional()`. Inject dependencies into the domain service and pass the values it computes to repository methods.
+
+The factory reserves six static member names for Nest provider registration — `provide`, `inject`, `useFactory`, `useClass`, `useValue`, and `useExisting`. Instance members can use these names.
+
 ### Built-In `EntityRepository` Capabilities
 
 `EntityRepository<T>` extends MikroORM's `SqlEntityRepository<T>` with:
@@ -218,7 +222,7 @@ export class IssueRepository extends EntityRepository<Issue> {
 }
 ```
 
-Register repositories in the owning domain module via `DatabaseModule.forFeature({ repositories: [...] })` (never place repositories in `providers` or `exports`):
+Import `DatabaseModule` and list each decorated repository in `providers`. Nest Boot discovers its entity before ORM initialization and injects the repository cached by MikroORM. Add `IssueRepository` to `exports` only when other modules need to inject it. Use `forFeature()` or `forFeatureAsync()` for additional entities and discovery hooks.
 
 ```typescript title="src/app/issue/issue.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -228,8 +232,8 @@ import { IssueRepository } from "./repositories/issue.repository.js";
 import { IssueService } from "./services/issue.service.js";
 
 @Module({
-  imports: [DatabaseModule.forFeature({ repositories: [IssueRepository] })],
-  providers: [IssueService],
+  imports: [DatabaseModule],
+  providers: [IssueRepository, IssueService],
   exports: [IssueService],
 })
 export class IssueModule {}
@@ -311,7 +315,7 @@ export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
 }
 ```
 
-Add the subscriber to the domain module's `providers` array (the module's `DatabaseModule.forFeature(...)` import already exposes `EntityManager`):
+Add the subscriber to the domain module's `providers` array (`DatabaseModule` exposes `EntityManager`):
 
 ```typescript title="src/app/issue-status/issue-status.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -321,10 +325,8 @@ import { IssueStatusRepository } from "./repositories/issue-status.repository.js
 import { WorkspaceIssueStatusesSubscriber } from "./subscribers/workspace-issue-statuses.subscriber.js";
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [IssueStatusRepository] }),
-  ],
-  providers: [WorkspaceIssueStatusesSubscriber],
+  imports: [DatabaseModule],
+  providers: [IssueStatusRepository, WorkspaceIssueStatusesSubscriber],
 })
 export class IssueStatusModule {}
 ```
@@ -661,11 +663,8 @@ import { WebhookEndpointRepository } from "./repositories/webhook-endpoint.repos
 import { WebhookService } from "./services/webhook.service.js";
 
 @Module({
-  imports: [
-    CryptModule,
-    DatabaseModule.forFeature({ repositories: [WebhookEndpointRepository] }),
-  ],
-  providers: [WebhookService],
+  imports: [CryptModule, DatabaseModule],
+  providers: [WebhookEndpointRepository, WebhookService],
   exports: [WebhookService],
 })
 export class WebhookModule {}

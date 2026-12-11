@@ -181,11 +181,8 @@ import { OrderMetricsService } from "./services/order-metrics.service.js";
 import { OrderService } from "./services/order.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
-    MetricsModule,
-  ],
-  providers: [OrderMetricsService, OrderService],
+  imports: [DatabaseModule, MetricsModule],
+  providers: [OrderRepository, OrderMetricsService, OrderService],
   exports: [OrderService],
 })
 export class OrderModule {}

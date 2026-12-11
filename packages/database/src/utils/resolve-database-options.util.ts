@@ -6,11 +6,7 @@ import { Logger } from "@nestjs/common";
 
 import type { DatabaseFeatureRegistry } from "../database-feature.registry.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
-import type { EntityRepositoryConstructor } from "../types/entity-repository-constructor.type.js";
-import type { RepositoryEntity } from "../types/repository-entity.type.js";
-import { collectRepositoryEntities } from "./collect-repository-entities.util.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
-import { getRepositoryEntity } from "./get-repository-entity.util.js";
 import { hasExplicitConnectionTarget } from "./has-explicit-connection-target.util.js";
 import { loadDefaultConfig } from "./load-default-config.util.js";
 import { registerRepositoryBinding } from "./register-repository-binding.util.js";
@@ -26,7 +22,7 @@ import { registerRepositoryBinding } from "./register-repository-binding.util.js
  */
 export async function resolveDatabaseOptions(
   options: DatabaseModuleOptions | undefined,
-  registry: DatabaseFeatureRegistry,
+  registry: Pick<DatabaseFeatureRegistry, "resolve" | "getRepositoryBindings">,
   configService: ConfigService,
   asyncDriver?: DatabaseModuleOptions["driver"],
 ): Promise<MikroOrmModuleOptions> {
@@ -91,49 +87,34 @@ export async function resolveDatabaseOptions(
   }
 
   const features = await registry.resolve(rawOptions.contextName);
-  const repositories = features.flatMap(
-    (feature) => feature.repositories ?? [],
-  );
-  const { entitiesToRepositories, repositoryEntities } =
-    collectRepositoryEntities(repositories);
+  const bindings = registry.getRepositoryBindings();
   const hooks = features.flatMap(({ discovery }) =>
     discovery?.afterDiscovered ? [discovery] : [],
   );
-  if (hooks.length > 0 || repositories.length > 0) {
+  if (hooks.length > 0 || bindings.size > 0) {
     const rootDiscovery = resolvedOptions.discovery;
     resolvedOptions.discovery = {
       ...rootDiscovery,
       async afterDiscovered(metadata, platform) {
-        const expectedBindings = new Map<
-          RepositoryEntity,
-          EntityRepositoryConstructor
-        >();
-        for (const repository of repositories) {
-          const entity = getRepositoryEntity(repository);
-          if (!entity) {
-            continue;
-          }
+        for (const [entity, repository] of bindings) {
           const meta = metadata.has(entity) ? metadata.find(entity) : undefined;
           if (meta) {
-            const existing = meta.repository?.() as
-              | EntityRepositoryConstructor
-              | undefined;
+            const existing = meta.repository?.();
             if (existing && existing !== repository) {
               registerRepositoryBinding(
-                entitiesToRepositories,
+                bindings,
                 entity,
-                existing,
+                existing as typeof repository,
               );
             }
             meta.repository = () => repository;
-            expectedBindings.set(entity, repository);
           }
         }
         for (const hook of hooks) {
           await hook.afterDiscovered?.(metadata, platform);
         }
         await rootDiscovery?.afterDiscovered?.call(this, metadata, platform);
-        for (const [entity, repository] of expectedBindings) {
+        for (const [entity, repository] of bindings) {
           if (!metadata.has(entity)) {
             continue;
           }
@@ -151,7 +132,7 @@ export async function resolveDatabaseOptions(
   if (resolvedOptions.autoLoadEntities) {
     const contributed = [
       ...features.flatMap((feature) => feature.entities ?? []),
-      ...repositoryEntities,
+      ...bindings.keys(),
     ];
     resolvedOptions.entities = [
       ...new Set([...(resolvedOptions.entities ?? []), ...contributed]),

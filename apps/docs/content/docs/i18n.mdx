@@ -150,11 +150,8 @@ import { OrderExportService } from "./services/order-export.service.js";
 import { OrderNotificationService } from "./services/order-notification.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
-    I18nModule,
-  ],
-  providers: [OrderNotificationService, OrderExportService],
+  imports: [DatabaseModule, I18nModule],
+  providers: [OrderRepository, OrderNotificationService, OrderExportService],
   exports: [OrderNotificationService, OrderExportService],
 })
 export class OrderModule {}

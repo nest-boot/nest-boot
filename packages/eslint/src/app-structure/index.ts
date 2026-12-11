@@ -9,7 +9,6 @@ import { dependencies } from "./dependencies.js";
 import { moduleDefinition } from "./module-definition.js";
 import { moduleRegistration } from "./module-registration.js";
 import { noDatabaseModuleReexport } from "./no-database-module-reexport.js";
-import { noRepositoryExport } from "./no-repository-export.js";
 
 export const appStructure: ESLint.Plugin = {
   rules: {
@@ -19,7 +18,6 @@ export const appStructure: ESLint.Plugin = {
     "module-definition": moduleDefinition,
     "module-registration": moduleRegistration,
     "no-database-module-reexport": noDatabaseModuleReexport,
-    "no-repository-export": noRepositoryExport,
     "no-runtime-cycle": noRuntimeCycle,
     "reexported-dependencies": createLayerDependencyRule("app"),
     "to-one-relation-reference": toOneRelationReference,

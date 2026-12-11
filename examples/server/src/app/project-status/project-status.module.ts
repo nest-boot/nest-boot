@@ -11,12 +11,9 @@ import { WorkspaceProjectStatusesSubscriber } from './subscribers/workspace-proj
 import { ListProjectStatusesTool } from './tools/list-project-statuses.tool.js';
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [ProjectStatusRepository] }),
-    AuthModule,
-    GraphQLConnectionModule,
-  ],
+  imports: [DatabaseModule, AuthModule, GraphQLConnectionModule],
   providers: [
+    ProjectStatusRepository,
     ProjectStatusService,
     WorkspaceProjectStatusesResolver,
     ProjectStatusResolver,

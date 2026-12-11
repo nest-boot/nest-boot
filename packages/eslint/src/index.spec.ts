@@ -27,7 +27,6 @@ describe("@nest-boot/eslint public plugin API", () => {
       "database-no-repository-lookup",
       "database-prefer-repository",
       "database-repository-definition",
-      "database-repository-registration",
       "dependency-injection-parameter-name",
       "graphql-field-config-from-types",
       "graphql-field-definite-assignment",
@@ -56,7 +55,6 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/database-no-repository-lookup": "error",
       "nest-boot/database-prefer-repository": "error",
       "nest-boot/database-repository-definition": "error",
-      "nest-boot/database-repository-registration": "error",
       "nest-boot/dependency-injection-parameter-name": [
         "error",
         {

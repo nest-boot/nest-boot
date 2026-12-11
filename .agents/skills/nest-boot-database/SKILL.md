@@ -17,16 +17,17 @@ Use `@nest-boot/database` (`^8.5.0`) and MikroORM `^7.2.13` with UUIDv7 `BaseEnt
 2. **All to-one associations use `Ref<T>` (`ref: true`).**
    `@ManyToOne` and `@OneToOne` properties must pass `ref: true` (or use `@TenantManyToOne` / `@WorkspaceManyToOne` / `@UserManyToOne`, which enable `ref: true` automatically) and type the property as `Ref<Target>` (or `Ref<Target> | null`). This keeps foreign-key IDs accessible (`entity.project?.id`) without hidden lazy loads and powers DataLoader batching via `await entity.project.load({ dataloader: true })`.
 
-3. **Register `@Repository(Entity)` via `DatabaseModule.forFeature({ repositories })`.**
+3. **Register `@Repository(Entity)` classes in module `providers`.**
    - Declare `@Repository(Issue) export class IssueRepository extends EntityRepository<Issue> {}` without `@Injectable()` and without `@Entity({ repository })`.
-   - Register `DatabaseModule.forRoot()` / `forRootAsync(...)` once in `AppModule`. In the owning domain module, use `DatabaseModule.forFeature({ repositories: [IssueRepository] })` (or static `DatabaseModule` when only `EntityManager` is needed)—never call `.forRoot()` / `.forRootAsync()` in feature modules, do not put repositories in `@Module({ providers })`, do not import `DatabaseModule` alongside `forFeature`, and never export repositories from domain modules.
+   - Let MikroORM construct repositories. Omit constructors and Nest property injection (`@Inject()`, `@Optional()`). Inject dependencies into the service and pass values to query methods. Reserve static `provide`, `inject`, `useFactory`, `useClass`, `useValue`, and `useExisting` for Nest.
+   - Register `DatabaseModule.forRoot()` / `forRootAsync(...)` once in `AppModule`. In the owning module, use `imports: [DatabaseModule]` and `providers: [IssueRepository, IssueService]`. Export individual repositories only when needed. Use `DatabaseModule.forFeature(...)` / `forFeatureAsync(...)` for extra entities and discovery hooks. These imports already expose `DatabaseModule`.
    - When a custom repository exists for an entity, `@nest-boot/eslint` (`nest-boot/database-prefer-repository`) requires calling query/factory methods (`find*`, `count*`, `create`, `assign`, `upsert*`, `nativeUpdate`, `nativeDelete`, `qb`) on the injected `*Repository`, reserving `EntityManager` (`em`) strictly for Unit-of-Work boundaries (`persist`, `remove`, `flush`, `transactional`).
 
 4. **Keep custom repositories thin.**
    `EntityRepository<T>` already inherits all of `SqlEntityRepository<T>` plus `load(idOrEntity)`, `loadOrFail(idOrEntity)`, `findOneOrFail(where)` (throwing NestJS `NotFoundException`), and keyset-paginated `chunkById(where, { limit }, callback)`. Call standard `find`, `findOne`, `assign`, and `nativeDelete` directly inside domain Services instead of writing single-caller pass-through wrapper methods. Add custom methods on a Repository only when encapsulating raw SQL / recursive CTEs (`this.getEntityManager().execute(...)`), complex `QueryBuilder` pipelines, or cross-service locking primitives.
 
 5. **Run migrations and seeders through `nb database` (never `@mikro-orm/cli`).**
-   `src/cli.ts` (`CommandFactory.run(AppModule)`) loads the same application module as HTTP, so entities from `AuthModule`, `FileModule`, `QueueApiModule`, `CustomFieldModule`, and `DatabaseModule.forFeature` are discovered automatically without any `mikro-orm.config.ts`.
+   `src/cli.ts` (`CommandFactory.run(AppModule)`) loads the same application module as HTTP, so entities from repository providers, `AuthModule`, `FileModule`, `QueueApiModule`, `CustomFieldModule`, and `DatabaseModule.forFeature` are discovered automatically without any `mikro-orm.config.ts`.
 
 ## References
 

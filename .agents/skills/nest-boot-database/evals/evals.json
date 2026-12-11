@@ -4,19 +4,19 @@
     {
       "id": 1,
       "prompt": "帮我在 Nest Boot v8 项目里新建一个 Comment 实体和数据访问层：属于某个 Issue 和 Workspace，带软删除或回收站时间戳、正文全文检索，还要在 CommentService 里支持按游标批量扫描清理过期评论。请给出 Entity、Repository、Module 注册和迁移命令。",
-      "expected_output": "Defines Comment extending BaseEntity (with workspace/issue Ref<T> associations and @SearchableProperty), CommentRepository decorated with @Repository(Comment) extending EntityRepository<Comment>, DatabaseModule.forFeature({ repositories: [CommentRepository] }), chunkById batch iteration, and nb database migration create/up/check commands.",
+      "expected_output": "Defines Comment extending BaseEntity (with workspace/issue Ref<T> associations and @SearchableProperty), CommentRepository decorated with @Repository(Comment) extending EntityRepository<Comment>, providers: [CommentRepository], chunkById batch iteration, and nb database migration create/up/check commands.",
       "files": [],
       "expectations": [
         "Extends BaseEntity (UUIDv7 id) and types to-one relations as Ref<T> with ref: true (or @WorkspaceManyToOne)",
-        "Declares @Repository(Comment) class CommentRepository extends EntityRepository<Comment> without @Injectable() and without EntityService",
-        "Registers CommentRepository via DatabaseModule.forFeature({ repositories: [CommentRepository] }) and does not export CommentRepository",
+        "Declares @Repository(Comment) class CommentRepository extends EntityRepository<Comment> without @Injectable(), a custom constructor, Nest property injection, or EntityService",
+        "Registers CommentRepository with DatabaseModule imported and providers: [CommentRepository] and does not export CommentRepository",
         "Uses commentRepository.chunkById(...) for keyset-paginated batch cleanup and nb database migration create / up / check instead of mikro-orm CLI"
       ]
     },
     {
       "id": 2,
       "prompt": "We are migrating an older service that extends EntityService<Project>, uses @InjectRepository(Project) in another service, and has a mikro-orm.config.ts calling getDatabaseConfig() and withAuthDatabaseConfig(). How should this be rewritten for Nest Boot v8?",
-      "expected_output": "Removes EntityService, @InjectRepository, and mikro-orm.config.ts, replacing them with @Repository(Project) extending EntityRepository<Project>, DatabaseModule.forFeature({ repositories: [ProjectRepository] }), plain @Injectable() ProjectService, and src/cli.ts with nb database commands.",
+      "expected_output": "Removes EntityService, @InjectRepository, and mikro-orm.config.ts, replacing them with @Repository(Project) extending EntityRepository<Project>, providers: [ProjectRepository], plain @Injectable() ProjectService, and src/cli.ts with nb database commands.",
       "files": [],
       "expectations": [
         "States explicitly that EntityService, @InjectRepository, getRepositoryToken, getDatabaseConfig, withAuthDatabaseConfig, and mikro-orm.config.ts are removed in v8",

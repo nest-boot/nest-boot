@@ -76,12 +76,12 @@ import { OrderService } from "./services/order.service.js";
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
+    DatabaseModule,
     LoggerModule,
     QueueModule,
   ],
   controllers: [OrderController],
-  providers: [OrderQueue, OrderService, OrderProcessor],
+  providers: [OrderRepository, OrderQueue, OrderService, OrderProcessor],
   exports: [OrderService],
 })
 export class OrderModule {}

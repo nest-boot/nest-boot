@@ -44,7 +44,7 @@ export class IssueRepository extends EntityRepository<Issue> {
 Why single-table raw SQL belongs on `EntityRepository` instead of a helper Service or `utils/`:
 
 - `this.getEntityManager()` returns a typed `SqlEntityManager` and automatically resolves to the active transactional fork inside `this.em.transactional(...)` without threading `em` parameters or writing unsafe casts.
-- `app-structure/no-repository-export` guarantees the repository stays private to its owning module.
+- Register the repository in `providers` alongside an import of `DatabaseModule`. A repository stays private unless the owning module lists it in `exports`.
 - Keep ordinary `find`, `findOne`, `findOneOrFail`, `create`, `assign`, and `nativeDelete` calls directly in the owning Service—do not wrap single-use `FilterQuery` calls in pass-through repository methods.
 
 ## Built-In `EntityRepository` Methods

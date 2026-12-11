@@ -15,11 +15,8 @@ import { ProjectRepository } from "./repositories/project.repository.js";
 import { ProjectService } from "./services/project.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [ProjectRepository] }),
-    CustomFieldModule.forFeature([Project]),
-  ],
-  providers: [ProjectService],
+  imports: [DatabaseModule, CustomFieldModule.forFeature([Project])],
+  providers: [ProjectRepository, ProjectService],
   exports: [ProjectService],
 })
 export class ProjectModule {}

@@ -29,13 +29,9 @@ describe("DatabaseModule feature type contracts", () => {
     });
   });
 
-  it("accepts object options with optional entities, repositories, and discovery in forFeature", () => {
+  it("accepts object options with optional entities and discovery in forFeature", () => {
     expectTypeOf(
       DatabaseModule.forFeature({ entities: [TestEntity] }),
-    ).toEqualTypeOf<DynamicModule>();
-
-    expectTypeOf(
-      DatabaseModule.forFeature({ repositories: [TestEntityRepository] }),
     ).toEqualTypeOf<DynamicModule>();
 
     expectTypeOf(
@@ -69,13 +65,6 @@ describe("DatabaseModule feature type contracts", () => {
 
     expectTypeOf(
       DatabaseModule.forFeatureAsync({
-        repositories: [TestEntityRepository],
-        useFactory: () => ({}),
-      }),
-    ).toEqualTypeOf<DynamicModule>();
-
-    expectTypeOf(
-      DatabaseModule.forFeatureAsync({
         useFactory: () => ({
           discovery: {
             afterDiscovered: () => undefined,
@@ -99,24 +88,7 @@ describe("DatabaseModule feature type contracts", () => {
 
     expectTypeOf<
       Awaited<ReturnType<DatabaseModuleFeatureAsyncOptions["useFactory"]>>
-    >().toEqualTypeOf<
-      Omit<DatabaseModuleFeatureOptions, "contextName" | "repositories"> & {
-        repositories?: never;
-      }
-    >();
-
-    DatabaseModule.forFeatureAsync({
-      // @ts-expect-error repositories must be declared statically on forFeatureAsync
-      useFactory: () => ({ repositories: [TestEntityRepository] }),
-    });
-
-    DatabaseModule.forFeatureAsync({
-      useFactory: () => ({
-        entities: [TestEntity],
-        // @ts-expect-error repositories is forbidden even when combined with valid fields
-        repositories: [TestEntityRepository],
-      }),
-    });
+    >().toEqualTypeOf<Omit<DatabaseModuleFeatureOptions, "contextName">>();
 
     DatabaseModule.forFeatureAsync({
       // @ts-expect-error legacy entity array return value is no longer supported

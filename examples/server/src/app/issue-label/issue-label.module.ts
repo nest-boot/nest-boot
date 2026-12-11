@@ -27,15 +27,10 @@ const tools = [
 ];
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({
-      repositories: [IssueLabelRepository, IssueLabelAssignmentRepository],
-    }),
-    AuthModule,
-    GraphQLConnectionModule,
-    IssueModule,
-  ],
+  imports: [DatabaseModule, AuthModule, GraphQLConnectionModule, IssueModule],
   providers: [
+    IssueLabelRepository,
+    IssueLabelAssignmentRepository,
     IssueLabelService,
     IssueLabelResolver,
     IssueLabelsResolver,

@@ -23,7 +23,7 @@ Treat domain renaming as a coordinated contract and persistence evolution—neve
 
 3. **Move and rename authoritative source definitions first (`git mv`).**
    - Use `git mv` on directories and files to preserve Git blame history, updating filenames to match `@nest-boot/eslint/app` role conventions (`<stem>.entity.ts`, `<stem>.repository.ts`, `<stem>.service.ts`, etc.).
-   - Update class names, constructor DI parameter names (`nest-boot/dependency-injection-parameter-name`), `@Repository(NewEntity)`, `DatabaseModule.forFeature({ repositories: [NewEntityRepository] })`, and `registerEnumType(NewEnum, { name: "NewEnum" })`.
+   - Update class names, constructor DI parameter names (`nest-boot/dependency-injection-parameter-name`), `@Repository(NewEntity)`, `providers: [NewEntityRepository]`, and `registerEnumType(NewEnum, { name: "NewEnum" })`.
 
 4. **Author data-preserving database migrations (never `DROP` + `ADD` live tables/columns).**
    - Run `pnpm exec nb database migration create` and **inspect every generated SQL statement**.
