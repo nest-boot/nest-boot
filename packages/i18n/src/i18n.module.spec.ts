@@ -118,7 +118,7 @@ describe("I18nModule", () => {
 
     expect(apply).toHaveBeenCalledWith(i18nMiddleware);
     expect(dependencies).toHaveBeenCalledWith(RequestContextMiddleware);
-    expect(forRoutes).toHaveBeenCalledWith("*");
+    expect(forRoutes).toHaveBeenCalledWith("/{*path}");
 
     const optionsProvider = getProvider(MODULE_OPTIONS_TOKEN);
     const provider = getProvider(I18N);

@@ -200,6 +200,8 @@ export class AuthCoreModule {
       proxy.exclude(...this.options.middleware.excludeRoutes);
     }
 
-    proxy.forRoutes(...(this.options.middleware?.includeRoutes ?? ["*"]));
+    proxy.forRoutes(
+      ...(this.options.middleware?.includeRoutes ?? ["/{*path}"]),
+    );
   }
 }

@@ -64,6 +64,6 @@ export class RequestContextModule {
     this.middlewareManager
       .apply(this.requestContextMiddleware)
       .disableGlobalExcludeRoutes()
-      .forRoutes("*");
+      .forRoutes("/{*path}");
   }
 }

@@ -129,7 +129,7 @@ export class AppModule {}
 | `basePath`       | `string`                                                                                       | `"/auth"`                     | Better Auth HTTP 回调处理器的相对挂载路径（自动遵循 NestJS 全局路由前缀）。       |
 | `secret`         | `string`                                                                                       | `AUTH_SECRET` 或 `APP_SECRET` | 高熵主密钥（`>= 32` 个字符），用于签名会话 Cookie 与加密 OAuth 状态/令牌。        |
 | `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                   | 允许发起浏览器端认证请求的可信源列表。                                            |
-| `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["*"] }`    | 控制需要执行 `AuthMiddleware` 的 NestJS 路由范围。                                |
+| `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["/{*path}"] }`    | 控制需要执行 `AuthMiddleware` 的 NestJS 路由范围。                                |
 | `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                   | 同步回调函数，用于向请求级 `AuthAbility` 注册应用自定义的 CASL 规则。             |
 
 > **全局禁止注册开关：** 在环境变量中设置 `AUTH_DISABLE_SIGN_UP=true`，可一键关闭邮箱密码、内置社交登录与 OIDC 的新用户注册（除非在代码选项中显式覆盖）。
