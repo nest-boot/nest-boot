@@ -10,6 +10,7 @@ import { JobProcessor } from "./processors/job.processor.js";
 import { JobQueue } from "./queues/job.queue.js";
 import { JobRepository } from "./repositories/job.repository.js";
 import { JobService } from "./services/job.service.js";
+import { JobHistoryService } from "./services/job-history.service.js";
 
 /** Singleton core module hosting job queue, processor, and service. */
 @Module({
@@ -20,7 +21,13 @@ import { JobService } from "./services/job.service.js";
     RequestContextModule,
     DatabaseModule.forFeature({ entities: [Job] }),
   ],
-  providers: [JobRepository, JobQueue, JobProcessor, JobService],
+  providers: [
+    JobRepository,
+    JobQueue,
+    JobProcessor,
+    JobHistoryService,
+    JobService,
+  ],
   exports: [JobService],
 })
 export class QueueApiCoreModule {}

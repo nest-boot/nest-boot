@@ -15,6 +15,8 @@ Verify the host project's `package.json`, `tsconfig.json`, and `eslint.config.*`
 - **TSConfig presets**: `@nest-boot/tsconfig/app.json` + `app.build.json` for applications (`@/*` mapped to `src/*`); `@nest-boot/tsconfig/library.json` + `library.build.json` for publishable packages.
 - **ESLint presets**: `@nest-boot/eslint/app` for applications, `@nest-boot/eslint/library` for packages, `@nest-boot/eslint/base` for generic TypeScript workspaces.
 
+Application and library controllers, resolvers, processors, schedulers, commands and Mastra providers call the owning service for persistence. Both ESLint presets check direct ORM handles and repository imports, including repositories exported by another package.
+
 ## Core Architectural Principles
 
 1. **Direct singleton module imports (no `@Global()` wrapper modules).**

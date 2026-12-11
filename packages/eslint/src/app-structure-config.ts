@@ -3,6 +3,11 @@ import checkFile from "eslint-plugin-check-file";
 
 import { appStructure } from "./app-structure/index.js";
 import {
+  dynamicEntryDatabaseImport,
+  dynamicSupportDatabaseImport,
+  supportRestrictedDatabaseImportsRule,
+} from "./structure/persistence-imports.js";
+import {
   entryDirectories,
   entryFiles,
   mastraDirectories,
@@ -49,60 +54,6 @@ const misplacedEnum = {
   message:
     "Declare the enum in enums/<name>.enum.ts instead of inlining it in another role file.",
 };
-// Dynamic imports expose the whole module rather than individual import names.
-const databaseSource = String.raw`/^(?:@mikro-orm\u002F.+|@nest-boot\u002F(?:database|graphql-connection))$/`;
-const dynamicDatabaseImportSelector = `ImportExpression:matches([source.value=${databaseSource}], [source.expressions.length=0][source.quasis.0.value.cooked=${databaseSource}])`;
-const dynamicEntryDatabaseImport = {
-  selector: dynamicDatabaseImportSelector,
-  message:
-    "Access persistence and connection queries through a domain service instead of importing database modules dynamically.",
-};
-const dynamicSupportDatabaseImport = {
-  selector: dynamicDatabaseImportSelector,
-  message:
-    "Keep utilities and support definitions pure; move persistence queries to a custom EntityRepository and orchestration to a domain service.",
-};
-const restrictedDatabaseHandlePattern =
-  "^(?:[A-Za-z]*(?:EntityManager|EntityRepository|MikroORM)|Repository|Inject(?:EntityManager|Repository|MikroORMs?)|get(?:EntityManager|Repository|MikroORM)Token)$";
-
-/**
- * Builds `no-restricted-imports` options blocking runtime database and connection handles.
- * @param connectionMessage - Diagnostic shown when importing `ConnectionManager`.
- * @param databaseMessage - Diagnostic shown when importing runtime ORM persistence handles.
- * @returns Rule entry for `no-restricted-imports`.
- */
-function createRestrictedDatabaseImportsRule(
-  connectionMessage: string,
-  databaseMessage: string,
-): Linter.RuleEntry {
-  return [
-    "error",
-    {
-      paths: [
-        {
-          name: "@nest-boot/graphql-connection",
-          importNames: ["ConnectionManager"],
-          message: connectionMessage,
-        },
-      ],
-      // Non-service layers can still use ORM query/reference types in signatures.
-      patterns: [
-        {
-          group: ["@mikro-orm/*", "@nest-boot/database"],
-          importNamePattern: restrictedDatabaseHandlePattern,
-          message: databaseMessage,
-        },
-      ],
-    },
-  ];
-}
-
-const supportRestrictedDatabaseImportsRule =
-  createRestrictedDatabaseImportsRule(
-    "Keep utilities and support definitions pure; run connection queries in a domain service instead.",
-    "Keep utilities and support definitions pure; move database queries to a custom EntityRepository or domain service instead.",
-  );
-
 const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/module-definition",
@@ -171,10 +122,6 @@ const structure: Linter.Config[] = [
         ),
       ],
       "check-file/no-index": "error",
-      "check-file/filename-blocklist": [
-        "error",
-        { "**/*.inputs.ts": "*.input.ts" },
-      ],
       "app-structure/dependencies": [
         "error",
         {
@@ -331,30 +278,11 @@ const structure: Linter.Config[] = [
     },
   },
   {
-    name: "@nest-boot/eslint/app/runtime-imports",
-    files: appFiles,
-    ignores: testFiles,
-    settings: {
-      "import-x/extensions": [".ts", ".js", ".mjs", ".cjs"],
-    },
-    // A pair of domains may reference each other without forming a file cycle.
-    rules: { "app-structure/no-runtime-cycle": "error" },
-  },
-  {
     name: "@nest-boot/eslint/app/enums",
     files: appFiles,
     ignores: [enumFiles, ...testFiles],
     rules: {
       "no-restricted-syntax": ["error", obsoleteCommonImport, misplacedEnum],
-    },
-  },
-  {
-    name: "@nest-boot/eslint/app/entity-references",
-    files: ["src/app/**/*.entity.ts"],
-    rules: {
-      "no-restricted-syntax": ["error", obsoleteCommonImport, misplacedEnum],
-      "app-structure/entity-base-class": "error",
-      "app-structure/to-one-relation-reference": "error",
     },
   },
   {
@@ -367,10 +295,6 @@ const structure: Linter.Config[] = [
         misplacedEnum,
         dynamicEntryDatabaseImport,
       ],
-      "no-restricted-imports": createRestrictedDatabaseImportsRule(
-        "Run connection queries in a domain service instead of importing ConnectionManager in an entry or Mastra class.",
-        "Access persistence through a domain service instead of importing database handles in an entry or Mastra class.",
-      ),
     },
   },
   {
@@ -457,8 +381,6 @@ const structure: Linter.Config[] = [
   {
     name: "@nest-boot/eslint/app/reexported-dependencies",
     files: [
-      `src/app/${entryFiles}`,
-      `src/app/${mastraFiles}`,
       `src/app/${serviceFiles}`,
       `src/app/${subscriberFiles}`,
       `src/app/${repositoryFiles}`,

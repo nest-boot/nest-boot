@@ -45,6 +45,8 @@ All presets target TypeScript `^6.0.0`, `"module": "nodenext"`, `"moduleResoluti
 | `@nest-boot/eslint/eslint-plugin`                    | Custom ESLint plugin packages (adds `eslint-plugin-eslint-plugin` metadata checks)                                                                                                                                          |
 | `@nest-boot/eslint` (`nestBoot.configs.recommended`) | Standalone plugin integration on top of an existing TypeScript ESLint setup (`projectService: true` required)                                                                                                               |
 
+Application and library entry points (controllers, resolvers, queue processors, commands and schedulers) and Mastra providers call domain services for persistence. Both presets flag database handles and repository classes, including Nest Boot and MikroORM repositories re-exported by other packages. Entries can import services and model types. For example, `import type * as Models from "./models.js"` may use `Models.Task` even if the same module also exports `TaskRepository`. Using `Models.TaskRepository` as a dependency is reported.
+
 ### Application Preset
 
 ```js title="eslint.config.mjs"

@@ -4,6 +4,7 @@ import { type Job } from "@nest-boot/queue";
 import { JobEntity, JobStatus } from "../../src/index.js";
 import { JobProcessor } from "../../src/processors/job.processor.js";
 import type { JobQueue } from "../../src/queues/job.queue.js";
+import { JobHistoryService } from "../../src/services/job-history.service.js";
 import { testRepositories } from "../fixtures/repositories.fixture.js";
 import { createPostgresFixture } from "../postgres.fixture.js";
 
@@ -19,7 +20,9 @@ describe("Job history persistence in PostgreSQL", () => {
       entities: [JobEntity],
     });
     await orm.schema.create();
-    processor = new JobProcessor(testRepositories(orm.em).job);
+    processor = new JobProcessor(
+      new JobHistoryService(testRepositories(orm.em).job),
+    );
   });
   afterEach(async () => {
     vi.restoreAllMocks();

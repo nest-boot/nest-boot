@@ -4,14 +4,12 @@ import checkFile from "eslint-plugin-check-file";
 import { configurableModule } from "./library-structure/configurable-module.js";
 import { libraryDeclarations } from "./library-structure/declarations.js";
 import { moduleDefinitionSibling } from "./library-structure/module-definition-sibling.js";
-import { entityBaseClass } from "./structure/entity-base-class.js";
 import { createLayerDependencyRule } from "./structure/layer-dependencies.js";
-import { noRuntimeCycle } from "./structure/no-runtime-cycle.js";
 import {
   entryDirectories,
   mastraDirectories,
 } from "./structure/role-directories.js";
-import { toOneRelationReference } from "./structure/to-one-relation-reference.js";
+import { sharedStructureRules } from "./structure/shared-rules.js";
 
 const directories = {
   ...entryDirectories,
@@ -64,10 +62,6 @@ const structure: Linter.Config[] = [
     ignores: [`**/index.${segment}.{spec,spec-d}.ts`],
     plugins: { "check-file": checkFile },
     rules: {
-      "check-file/filename-blocklist": [
-        "error",
-        { "**/*.inputs.ts": "*.input.ts" },
-      ],
       "check-file/folder-match-with-fex": [
         "error",
         Object.fromEntries(
@@ -147,20 +141,17 @@ const structure: Linter.Config[] = [
     plugins: {
       "library-structure": {
         rules: {
+          ...sharedStructureRules,
           declarations: libraryDeclarations,
-          "entity-base-class": entityBaseClass,
           "layer-dependencies": createLayerDependencyRule("library"),
-          "to-one-relation-reference": toOneRelationReference,
-          "no-runtime-cycle": noRuntimeCycle,
+
           "configurable-module": configurableModule,
           "module-definition-sibling": moduleDefinitionSibling,
         } as unknown as NonNullable<ESLint.Plugin["rules"]>,
       },
     },
-    settings: { "import-x/extensions": [".ts", ".js", ".mjs", ".cjs"] },
     rules: {
       "library-structure/declarations": "error",
-      "library-structure/no-runtime-cycle": "error",
     },
   },
   {
@@ -168,13 +159,6 @@ const structure: Linter.Config[] = [
       "src/**/*.{repository,service,entity,entity-schema,dto,input,object,connection,args,connection-definition,enum,schema}.ts",
     ],
     rules: { "library-structure/layer-dependencies": "error" },
-  },
-  {
-    files: ["src/**/*.entity.ts"],
-    rules: {
-      "library-structure/entity-base-class": "error",
-      "library-structure/to-one-relation-reference": "error",
-    },
   },
 ];
 

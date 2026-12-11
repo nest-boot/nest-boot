@@ -21,6 +21,7 @@ const lint = new ESLint({
       ({ rules }) =>
         rules?.['app-structure/module-definition'] !== undefined ||
         rules?.['app-structure/class-definition'] !== undefined ||
+        rules?.['check-file/filename-blocklist'] !== undefined ||
         rules?.['check-file/filename-naming-convention'] !== undefined,
     ),
   ],
