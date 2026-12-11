@@ -16,9 +16,12 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<JwtModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<Required<JwtModuleExtrasOptions>>(
-    { path: "/.well-known/jwks.json", decorators: [Public()] },
-    (definition, { path, decorators }) => ({
+  .setExtras<JwtModuleExtrasOptions>(
+    { path: undefined, decorators: undefined },
+    (
+      definition,
+      { path = "/.well-known/jwks.json", decorators = [Public()] },
+    ) => ({
       ...definition,
       controllers: [
         ...(definition.controllers ?? []),

@@ -68,8 +68,8 @@ const { ConfigurableModuleClass } = new ConfigurableModuleBuilder<
   Record<string, never>
 >()
   .setClassMethodName("forRoot")
-  .setExtras<{ decorators: readonly ClassDecorator[] }>(
-    { decorators: [] },
+  .setExtras<{ decorators?: readonly ClassDecorator[] }>(
+    { decorators: undefined },
     (definition, { decorators }) => ({
       ...definition,
       providers: [

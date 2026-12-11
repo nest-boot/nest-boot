@@ -17,9 +17,9 @@ import { createDynamicResolver } from "@nest-boot/graphql";
 export const { ConfigurableModuleClass } =
   new ConfigurableModuleBuilder<UploadModuleOptions>()
     .setClassMethodName("forRoot")
-    .setExtras<{ decorators: readonly ClassDecorator[] }>(
-      { decorators: [] },
-      (definition, { decorators }) => ({
+    .setExtras<{ decorators?: readonly ClassDecorator[] }>(
+      { decorators: undefined },
+      (definition, { decorators = [] }) => ({
         ...definition,
         providers: [
           ...(definition.providers ?? []),

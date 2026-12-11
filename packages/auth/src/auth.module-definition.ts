@@ -16,9 +16,9 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
     optionsInjectionToken: RAW_OPTIONS_TOKEN,
   })
     .setClassMethodName("forRoot")
-    .setExtras<Required<AuthModuleExtrasOptions>>(
-      { features: {} },
-      (definition, { features }) => ({
+    .setExtras<AuthModuleExtrasOptions>(
+      { features: undefined },
+      (definition, { features = {} }) => ({
         ...definition,
         imports: [
           ...(definition.imports ?? []),

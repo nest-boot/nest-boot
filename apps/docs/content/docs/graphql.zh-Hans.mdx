@@ -216,9 +216,9 @@ import { StatusResolver } from "./resolvers/status.resolver.js";
 export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
   new ConfigurableModuleBuilder<object>()
     .setClassMethodName("forRoot")
-    .setExtras<{ decorators: readonly ClassDecorator[] }>(
-      { decorators: [] },
-      (definition, { decorators }) => {
+    .setExtras<{ decorators?: readonly ClassDecorator[] }>(
+      { decorators: undefined },
+      (definition, { decorators = [] }) => {
         const ConfiguredResolver = createDynamicResolver(StatusResolver, decorators);
 
         return {
