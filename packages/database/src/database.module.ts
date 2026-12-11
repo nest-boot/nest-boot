@@ -1,25 +1,16 @@
 import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { type DynamicModule, Inject, Module, Optional } from "@nestjs/common";
 
-import {
-  DATABASE_ASYNC_DRIVER,
-  DATABASE_FEATURE_REGISTRATION,
-} from "./database.constants.js";
-import {
-  ASYNC_OPTIONS_TYPE,
-  ConfigurableModuleClass,
-  OPTIONS_TYPE,
-} from "./database.module-definition.js";
+import { DATABASE_FEATURE_REGISTRATION } from "./database.constants.js";
+import { ConfigurableModuleClass } from "./database.module-definition.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
 import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
 import type { DatabaseFeatureRegistration } from "./interfaces/database-feature-registration.interface.js";
 import type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
-import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import type { EntityRepositoryConstructor } from "./types/entity-repository-constructor.type.js";
 import { createRepositoryProviders } from "./utils/create-repository-providers.util.js";
 import { getRepositoryEntity } from "./utils/get-repository-entity.util.js";
-import { registerDriverProviders } from "./utils/register-driver-providers.util.js";
 
 /**
  * MikroORM integration module with request-scoped entity manager.
@@ -33,68 +24,6 @@ import { registerDriverProviders } from "./utils/register-driver-providers.util.
   exports: [DatabaseCoreModule],
 })
 export class DatabaseModule extends ConfigurableModuleClass {
-  /**
-   * Registers the DatabaseModule with the given options.
-   * @param options - MikroORM configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRoot(options: typeof OPTIONS_TYPE = {}): DynamicModule {
-    const dynamicModule = super.forRoot(options);
-    const driverProviders = registerDriverProviders(
-      DatabaseCoreModule,
-      options.driver,
-    );
-
-    return {
-      ...dynamicModule,
-      providers: [
-        ...(dynamicModule.providers ?? []),
-        ...driverProviders.providers,
-      ],
-      exports: [...(dynamicModule.exports ?? []), ...driverProviders.exports],
-    };
-  }
-
-  /**
-   * Registers the DatabaseModule asynchronously with factory functions.
-   * @param options - Async configuration options
-   * @returns Dynamic module configuration
-   */
-  static override forRootAsync(
-    options: typeof ASYNC_OPTIONS_TYPE & {
-      driver?: DatabaseModuleOptions["driver"];
-    },
-  ): DynamicModule {
-    const { driver, ...asyncOptions } = options;
-    const dynamicModule = super.forRootAsync(asyncOptions);
-    const driverProviders = registerDriverProviders(DatabaseCoreModule, driver);
-    const hostModule = dynamicModule.imports?.[0] as DynamicModule | undefined;
-
-    return {
-      ...dynamicModule,
-      ...(driver && hostModule
-        ? {
-            imports: [
-              {
-                ...hostModule,
-                providers: [
-                  ...(hostModule.providers ?? []),
-                  { provide: DATABASE_ASYNC_DRIVER, useValue: driver },
-                ],
-                exports: [...(hostModule.exports ?? []), DATABASE_ASYNC_DRIVER],
-              },
-              ...(dynamicModule.imports?.slice(1) ?? []),
-            ],
-          }
-        : {}),
-      providers: [
-        ...(dynamicModule.providers ?? []),
-        ...driverProviders.providers,
-      ],
-      exports: [...(dynamicModule.exports ?? []), ...driverProviders.exports],
-    };
-  }
-
   private static createFeatureHostModule() {
     class HostModule extends DatabaseFeatureHostModule {}
     Module({})(HostModule);

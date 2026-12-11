@@ -8,15 +8,16 @@ import { Test } from "@nestjs/testing";
 
 import { TestEntity } from "../test/entities/test.entity.js";
 import {
+  BASE_MODULE_OPTIONS_TOKEN,
   DATABASE_FEATURE_REGISTRATION,
   MODULE_OPTIONS_TOKEN,
 } from "./database.constants.js";
-import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
 import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
 import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
 import { DatabaseModule, EntityRepository, Repository } from "./index.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
+import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
 
 /**
@@ -28,7 +29,7 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
  * @returns Resolved MikroORM options object.
  */
 async function runResolveDatabaseOptions(
-  options: Parameters<typeof DatabaseModule.forRoot>[0],
+  options: DatabaseModuleOptions | undefined,
   configService = new ConfigService({}),
   registry: Pick<DatabaseFeatureRegistry, "resolve"> = {
     resolve: () =>
@@ -52,6 +53,7 @@ describe("DatabaseModule", () => {
   it("should register synchronous options", () => {
     const options = {
       autoLoadEntities: true,
+      driver: PostgreSqlDriver,
     };
     const dynamicModule = DatabaseModule.forRoot(options);
     const hostModule = dynamicModule.imports?.[0] as DynamicModule;
@@ -288,6 +290,7 @@ describe("DatabaseModule", () => {
       close,
       em: {
         fork,
+        getConnection: () => ({}),
       },
     } as unknown as MikroORM;
     const registerMiddleware = vi
@@ -328,6 +331,7 @@ describe("DatabaseModule", () => {
     expect(ctx.set).toHaveBeenCalledWith(EntityManager, forkedEm);
 
     await moduleRef.close();
+    expect(close).toHaveBeenCalledOnce();
   });
 
   it("should resolve default module options synchronously without ORM side effects when base options are missing", () => {
@@ -368,7 +372,7 @@ describe("DatabaseModule", () => {
       runResolveDatabaseOptions({
         dbName: "memory://",
         subscribers: [],
-      } as Parameters<typeof DatabaseModule.forRoot>[0]),
+      } as unknown as DatabaseModuleOptions),
     ).rejects.toThrow(
       'DatabaseModuleOptions does not support "subscribers". Register EventSubscriber classes as @Injectable() providers in their owning module and call em.getEventManager().registerSubscriber(this) in the constructor.',
     );
@@ -376,7 +380,7 @@ describe("DatabaseModule", () => {
     const config = await runResolveDatabaseOptions({
       dbName: "memory://",
       subscribers: undefined,
-    } as Parameters<typeof DatabaseModule.forRoot>[0]);
+    });
     expect(config).not.toHaveProperty("subscribers");
   });
 

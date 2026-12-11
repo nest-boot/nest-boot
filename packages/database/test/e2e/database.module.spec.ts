@@ -1,52 +1,98 @@
-import { MikroORM } from "@mikro-orm/core";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
 import {
   EntityManager as PgliteEntityManager,
+  MikroORM as PgliteMikroORM,
   PgliteDriver,
 } from "@mikro-orm/pglite";
 import { Injectable, Module } from "@nestjs/common";
+import { MODULE_METADATA } from "@nestjs/common/constants.js";
 import { Test } from "@nestjs/testing";
 
+import { DatabaseCoreModule } from "../../src/database-core.module.js";
 import { DatabaseModule } from "../../src/index.js";
 import { TestEntity } from "../entities/test.entity.js";
 
 describe("DatabaseModule driver integration", () => {
-  it("registers the driver-specific entity manager and exposes it to feature modules importing bare DatabaseModule", async () => {
-    @Injectable()
-    class ScopedFeatureService {
-      constructor(readonly pgliteEntityManager: PgliteEntityManager) {}
-    }
+  it.each(["forRoot", "forRootAsync"] as const)(
+    "%s exposes driver aliases to feature modules importing bare DatabaseModule",
+    async (method) => {
+      @Injectable()
+      class ScopedFeatureService {
+        constructor(
+          readonly pgliteMikroORM: PgliteMikroORM,
+          readonly pgliteEntityManager: PgliteEntityManager,
+        ) {}
+      }
 
-    @Module({
-      imports: [DatabaseModule],
-      providers: [ScopedFeatureService],
-      exports: [ScopedFeatureService],
-    })
-    class ScopedFeatureModule {}
+      @Module({
+        imports: [DatabaseModule],
+        providers: [ScopedFeatureService],
+        exports: [ScopedFeatureService],
+      })
+      class ScopedFeatureModule {}
 
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        ScopedFeatureModule,
-        DatabaseModule.forRoot({
-          driver: PgliteDriver,
-          dbName: "memory://",
-          entities: [TestEntity],
-        }),
-      ],
-    }).compile();
+      const externalOrm = {};
+      const externalEntityManager = {};
+      @Module({
+        providers: [
+          { provide: MikroORM, useValue: externalOrm },
+          { provide: EntityManager, useValue: externalEntityManager },
+        ],
+        exports: [MikroORM, EntityManager],
+      })
+      class ExternalConnectionModule {}
 
-    await moduleRef.init();
+      const options = { dbName: "memory://", entities: [TestEntity] };
+      const metadataKeys = [MODULE_METADATA.PROVIDERS, MODULE_METADATA.EXPORTS];
+      const coreMetadata = metadataKeys.map(
+        (key) => Reflect.getOwnMetadata(key, DatabaseCoreModule) as unknown,
+      );
+      const registration =
+        method === "forRoot"
+          ? DatabaseModule.forRoot({ driver: PgliteDriver, ...options })
+          : DatabaseModule.forRootAsync({
+              driver: PgliteDriver,
+              imports: [ExternalConnectionModule],
+              inject: [MikroORM, EntityManager],
+              useFactory: (orm: MikroORM, em: EntityManager) => {
+                expect(orm).toBe(externalOrm);
+                expect(em).toBe(externalEntityManager);
+                return options;
+              },
+            });
 
-    const orm = moduleRef.get(MikroORM);
+      for (const [index, key] of metadataKeys.entries()) {
+        expect(Reflect.getOwnMetadata(key, DatabaseCoreModule) as unknown).toBe(
+          coreMetadata[index],
+        );
+      }
 
-    expect(moduleRef.get(PgliteEntityManager)).toBe(orm.em);
-    expect(moduleRef.get(ScopedFeatureService).pgliteEntityManager).toBe(
-      orm.em,
-    );
-    expect(orm.config.get("metadataCache").enabled).toBe(false);
-    expect(orm.config.get("schemaGenerator").ignoreSchema).toEqual(["mastra"]);
+      const moduleRef = await Test.createTestingModule({
+        imports: [ScopedFeatureModule, registration],
+      }).compile();
 
-    await moduleRef.close();
-  });
+      try {
+        await moduleRef.init();
+        const orm = moduleRef
+          .select(DatabaseCoreModule)
+          .get(MikroORM, { strict: true });
+        const feature = moduleRef.get(ScopedFeatureService);
+        const root = moduleRef.select(registration);
+
+        expect(orm.em.getDriver()).toBeInstanceOf(PgliteDriver);
+        expect(feature.pgliteMikroORM).toBe(orm);
+        expect(feature.pgliteEntityManager).toBe(orm.em);
+        expect(root.get(PgliteMikroORM, { strict: true })).toBe(orm);
+        expect(root.get(PgliteEntityManager, { strict: true })).toBe(orm.em);
+        expect(orm.config.get("metadataCache").enabled).toBe(false);
+        expect(orm.config.get("schemaGenerator").ignoreSchema).toEqual([
+          "mastra",
+        ]);
+      } finally {
+        await moduleRef.close();
+      }
+    },
+  );
 
   it("ignores the mastra schema during live schema diff by default and allows overriding", async () => {
     const defaultModuleRef = await Test.createTestingModule({
@@ -103,45 +149,6 @@ describe("DatabaseModule driver integration", () => {
       expect(updateSql).toContain('drop schema if exists "mastra"');
     } finally {
       await overrideModuleRef.close();
-    }
-  });
-
-  it("uses top-level driver as the runtime fallback in forRootAsync when useFactory omits driver", async () => {
-    const previousDatabaseUrl = process.env.DATABASE_URL;
-    delete process.env.DATABASE_URL;
-
-    let moduleRef:
-      | Awaited<
-          ReturnType<ReturnType<typeof Test.createTestingModule>["compile"]>
-        >
-      | undefined;
-
-    try {
-      moduleRef = await Test.createTestingModule({
-        imports: [
-          DatabaseModule.forRootAsync({
-            driver: PgliteDriver,
-            useFactory: async () => {
-              await Promise.resolve();
-              return {
-                dbName: "memory://",
-                entities: [TestEntity],
-              };
-            },
-          }),
-        ],
-      }).compile();
-
-      await moduleRef.init();
-      const orm = moduleRef.get(MikroORM);
-      expect(moduleRef.get(PgliteEntityManager)).toBe(orm.em);
-    } finally {
-      if (previousDatabaseUrl === undefined) {
-        delete process.env.DATABASE_URL;
-      } else {
-        process.env.DATABASE_URL = previousDatabaseUrl;
-      }
-      await moduleRef?.close();
     }
   });
 

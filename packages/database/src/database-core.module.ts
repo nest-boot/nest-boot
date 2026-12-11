@@ -24,15 +24,16 @@ import { DiscoveryModule } from "@nestjs/core";
 
 import { databaseCommands } from "./commands/index.js";
 import {
+  BASE_MODULE_OPTIONS_TOKEN,
   DATABASE_ASYNC_DRIVER,
+  DATABASE_ENTITY_MANAGER,
+  DATABASE_ORM,
   MODULE_OPTIONS_TOKEN,
 } from "./database.constants.js";
 import { DatabaseHealthIndicator } from "./database.health-indicator.js";
-import { BASE_MODULE_OPTIONS_TOKEN } from "./database.module-definition.js";
 import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import { closeDatabaseConnection } from "./utils/close-database-connection.util.js";
-import { resetDriverProviders } from "./utils/reset-driver-providers.util.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
 import { trackPgliteOwnership } from "./utils/track-pglite-ownership.util.js";
 
@@ -98,11 +99,16 @@ import { trackPgliteOwnership } from "./utils/track-pglite-ownership.util.js";
       inject: [MikroORM],
       useFactory: (orm: MikroORM) => orm.em,
     },
+    // Driver aliases must resolve these providers even when async imports export the same class tokens.
+    { provide: DATABASE_ORM, useExisting: MikroORM },
+    { provide: DATABASE_ENTITY_MANAGER, useExisting: EntityManager },
   ],
   exports: [
     MIKRO_ORM_MODULE_OPTIONS,
     MikroORM,
     EntityManager,
+    DATABASE_ORM,
+    DATABASE_ENTITY_MANAGER,
     DatabaseFeatureRegistry,
   ],
 })
@@ -138,6 +144,5 @@ export class DatabaseCoreModule implements OnModuleInit, OnApplicationShutdown {
     await closeDatabaseConnection(this.orm);
     BaseDatabaseModule.clearStorage();
     CONTEXT_NAMES.length = 0;
-    resetDriverProviders(DatabaseCoreModule);
   }
 }

@@ -10,6 +10,8 @@ export const CONNECTION_TARGET_OPTION_KEYS = [
   "replicas",
 ] as const satisfies readonly (keyof DatabaseModuleOptions)[];
 
+export const BASE_MODULE_OPTIONS_TOKEN = Symbol("DatabaseRootOptions");
+
 export const MODULE_OPTIONS_TOKEN = Symbol("DATABASE_MODULE_OPTIONS");
 
 export const DATABASE_FEATURE_REGISTRATION = Symbol(
@@ -18,11 +20,10 @@ export const DATABASE_FEATURE_REGISTRATION = Symbol(
 
 export const DATABASE_ASYNC_DRIVER = Symbol("DatabaseAsyncDriver");
 
-export const REPOSITORY_ENTITY_METADATA = Symbol("RepositoryEntity");
+export const DATABASE_ORM = Symbol("DatabaseOrm");
 
-export const INITIAL_CORE_METADATA = new WeakMap<
-  object,
-  { providers: unknown[]; exports: unknown[] }
->();
+export const DATABASE_ENTITY_MANAGER = Symbol("DatabaseEntityManager");
+
+export const REPOSITORY_ENTITY_METADATA = Symbol("RepositoryEntity");
 
 export const PGLITE_OWNERSHIP = new WeakMap<object, boolean>();
