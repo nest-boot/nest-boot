@@ -180,7 +180,7 @@ Applications register `SmsModule.forRoot()` / `SmsModule.forRootAsync(...)` once
 
 ## 3. `createDynamicController`
 
-Use `createDynamicController(Base, decorators?, name?)` in `setExtras()` to create a subclass. Decorators run in array order. Apply `Controller({ path, version: VERSION_NEUTRAL })` last to register an unversioned endpoint. A replacement class must extend the class passed to its decorator. The final `Controller()` sets the controller options, including scope and host.
+Use `createDynamicController(Base, decorators?, name?)` in `setExtras()` to create a subclass. Decorators run in array order. Apply `Controller({ path, version: VERSION_NEUTRAL })` last to register an unversioned endpoint. Decorators cannot replace the controller class. The final `Controller()` sets the controller options, including scope and host.
 
 ```ts title="packages/sms/src/sms.module-definition.ts"
 import {

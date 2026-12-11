@@ -1,4 +1,4 @@
-import { Controller,Get, Header } from "@nestjs/common";
+import { Controller, Get, Header } from "@nestjs/common";
 import type { JSONWebKeySet } from "jose";
 
 import { JwtService } from "../services/jwt.service.js";

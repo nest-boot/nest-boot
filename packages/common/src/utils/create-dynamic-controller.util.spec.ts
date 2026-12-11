@@ -12,7 +12,10 @@ describe("createDynamicController", () => {
 
   it("decorates each registration independently and leaves the base class unchanged", () => {
     class Base {}
-    const First = createDynamicController(Base, [SetMetadata("tag", "first")]);
+    const First = createDynamicController(Base, [
+      (target) => target,
+      SetMetadata("tag", "first"),
+    ]);
     const Second = createDynamicController(Base);
 
     expect(First.name).toBe(Base.name);
@@ -22,27 +25,15 @@ describe("createDynamicController", () => {
     expect(Reflect.getMetadata("tag", Base)).toBeUndefined();
   });
 
-  it("preserves metadata through a replacement subclass", () => {
+  it("rejects replacement subclasses before applying later decorators", () => {
     class Base {}
-    const extend = ((target: typeof Base) =>
+    const replace = ((target: typeof Base) =>
       class extends target {}) as ClassDecorator;
-    const controller = createDynamicController(Base, [
-      SetMetadata("before", true),
-      extend,
-      SetMetadata("after", true),
-    ]);
-    expect(Reflect.getMetadata("before", controller)).toBe(true);
-    expect(Reflect.getOwnMetadata("after", controller)).toBe(true);
-  });
+    const next = vi.fn();
 
-  it("rejects a replacement that would discard earlier decorators", () => {
-    class Base {}
-    class UnrelatedRegistration extends Base {}
-    expect(() =>
-      createDynamicController(Base, [
-        SetMetadata("protected", true),
-        (() => UnrelatedRegistration) as ClassDecorator,
-      ]),
-    ).toThrow(TypeError);
+    expect(() => createDynamicController(Base, [replace, next])).toThrow(
+      "Controller decorators cannot replace the class",
+    );
+    expect(next).not.toHaveBeenCalled();
   });
 });

@@ -33,7 +33,7 @@ Apply `@Public()` to a controller or route handler to mark it as publicly access
 
 ## `createDynamicController`
 
-Use `createDynamicController` to decorate a controller subclass before Nest scans the routes. A replacement class must extend the class passed to its decorator. The final `Controller()` sets the controller options, including scope and host.
+Use `createDynamicController` to decorate a controller subclass before Nest scans the routes. Decorators cannot replace the controller class. The final `Controller()` sets the controller options, including scope and host.
 
 ```ts
 import {

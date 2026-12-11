@@ -1,4 +1,4 @@
-import { type Abstract, applyDecorators, type Type } from "@nestjs/common";
+import type { Abstract, Type } from "@nestjs/common";
 
 /**
  * Applies class decorators to a fresh subclass before Nest scans its routes.
@@ -7,7 +7,7 @@ import { type Abstract, applyDecorators, type Type } from "@nestjs/common";
  * @param decorators - Class decorators in application order.
  * @param name - Name for the generated subclass.
  * @returns The decorated controller class.
- * @throws {TypeError} When a replacement does not inherit from the generated controller.
+ * @throws {TypeError} When a decorator returns a replacement controller class.
  */
 export function createDynamicController<T extends object>(
   baseController: Abstract<T>,
@@ -17,15 +17,12 @@ export function createDynamicController<T extends object>(
   const Base = baseController as Type<object>;
   const DynamicController = class extends Base {} as Type<T>;
   Object.defineProperty(DynamicController, "name", { value: name });
-  const decorated =
-    applyDecorators(...decorators)(DynamicController) ?? DynamicController;
-  if (
-    decorated !== DynamicController &&
-    !(decorated.prototype instanceof DynamicController)
-  ) {
-    throw new TypeError(
-      "A replacement controller must extend the decorated controller",
-    );
+  for (const decorator of decorators) {
+    const result = decorator(DynamicController);
+    if (result !== undefined && result !== DynamicController) {
+      throw new TypeError("Controller decorators cannot replace the class");
+    }
   }
-  return decorated;
+
+  return DynamicController;
 }

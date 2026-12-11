@@ -180,7 +180,7 @@ export class SmsModule extends ConfigurableModuleClass {}
 
 ## 3. `createDynamicController`
 
-在 `setExtras()` 中使用 `createDynamicController(Base, decorators?, name?)` 创建子类。按数组顺序应用装饰器，最后使用 `Controller({ path, version: VERSION_NEUTRAL })` 注册不带版本号的端点。替换类必须继承传给装饰器的类。最后执行的 `Controller()` 决定控制器配置，包括 scope 和 host。
+在 `setExtras()` 中使用 `createDynamicController(Base, decorators?, name?)` 创建子类。按数组顺序应用装饰器，最后使用 `Controller({ path, version: VERSION_NEUTRAL })` 注册不带版本号的端点。装饰器不能替换控制器类。最后执行的 `Controller()` 决定控制器配置，包括 scope 和 host。
 
 ```ts title="packages/sms/src/sms.module-definition.ts"
 import {
