@@ -1,6 +1,6 @@
 # nest-boot/database-prefer-repository
 
-📝 Disallow calling EntityManager methods directly for entities that have a @Repository class when the repository provides the method.
+📝 Require services to use repositories for entity access and prefer existing entity repositories elsewhere.
 
 💼 This rule is enabled in the ✅ `recommended` config.
 
@@ -8,7 +8,9 @@
 
 <!-- end auto-generated rule header -->
 
-When an entity defines a `@Repository(Entity)` repository class, disallows calling repository-provided methods directly through `EntityManager` in services or utilities—including `find*`, `count*`, `create`, `assign`, `getReference`, `populate`, `canPopulate`, `map`, `merge`, `insert*`, `upsert*`, `nativeUpdate`, `nativeDelete`, `createQueryBuilder`, and `qb`. Inject the entity's repository class (or call its owning domain Service) instead. Unit-of-work operations that exist only on `EntityManager` (`persist`, `remove`, `flush`, `transactional`, etc.) continue to be called on `EntityManager`. Entities without a custom repository class, `*.repository.ts` files, repository subclasses, `EventSubscriber` implementations, and test files are skipped.
+In a `*.service.ts` file or a `*Service` class, use an injected repository for entity reads, writes, query builders and raw SQL. Declare and register a repository when the entity has none. Continue to use `EntityManager` for transactions and unit-of-work operations such as `persist`, `remove`, and `flush`. Outside services the rule flags direct entity operations when a repository already exists. Repository implementations, MikroORM event subscribers, and tests are exempt.
+
+In this monorepo, existing violations are recorded per file in package-local `eslint-suppressions.json` files. ESLint reports violations above those counts. As a service migrates to repositories, run `pnpm exec eslint . --prune-suppressions` in its package and commit the reduced baseline.
 
 ## Examples
 
@@ -54,11 +56,6 @@ class User extends BaseEntity {
   id!: string;
 }
 
-@Entity()
-class AuditLog extends BaseEntity {
-  id!: string;
-}
-
 @Repository(User)
 class UserRepository extends EntityRepository<User> {}
 
@@ -76,10 +73,6 @@ export class UserService {
     const user = this.userRepository.create({ id });
     this.em.persist(user);
     return user;
-  }
-
-  recordAudit(log: AuditLog) {
-    return this.em.find(AuditLog, { id: log.id });
   }
 }
 ```

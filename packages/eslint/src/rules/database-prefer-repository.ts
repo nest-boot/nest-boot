@@ -192,18 +192,20 @@ function isInsideRepositoryOrSubscriberClass(
   return false;
 }
 
-export default createRule<[], "preferRepository">({
+export default createRule<[], "preferRepository" | "requireRepository">({
   name: "database-prefer-repository",
   meta: {
     type: "problem",
     docs: {
       description:
-        "disallow calling EntityManager methods directly for entities that have a @Repository class when the repository provides the method",
+        "require services to use repositories for entity access and prefer existing entity repositories elsewhere",
       recommended: true,
       requiresTypeChecking: true,
     },
     schema: [],
     messages: {
+      requireRepository:
+        'Move "EntityManager.{{method}}" out of the service. Inject a repository for the entity or call its owning domain service. Keep transactions and unit-of-work operations on EntityManager.',
       preferRepository:
         'Use repository "{{repositoryName}}" (or its domain service) instead of calling "EntityManager.{{method}}" for "{{entityName}}" directly.',
     },
@@ -223,27 +225,39 @@ export default createRule<[], "preferRepository">({
       services.program,
       services.checker,
     );
-    if (repositoryByEntity.size === 0) {
-      return {};
-    }
+    const serviceFile = /\.service\.[cm]?[jt]sx?$/.test(context.filename);
 
     return {
       CallExpression(node) {
-        if (
-          node.callee.type !== AST_NODE_TYPES.MemberExpression ||
-          node.callee.computed
-        ) {
+        if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
           return;
         }
         const method = ASTUtils.getPropertyName(
           node.callee,
           source.getScope(node.callee),
         );
-        if (!method || !ALL_RESTRICTED_EM_METHODS.has(method)) {
+        if (
+          !method ||
+          !(ALL_RESTRICTED_EM_METHODS.has(method) || method === "execute")
+        ) {
           return;
         }
         const arg0 = node.arguments.at(0);
-        if (!arg0 || arg0.type === AST_NODE_TYPES.SpreadElement) {
+        const inService =
+          serviceFile ||
+          source
+            .getAncestors(node)
+            .some(
+              (ancestor) =>
+                (ancestor.type === AST_NODE_TYPES.ClassDeclaration ||
+                  ancestor.type === AST_NODE_TYPES.ClassExpression) &&
+                ancestor.id?.name.endsWith("Service"),
+            );
+        if (
+          (!inService &&
+            (repositoryByEntity.size === 0 || method === "execute")) ||
+          !arg0
+        ) {
           return;
         }
         if (
@@ -287,6 +301,23 @@ export default createRule<[], "preferRepository">({
           return;
         }
 
+        const property = node.callee.property;
+        const reportMissingRepository = () => {
+          if (inService) {
+            context.report({
+              node: property,
+              messageId: "requireRepository",
+              data: { method },
+            });
+          }
+        };
+        if (
+          arg0.type === AST_NODE_TYPES.SpreadElement ||
+          method === "execute"
+        ) {
+          reportMissingRepository();
+          return;
+        }
         const tsArg0 = services.esTreeNodeToTSNodeMap.get(arg0);
         const arg0Type = services.checker.getTypeAtLocation(tsArg0);
 
@@ -333,10 +364,12 @@ export default createRule<[], "preferRepository">({
         }
 
         if (!entitySym || !entityName) {
+          reportMissingRepository();
           return;
         }
         const repositoryName = repositoryByEntity.get(entitySym);
         if (!repositoryName) {
+          reportMissingRepository();
           return;
         }
 
