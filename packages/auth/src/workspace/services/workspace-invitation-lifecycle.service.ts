@@ -31,11 +31,10 @@ import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js"
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
 import type { CreateWorkspaceInvitationOptions } from "../interfaces/create-workspace-invitation-options.interface.js";
+import { WorkspaceRepository } from "../repositories/workspace.repository.js";
 import { WorkspaceInvitationRepository } from "../repositories/workspace-invitation.repository.js";
 import { WorkspaceMemberRepository } from "../repositories/workspace-member.repository.js";
-import { lockWorkspace } from "../utils/lock-workspace.util.js";
 import { normalizeWorkspaceGrantedRoles } from "../utils/normalize-workspace-granted-roles.util.js";
-import { readInvitationIdentity } from "../utils/read-invitation-identity.util.js";
 
 /** Internal collaborator managing workspace invitation creation, delivery, and transitions. */
 @Injectable()
@@ -43,6 +42,7 @@ export class WorkspaceInvitationLifecycleService {
   /**
    * Creates a new WorkspaceInvitationLifecycleService instance.
    * @param userRepository - Repository for user records.
+   * @param workspaceRepository - Locks the workspace while its child records are updated.
    * @param workspaceInvitationRepository - Repository for workspace invitation records.
    * @param workspaceMemberRepository - Repository for workspace member records.
    * @param em - Entity manager used for workspace persistence.
@@ -50,6 +50,7 @@ export class WorkspaceInvitationLifecycleService {
    */
   constructor(
     private readonly userRepository: UserRepository,
+    private readonly workspaceRepository: WorkspaceRepository,
     private readonly workspaceInvitationRepository: WorkspaceInvitationRepository,
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     private readonly em: EntityManager,
@@ -101,7 +102,7 @@ export class WorkspaceInvitationLifecycleService {
     try {
       transactionResult = await this.em.transactional(
         async (tx) => {
-          await lockWorkspace(tx, workspace);
+          await this.workspaceRepository.lockForUpdate(workspace, tx);
           const now = new Date();
           const userId = await this.getUserIdForWorkspaceInvitation(
             workspace,
@@ -231,15 +232,7 @@ export class WorkspaceInvitationLifecycleService {
   ): Promise<string | null> {
     assertCurrentWorkspace(workspace);
     assertCurrentUser(inviter);
-    return await readInvitationIdentity(this.em, async (em) => {
-      const user = await this.userRepository
-        .withManager(em)
-        .findOne(
-          { email: email.trim().toLowerCase() },
-          { fields: ["id"], filters: false },
-        );
-      return user ? String(user.id) : null;
-    });
+    return await this.userRepository.findIdForWorkspaceInvitation(email);
   }
 
   /**
@@ -277,7 +270,7 @@ export class WorkspaceInvitationLifecycleService {
           // Refresh the invitation only afterwards so direct addition and deletion
           // cannot race acceptance or acquire these locks in the opposite order.
           const workspace = Reference.unwrapReference(invitation.workspace);
-          await lockWorkspace(tx, workspace);
+          await this.workspaceRepository.lockForUpdate(workspace, tx);
           await tx.refreshOrFail(invitation, {
             filters: false,
             lockMode: LockMode.PESSIMISTIC_WRITE,

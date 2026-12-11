@@ -75,6 +75,7 @@ export function createTestWorkspaceMemberService(
     em,
     options,
     new WorkspaceMemberMutationService(
+      repositories.workspace,
       repositories.workspaceInvitation,
       repositories.workspaceMember,
       em,
@@ -101,6 +102,7 @@ export function createTestWorkspaceInvitationService(
     em,
     new WorkspaceInvitationLifecycleService(
       repositories.user,
+      repositories.workspace,
       repositories.workspaceInvitation,
       repositories.workspaceMember,
       em,

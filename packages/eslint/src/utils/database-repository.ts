@@ -7,8 +7,8 @@ import { Scope, type SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import { isSymbolFlagSet } from "ts-api-utils";
 import * as ts from "typescript";
 
-import { DATABASE_MODULE, type OptionalParserServices } from "./database.js";
-import { findEnclosingPackage, getSymbolOriginName } from "./imports.js";
+import type { OptionalParserServices } from "./database.js";
+import { findEnclosingPackage } from "./imports.js";
 
 /**
  * Resolves the canonical class name referenced by an expression or qualified name.
@@ -149,73 +149,4 @@ export function isMikroOrmEntityManagerMethod(
   }
   const pkg = findEnclosingPackage(declaration.getSourceFile().fileName);
   return Boolean(pkg?.name.startsWith("@mikro-orm/"));
-}
-
-/**
- * Checks whether a TypeScript AST decorator on a class refers to `@Repository`.
- * @param decorator - TypeScript decorator node.
- * @param sourceFile - Source file containing the decorated class.
- * @param checker - TypeScript type checker.
- * @param modules - Allowed package specifier(s) exporting `@Repository`.
- * @returns Matching decorator call expression, or null.
- */
-export function findTsRepositoryDecoratorCall(
-  decorator: ts.Decorator,
-  sourceFile: ts.SourceFile,
-  checker: ts.TypeChecker,
-  modules: string | readonly string[] = DATABASE_MODULE,
-): ts.CallExpression | null {
-  if (!ts.isCallExpression(decorator.expression)) {
-    return null;
-  }
-  const moduleList = typeof modules === "string" ? [modules] : modules;
-  const callee = decorator.expression.expression;
-  const symbol = checker.getSymbolAtLocation(callee);
-  if (symbol) {
-    const resolved = isSymbolFlagSet(symbol, ts.SymbolFlags.Alias)
-      ? checker.getAliasedSymbol(symbol)
-      : symbol;
-    if (
-      moduleList.some(
-        (mod) => getSymbolOriginName(resolved, mod) === "Repository",
-      )
-    ) {
-      return decorator.expression;
-    }
-  }
-
-  for (const statement of sourceFile.statements) {
-    if (
-      !ts.isImportDeclaration(statement) ||
-      !ts.isStringLiteral(statement.moduleSpecifier) ||
-      !moduleList.includes(statement.moduleSpecifier.text)
-    ) {
-      continue;
-    }
-    const bindings = statement.importClause?.namedBindings;
-    if (!bindings) {
-      continue;
-    }
-    if (
-      ts.isNamedImports(bindings) &&
-      ts.isIdentifier(callee) &&
-      bindings.elements.some(
-        (element) =>
-          (element.propertyName ?? element.name).text === "Repository" &&
-          element.name.text === callee.text,
-      )
-    ) {
-      return decorator.expression;
-    }
-    if (
-      ts.isNamespaceImport(bindings) &&
-      ts.isPropertyAccessExpression(callee) &&
-      ts.isIdentifier(callee.expression) &&
-      callee.expression.text === bindings.name.text &&
-      callee.name.text === "Repository"
-    ) {
-      return decorator.expression;
-    }
-  }
-  return null;
 }

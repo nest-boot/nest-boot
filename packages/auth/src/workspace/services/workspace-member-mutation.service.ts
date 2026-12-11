@@ -32,9 +32,9 @@ import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import type { AddWorkspaceMemberOptions } from "../interfaces/add-workspace-member-options.interface.js";
 import type { UpdateWorkspaceMemberOptions } from "../interfaces/update-workspace-member-options.interface.js";
+import { WorkspaceRepository } from "../repositories/workspace.repository.js";
 import { WorkspaceInvitationRepository } from "../repositories/workspace-invitation.repository.js";
 import { WorkspaceMemberRepository } from "../repositories/workspace-member.repository.js";
-import { lockWorkspace } from "../utils/lock-workspace.util.js";
 import { normalizeWorkspaceGrantedRoles } from "../utils/normalize-workspace-granted-roles.util.js";
 
 interface MutateLockedWorkspaceMemberOptions {
@@ -50,6 +50,7 @@ interface MutateLockedWorkspaceMemberOptions {
 export class WorkspaceMemberMutationService {
   /**
    * Creates a new WorkspaceMemberMutationService instance.
+   * @param workspaceRepository - Locks the workspace while its child records are updated.
    * @param workspaceInvitationRepository - Repository for workspace invitation records.
    * @param workspaceMemberRepository - Repository for workspace member records.
    * @param em - Entity manager used for workspace persistence.
@@ -57,6 +58,7 @@ export class WorkspaceMemberMutationService {
    * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
+    private readonly workspaceRepository: WorkspaceRepository,
     private readonly workspaceInvitationRepository: WorkspaceInvitationRepository,
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     private readonly em: EntityManager,
@@ -96,7 +98,7 @@ export class WorkspaceMemberMutationService {
 
     return await this.em.transactional(
       async (tx) => {
-        await lockWorkspace(tx, workspace);
+        await this.workspaceRepository.lockForUpdate(workspace, tx);
         const existing = await this.workspaceMemberRepository
           .withManager(tx)
           .findOne({ user, workspace }, { filters: false });
@@ -167,7 +169,7 @@ export class WorkspaceMemberMutationService {
 
     return await this.em.transactional(
       async (tx) => {
-        await lockWorkspace(tx, workspace);
+        await this.workspaceRepository.lockForUpdate(workspace, tx);
         const member = this.workspaceMemberRepository.withManager(tx).create({
           name: name.trim(),
           user: null,

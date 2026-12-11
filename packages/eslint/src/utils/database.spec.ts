@@ -12,7 +12,6 @@ import {
   isBoundImportedSymbol,
 } from "./database.js";
 import {
-  findTsRepositoryDecoratorCall,
   isMikroOrmEntityManagerMethod,
   resolveCanonicalClassSymbol,
   resolveReferencedClassName,
@@ -130,15 +129,10 @@ describe("database ESLint utilities", () => {
     expect(qualifiedName.type).toBe(AST_NODE_TYPES.TSQualifiedName);
   });
 
-  it("rejects non-EntityManager declarations and non-call decorators", () => {
+  it("rejects non-EntityManager declarations", () => {
     const sf = ts.createSourceFile(
       "sample.ts",
-      [
-        "function standalone() {}",
-        "class Helper { find() {} }",
-        "@Repository",
-        "class BareDecorated {}",
-      ].join("\n"),
+      ["function standalone() {}", "class Helper { find() {} }"].join("\n"),
       ts.ScriptTarget.Latest,
       true,
     );
@@ -146,17 +140,8 @@ describe("database ESLint utilities", () => {
     const fnDecl = sf.statements[0] as ts.FunctionDeclaration;
     const classDecl = sf.statements[1] as ts.ClassDeclaration;
     const helperMethod = classDecl.members[0];
-    const decoratedClass = sf.statements[2] as ts.ClassDeclaration;
-    const bareDecorator = ts.getDecorators(decoratedClass)?.[0];
 
     expect(isMikroOrmEntityManagerMethod(fnDecl)).toBe(false);
     expect(isMikroOrmEntityManagerMethod(helperMethod)).toBe(false);
-    expect(bareDecorator).toBeDefined();
-    if (!bareDecorator) {
-      throw new Error("Expected decorator on BareDecorated");
-    }
-    expect(
-      findTsRepositoryDecoratorCall(bareDecorator, sf, {} as ts.TypeChecker),
-    ).toBeNull();
   });
 });

@@ -18,53 +18,37 @@ import {
   REPOSITORY_DECORATOR_MODULES,
   typeInheritsDatabaseClass,
 } from "../utils/database.js";
-import {
-  isMikroOrmEntityManagerMethod,
-  resolveReferencedClassName,
-} from "../utils/database-repository.js";
+import { isMikroOrmEntityManagerMethod } from "../utils/database-repository.js";
 import { findEnclosingPackage } from "../utils/imports.js";
-import {
-  getProgramRepositoryMap,
-  resolveConstructableEntitySymbol,
-  resolveEntityInstanceOrCollectionSymbol,
-} from "./database-prefer-repository/entity-repository-map.js";
 
-const EM_CONSTRUCTOR_ENTITY_METHODS = new Set([
+const restrictedMethods = new Set([
+  "assign",
+  "canPopulate",
+  "count",
+  "countBy",
+  "create",
+  "createQueryBuilder",
+  "execute",
   "find",
-  "findOne",
-  "findOneOrFail",
   "findAll",
   "findAndCount",
   "findByCursor",
-  "stream",
-  "count",
-  "countBy",
-  "nativeUpdate",
-  "nativeDelete",
-  "map",
+  "findOne",
+  "findOneOrFail",
   "getReference",
-  "canPopulate",
-  "create",
-  "createQueryBuilder",
-  "qb",
-]);
-
-const EM_DUAL_ENTITY_METHODS = new Set([
   "insert",
   "insertMany",
-  "upsert",
-  "upsertMany",
+  "map",
   "merge",
+  "nativeDelete",
   "nativeInsert",
   "nativeInsertMany",
-]);
-
-const EM_INSTANCE_ENTITY_METHODS = new Set(["assign", "populate"]);
-
-const ALL_RESTRICTED_EM_METHODS = new Set([
-  ...EM_CONSTRUCTOR_ENTITY_METHODS,
-  ...EM_DUAL_ENTITY_METHODS,
-  ...EM_INSTANCE_ENTITY_METHODS,
+  "nativeUpdate",
+  "populate",
+  "qb",
+  "stream",
+  "upsert",
+  "upsertMany",
 ]);
 
 /**
@@ -192,22 +176,20 @@ function isInsideRepositoryOrSubscriberClass(
   return false;
 }
 
-export default createRule<[], "preferRepository" | "requireRepository">({
+export default createRule<[], "requireRepository">({
   name: "database-prefer-repository",
   meta: {
     type: "problem",
     docs: {
       description:
-        "require services to use repositories for entity access and prefer existing entity repositories elsewhere",
+        "require repositories for entity access outside persistence implementations",
       recommended: true,
       requiresTypeChecking: true,
     },
     schema: [],
     messages: {
       requireRepository:
-        'Move "EntityManager.{{method}}" out of the service. Inject a repository for the entity or call its owning domain service. Keep transactions and unit-of-work operations on EntityManager.',
-      preferRepository:
-        'Use repository "{{repositoryName}}" (or its domain service) instead of calling "EntityManager.{{method}}" for "{{entityName}}" directly.',
+        "Direct EntityManager.{{method}}() bypasses the repository layer. Use the entity repository in its service, or call the owning service.",
     },
   },
   create(context) {
@@ -221,12 +203,6 @@ export default createRule<[], "preferRepository" | "requireRepository">({
       return {};
     }
 
-    const repositoryByEntity = getProgramRepositoryMap(
-      services.program,
-      services.checker,
-    );
-    const serviceFile = /\.service\.[cm]?[jt]sx?$/.test(context.filename);
-
     return {
       CallExpression(node) {
         if (node.callee.type !== AST_NODE_TYPES.MemberExpression) {
@@ -236,41 +212,9 @@ export default createRule<[], "preferRepository" | "requireRepository">({
           node.callee,
           source.getScope(node.callee),
         );
-        if (
-          !method ||
-          !(ALL_RESTRICTED_EM_METHODS.has(method) || method === "execute")
-        ) {
+        if (!method || !restrictedMethods.has(method)) {
           return;
         }
-        const arg0 = node.arguments.at(0);
-        const inService =
-          serviceFile ||
-          source
-            .getAncestors(node)
-            .some(
-              (ancestor) =>
-                (ancestor.type === AST_NODE_TYPES.ClassDeclaration ||
-                  ancestor.type === AST_NODE_TYPES.ClassExpression) &&
-                ancestor.id?.name.endsWith("Service"),
-            );
-        if (
-          (!inService &&
-            (repositoryByEntity.size === 0 || method === "execute")) ||
-          !arg0
-        ) {
-          return;
-        }
-        if (
-          isInsideRepositoryOrSubscriberClass(
-            node,
-            source,
-            context.filename,
-            services,
-          )
-        ) {
-          return;
-        }
-
         const objectType = services.checker.getTypeAtLocation(
           services.esTreeNodeToTSNodeMap.get(node.callee.object),
         );
@@ -297,91 +241,21 @@ export default createRule<[], "preferRepository" | "requireRepository">({
             );
           },
         );
-        if (!isEntityManagerCall) {
-          return;
-        }
-
-        const property = node.callee.property;
-        const reportMissingRepository = () => {
-          if (inService) {
-            context.report({
-              node: property,
-              messageId: "requireRepository",
-              data: { method },
-            });
-          }
-        };
         if (
-          arg0.type === AST_NODE_TYPES.SpreadElement ||
-          method === "execute"
+          isEntityManagerCall &&
+          !isInsideRepositoryOrSubscriberClass(
+            node,
+            source,
+            context.filename,
+            services,
+          )
         ) {
-          reportMissingRepository();
-          return;
+          context.report({
+            node: node.callee.property,
+            messageId: "requireRepository",
+            data: { method },
+          });
         }
-        const tsArg0 = services.esTreeNodeToTSNodeMap.get(arg0);
-        const arg0Type = services.checker.getTypeAtLocation(tsArg0);
-
-        let entitySym: ts.Symbol | null = null;
-        let entityName: string | null = null;
-
-        if (EM_CONSTRUCTOR_ENTITY_METHODS.has(method)) {
-          entitySym = resolveConstructableEntitySymbol(
-            tsArg0,
-            services.checker,
-          );
-          if (entitySym) {
-            entityName =
-              resolveReferencedClassName(arg0, source, services) ??
-              entitySym.name;
-          }
-        } else if (EM_DUAL_ENTITY_METHODS.has(method)) {
-          const ctorSym = resolveConstructableEntitySymbol(
-            tsArg0,
-            services.checker,
-          );
-          if (ctorSym) {
-            entitySym = ctorSym;
-            entityName =
-              resolveReferencedClassName(arg0, source, services) ??
-              ctorSym.name;
-          } else {
-            entitySym = resolveEntityInstanceOrCollectionSymbol(
-              arg0Type,
-              services.checker,
-              repositoryByEntity,
-              tsArg0,
-            );
-            entityName = entitySym?.name ?? null;
-          }
-        } else if (EM_INSTANCE_ENTITY_METHODS.has(method)) {
-          entitySym = resolveEntityInstanceOrCollectionSymbol(
-            arg0Type,
-            services.checker,
-            repositoryByEntity,
-            tsArg0,
-          );
-          entityName = entitySym?.name ?? null;
-        }
-
-        if (!entitySym || !entityName) {
-          reportMissingRepository();
-          return;
-        }
-        const repositoryName = repositoryByEntity.get(entitySym);
-        if (!repositoryName) {
-          reportMissingRepository();
-          return;
-        }
-
-        context.report({
-          node: node.callee.property,
-          messageId: "preferRepository",
-          data: {
-            method,
-            entityName,
-            repositoryName,
-          },
-        });
       },
     };
   },
