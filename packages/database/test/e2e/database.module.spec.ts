@@ -37,8 +37,10 @@ describe("DatabaseModule driver integration", () => {
         providers: [
           { provide: MikroORM, useValue: externalOrm },
           { provide: EntityManager, useValue: externalEntityManager },
+          { provide: PgliteMikroORM, useExisting: MikroORM },
+          { provide: PgliteEntityManager, useExisting: EntityManager },
         ],
-        exports: [MikroORM, EntityManager],
+        exports: [MikroORM, EntityManager, PgliteMikroORM, PgliteEntityManager],
       })
       class ExternalConnectionModule {}
 
@@ -53,10 +55,22 @@ describe("DatabaseModule driver integration", () => {
           : DatabaseModule.forRootAsync({
               driver: PgliteDriver,
               imports: [ExternalConnectionModule],
-              inject: [MikroORM, EntityManager],
-              useFactory: (orm: MikroORM, em: EntityManager) => {
+              inject: [
+                MikroORM,
+                EntityManager,
+                PgliteMikroORM,
+                PgliteEntityManager,
+              ],
+              useFactory: (
+                orm: MikroORM,
+                em: EntityManager,
+                pgliteOrm: PgliteMikroORM,
+                pgliteEm: PgliteEntityManager,
+              ) => {
                 expect(orm).toBe(externalOrm);
                 expect(em).toBe(externalEntityManager);
+                expect(pgliteOrm).toBe(externalOrm);
+                expect(pgliteEm).toBe(externalEntityManager);
                 return options;
               },
             });

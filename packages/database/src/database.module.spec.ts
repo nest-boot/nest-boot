@@ -79,6 +79,7 @@ describe("DatabaseModule", () => {
     const hostModule = dynamicModule.imports?.[0] as DynamicModule;
 
     expect(dynamicModule.module).toBe(DatabaseModule);
+    expect(dynamicModule.imports).toHaveLength(1);
     expect(hostModule.providers).toEqual(
       expect.arrayContaining([
         {
