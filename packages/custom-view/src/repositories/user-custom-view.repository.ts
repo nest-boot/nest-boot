@@ -17,7 +17,7 @@ export class UserCustomViewRepository extends EntityRepository<UserCustomView> {
   loadVisible(id: string, user: string, resourceType?: string) {
     const em = this.getEntityManager().getContext();
     return this.loadView(em, [user, resourceType], id, (ids) =>
-      this.withManager(em).find({
+      this.find({
         user,
         ...(resourceType === undefined ? {} : { resourceType }),
         id: { $in: ids },

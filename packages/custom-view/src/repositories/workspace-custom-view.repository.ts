@@ -32,7 +32,7 @@ export class WorkspaceCustomViewRepository extends EntityRepository<WorkspaceCus
   ) {
     const em = this.getEntityManager().getContext();
     return this.loadView(em, [workspace, owner, resourceType], id, (ids) =>
-      this.withManager(em).find({
+      this.find({
         ...this.visibleTo(workspace, owner),
         ...(resourceType === undefined ? {} : { resourceType }),
         id: { $in: ids },

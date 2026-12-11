@@ -13,7 +13,7 @@ export function createVisibleViewLoader<View extends { id: string }>() {
   >();
 
   /**
-   * @param em - Contextual entity manager used for the query.
+   * @param em - Current ORM session used to group pending reads.
    * @param scope - Identity and optional registered resource of this batch.
    * @param id - Validated UUID.
    * @param find - Fetches visible rows for distinct IDs.
