@@ -6,6 +6,7 @@ import type { Mocked } from "vitest";
 
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
@@ -170,7 +171,11 @@ describe("session management", () => {
           await expect(service.getSessionImpersonator(session)).resolves.toBe(
             impersonator,
           );
-          expect(em.findOne).toHaveBeenCalledWith(User, { id: "admin" });
+          expect(em.findOne).toHaveBeenCalledWith(
+            User,
+            { id: "admin" },
+            undefined,
+          );
           expect(authorization.authorize).toHaveBeenCalledWith("read", User);
           expect(authorization.authorize).toHaveBeenCalledWith(
             "read",
@@ -303,9 +308,13 @@ describe("session management", () => {
         },
         { filters: false, lockMode: LockMode.PESSIMISTIC_WRITE },
       );
-      expect(em.nativeDelete).toHaveBeenCalledWith(Session, {
-        id: { $in: [session.id, "session-2"] },
-      });
+      expect(em.nativeDelete).toHaveBeenCalledWith(
+        Session,
+        {
+          id: { $in: [session.id, "session-2"] },
+        },
+        undefined,
+      );
       em.find.mockResolvedValueOnce([]);
       em.nativeDelete.mockClear();
       await expect(service.revokeUserSessions(user)).resolves.toBe(0);
@@ -337,7 +346,13 @@ describe("session management", () => {
     return {
       em,
       authorization,
-      service: new SessionService({}, em, createTestAuthContext(em, {})),
+      service: new SessionService(
+        testRepositories(em).session,
+        testRepositories(em).user,
+        {},
+        em,
+        createTestAuthContext(em, {}),
+      ),
     };
   }
 });

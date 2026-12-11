@@ -6,6 +6,7 @@ import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withIdentity } from "../../../test/fixtures/conditional-authorization.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { createTestWorkspaceMemberService } from "../../../test/fixtures/management-services.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import {
   createTestUser,
@@ -32,7 +33,6 @@ import {
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
-import { WorkspaceMemberService } from "./workspace-member.service.js";
 
 describe("WorkspaceMemberService", () => {
   afterEach(() => {
@@ -297,7 +297,7 @@ describe("permission management", () => {
       async ({ role, direct, key, expected }) => {
         const { em } = createWorkspaceServices();
         restoreAuthorization();
-        const service = new WorkspaceMemberService(
+        const service = createTestWorkspaceMemberService(
           em,
           options,
           createTestAuthContext(em, options),
@@ -461,7 +461,7 @@ describe("permission management", () => {
       async (scenario) => {
         const { em } = createWorkspaceServices();
         restoreAuthorization();
-        const service = new WorkspaceMemberService(
+        const service = createTestWorkspaceMemberService(
           em,
           options,
           createTestAuthContext(em, options),

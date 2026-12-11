@@ -20,6 +20,7 @@ import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { UserRepository } from "../../core/repositories/user.repository.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
@@ -30,19 +31,28 @@ import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js"
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
 import type { CreateWorkspaceInvitationOptions } from "../interfaces/create-workspace-invitation-options.interface.js";
-import { lockWorkspace } from "../utils/lock-workspace.util.js";
+import { WorkspaceRepository } from "../repositories/workspace.repository.js";
+import { WorkspaceInvitationRepository } from "../repositories/workspace-invitation.repository.js";
+import { WorkspaceMemberRepository } from "../repositories/workspace-member.repository.js";
 import { normalizeWorkspaceGrantedRoles } from "../utils/normalize-workspace-granted-roles.util.js";
-import { readInvitationIdentity } from "../utils/read-invitation-identity.util.js";
 
 /** Internal collaborator managing workspace invitation creation, delivery, and transitions. */
 @Injectable()
 export class WorkspaceInvitationLifecycleService {
   /**
    * Creates a new WorkspaceInvitationLifecycleService instance.
+   * @param userRepository - Repository for user records.
+   * @param workspaceRepository - Locks the workspace while its child records are updated.
+   * @param workspaceInvitationRepository - Repository for workspace invitation records.
+   * @param workspaceMemberRepository - Repository for workspace member records.
    * @param em - Entity manager used for workspace persistence.
    * @param authOptions - Authentication module configuration.
    */
   constructor(
+    private readonly userRepository: UserRepository,
+    private readonly workspaceRepository: WorkspaceRepository,
+    private readonly workspaceInvitationRepository: WorkspaceInvitationRepository,
+    private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
@@ -92,7 +102,7 @@ export class WorkspaceInvitationLifecycleService {
     try {
       transactionResult = await this.em.transactional(
         async (tx) => {
-          await lockWorkspace(tx, workspace);
+          await this.workspaceRepository.lockForUpdate(workspace, tx);
           const now = new Date();
           const userId = await this.getUserIdForWorkspaceInvitation(
             workspace,
@@ -102,14 +112,11 @@ export class WorkspaceInvitationLifecycleService {
           const [member, invitation, inviterWorkspaceMember] =
             await Promise.all([
               userId
-                ? tx.findOne(
-                    WorkspaceMember,
-                    { workspace, user: userId },
-                    { filters: false },
-                  )
+                ? this.workspaceMemberRepository
+                    .withManager(tx)
+                    .findOne({ workspace, user: userId }, { filters: false })
                 : Promise.resolve(null),
-              tx.findOne(
-                WorkspaceInvitation,
+              this.workspaceInvitationRepository.withManager(tx).findOne(
                 {
                   email,
                   status: "pending",
@@ -118,8 +125,7 @@ export class WorkspaceInvitationLifecycleService {
                 { filters: false },
               ),
               sendWorkspaceInvitationEmail
-                ? tx.findOne(
-                    WorkspaceMember,
+                ? this.workspaceMemberRepository.withManager(tx).findOne(
                     {
                       status: "ACTIVE",
                       user: inviter,
@@ -148,14 +154,16 @@ export class WorkspaceInvitationLifecycleService {
             await tx.flush();
           }
 
-          const created = tx.create(WorkspaceInvitation, {
-            email,
-            expiresAt: new Date(now.getTime() + expiresIn * 1000),
-            inviter,
-            roles,
-            status: "pending",
-            workspace,
-          });
+          const created = this.workspaceInvitationRepository
+            .withManager(tx)
+            .create({
+              email,
+              expiresAt: new Date(now.getTime() + expiresIn * 1000),
+              inviter,
+              roles,
+              status: "pending",
+              workspace,
+            });
           authorize("write", created);
           await tx.persist(created).flush();
           return { created, inviterWorkspaceMember };
@@ -195,8 +203,7 @@ export class WorkspaceInvitationLifecycleService {
           request,
         );
       } catch (error) {
-        await this.em.nativeUpdate(
-          WorkspaceInvitation,
+        await this.workspaceInvitationRepository.nativeUpdate(
           {
             id: created.id,
             status: "pending",
@@ -225,14 +232,7 @@ export class WorkspaceInvitationLifecycleService {
   ): Promise<string | null> {
     assertCurrentWorkspace(workspace);
     assertCurrentUser(inviter);
-    return await readInvitationIdentity(this.em, async (em) => {
-      const user = await em.findOne(
-        User,
-        { email: email.trim().toLowerCase() },
-        { fields: ["id"], filters: false },
-      );
-      return user ? String(user.id) : null;
-    });
+    return await this.userRepository.findIdForWorkspaceInvitation(email);
   }
 
   /**
@@ -249,14 +249,15 @@ export class WorkspaceInvitationLifecycleService {
       assertUserSession(user);
       return await queryEm.transactional(
         async (tx) => {
-          const invitation = await tx.findOne(
-            WorkspaceInvitation,
-            { id: invitationId },
-            {
-              filters: false,
-              populate: ["workspace"],
-            },
-          );
+          const invitation = await this.workspaceInvitationRepository
+            .withManager(tx)
+            .findOne(
+              { id: invitationId },
+              {
+                filters: false,
+                populate: ["workspace"],
+              },
+            );
           if (!invitation) {
             return null;
           }
@@ -269,7 +270,7 @@ export class WorkspaceInvitationLifecycleService {
           // Refresh the invitation only afterwards so direct addition and deletion
           // cannot race acceptance or acquire these locks in the opposite order.
           const workspace = Reference.unwrapReference(invitation.workspace);
-          await lockWorkspace(tx, workspace);
+          await this.workspaceRepository.lockForUpdate(workspace, tx);
           await tx.refreshOrFail(invitation, {
             filters: false,
             lockMode: LockMode.PESSIMISTIC_WRITE,
@@ -289,17 +290,15 @@ export class WorkspaceInvitationLifecycleService {
             );
           }
 
-          const existing = await tx.findOne(
-            WorkspaceMember,
-            { user, workspace },
-            { filters: false },
-          );
+          const existing = await this.workspaceMemberRepository
+            .withManager(tx)
+            .findOne({ user, workspace }, { filters: false });
           if (existing) {
             throw new ConflictException("User is already a member");
           }
 
           const { roles } = resolveAuthCatalog(this.authOptions, "workspace");
-          const member = tx.create(WorkspaceMember, {
+          const member = this.workspaceMemberRepository.withManager(tx).create({
             name: user.name,
             email: user.email.trim().toLowerCase(),
             permissions: [],
@@ -332,8 +331,7 @@ export class WorkspaceInvitationLifecycleService {
     if (resolved.status !== "pending") {
       throw new BadRequestException("Workspace invitation is not pending");
     }
-    const updated = await this.em.nativeUpdate(
-      WorkspaceInvitation,
+    const updated = await this.workspaceInvitationRepository.nativeUpdate(
       {
         id: resolved.id,
         status: "pending",
@@ -372,15 +370,16 @@ export class WorkspaceInvitationLifecycleService {
       if (resolved.status !== "pending") {
         throw new BadRequestException("Workspace invitation is not pending");
       }
-      const updated = await queryEm.nativeUpdate(
-        WorkspaceInvitation,
-        {
-          email: user.email.trim().toLowerCase(),
-          id: resolved.id,
-          status: "pending",
-        },
-        { status: "rejected" },
-      );
+      const updated = await this.workspaceInvitationRepository
+        .withManager(queryEm)
+        .nativeUpdate(
+          {
+            email: user.email.trim().toLowerCase(),
+            id: resolved.id,
+            status: "pending",
+          },
+          { status: "rejected" },
+        );
       if (updated !== 1) {
         throw new BadRequestException("Workspace invitation is not pending");
       }
@@ -396,11 +395,9 @@ export class WorkspaceInvitationLifecycleService {
     if (typeof invitation !== "string") {
       return invitation;
     }
-    const entity = await em.findOne(
-      WorkspaceInvitation,
-      { id: invitation },
-      { populate: ["workspace"], refresh: true },
-    );
+    const entity = await this.workspaceInvitationRepository
+      .withManager(em)
+      .findOne({ id: invitation }, { populate: ["workspace"], refresh: true });
     if (!entity) {
       throw new NotFoundException("Workspace invitation not found");
     }

@@ -12,6 +12,7 @@ import { User } from "../../src/core/entities/user.entity.js";
 import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import { entities, workspaceEntities } from "../../src/index.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 const options = withAuthTestFeatures({ features: { workspace: true } });
 
@@ -39,11 +40,19 @@ describe("Auth request identity and persistence boundaries", () => {
       "alter default privileges in schema public grant all on tables to anonymous, authenticated",
     );
     await orm.schema.create();
-    manager = new AuthContextService(orm.em, options);
-    keys = new UserApiKeyService(
+    manager = new AuthContextService(
+      testRepositories(orm.em).workspace,
+      testRepositories(orm.em).session,
+      testRepositories(orm.em).user,
+      testRepositories(orm.em).workspaceMember,
       orm.em,
       options,
-      new ApiKeyService(orm.em, manager),
+    );
+    keys = new UserApiKeyService(
+      testRepositories(orm.em).apiKey,
+      orm.em,
+      options,
+      new ApiKeyService(testRepositories(orm.em).apiKey, orm.em, manager),
     );
   });
   afterAll(async () => {

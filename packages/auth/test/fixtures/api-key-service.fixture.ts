@@ -15,11 +15,12 @@ import * as assertCurrentWorkspaceMemberUtil from "../../src/core/utils/assert-c
 import { resolveApiKeyOptions } from "../../src/core/utils/resolve-api-key-options.util.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
-import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
 import { createTestAuthContext } from "./auth-context.fixture.js";
 import { createTestApiKeyService } from "./auth-context.fixture.js";
 import { withAuthTestFeatures } from "./enabled-auth-features.fixture.js";
+import { createTestWorkspaceMemberService } from "./management-services.fixture.js";
 import { persistedEntity } from "./persisted-entity.fixture.js";
+import { testRepositories } from "./repositories.fixture.js";
 
 /**
  * Returns workspace fixture with deterministic identifiers.
@@ -178,15 +179,18 @@ export function createService(
     apiKey: resolveApiKeyOptions(featureOptions.apiKey),
   };
   const userService = new UserApiKeyService(
+    testRepositories(em).apiKey,
     em,
     resolvedOptions,
     createTestApiKeyService(em, resolvedOptions),
   );
   const workspaceService = new WorkspaceApiKeyService(
+    testRepositories(em).apiKey,
+    testRepositories(em).workspaceMember,
     em,
     resolvedOptions,
     createTestApiKeyService(em, resolvedOptions),
-    new WorkspaceMemberService(
+    createTestWorkspaceMemberService(
       em,
       resolvedOptions,
       createTestAuthContext(em, resolvedOptions),

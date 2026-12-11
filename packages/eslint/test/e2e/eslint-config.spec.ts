@@ -203,6 +203,12 @@ describe("eslint config consumer integration", () => {
     expectedLibrary[`${orders}/repositories/order.repository.ts`] = [
       "library-structure/layer-dependencies",
     ];
+    expectedLibrary[`${orders}/controllers/order.controller.ts`] = [
+      "library-structure/layer-dependencies",
+    ];
+    expectedLibrary[`${orders}/schedulers/order.scheduler.ts`] = [
+      "no-restricted-syntax",
+    ];
     for (const domain of [catalog, orders]) {
       expectedLibrary[`${domain}/cycle.ts`] = [
         "library-structure/no-runtime-cycle",

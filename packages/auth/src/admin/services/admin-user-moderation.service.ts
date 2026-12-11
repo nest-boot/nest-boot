@@ -10,7 +10,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { ApiKeyRepository } from "../../api-key/repositories/api-key.repository.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { authorize } from "../../common/utils/authorize.util.js";
@@ -23,6 +23,8 @@ import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import type { AuthenticatedSession } from "../../core/interfaces/authenticated-session.interface.js";
+import { SessionRepository } from "../../core/repositories/session.repository.js";
+import { UserRepository } from "../../core/repositories/user.repository.js";
 import { RevokedAuthenticationException } from "../../core/revoked-authentication.exception.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { assertCurrentSession } from "../../core/utils/assert-current-session.util.js";
@@ -35,11 +37,17 @@ import type { ImpersonationOptions } from "../interfaces/impersonation-options.i
 export class AdminUserModerationService {
   /**
    * Creates a new AdminUserModerationService instance.
+   * @param apiKeyRepository - Repository for api key records.
+   * @param sessionRepository - Repository for session records.
+   * @param userRepository - Repository for user records.
    * @param em - Entity manager used for persistence.
    * @param options - Authentication module configuration.
    * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
+    private readonly apiKeyRepository: ApiKeyRepository,
+    private readonly sessionRepository: SessionRepository,
+    private readonly userRepository: UserRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
@@ -92,8 +100,7 @@ export class AdminUserModerationService {
             // Persist the final use in the same transaction before revoking identity.
             if (apiKey?.ownerType === "user" && apiKey.user?.id === user.id) {
               const now = new Date();
-              await tx.nativeUpdate(
-                ApiKey,
+              await this.apiKeyRepository.withManager(tx).nativeUpdate(
                 { id: apiKey.id },
                 {
                   lastUsedAt: now,
@@ -101,7 +108,7 @@ export class AdminUserModerationService {
                 },
               );
             }
-            await tx.nativeDelete(Session, {
+            await this.sessionRepository.withManager(tx).nativeDelete({
               $or: [{ user: String(user.id) }, { impersonatedBy: user }],
             });
             await tx.persist(user).flush();
@@ -218,11 +225,9 @@ export class AdminUserModerationService {
           const impersonatedBy = Reference.unwrapReference<User>(
             impersonatedByReference,
           );
-          const administrator = await tx.findOne(
-            User,
-            { id: String(impersonatedBy.id) },
-            { filters: false },
-          );
+          const administrator = await this.userRepository
+            .withManager(tx)
+            .findOne({ id: String(impersonatedBy.id) }, { filters: false });
           if (!administrator) {
             return null;
           }
@@ -263,7 +268,7 @@ export class AdminUserModerationService {
     input: ImpersonationOptions & { impersonatedBy?: User } = {},
   ): Session {
     const expiresIn = this.options.session?.expiresIn ?? 60 * 60 * 24 * 7;
-    return em.create(Session, {
+    return this.sessionRepository.withManager(em).create({
       expiresAt: new Date(Date.now() + expiresIn * 1000),
       impersonatedBy: input.impersonatedBy ?? null,
       ipAddress: input.ipAddress ?? null,
@@ -280,7 +285,9 @@ export class AdminUserModerationService {
     if (typeof user !== "string") {
       return user;
     }
-    const entity = await em.findOne(User, { id: user }, { refresh: true });
+    const entity = await this.userRepository
+      .withManager(em)
+      .findOne({ id: user }, { refresh: true });
     if (!entity) {
       throw new NotFoundException("User not found");
     }

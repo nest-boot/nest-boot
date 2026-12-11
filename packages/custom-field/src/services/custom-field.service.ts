@@ -33,6 +33,7 @@ import type { CustomFieldDefinitionConnectionArgs } from "../dtos/custom-field-d
 import type { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-definition.input.js";
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../interfaces/custom-field-owner.interface.js";
+import { CustomFieldDefinitionRepository } from "../repositories/custom-field-definition.repository.js";
 import { changesSchema } from "../schemas/custom-field-changes.schema.js";
 import { customFieldDefinitionSchema } from "../schemas/custom-field-definition.schema.js";
 import { customFieldKeysSchema } from "../schemas/custom-field-key.schema.js";
@@ -53,6 +54,7 @@ export class CustomFieldService {
   >();
 
   constructor(
+    private readonly customFieldDefinitionRepository: CustomFieldDefinitionRepository,
     private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
     @Inject(CUSTOM_FIELD_OWNERS)
@@ -92,9 +94,11 @@ export class CustomFieldService {
     );
   }
   private findDefinition(id: string, em: EntityManager, lock: boolean) {
-    return em.findOne(
-      CustomFieldDefinition,
-      { workspace: this.workspace.id, id: parseCustomFieldInput(z.uuid(), id) },
+    return this.customFieldDefinitionRepository.withManager(em).findOne(
+      {
+        workspace: this.workspace.id,
+        id: parseCustomFieldInput(z.uuid(), id),
+      },
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
     );
   }
@@ -148,7 +152,9 @@ export class CustomFieldService {
     this.validateDefinitionAccessRules(data);
     return await this.em.transactional(
       async (em) => {
-        const definition = em.create(CustomFieldDefinition, data);
+        const definition = this.customFieldDefinitionRepository
+          .withManager(em)
+          .create(data);
         await this.saveDefinition(em, definition);
         return definition;
       },
@@ -240,11 +246,13 @@ export class CustomFieldService {
     if (!loader) {
       loader = new DataLoader<string, CustomFieldDefinition | null>(
         async (keys) => {
-          const definitions = await em.find(CustomFieldDefinition, {
-            workspace,
-            ownerType,
-            key: { $in: [...new Set(keys)] },
-          });
+          const definitions = await this.customFieldDefinitionRepository
+            .withManager(em)
+            .find({
+              workspace,
+              ownerType,
+              key: { $in: [...new Set(keys)] },
+            });
           const byKey = new Map(definitions.map((d) => [d.key, d]));
           return keys.map((key) => byKey.get(key) ?? null);
         },
@@ -313,11 +321,12 @@ export class CustomFieldService {
         ? RequestContext.get(WorkspaceMember)?.roles
         : undefined) ?? [];
     const workspace = owner.workspace.id;
-    const defs = await em.find(
-      CustomFieldDefinition,
-      { workspace, ownerType },
-      { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "asc" } },
-    );
+    const defs = await this.customFieldDefinitionRepository
+      .withManager(em)
+      .find(
+        { workspace, ownerType },
+        { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "asc" } },
+      );
     const byKey = new Map(defs.map((d) => [d.key, d]));
     const byId = new Map(defs.map((d) => [d.id, d]));
     const values = new Map(

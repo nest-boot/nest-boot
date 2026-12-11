@@ -5,18 +5,13 @@ import { join } from "node:path";
 import tsParser from "@typescript-eslint/parser";
 import { Linter } from "eslint";
 
-import base from "./base.js";
-import nestBoot from "./index.js";
+import { createCommonConfig } from "./common.js";
 import library from "./library.js";
 import structure from "./library-structure-config.js";
 
 describe("@nest-boot/eslint/library", () => {
   it("inherits base, recommended plugin rules, and library structure rules in order", () => {
-    expect(library).toEqual([
-      ...base,
-      ...nestBoot.configs.recommended,
-      ...structure,
-    ]);
+    expect(library).toEqual([...createCommonConfig("library"), ...structure]);
   });
 });
 
@@ -270,11 +265,6 @@ describe("library source layout", () => {
       "src/repositories/wrong.ts",
       'import { Repository } from "@nest-boot/database"; @Repository(Catalog) export class CatalogRepository {}',
       "library-structure/declarations",
-    ],
-    [
-      "src/domain/issue.inputs.ts",
-      "export {};",
-      "check-file/filename-blocklist",
     ],
     [
       "src/wrong.ts",

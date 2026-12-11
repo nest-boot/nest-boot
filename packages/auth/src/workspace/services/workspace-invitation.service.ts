@@ -8,20 +8,17 @@ import {
 import { RequestContext } from "@nest-boot/request-context";
 import {
   ForbiddenException,
-  Inject,
   Injectable,
   NotFoundException,
-  Optional,
 } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
-import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
 import { User } from "../../core/entities/user.entity.js";
-import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { UserRepository } from "../../core/repositories/user.repository.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
 import { WorkspaceInvitationConnection } from "../dtos/workspace-invitation.connection.js";
@@ -29,6 +26,8 @@ import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
 import type { CreateWorkspaceInvitationOptions } from "../interfaces/create-workspace-invitation-options.interface.js";
+import { WorkspaceRepository } from "../repositories/workspace.repository.js";
+import { WorkspaceInvitationRepository } from "../repositories/workspace-invitation.repository.js";
 import { WorkspaceInvitationLifecycleService } from "./workspace-invitation-lifecycle.service.js";
 
 /** Workspace invitation queries and lifecycle operations. */
@@ -36,20 +35,18 @@ import { WorkspaceInvitationLifecycleService } from "./workspace-invitation-life
 export class WorkspaceInvitationService {
   /**
    * Creates a workspace invitation domain service.
+   * @param userRepository - Repository for user records.
+   * @param workspaceRepository - Repository for workspace records.
+   * @param workspaceInvitationRepository - Repository for workspace invitation records.
    * @param em - Entity manager used for persistence.
-   * @param authOptions - Authentication module configuration.
    * @param workspaceInvitationLifecycleService - Internal collaborator for invitation creation and status transitions.
    */
   constructor(
-    /** MikroORM entity manager used for workspace persistence. */
+    private readonly userRepository: UserRepository,
+    private readonly workspaceRepository: WorkspaceRepository,
+    private readonly workspaceInvitationRepository: WorkspaceInvitationRepository,
     protected readonly em: EntityManager,
-    @Inject(MODULE_OPTIONS_TOKEN)
-    authOptions: AuthModuleOptions = {},
-    @Optional()
-    private readonly workspaceInvitationLifecycleService: WorkspaceInvitationLifecycleService = new WorkspaceInvitationLifecycleService(
-      em,
-      authOptions,
-    ),
+    private readonly workspaceInvitationLifecycleService: WorkspaceInvitationLifecycleService,
   ) {}
 
   /**
@@ -112,8 +109,7 @@ export class WorkspaceInvitationService {
     if (!recipientSession && !can("read", WorkspaceInvitation)) {
       throw new ForbiddenException("WorkspaceInvitation read access denied");
     }
-    const invitation = await this.em.findOne(
-      WorkspaceInvitation,
+    const invitation = await this.workspaceInvitationRepository.findOne(
       { id },
       { refresh: true },
     );
@@ -137,8 +133,7 @@ export class WorkspaceInvitationService {
     if (!self) {
       authorize("read", User);
     }
-    const user = await this.em.findOne(
-      User,
+    const user = await this.userRepository.findOne(
       { id: current.inviter.id },
       { refresh: true },
     );
@@ -160,8 +155,7 @@ export class WorkspaceInvitationService {
     invitation: WorkspaceInvitation,
   ): Promise<Workspace> {
     const current = await this.getWorkspaceInvitationForRelation(invitation);
-    const workspace = await this.em.findOne(
-      Workspace,
+    const workspace = await this.workspaceRepository.findOne(
       { id: current.workspace.id },
       { refresh: true },
     );
@@ -177,8 +171,7 @@ export class WorkspaceInvitationService {
     this.assertWorkspaceInvitationReadAccess(invitation);
     // Re-read through this manager: a mutation may return entities/references
     // hydrated by the isolated authentication context, or an older identity.
-    const current = await this.em.findOne(
-      WorkspaceInvitation,
+    const current = await this.workspaceInvitationRepository.findOne(
       { id: invitation.id },
       { refresh: true },
     );
@@ -214,7 +207,7 @@ export class WorkspaceInvitationService {
     user: User,
   ): Promise<WorkspaceInvitation | null> {
     assertUserSession(user);
-    return await this.em.findOne(WorkspaceInvitation, {
+    return await this.workspaceInvitationRepository.findOne({
       id,
       email: user.email.toLowerCase(),
     });
@@ -233,7 +226,7 @@ export class WorkspaceInvitationService {
     workspace: Workspace,
   ): Promise<WorkspaceInvitation | null> {
     assertCurrentWorkspace(workspace);
-    return await this.em.findOne(WorkspaceInvitation, {
+    return await this.workspaceInvitationRepository.findOne({
       id,
       workspace,
     });

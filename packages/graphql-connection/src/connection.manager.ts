@@ -1,3 +1,4 @@
+/* eslint nest-boot/database-prefer-repository: "off" -- Connection counts resolve the entity from runtime connection metadata. */
 import {
   EntityManager,
   type EntityMetadata,

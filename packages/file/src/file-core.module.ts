@@ -16,6 +16,8 @@ import {
 } from "./file.constants.js";
 import { FileProcessor } from "./processors/file.processor.js";
 import { FileQueue } from "./queues/file.queue.js";
+import { FileRepository } from "./repositories/file.repository.js";
+import { FileReferenceRepository } from "./repositories/file-reference.repository.js";
 import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js";
 import { FileService } from "./services/file.service.js";
 import { FileLifecycleService } from "./services/file-lifecycle.service.js";
@@ -64,6 +66,8 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
     }),
   ],
   providers: [
+    FileRepository,
+    FileReferenceRepository,
     {
       provide: MODULE_OPTIONS_TOKEN,
       inject: [

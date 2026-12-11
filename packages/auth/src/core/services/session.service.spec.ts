@@ -6,6 +6,7 @@ import { makeSignature } from "better-auth/crypto";
 import { parseCookie } from "cookie";
 
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
+import { testRepositoryProviders } from "../../../test/fixtures/repositories.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
@@ -86,6 +87,7 @@ async function createService(
 ) {
   const moduleRef = await Test.createTestingModule({
     providers: [
+      ...testRepositoryProviders(em),
       SessionService,
       {
         provide: AuthContextService,
@@ -244,10 +246,20 @@ describe("SessionService", () => {
       user,
     });
     expect(api.getSession).toHaveBeenCalledWith({ headers: requestHeaders });
-    expect(em.findOne).toHaveBeenNthCalledWith(1, User, { id: "user-1" });
-    expect(em.findOne).toHaveBeenNthCalledWith(2, Session, {
-      token: "session-token",
-    });
+    expect(em.findOne).toHaveBeenNthCalledWith(
+      1,
+      User,
+      { id: "user-1" },
+      undefined,
+    );
+    expect(em.findOne).toHaveBeenNthCalledWith(
+      2,
+      Session,
+      {
+        token: "session-token",
+      },
+      undefined,
+    );
     expect("api" in service).toBe(false);
   });
   it("returns null when the backend does not resolve a session", async () => {
@@ -428,9 +440,13 @@ describe("SessionService", () => {
     await expect(
       inSession(() => service.listCurrentUserSessions()),
     ).resolves.toEqual([session2, session1]);
-    expect(em.find).toHaveBeenCalledWith(Session, {
-      token: { $in: ["session-2", "missing", "session-1"] },
-    });
+    expect(em.find).toHaveBeenCalledWith(
+      Session,
+      {
+        token: { $in: ["session-2", "missing", "session-1"] },
+      },
+      undefined,
+    );
   });
   it("uses its injected manager without changing the infrastructure's RLS context", async () => {
     const api = createApi();

@@ -22,6 +22,7 @@ import {
   createTestAuthContext,
 } from "./auth-context.fixture.js";
 import { withAuthTestFeatures } from "./enabled-auth-features.fixture.js";
+import { testRepositories } from "./repositories.fixture.js";
 
 /** Default module options shared across system account e2e tests. */
 export const SYSTEM_ACCOUNT_TEST_OPTIONS: AuthModuleOptions = {
@@ -137,10 +138,13 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
         ).refresh();
         return await callback(
           new SystemAccountService(
+            testRepositories(em).systemAccount,
             em,
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
           ),
           new SystemApiKeyService(
+            testRepositories(em).apiKey,
+            testRepositories(em).systemAccount,
             em,
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
             createTestApiKeyService(
@@ -148,6 +152,7 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
               withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
             ),
             new SystemAccountService(
+              testRepositories(em).systemAccount,
               em,
               withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
             ),
@@ -193,10 +198,13 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
             getCurrentAuthenticatedSession: () => Promise.resolve(null),
           } as unknown as SessionService,
           new ApiKeyAuthenticationService(
+            testRepositories(orm.em.fork()).apiKey,
+            testRepositories(orm.em.fork()).systemAccount,
+            testRepositories(orm.em.fork()).user,
+            testRepositories(orm.em.fork()).workspaceMember,
             orm.em.fork(),
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
           ),
-          em,
           createTestAuthContext(
             em,
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),

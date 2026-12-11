@@ -30,6 +30,7 @@ import {
   JobStatus,
   QueueVisible,
 } from "../../src/index.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 import { createPostgresFixture } from "../postgres.fixture.js";
 
 const id = (value: number) =>
@@ -134,11 +135,17 @@ describe("scoped Job GraphQL API", () => {
         ],
       );
     }
-    const users = new UserService(orm.em, authOptions);
-    const workspaces = new WorkspaceService(
+    const users = new UserService(
+      testRepositories(orm.em).user,
       orm.em,
       authOptions,
-      undefined as unknown as ConstructorParameters<typeof WorkspaceService>[2],
+    );
+    const workspaces = new WorkspaceService(
+      testRepositories(orm.em).workspace,
+      testRepositories(orm.em).workspaceMember,
+      orm.em,
+      authOptions,
+      {} as ConstructorParameters<typeof WorkspaceService>[4],
     );
     manager.getQueues.mockReturnValue(
       registeredQueues.map(([target, name]) =>
@@ -146,8 +153,9 @@ describe("scoped Job GraphQL API", () => {
       ),
     );
     jobs = new JobService(
+      testRepositories(orm.em).job,
       orm.em,
-      { on: vi.fn() } as unknown as ConstructorParameters<typeof JobService>[1],
+      { on: vi.fn() } as unknown as ConstructorParameters<typeof JobService>[2],
       manager as unknown as QueueManager,
       users,
       workspaces,

@@ -23,6 +23,7 @@ import {
   createTestAuthContext,
 } from "../fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 import {
   createSystemAccountTestHarness,
   SYSTEM_ACCOUNT_TEST_OPTIONS as options,
@@ -53,6 +54,8 @@ describe("system account and API-key lifecycle", () => {
       ).toEqual(["user:read"]);
       await expect(
         new WorkspaceService(
+          testRepositories(em).workspace,
+          testRepositories(em).workspaceMember,
           em,
           options,
           createTestAuthContext(em, options),
@@ -146,6 +149,7 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const accounts = new SystemAccountService(
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
       );
@@ -177,6 +181,7 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const accounts = new SystemAccountService(
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
       );
@@ -234,10 +239,16 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
+        testRepositories(em).apiKey,
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
         createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
+        new SystemAccountService(
+          testRepositories(em).systemAccount,
+          em,
+          withAuthTestFeatures(configuration),
+        ),
       );
       await expect(
         keys.updateSystemApiKey(issued.entity.id, {
@@ -289,6 +300,10 @@ describe("system account and API-key lifecycle", () => {
       });
       await em.persist(credential).flush();
       const auth = new ApiKeyAuthenticationService(
+        testRepositories(em).apiKey,
+        testRepositories(em).systemAccount,
+        testRepositories(em).user,
+        testRepositories(em).workspaceMember,
         em,
         withAuthTestFeatures(options),
       );
@@ -315,6 +330,10 @@ describe("system account and API-key lifecycle", () => {
     const { orm, administrator, asAdministrator, issue } = harness;
     const issued = await issue(["user:read"]);
     const auth = new ApiKeyAuthenticationService(
+      testRepositories(orm.em.fork()).apiKey,
+      testRepositories(orm.em.fork()).systemAccount,
+      testRepositories(orm.em.fork()).user,
+      testRepositories(orm.em.fork()).workspaceMember,
       orm.em.fork(),
       withAuthTestFeatures(options),
     );
@@ -417,10 +436,16 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
+        testRepositories(em).apiKey,
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
         createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
+        new SystemAccountService(
+          testRepositories(em).systemAccount,
+          em,
+          withAuthTestFeatures(configuration),
+        ),
       );
       await expect(keys.revokeSystemApiKey(issued.entity.id)).rejects.toThrow(
         /not allowed/i,
@@ -446,6 +471,7 @@ describe("system account and API-key lifecycle", () => {
       await expect(
         em.transactional(async (tx) => {
           await new SystemAccountService(
+            testRepositories(tx).systemAccount,
             tx,
             withAuthTestFeatures(options),
           ).deleteSystemAccount(issued.account.id);
@@ -526,10 +552,16 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
+        testRepositories(em).apiKey,
+        testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
         createTestApiKeyService(em, withAuthTestFeatures(configuration)),
-        new SystemAccountService(em, withAuthTestFeatures(configuration)),
+        new SystemAccountService(
+          testRepositories(em).systemAccount,
+          em,
+          withAuthTestFeatures(configuration),
+        ),
       );
       await expect(
         keys.updateSystemApiKey(issued.entity.id, { name: "Forbidden rename" }),

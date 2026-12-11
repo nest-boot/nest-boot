@@ -18,6 +18,7 @@ import DataLoader from "dataloader";
 import { BaseEntity } from "../entities/base.entity.js";
 import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
 import type { IdOrEntity } from "../types/id-or-entity.type.js";
+import { getManagedRepository } from "../utils/get-managed-repository.util.js";
 import { resolveFailHandler } from "../utils/resolve-fail-handler.util.js";
 
 /**
@@ -28,6 +29,15 @@ import { resolveFailHandler } from "../utils/resolve-fail-handler.util.js";
 export class EntityRepository<
   Entity extends BaseEntity = BaseEntity,
 > extends SqlEntityRepository<Entity> {
+  /**
+   * Uses this entity's repository on an explicitly forked manager or transaction.
+   * @param manager - Manager owning the identity map and database session.
+   * @returns The repository bound to that manager.
+   */
+  withManager(manager: EntityManager) {
+    return getManagedRepository(manager, this.entityName);
+  }
+
   static readonly #uuidPattern =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

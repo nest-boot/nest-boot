@@ -19,6 +19,7 @@ import type { JwtSignOptions } from "../interfaces/jwt-sign-options.interface.js
 import type { JwtVerifyOptions } from "../interfaces/jwt-verify-options.interface.js";
 import type { ResolvedJwtOptions } from "../interfaces/resolved-jwt-options.interface.js";
 import { MODULE_OPTIONS_TOKEN } from "../jwt.constants.js";
+import { JwkRepository } from "../repositories/jwk.repository.js";
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,6 +32,7 @@ export class JwtService {
   private inflightKeyCreation?: Promise<Jwk>;
 
   constructor(
+    private readonly jwkRepository: JwkRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     options: ResolvedJwtOptions,
@@ -94,14 +96,15 @@ export class JwtService {
           ) {
             throw new UnauthorizedException("Invalid token");
           }
-          const key = await this.createEntityManager().findOne(
-            Jwk,
-            {
-              id: kid,
-              expiresAt: { $gt: this.verificationCutoff() },
-            },
-            { connectionType: "write" },
-          );
+          const key = await this.jwkRepository
+            .withManager(this.createEntityManager())
+            .findOne(
+              {
+                id: kid,
+                expiresAt: { $gt: this.verificationCutoff() },
+              },
+              { connectionType: "write" },
+            );
           if (key?.publicKey.alg !== alg) {
             throw new UnauthorizedException("Invalid token");
           }
@@ -124,15 +127,16 @@ export class JwtService {
   }
 
   async getJwks(): Promise<JSONWebKeySet> {
-    const keys = await this.createEntityManager().find(
-      Jwk,
-      { expiresAt: { $gt: this.verificationCutoff() } },
-      {
-        fields: ["id", "publicKey"],
-        orderBy: { createdAt: "desc" },
-        connectionType: "write",
-      },
-    );
+    const keys = await this.jwkRepository
+      .withManager(this.createEntityManager())
+      .find(
+        { expiresAt: { $gt: this.verificationCutoff() } },
+        {
+          fields: ["id", "publicKey"],
+          orderBy: { createdAt: "desc" },
+          connectionType: "write",
+        },
+      );
 
     return {
       keys: keys.map(({ id, publicKey }) => ({
@@ -171,8 +175,7 @@ export class JwtService {
 
   private async findOrCreateSigningKey(): Promise<Jwk> {
     const em = this.createEntityManager();
-    const existing = await em.findOne(
-      Jwk,
+    const existing = await this.jwkRepository.withManager(em).findOne(
       { expiresAt: { $gt: new Date() } },
       {
         populate: ["privateKey"],
@@ -197,7 +200,9 @@ export class JwtService {
   }
 
   private async createAndPersistKey(em: EntityManager): Promise<Jwk> {
-    const key = em.create(Jwk, await this.createKey(), { persist: true });
+    const key = this.jwkRepository
+      .withManager(em)
+      .create(await this.createKey(), { persist: true });
     await em.flush();
     return key;
   }

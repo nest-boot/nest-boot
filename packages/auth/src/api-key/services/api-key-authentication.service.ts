@@ -2,12 +2,12 @@ import { EntityManager, Reference } from "@mikro-orm/core";
 import { Injectable, UnauthorizedException } from "@nestjs/common";
 
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
-import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { UserRepository } from "../../core/repositories/user.repository.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
-import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { ApiKey } from "../entities/api-key.entity.js";
-import { SystemAccount } from "../entities/system-account.entity.js";
+import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
+import { ApiKeyRepository } from "../repositories/api-key.repository.js";
+import { SystemAccountRepository } from "../repositories/system-account.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import type { ApiKeyValidation } from "../types/api-key-validation.type.js";
 import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
@@ -20,6 +20,10 @@ import { hashApiKey } from "../utils/hash-api-key.util.js";
 @Injectable()
 export class ApiKeyAuthenticationService {
   constructor(
+    private readonly apiKeyRepository: ApiKeyRepository,
+    private readonly systemAccountRepository: SystemAccountRepository,
+    private readonly userRepository: UserRepository,
+    private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     private readonly em: EntityManager,
     private readonly options: AuthModuleOptions,
   ) {}
@@ -45,8 +49,7 @@ export class ApiKeyAuthenticationService {
         ...(features.systemApiKey ? ["system_account" as const] : []),
       ];
       const key = hashApiKey(plaintext);
-      const apiKey = await em.findOne(
-        ApiKey,
+      const apiKey = await this.apiKeyRepository.withManager(em).findOne(
         {
           key,
           ownerType: { $in: owners },
@@ -69,9 +72,11 @@ export class ApiKeyAuthenticationService {
         throw new UnauthorizedException("Invalid API key");
       }
       if (apiKey.ownerType === "system_account") {
-        const systemAccount = await em.findOne(SystemAccount, ownerId, {
-          refresh: true,
-        });
+        const systemAccount = await this.systemAccountRepository
+          .withManager(em)
+          .findOne(ownerId, {
+            refresh: true,
+          });
         if (!systemAccount?.enabled) {
           throw new UnauthorizedException("Invalid API key");
         }
@@ -83,7 +88,9 @@ export class ApiKeyAuthenticationService {
         };
       }
       if (apiKey.ownerType === "user") {
-        const user = await em.findOne(User, ownerId, { refresh: true });
+        const user = await this.userRepository
+          .withManager(em)
+          .findOne(ownerId, { refresh: true });
         if (!user) {
           throw new UnauthorizedException("Invalid API key");
         }
@@ -96,10 +103,12 @@ export class ApiKeyAuthenticationService {
         assertApiKeyOwner(apiKey, "user");
         return { apiKey, ownerType: "user", user };
       }
-      const member = await em.findOne(WorkspaceMember, ownerId, {
-        refresh: true,
-        populate: ["workspace", "user"],
-      });
+      const member = await this.workspaceMemberRepository
+        .withManager(em)
+        .findOne(ownerId, {
+          refresh: true,
+          populate: ["workspace", "user"],
+        });
       if (!member) {
         throw new UnauthorizedException("Invalid API key");
       }
@@ -164,11 +173,12 @@ export class ApiKeyAuthenticationService {
     apiKey: ApiKeyRecord,
   ): Promise<ApiKeyRecord> {
     const now = new Date();
-    await manager.nativeUpdate(
-      ApiKey,
-      { id: apiKey.id, ownerType: apiKey.ownerType },
-      { lastUsedAt: now, updatedAt: now },
-    );
+    await this.apiKeyRepository
+      .withManager(manager)
+      .nativeUpdate(
+        { id: apiKey.id, ownerType: apiKey.ownerType },
+        { lastUsedAt: now, updatedAt: now },
+      );
     apiKey.lastUsedAt = now;
     apiKey.updatedAt = now;
     return apiKey;

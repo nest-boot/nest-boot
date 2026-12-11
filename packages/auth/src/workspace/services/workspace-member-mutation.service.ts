@@ -28,12 +28,13 @@ import { assertUserSession } from "../../core/utils/assert-user-session.util.js"
 import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permissions.util.js";
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import type { Workspace } from "../entities/workspace.entity.js";
-import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import type { AddWorkspaceMemberOptions } from "../interfaces/add-workspace-member-options.interface.js";
 import type { UpdateWorkspaceMemberOptions } from "../interfaces/update-workspace-member-options.interface.js";
-import { lockWorkspace } from "../utils/lock-workspace.util.js";
+import { WorkspaceRepository } from "../repositories/workspace.repository.js";
+import { WorkspaceInvitationRepository } from "../repositories/workspace-invitation.repository.js";
+import { WorkspaceMemberRepository } from "../repositories/workspace-member.repository.js";
 import { normalizeWorkspaceGrantedRoles } from "../utils/normalize-workspace-granted-roles.util.js";
 
 interface MutateLockedWorkspaceMemberOptions {
@@ -49,11 +50,17 @@ interface MutateLockedWorkspaceMemberOptions {
 export class WorkspaceMemberMutationService {
   /**
    * Creates a new WorkspaceMemberMutationService instance.
+   * @param workspaceRepository - Locks the workspace while its child records are updated.
+   * @param workspaceInvitationRepository - Repository for workspace invitation records.
+   * @param workspaceMemberRepository - Repository for workspace member records.
    * @param em - Entity manager used for workspace persistence.
    * @param authOptions - Authentication module configuration.
    * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
+    private readonly workspaceRepository: WorkspaceRepository,
+    private readonly workspaceInvitationRepository: WorkspaceInvitationRepository,
+    private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
@@ -91,16 +98,14 @@ export class WorkspaceMemberMutationService {
 
     return await this.em.transactional(
       async (tx) => {
-        await lockWorkspace(tx, workspace);
-        const existing = await tx.findOne(
-          WorkspaceMember,
-          { user, workspace },
-          { filters: false },
-        );
+        await this.workspaceRepository.lockForUpdate(workspace, tx);
+        const existing = await this.workspaceMemberRepository
+          .withManager(tx)
+          .findOne({ user, workspace }, { filters: false });
         if (existing) {
           throw new ConflictException("User is already a member");
         }
-        const member = tx.create(WorkspaceMember, {
+        const member = this.workspaceMemberRepository.withManager(tx).create({
           name: user.name,
           email: user.email.trim().toLowerCase(),
           permissions,
@@ -111,8 +116,7 @@ export class WorkspaceMemberMutationService {
         });
         authorize("write", member);
         await tx.persist(member).flush();
-        await tx.nativeUpdate(
-          WorkspaceInvitation,
+        await this.workspaceInvitationRepository.withManager(tx).nativeUpdate(
           {
             email: user.email.trim().toLowerCase(),
             status: "pending",
@@ -165,8 +169,8 @@ export class WorkspaceMemberMutationService {
 
     return await this.em.transactional(
       async (tx) => {
-        await lockWorkspace(tx, workspace);
-        const member = tx.create(WorkspaceMember, {
+        await this.workspaceRepository.lockForUpdate(workspace, tx);
+        const member = this.workspaceMemberRepository.withManager(tx).create({
           name: name.trim(),
           user: null,
           email: null,
@@ -235,7 +239,9 @@ export class WorkspaceMemberMutationService {
       refresh: true,
       mutate: (tx, lockedWorkspaceMember) => {
         assertCanUpdateFields(lockedWorkspaceMember);
-        tx.assign(lockedWorkspaceMember, changes);
+        this.workspaceMemberRepository
+          .withManager(tx)
+          .assign(lockedWorkspaceMember, changes);
       },
     });
     this.syncCurrentMember(updated);
@@ -370,8 +376,7 @@ export class WorkspaceMemberMutationService {
     if (typeof member !== "string") {
       return member;
     }
-    const entity = await this.em.findOne(
-      WorkspaceMember,
+    const entity = await this.workspaceMemberRepository.findOne(
       { id: member },
       { populate: ["workspace"], refresh: true },
     );
@@ -390,11 +395,9 @@ export class WorkspaceMemberMutationService {
         const lockOptions = refresh
           ? { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
           : { lockMode: LockMode.PESSIMISTIC_WRITE };
-        const lockedWorkspaceMember = await tx.findOne(
-          WorkspaceMember,
-          { id: member.id, workspace },
-          lockOptions,
-        );
+        const lockedWorkspaceMember = await this.workspaceMemberRepository
+          .withManager(tx)
+          .findOne({ id: member.id, workspace }, lockOptions);
         if (!lockedWorkspaceMember) {
           throw new NotFoundException("Workspace member not found");
         }
@@ -414,11 +417,12 @@ export class WorkspaceMemberMutationService {
   ): Promise<WorkspaceMember> {
     return await this.em.transactional(
       async (tx) => {
-        const lockedWorkspaceMember = await tx.findOne(
-          WorkspaceMember,
-          { id: member.id, workspace },
-          { lockMode: LockMode.PESSIMISTIC_WRITE },
-        );
+        const lockedWorkspaceMember = await this.workspaceMemberRepository
+          .withManager(tx)
+          .findOne(
+            { id: member.id, workspace },
+            { lockMode: LockMode.PESSIMISTIC_WRITE },
+          );
         if (!lockedWorkspaceMember) {
           throw new NotFoundException("Workspace member not found");
         }

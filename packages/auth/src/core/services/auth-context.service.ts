@@ -7,16 +7,20 @@ import {
   Optional,
   UnauthorizedException,
 } from "@nestjs/common";
+import { z } from "zod";
 
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { AuthAbility } from "../../common/auth.ability.js";
+import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { invalidateRequestPermissions } from "../../common/utils/invalidate-request-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import { WorkspaceRepository } from "../../workspace/repositories/workspace.repository.js";
+import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
 import { resolveAuthWorkspace } from "../../workspace/utils/resolve-auth-workspace.util.js";
 import { resolveRequestWorkspaceMember } from "../../workspace/utils/resolve-request-workspace-member.util.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
@@ -24,6 +28,8 @@ import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthContextPatch } from "../interfaces/auth-context-patch.interface.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
+import { SessionRepository } from "../repositories/session.repository.js";
+import { UserRepository } from "../repositories/user.repository.js";
 import { buildRequestAbility } from "../utils/build-request-ability.util.js";
 import { clearAuthenticationContext } from "../utils/clear-authentication-context.util.js";
 
@@ -37,15 +43,43 @@ import { clearAuthenticationContext } from "../utils/clear-authentication-contex
 export class AuthContextService {
   /**
    * Creates the internal authentication context coordinator.
+   * @param workspaceRepository - Selected workspace lookup.
+   * @param sessionRepository - Repository for session records.
+   * @param userRepository - Repository for user records.
+   * @param workspaceMemberRepository - Repository for workspace member records.
    * @param em - Entity manager used for persistence and RLS session staging.
    * @param options - Authentication module configuration.
    */
   constructor(
+    @Inject(WorkspaceRepository)
+    private readonly workspaceRepository: WorkspaceRepository | null,
+    private readonly sessionRepository: SessionRepository,
+    private readonly userRepository: UserRepository,
+    @Inject(WorkspaceMemberRepository)
+    private readonly workspaceMemberRepository: WorkspaceMemberRepository | null,
     private readonly em: EntityManager,
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
   ) {}
+
+  /**
+   * @param selector - Workspace UUID or slug selected by the request.
+   * @returns A matching workspace visible to the current manager.
+   */
+  async findSelectedWorkspace(selector: string) {
+    if (!this.workspaceRepository) {
+      return null;
+    }
+    if (z.uuid().safeParse(selector).success) {
+      return await this.workspaceRepository.findOne({ id: selector });
+    }
+    const parsed = urlIdentifierSchema.safeParse(selector);
+    if (!parsed.success) {
+      throw new BadRequestException("Invalid workspace slug");
+    }
+    return await this.workspaceRepository.findOne({ slug: parsed.data });
+  }
 
   /** Requires identity-changing writes to commit before restaging request authorization. */
   assertCanChange(): void {
@@ -149,12 +183,14 @@ export class AuthContextService {
    */
   async adoptSession(token: string): Promise<User> {
     const data = await runAuthQuery(this.em, async (em) => {
-      const session = await em.findOne(Session, {
+      const session = await this.sessionRepository.withManager(em).findOne({
         token,
         expiresAt: { $gt: new Date() },
       });
       const user = session
-        ? await em.findOne(User, { id: session.user.id })
+        ? await this.userRepository
+            .withManager(em)
+            .findOne({ id: session.user.id })
         : null;
       return { session, user };
     });
@@ -197,8 +233,7 @@ export class AuthContextService {
       return;
     }
     try {
-      const session = await this.em.findOne(
-        Session,
+      const session = await this.sessionRepository.findOne(
         {
           id: current.id,
           token: current.token,
@@ -225,8 +260,7 @@ export class AuthContextService {
       return;
     }
     try {
-      const user = await this.em.findOne(
-        User,
+      const user = await this.userRepository.findOne(
         { id: current.id },
         { refresh: true },
       );
@@ -252,11 +286,12 @@ export class AuthContextService {
     user: User,
     workspace: Workspace | null,
   ): Promise<WorkspaceMember | null> {
-    if (this.options.features?.workspace !== true || !workspace) {
+    const members = this.workspaceMemberRepository;
+    if (!members || this.options.features?.workspace !== true || !workspace) {
       return null;
     }
     return await runAuthQuery(this.em, (em) =>
-      em.findOne(WorkspaceMember, { status: "ACTIVE", user, workspace }),
+      members.withManager(em).findOne({ status: "ACTIVE", user, workspace }),
     );
   }
 
@@ -266,7 +301,9 @@ export class AuthContextService {
    * @returns Persisted user entity.
    */
   async loadRegisteredUser(id: string): Promise<User> {
-    return await runAuthQuery(this.em, (em) => em.findOneOrFail(User, { id }));
+    return await runAuthQuery(this.em, (em) =>
+      this.userRepository.withManager(em).findOneOrFail({ id }),
+    );
   }
 
   private get requestManager(): EntityManager {

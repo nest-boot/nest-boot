@@ -45,6 +45,8 @@ pnpm add -D typescript eslint @types/node vitest @nest-boot/tsconfig @nest-boot/
 | `@nest-boot/eslint/eslint-plugin`                    | 自定义 ESLint 插件包（叠加 `eslint-plugin-eslint-plugin` 规则元数据校验）                                                                                                              |
 | `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 在已有 TypeScript ESLint 配置之上仅挂载 `nest-boot/*` 插件规则（需开启 `projectService: true`）                                                                                        |
 
+应用和库的 Controller、Resolver、队列 Processor、Command、Scheduler 以及 Mastra Provider 都通过领域 Service 访问持久化层。两套预设都会检查数据库句柄和仓储类，包括其他包转出的 Nest Boot 和 MikroORM 仓储。入口可以导入 Service 和模型类型。例如，使用 `import type * as Models from "./models.js"` 时，即使同一模块也导出了 `TaskRepository`，引用 `Models.Task` 仍然合法。把 `Models.TaskRepository` 用作依赖则会报错。
+
 ### 业务应用配置
 
 ```js title="eslint.config.mjs"
@@ -74,7 +76,7 @@ export default defineConfig([...library]);
 | `nest-boot/database-entity-property-no-spread`           | 否       | 否       | 要求实体属性装饰器显式列出选项，禁止使用对象展开 `...spread`                                                                                                                                                                                                |
 | `nest-boot/database-no-redundant-module-import`          | `--fix`  | 否       | 当模块已调用 `DatabaseModule.forFeature()` 时，自动移除 `imports` 中冗余的 `DatabaseModule`                                                                                                                                                                 |
 | `nest-boot/database-no-repository-lookup`                | 否       | 是       | 禁止 `@InjectRepository()`、`getRepositoryToken()` 与 `em.getRepository()`，统一直接注入 `@Repository(Entity)` 仓储类                                                                                                                                       |
-| `nest-boot/database-prefer-repository`                   | 否       | 是       | Service 通过仓储读写实体。其他位置优先使用已有的仓储。 |
+| `nest-boot/database-prefer-repository`                   | 否       | 是       | 实体读写统一通过仓储。Resolver 和普通函数也受检查，即使实体还没有仓储。 |
 | `nest-boot/database-repository-definition`               | 否       | 是       | 要求仓储标注 `@Repository(Entity)`、继承对应的 `EntityRepository<Entity>` 并命名为 `${Entity}Repository`。禁止 `@Entity({ repository })`、`@Injectable()`、显式构造函数、Nest 属性注入和占用静态保留名                                                      |
 | `nest-boot/dependency-injection-parameter-name`          | 否       | 是       | 要求按类注入的构造器参数使用对应的 `camelCase` 名称（内置别名：`EntityManager` -> `em`、`MikroORM` -> `orm`、`ConnectionManager` -> `cm`）                                                                                                                  |
 | `nest-boot/graphql-field-config-from-types`              | `--fix`  | 是       | 从 TS 类型同步 `@Field(() => Type, { nullable })`、移除 ORM 关联属性上的 `@Field`，并要求不公开属性显式标注 `@HideField()`                                                                                                                                  |

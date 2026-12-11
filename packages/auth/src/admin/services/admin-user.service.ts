@@ -1,5 +1,4 @@
 import { EntityManager } from "@mikro-orm/core";
-import { HashService } from "@nest-boot/hash";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -21,6 +20,7 @@ import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import type { AuthenticatedSession } from "../../core/interfaces/authenticated-session.interface.js";
+import { UserRepository } from "../../core/repositories/user.repository.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { SessionService } from "../../core/services/session.service.js";
 import { UserDeletionService } from "../../core/services/user-deletion.service.js";
@@ -76,9 +76,9 @@ function createUserUpdateData(
 export class AdminUserService {
   /**
    * Creates a new AdminUserService instance.
+   * @param userRepository - Repository for user records.
    * @param em - Entity manager used for persistence.
    * @param options - Authentication module configuration.
-   * @param hashService - Service for hashing credential passwords.
    * @param userDeletionService - Service that deletes users and their related records.
    * @param userDeletionService.deleteUser - Callback that deletes the user and related records.
    * @param authContextService - Internal authentication context coordinator.
@@ -87,11 +87,10 @@ export class AdminUserService {
    * @param adminUserModerationService - Internal collaborator for bans and impersonation sessions.
    */
   constructor(
-    /** MikroORM entity manager used for authentication persistence. */
+    private readonly userRepository: UserRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
-    hashService: HashService,
     @Inject(UserDeletionService)
     private readonly userDeletionService: {
       deleteUser(
@@ -101,19 +100,10 @@ export class AdminUserService {
     },
     private readonly authContextService: AuthContextService,
     @Optional()
-    private readonly sessionService?: SessionService,
-    @Optional()
-    private readonly adminUserCredentialService: AdminUserCredentialService = new AdminUserCredentialService(
-      em,
-      options,
-      hashService,
-    ),
-    @Optional()
-    private readonly adminUserModerationService: AdminUserModerationService = new AdminUserModerationService(
-      em,
-      options,
-      authContextService,
-    ),
+    @Inject(SessionService)
+    private readonly sessionService: SessionService | undefined,
+    private readonly adminUserCredentialService: AdminUserCredentialService,
+    private readonly adminUserModerationService: AdminUserModerationService,
   ) {}
 
   /**
@@ -156,7 +146,7 @@ export class AdminUserService {
       name: user.name,
     };
     try {
-      this.em.assign(user, data);
+      this.userRepository.assign(user, data);
       await this.em.persist(user).flush();
     } catch (error) {
       Object.assign(user, previous);
@@ -409,7 +399,10 @@ export class AdminUserService {
     if (typeof user !== "string") {
       return user;
     }
-    const entity = await this.em.findOne(User, { id: user }, { refresh: true });
+    const entity = await this.userRepository.findOne(
+      { id: user },
+      { refresh: true },
+    );
     if (!entity) {
       throw new NotFoundException("User not found");
     }

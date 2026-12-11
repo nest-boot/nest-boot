@@ -4,6 +4,8 @@ import { RequestContext } from "@nest-boot/request-context";
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import type { Mocked } from "vitest";
 
+import { createTestAdminUserService } from "../../../test/fixtures/management-services.fixture.js";
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
@@ -19,7 +21,6 @@ import type { UserDeletionService } from "../../core/services/user-deletion.serv
 import * as assertCurrentSessionUtil from "../../core/utils/assert-current-session.util.js";
 import * as assertCurrentUserUtil from "../../core/utils/assert-current-user.util.js";
 import { resolveAuthModuleOptions } from "../../core/utils/resolve-auth-module-options.util.js";
-import { AdminUserService } from "./admin-user.service.js";
 
 // Unit tests freeze and rewind time; keep generated IDs independent of that clock.
 vi.mock("sonyflake-js", () => {
@@ -92,7 +93,14 @@ function createService(
   const sessionService = {
     setSessionCookie: vi.fn().mockResolvedValue(undefined),
   } as unknown as Mocked<SessionService>;
-  const authContextService = new AuthContextService(em, options);
+  const authContextService = new AuthContextService(
+    testRepositories(em).workspace,
+    testRepositories(em).session,
+    testRepositories(em).user,
+    testRepositories(em).workspaceMember,
+    em,
+    options,
+  );
 
   return {
     authContextService,
@@ -112,7 +120,7 @@ function createService(
       };
       return sessionContext;
     },
-    service: new AdminUserService(
+    service: createTestAdminUserService(
       em,
       options,
       {} as HashService,
@@ -162,6 +170,7 @@ describe("AdminUserService moderation and impersonation", () => {
             lastUsedAt: expect.any(Date),
             updatedAt: expect.any(Date),
           },
+          undefined,
         );
         expect(user.banned).toBe(true);
         expect(RequestContext.get(ApiKey)).toBeUndefined();
@@ -294,9 +303,13 @@ describe("AdminUserService moderation and impersonation", () => {
     expect(user.banReason).toBe("abuse");
     expect(user.banExpiresAt).toEqual(new Date("2026-09-02T01:00:00Z"));
     expect(em.nativeDelete).toHaveBeenCalledTimes(1);
-    expect(em.nativeDelete).toHaveBeenCalledWith(Session, {
-      $or: [{ user: user.id }, { impersonatedBy: user }],
-    });
+    expect(em.nativeDelete).toHaveBeenCalledWith(
+      Session,
+      {
+        $or: [{ user: user.id }, { impersonatedBy: user }],
+      },
+      undefined,
+    );
     await service.unbanUser(user);
     expect(user.banned).toBe(false);
     expect(user.banReason).toBeNull();

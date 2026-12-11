@@ -4,6 +4,7 @@ import type { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
 import { Logger } from "@nestjs/common";
 
+import { AUTO_LOAD_REPOSITORY_ENTITY } from "../database.constants.js";
 import type { DatabaseFeatureRegistry } from "../database-feature.registry.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
@@ -132,7 +133,12 @@ export async function resolveDatabaseOptions(
   if (resolvedOptions.autoLoadEntities) {
     const contributed = [
       ...features.flatMap((feature) => feature.entities ?? []),
-      ...bindings.keys(),
+      ...Array.from(bindings)
+        .filter(
+          ([, repo]) =>
+            Reflect.get(repo, AUTO_LOAD_REPOSITORY_ENTITY) !== false,
+        )
+        .map(([entity]) => entity),
     ];
     resolvedOptions.entities = [
       ...new Set([...(resolvedOptions.entities ?? []), ...contributed]),

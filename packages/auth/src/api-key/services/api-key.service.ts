@@ -1,10 +1,4 @@
-import {
-  type EntityData,
-  EntityManager,
-  type FilterObject,
-  ref,
-  TransactionContext,
-} from "@mikro-orm/core";
+import { EntityManager, ref, TransactionContext } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { onFullTextCreate } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
@@ -22,6 +16,7 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
+import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { generateApiKey } from "../utils/generate-api-key.util.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
@@ -39,6 +34,7 @@ interface ApiKeyActorInput {
 @Injectable()
 export class ApiKeyService {
   constructor(
+    private readonly apiKeyRepository: ApiKeyRepository,
     private readonly em: EntityManager,
     private readonly authContextService: AuthContextService,
   ) {}
@@ -146,7 +142,8 @@ export class ApiKeyService {
           ? ref(User, resolvedActor.user)
           : null;
       }
-      const row = await this.updateReturningTimestamp(
+      const row = await this.apiKeyRepository.updateReturningTimestamp(
+        this.manager as SqlEntityManager,
         { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
         {
           ...data,
@@ -163,11 +160,12 @@ export class ApiKeyService {
         },
       );
       if (!row) {
-        const persisted = await this.manager.findOne(
-          ApiKey,
-          { id: apiKey.id, ownerType: apiKey.ownerType },
-          { refresh: true, disableIdentityMap: true },
-        );
+        const persisted = await this.apiKeyRepository
+          .withManager(this.manager)
+          .findOne(
+            { id: apiKey.id, ownerType: apiKey.ownerType },
+            { refresh: true, disableIdentityMap: true },
+          );
         if (persisted?.revokedAt) {
           throw new BadRequestException("API key is revoked");
         }
@@ -224,7 +222,8 @@ export class ApiKeyService {
     authorize("write", candidate, "revokedAt");
     // A conditional write preserves the first timestamp and actor under concurrent revocation.
     const current = isCurrentApiKey(apiKey);
-    const row = await this.updateReturningTimestamp(
+    const row = await this.apiKeyRepository.updateReturningTimestamp(
+      this.manager as SqlEntityManager,
       { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
       {
         revokedAt,
@@ -249,11 +248,12 @@ export class ApiKeyService {
         candidate.lastUsedAt = revokedAt;
       }
     } else {
-      const persisted = await this.manager.findOne(
-        ApiKey,
-        { id: apiKey.id, ownerType: apiKey.ownerType },
-        { refresh: true, disableIdentityMap: true },
-      );
+      const persisted = await this.apiKeyRepository
+        .withManager(this.manager)
+        .findOne(
+          { id: apiKey.id, ownerType: apiKey.ownerType },
+          { refresh: true, disableIdentityMap: true },
+        );
       if (!persisted?.revokedAt) {
         throw new NotFoundException("API key not found");
       }
@@ -288,21 +288,6 @@ export class ApiKeyService {
         ? actor.user
         : (RequestContext.get(User) ?? null);
     return { user, workspaceMember: null };
-  }
-
-  private async updateReturningTimestamp(
-    where: FilterObject<ApiKey>,
-    data: EntityData<ApiKey>,
-  ) {
-    const em = this.manager as SqlEntityManager;
-    const condition = await em.applyFilters(ApiKey, where, {}, "update");
-    const row = await em
-      .createQueryBuilder(ApiKey)
-      .update(data)
-      .where((condition ?? where) as FilterObject<ApiKey>)
-      .returning("updatedAt")
-      .execute<{ updatedAt: Date | string } | undefined>("get");
-    return row && { updatedAt: new Date(row.updatedAt) };
   }
 
   private get manager(): EntityManager {

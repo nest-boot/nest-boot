@@ -331,9 +331,13 @@ describe("WorkspaceService and cross-domain coordination", () => {
             );
           }
           expect(em.fork).not.toHaveBeenCalled();
-          expect(em.nativeDelete).toHaveBeenCalledExactlyOnceWith(Workspace, {
-            id: workspace.id,
-          });
+          expect(em.nativeDelete).toHaveBeenCalledExactlyOnceWith(
+            Workspace,
+            {
+              id: workspace.id,
+            },
+            undefined,
+          );
         },
         { type: "test" },
       );

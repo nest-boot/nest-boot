@@ -11,6 +11,7 @@ import { QueueEvents as BullmqQueueEvents } from "bullmq";
 import type { Mock } from "vitest";
 
 import { createAuthServices } from "../../test/auth.fixture.js";
+import { testRepositories } from "../../test/fixtures/repositories.fixture.js";
 import { JobQueue } from "../queues/job.queue.js";
 import { JobService } from "./job.service.js";
 
@@ -91,6 +92,7 @@ function createService(sources: BaseQueue[], workspaceEnabled = true) {
   };
   const auth = createAuthServices();
   const service = new JobService(
+    testRepositories({}).job,
     {} as EntityManager,
     queue as unknown as JobQueue,
     manager as unknown as QueueManager,

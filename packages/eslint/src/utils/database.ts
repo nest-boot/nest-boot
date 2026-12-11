@@ -17,6 +17,7 @@ import {
   findEnclosingPackage,
   getImportedName,
   getSymbolOriginName,
+  type ModuleMatcher,
 } from "./imports.js";
 
 /** Package specifier exporting `@nest-boot/database` base classes and decorators. */
@@ -210,31 +211,11 @@ export function isParameterDerivedSuperClass(
 }
 
 /**
- * Checks whether a TypeScript symbol belongs to `expectedName` in `@nest-boot/database`.
- * @param symbol - TypeScript symbol to inspect.
- * @param checker - TypeScript type checker.
- * @param expectedName - Canonical exported name to match.
- * @returns True when the resolved symbol originates from `@nest-boot/database`.
- */
-function isDatabaseSymbol(
-  symbol: ts.Symbol | undefined,
-  checker: ts.TypeChecker,
-  expectedName: string,
-): boolean {
-  if (!symbol) {
-    return false;
-  }
-  const target = isSymbolFlagSet(symbol, ts.SymbolFlags.Alias)
-    ? checker.getAliasedSymbol(symbol)
-    : symbol;
-  return getSymbolOriginName(target, DATABASE_MODULE) === expectedName;
-}
-
-/**
  * Traverses TypeScript instance/constructor types to detect inheritance from `expectedName`.
  * @param type - Root TypeScript type.
  * @param checker - TypeScript type checker.
- * @param expectedName - Base class name in `@nest-boot/database`.
+ * @param expectedName - Canonical name of the base class.
+ * @param modules - Packages that declare the base class.
  * @param visited - Visited types preventing cycles.
  * @returns True when any base class or construct return constituent matches `expectedName`.
  */
@@ -242,6 +223,7 @@ export function typeInheritsDatabaseClass(
   type: ts.Type,
   checker: ts.TypeChecker,
   expectedName: string,
+  modules: ModuleMatcher = DATABASE_MODULE,
   visited = new Set<ts.Type>(),
 ): boolean {
   if (visited.has(type)) {
@@ -263,7 +245,12 @@ export function typeInheritsDatabaseClass(
     ) {
       continue;
     }
-    if (isDatabaseSymbol(leaf.getSymbol(), checker, expectedName)) {
+    const symbol = leaf.getSymbol();
+    const target =
+      symbol && isSymbolFlagSet(symbol, ts.SymbolFlags.Alias)
+        ? checker.getAliasedSymbol(symbol)
+        : symbol;
+    if (target && getSymbolOriginName(target, modules) === expectedName) {
       return true;
     }
     for (const signature of leaf.getConstructSignatures()) {
@@ -272,6 +259,7 @@ export function typeInheritsDatabaseClass(
           signature.getReturnType(),
           checker,
           expectedName,
+          modules,
           visited,
         )
       ) {
@@ -281,7 +269,13 @@ export function typeInheritsDatabaseClass(
     if (leaf.isClassOrInterface()) {
       for (const baseType of checker.getBaseTypes(leaf)) {
         if (
-          typeInheritsDatabaseClass(baseType, checker, expectedName, visited)
+          typeInheritsDatabaseClass(
+            baseType,
+            checker,
+            expectedName,
+            modules,
+            visited,
+          )
         ) {
           return true;
         }

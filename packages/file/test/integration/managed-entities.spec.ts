@@ -36,6 +36,7 @@ import { FileLifecycleService } from "../../src/services/file-lifecycle.service.
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 import { resolveFileOwnerScope } from "../../src/utils/resolve-file-owner-scope.util.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 @Entity()
 class Document extends mixinWorkspace(BaseEntity) {}
@@ -322,8 +323,12 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       },
     });
     const baseFiles = new FileService(
+      testRepositories(requestEm).file,
+      testRepositories(requestEm).fileReference,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       new FileLifecycleService(
+        requestEm,
+        testRepositories().file,
         storage,
         Object.create(FileQueue.prototype) as FileQueue,
       ),
@@ -439,10 +444,15 @@ it("supports user-only schema mapping without registering Workspace or Workspace
 
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const queue = Object.create(FileQueue.prototype) as FileQueue;
-    const lifecycle = new FileLifecycleService(storage, queue);
-    await lifecycle.reconcileImports(em);
-    await lifecycle.processImport(em, file.id, true);
-    await lifecycle.purgeDeletedFiles(em);
+    const lifecycle = new FileLifecycleService(
+      em,
+      testRepositories().file,
+      storage,
+      queue,
+    );
+    await lifecycle.reconcileImports();
+    await lifecycle.processImport(file.id, true);
+    await lifecycle.purgeDeletedFiles();
   } finally {
     await orm.close();
   }
@@ -455,14 +465,15 @@ it("supports user-only schema mapping without registering Workspace or Workspace
   try {
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const queue = Object.create(FileQueue.prototype) as FileQueue;
-    const lifecycle = new FileLifecycleService(storage, queue);
-    await lifecycle.reconcileImports(unmappedOrm.em.fork());
-    await lifecycle.processImport(
+    const lifecycle = new FileLifecycleService(
       unmappedOrm.em.fork(),
-      "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
-      true,
+      testRepositories().file,
+      storage,
+      queue,
     );
-    await lifecycle.purgeDeletedFiles(unmappedOrm.em.fork());
+    await lifecycle.reconcileImports();
+    await lifecycle.processImport("019b7cd3-9dad-71d1-80b4-00c04fd430c8", true);
+    await lifecycle.purgeDeletedFiles();
   } finally {
     await unmappedOrm.close();
   }

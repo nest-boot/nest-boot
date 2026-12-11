@@ -18,9 +18,10 @@ import {
   DEFAULT_MIN_PASSWORD_LENGTH,
   DEFAULT_USER_ROLE,
 } from "../../core/constants/user.constants.js";
-import { Account } from "../../core/entities/account.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { AccountRepository } from "../../core/repositories/account.repository.js";
+import { UserRepository } from "../../core/repositories/user.repository.js";
 import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permissions.util.js";
 import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.js";
 import type { CreateUserOptions } from "../interfaces/create-user-options.interface.js";
@@ -33,11 +34,15 @@ const CREDENTIAL_PROVIDER_ID = "credential";
 export class AdminUserCredentialService {
   /**
    * Creates a new AdminUserCredentialService instance.
+   * @param accountRepository - Repository for account records.
+   * @param userRepository - Repository for user records.
    * @param em - Entity manager used for persistence.
    * @param options - Authentication module configuration.
    * @param hashService - Service for hashing credential passwords.
    */
   constructor(
+    private readonly accountRepository: AccountRepository,
+    private readonly userRepository: UserRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
@@ -73,7 +78,7 @@ export class AdminUserCredentialService {
 
       return await queryEm.transactional(
         async (tx) => {
-          const user = tx.create(User, {
+          const user = this.userRepository.withManager(tx).create({
             email,
             emailVerified: false,
             name: input.name,
@@ -91,7 +96,7 @@ export class AdminUserCredentialService {
           await tx.flush();
 
           const userId = String(user.id);
-          const account = tx.create(Account, {
+          const account = this.accountRepository.withManager(tx).create({
             accountId: userId,
             issuer: CREDENTIAL_ISSUER,
             password,
@@ -124,8 +129,7 @@ export class AdminUserCredentialService {
 
       await queryEm.transactional(
         async (tx) => {
-          const account = await tx.findOne(
-            Account,
+          const account = await this.accountRepository.withManager(tx).findOne(
             {
               issuer: CREDENTIAL_ISSUER,
               accountId: String(user.id),
@@ -139,7 +143,7 @@ export class AdminUserCredentialService {
             account.password = password;
           } else {
             tx.persist(
-              tx.create(Account, {
+              this.accountRepository.withManager(tx).create({
                 accountId: String(user.id),
                 issuer: CREDENTIAL_ISSUER,
                 password,
@@ -189,7 +193,9 @@ export class AdminUserCredentialService {
     if (typeof user !== "string") {
       return user;
     }
-    const entity = await em.findOne(User, { id: user }, { refresh: true });
+    const entity = await this.userRepository
+      .withManager(em)
+      .findOne({ id: user }, { refresh: true });
     if (!entity) {
       throw new NotFoundException("User not found");
     }

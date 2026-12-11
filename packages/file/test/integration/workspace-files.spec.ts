@@ -17,6 +17,7 @@ import { FileRetentionScheduler } from "../../src/schedulers/file-retention.sche
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 it("checks conditional create permissions against the inspected file before reserving or copying it", async () => {
   const mapping = createFileMapping();
@@ -34,7 +35,12 @@ it("checks conditional create permissions against the inspected file before rese
 
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
-    const imports = new FileLifecycleService(storage, queue);
+    const imports = new FileLifecycleService(
+      em,
+      testRepositories().file,
+      storage,
+      queue,
+    );
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
@@ -45,6 +51,8 @@ it("checks conditional create permissions against the inspected file before rese
       },
     });
     const baseFiles = new FileService(
+      testRepositories(requestEm).file,
+      testRepositories(requestEm).fileReference,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       imports,
       storage,
@@ -123,7 +131,7 @@ it("checks conditional create permissions against the inspected file before rese
         expect(file.status).toBe(FileStatus.PENDING);
         expect(copy).not.toHaveBeenCalled();
         expect(queue.enqueue).toHaveBeenCalledWith(file.id);
-        await imports.processImport(em.fork(), file.id, true);
+        await imports.processImport(file.id, true);
         expect((await em.fork().findOneOrFail(File, file.id)).status).toBe(
           FileStatus.READY,
         );
@@ -174,7 +182,12 @@ it("isolates file queries, edits and signed links across workspaces until retent
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
-    const imports = new FileLifecycleService(storage, queue);
+    const imports = new FileLifecycleService(
+      em,
+      testRepositories().file,
+      storage,
+      queue,
+    );
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
@@ -190,7 +203,14 @@ it("isolates file queries, edits and signed links across workspaces until retent
         variables: { "app.auth.workspace.id": target?.id ?? "" },
       });
     };
-    const baseFiles = new FileService(links, imports, storage, requestEm);
+    const baseFiles = new FileService(
+      testRepositories(requestEm).file,
+      testRepositories(requestEm).fileReference,
+      links,
+      imports,
+      storage,
+      requestEm,
+    );
     const files = new WorkspaceFileService(baseFiles);
     const resolver = new WorkspaceFileResolver(files);
     const ownerResolver = new WorkspaceFilesResolver(files);
@@ -364,7 +384,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
         expect(await ownerResolver.file(workspace, file.id)).toBeNull();
         expect(await files.getWorkspaceFile(file)).toBeNull();
         expect(remove).not.toHaveBeenCalled();
-        await new FileRetentionScheduler(imports, em).purgeDeletedFiles();
+        await new FileRetentionScheduler(imports).purgeDeletedFiles();
         expect(remove).toHaveBeenCalledWith(file.storageKey);
         expect(await em.count(File, {}, { filters: false })).toBe(0);
       },
@@ -394,7 +414,12 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     const enqueue = vi
       .spyOn(queue, "enqueue")
       .mockRejectedValueOnce(new Error("Redis unavailable"));
-    const imports = new FileLifecycleService(storage, queue);
+    const imports = new FileLifecycleService(
+      em,
+      testRepositories().file,
+      storage,
+      queue,
+    );
     const ability = new AuthAbility([
       { action: "manage", subject: WorkspaceFile },
     ]);
@@ -432,21 +457,21 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     enqueue.mockResolvedValue({ getState: async () => "waiting" } as Awaited<
       ReturnType<FileQueue["enqueue"]>
     >);
-    const scheduler = new FileRetentionScheduler(imports, em.fork());
+    const scheduler = new FileRetentionScheduler(imports);
     await scheduler.dispatchFileImports();
     expect(enqueue).toHaveBeenNthCalledWith(2, file.id);
     prepare.mockResolvedValue(upload);
     copy.mockRejectedValueOnce(new Error("S3 unavailable"));
-    await expect(
-      imports.processImport(em.fork(), file.id, false),
-    ).rejects.toThrow("File import attempt failed");
+    await expect(imports.processImport(file.id, false)).rejects.toThrow(
+      "File import attempt failed",
+    );
     expect(await read(file.id)).toMatchObject({
       status: FileStatus.PROCESSING,
       storageKey: upload.key,
       originalSource: url,
     });
-    await imports.processImport(em.fork(), file.id, true);
-    await imports.processImport(em.fork(), file.id, true);
+    await imports.processImport(file.id, true);
+    await imports.processImport(file.id, true);
     expect(copy).toHaveBeenCalledTimes(2);
     expect(await read(file.id)).toMatchObject({
       status: FileStatus.READY,
@@ -462,9 +487,9 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
       toView,
     );
     prepare.mockRejectedValueOnce(new Error("Remote server unavailable"));
-    await expect(
-      imports.processImport(em.fork(), failed.id, true),
-    ).rejects.toThrow("File import failed");
+    await expect(imports.processImport(failed.id, true)).rejects.toThrow(
+      "File import failed",
+    );
     expect(await read(failed.id)).toMatchObject({
       status: FileStatus.FAILED,
       originalSource: null,
@@ -488,7 +513,7 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
         );
       return upload;
     });
-    await imports.processImport(em.fork(), deleting.id, true);
+    await imports.processImport(deleting.id, true);
     expect(copy).toHaveBeenCalledTimes(2);
     expect((await read(deleting.id)).status).toBe(FileStatus.DELETING);
 

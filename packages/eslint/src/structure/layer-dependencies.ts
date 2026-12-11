@@ -8,6 +8,14 @@ import {
 } from "@typescript-eslint/utils";
 import ts from "typescript";
 
+import {
+  DATABASE_MODULE,
+  typeInheritsDatabaseClass,
+} from "../utils/database.js";
+import {
+  isPersistenceHandle,
+  persistenceModule,
+} from "./persistence-imports.js";
 import { getProjectRoot } from "./project-resolution.js";
 import { entryRoles, mastraRoles } from "./role-directories.js";
 
@@ -18,6 +26,8 @@ type Dependency =
   | TSESTree.TSImportEqualsDeclaration
   | TSESTree.ExportNamedDeclaration
   | TSESTree.ExportAllDeclaration;
+
+const repositoryModules = [DATABASE_MODULE, "@mikro-orm/core"];
 
 const supportRoles = new Set([
   "connection-definition",
@@ -51,9 +61,9 @@ export function createLayerDependencyRule(
       schema: [],
       messages: {
         entry:
-          "Access persistence through a domain service instead of depending on a repository or subscriber in an entry class.",
+          "This entry imports a database handle, repository, or subscriber. Call a domain service for persistence.",
         mastra:
-          "Delegate persistence to a domain service; a Mastra provider cannot depend on a repository, subscriber, or application entry.",
+          "A Mastra provider imports a database handle, repository, subscriber, or application entry. Delegate the operation to a domain service.",
         service:
           "A service cannot depend on a subscriber, controller, resolver, command, processor, or scheduler; move shared domain logic into a service.",
         subscriber:
@@ -73,8 +83,8 @@ export function createLayerDependencyRule(
       );
       const sourcePrefix = sourceRoot.split(sep).join("/") + "/";
       const currentRole = context.filename.split(".").at(-2) ?? "";
-      const isEntry = preset === "app" && entryRoles.has(currentRole);
-      const isMastra = preset === "app" && mastraRoles.has(currentRole);
+      const isEntry = entryRoles.has(currentRole);
+      const isMastra = mastraRoles.has(currentRole);
       const isService = currentRole === "service";
       const isSubscriber = preset === "app" && currentRole === "subscriber";
       const isRepository = currentRole === "repository";
@@ -102,19 +112,38 @@ export function createLayerDependencyRule(
        * @returns Whether this layer may not depend on that declaration.
        */
       function isRestricted(symbol: ts.Symbol | undefined): boolean {
+        if (
+          (isEntry || isMastra) &&
+          symbol &&
+          symbol.flags & ts.SymbolFlags.Class &&
+          !isPersistenceHandle(symbol) &&
+          typeInheritsDatabaseClass(
+            checker.getDeclaredTypeOfSymbol(symbol),
+            checker,
+            "EntityRepository",
+            repositoryModules,
+          )
+        ) {
+          return true;
+        }
         return (
           symbol?.declarations?.some((declaration) => {
             const filename = declaration
               .getSourceFile()
               .fileName.split(sep)
               .join("/");
-            const role = filename.split(".").at(-2) ?? "";
+            const role =
+              filename
+                .replace(/\.d\.[cm]?ts$/, ".ts")
+                .split(".")
+                .at(-2) ?? "";
             if (!filename.startsWith(sourcePrefix)) {
               return false;
             }
             const isTargetMastra = preset === "app" && mastraRoles.has(role);
             const isTargetSubscriber =
-              preset === "app" && role === "subscriber";
+              (preset === "app" || isEntry || isMastra) &&
+              role === "subscriber";
             if (isEntry) {
               return role === "repository" || isTargetSubscriber;
             }
@@ -151,14 +180,16 @@ export function createLayerDependencyRule(
       }
 
       /**
-       * Follows aliases and local namespace exports to their original declarations.
+       * Follows aliases and namespace exports to their original declarations.
        * @param symbol - Imported or re-exported symbol.
        * @param visited - Module symbols already inspected for this dependency.
+       * @param checkHandles - Also check for handles imported through a re-export.
        * @returns Whether the symbol points into a restricted layer.
        */
       function pointsToRestricted(
         symbol: ts.Symbol | undefined,
         visited: Set<ts.Symbol>,
+        checkHandles: boolean,
       ): boolean {
         if (symbol && (symbol.flags & ts.SymbolFlags.Alias) !== 0) {
           symbol = checker.getAliasedSymbol(symbol);
@@ -166,24 +197,28 @@ export function createLayerDependencyRule(
         if (!symbol || visited.has(symbol)) {
           return false;
         }
-        if (isRestricted(symbol)) {
+        if (
+          isRestricted(symbol) ||
+          (checkHandles && isPersistenceHandle(symbol))
+        ) {
           return true;
         }
         if (
           !(symbol.flags & ts.SymbolFlags.Module) ||
-          !symbol.declarations?.some(
-            (declaration) =>
-              !program.isSourceFileFromExternalLibrary(
-                declaration.getSourceFile(),
-              ),
-          )
+          (!checkHandles &&
+            !symbol.declarations?.some(
+              (declaration) =>
+                !program.isSourceFileFromExternalLibrary(
+                  declaration.getSourceFile(),
+                ),
+            ))
         ) {
           return false;
         }
         visited.add(symbol);
         return checker
           .getExportsOfModule(symbol)
-          .some((member) => pointsToRestricted(member, visited));
+          .some((member) => pointsToRestricted(member, visited, checkHandles));
       }
 
       /**
@@ -225,6 +260,18 @@ export function createLayerDependencyRule(
         if (!target) {
           return;
         }
+        const specifier =
+          source.type === AST_NODE_TYPES.Literal
+            ? source.value
+            : source.quasis[0].value.cooked;
+        // Direct static and dynamic imports already have dedicated import diagnostics.
+        const checkHandles =
+          (isEntry || isMastra) &&
+          (node.type === AST_NODE_TYPES.TSImportType ||
+            importEquals ||
+            !(
+              typeof specifier === "string" && persistenceModule.test(specifier)
+            ));
         const visited = new Set<ts.Symbol>();
         let restricted: boolean;
         if (isRestricted(target)) {
@@ -240,24 +287,66 @@ export function createLayerDependencyRule(
             node.qualifier.type === AST_NODE_TYPES.TSQualifiedName
               ? node.qualifier.right
               : node.qualifier;
-          restricted = pointsToRestricted(symbolAt(name), visited);
+          restricted = pointsToRestricted(
+            symbolAt(name),
+            visited,
+            checkHandles,
+          );
         } else if (
           importEquals ||
           node.type === AST_NODE_TYPES.TSImportType ||
           node.type === AST_NODE_TYPES.ImportExpression ||
           node.type === AST_NODE_TYPES.ExportAllDeclaration ||
-          node.specifiers.some(
-            (specifier) =>
-              specifier.type === AST_NODE_TYPES.ImportNamespaceSpecifier,
-          )
+          (node.type === AST_NODE_TYPES.ImportDeclaration &&
+            (!(isEntry || isMastra) || node.importKind !== "type") &&
+            node.specifiers.some(
+              (specifier) =>
+                specifier.type === AST_NODE_TYPES.ImportNamespaceSpecifier,
+            ))
         ) {
           restricted = checker
             .getExportsOfModule(target)
-            .some((member) => pointsToRestricted(member, visited));
+            .some((member) =>
+              pointsToRestricted(member, visited, checkHandles),
+            );
         } else {
-          restricted = node.specifiers.some((specifier) =>
-            pointsToRestricted(symbolAt(specifier.local), visited),
-          );
+          restricted = node.specifiers.some((specifier) => {
+            const symbol = symbolAt(specifier.local);
+            if (
+              (isEntry || isMastra) &&
+              node.type === AST_NODE_TYPES.ImportDeclaration &&
+              (node.importKind === "type" ||
+                ("importKind" in specifier &&
+                  specifier.importKind === "type")) &&
+              symbol &&
+              symbol.flags & ts.SymbolFlags.Alias &&
+              checker.getAliasedSymbol(symbol).flags & ts.SymbolFlags.Module
+            ) {
+              // A type-only namespace cannot provide a value for injection.
+              // Check its referenced members, including nested qualified names.
+              return context.sourceCode
+                .getDeclaredVariables(specifier)
+                .some((binding) =>
+                  binding.references.some(({ identifier }) => {
+                    let name: ts.Node = esTreeNodeToTSNodeMap.get(identifier);
+                    while (
+                      ts.isQualifiedName(name.parent) &&
+                      name.parent.left === name
+                    ) {
+                      name = name.parent;
+                    }
+                    return pointsToRestricted(
+                      checker.getSymbolAtLocation(
+                        ts.isQualifiedName(name) ? name.right : name,
+                      ),
+                      visited,
+                      checkHandles,
+                    );
+                  }),
+                );
+            }
+            return pointsToRestricted(symbol, visited, checkHandles);
+          });
         }
         if (restricted) {
           context.report({
