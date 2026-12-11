@@ -5,11 +5,7 @@ import type { Provider } from "@nestjs/common";
 import { featureProvider } from "../common/utils/feature-provider.util.js";
 import { AuthContextService } from "../core/services/auth-context.service.js";
 import { SessionService } from "../core/services/session.service.js";
-import { UserService } from "../core/services/user.service.js";
 import { UserDeletionService } from "../core/services/user-deletion.service.js";
-import { AdminSessionResolver } from "./resolvers/admin-session.resolver.js";
-import { AdminUserResolver } from "./resolvers/admin-user.resolver.js";
-import { SystemAccountResolver } from "./resolvers/system-account.resolver.js";
 import { AdminUserService } from "./services/admin-user.service.js";
 import { AdminUserCredentialService } from "./services/admin-user-credential.service.js";
 import { AdminUserModerationService } from "./services/admin-user-moderation.service.js";
@@ -69,26 +65,5 @@ export const adminProviders: Provider[] = [
         credentials,
         moderation,
       ),
-  ),
-  featureProvider(
-    SystemAccountResolver,
-    "admin",
-    [SystemAccountService],
-    (_options, accounts: SystemAccountService) =>
-      new SystemAccountResolver(accounts),
-  ),
-  featureProvider(
-    AdminUserResolver,
-    "admin",
-    [AdminUserService, UserService],
-    (_options, adminUsers: AdminUserService, users: UserService) =>
-      new AdminUserResolver(adminUsers, users),
-  ),
-  featureProvider(
-    AdminSessionResolver,
-    "admin",
-    [SessionService, AdminUserService],
-    (_options, sessions: SessionService, adminUsers: AdminUserService) =>
-      new AdminSessionResolver(sessions, adminUsers),
   ),
 ];

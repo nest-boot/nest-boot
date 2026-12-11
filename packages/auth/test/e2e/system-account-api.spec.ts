@@ -76,10 +76,11 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
         GraphQLModule.forRoot({ autoSchemaFile: true }),
         AuthModule.forRoot(
           withAuthTestFeatures({
+            features: { workspace: true },
             secret:
               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
             baseURL: "http://localhost:3000",
-            workspace: { enabled: true },
+
             buildAbility: ({ builder: { cannot } }) => {
               if (blockedCreationField) {
                 cannot("write", SystemApiKey, [blockedCreationField]);

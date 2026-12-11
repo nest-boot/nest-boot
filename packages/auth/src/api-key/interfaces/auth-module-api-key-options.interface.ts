@@ -6,14 +6,12 @@ export interface AuthModuleApiKeyOptions<
   UserPermission extends string = string,
   WorkspacePermission extends string = string,
 > {
-  /** Master switch for API-key authentication and management. Disabled by default. */
-  enabled?: boolean;
-  /** Opt-in machine credentials, independent of administration. Empty key grants mean no access; management APIs require admin.enabled. */
+  /** Opt-in machine credentials, independent of administration. Empty key grants mean no access; management APIs require features.admin. */
   system?: AuthModuleApiKeyScopeOptions<
     (typeof DEFAULT_SYSTEM_ACCOUNT_PERMISSIONS)[number]
   >;
   /** User keys may carry both user and workspace permissions, limited again by their owner's grants at use time. */
   user?: AuthModuleApiKeyScopeOptions<UserPermission | WorkspacePermission>;
-  /** Requires `workspace.enabled: true`. WorkspaceMember keys only carry workspace permissions; creating an invitation additionally requires a user identity. */
+  /** Requires `features.workspace: true`. WorkspaceMember keys only carry workspace permissions; creating an invitation additionally requires a user identity. */
   workspace?: AuthModuleApiKeyScopeOptions<WorkspacePermission>;
 }

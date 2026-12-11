@@ -25,8 +25,10 @@ import { SystemApiKeyService } from "./api-key/services/system-api-key.service.j
 import { UserApiKeyService } from "./api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "./api-key/services/workspace-api-key.service.js";
 import { createBaseApiKeySchema } from "./api-key/utils/create-base-api-key-schema.util.js";
-import { MODULE_OPTIONS_TOKEN } from "./auth.constants.js";
-import { BASE_MODULE_OPTIONS_TOKEN } from "./auth.module-definition.js";
+import {
+  BASE_MODULE_OPTIONS_TOKEN,
+  MODULE_OPTIONS_TOKEN,
+} from "./auth.constants.js";
 import { AuthEnumRegistry } from "./core/auth-enum-registry.js";
 import { authServiceProviders } from "./core/auth-service.providers.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
@@ -56,7 +58,6 @@ import { WorkspaceMember } from "./workspace/entities/workspace-member.entity.js
 import { WorkspaceService } from "./workspace/services/workspace.service.js";
 import { WorkspaceInvitationService } from "./workspace/services/workspace-invitation.service.js";
 import { WorkspaceMemberService } from "./workspace/services/workspace-member.service.js";
-import { workspaceProviders } from "./workspace/workspace.providers.js";
 
 /** Singleton core module hosting authentication entities, resolvers, services, and middlewares. */
 @Module({
@@ -71,7 +72,7 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     DatabaseModule.forFeatureAsync({
       inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
       useFactory: (options: AuthModuleOptions = {}) => {
-        const features = resolveAuthFeatures(options);
+        const features = resolveAuthFeatures(options.features);
         return {
           entities: [
             User,
@@ -117,7 +118,6 @@ import { workspaceProviders } from "./workspace/workspace.providers.js";
     ...authServiceProviders,
     ...adminProviders,
     ...apiKeyProviders,
-    ...workspaceProviders,
     AuthContextService,
     ApiKeyService,
     AccountService,

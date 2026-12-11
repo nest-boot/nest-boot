@@ -244,7 +244,7 @@ describe("Auth services and native RLS boundaries", () => {
       }
       let resetToken = "";
       const options: AuthModuleOptions = {
-        workspace: { enabled: true },
+        features: { workspace: true },
         baseURL: "http://localhost:4100",
         secret: "password-reset-integration-secret-long-enough",
         emailAndPassword: {
@@ -361,7 +361,7 @@ describe("Auth services and native RLS boundaries", () => {
     async (phase) => {
       const hookError = new Error(`${phase} deletion hook failed`);
       const options: AuthModuleOptions = {
-        workspace: { enabled: true },
+        features: { workspace: true },
         baseURL: "http://localhost:4100",
         secret: "delete-hook-integration-secret-long-enough",
         emailAndPassword: {

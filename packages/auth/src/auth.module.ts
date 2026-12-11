@@ -4,12 +4,16 @@ import {
   Module,
 } from "@nestjs/common";
 
-import { ConfigurableModuleClass } from "./auth.module-definition.js";
+import {
+  ASYNC_OPTIONS_TYPE,
+  ConfigurableModuleClass,
+} from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
 import {
   DEFAULT_USER_PERMISSIONS,
   DEFAULT_USER_ROLES,
 } from "./core/constants/user.constants.js";
+import type { AuthFeatureOptions } from "./core/interfaces/auth-feature-options.interface.js";
 import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
 import {
   DEFAULT_WORKSPACE_PERMISSIONS,
@@ -64,16 +68,17 @@ export class AuthModule extends ConfigurableModuleClass {
     const WorkspaceRole extends string = keyof typeof DEFAULT_WORKSPACE_ROLES,
   >(
     options: ConfigurableModuleAsyncOptions<
-      AuthModuleOptions<
-        UserPermission,
-        WorkspacePermission,
-        UserRole,
-        WorkspaceRole
+      Omit<
+        AuthModuleOptions<
+          UserPermission,
+          WorkspacePermission,
+          UserRole,
+          WorkspaceRole
+        >,
+        "features"
       >
-    >,
+    > & { features?: AuthFeatureOptions },
   ): DynamicModule {
-    return super.forRootAsync(
-      options as unknown as ConfigurableModuleAsyncOptions<AuthModuleOptions>,
-    );
+    return super.forRootAsync(options as unknown as typeof ASYNC_OPTIONS_TYPE);
   }
 }

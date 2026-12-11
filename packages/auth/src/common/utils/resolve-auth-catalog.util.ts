@@ -36,7 +36,7 @@ export function resolveAuthCatalog(
   readonly permissions: readonly string[];
   readonly roles: AuthModuleRoles;
 } {
-  const enabled = options.workspace?.enabled === true;
+  const enabled = options.features?.workspace === true;
   if (scope === "workspace" && !enabled) {
     return emptyWorkspaceCatalog;
   }

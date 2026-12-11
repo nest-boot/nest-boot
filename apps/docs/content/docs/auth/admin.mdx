@@ -3,7 +3,7 @@ title: "Administration"
 description: "Platform user administration, role and permission assignment, bans, session revocation, user impersonation, and cross-tenant workspace management."
 ---
 
-Setting `admin: { enabled: true }` in [`AuthModule`](/docs/auth/configuration) enables platform user administration (`AdminUserService`, `AdminUserResolver`), administrative session control and user impersonation (`AdminSessionResolver`), and independent [`SystemAccount`](/docs/auth/api-keys) management (`SystemAccountService`, `SystemAccountResolver`).
+Setting `features: { admin: true }` in [`AuthModule`](/docs/auth/configuration) enables platform user administration (`AdminUserService`, `AdminUserResolver`), administrative session control and user impersonation (`AdminSessionResolver`), and independent [`SystemAccount`](/docs/auth/api-keys) management (`SystemAccountService`, `SystemAccountResolver`).
 
 ```ts title="src/app/app.module.ts"
 import { Module } from "@nestjs/common";
@@ -13,16 +13,11 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 @Module({
   imports: [
     AuthModule.forRootAsync({
+      features: { admin: true, workspace: true },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
-        admin: {
-          enabled: true,
-        },
-        workspace: {
-          enabled: true,
-        },
       }),
     }),
   ],
@@ -105,7 +100,7 @@ mutation StopImpersonation {
 
 ## Platform Workspace Administration
 
-When `workspace: { enabled: true }` is active, `WorkspaceResolver` and `WorkspaceService` expose cross-tenant platform workspace operations gated by `workspace:read-any`, `workspace:update-any`, and `workspace:delete-any`—usable by both human administrators and [`SystemApiKey`](/docs/auth/api-keys) credentials without requiring membership or an `X-Workspace` header:
+When `features: { workspace: true }` is active, `WorkspaceResolver` and `WorkspaceService` expose cross-tenant platform workspace operations gated by `workspace:read-any`, `workspace:update-any`, and `workspace:delete-any`—usable by both human administrators and [`SystemApiKey`](/docs/auth/api-keys) credentials without requiring membership or an `X-Workspace` header:
 
 ```graphql
 query ListAllPlatformWorkspaces {

@@ -13,7 +13,8 @@ import {
 } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { Injectable } from "@nestjs/common";
+import { type ExecutionContext, Injectable, Scope } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
@@ -32,7 +33,7 @@ import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { AuthGuard } from "../../src/core/guards/auth.guard.js";
-import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
+import type { AuthFeatureOptions } from "../../src/core/interfaces/auth-feature-options.interface.js";
 import { UserService } from "../../src/core/services/user.service.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 
@@ -58,22 +59,34 @@ class FeatureUserResolver {
 /**
  * Boots the actual module graph, checks optional schema/models, and exercises a session.
  * @param options - Feature configuration being tested.
+ * @param options.features - Switches passed to root registration.
  * @param expected - Independently specified API and persistence expectations.
  * @param expected.admin - Whether administrative management APIs should exist.
  * @param expected.workspace - Whether workspace identities should exist.
  * @param expected.owners - Credential owner types expected in persistence.
  */
 export async function verifyAuthFeatures(
-  options: AuthModuleOptions,
+  options: { features?: AuthFeatureOptions },
   expected: {
     admin: boolean;
     workspace: boolean;
     owners: ("User" | "WorkspaceMember" | "SystemAccount")[];
   },
 ): Promise<void> {
+  const guardedHandlers = new Set<string>();
   const module = await Test.createTestingModule({
     providers: [
       FeatureUserResolver,
+      {
+        provide: APP_GUARD,
+        scope: Scope.REQUEST,
+        useFactory: () => ({
+          canActivate(context: ExecutionContext) {
+            guardedHandlers.add(context.getHandler().name);
+            return true;
+          },
+        }),
+      },
       ApplicationAuthGuard,
       ApplicationUserApiKeyService,
     ],
@@ -84,19 +97,19 @@ export async function verifyAuthFeatures(
         entities: [],
       }),
       GraphQLModule.forRoot({ autoSchemaFile: true }),
-      AuthModule.forRoot<string, string, string, string>({
-        secret:
-          "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
-        baseURL: "http://localhost:3000",
-        emailAndPassword: { requireEmailVerification: false },
+      AuthModule.forRootAsync<string, string, string, string>({
         ...options,
-        user: {
-          ...options.user,
-          roles: {
-            user: ["user-api-key:read", "user-api-key:write"],
-            ...options.user?.roles,
+        useFactory: () => ({
+          secret:
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
+          baseURL: "http://localhost:3000",
+          emailAndPassword: { requireEmailVerification: false },
+          user: {
+            roles: {
+              user: ["user-api-key:read", "user-api-key:write"],
+            },
           },
-        },
+        }),
       }),
     ],
   })
@@ -366,6 +379,7 @@ export async function verifyAuthFeatures(
         'mutation { createWorkspace(input: {name: "Workspace", slug: "workspace"}) {id} }',
       );
       expect(workspace.errors).toBeUndefined();
+      expect(guardedHandlers.has("createWorkspace")).toBe(true);
       const workspaceId = workspace.data?.createWorkspace.id;
       assert(workspaceId);
       const workspaceHeaders = { "x-workspace": workspaceId };

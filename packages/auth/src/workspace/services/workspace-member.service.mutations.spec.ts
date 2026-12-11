@@ -57,7 +57,7 @@ describe("WorkspaceMemberService", () => {
                 userPermissions: [],
                 workspacePermissions: [permission],
               },
-              withAuthTestFeatures({ workspace: { enabled: true } }),
+              withAuthTestFeatures({ features: { workspace: true } }),
             ),
           );
           await expect(
@@ -104,7 +104,7 @@ describe("WorkspaceMemberService", () => {
                 userPermissions: [],
                 workspacePermissions: ["workspace-member:write"],
               },
-              withAuthTestFeatures({ workspace: { enabled: true } }),
+              withAuthTestFeatures({ features: { workspace: true } }),
             ),
           );
           await expect(
@@ -147,7 +147,7 @@ describe("WorkspaceMemberService", () => {
             userPermissions: [],
             workspacePermissions: ["workspace-member:write"],
           },
-          withAuthTestFeatures({ workspace: { enabled: true } }),
+          withAuthTestFeatures({ features: { workspace: true } }),
         );
         RequestContext.set(WorkspaceMember, current);
         RequestContext.set(SELECTED_WORKSPACE, workspace);
@@ -265,7 +265,7 @@ describe("WorkspaceMemberService", () => {
               ),
             );
           }
-          const contextOptions = { workspace: { enabled: true } };
+          const contextOptions = { features: { workspace: true } };
           const contextManager = createTestAuthContext(em, contextOptions);
           contextManager.initialize({});
           expect(RequestContext.get(Workspace)).toBe(workspace);

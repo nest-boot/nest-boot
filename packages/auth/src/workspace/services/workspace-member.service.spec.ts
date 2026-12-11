@@ -85,7 +85,7 @@ describe("WorkspaceMemberService", () => {
                 userPermissions: [],
                 workspacePermissions: [permission],
               },
-              withAuthTestFeatures({ workspace: { enabled: true } }),
+              withAuthTestFeatures({ features: { workspace: true } }),
             ),
           );
           expect(
@@ -124,7 +124,7 @@ describe("WorkspaceMemberService", () => {
               userPermissions: [],
               workspacePermissions: ["workspace-member:write"],
             },
-            withAuthTestFeatures({ workspace: { enabled: true } }),
+            withAuthTestFeatures({ features: { workspace: true } }),
           ),
         );
         await expect(
@@ -157,12 +157,8 @@ describe("WorkspaceMemberService", () => {
       restoreAuthorization();
       const service = new WorkspaceMemberService(
         em,
-        {
-          workspace: { enabled: true },
-        },
-        createTestAuthContext(em, {
-          workspace: { enabled: true },
-        }),
+        { features: { workspace: true } },
+        createTestAuthContext(em, { features: { workspace: true } }),
       );
       await RequestContext.run(
         async () => {
@@ -191,12 +187,8 @@ describe("WorkspaceMemberService", () => {
     });
     const service = new WorkspaceMemberService(
       em,
-      {
-        workspace: { enabled: true },
-      },
-      createTestAuthContext(em, {
-        workspace: { enabled: true },
-      }),
+      { features: { workspace: true } },
+      createTestAuthContext(em, { features: { workspace: true } }),
     );
     em.findOne.mockResolvedValue(lockedWorkspaceMember);
     await RequestContext.run(
@@ -244,12 +236,8 @@ describe("WorkspaceMemberService", () => {
       const member = Object.assign(createTestWorkspaceMember(), { workspace });
       const service = new WorkspaceMemberService(
         em,
-        {
-          workspace: { enabled: true },
-        },
-        createTestAuthContext(em, {
-          workspace: { enabled: true },
-        }),
+        { features: { workspace: true } },
+        createTestAuthContext(em, { features: { workspace: true } }),
       );
       await RequestContext.run(
         async () => {
@@ -288,12 +276,8 @@ describe("WorkspaceMemberService", () => {
     const member = Object.assign(createTestWorkspaceMember(), { workspace });
     const service = new WorkspaceMemberService(
       em,
-      {
-        workspace: { enabled: true },
-      },
-      createTestAuthContext(em, {
-        workspace: { enabled: true },
-      }),
+      { features: { workspace: true } },
+      createTestAuthContext(em, { features: { workspace: true } }),
     );
     em.findOne.mockResolvedValue(null);
     await RequestContext.run(
@@ -649,8 +633,8 @@ describe("WorkspaceMemberService", () => {
     const member = Object.assign(createTestWorkspaceMember(), { workspace });
     const service = new WorkspaceMemberService(
       em,
-      { workspace: { enabled: true } },
-      createTestAuthContext(em, { workspace: { enabled: true } }),
+      { features: { workspace: true } },
+      createTestAuthContext(em, { features: { workspace: true } }),
     );
     await RequestContext.run(
       async () => {

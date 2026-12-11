@@ -62,8 +62,8 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 
 ## 5. 统一 `@nest-boot/auth` 与三级 API Key
 
-- **按需启用开关**：`workspace.enabled`、`admin.enabled`、`apiKey.enabled`、`apiKey.user.enabled`、`apiKey.workspace.enabled` 与 `apiKey.system.enabled` 均默认 `false`。开启后 `AuthModule` 自动向 `DatabaseModule` 注册对应实体（`withAuthDatabaseConfig`、`AuthModuleOptions.entities`、`AuthModuleOptions.secondaryStorage` 与 `Base*` 基类均已移除）。
-- **管理职责拆分**：开启 `admin.enabled: true` 后，`AdminUserService` 负责管理员用户增删改、角色/权限分配、密码设置、封禁/解封与 `impersonateUser` / `stopImpersonating`；`UserService` 保留核心用户查询、密码策略、有效权限与 `isAdmin()`。`User.members` 已移除，成员查询统一走 `WorkspaceMemberService`。
+- **按需启用开关**：`features.workspace`、`features.admin`、`features.apiKey.enabled`、`features.apiKey.user`、`features.apiKey.workspace` 与 `features.apiKey.system` 均默认 `false`。开启后 `AuthModule` 自动向 `DatabaseModule` 注册对应实体（`withAuthDatabaseConfig`、`AuthModuleOptions.entities`、`AuthModuleOptions.secondaryStorage` 与 `Base*` 基类均已移除）。
+- **管理职责拆分**：开启 `features.admin: true` 后，`AdminUserService` 负责管理员用户增删改、角色/权限分配、密码设置、封禁/解封与 `impersonateUser` / `stopImpersonating`；`UserService` 保留核心用户查询、密码策略、有效权限与 `isAdmin()`。`User.members` 已移除，成员查询统一走 `WorkspaceMemberService`。
 - **工作区永久删除**：工作区删除现为物理级联删除（已移除 `Workspace.deletedAt` 与 `app.operation` 软删除策略），升级存量数据库前请先备份并迁移历史软删除工作区数据。
 - **权限目录与原生 CASL `buildAbility`**：
   - 内置权限前缀包括 `user:*`、`session:*`、`user-api-key:*`、`workspace:*`、`workspace-member:*`（含 `workspace-member:invite`）、`workspace-api-key:*`、`system-account:*` 与 `system-account-api-key:*`。

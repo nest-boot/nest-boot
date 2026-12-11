@@ -7,7 +7,7 @@
       "expected_output": "Configures AuthModule.forRootAsync with admin, workspace, and apiKey.{user,workspace,system} enabled plus buildAbility, pairs @PreAuthorize / authorize / authorizeUnrestricted in Services, and explains that empty permissions: [] inherits owner permissions on UserApiKey/WorkspaceApiKey but grants zero permissions on SystemApiKey.",
       "files": [],
       "expectations": [
-        "Configures AuthModule.forRootAsync with admin: { enabled: true }, workspace: { enabled: true, roles, ... }, apiKey: { enabled: true, user: { enabled: true }, workspace: { enabled: true }, system: { enabled: true } }, and buildAbility",
+        "Configures AuthModule.forRootAsync with features: { admin: true, workspace: true, apiKey: { enabled: true, user: true, workspace: true, system: true } } at registration and returns roles and buildAbility from useFactory",
         "Uses @PreAuthorize and imperative authorize (or getAuthAbility().authorizeUnrestricted for manage) rather than removed assertCan/getAbility or AuthGraphQLModule",
         "Accurately contrasts empty permissions: [] inheriting owner grants on UserApiKey/WorkspaceApiKey vs granting zero access on SystemApiKey",
         "Notes that revoke*ApiKey permanently transitions a key to a read-only revokedAt terminal state with no single-key delete mutation"

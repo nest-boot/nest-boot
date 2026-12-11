@@ -16,7 +16,7 @@ export function isAuthPermissionEnabled(
   permission: string,
   systemAccount = false,
 ): boolean {
-  const features = resolveAuthFeatures(options);
+  const features = resolveAuthFeatures(options.features);
   if (systemAccount) {
     return (
       features.systemApiKey &&

@@ -32,7 +32,7 @@ export function resolveRequestPermissions(
   }
   const user = RequestContext.get(User);
   const member =
-    options.workspace?.enabled === true
+    options.features?.workspace === true
       ? resolveRequestWorkspaceMember()
       : null;
   const apiKey = getCurrentApiKey();

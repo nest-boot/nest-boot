@@ -190,7 +190,7 @@ describe("AuthModule lifecycle", () => {
     const request = new Request("https://app.example.com/api/auth/delete-user");
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
         user: {
           deleteUser: { beforeDelete, enabled: true },
@@ -213,7 +213,7 @@ describe("AuthModule lifecycle", () => {
           },
         }?.em,
         {
-          workspace: { enabled: true },
+          features: { workspace: true },
           secret,
           user: {
             deleteUser: { beforeDelete, enabled: true },
@@ -240,7 +240,7 @@ describe("AuthModule lifecycle", () => {
       }
       getAuthProvider().useFactory(
         {
-          workspace: { enabled: true },
+          features: { workspace: true },
           secret,
           user: { deleteUser: { enabled: true } },
         },
@@ -261,7 +261,7 @@ describe("AuthModule lifecycle", () => {
             },
           }?.em,
           {
-            workspace: { enabled: true },
+            features: { workspace: true },
             secret,
             user: { deleteUser: { enabled: true } },
           },
@@ -293,7 +293,7 @@ describe("AuthModule lifecycle", () => {
     const sendMail = vi.fn().mockResolvedValue(undefined);
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       {
         em: {
           getContext: vi.fn().mockReturnThis(),
@@ -310,7 +310,7 @@ describe("AuthModule lifecycle", () => {
             getSessionContext: vi.fn(),
           },
         }?.em,
-        { workspace: { enabled: true }, secret },
+        { features: { workspace: true }, secret },
       ),
     );
     await mockBetterAuth.mock.calls[0]?.[0].emailVerification.sendVerificationEmail(
@@ -333,6 +333,7 @@ describe("AuthModule lifecycle", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
+        features: { workspace: true },
         buildAbility: vi.fn(),
         apiKey: {
           user: {
@@ -350,7 +351,7 @@ describe("AuthModule lifecycle", () => {
         secret,
         unexpectedOption: "must-not-pass-through",
         user: {},
-        workspace: { enabled: true, sendWorkspaceInvitationEmail: vi.fn() },
+        workspace: { sendWorkspaceInvitationEmail: vi.fn() },
       },
       {
         em: {
@@ -369,6 +370,7 @@ describe("AuthModule lifecycle", () => {
           },
         }?.em,
         {
+          features: { workspace: true },
           buildAbility: vi.fn(),
           apiKey: {
             user: {
@@ -386,7 +388,7 @@ describe("AuthModule lifecycle", () => {
           secret,
           unexpectedOption: "must-not-pass-through",
           user: {},
-          workspace: { enabled: true, sendWorkspaceInvitationEmail: vi.fn() },
+          workspace: { sendWorkspaceInvitationEmail: vi.fn() },
         },
       ),
     );
@@ -413,13 +415,13 @@ describe("AuthModule lifecycle", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -448,7 +450,7 @@ describe("AuthModule lifecycle", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         emailAndPassword: {
           enabled: true,
           maxPasswordLength: 128,
@@ -460,7 +462,7 @@ describe("AuthModule lifecycle", () => {
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         emailAndPassword: {
           enabled: true,
           maxPasswordLength: 128,
@@ -491,13 +493,13 @@ describe("AuthModule lifecycle", () => {
 
     expect(() =>
       authProvider.useFactory(
-        { workspace: { enabled: true }, secret: "short" },
+        { features: { workspace: true }, secret: "short" },
         orm,
         undefined,
         undefined,
         undefined,
         createTestAuthContext(orm?.em, {
-          workspace: { enabled: true },
+          features: { workspace: true },
           secret: "short",
         }),
       ),

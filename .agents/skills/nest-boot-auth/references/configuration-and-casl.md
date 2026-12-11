@@ -15,6 +15,11 @@ import { Project } from "@/app/project/entities/project.entity.js";
 @Module({
   imports: [
     AuthModule.forRootAsync({
+      features: {
+        workspace: true,
+        admin: true,
+        apiKey: { enabled: true, user: true, workspace: true, system: true },
+      },
       imports: [ConfigModule, MailerModule],
       inject: [ConfigService, Mailer],
       useFactory: (config: ConfigService, mailer: Mailer) => {
@@ -22,9 +27,7 @@ import { Project } from "@/app/project/entities/project.entity.js";
 
         return {
           baseURL,
-          admin: { enabled: true },
           workspace: {
-            enabled: true,
             permissions: [
               "project-management:read",
               "project-management:write",
@@ -52,12 +55,6 @@ import { Project } from "@/app/project/entities/project.entity.js";
                 text: `Accept your invitation: ${acceptUrl}`,
               });
             },
-          },
-          apiKey: {
-            enabled: true,
-            user: { enabled: true },
-            workspace: { enabled: true },
-            system: { enabled: true },
           },
           buildAbility: ({ builder, permissions, workspace, member }) => {
             if (!workspace) {

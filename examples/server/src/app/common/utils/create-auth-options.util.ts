@@ -89,13 +89,6 @@ export function createAuthOptions(
       }
     },
 
-    admin: { enabled: true },
-    apiKey: {
-      enabled: true,
-      system: { enabled: true },
-      user: { enabled: true },
-      workspace: { enabled: true },
-    },
     trustedOrigins: [appUrl],
     user: {
       roles: {
@@ -109,7 +102,6 @@ export function createAuthOptions(
       },
     },
     workspace: {
-      enabled: true,
       permissions: projectManagementPermissions,
       roles: {
         owner: projectManagementPermissions,

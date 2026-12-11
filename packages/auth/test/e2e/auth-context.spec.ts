@@ -13,7 +13,7 @@ import { AuthContextService } from "../../src/core/services/auth-context.service
 import { entities, workspaceEntities } from "../../src/index.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
 
-const options = withAuthTestFeatures({ workspace: { enabled: true } });
+const options = withAuthTestFeatures({ features: { workspace: true } });
 
 describe("Auth request identity and persistence boundaries", () => {
   let orm: MikroORM;

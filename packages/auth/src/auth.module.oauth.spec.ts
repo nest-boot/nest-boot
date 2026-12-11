@@ -113,7 +113,7 @@ describe("AuthModule OAuth", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         account: {
           updateAccountOnSignIn: false,
         },
@@ -136,7 +136,7 @@ describe("AuthModule OAuth", () => {
           },
         }?.em,
         {
-          workspace: { enabled: true },
+          features: { workspace: true },
           account: {
             updateAccountOnSignIn: false,
           },
@@ -156,7 +156,7 @@ describe("AuthModule OAuth", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         account: {
           skipStateCookieCheck: true,
         },
@@ -179,7 +179,7 @@ describe("AuthModule OAuth", () => {
           },
         }?.em,
         {
-          workspace: { enabled: true },
+          features: { workspace: true },
           account: {
             skipStateCookieCheck: true,
           },
@@ -205,13 +205,13 @@ describe("AuthModule OAuth", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -247,13 +247,13 @@ describe("AuthModule OAuth", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -287,13 +287,13 @@ describe("AuthModule OAuth", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -317,13 +317,13 @@ describe("AuthModule OAuth", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -345,7 +345,7 @@ describe("AuthModule OAuth", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
         providers: [
           {
@@ -361,7 +361,7 @@ describe("AuthModule OAuth", () => {
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
         providers: [
           {
@@ -401,13 +401,13 @@ describe("AuthModule OAuth", () => {
       const authProvider = getAuthProvider();
       expect(() =>
         authProvider.useFactory(
-          { workspace: { enabled: true }, secret },
+          { features: { workspace: true }, secret },
           orm,
           undefined,
           undefined,
           undefined,
           createTestAuthContext(orm?.em, {
-            workspace: { enabled: true },
+            features: { workspace: true },
             secret,
           }),
         ),
@@ -422,13 +422,13 @@ describe("AuthModule OAuth", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -457,7 +457,7 @@ describe("AuthModule OAuth", () => {
     };
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         providers: [companyProvider],
         secret,
       },
@@ -466,7 +466,7 @@ describe("AuthModule OAuth", () => {
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         providers: [companyProvider],
         secret,
       }),
@@ -492,7 +492,7 @@ describe("AuthModule OAuth", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         providers: [
           {
             id: "company",
@@ -510,7 +510,7 @@ describe("AuthModule OAuth", () => {
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         providers: [
           {
             id: "company",
@@ -542,7 +542,7 @@ describe("AuthModule OAuth", () => {
     expect(() =>
       authProvider.useFactory(
         {
-          workspace: { enabled: true },
+          features: { workspace: true },
           providers: [
             {
               id: "oidc",
@@ -559,7 +559,7 @@ describe("AuthModule OAuth", () => {
         undefined,
         undefined,
         createTestAuthContext(orm?.em, {
-          workspace: { enabled: true },
+          features: { workspace: true },
           providers: [
             {
               id: "oidc",
@@ -580,13 +580,13 @@ describe("AuthModule OAuth", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -602,13 +602,13 @@ describe("AuthModule OAuth", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { workspace: { enabled: true }, secret },
+      { features: { workspace: true }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
       }),
     );
@@ -622,13 +622,13 @@ describe("AuthModule OAuth", () => {
 
     expect(() =>
       authProvider.useFactory(
-        { workspace: { enabled: true }, secret },
+        { features: { workspace: true }, secret },
         orm,
         undefined,
         undefined,
         undefined,
         createTestAuthContext(orm?.em, {
-          workspace: { enabled: true },
+          features: { workspace: true },
           secret,
         }),
       ),
@@ -643,7 +643,7 @@ describe("AuthModule OAuth", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
         providers: [
           {
@@ -664,7 +664,7 @@ describe("AuthModule OAuth", () => {
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        workspace: { enabled: true },
+        features: { workspace: true },
         secret,
         providers: [
           {

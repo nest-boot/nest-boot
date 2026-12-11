@@ -5,6 +5,8 @@ description: "Configure AuthModule.forRoot and forRootAsync, opt-in feature swit
 
 Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once at the application root. Always inject [`ConfigService`](/docs/config) inside `forRootAsync` rather than reading `process.env` directly.
 
+Set registration switches under `features` in both registration methods. Return runtime options such as secrets, roles and email callbacks from the factory.
+
 ## Full `AuthModule.forRootAsync` Example
 
 `AuthModule.forRoot` and `AuthModule.forRootAsync` infer strong literal union types for your custom `UserPermission`, `WorkspacePermission`, `UserRole`, and `WorkspaceRole` values automatically when you pass `as const` arrays:
@@ -33,6 +35,11 @@ const managerPermissions = [
 @Module({
   imports: [
     AuthModule.forRootAsync({
+      features: {
+        workspace: true,
+        admin: true,
+        apiKey: { enabled: true, user: true, workspace: true, system: true },
+      },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
@@ -46,15 +53,6 @@ const managerPermissions = [
           baseURL: appUrl,
           basePath: "/auth",
           trustedOrigins: [appUrl],
-          admin: {
-            enabled: true,
-          },
-          apiKey: {
-            enabled: true,
-            user: { enabled: true },
-            workspace: { enabled: true },
-            system: { enabled: true },
-          },
           user: {
             roles: {
               user: ["user-api-key:read", "user-api-key:write"] as const,
@@ -63,7 +61,6 @@ const managerPermissions = [
             deleteUser: { enabled: true },
           },
           workspace: {
-            enabled: true,
             permissions: managerPermissions,
             roles: {
               owner: managerPermissions,
@@ -141,14 +138,14 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 
 `AuthModule` registers only the MikroORM entities, GraphQL types/enums/resolvers, and domain services needed by your enabled feature flags:
 
-| Feature Switch                                | Default   | Entities Registered                                   | Capabilities Unlocked                                                                                                                                                                    |
-| --------------------------------------------- | --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| _(Core)_                                      | Always on | `User`, `Account`, `Session`, `Verification`          | `AuthResolver`, `UserResolver`, `SessionResolver`, `AuthService`, `UserService`, `SessionService`, `AccountService`.                                                                     |
-| `workspace.enabled`                           | `false`   | `Workspace`, `WorkspaceMember`, `WorkspaceInvitation` | Multi-tenant workspace resolution, member & invitation GraphQL APIs, `WorkspaceService`, `WorkspaceMemberService`, `WorkspaceInvitationService`, and `workspace:*` platform permissions. |
-| `admin.enabled`                               | `false`   | `SystemAccount`                                       | `AdminUserResolver`, `AdminSessionResolver`, `SystemAccountResolver`, `AdminUserService`, `SystemAccountService`, and user impersonation.                                                |
-| `apiKey.enabled` + `apiKey.user.enabled`      | `false`   | `ApiKey`                                              | Personal `user_` API key authentication, `UserApiKeyResolver`, and `UserApiKeyService`.                                                                                                  |
-| `apiKey.enabled` + `apiKey.workspace.enabled` | `false`   | `ApiKey` (requires `workspace.enabled: true`)         | Workspace `ws_` API key authentication, `WorkspaceApiKeyResolver`, `WorkspaceApiKeyConnectionResolver`, and `WorkspaceApiKeyService`.                                                    |
-| `apiKey.enabled` + `apiKey.system.enabled`    | `false`   | `ApiKey`, `SystemAccount`                             | Platform `sys_` API key authentication. Issuing and managing `SystemApiKey` records via `SystemApiKeyService` / `SystemApiKeyResolver` additionally requires `admin.enabled: true`.      |
+| Feature Switch                                          | Default   | Entities Registered                                   | Capabilities Unlocked                                                                                                                                                                    |
+| ------------------------------------------------------- | --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| _(Core)_                                                | Always on | `User`, `Account`, `Session`, `Verification`          | `AuthResolver`, `UserResolver`, `SessionResolver`, `AuthService`, `UserService`, `SessionService`, `AccountService`.                                                                     |
+| `features.workspace`                                    | `false`   | `Workspace`, `WorkspaceMember`, `WorkspaceInvitation` | Multi-tenant workspace resolution, member & invitation GraphQL APIs, `WorkspaceService`, `WorkspaceMemberService`, `WorkspaceInvitationService`, and `workspace:*` platform permissions. |
+| `features.admin`                                        | `false`   | `SystemAccount`                                       | `AdminUserResolver`, `AdminSessionResolver`, `SystemAccountResolver`, `AdminUserService`, `SystemAccountService`, and user impersonation.                                                |
+| `features.apiKey.enabled` + `features.apiKey.user`      | `false`   | `ApiKey`                                              | Personal `user_` API key authentication, `UserApiKeyResolver`, and `UserApiKeyService`.                                                                                                  |
+| `features.apiKey.enabled` + `features.apiKey.workspace` | `false`   | `ApiKey` (requires `features.workspace: true`)        | Workspace `ws_` API key authentication, `WorkspaceApiKeyResolver`, `WorkspaceApiKeyConnectionResolver`, and `WorkspaceApiKeyService`.                                                    |
+| `features.apiKey.enabled` + `features.apiKey.system`    | `false`   | `ApiKey`, `SystemAccount`                             | Platform `sys_` API key authentication. Issuing and managing `SystemApiKey` records via `SystemApiKeyService` / `SystemApiKeyResolver` additionally requires `features.admin: true`.     |
 
 ## Session, Credential & Account Lifecycle Options
 
@@ -261,7 +258,7 @@ const roles: AuthModuleRoles = {
 
 ### Platform User Permissions (23)
 
-> **Note:** The 4 `workspace:*` platform permissions below are active in the user catalog only when `workspace.enabled: true`. The **System Account** column marks the **6 platform permissions** supported by `SystemAccount` and `SystemApiKey`.
+> **Note:** The 4 `workspace:*` platform permissions below are active in the user catalog only when `features.workspace: true`. The **System Account** column marks the **6 platform permissions** supported by `SystemAccount` and `SystemApiKey`.
 
 | Permission                     | GraphQL Enum Value              | Default User Roles | Allowed on `SystemAccount` | Description                                                                                              |
 | ------------------------------ | ------------------------------- | ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -291,7 +288,7 @@ const roles: AuthModuleRoles = {
 
 ### Workspace Permissions (12)
 
-Active when `workspace.enabled: true` and scoped exclusively to the verified `@AuthWorkspace()`:
+Active when `features.workspace: true` and scoped exclusively to the verified `@AuthWorkspace()`:
 
 | Permission                         | GraphQL Enum Value                  | Default Workspace Roles    | Description                                                                                                                      |
 | ---------------------------------- | ----------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |

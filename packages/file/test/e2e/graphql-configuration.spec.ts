@@ -106,7 +106,7 @@ describe("FileModule GraphQL registration", () => {
     const module = await Test.createTestingModule({
       imports: [
         FileTestModule,
-        AuthModule.forRoot({ workspace: { enabled: true } }),
+        AuthModule.forRoot({ features: { workspace: true } }),
         FileModule.forRoot(testStorage),
         DatabaseModule.forFeature({
           entities: [InternalNote, PublicNote, PersonalDraft],

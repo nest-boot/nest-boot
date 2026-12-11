@@ -34,7 +34,7 @@ export class ApiKeyAuthenticationService {
     if (!plaintext) {
       throw new UnauthorizedException("Missing API key");
     }
-    const features = resolveAuthFeatures(this.options);
+    const features = resolveAuthFeatures(this.options.features);
     if (!features.apiKey) {
       throw new UnauthorizedException("API keys are disabled");
     }

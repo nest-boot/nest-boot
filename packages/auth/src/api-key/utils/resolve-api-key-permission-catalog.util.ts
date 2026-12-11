@@ -59,7 +59,7 @@ export function resolveApiKeyPermissionCatalog(
         (permission) =>
           allowlist.has(permission) &&
           (scope !== "systemAccount" ||
-            options.workspace?.enabled === true ||
+            options.features?.workspace === true ||
             !permission.startsWith("workspace:")),
       ),
     ),

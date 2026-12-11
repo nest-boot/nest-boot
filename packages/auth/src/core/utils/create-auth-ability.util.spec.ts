@@ -32,7 +32,7 @@ const buildUserPermissionAbility = (permissions: readonly string[]) =>
       user: new User(),
       userPermissions: permissions,
     },
-    withAuthTestFeatures({ workspace: { enabled: true } }),
+    withAuthTestFeatures({ features: { workspace: true } }),
   );
 
 const buildWorkspacePermissionAbility = (permissions: readonly string[]) =>
@@ -44,7 +44,7 @@ const buildWorkspacePermissionAbility = (permissions: readonly string[]) =>
       workspace: new Workspace(),
       workspacePermissions: permissions,
     },
-    withAuthTestFeatures({ workspace: { enabled: true } }),
+    withAuthTestFeatures({ features: { workspace: true } }),
   );
 
 describe("permission ability builders", () => {
@@ -69,7 +69,7 @@ describe("permission ability builders", () => {
         userPermissions: ["report:read"],
         workspacePermissions: ["report:read", "report:archive"],
       },
-      { workspace: { enabled: true }, buildAbility: configure },
+      { features: { workspace: true }, buildAbility: configure },
     );
     expect(ability).toBeInstanceOf(AuthAbility);
     expect(configure).toHaveBeenCalledOnce();
@@ -155,7 +155,7 @@ describe("permission ability builders", () => {
   );
 
   it("keeps machine platform grants independent from human administrative features", () => {
-    const options = { apiKey: { enabled: true, system: { enabled: true } } };
+    const options = { features: { apiKey: { enabled: true, system: true } } };
     const context = {
       user: null,
       systemAccount: new SystemAccount(),
@@ -169,7 +169,7 @@ describe("permission ability builders", () => {
     expect(machine.can("read-any", Workspace)).toBe(false);
     const workspaceMachine = createAuthAbility(context, {
       ...options,
-      workspace: { enabled: true },
+      features: { ...options.features, workspace: true },
     });
     expect(workspaceMachine.can("read-any", Workspace)).toBe(true);
     expect(machine.can("set-roles", User)).toBe(false);
@@ -179,7 +179,7 @@ describe("permission ability builders", () => {
     );
     expect(human.can("read", User)).toBe(false);
     const disabled = createAuthAbility(context, {
-      apiKey: { enabled: false, system: { enabled: true } },
+      features: { apiKey: { enabled: false, system: true } },
     });
     expect(disabled.can("read", User)).toBe(false);
   });
@@ -221,7 +221,7 @@ describe("permission ability builders", () => {
         userPermissions: [],
         workspacePermissions: ["workspace-member:write"],
       },
-      withAuthTestFeatures({ workspace: { enabled: true } }),
+      withAuthTestFeatures({ features: { workspace: true } }),
     );
     const other = Object.assign(new WorkspaceMember(), {
       id: "member-2",
@@ -282,7 +282,7 @@ describe("permission ability builders", () => {
             userPermissions: [],
             workspacePermissions: permissions,
           },
-          withAuthTestFeatures({ workspace: { enabled: true } }),
+          withAuthTestFeatures({ features: { workspace: true } }),
         );
       const memberAbility = build([`workspace-member:${action}`]);
       expect(memberAbility.can(action, userWorkspaceMember)).toBe(true);
@@ -341,7 +341,7 @@ describe("permission ability builders", () => {
             userPermissions: [],
             workspacePermissions: permissions,
           },
-          withAuthTestFeatures({ workspace: { enabled: true } }),
+          withAuthTestFeatures({ features: { workspace: true } }),
         );
         expect(ability.can(action, serviceAccount)).toBe(
           permissions.length === 2,
@@ -536,7 +536,7 @@ describe("explicit permission catalog", () => {
           workspacePermissions: ["workspace-member:invite"],
         },
         withAuthTestFeatures({
-          workspace: { enabled: true },
+          features: { workspace: true },
           buildAbility({ builder: { cannot } }) {
             cannot("write", WorkspaceInvitation, { status: "accepted" });
           },
@@ -593,10 +593,10 @@ describe("explicit permission catalog", () => {
 });
 
 describe("optional workspace behavior", () => {
-  it.each([undefined, {}, { enabled: false }])(
+  it.each([undefined, false])(
     "keeps workspace catalogs and grants disabled for %j",
     (workspace) => {
-      const options: AuthModuleOptions = { workspace };
+      const options: AuthModuleOptions = { features: { workspace } };
       expect(resolveAuthCatalog(options, "workspace")).toEqual({
         permissions: [],
         roles: {},
