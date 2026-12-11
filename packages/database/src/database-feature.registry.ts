@@ -1,12 +1,14 @@
 import { Injectable } from "@nestjs/common";
 import { DiscoveryService, ModuleRef } from "@nestjs/core";
 
-import { DATABASE_FEATURE_REGISTRATION } from "./database.constants.js";
+import {
+  DATABASE_FEATURE_REGISTRATION,
+  REPOSITORY_ENTITY_METADATA,
+} from "./database.constants.js";
 import type { DatabaseFeatureRegistration } from "./interfaces/database-feature-registration.interface.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 import type { EntityRepositoryConstructor } from "./types/entity-repository-constructor.type.js";
 import type { RepositoryEntity } from "./types/repository-entity.type.js";
-import { getRepositoryEntity } from "./utils/get-repository-entity.util.js";
 import { registerRepositoryBinding } from "./utils/register-repository-binding.util.js";
 
 type ResolvedDatabaseFeature = Omit<
@@ -45,13 +47,17 @@ export class DatabaseFeatureRegistry {
   getRepositoryBindings() {
     const bindings = new Map<RepositoryEntity, EntityRepositoryConstructor>();
     for (const { token, metatype } of this.discoveryService.getProviders()) {
-      if (typeof token !== "function") {
-        continue;
-      }
-      const repository = token as EntityRepositoryConstructor;
-      const entity = getRepositoryEntity(repository);
-      if (entity && "useFactory" in token && token.useFactory === metatype) {
-        registerRepositoryBinding(bindings, entity, repository);
+      if (
+        typeof token === "function" &&
+        REPOSITORY_ENTITY_METADATA in token &&
+        "useFactory" in token &&
+        token.useFactory === metatype
+      ) {
+        registerRepositoryBinding(
+          bindings,
+          token[REPOSITORY_ENTITY_METADATA] as RepositoryEntity,
+          token as EntityRepositoryConstructor,
+        );
       }
     }
     return bindings;

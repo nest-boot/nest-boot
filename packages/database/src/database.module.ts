@@ -21,10 +21,26 @@ import { createRepositoryProviders } from "./utils/create-repository-providers.u
   exports: [DatabaseCoreModule],
 })
 export class DatabaseModule extends ConfigurableModuleClass {
-  private static createFeatureHostModule() {
+  private static createFeatureModule(
+    registration: DatabaseFeatureRegistration,
+    {
+      imports = [],
+      providers = [],
+    }: Pick<DynamicModule, "imports" | "providers">,
+  ): DynamicModule {
+    // A fresh class keeps closures with identical source distinct under Nest's deep-hash algorithm.
     @Module({})
-    class DatabaseFeatureHostModule {}
-    return DatabaseFeatureHostModule;
+    class DatabaseFeatureModule {}
+
+    return {
+      module: DatabaseFeatureModule,
+      imports: [DatabaseModule, ...imports],
+      providers: [
+        { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
+        ...providers,
+      ],
+      exports: [DatabaseModule, ...providers],
+    };
   }
 
   /**
@@ -34,24 +50,15 @@ export class DatabaseModule extends ConfigurableModuleClass {
    */
   static forFeature(options: DatabaseModuleFeatureOptions): DynamicModule {
     const { contextName, ...feature } = options;
-    const repositoryProviders = createRepositoryProviders(
-      feature.entities ?? [],
-      contextName,
+    return this.createFeatureModule(
+      { contextName: contextName ?? "default", resolve: () => feature },
+      {
+        providers: createRepositoryProviders(
+          feature.entities ?? [],
+          contextName,
+        ),
+      },
     );
-    const registration: DatabaseFeatureRegistration = {
-      contextName: contextName ?? "default",
-      resolve: () => feature,
-    };
-
-    return {
-      module: this.createFeatureHostModule(),
-      imports: [DatabaseModule],
-      providers: [
-        { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
-        ...repositoryProviders,
-      ],
-      exports: [DatabaseModule, ...repositoryProviders],
-    };
   }
 
   /**
@@ -63,14 +70,10 @@ export class DatabaseModule extends ConfigurableModuleClass {
     options: DatabaseModuleFeatureAsyncOptions,
   ): DynamicModule {
     class FeatureFactoryHost {
-      private readonly args: unknown[];
+      readonly args: unknown[];
 
       constructor(...args: unknown[]) {
         this.args = args;
-      }
-
-      create() {
-        return options.useFactory(...this.args);
       }
     }
 
@@ -88,22 +91,16 @@ export class DatabaseModule extends ConfigurableModuleClass {
       }
     }
 
-    const registration: DatabaseFeatureRegistration = {
-      contextName: options.contextName ?? "default",
-      resolve: async (moduleRef) => {
-        const factory = await moduleRef.create(FeatureFactoryHost);
-        return await factory.create();
+    return this.createFeatureModule(
+      {
+        contextName: options.contextName ?? "default",
+        resolve: async (moduleRef) => {
+          const { args } = await moduleRef.create(FeatureFactoryHost);
+          return await options.useFactory(...args);
+        },
       },
-    };
-
-    return {
-      module: this.createFeatureHostModule(),
-      imports: [DatabaseModule, ...(options.imports ?? [])],
-      providers: [
-        { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
-      ],
-      exports: [DatabaseModule],
-    };
+      { imports: options.imports },
+    );
   }
 
   /**
