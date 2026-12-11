@@ -521,6 +521,8 @@ export class IssueDigestService {
 
 ## 实体 Mixin 与列类型扩展
 
+可以用 `@nest-boot/database` 导出的 `HasPosition` 和 `HasSoftDelete` 描述函数需要的字段。例如，参数类型 `HasPosition & HasSoftDelete` 接受任何同时具备排序和软删除能力的实体。`@nest-boot/auth` 提供 `HasUser`、`HasWorkspace` 和 `HasWorkspaceMember` 来描述实体的归属关系。`WithLoadBy` 等组合类型保留 `With` 前缀。
+
 ### 分数排序（`mixinPosition` 与 `generatePositions`）
 
 `mixinPosition(BaseEntity)` 为实体添加带有 ASCII Base-94 检查约束的 `position: string` 列（`TEXT COLLATE "C"`），支持在不重排相邻行的前提下实现 $O(1)$ 拖拽排序。使用 `generatePositions(prev, next, count?)` 可在任意两个相邻位置键之间生成按字节序递增的新位置键：

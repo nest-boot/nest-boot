@@ -3,7 +3,7 @@ import { WorkspaceMember } from '@nest-boot/auth';
 import { BaseEntity } from '@nest-boot/database';
 import { ObjectType } from '@nest-boot/graphql';
 
-import type { WithTrash } from '../interfaces/with-trash.interface.js';
+import type { HasTrash } from '../interfaces/has-trash.interface.js';
 
 const MEMBER_ID_EXPR =
   "nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid";
@@ -18,7 +18,7 @@ const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
  */
 export function mixinTrash<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
-): EntityCtor<InstanceType<TBase> & WithTrash> {
+): EntityCtor<InstanceType<TBase> & HasTrash> {
   if (
     typeof base !== 'function' ||
     (base !== BaseEntity && !(base.prototype instanceof BaseEntity))
@@ -30,7 +30,7 @@ export function mixinTrash<TBase extends EntityCtor<BaseEntity>>(
 
   const cached = mixinCache.get(base);
   if (cached) {
-    return cached as EntityCtor<InstanceType<TBase> & WithTrash>;
+    return cached as EntityCtor<InstanceType<TBase> & HasTrash>;
   }
 
   const schema = defineEntity({
@@ -59,7 +59,7 @@ export function mixinTrash<TBase extends EntityCtor<BaseEntity>>(
   schema.setClass(schema.class);
   ObjectType({ isAbstract: true })(schema.class);
 
-  const created = schema.class as EntityCtor<InstanceType<TBase> & WithTrash>;
+  const created = schema.class as EntityCtor<InstanceType<TBase> & HasTrash>;
   mixinCache.set(base, created);
   return created;
 }

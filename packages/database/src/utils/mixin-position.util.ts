@@ -2,8 +2,8 @@ import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
 import { ObjectType } from "@nest-boot/graphql";
 
 import { BaseEntity } from "../entities/base.entity.js";
+import type { HasPosition } from "../interfaces/has-position.interface.js";
 import type { MixinPositionOptions } from "../interfaces/mixin-position-options.interface.js";
-import type { WithPosition } from "../interfaces/with-position.interface.js";
 import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
 
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
@@ -18,14 +18,14 @@ let mixinSequence = 0;
 export function mixinPosition<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
   options?: MixinPositionOptions,
-): EntityCtor<InstanceType<TBase> & WithPosition> {
+): EntityCtor<InstanceType<TBase> & HasPosition> {
   assertAbstractBaseEntity(base, "mixinPosition");
 
   const hasDecorators = (options?.decorators?.length ?? 0) > 0;
   if (!hasDecorators) {
     const cached = mixinCache.get(base);
     if (cached) {
-      return cached as EntityCtor<InstanceType<TBase> & WithPosition>;
+      return cached as EntityCtor<InstanceType<TBase> & HasPosition>;
     }
   }
 
@@ -49,9 +49,7 @@ export function mixinPosition<TBase extends EntityCtor<BaseEntity>>(
     decorator(schema.class.prototype as object, "position");
   }
 
-  const created = schema.class as EntityCtor<
-    InstanceType<TBase> & WithPosition
-  >;
+  const created = schema.class as EntityCtor<InstanceType<TBase> & HasPosition>;
   if (!hasDecorators) {
     mixinCache.set(base, created);
   }

@@ -6,7 +6,7 @@ import {
 } from '@nest-boot/auth';
 import { Parent, ResolveField, Resolver } from '@nest-boot/graphql';
 
-import type { WithArchive } from '../interfaces/with-archive.interface.js';
+import type { HasArchive } from '../interfaces/has-archive.interface.js';
 import { resolveWorkspaceMemberActor } from './resolve-workspace-member-actor.util.js';
 
 type Constructor<T = object> = abstract new (...args: any[]) => T;
@@ -42,7 +42,7 @@ export function mixinArchiveResolver<TBase extends Constructor = Constructor>(
       description:
         'When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true.',
     })
-    archivedAt(@Parent() entity: WithArchive): Date | null {
+    archivedAt(@Parent() entity: HasArchive): Date | null {
       return entity.archivedAt;
     }
 
@@ -52,7 +52,7 @@ export function mixinArchiveResolver<TBase extends Constructor = Constructor>(
         'The workspace member who archived the resource. Null while active or if the member is no longer visible in the workspace.',
     })
     async archivedBy(
-      @Parent() entity: WithArchive,
+      @Parent() entity: HasArchive,
       @AuthWorkspace() workspace: Workspace | null,
       @AuthWorkspaceMember() member: WorkspaceMember | null,
     ) {

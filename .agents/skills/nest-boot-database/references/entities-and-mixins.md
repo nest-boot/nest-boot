@@ -82,6 +82,8 @@ export class Issue extends mixinPosition(mixinWorkspace(BaseEntity)) {
 
 ## Built-In Entity Mixins & Helpers
 
+Name entity capability interfaces `HasXxx` (for example `HasPosition`, `HasSoftDelete`, `HasUser`, `HasWorkspace`, and `HasWorkspaceMember`). Use `WithXxx` for composed types such as `WithLoadBy` and for generated class names such as `BaseEntityWithPosition`.
+
 - **Fractional ordering (`mixinPosition` & `generatePositions`)**:
   `mixinPosition(BaseEntity)` adds `position: string` (`TEXT COLLATE "C"` with ASCII Base-94 check constraint). Allocate keys between neighbors with `const [pos] = generatePositions(prevPos, nextPos)` (or `generatePositions(prev, next, count)` for bulk inserts). Custom secondary sort columns (such as `subIssuePosition`) should also specify `columnType: 'text collate "C"'`.
 - **Soft delete (`mixinSoftDelete`)**:

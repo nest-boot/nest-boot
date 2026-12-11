@@ -6,6 +6,8 @@ export { BaseEntity } from "./entities/base.entity.js";
 export type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 export type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
 export type { DriverConfig } from "./interfaces/driver-config.interface.js";
+export { type HasPosition } from "./interfaces/has-position.interface.js";
+export { type HasSoftDelete } from "./interfaces/has-soft-delete.interface.js";
 export type { HostConfig } from "./interfaces/host-config.interface.js";
 export type { DatabaseModuleOptions } from "./interfaces/index.js";
 export * from "./interfaces/index.js";
@@ -16,8 +18,6 @@ export { type SearchablePropertyOptions } from "./interfaces/searchable-property
 export type { TenantManyToOneOptions } from "./interfaces/tenant-many-to-one-options.interface.js";
 export { type TenantPolicyOptions } from "./interfaces/tenant-policy-options.interface.js";
 export type { UrlConfig } from "./interfaces/url-config.interface.js";
-export { type WithPosition } from "./interfaces/with-position.interface.js";
-export { type WithSoftDelete } from "./interfaces/with-soft-delete.interface.js";
 export * from "./property-types/index.js";
 export { EntityRepository } from "./repositories/entity.repository.js";
 export type { DatabaseDriverConstructor } from "./types/database-driver-constructor.type.js";

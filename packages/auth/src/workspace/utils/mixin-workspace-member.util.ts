@@ -6,14 +6,14 @@ import {
 } from "@nest-boot/database";
 
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
+import type { HasWorkspaceMember } from "../interfaces/has-workspace-member.interface.js";
 import type { MixinWorkspaceMemberOptions } from "../interfaces/mixin-workspace-member-options.interface.js";
-import type { WithWorkspaceMember } from "../interfaces/with-workspace-member.interface.js";
 
 type WorkspaceMemberMixinFields<TPolicy, TNullable> = true extends TNullable
-  ? WithWorkspaceMember<true>
+  ? HasWorkspaceMember<true>
   : false extends TPolicy
     ? { workspaceMember: Ref<WorkspaceMember> }
-    : WithWorkspaceMember;
+    : HasWorkspaceMember;
 
 const DEFAULT_WORKSPACE_MEMBER_VARIABLE = "app.auth.workspace_member.id";
 

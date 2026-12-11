@@ -6,14 +6,14 @@ import {
 } from "@nest-boot/database";
 
 import { Workspace } from "../entities/workspace.entity.js";
+import type { HasWorkspace } from "../interfaces/has-workspace.interface.js";
 import type { MixinWorkspaceOptions } from "../interfaces/mixin-workspace-options.interface.js";
-import type { WithWorkspace } from "../interfaces/with-workspace.interface.js";
 
 type WorkspaceMixinFields<TPolicy, TNullable> = true extends TNullable
-  ? WithWorkspace<true>
+  ? HasWorkspace<true>
   : false extends TPolicy
     ? { workspace: Ref<Workspace> }
-    : WithWorkspace;
+    : HasWorkspace;
 
 const DEFAULT_WORKSPACE_VARIABLE = "app.auth.workspace.id";
 
