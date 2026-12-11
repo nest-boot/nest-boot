@@ -22,6 +22,16 @@ it("creates user views without workspace support and emits only registered opera
     expect(orm.getMetadata().has(WorkspaceCustomView)).toBe(false);
     await app.init();
     const executable = app.get(GraphQLSchemaHost).schema;
+    const execute = (
+      source: string,
+      variableValues?: Record<string, unknown>,
+    ) =>
+      graphql({
+        schema: executable,
+        contextValue: { req: {} },
+        source,
+        variableValues,
+      });
     const schema = printSchema(executable);
     expect(schema).toContain("createUserCustomView(");
     expect(schema).toContain("resourceType: CustomViewResourceType!");
@@ -49,6 +59,9 @@ it("creates user views without workspace support and emits only registered opera
     });
     await em.flush();
     const service = app.get(UserCustomViewService);
+    await expect(service.get(crypto.randomUUID())).rejects.toThrow(
+      /user identity/,
+    );
     await RequestContext.run(
       async () => {
         RequestContext.set(EntityManager, em);
@@ -64,27 +77,45 @@ it("creates user views without workspace support and emits only registered opera
           },
           orderBy: { field: "CREATED_AT", direction: OrderDirection.ASC },
         };
-        const view = await service.create({
-          name: " Saved ",
-          resourceType: "NOTE",
-          definition,
-        });
-        const notes = () =>
-          graphql({
-            schema: executable,
-            contextValue: { req: {} },
-            source:
-              "query Notes($id: ID!) { notes(first: 1, customViewId: $id) { edges { node { title } } } }",
-            variableValues: { id: view.id },
-          });
         RequestContext.set(Session, new Session());
+        const created = await execute(
+          `mutation($input: CreateUserCustomViewInput!) {
+            createUserCustomView(input: $input) { id name }
+          }`,
+          { input: { name: " Saved ", resourceType: "NOTE", definition } },
+        );
+        expect(created).toEqual({
+          data: {
+            createUserCustomView: { id: expect.any(String), name: "Saved" },
+          },
+        });
+        const view = created.data?.createUserCustomView as { id: string };
+        const notes = () =>
+          execute(
+            "query Notes($id: ID!) { notes(first: 1, customViewId: $id) { edges { node { title } } } }",
+            { id: view.id },
+          );
         expect(await notes()).toEqual({
           data: { notes: { edges: [{ node: { title: "Notes" } }] } },
         });
-        expect(view.name).toBe("Saved");
         expect(
-          (await service.list("NOTE", { first: 1 })).edges[0]?.node.definition,
-        ).toEqual(definition);
+          await execute(
+            "{ userCustomViews(resourceType: NOTE, first: 1) { edges { node { id definition { filter orderBy { field direction } } } } } }",
+          ),
+        ).toEqual({
+          data: {
+            userCustomViews: { edges: [{ node: { id: view.id, definition } }] },
+          },
+        });
+        await expect(
+          service.create({ name: "   ", resourceType: "NOTE", definition }),
+        ).rejects.toThrow(/View name/);
+        await expect(service.list("ISSUE", { first: 1 })).rejects.toThrow(
+          /Unknown custom view resource/,
+        );
+        await expect(service.get("invalid")).rejects.toThrow(
+          /Invalid custom view ID/,
+        );
         await expect(
           service.update({
             id: view.id,
@@ -99,16 +130,30 @@ it("creates user views without workspace support and emits only registered opera
             definition: { filter: { unknown: true } },
           }),
         ).rejects.toMatchObject({ status: 400 });
-        await service.update({ id: view.id, name: "New name" });
+        expect(
+          await execute(
+            "mutation($input: UpdateUserCustomViewInput!) { updateUserCustomView(input: $input) { name } }",
+            { input: { id: view.id, name: "New name" } },
+          ),
+        ).toEqual({ data: { updateUserCustomView: { name: "New name" } } });
         expect((await service.get(view.id))?.definition).toEqual(definition);
         RequestContext.set(User, other);
-        expect(await service.get(view.id)).toBeNull();
+        expect(
+          await execute("query($id: ID!) { userCustomView(id: $id) { id } }", {
+            id: view.id,
+          }),
+        ).toEqual({ data: { userCustomView: null } });
         expect((await notes()).errors?.[0]?.message).toMatch(/not found/i);
         await expect(service.delete(view.id)).rejects.toMatchObject({
           status: 404,
         });
         RequestContext.set(User, user);
-        expect(await service.delete(view.id)).toBe(view.id);
+        expect(
+          await execute(
+            "mutation($id: ID!) { deleteUserCustomView(id: $id) }",
+            { id: view.id },
+          ),
+        ).toEqual({ data: { deleteUserCustomView: view.id } });
       },
       { type: "test" },
     );

@@ -2,6 +2,7 @@ import { Kind } from "graphql";
 
 import type { ConnectionFieldOptions } from "../interfaces/index.js";
 import { createFilter } from "./create-filter.util.js";
+import { getConnectionFilterInput } from "./get-connection-filter-input.util.js";
 
 interface Book {
   title: string;
@@ -38,7 +39,11 @@ describe("createFilter", () => {
     };
 
     expect(filterQuerySchema.parse(input)).toEqual(expected);
-    expect(Filter.parseValue(input)).toEqual(expected);
+    const parsed = Filter.parseValue(input);
+    expect(parsed).toEqual(expected);
+    expect(getConnectionFilterInput(parsed)).toEqual(input);
+    expect(getConnectionFilterInput(input)).toBe(input);
+    expect(getConnectionFilterInput(null)).toBeNull();
     expect(Filter.parseValue(JSON.stringify(input))).toEqual(expected);
     expect(
       Filter.parseLiteral({

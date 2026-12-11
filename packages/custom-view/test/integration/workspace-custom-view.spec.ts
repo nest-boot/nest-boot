@@ -39,6 +39,13 @@ it("binds shared views to the owning workspace member and enforces database visi
       "alter default privileges in schema public grant all on tables to authenticated",
     );
     await orm.schema.create();
+    const execute = (source: string, variableValues: Record<string, unknown>) =>
+      graphql({
+        schema: executable,
+        contextValue: { req: {} },
+        source,
+        variableValues,
+      });
     const seed = orm.em.fork();
     const workspace = seed.create(Workspace, { name: "First" });
     const otherWorkspace = seed.create(Workspace, { name: "Second" });
@@ -53,6 +60,9 @@ it("binds shared views to the owning workspace member and enforces database visi
     }
     await seed.flush();
     const service = app.get(WorkspaceCustomViewService);
+    await expect(service.get(crypto.randomUUID())).rejects.toThrow(
+      /workspace membership/,
+    );
     const ability = new AuthAbility([{ action: "read", subject: Issue }]);
     await RequestContext.run(
       async () => {
@@ -268,8 +278,30 @@ it("binds shared views to the owning workspace member and enforces database visi
         expect(await other.findOne(WorkspaceCustomView, shared.id)).toBeNull();
         expect((await service.list("ISSUE", { first: 10 })).edges).toEqual([]);
         select(alice);
-        await service.update({ id: shared.id, shared: false });
+        expect(
+          await execute(
+            "mutation($input: UpdateWorkspaceCustomViewInput!) { updateWorkspaceCustomView(input: $input) { name shared } }",
+            { input: { id: shared.id, name: "Private", shared: false } },
+          ),
+        ).toEqual({
+          data: {
+            updateWorkspaceCustomView: { name: "Private", shared: false },
+          },
+        });
         select(bob);
+        expect(
+          await execute(
+            "query($id: ID!) { workspaceCustomView(id: $id) { id } }",
+            { id: shared.id },
+          ),
+        ).toEqual({ data: { workspaceCustomView: null } });
+        select(alice);
+        expect(
+          await execute(
+            "mutation($id: ID!) { deleteWorkspaceCustomView(id: $id) }",
+            { id: shared.id },
+          ),
+        ).toEqual({ data: { deleteWorkspaceCustomView: shared.id } });
         expect(await service.get(shared.id)).toBeNull();
       },
       { type: "test" },

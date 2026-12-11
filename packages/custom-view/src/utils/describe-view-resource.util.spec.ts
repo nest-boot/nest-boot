@@ -22,3 +22,18 @@ it("requires a declaration for missing or ambiguous ownership and honors a scope
     subject: Dual,
   });
 });
+
+it("requires a public object type whose name yields a valid resource key", () => {
+  class Asset extends mixinUser(BaseEntity) {}
+  const { Connection } = new ConnectionBuilder(Asset).build();
+  class MissingType extends Connection {}
+  @ObjectType("_AssetsConnection", { description: "An invalid resource key." })
+  class InvalidKey extends Connection {}
+
+  expect(() => describeViewResource(MissingType)).toThrow(
+    /GraphQL object type/,
+  );
+  expect(() => describeViewResource(InvalidKey)).toThrow(
+    /Invalid custom view resource name/,
+  );
+});

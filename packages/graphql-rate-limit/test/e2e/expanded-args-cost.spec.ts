@@ -197,3 +197,42 @@ it("reserves each nested expansion once per returned parent and enforces a share
     await app.close();
   }
 });
+
+it("refunds the initial reservation when the expanded field exceeds the available points", async () => {
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      GraphQLRateLimitModule.forRoot({
+        maxComplexity: 12,
+        maximumAvailable: 4,
+      }),
+    ],
+    providers: [
+      GroupResolver,
+      { provide: GraphQLQueryFieldFeature, useValue: feature },
+    ],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    resolvedSummary.mockClear();
+    const response = await request(app.getHttpServer())
+      .post("/graphql")
+      .send({
+        query:
+          "{ groups(first: 1) { summary(factor: 1, savedFactor: 4) { title } } }",
+      })
+      .expect(200);
+    expect(response.body.errors).toMatchObject([
+      { extensions: { code: "TOO_MANY_REQUESTS" } },
+    ]);
+    expect(resolvedSummary).not.toHaveBeenCalled();
+    expect(response.body.extensions.cost).toMatchObject({
+      requestedQueryCost: 2,
+      actualQueryCost: 0,
+      throttleStatus: { currentlyAvailable: 4 },
+    });
+  } finally {
+    await app.close();
+  }
+});
