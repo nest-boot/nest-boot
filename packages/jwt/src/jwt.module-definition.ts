@@ -1,6 +1,7 @@
 import {
   ConfigurableModuleBuilder,
   createDynamicController,
+  Public,
 } from "@nest-boot/common";
 import {
   Controller,
@@ -12,7 +13,7 @@ import { JwksController } from "./controllers/jwks.controller.js";
 import type { JwksOptions } from "./interfaces/jwks-options.interface.js";
 import type { JwtModuleOptions } from "./interfaces/jwt-module-options.interface.js";
 import { JWKS_PATH_TOKEN } from "./jwt.constants.js";
-import { resolveJwksOptions } from "./utils/resolve-jwks-options.util.js";
+import { assertJwksPath } from "./utils/assert-jwks-path.util.js";
 
 export const {
   ConfigurableModuleClass,
@@ -23,8 +24,11 @@ export const {
   .setClassMethodName("forRoot")
   .setExtras<JwksOptions>(
     { path: undefined, decorators: undefined },
-    (definition, extras) => {
-      const { path, decorators } = resolveJwksOptions(extras);
+    (
+      definition,
+      { path = "/.well-known/jwks.json", decorators = [Public()] },
+    ) => {
+      assertJwksPath(path);
       const pathHost: DynamicModule = {
         global: true,
         module: class JwksPathHostModule {},

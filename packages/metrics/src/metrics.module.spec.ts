@@ -10,6 +10,15 @@ class MetricsConsumer {
 }
 
 describe("MetricsModule", () => {
+  it.each(["", "   ", " /metrics", "/metrics "])(
+    "rejects a blank or untrimmed path %j",
+    (path) => {
+      expect(() => MetricsModule.forRoot({ path })).toThrow(
+        "Metrics path must be a non-empty trimmed string",
+      );
+    },
+  );
+
   it("supports static module registration with default collector options", async () => {
     @Module({
       imports: [MetricsModule],

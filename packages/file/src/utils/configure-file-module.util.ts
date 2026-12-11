@@ -1,4 +1,4 @@
-import { createDynamicController } from "@nest-boot/common";
+import { createDynamicController, Public } from "@nest-boot/common";
 import { configureResolver } from "@nest-boot/graphql";
 import {
   Controller,
@@ -11,7 +11,7 @@ import { FILE_REDIRECT_PATH } from "../file.constants.js";
 import { FileCoreModule } from "../file-core.module.js";
 import type { FileModuleExtras } from "../interfaces/file-module-extras.interface.js";
 import { TemporaryFileUploadResolver } from "../resolvers/temporary-file-upload.resolver.js";
-import { resolveRedirectControllerOptions } from "./resolve-redirect-controller-options.util.js";
+import { resolveDownloadPath } from "./resolve-download-path.util.js";
 
 /**
  * Applies synchronous endpoint options (`fileRedirectController`,
@@ -24,52 +24,40 @@ export function configureFileModule(
   definition: DynamicModule,
   extras: FileModuleExtras,
 ): DynamicModule {
-  const redirectOptions = resolveRedirectControllerOptions(
-    extras.fileRedirectController,
-  );
-  const uploadOptions = extras.temporaryFileUploadResolver;
-  if (
-    uploadOptions !== false &&
-    uploadOptions !== undefined &&
-    (uploadOptions === null ||
-      typeof uploadOptions !== "object" ||
-      Array.isArray(uploadOptions))
-  ) {
-    throw new Error("File upload resolver options must be an object");
+  const {
+    fileRedirectController: redirect = {},
+    temporaryFileUploadResolver: upload = {},
+  } = extras;
+  const imports = [...(definition.imports ?? [])];
+  const providers = [...(definition.providers ?? [])];
+
+  if (redirect !== false) {
+    if (!redirect || typeof redirect !== "object" || Array.isArray(redirect)) {
+      throw new Error("File redirect options must be an object");
+    }
+    const { decorators = [Public()] } = redirect;
+    const path = resolveDownloadPath(redirect.path);
+    imports.push({
+      global: true,
+      module: class FileRedirectRouteHostModule {},
+      imports: [FileCoreModule, ...imports],
+      controllers: [
+        createDynamicController(FileRedirectController, [
+          ...decorators,
+          Controller({ path, version: VERSION_NEUTRAL }),
+        ]),
+      ],
+      providers: [{ provide: FILE_REDIRECT_PATH, useValue: path }],
+      exports: [FILE_REDIRECT_PATH],
+    });
   }
 
-  const imports = definition.imports ?? [];
-  const redirectImports: DynamicModule[] = redirectOptions
-    ? [
-        {
-          global: true,
-          module: class FileRedirectRouteHostModule {},
-          imports: [FileCoreModule, ...imports],
-          controllers: [
-            createDynamicController(FileRedirectController, [
-              ...redirectOptions.decorators,
-              Controller({
-                path: redirectOptions.path,
-                version: VERSION_NEUTRAL,
-              }),
-            ]),
-          ],
-          providers: [
-            { provide: FILE_REDIRECT_PATH, useValue: redirectOptions.path },
-          ],
-          exports: [FILE_REDIRECT_PATH],
-        },
-      ]
-    : [];
+  if (upload !== false) {
+    if (!upload || typeof upload !== "object" || Array.isArray(upload)) {
+      throw new Error("File upload resolver options must be an object");
+    }
+    providers.push(configureResolver(TemporaryFileUploadResolver, upload));
+  }
 
-  const uploadResolvers =
-    uploadOptions === false
-      ? []
-      : [configureResolver(TemporaryFileUploadResolver, uploadOptions)];
-
-  return {
-    ...definition,
-    imports: [...imports, ...redirectImports],
-    providers: [...(definition.providers ?? []), ...uploadResolvers],
-  };
+  return { ...definition, imports, providers };
 }

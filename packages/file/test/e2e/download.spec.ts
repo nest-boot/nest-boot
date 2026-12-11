@@ -464,3 +464,9 @@ it.each([
     ).rejects.toThrow(message);
   },
 );
+
+it("rejects malformed redirect controller options during registration", () => {
+  expect(() =>
+    FileModule.forRoot({ fileRedirectController: null as never }),
+  ).toThrow("File redirect options must be an object");
+});

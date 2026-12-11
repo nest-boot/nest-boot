@@ -40,11 +40,14 @@ export const {
 >()
   .setClassMethodName("forRoot")
   .setExtras<Pick<MastraServerModuleOptions, "path" | "decorators" | "studio">>(
-    { path: undefined, decorators: undefined, studio: true },
-    (definition, extras): DynamicModule => {
-      const prefix = resolveMastraServerPrefix(extras.path);
+    { path: undefined, decorators: undefined, studio: undefined },
+    (
+      definition,
+      { path, decorators = [GuardAuthorize("manage", Mastra)], studio = true },
+    ): DynamicModule => {
+      const prefix = resolveMastraServerPrefix(path);
       const controller = createDynamicController(MastraController, [
-        ...(extras.decorators ?? [GuardAuthorize("manage", Mastra)]),
+        ...decorators,
         Controller({ path: prefix, version: VERSION_NEUTRAL }),
       ]);
       return {
@@ -63,7 +66,7 @@ export const {
               ...options,
               mastra,
               prefix,
-              studio: extras.studio !== false,
+              studio,
               auth: { enabled: false },
             }),
           },

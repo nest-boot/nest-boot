@@ -7,7 +7,6 @@ import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 import { MetricsController } from "./controllers/metrics.controller.js";
 import type { MetricsEndpointOptions } from "./interfaces/metrics-endpoint-options.interface.js";
 import type { MetricsModuleOptions } from "./types/metrics-module-options.type.js";
-import { resolveMetricsOptions } from "./utils/resolve-metrics-options.util.js";
 
 export const {
   ConfigurableModuleClass,
@@ -18,9 +17,10 @@ export const {
   .setClassMethodName("forRoot")
   .setExtras<MetricsEndpointOptions>(
     { path: undefined, decorators: undefined },
-    (definition, extras) => {
-      const { path = "/metrics", decorators = [] } =
-        resolveMetricsOptions(extras);
+    (definition, { path = "/metrics", decorators = [] }) => {
+      if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
+        throw new Error("Metrics path must be a non-empty trimmed string");
+      }
       return {
         ...definition,
         controllers: [

@@ -1,12 +1,12 @@
 import {
   ConfigurableModuleBuilder,
   createDynamicController,
+  Public,
 } from "@nest-boot/common";
 import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { HealthCheckController } from "./controllers/health-check.controller.js";
 import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
-import { resolveHealthCheckOptions } from "./utils/resolve-health-check-options.util.js";
 
 export const {
   ConfigurableModuleClass,
@@ -17,8 +17,10 @@ export const {
   .setClassMethodName("forRoot")
   .setExtras<HealthCheckModuleOptions>(
     { path: undefined, decorators: undefined },
-    (definition, extras) => {
-      const { path, decorators } = resolveHealthCheckOptions(extras);
+    (definition, { path = "/health", decorators = [Public()] }) => {
+      if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
+        throw new Error("Health check path must be a non-empty trimmed string");
+      }
       return {
         ...definition,
         controllers: [
