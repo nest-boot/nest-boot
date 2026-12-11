@@ -35,9 +35,10 @@ it("checks conditional create permissions against the inspected file before rese
 
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
+    const jobEm = orm.em.fork({ useContext: true });
     const imports = new FileLifecycleService(
-      em,
-      testRepositories(orm.em).file,
+      jobEm,
+      testRepositories(jobEm).file,
       storage,
       queue,
     );
@@ -183,9 +184,10 @@ it("isolates file queries, edits and signed links across workspaces until retent
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
+    const jobEm = orm.em.fork({ useContext: true });
     const imports = new FileLifecycleService(
-      em,
-      testRepositories(orm.em).file,
+      jobEm,
+      testRepositories(jobEm).file,
       storage,
       queue,
     );
@@ -415,9 +417,10 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     const enqueue = vi
       .spyOn(queue, "enqueue")
       .mockRejectedValueOnce(new Error("Redis unavailable"));
+    const jobEm = orm.em.fork({ useContext: true });
     const imports = new FileLifecycleService(
-      em,
-      testRepositories(orm.em).file,
+      jobEm,
+      testRepositories(jobEm).file,
       storage,
       queue,
     );

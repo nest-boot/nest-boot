@@ -1,4 +1,8 @@
-import { type EntityData, type FilterQuery } from "@mikro-orm/core";
+import {
+  type EntityData,
+  type FilterQuery,
+  TransactionContext,
+} from "@mikro-orm/core";
 import type { Job } from "@nest-boot/queue";
 import { Injectable } from "@nestjs/common";
 import { pick } from "lodash-es";
@@ -17,11 +21,10 @@ export class JobHistoryService {
    * Deletes records inactive for 30 days, falling back to their creation time.
    */
   async cleanup() {
-    const jobs = this.jobRepository.withManager(
-      this.jobRepository
-        .getEntityManager()
-        .fork({ disableContextResolution: true }),
-    );
+    await this.runInSystemSession(() => this.deleteExpiredJobs());
+  }
+
+  private async deleteExpiredJobs() {
     const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const where: FilterQuery<JobEntity> = {
       $or: [
@@ -31,7 +34,7 @@ export class JobHistoryService {
     };
     let lastId: string | undefined;
     while (true) {
-      const rows = await jobs.find(
+      const rows = await this.jobRepository.find(
         { $and: [where, ...(lastId ? [{ id: { $gt: lastId } }] : [])] },
         {
           fields: ["id"],
@@ -45,7 +48,7 @@ export class JobHistoryService {
       }
       lastId = rows[rows.length - 1].id;
       // Recheck eligibility so a concurrent event cannot delete a refreshed job.
-      await jobs.nativeDelete({
+      await this.jobRepository.nativeDelete({
         $and: [where, { id: { $in: rows.map(({ id }) => id) } }],
       });
     }
@@ -56,6 +59,10 @@ export class JobHistoryService {
    * @param event - Deduplicated job event and snapshot.
    */
   async sync(event: Job<JobQueue, "sync">["data"]) {
+    await this.runInSystemSession(() => this.applyEvent(event));
+  }
+
+  private async applyEvent(event: Job<JobQueue, "sync">["data"]) {
     const { eventId, data: snapshot } = event;
     const [ms, seq] = eventId.split("-");
     const data: EntityData<JobEntity> = {
@@ -78,13 +85,8 @@ export class JobHistoryService {
         data[field] = timestamp === null ? null : new Date(timestamp);
       }
     }
-    const jobs = this.jobRepository.withManager(
-      this.jobRepository
-        .getEntityManager()
-        .fork({ disableContextResolution: true }),
-    );
     // A concurrent insert must never overwrite an already newer version.
-    await jobs.upsert(
+    await this.jobRepository.upsert(
       {
         name: "",
         data: {},
@@ -97,7 +99,7 @@ export class JobHistoryService {
         onConflictAction: "ignore",
       },
     );
-    await jobs.nativeUpdate(
+    await this.jobRepository.nativeUpdate(
       {
         queue: data.queue,
         jobId: data.jobId,
@@ -111,5 +113,14 @@ export class JobHistoryService {
       },
       data,
     );
+  }
+
+  private runInSystemSession(work: () => Promise<void>) {
+    // History must outlive the caller's transaction and use the database system role.
+    // Bind the fork for repository calls without opening a transaction around a cleanup scan.
+    const system = this.jobRepository
+      .getEntityManager()
+      .fork({ disableContextResolution: true });
+    return TransactionContext.create(system, work);
   }
 }
