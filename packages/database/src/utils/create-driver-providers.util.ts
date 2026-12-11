@@ -1,21 +1,21 @@
 import { Configuration, EntityManager, MikroORM } from "@mikro-orm/core";
 import { type Provider, type Type } from "@nestjs/common";
 
+import {
+  DATABASE_ENTITY_MANAGER,
+  DATABASE_ORM,
+} from "../database.constants.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 
 /**
  * Builds alias providers for driver-specific `MikroORM` and `EntityManager` tokens
  * when `driver` is supplied to `DatabaseModule.forRoot` / `forRootAsync`.
- * @param driver - MikroORM database driver constructor, when specified.
+ * @param driver - MikroORM database driver constructor.
  * @returns Driver-specific alias providers and exported tokens.
  */
 export function createDriverProviders(
-  driver?: DatabaseModuleOptions["driver"],
+  driver: NonNullable<DatabaseModuleOptions["driver"]>,
 ): { providers: Provider[]; exports: Type[] } {
-  if (!driver) {
-    return { providers: [], exports: [] };
-  }
-
   const driverEm = new Configuration({ driver }, false)
     .getDriver()
     .createEntityManager();
@@ -26,19 +26,14 @@ export function createDriverProviders(
   const exports: Type[] = [];
 
   if (ormClass !== MikroORM) {
-    providers.push({
-      provide: ormClass,
-      inject: [MikroORM],
-      useFactory: (orm: MikroORM) => orm,
-    });
+    providers.push({ provide: ormClass, useExisting: DATABASE_ORM });
     exports.push(ormClass);
   }
 
   if (emClass !== EntityManager) {
     providers.push({
       provide: emClass,
-      inject: [EntityManager],
-      useFactory: (em: EntityManager) => em,
+      useExisting: DATABASE_ENTITY_MANAGER,
     });
     exports.push(emClass);
   }
