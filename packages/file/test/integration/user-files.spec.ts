@@ -84,6 +84,7 @@ it("isolates user files from other users and from workspace files even when both
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const imports = new FileLifecycleService(
+      em,
       testRepositories().file,
       storage,
       queue,
@@ -289,7 +290,7 @@ it("isolates user files from other users and from workspace files even when both
         expect(await userFiles.deleteUserFile(imported.id)).toBe(imported.id);
         expect(await userFiles.deleteUserFile(queued.id)).toBe(queued.id);
         expect(await ownerResolver.file(alice, aliceFile.id)).toBeNull();
-        await new FileRetentionScheduler(imports, em).purgeDeletedFiles();
+        await new FileRetentionScheduler(imports).purgeDeletedFiles();
         expect(remove).toHaveBeenCalledWith("files/avatar.png");
         expect(
           await em.count(File, { id: bobFile.id }, { filters: false }),

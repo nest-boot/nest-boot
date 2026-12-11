@@ -8,15 +8,13 @@ import { ESLint } from "eslint";
 import app from "./app.js";
 import { appStructure } from "./app-structure/index.js";
 import structure from "./app-structure-config.js";
-import base from "./base.js";
-import nestBoot from "./index.js";
+import { createCommonConfig } from "./common.js";
 
 describe("@nest-boot/eslint/app", () => {
   it("inherits base, recommended plugin rules, migration ignores, and app structure configurations in order", () => {
     expect(app).toEqual([
       { ignores: ["src/database/migrations/**"] },
-      ...base,
-      ...nestBoot.configs.recommended,
+      ...createCommonConfig("app"),
       ...structure,
     ]);
   });

@@ -25,6 +25,7 @@ const filters = { activeFile: false };
 @Injectable()
 export class FileLifecycleService {
   constructor(
+    private readonly em: EntityManager,
     private readonly fileRepository: FileRepository,
     private readonly fileStorageService: FileStorageService,
     private readonly fileQueue: FileQueue,
@@ -128,11 +129,8 @@ export class FileLifecycleService {
     return file;
   }
 
-  async processImport(
-    em: EntityManager,
-    id: string,
-    lastAttempt: boolean,
-  ): Promise<void> {
+  async processImport(id: string, lastAttempt: boolean): Promise<void> {
+    const em = this.em.fork();
     const importable = this.importableCriteria(em);
     if (!importable) {
       return;
@@ -217,7 +215,7 @@ export class FileLifecycleService {
     }
   }
 
-  async reconcileImports(em: EntityManager): Promise<void> {
+  async reconcileImports(em: EntityManager = this.em): Promise<void> {
     const importable = this.importableCriteria(em);
     if (!importable) {
       return;
@@ -260,9 +258,9 @@ export class FileLifecycleService {
 
   /**
    * Reaps deleted, orphaned and abandoned pending objects, retrying S3 failures on the next run.
-   * @param em - Entity manager for the operation.
+   * @param em - Manager for the retention run.
    */
-  async purgeDeletedFiles(em: EntityManager): Promise<void> {
+  async purgeDeletedFiles(em: EntityManager = this.em): Promise<void> {
     const scopes = this.resolveScopes(em);
     if (!scopes) {
       return;

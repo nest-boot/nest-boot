@@ -327,6 +327,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       testRepositories(requestEm).fileReference,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       new FileLifecycleService(
+        requestEm,
         testRepositories().file,
         storage,
         Object.create(FileQueue.prototype) as FileQueue,
@@ -444,13 +445,14 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     const lifecycle = new FileLifecycleService(
+      em,
       testRepositories().file,
       storage,
       queue,
     );
-    await lifecycle.reconcileImports(em);
-    await lifecycle.processImport(em, file.id, true);
-    await lifecycle.purgeDeletedFiles(em);
+    await lifecycle.reconcileImports();
+    await lifecycle.processImport(file.id, true);
+    await lifecycle.purgeDeletedFiles();
   } finally {
     await orm.close();
   }
@@ -464,17 +466,14 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     const lifecycle = new FileLifecycleService(
+      unmappedOrm.em.fork(),
       testRepositories().file,
       storage,
       queue,
     );
-    await lifecycle.reconcileImports(unmappedOrm.em.fork());
-    await lifecycle.processImport(
-      unmappedOrm.em.fork(),
-      "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
-      true,
-    );
-    await lifecycle.purgeDeletedFiles(unmappedOrm.em.fork());
+    await lifecycle.reconcileImports();
+    await lifecycle.processImport("019b7cd3-9dad-71d1-80b4-00c04fd430c8", true);
+    await lifecycle.purgeDeletedFiles();
   } finally {
     await unmappedOrm.close();
   }

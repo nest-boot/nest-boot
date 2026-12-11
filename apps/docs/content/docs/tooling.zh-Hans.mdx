@@ -45,6 +45,8 @@ pnpm add -D typescript eslint @types/node vitest @nest-boot/tsconfig @nest-boot/
 | `@nest-boot/eslint/eslint-plugin`                    | 自定义 ESLint 插件包（叠加 `eslint-plugin-eslint-plugin` 规则元数据校验）                                                                                                              |
 | `@nest-boot/eslint` (`nestBoot.configs.recommended`) | 在已有 TypeScript ESLint 配置之上仅挂载 `nest-boot/*` 插件规则（需开启 `projectService: true`）                                                                                        |
 
+应用和库的 Controller、Resolver、队列 Processor、Command、Scheduler 以及 Mastra Provider 都通过领域 Service 访问持久化层。两套预设都会报告直接导入数据库句柄或仓储的代码，包括从其他包转出的仓储类。入口仍可导入 Service 和 ORM 引用类型。
+
 ### 业务应用配置
 
 ```js title="eslint.config.mjs"
