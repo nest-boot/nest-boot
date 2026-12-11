@@ -65,7 +65,7 @@ export class AuditModule {
     this.middlewareManager
       .apply(this.correlationHeaderMiddleware)
       .dependencies(RequestContextMiddleware)
-      .forRoutes("*");
+      .forRoutes("/{*path}");
   }
 }
 ```
@@ -112,7 +112,7 @@ export class SecurityModule {
       .apply(this.ipAllowlistMiddleware)
       .dependencies(RequestContextMiddleware)
       .before(AuthMiddleware)
-      .forRoutes("*");
+      .forRoutes("/{*path}");
 
     this.middlewareManager
       // 当挂载了 AuthModule 时，排在 AuthMiddleware 之后运行
@@ -169,7 +169,7 @@ export class WebhookModule {
         next();
       })
       .disableGlobalExcludeRoutes()
-      .forRoutes("*");
+      .forRoutes("/{*path}");
   }
 }
 ```

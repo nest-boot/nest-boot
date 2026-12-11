@@ -19,7 +19,7 @@ describe("RequestContextModule and RequestContextMiddleware", () => {
 
     expect(apply).toHaveBeenCalledExactlyOnceWith(middleware);
     expect(disableGlobalExcludeRoutes).toHaveBeenCalledOnce();
-    expect(forRoutes).toHaveBeenCalledExactlyOnceWith("*");
+    expect(forRoutes).toHaveBeenCalledExactlyOnceWith("/{*path}");
   });
 
   it("reuses an already-active RequestContext without creating a nested HTTP context", async () => {

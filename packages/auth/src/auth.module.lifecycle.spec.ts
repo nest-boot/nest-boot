@@ -554,6 +554,6 @@ describe("AuthModule lifecycle", () => {
     expect(middlewareProxy.dependencies).toHaveBeenCalledWith(
       RequestContextMiddleware,
     );
-    expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("*");
+    expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("/{*path}");
   });
 });
