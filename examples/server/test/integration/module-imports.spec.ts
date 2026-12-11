@@ -19,12 +19,24 @@ const lint = new ESLint({
       languageOptions: { parser: config.languageOptions.parser },
       plugins: { 'nest-boot': config.plugins['nest-boot'] },
     },
-    ...exampleConfig.filter(
-      ({ rules }) =>
-        rules?.['app-structure/dependencies'] !== undefined ||
-        rules?.['no-restricted-imports'] !== undefined ||
-        rules?.['nest-boot/logger-no-direct-nestjs-import'] !== undefined,
-    ),
+    // Synthetic files exercise syntax and layout. typedLint covers type-aware rules.
+    ...exampleConfig
+      .filter(({ name }) => name?.startsWith('@nest-boot/eslint/app/'))
+      .map((config) => ({
+        ...config,
+        rules: Object.fromEntries(
+          Object.entries(config.rules ?? {}).filter(
+            ([id]) =>
+              id.startsWith('check-file/') ||
+              [
+                'app-structure/dependencies',
+                'no-restricted-imports',
+                'no-restricted-syntax',
+                'nest-boot/logger-no-direct-nestjs-import',
+              ].includes(id),
+          ),
+        ),
+      })),
   ],
 });
 
