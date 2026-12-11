@@ -108,7 +108,7 @@ export class IssueResolver {
 ```
 
 - When a field belongs to Domain A's GraphQL type (`Project.issues`) but delegates to Domain B's query service (`IssueService.listProjectIssues`), place the field resolver (`ProjectIssuesResolver` with `@Resolver(() => Project)`) inside Domain B (`issue/resolvers/project-issues.resolver.ts`) so dependency direction remains one-way (`IssueModule -> ProjectModule`).
-- Library modules can apply configurable class decorators synchronously to a base resolver with `configureResolver(BaseResolver, { decorators })` from `@nest-boot/graphql` inside `ConfigurableModuleBuilder.setExtras(...)`.
+- Library modules can apply configurable class decorators synchronously to a base resolver with `createDynamicResolver(BaseResolver, decorators)` from `@nest-boot/graphql` inside `ConfigurableModuleBuilder.setExtras(...)`.
 
 ## 4. Schema & Client Verification Checklist
 

@@ -1,23 +1,19 @@
 import type { Type } from "@nestjs/common";
 import { Resolver } from "@nestjs/graphql";
 
-import type { ConfigureResolverOptions } from "../interfaces/configure-resolver-options.interface.js";
-
 /**
  * Creates an isolated GraphQL resolver subclass with optional class `decorators`
  * applied synchronously before Nest scans module metadata.
  * @template TResolver - Base resolver class type.
  * @param baseResolver - Base resolver class defining the GraphQL handlers.
- * @param options - Optional class decorators.
+ * @param decorators - Class decorators in application order.
  * @returns An isolated subclass of `baseResolver`, or `baseResolver` unchanged when no decorators are given.
- * @throws {Error} When a decorator returns a replacement constructor.
+ * @throws {TypeError} When a decorator returns a replacement constructor.
  */
-export function configureResolver<TResolver extends object>(
+export function createDynamicResolver<TResolver extends object>(
   baseResolver: Type<TResolver>,
-  options: ConfigureResolverOptions = {},
+  decorators: readonly ClassDecorator[] = [],
 ): Type<TResolver> {
-  const { decorators = [] } = options;
-
   if (decorators.length === 0) {
     return baseResolver;
   }
@@ -35,7 +31,9 @@ export function configureResolver<TResolver extends object>(
   for (const decorator of decorators) {
     const result = decorator(ConfiguredResolver);
     if (result !== undefined && result !== ConfiguredResolver) {
-      throw new Error("Resolver decorators cannot replace the resolver class");
+      throw new TypeError(
+        "Resolver decorators cannot replace the resolver class",
+      );
     }
   }
 

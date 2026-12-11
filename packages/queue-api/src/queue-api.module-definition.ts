@@ -1,5 +1,5 @@
 import { ConfigurableModuleBuilder } from "@nest-boot/common";
-import { configureResolver } from "@nest-boot/graphql";
+import { createDynamicResolver } from "@nest-boot/graphql";
 
 import type { QueueApiModuleExtrasOptions } from "./interfaces/queue-api-module-extras-options.interface.js";
 import { JobResolver } from "./resolvers/job.resolver.js";
@@ -15,7 +15,7 @@ export const { ConfigurableModuleClass } =
           ...(definition.providers ?? []),
           {
             provide: JobResolver,
-            useClass: configureResolver(JobResolver, { decorators }),
+            useClass: createDynamicResolver(JobResolver, decorators),
           },
         ],
         exports: [...(definition.exports ?? []), JobResolver],

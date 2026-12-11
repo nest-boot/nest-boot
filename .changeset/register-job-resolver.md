@@ -6,4 +6,4 @@
 
 Register job queries with `QueueApiModule.forRoot()` or `forRootAsync()`. Set resolver decorators on the registration options. Feature modules can import `QueueApiModule` for job services.
 
-Remove `withDynamicController`, `createDynamicResolver`, and `withDynamicResolver`. Use `createDynamicController` or `configureResolver` when declaring controllers and providers.
+Remove `withDynamicController` and `withDynamicResolver`. Use `createDynamicController` or `createDynamicResolver` when declaring controllers and providers.

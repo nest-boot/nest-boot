@@ -1,1 +1,1 @@
-export { configureResolver } from "./configure-resolver.util.js";
+export { createDynamicResolver } from "./create-dynamic-resolver.util.js";

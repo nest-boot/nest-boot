@@ -3,7 +3,7 @@ title: "GraphQL"
 description: "Build code-first Apollo Server 5 + Express 5 GraphQL APIs with automatic complexity estimation, leaky-bucket rate limiting, and structured operation logging."
 ---
 
-`@nest-boot/graphql` wraps `@nestjs/graphql` 14 and Apollo Server 5 on Express 5 with sensible defaults, automatic static field-complexity estimation, structured exception translation (`GraphQLExceptionFilter`), and `configureResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
+`@nest-boot/graphql` wraps `@nestjs/graphql` 14 and Apollo Server 5 on Express 5 with sensible defaults, automatic static field-complexity estimation, structured exception translation (`GraphQLExceptionFilter`), and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
 
 ## Installation
 
@@ -203,28 +203,23 @@ export class IssueResolver {
 | `GraphQLForbiddenError`       | `"FORBIDDEN"`         | `403`                                        |
 | `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`                                        |
 
-### Configuring Resolvers (`configureResolver`)
+### Configuring Resolvers (`createDynamicResolver`)
 
-Reusable library or infrastructure modules sometimes need consumers to attach class decorators—such as `@Public()`, `@UseGuards(...)`, or `@UseInterceptors(...)`—to a pre-built resolver class via `forRoot` / `forRootAsync`. `configureResolver(BaseResolver, { decorators })` runs synchronously inside `ConfigurableModuleBuilder.setExtras(...)`, returning an isolated decorated subclass (registered with `@nestjs/graphql` `TypeMetadataStorage`) when `decorators` is non-empty, or `BaseResolver` unchanged when no decorators are given:
+Reusable library or infrastructure modules sometimes need consumers to attach class decorators—such as `@Public()`, `@UseGuards(...)`, or `@UseInterceptors(...)`—to a pre-built resolver class via `forRoot` / `forRootAsync`. `createDynamicResolver(BaseResolver, decorators)` runs synchronously inside `ConfigurableModuleBuilder.setExtras(...)`, returning an isolated decorated subclass (registered with Nest’s `Resolver()` decorator) when `decorators` is non-empty, or `BaseResolver` unchanged when no decorators are given:
 
 ```typescript title="packages/status/src/status.module-definition.ts"
 import { ConfigurableModuleBuilder } from "@nest-boot/common";
-import {
-  configureResolver,
-  type ConfigureResolverOptions,
-} from "@nest-boot/graphql";
+import { createDynamicResolver } from "@nest-boot/graphql";
 
 import { StatusResolver } from "./resolvers/status.resolver.js";
 
 export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
   new ConfigurableModuleBuilder<object>()
     .setClassMethodName("forRoot")
-    .setExtras<Required<ConfigureResolverOptions>>(
+    .setExtras<{ decorators: readonly ClassDecorator[] }>(
       { decorators: [] },
       (definition, { decorators }) => {
-        const ConfiguredResolver = configureResolver(StatusResolver, {
-          decorators,
-        });
+        const ConfiguredResolver = createDynamicResolver(StatusResolver, decorators);
 
         return {
           ...definition,

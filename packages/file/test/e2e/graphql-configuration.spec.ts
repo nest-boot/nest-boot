@@ -357,13 +357,14 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("omits both user and workspace file GraphQL APIs and temporary upload when disabled", async () => {
+  it("mounts temporary upload without enabling user or workspace file GraphQL APIs", async () => {
     const standaloneRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
         FileModule.forRoot({
           ...testStorage,
-          temporaryFileUploadResolver: false,
+          fileRedirectController: undefined,
+          temporaryFileUploadResolver: undefined,
         }),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
@@ -375,7 +376,7 @@ describe("FileModule GraphQL registration", () => {
       const schema = standaloneRef.get(GraphQLSchemaHost).schema;
       expect(
         schema.getMutationType()?.getFields().createTemporaryFileUploads,
-      ).toBeUndefined();
+      ).toBeDefined();
       expect(
         schema.getMutationType()?.getFields().createUserFile,
       ).toBeUndefined();
