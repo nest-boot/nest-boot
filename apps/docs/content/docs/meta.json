@@ -13,6 +13,7 @@
     "graphql",
     "graphql-connection",
     "custom-field",
+    "custom-view",
     "file",
     "---Auth & Security---",
     "auth",

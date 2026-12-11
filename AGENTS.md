@@ -4,7 +4,7 @@
 
 ## Workspace Topology
 
-- `packages/*` — 33 publishable `@nest-boot/*` framework packages, governed by `@nest-boot/eslint/library`.
+- `packages/*` — 34 publishable `@nest-boot/*` framework packages, governed by `@nest-boot/eslint/library`.
 - `examples/server` — Reference Nest Boot v8 backend (MikroORM 7.2, PostgreSQL RLS, GraphQL, BullMQ, Mastra), governed by `@nest-boot/eslint/app`.
 - `examples/client` — Reference React + Vite + TanStack Router + GraphQL Codegen + Playwright frontend.
 - `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs Next.js documentation site (`/llms.txt`, `/llms-full.txt`).

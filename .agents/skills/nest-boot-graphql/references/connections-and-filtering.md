@@ -146,3 +146,7 @@ export class IssueService {
 
 - Clients **must** supply either `first` or `last` (`1..100`), pairing `after` with `first` and `before` with `last`.
 - `Count` returns `{ count: Int!, precision: CountPrecision! }` (`EXACT` up to `10,000`, `AT_LEAST` when more than `10,000` rows match).
+
+## Saved list views
+
+Import `CustomViewModule.forFeature([IssueConnection])` from `@nest-boot/custom-view` in the domain module. A user-owned resource gets account-private views. A workspace resource gets member-owned views with optional workspace sharing. Scope comes from the connection or its resource's ownership metadata. Matching root list and count queries accept `customViewId` and apply the visible definition before the business resolver. Request search and filter conditions intersect the saved conditions. A non-null request order overrides the saved order. Supply fresh pagination arguments on list requests.

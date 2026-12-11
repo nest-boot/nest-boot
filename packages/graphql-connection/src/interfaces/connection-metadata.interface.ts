@@ -18,6 +18,9 @@ export interface ConnectionMetadata<Entity extends object> {
    */
   entityClass: EntityClass<Entity>;
 
+  /** Public authorization subject when a connection projects the underlying entity. */
+  resourceClass?: EntityClass<object>;
+
   /**
    * Map of field names to their configuration options.
    */

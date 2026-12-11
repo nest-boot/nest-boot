@@ -15,14 +15,17 @@ import { EdgeInterface } from "../interfaces/index.js";
  * @template Entity - The entity type for the edge
  * @param entityClass - The MikroORM entity class (used as the node type)
  * @param entityName - The name to use for the GraphQL type
+ * @param isAbstract - Include the edge in the schema only when reachable.
  * @returns A class implementing EdgeInterface
  * @internal
  */
 export function createEdge<Entity extends object>(
   entityClass: EntityClass<Entity>,
   entityName: string,
+  isAbstract = false,
 ): Type<EdgeInterface<Entity>> {
   @ObjectType(`${entityName}Edge`, {
+    isAbstract,
     description: `An auto-generated type which holds one ${entityName} and a cursor during pagination.`,
   })
   class Edge implements EdgeInterface<Entity> {

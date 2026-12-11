@@ -6,9 +6,11 @@ import type {
   GraphQLRequestListener,
 } from "@apollo/server";
 import {
+  type ExpandedArgsCostInfo,
   type FieldComplexityEstimatorArgs,
   GraphQLSchemaHost,
   GraphQLTooManyRequestsError,
+  RESERVE_EXPANDED_ARGS_COST,
 } from "@nest-boot/graphql";
 import { Plugin } from "@nestjs/apollo";
 import { Inject } from "@nestjs/common";
@@ -86,6 +88,10 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
     };
     let deferredVariableError: GraphQLError | undefined;
     let reserved = false;
+    const requestedFields = new Map<
+      FieldNode,
+      { estimate: ComplexityEstimatorArgs; cost: number }[]
+    >();
 
     return {
       didResolveOperation: async (args) => {
@@ -124,11 +130,18 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
             query,
             variables: request.variables,
             estimators: [
-              (field) =>
-                estimateCost(
+              (field) => {
+                const cost = estimateCost(
                   field,
                   mutationSelections?.has(field.node) === true,
-                ),
+                );
+                if (field.type === schema.getQueryType()) {
+                  const entries = requestedFields.get(field.node) ?? [];
+                  entries.push({ estimate: field, cost });
+                  requestedFields.set(field.node, entries);
+                }
+                return cost;
+              },
             ],
           });
         } catch (error) {
@@ -163,7 +176,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
 
         reserved = true;
       },
-      executionDidStart: async () => {
+      executionDidStart: async (request) => {
         if (!reserved) {
           const error = deferredVariableError;
           return error
@@ -190,6 +203,43 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
               node: info.fieldNodes[0],
               type: info.parentType,
             };
+
+            if (info.parentType === schema.getQueryType()) {
+              (info as ExpandedArgsCostInfo)[RESERVE_EXPANDED_ARGS_COST] =
+                async (expanded) => {
+                  let extra = 0;
+                  for (const node of new Set(info.fieldNodes)) {
+                    for (const entry of requestedFields.get(node) ?? []) {
+                      extra +=
+                        estimateCost(
+                          { ...entry.estimate, args: expanded },
+                          false,
+                        ) - entry.cost;
+                    }
+                  }
+                  if (extra <= 0) {
+                    estimatorArgs.args = expanded;
+                    return;
+                  }
+                  if (cost.requestedQueryCost + extra > maxComplexity) {
+                    throw new GraphQLTooManyRequestsError(
+                      "Expanded query exceeds maximum complexity",
+                    );
+                  }
+                  // Include in-flight reservations when root fields execute concurrently.
+                  cost.requestedQueryCost += extra;
+                  try {
+                    const status = await this.storage.subPoint(request, extra);
+                    if (status.blocked) {
+                      throw new GraphQLTooManyRequestsError();
+                    }
+                  } catch (error) {
+                    cost.requestedQueryCost -= extra;
+                    throw error;
+                  }
+                  estimatorArgs.args = expanded;
+                };
+            }
 
             return (error, result: unknown) => {
               if (error === null) {

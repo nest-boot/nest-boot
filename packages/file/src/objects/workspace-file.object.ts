@@ -1,11 +1,13 @@
 import type { Ref } from "@mikro-orm/core";
 import type { Workspace, WorkspaceMember } from "@nest-boot/auth";
+import { AuthResourceScope } from "@nest-boot/auth";
 import { HideField, ObjectType } from "@nest-boot/graphql";
 
 import type { File } from "../entities/file.entity.js";
 import { FileObject } from "./file.object.js";
 
 /** Workspace-owned authorization and GraphQL view of a persisted File. */
+@AuthResourceScope("workspace")
 @ObjectType({
   isAbstract: true,
   description:

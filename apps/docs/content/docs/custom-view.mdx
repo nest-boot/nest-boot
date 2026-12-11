@@ -1,0 +1,57 @@
+---
+title: Custom View
+description: Save named list configurations for user and workspace resources with @nest-boot/custom-view.
+---
+
+Register each public list connection in the domain module that owns it. The module discovers the target resource and its ownership scope at startup.
+
+```typescript title="src/app/issue/issue.module.ts"
+import { CustomViewModule } from "@nest-boot/custom-view";
+import { Module } from "@nestjs/common";
+
+import { IssueConnection } from "./dtos/issue.connection.js";
+
+@Module({ imports: [CustomViewModule.forFeature([IssueConnection])] })
+export class IssueModule {}
+```
+
+Entities using `mixinUser` or `mixinWorkspace` carry their ownership scope. For a list with ambiguous ownership, declare `@AuthResourceScope("user")` or `@AuthResourceScope("workspace")` on its connection. The public `UserFileConnection` and `WorkspaceFileConnection` from `@nest-boot/file` already distinguish their respective authorization subjects. The public GraphQL connection name determines the persisted resource key. For example, `IssueConnection` yields `ISSUE`. Keep the GraphQL name stable when renaming a TypeScript class, or migrate existing views.
+
+Generate and apply an application database migration after registering the first resource in each scope. A user-only registration needs only the user view table and works with workspace authentication disabled.
+
+## Saving and using views
+
+```graphql
+mutation {
+  createWorkspaceCustomView(
+    input: {
+      resourceType: ISSUE
+      name: "High priority"
+      definition: {
+        filter: { priority: 1 }
+        orderBy: { field: "UPDATED_AT", direction: DESC }
+      }
+    }
+  ) {
+    id
+    ownerId
+    shared
+    definition {
+      query
+      filter
+      orderBy {
+        field
+        direction
+      }
+    }
+  }
+}
+```
+
+Each scope exposes list, get-by-ID, create, update and delete operations. For example, list issue views with `workspaceCustomViews(resourceType: ISSUE, first: 20)`. Use `userCustomViews` and `createUserCustomView` for account-owned resources. Only registered resource types are accepted. Update by ID to rename a view or replace its entire definition, and use an empty definition to clear all criteria.
+
+Pass the ID to `issues(customViewId: $id, first: 20)` or `issuesCount(customViewId: $id)`. Registration enables the argument on matching root queries. The auth middleware establishes the current identity before view lookup. The framework checks resource read access and view visibility before passing the effective arguments to resolver guards and pipes. Counts use only the search and filter. A request can narrow the view with its own `query` and `filter`. A record must match both the saved and requested conditions. A non-null `orderBy` overrides the saved order for this request. Supply pagination on each list request.
+
+## Ownership and sharing
+
+User views belong to the authenticated user across workspace changes. Workspace views retain their owning workspace member in `owner` and expose `ownerId`. They start private. Creating or editing a shared view, making a view shared or private, and deleting a shared view require the owner's CASL `share` action on `WorkspaceCustomView`. Other authorized members can read shared views. Each operation also requires read access to the registered resource.

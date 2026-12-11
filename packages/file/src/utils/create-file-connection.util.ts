@@ -3,6 +3,7 @@ import {
   type ConnectionFieldOptions,
   createConnection,
   createConnectionArgs,
+  createCountArgs,
   createFilter,
   createOrder,
   type EdgeInterface,
@@ -83,7 +84,15 @@ export function createFileConnection<TView extends FileObject>(
     Edge,
     fields,
     filterQuerySchema,
+    view,
   );
-  const ConnectionArgs = createConnectionArgs(view.name, fields, Order, Filter);
+  const CountArgs = createCountArgs(view.name, fields, Filter, Connection);
+  const ConnectionArgs = createConnectionArgs(
+    view.name,
+    fields,
+    Order,
+    Filter,
+    CountArgs,
+  );
   return { Connection, ConnectionArgs };
 }

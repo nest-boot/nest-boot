@@ -1,0 +1,238 @@
+import { EntityManager } from "@mikro-orm/core";
+import { MikroORM } from "@mikro-orm/pglite";
+import {
+  AuthAbility,
+  Session,
+  Workspace,
+  WorkspaceMember,
+} from "@nest-boot/auth";
+import { GraphQLSchemaHost } from "@nest-boot/graphql";
+import { OrderDirection } from "@nest-boot/graphql-connection";
+import { RequestContext } from "@nest-boot/request-context";
+import { graphql } from "graphql";
+
+import {
+  WorkspaceCustomView,
+  WorkspaceCustomViewService,
+} from "../../src/index.js";
+import { compile, inspectGuardArgs, Issue } from "./custom-view.fixture.js";
+import { ViewGuard } from "./view-guard.fixture.js";
+
+it("binds shared views to the owning workspace member and enforces database visibility", async () => {
+  const module = await compile(true);
+  const app = module.createNestApplication();
+  app.useLogger(false);
+  try {
+    const orm = app.get(MikroORM);
+    await app.init();
+    const executable = app.get(GraphQLSchemaHost).schema;
+    await orm.em.execute("create role authenticated");
+    await orm.em.execute("create role anonymous");
+    await orm.em.execute("grant authenticated to current_user");
+    await orm.em.execute(
+      "alter default privileges in schema public grant all on tables to authenticated",
+    );
+    await orm.schema.create();
+    const seed = orm.em.fork();
+    const workspace = seed.create(Workspace, { name: "First" });
+    const otherWorkspace = seed.create(Workspace, { name: "Second" });
+    const alice = seed.create(WorkspaceMember, { workspace, name: "Alice" });
+    const bob = seed.create(WorkspaceMember, { workspace, name: "Bob" });
+    const outsider = seed.create(WorkspaceMember, {
+      workspace: otherWorkspace,
+      name: "Other",
+    });
+    for (const priority of [0, 1, 2, 3, 4, 5]) {
+      seed.create(Issue, { workspace, priority });
+    }
+    await seed.flush();
+    const service = app.get(WorkspaceCustomViewService);
+    const ability = new AuthAbility([{ action: "read", subject: Issue }]);
+    await RequestContext.run(
+      async () => {
+        /**
+         * @param member - Member acting in the current request.
+         * @returns The corresponding restricted database session.
+         */
+        function select(member: WorkspaceMember) {
+          const em = orm.em.fork({
+            session: {
+              role: "authenticated",
+              variables: {
+                "app.auth.workspace.id": member.workspace.id,
+                "app.auth.workspace_member.id": member.id,
+              },
+            },
+          });
+          RequestContext.set(EntityManager, em);
+          RequestContext.set(Workspace, member.workspace.unwrap());
+          RequestContext.set(WorkspaceMember, member);
+          RequestContext.set(AuthAbility, ability);
+          return em;
+        }
+        select(alice);
+        RequestContext.set(Session, new Session());
+        const input = {
+          resourceType: "ISSUE",
+          name: "Priority",
+          definition: {
+            query: "issue_priority:1 OR issue_priority:>=2",
+            filter: { issue_priority: { $lt: 5 } },
+            orderBy: {
+              field: "ISSUE_PRIORITY",
+              direction: OrderDirection.DESC,
+            },
+          },
+        };
+        const personal = await service.create(input);
+        await expect(
+          service.create({ ...input, shared: true }),
+        ).rejects.toMatchObject({ status: 403 });
+        ability.update([{ action: "manage", subject: "all" }]);
+        const saved = await graphql({
+          schema: executable,
+          contextValue: { req: {} },
+          source: `mutation Save($input: CreateWorkspaceCustomViewInput!) { createWorkspaceCustomView(input: $input) { id ownerId shared ... on CustomView { resourceType definition { filter } } } }`,
+          variableValues: { input: { ...input, shared: true } },
+        });
+        expect(saved.errors).toBeUndefined();
+        expect(ViewGuard.handlers.has("createWorkspaceCustomView")).toBe(true);
+        const shared = saved.data?.createWorkspaceCustomView as {
+          id: string;
+          ownerId: string;
+          shared: boolean;
+          resourceType: string;
+        };
+        expect(shared).toMatchObject({ shared: true, resourceType: "ISSUE" });
+        expect(shared.ownerId).toBe(alice.id);
+        expect((await service.list("ISSUE", { first: 10 })).edges).toHaveLength(
+          2,
+        );
+        const bobEm = select(bob);
+        const apply = (id: string, overrides: Record<string, unknown> = {}) =>
+          graphql({
+            schema: executable,
+            contextValue: { req: {} },
+            source: `query Apply($id: ID!, $query: String, $filter: IssueFilter, $order: IssueOrder) {
+              issues(customViewId: $id, first: 10, query: $query, filter: $filter, orderBy: $order) { edges { node { priority } } }
+              matchingIssues(customViewId: $id, query: $query, filter: $filter) { count }
+            }`,
+            variableValues: { id, ...overrides },
+          });
+        const expectedPage = (priorities: number[]) => ({
+          data: {
+            issues: {
+              edges: priorities.map((priority) => ({ node: { priority } })),
+            },
+            matchingIssues: { count: priorities.length },
+          },
+        });
+        expect(await apply(shared.id)).toEqual(expectedPage([4, 3, 2, 1]));
+        expect(inspectGuardArgs.mock.results.at(-1)?.value).toMatchObject({
+          query: input.definition.query,
+          filter: { priority: { $lt: 5 } },
+          orderBy: { field: "priority", direction: OrderDirection.DESC },
+        });
+        let deepFilter: Record<string, unknown> = { issue_priority: 2 };
+        for (let depth = 0; depth < 5; depth++) {
+          deepFilter = { $and: [deepFilter] };
+        }
+        expect(
+          (await apply(shared.id, { filter: deepFilter })).errors?.[0]?.message,
+        ).toMatch(/Invalid saved view filter/);
+        const criteria = {
+          query: "issue_priority:>=2 OR issue_priority:0",
+          filter: { issue_priority: { $ne: 4 } },
+        };
+        expect(await apply(shared.id, criteria)).toEqual(expectedPage([3, 2]));
+        expect(
+          await apply(shared.id, {
+            ...criteria,
+            order: { field: "ISSUE_PRIORITY", direction: "ASC" },
+          }),
+        ).toEqual(expectedPage([2, 3]));
+        expect(
+          await apply(shared.id, { filter: { issue_priority: 5 } }),
+        ).toEqual(expectedPage([]));
+        expect(
+          await apply(shared.id, { query: "  ", filter: null, order: null }),
+        ).toEqual(expectedPage([4, 3, 2, 1]));
+        expect(
+          (await apply(personal.id, criteria)).errors?.[0]?.message,
+        ).toMatch(/not found/i);
+        const nested = await graphql({
+          schema: executable,
+          source:
+            '{ issues(first: 1) { edges { node { children(first: 1, customViewId: "id") { pageInfo { hasNextPage } } } } } }',
+        });
+        expect(nested.errors?.[0]?.message).toMatch(
+          /Unknown argument "customViewId"/,
+        );
+        const page = await graphql({
+          schema: executable,
+          contextValue: { req: {} },
+          source: `{ workspaceCustomViews(resourceType: ISSUE, first: 1) { edges { node { id resourceType } } } }`,
+        });
+        expect(page.errors).toBeUndefined();
+        expect(page.data?.workspaceCustomViews).toEqual({
+          edges: [{ node: { id: shared.id, resourceType: "ISSUE" } }],
+        });
+        expect(await service.get(personal.id)).toBeNull();
+        expect((await service.get(shared.id))?.ownerId).toBe(alice.id);
+        expect(
+          await bobEm.findOne(WorkspaceCustomView, personal.id),
+        ).toBeNull();
+        expect(
+          await bobEm.nativeUpdate(WorkspaceCustomView, shared.id, {
+            name: "Other",
+          }),
+        ).toBe(0);
+        await expect(
+          service.update({ id: shared.id, name: "Other" }),
+        ).rejects.toMatchObject({ status: 404 });
+        // An older view can refer to a sort field that the current connection retired.
+        await select(alice).nativeUpdate(WorkspaceCustomView, shared.id, {
+          definition: {
+            ...input.definition,
+            orderBy: { field: "RETIRED", direction: OrderDirection.DESC },
+          },
+        });
+        select(bob);
+        expect(
+          await apply(shared.id, {
+            order: { field: "ISSUE_PRIORITY", direction: "ASC" },
+          }),
+        ).toEqual(expectedPage([1, 2, 3, 4]));
+        const count = await graphql({
+          schema: executable,
+          contextValue: { req: {} },
+          source:
+            "query($id: ID!) { matchingIssues(customViewId: $id) { count } }",
+          variableValues: { id: shared.id },
+        });
+        expect(count).toEqual({ data: { matchingIssues: { count: 4 } } });
+        expect((await apply(shared.id)).errors?.[0]?.message).toMatch(
+          /Invalid saved view orderBy/,
+        );
+        ability.update([]);
+        await expect(service.get(shared.id)).rejects.toMatchObject({
+          status: 403,
+        });
+        expect((await apply(shared.id)).errors?.[0]?.extensions.code).toBe(
+          "FORBIDDEN",
+        );
+        ability.update([{ action: "manage", subject: "all" }]);
+        const other = select(outsider);
+        expect(await other.findOne(WorkspaceCustomView, shared.id)).toBeNull();
+        expect((await service.list("ISSUE", { first: 10 })).edges).toEqual([]);
+        select(alice);
+        await service.update({ id: shared.id, shared: false });
+        select(bob);
+        expect(await service.get(shared.id)).toBeNull();
+      },
+      { type: "test" },
+    );
+  } finally {
+    await app.close();
+  }
+});

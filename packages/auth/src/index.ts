@@ -93,6 +93,7 @@ export {
 export * from "./api-key/utils/extract-api-key.util.js";
 export * from "./auth.module.js";
 export { AuthAbility } from "./common/auth.ability.js";
+export { AuthResourceScope } from "./common/decorators/auth-resource-scope.decorator.js";
 export { GuardAuthorize } from "./common/decorators/guard-authorize.decorator.js";
 export { PostAuthorize } from "./common/decorators/post-authorize.decorator.js";
 export { PreAuthorize } from "./common/decorators/pre-authorize.decorator.js";
@@ -101,6 +102,7 @@ export * from "./common/interfaces/auth-predicate-context.interface.js";
 export * from "./common/interfaces/serialized-ability-rule.interface.js";
 export type { AuthAction } from "./common/types/auth-action.type.js";
 export type { AuthField } from "./common/types/auth-field.type.js";
+export type { AuthResourceScopeType } from "./common/types/auth-resource-scope-type.type.js";
 export type { AuthSubject } from "./common/types/auth-subject.type.js";
 export type { GuardAuthorizePredicate } from "./common/types/guard-authorize-predicate.type.js";
 export type { PostAuthorizePredicate } from "./common/types/post-authorize-predicate.type.js";
@@ -108,6 +110,7 @@ export type { PreAuthorizePredicate } from "./common/types/pre-authorize-predica
 export { authorize } from "./common/utils/authorize.util.js";
 export { can } from "./common/utils/can.util.js";
 export { getAuthAbility } from "./common/utils/get-auth-ability.util.js";
+export { getAuthResourceScope } from "./common/utils/get-auth-resource-scope.util.js";
 export { serializeAbilityRules } from "./common/utils/serialize-ability-rules.util.js";
 export { entities, workspaceEntities } from "./core/auth-entities.js";
 export { SELECTED_WORKSPACE } from "./core/constants/auth.constants.js";

@@ -1353,6 +1353,21 @@ type CreateWorkspaceApiKeyResult {
   entity: WorkspaceApiKey!
 }
 
+"""Configuration of a new workspace view."""
+input CreateWorkspaceCustomViewInput {
+  """List configuration saved by the view."""
+  definition: CustomViewDefinitionInput!
+
+  """Display name of the view."""
+  name: String!
+
+  """List resource to which this configuration applies."""
+  resourceType: WorkspaceCustomViewResourceType!
+
+  """Share the view with authorized members of this workspace."""
+  shared: Boolean
+}
+
 """
 Source URL and optional metadata for importing a file owned by the current workspace.
 """
@@ -1637,6 +1652,69 @@ input CustomFieldValueInput {
   Serialized JSON or scalar string value to store for the custom field, or null to clear an optional custom field.
   """
   value: String
+}
+
+"""A named, saved configuration for a resource list."""
+interface CustomView {
+  """Arguments to replay on the registered list."""
+  definition: CustomViewDefinition!
+
+  """Stable view identifier."""
+  id: ID!
+
+  """Name displayed in the list of views."""
+  name: String!
+
+  """Registered resource whose list accepts this definition."""
+  resourceType: CustomViewResourceType!
+}
+
+"""Reusable list arguments in their public GraphQL variable format."""
+type CustomViewDefinition {
+  """Structured filter accepted by the target connection."""
+  filter: JSONObject
+
+  """Public sort field and direction."""
+  orderBy: CustomViewOrder
+
+  """Search expression accepted by the target connection."""
+  query: String
+}
+
+"""Search, filters and ordering to save together."""
+input CustomViewDefinitionInput {
+  """Structured filter accepted by the target connection."""
+  filter: JSONObject
+
+  """Public sort field and direction."""
+  orderBy: CustomViewOrderInput
+
+  """Search expression accepted by the target connection."""
+  query: String
+}
+
+"""Ordering saved with a custom view."""
+type CustomViewOrder {
+  """Direction in which to order matching records."""
+  direction: OrderDirection!
+
+  """GraphQL order field of the target connection, such as UPDATED_AT."""
+  field: String!
+}
+
+"""Public connection order to save."""
+input CustomViewOrderInput {
+  """Direction in which to order matching records."""
+  direction: OrderDirection!
+
+  """GraphQL order field of the target connection, such as UPDATED_AT."""
+  field: String!
+}
+
+"""Registered list resources for saved views."""
+enum CustomViewResourceType {
+  """Views of ISSUE resources."""
+  ISSUE
 }
 
 """
@@ -2816,6 +2894,12 @@ type Mutation {
     input: CreateWorkspaceApiKeyInput!
   ): CreateWorkspaceApiKeyResult!
 
+  """Save a new workspace view."""
+  createWorkspaceCustomView(
+    """View name, resource and configuration."""
+    input: CreateWorkspaceCustomViewInput!
+  ): WorkspaceCustomView!
+
   """
   Imports a staged source URL into a workspace-owned managed file and schedules background ingestion.
   """
@@ -2940,6 +3024,12 @@ type Mutation {
     """UUID of the workspace to delete."""
     id: ID!
   ): DeleteWorkspacePayload!
+
+  """Delete an owned workspace view and return its ID."""
+  deleteWorkspaceCustomView(
+    """View identifier."""
+    id: ID!
+  ): ID!
 
   """
   Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its UUID.
@@ -3451,6 +3541,12 @@ type Mutation {
     """Partial changes to apply to the workspace API key."""
     input: UpdateWorkspaceApiKeyInput!
   ): WorkspaceApiKey!
+
+  """Change an owned workspace view."""
+  updateWorkspaceCustomView(
+    """View identifier and changes."""
+    input: UpdateWorkspaceCustomViewInput!
+  ): WorkspaceCustomView!
 
   """
   Updates the display filename or alternative text of a workspace-owned file.
@@ -4119,6 +4215,9 @@ type Query {
     """Returns the elements that come before the specified cursor."""
     before: String
 
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter issues using MongoDB query syntax."""
     filter: IssueFilter
 
@@ -4157,6 +4256,9 @@ type Query {
   Counts issues in the current workspace matching the supplied filter and lifecycle visibility flags.
   """
   issuesCount(
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter issues using MongoDB query syntax."""
     filter: IssueFilter
 
@@ -4585,6 +4687,45 @@ type Query {
     """
     query: String
   ): WorkspaceApiKeyConnection!
+
+  """Look up a visible workspace view by ID."""
+  workspaceCustomView(
+    """View identifier."""
+    id: ID!
+  ): WorkspaceCustomView
+
+  """List visible workspace views for a resource."""
+  workspaceCustomViews(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter workspace custom views using MongoDB query syntax."""
+    filter: WorkspaceCustomViewFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned workspace custom views."""
+    orderBy: WorkspaceCustomViewOrder
+
+    """
+    Optional search query string for workspace custom views (no search filter parameters are configured on this connection).
+    """
+    query: String
+
+    """Resource whose views should be returned."""
+    resourceType: WorkspaceCustomViewResourceType!
+  ): WorkspaceCustomViewConnection!
 
   """Checks whether a URL slug is already claimed by an existing workspace."""
   workspaceExists(
@@ -5606,6 +5747,23 @@ input UpdateWorkspaceApiKeyInput {
   Replacement scoped workspace permissions for this API key, or null to inherit all allowed permissions of the owning member.
   """
   permissions: [WorkspaceApiKeyPermission!]
+}
+
+"""
+Changes to a workspace view. Provide a definition to replace the complete configuration.
+"""
+input UpdateWorkspaceCustomViewInput {
+  """Replacement list configuration."""
+  definition: CustomViewDefinitionInput
+
+  """ID of the view to change."""
+  id: ID!
+
+  """Replacement display name."""
+  name: String
+
+  """Share the view with authorized members of this workspace."""
+  shared: Boolean
 }
 
 """
@@ -6793,6 +6951,77 @@ type WorkspaceConnection {
 
   """Information to aid in pagination."""
   pageInfo: PageInfo!
+}
+
+"""A member's private or shared list configuration within one workspace."""
+type WorkspaceCustomView implements CustomView {
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """Arguments to replay on the registered list."""
+  definition: CustomViewDefinition!
+
+  """Stable view identifier."""
+  id: ID!
+
+  """Name displayed in the list of views."""
+  name: String!
+
+  """Workspace member who owns this view, including after sharing."""
+  ownerId: ID!
+
+  """Registered resource whose list accepts this definition."""
+  resourceType: CustomViewResourceType!
+
+  """Whether other members with access to the resource can use this view."""
+  shared: Boolean!
+
+  """When the resource record was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""A cursor-paginated list of workspace views."""
+type WorkspaceCustomViewConnection {
+  """A list of edges."""
+  edges: [WorkspaceCustomViewEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one WorkspaceCustomView and a cursor during pagination.
+"""
+type WorkspaceCustomViewEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of WorkspaceCustomViewEdge."""
+  node: WorkspaceCustomView!
+}
+
+"""A filter for WorkspaceCustomView that accepts MongoDB query syntax."""
+scalar WorkspaceCustomViewFilter
+
+"""Ordering options for workspace custom view connections."""
+input WorkspaceCustomViewOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order workspace custom views by."""
+  field: WorkspaceCustomViewOrderField!
+}
+
+"""Properties by which workspace custom view connections can be ordered."""
+enum WorkspaceCustomViewOrderField {
+  """Order workspace custom views by unique identifier."""
+  ID
+}
+
+"""Registered list resources for saved views."""
+enum WorkspaceCustomViewResourceType {
+  """Views of ISSUE resources."""
+  ISSUE
 }
 
 """

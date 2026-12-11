@@ -5,6 +5,7 @@ import {
   type MixinTenantPropertyOptions,
 } from "@nest-boot/database";
 
+import { AuthResourceScope } from "../../common/decorators/auth-resource-scope.decorator.js";
 import { User } from "../entities/user.entity.js";
 import type { HasUser } from "../interfaces/has-user.interface.js";
 import type { MixinUserOptions } from "../interfaces/mixin-user-options.interface.js";
@@ -69,6 +70,8 @@ export function mixinUser<
     policy:
       options?.policy === false ? false : { variable: DEFAULT_USER_VARIABLE },
   });
+
+  AuthResourceScope("user")(created);
 
   if (!hasCustomOptions) {
     mixinCache.set(base, created);
