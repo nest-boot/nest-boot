@@ -1,8 +1,9 @@
 import { PostgreSqlDriver } from '@mikro-orm/postgresql';
 import { AuthModule } from '@nest-boot/auth';
 import { ConfigModule, ConfigService } from '@nest-boot/config';
+import { CustomViewModule } from '@nest-boot/custom-view';
 import { DatabaseModule } from '@nest-boot/database';
-import { FileModule } from '@nest-boot/file';
+import { FileModule, WorkspaceFileConnection } from '@nest-boot/file';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
 import { GraphQLRateLimitModule } from '@nest-boot/graphql-rate-limit';
@@ -53,6 +54,7 @@ export const JWKS_PATH = '/.well-known/jwks.json';
       useFactory: createAuthOptions,
     }),
     FileModule.forRoot(),
+    CustomViewModule.forFeature([WorkspaceFileConnection]),
     GraphQLModule.forRoot(),
     GraphQLLoggerModule.forRoot(),
     GraphQLRateLimitModule.forRootAsync({

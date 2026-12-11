@@ -675,6 +675,7 @@ export type Comment = HasWorkspaceFileReferences & {
 export type CommentFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
@@ -1237,6 +1238,8 @@ export const CustomViewResourceType = {
   ISSUE: "ISSUE",
   /** Views of PROJECT resources. */
   PROJECT: "PROJECT",
+  /** Views of WORKSPACE_FILE resources. */
+  WORKSPACE_FILE: "WORKSPACE_FILE",
 } as const;
 
 export type CustomViewResourceType =
@@ -1298,6 +1301,7 @@ export type HasWorkspaceFileReferences = {
 export type HasWorkspaceFileReferencesFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
@@ -1416,6 +1420,7 @@ export type IssueCustomFieldsArgs = {
 export type IssueFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
@@ -4139,6 +4144,7 @@ export type WorkspaceFileArgs = {
 export type WorkspaceFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
@@ -4394,6 +4400,8 @@ export const WorkspaceCustomViewResourceType = {
   ISSUE: "ISSUE",
   /** Views of PROJECT resources. */
   PROJECT: "PROJECT",
+  /** Views of WORKSPACE_FILE resources. */
+  WORKSPACE_FILE: "WORKSPACE_FILE",
 } as const;
 
 export type WorkspaceCustomViewResourceType =

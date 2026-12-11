@@ -1,3 +1,7 @@
+import { extname } from 'node:path';
+
+import { v7 as uuidv7 } from 'uuid';
+
 import {
   createPostgresE2eContext,
   expectNoGraphQLErrors,
@@ -148,5 +152,76 @@ describe('Workspace custom views (e2e)', () => {
       { ...scope, variables: { view: view.id } },
     );
     expect(wrongResource.body.errors?.[0]?.extensions.code).toBe('NOT_FOUND');
+  });
+
+  it('applies one file view to the workspace library and the files referenced by an issue', async () => {
+    const owner = await createAuthenticatedUser('File views');
+    const workspace = await createWorkspace(owner, 'File views');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const [status] = await workspaceIssueStatuses(scope);
+    const readyImage = async (filename: string, mimeType: string) => {
+      const id = uuidv7();
+      const key = `files/2026/01/01/${id}${extname(filename)}`;
+      await ctx.migrationOrm.em.execute(
+        "insert into file (id, workspace_id, status, filename, mime_type, size, storage_key) values (?, ?, 'ready', ?, ?, 1, ?)",
+        [id, workspace.id, filename, mimeType, key],
+      );
+      return { id, markdown: `![${filename}](/api/files/${key})` };
+    };
+    const attached = await readyImage('attached.png', 'image/png');
+    const otherType = await readyImage('attached.jpg', 'image/jpeg');
+    const standalone = await readyImage('standalone.png', 'image/png');
+
+    const setup = await gql(
+      `mutation ($input: CreateIssueInput!) {
+        createIssue(input: $input) { id }
+        createWorkspaceCustomView(input: {
+          resourceType: WORKSPACE_FILE
+          name: "PNG files"
+          definition: { filter: { mime_type: "image/png" }, orderBy: { field: "FILENAME", direction: ASC } }
+        }) { id }
+      }`,
+      {
+        ...scope,
+        variables: {
+          input: {
+            title: 'Screenshots',
+            statusId: status.id,
+            description: [attached.markdown, otherType.markdown].join('\n\n'),
+          },
+        },
+      },
+    );
+    expectNoGraphQLErrors(setup);
+    const result = await gql(
+      `query ($issue: ID!, $view: ID!) {
+        currentWorkspace {
+          files(first: 10, customViewId: $view) { edges { node { id } } }
+        }
+        issue(id: $issue) {
+          files(first: 10, customViewId: $view) { edges { node { id } } }
+          allAttachments: files(first: 10) { edges { node { id } } }
+        }
+      }`,
+      {
+        ...scope,
+        variables: {
+          issue: setup.body.data.createIssue.id,
+          view: setup.body.data.createWorkspaceCustomView.id,
+        },
+      },
+    );
+    expectNoGraphQLErrors(result);
+    expect(result.body.data.currentWorkspace.files.edges).toEqual([
+      { node: { id: attached.id } },
+      { node: { id: standalone.id } },
+    ]);
+    expect(result.body.data.issue.files.edges).toEqual([
+      { node: { id: attached.id } },
+    ]);
+    expect(result.body.data.issue.allAttachments.edges).toHaveLength(2);
+    expect(result.body.data.issue.allAttachments.edges).toContainEqual({
+      node: { id: otherType.id },
+    });
   });
 });

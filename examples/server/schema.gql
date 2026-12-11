@@ -794,6 +794,9 @@ type Comment implements HasWorkspaceFileReferences {
     """Returns the elements that come before the specified cursor."""
     before: String
 
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter workspace files using MongoDB query syntax."""
     filter: WorkspaceFileFilter
 
@@ -1718,6 +1721,9 @@ enum CustomViewResourceType {
 
   """Views of PROJECT resources."""
   PROJECT
+
+  """Views of WORKSPACE_FILE resources."""
+  WORKSPACE_FILE
 }
 
 """
@@ -1794,6 +1800,9 @@ interface HasWorkspaceFileReferences {
 
     """Returns the elements that come before the specified cursor."""
     before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
 
     """Filter workspace files using MongoDB query syntax."""
     filter: WorkspaceFileFilter
@@ -1974,6 +1983,9 @@ type Issue implements HasCustomFields & HasWorkspaceFileReferences {
 
     """Returns the elements that come before the specified cursor."""
     before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
 
     """Filter workspace files using MongoDB query syntax."""
     filter: WorkspaceFileFilter
@@ -6564,6 +6576,9 @@ type Workspace {
     """Returns the elements that come before the specified cursor."""
     before: String
 
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
     """Filter workspace files using MongoDB query syntax."""
     filter: WorkspaceFileFilter
 
@@ -7043,6 +7058,9 @@ enum WorkspaceCustomViewResourceType {
 
   """Views of PROJECT resources."""
   PROJECT
+
+  """Views of WORKSPACE_FILE resources."""
+  WORKSPACE_FILE
 }
 
 """
