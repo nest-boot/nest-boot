@@ -27,13 +27,12 @@ export class ProjectModule {}
 import { t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { mixinWorkspace } from "@nest-boot/auth";
-import { HasCustomFields, mixinCustomFields } from "@nest-boot/custom-field";
+import { mixinCustomFields } from "@nest-boot/custom-field";
 import { BaseEntity } from "@nest-boot/database";
 import { Field, ObjectType } from "@nest-boot/graphql";
 
 @ObjectType({
   description: "Workspace project with dynamic custom fields.",
-  implements: () => [HasCustomFields],
 })
 @Entity()
 export class Project extends mixinCustomFields(mixinWorkspace(BaseEntity)) {
