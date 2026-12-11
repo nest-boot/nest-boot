@@ -15,3 +15,5 @@ Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)`
 Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
 
 Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+
+The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.

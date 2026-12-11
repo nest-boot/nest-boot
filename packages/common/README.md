@@ -19,6 +19,8 @@ await app.listen(3000);
 
 `ConfigurableModuleBuilder` extends Nest's `ConfigurableModuleBuilder` so `forRoot(options)` / `forRootAsync(options)` configures module options at most once per application while direct module imports (`imports: [XxxModule]`) share the same singleton `XxxCoreModule` providers.
 
+The third argument to a `setExtras()` transform is the dynamic module that holds the options providers. Use it to register and export values needed by the singleton core module.
+
 Use `build({})` when `{}` is a valid default for the module. The generated synchronous method then accepts `forRoot()` and supplies those defaults to the options provider. Plain `build()` keeps the options argument required.
 
 ## `@Public()`

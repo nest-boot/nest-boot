@@ -38,32 +38,39 @@ export const {
     (
       definition,
       { fileRedirectController: redirect, temporaryFileUploadResolver: upload },
+      optionsHost,
     ): DynamicModule => {
-      const imports = [...(definition.imports ?? [])];
-      const providers = [...(definition.providers ?? [])];
-
       if (redirect !== false) {
         const { path = DEFAULT_FILE_PATH, decorators = [Public()] } = redirect;
-        imports.push({
-          global: true,
-          module: class FileRedirectRouteHostModule {},
-          imports: [FileCoreModule, ...imports],
-          controllers: [
-            createDynamicController(FileRedirectController, [
-              ...decorators,
-              Controller({ path, version: VERSION_NEUTRAL }),
-            ]),
-          ],
-          providers: [{ provide: FILE_REDIRECT_PATH, useValue: path }],
-          exports: [FILE_REDIRECT_PATH],
-        });
+        optionsHost.imports = [FileCoreModule, ...(optionsHost.imports ?? [])];
+        optionsHost.controllers = [
+          ...(optionsHost.controllers ?? []),
+          createDynamicController(FileRedirectController, [
+            ...decorators,
+            Controller({ path, version: VERSION_NEUTRAL }),
+          ]),
+        ];
+        optionsHost.providers = [
+          ...(optionsHost.providers ?? []),
+          { provide: FILE_REDIRECT_PATH, useValue: path },
+        ];
+        optionsHost.exports = [
+          ...(optionsHost.exports ?? []),
+          FILE_REDIRECT_PATH,
+        ];
       }
 
-      if (upload !== false) {
-        providers.push(configureResolver(TemporaryFileUploadResolver, upload));
+      if (upload === false) {
+        return definition;
       }
 
-      return { ...definition, imports, providers };
+      return {
+        ...definition,
+        providers: [
+          ...(definition.providers ?? []),
+          configureResolver(TemporaryFileUploadResolver, upload),
+        ],
+      };
     },
   )
   .build({});
