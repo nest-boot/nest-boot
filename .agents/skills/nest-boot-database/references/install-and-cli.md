@@ -12,7 +12,7 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/req
 
 ## Module Registration
 
-Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRoot(options)` / `forRootAsync(options)`) once in `AppModule`, and import `DatabaseModule.forFeature({ repositories })` or static `DatabaseModule` in feature modules (never call `.forRoot()` / `.forRootAsync()` in feature modules).
+Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRoot(options)` / `forRootAsync(options)`) once in `AppModule`, and import `DatabaseModule` and register repositories in `providers` in feature modules (never call `.forRoot()` / `.forRootAsync()` in feature modules).
 
 `DatabaseModule` reads `DATABASE_URL` via `ConfigService` by default:
 

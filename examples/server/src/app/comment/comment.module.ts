@@ -28,14 +28,20 @@ const tools = [
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ repositories: [CommentRepository] }),
+    DatabaseModule,
     WorkspaceFileModule.forFeature([Comment]),
     AuthModule,
     FileMarkdownModule,
     GraphQLConnectionModule,
     IssueModule,
   ],
-  providers: [CommentService, CommentResolver, IssueCommentsResolver, ...tools],
+  providers: [
+    CommentRepository,
+    CommentService,
+    CommentResolver,
+    IssueCommentsResolver,
+    ...tools,
+  ],
   exports: [CommentService, ...tools],
 })
 export class CommentModule {}

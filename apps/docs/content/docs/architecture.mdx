@@ -29,7 +29,7 @@ Model Layer       entities/ · dtos/ · connections/ · enums/ · schemas/ · in
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Thin Entry classes**                       | Controllers, resolvers, processors, commands, and schedulers delegate to Services. Importing `*Repository`, `EntityManager`, or `ConnectionManager` in an Entry file is a lint error.                                            |
 | **Thin Repositories, Unit-of-Work Services** | Services call `this.issueRepository.find*` / `create` / `assign` (never `em.find(Issue)` when `IssueRepository` exists) and manage transactions via `this.em.transactional(...)`, `this.em.persist(...)`, and `this.em.flush()`. |
-| **Domain encapsulation**                     | Export the domain Services and Mastra tools that other modules inject. Keep repositories and `DatabaseModule` private.                                                                                                           |
+| **Domain encapsulation**                     | Export the domain Services and Mastra tools that other modules inject. Export individual repositories when needed. Keep `DatabaseModule` private.                                                                                                           |
 | **Deterministic import paths**               | Same-domain files use relative `.js` imports (`../entities/issue.entity.js`); cross-domain imports use `@/app/<domain>/.../<file>.js`. Barrel `index.ts` files are disallowed inside `src/app/`.                                 |
 | **One primary declaration per file**         | Each implementation file exports at most one primary class or utility function matching its `<stem>.<role>.ts` filename (max `500` non-blank/non-comment lines; `1000` in tests).                                                |
 
@@ -69,9 +69,9 @@ import { BillingService } from "./services/billing.service.js";
 @Module({
   imports: [
     CryptModule,
-    DatabaseModule.forFeature({ repositories: [InvoiceRepository] }),
+    DatabaseModule,
   ],
-  providers: [BillingService],
+  providers: [InvoiceRepository, BillingService],
   exports: [BillingService],
 })
 export class BillingModule {}

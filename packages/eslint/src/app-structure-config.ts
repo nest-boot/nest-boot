@@ -443,7 +443,6 @@ const structure: Linter.Config[] = [
     plugins: { "app-structure": appStructure },
     rules: {
       "app-structure/no-database-module-reexport": "error",
-      "app-structure/no-repository-export": "error",
     },
   },
   {

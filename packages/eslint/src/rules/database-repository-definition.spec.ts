@@ -27,6 +27,26 @@ typedRuleTester.run("database-repository-definition", rule, {
   valid: [
     `
       ${dbImport}
+      import { Inject, Optional } from "./local-decorators.js";
+      class User extends BaseEntity {}
+      @Repository(User)
+      class UserRepository extends EntityRepository<User> {
+        static #provide = 1;
+        static lookup() { return this.#provide; }
+        @Inject() @Optional() inject!: string;
+        useFactory() { return this.getEntityManager(); }
+      }
+    `,
+    `
+      import { Inject, Optional } from "@nestjs/common";
+      class UserService {
+        static inject = [];
+        @Optional() @Inject("cache") cache?: unknown;
+        constructor() {}
+      }
+    `,
+    `
+      ${dbImport}
       ${entityImport}
       @Entity()
       class User extends BaseEntity {}
@@ -114,6 +134,75 @@ typedRuleTester.run("database-repository-definition", rule, {
     `,
   ],
   invalid: [
+    {
+      code: `
+        ${dbImport}
+        import { Inject } from "@nestjs/common";
+        class User extends BaseEntity {}
+        @Repository(User)
+        class UserRepository extends EntityRepository<User> {
+          constructor(@Inject("em") em: any) { super(em, User); }
+        }
+      `,
+      errors: [{ messageId: "noConstructor", line: 7 }],
+    },
+    {
+      code: `
+        ${dbImport}
+        import { Inject as Dependency } from "@nestjs/common";
+        import * as nest from "@nestjs/common";
+        class User extends BaseEntity { email!: string; }
+        @Repository(User)
+        class UserRepository extends mixinLoadBy(EntityRepository<User>, "email") {
+          @nest.Optional() @Dependency("cache") cache?: unknown;
+        }
+      `,
+      errors: [
+        { messageId: "noPropertyInjection", data: { decorator: "Optional" } },
+        { messageId: "noPropertyInjection", data: { decorator: "Inject" } },
+      ],
+    },
+    {
+      code: `
+        ${dbImport}
+        const key = "useFactory";
+        class User extends BaseEntity {}
+        @Repository(User)
+        class UserRepository extends EntityRepository<User> {
+          static provide = "user";
+          static get inject() { return []; }
+          static [key]() {}
+          static "useClass" = User;
+          static ["useExisting"] = User;
+          static accessor useValue = 1;
+        }
+      `,
+      errors: [
+        "provide",
+        "inject",
+        "useFactory",
+        "useClass",
+        "useExisting",
+        "useValue",
+      ].map((name) => ({
+        messageId: "reservedStatic" as const,
+        data: { name },
+      })),
+    },
+    {
+      code: `
+        ${dbImport}
+        import { Optional } from "@nestjs/common";
+        abstract class SharedRepository<T extends BaseEntity> extends EntityRepository<T> {
+          @Optional() client?: unknown;
+          constructor(em: any, entity: any) { super(em, entity); }
+        }
+      `,
+      errors: [
+        { messageId: "noPropertyInjection", data: { decorator: "Optional" } },
+        { messageId: "noConstructor" },
+      ],
+    },
     {
       code: `
         ${entityImport}
@@ -262,15 +351,15 @@ typedRuleTester.run("database-repository-definition", rule, {
     {
       code: `
         ${dbImport}
-        import { User } from "./user.entity.js";
-        import { Post } from "./post.entity.js";
-        @Repository(User)
-        class UserRepository extends EntityRepository<Post> {}
+        import { User as AccountUser } from "./user.entity.js";
+        import { Post as BlogPost } from "./post.entity.js";
+        @Repository(AccountUser)
+        class UserRepository extends EntityRepository<BlogPost> {}
       `,
       errors: [
         {
           messageId: "mismatchedEntityType",
-          data: { actualName: "Post", expectedName: "User" },
+          data: { actualName: "BlogPost", expectedName: "AccountUser" },
         },
       ],
     },

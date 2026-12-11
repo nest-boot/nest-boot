@@ -27,6 +27,34 @@ describe("Repository decorator", () => {
     expect(meta?.repository).toBeUndefined();
   });
 
+  it("keeps the original class and binds each decorated subclass to its own token", () => {
+    class Account extends BaseEntity {}
+    @Repository(Account)
+    class AccountRepository extends EntityRepository<Account> {}
+
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Exercise inheritance before decorating this subclass.
+    class Derived extends AccountRepository {}
+    expect(() => Reflect.get(Derived, "provide")).toThrow(
+      "Decorate each repository subclass",
+    );
+    Repository(Account)(Derived);
+    expect(Reflect.get(Derived, "provide")).toBe(Derived);
+    expect(Reflect.get(AccountRepository, "provide")).toBe(AccountRepository);
+    expect(Object.keys(AccountRepository)).toEqual([]);
+  });
+
+  it("does not overwrite a class's own factory", () => {
+    class Account extends BaseEntity {}
+    // eslint-disable-next-line nest-boot/database-repository-definition -- Apply the decorator manually to assert its error.
+    class AccountRepository extends EntityRepository<Account> {
+      // eslint-disable-next-line nest-boot/database-repository-definition -- Deliberately collide with the factory key.
+      static useFactory = vi.fn();
+    }
+    expect(() => {
+      Repository(Account)(AccountRepository);
+    }).toThrow('reserves static property "useFactory"');
+  });
+
   it("rejects classes that do not extend BaseEntity and EntitySchema targets", () => {
     class PlainRecord {
       id!: string;

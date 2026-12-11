@@ -59,10 +59,10 @@ import { IssueService } from "./services/issue.service.js";
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ repositories: [IssueRepository] }),
+    DatabaseModule,
     CustomFieldModule.forFeature([Issue]),
   ],
-  providers: [IssueService, IssueResolver],
+  providers: [IssueRepository, IssueService, IssueResolver],
   exports: [IssueService],
 })
 export class IssueModule {}

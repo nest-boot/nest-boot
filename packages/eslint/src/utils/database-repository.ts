@@ -7,16 +7,7 @@ import { Scope, type SourceCode } from "@typescript-eslint/utils/ts-eslint";
 import { isSymbolFlagSet } from "ts-api-utils";
 import * as ts from "typescript";
 
-import { resolveConstExpression } from "../structure/resolve-const-expression.js";
-import {
-  DATABASE_MODULE,
-  extendsDatabaseClass,
-  findImportedCallDecorator,
-  isBoundImportedSymbol,
-  type OptionalParserServices,
-  resolveIdentifierVariable,
-  typeInheritsDatabaseClass,
-} from "./database.js";
+import { DATABASE_MODULE, type OptionalParserServices } from "./database.js";
 import { findEnclosingPackage, getSymbolOriginName } from "./imports.js";
 
 /**
@@ -227,88 +218,4 @@ export function findTsRepositoryDecoratorCall(
     }
   }
   return null;
-}
-
-/**
- * Checks whether an expression references an `EntityRepository` or `@Repository`-decorated class.
- * @param expr - Provider or class reference expression.
- * @param source - ESLint source code for the current file.
- * @param filename - Current file path.
- * @param services - Optional TypeScript parser services.
- * @param modules - Allowed package specifier(s) exporting `EntityRepository` / `Repository`.
- * @returns True when `expr` resolves to a repository class or `EntityRepository`.
- */
-export function isRepositoryClassReference(
-  expr: TSESTree.Expression,
-  source: Readonly<SourceCode>,
-  filename: string,
-  services: OptionalParserServices,
-  modules: string | readonly string[] = DATABASE_MODULE,
-): boolean {
-  const resolved = resolveConstExpression(expr, source);
-  if (
-    isBoundImportedSymbol(
-      source,
-      resolved,
-      modules,
-      "EntityRepository",
-      filename,
-    )
-  ) {
-    return true;
-  }
-
-  const variable = resolveIdentifierVariable(resolved, source);
-  for (const def of variable?.defs ?? []) {
-    if (def.type !== Scope.DefinitionType.ClassName) {
-      continue;
-    }
-    if (
-      findImportedCallDecorator(
-        def.node,
-        source,
-        modules,
-        "Repository",
-        filename,
-      ) ||
-      extendsDatabaseClass(
-        def.node.superClass,
-        source,
-        filename,
-        services,
-        "EntityRepository",
-      )
-    ) {
-      return true;
-    }
-  }
-
-  if (services) {
-    const tsNode = services.esTreeNodeToTSNodeMap.get(resolved);
-    const exprType = services.checker.getTypeAtLocation(tsNode);
-    if (
-      typeInheritsDatabaseClass(exprType, services.checker, "EntityRepository")
-    ) {
-      return true;
-    }
-    const classSym = resolveCanonicalClassSymbol(resolved, services);
-    const classDecl = classSym?.getDeclarations()?.find(ts.isClassDeclaration);
-    if (classDecl) {
-      const declSource = classDecl.getSourceFile();
-      const hasRepoDecorator = (ts.getDecorators(classDecl) ?? []).some(
-        (dec) =>
-          findTsRepositoryDecoratorCall(
-            dec,
-            declSource,
-            services.checker,
-            modules,
-          ) !== null,
-      );
-      if (hasRepoDecorator) {
-        return true;
-      }
-    }
-  }
-
-  return false;
 }

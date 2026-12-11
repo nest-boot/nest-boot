@@ -84,7 +84,7 @@ export class AppModule {}
 | `metadataProvider`             | `TsMorphMetadataProvider`                               | 基于 TypeScript 源码/声明精准提取实体类型元数据。                                                                                                                   |
 | `metadataCache`                | `{ enabled: false }`                                    | 默认关闭元数据文件缓存，确保 `@Entity({ policies })` 中的动态回调函数始终正常求值。                                                                                 |
 | `schemaGenerator.ignoreSchema` | `["mastra"]`                                            | 在 Schema 对比与迁移生成时忽略 `@nest-boot/mastra` 独立管理的外部 Schema。                                                                                          |
-| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`    | 自动与 `DatabaseModule.forFeature` 以及框架模块（`AuthModule`、`FileModule`、`JwtModule`、`QueueApiModule`、`CustomFieldModule`）注册的实体合并发现。               |
+| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`    | 自动与仓储 Provider、`DatabaseModule.forFeature` 以及框架模块（`AuthModule`、`FileModule`、`JwtModule`、`QueueApiModule`、`CustomFieldModule`）注册的实体合并发现。 |
 | `migrations`                   | `dist/database/migrations`（`src/database/migrations`） | `nb database migration` 的编译后与源码迁移文件目录。                                                                                                                |
 | `seeder`                       | `dist/database/seeders`（`src/database/seeders`）       | `nb database seeder` 的目录配置（默认入口为 `"DatabaseSeeder"`）。                                                                                                  |
 | `healthCheck`                  | `true`                                                  | 默认向 `HealthCheckRegistry` 注册数据库连通性探针（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可暴露 `GET /health`）；传入 `healthCheck: false` 可关闭。 |
@@ -187,6 +187,10 @@ export class Issue extends BaseEntity {
 
 为每个需要持久化的领域实体声明继承自 `EntityRepository<Entity>` 并标注 `@Repository(Entity)` 的仓储类。**不要**在 Repository 上添加 `@Injectable()`，也不要在 `@Entity()` 中传入 `{ repository }`。
 
+MikroORM 负责创建仓储实例，Nest 通过工厂获取该实例。仓储中不要声明构造函数，也不要用 `@Inject()` 或 `@Optional()` 注入属性。把依赖注入到领域服务，再将查询所需的值传给仓储方法。
+
+仓储工厂为 Nest 注册保留了六个静态成员名，包括 `provide`、`inject`、`useFactory`、`useClass`、`useValue` 和 `useExisting`。同名实例成员不受限制。
+
 ### `EntityRepository` 内置能力
 
 `EntityRepository<T>` 继承自 MikroORM `SqlEntityRepository<T>`，并额外内置：
@@ -218,7 +222,7 @@ export class IssueRepository extends EntityRepository<Issue> {
 }
 ```
 
-在所属领域模块中通过 `DatabaseModule.forFeature({ repositories: [...] })` 注册 Repository（切勿将其放入 `providers` 或通过 `exports` 导出到模块外部）：
+在所属模块中导入 `DatabaseModule`，把带有 `@Repository` 的仓储类放入 `providers`。Nest Boot 会在 ORM 初始化前发现对应实体，并注入 MikroORM 缓存的仓储实例。其他模块需要注入 `IssueRepository` 时，再将它加入 `exports`。额外的实体和发现钩子可以通过 `forFeature()` 或 `forFeatureAsync()` 注册。
 
 ```typescript title="src/app/issue/issue.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -228,8 +232,8 @@ import { IssueRepository } from "./repositories/issue.repository.js";
 import { IssueService } from "./services/issue.service.js";
 
 @Module({
-  imports: [DatabaseModule.forFeature({ repositories: [IssueRepository] })],
-  providers: [IssueService],
+  imports: [DatabaseModule],
+  providers: [IssueRepository, IssueService],
   exports: [IssueService],
 })
 export class IssueModule {}
@@ -311,7 +315,7 @@ export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
 }
 ```
 
-将订阅器加入领域模块的 `providers` 数组即可（`DatabaseModule.forFeature(...)` 已自动导出 `EntityManager`）：
+将订阅器加入领域模块的 `providers` 数组即可（`DatabaseModule` 已导出 `EntityManager`）：
 
 ```typescript title="src/app/issue-status/issue-status.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -321,10 +325,8 @@ import { IssueStatusRepository } from "./repositories/issue-status.repository.js
 import { WorkspaceIssueStatusesSubscriber } from "./subscribers/workspace-issue-statuses.subscriber.js";
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [IssueStatusRepository] }),
-  ],
-  providers: [WorkspaceIssueStatusesSubscriber],
+  imports: [DatabaseModule],
+  providers: [IssueStatusRepository, WorkspaceIssueStatusesSubscriber],
 })
 export class IssueStatusModule {}
 ```
@@ -661,11 +663,8 @@ import { WebhookEndpointRepository } from "./repositories/webhook-endpoint.repos
 import { WebhookService } from "./services/webhook.service.js";
 
 @Module({
-  imports: [
-    CryptModule,
-    DatabaseModule.forFeature({ repositories: [WebhookEndpointRepository] }),
-  ],
-  providers: [WebhookService],
+  imports: [CryptModule, DatabaseModule],
+  providers: [WebhookEndpointRepository, WebhookService],
   exports: [WebhookService],
 })
 export class WebhookModule {}

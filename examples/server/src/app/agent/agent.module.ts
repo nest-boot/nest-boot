@@ -29,13 +29,7 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({
-      repositories: [
-        AgentConversationRepository,
-        AgentMessageRepository,
-        AgentMemoryRepository,
-      ],
-    }),
+    DatabaseModule,
     AuthModule,
     ConfigModule,
     GraphQLConnectionModule,
@@ -53,6 +47,9 @@ import { MikroORMMemoryStorage } from './storage/mikro-orm-memory-storage.js';
   ],
   controllers: [AgentController],
   providers: [
+    AgentConversationRepository,
+    AgentMessageRepository,
+    AgentMemoryRepository,
     AgentConversationResolver,
     AgentMessageResolver,
     WorkspaceAgent,

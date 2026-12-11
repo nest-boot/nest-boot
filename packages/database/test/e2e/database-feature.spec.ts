@@ -67,10 +67,9 @@ class ArticleService {
   imports: [
     DatabaseModule.forFeature({
       entities: [optional],
-      repositories: [ArticleRepository],
     }),
   ],
-  providers: [ArticleService],
+  providers: [ArticleRepository, ArticleService],
   exports: [ArticleService],
 })
 class StaticArticleModule {}
@@ -154,11 +153,10 @@ describe("DatabaseModule feature registration", () => {
           DatabaseModule.forFeatureAsync({
             imports: [FeatureOptionsModule],
             inject: [flag],
-            repositories: [ArticleRepository],
             useFactory,
           }),
         ],
-        providers: [ArticleService],
+        providers: [ArticleRepository, ArticleService],
       })
       class AsyncArticleModule {}
       const app = await Test.createTestingModule({
@@ -420,6 +418,56 @@ describe("DatabaseModule feature registration", () => {
     }
   });
 
+  it("exports only selected repositories and shares the ORM instance per manager", async () => {
+    @Module({
+      imports: [DatabaseModule],
+      providers: [ArticleRepository, IsolatedRecordRepository],
+      exports: [ArticleRepository],
+    })
+    class CatalogModule {}
+
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          metadataProvider: ReflectMetadataProvider,
+          entities: [],
+        }),
+        CatalogModule,
+      ],
+      providers: [
+        {
+          provide: "consumer",
+          inject: [
+            ArticleRepository,
+            { token: IsolatedRecordRepository, optional: true },
+          ],
+          useFactory: (
+            article: ArticleRepository,
+            hidden?: IsolatedRecordRepository,
+          ) => ({ article, hidden }),
+        },
+      ],
+    }).compile();
+    try {
+      const { em } = app.get(MikroORM);
+      const { article, hidden } = app.get("consumer");
+      expect(hidden).toBeUndefined();
+      expect(app.get(IsolatedRecordRepository)).toBeInstanceOf(
+        IsolatedRecordRepository,
+      );
+      // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Check the identity of the cached MikroORM instance.
+      expect(article).toBe(em.getRepository(Article));
+      // eslint-disable-next-line nest-boot/database-no-repository-lookup -- A fork must construct its own custom repository.
+      const forked = em.fork().getRepository(Article);
+      expect(forked).toBeInstanceOf(ArticleRepository);
+      expect(forked).not.toBe(article);
+    } finally {
+      await app.close();
+    }
+  });
+
   it("does not leak @Repository bindings into separate ORM instances without repository registration", async () => {
     const repoApp = await Test.createTestingModule({
       imports: [
@@ -429,10 +477,8 @@ describe("DatabaseModule feature registration", () => {
           metadataProvider: ReflectMetadataProvider,
           entities: [],
         }),
-        DatabaseModule.forFeature({
-          repositories: [IsolatedRecordRepository],
-        }),
       ],
+      providers: [IsolatedRecordRepository],
     }).compile();
 
     try {
@@ -470,7 +516,7 @@ describe("DatabaseModule feature registration", () => {
     }
   });
 
-  it("rejects conflicting @Repository registrations targeting the same entity across features", async () => {
+  it("rejects conflicting @Repository registrations targeting the same entity", async () => {
     @Repository(Article)
     // eslint-disable-next-line nest-boot/database-repository-definition -- Intentional alternate repository name testing cross-feature conflict rejection.
     class AlternateArticleRepository extends EntityRepository<Article> {}
@@ -483,12 +529,8 @@ describe("DatabaseModule feature registration", () => {
             dbName: "memory://",
             entities: [],
           }),
-          DatabaseModule.forFeature({ repositories: [ArticleRepository] }),
-          DatabaseModule.forFeatureAsync({
-            repositories: [AlternateArticleRepository],
-            useFactory: () => ({}),
-          }),
         ],
+        providers: [ArticleRepository, AlternateArticleRepository],
       }).compile(),
     ).rejects.toThrow(
       'Multiple repositories registered for entity "Article": "ArticleRepository" and "AlternateArticleRepository".',
@@ -510,7 +552,6 @@ describe("DatabaseModule feature registration", () => {
             entities: [],
           }),
           DatabaseModule.forFeature({
-            repositories: [ArticleRepository],
             discovery: {
               afterDiscovered(metadata) {
                 if (metadata.has(Article)) {
@@ -521,6 +562,7 @@ describe("DatabaseModule feature registration", () => {
             },
           }),
         ],
+        providers: [ArticleRepository],
       }).compile(),
     ).rejects.toThrow(
       'Repository binding for entity "Article" was overwritten with "OverridingArticleRepository" instead of "ArticleRepository".',
@@ -573,28 +615,5 @@ describe("DatabaseModule feature registration", () => {
     } finally {
       await app.close();
     }
-  });
-
-  it("rejects forFeatureAsync factories that return repositories at runtime", async () => {
-    await expect(
-      Test.createTestingModule({
-        imports: [
-          DatabaseModule.forRoot({
-            driver: PgliteDriver,
-            dbName: "memory://",
-            entities: [core],
-          }),
-          DatabaseModule.forFeatureAsync({
-            useFactory: () =>
-              ({
-                entities: [Article],
-                repositories: [ArticleRepository],
-              }) as never,
-          }),
-        ],
-      }).compile(),
-    ).rejects.toThrow(
-      "DatabaseModule.forFeatureAsync() does not support returning repositories from useFactory",
-    );
   });
 });

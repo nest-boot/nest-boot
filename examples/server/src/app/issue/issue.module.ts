@@ -59,13 +59,7 @@ const tools = [
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({
-      repositories: [
-        IssueRepository,
-        IssueRelationRepository,
-        IssueSequenceRepository,
-      ],
-    }),
+    DatabaseModule,
     CustomFieldModule.forFeature([Issue]),
     WorkspaceFileModule.forFeature([Issue]),
     AuthModule,
@@ -76,6 +70,9 @@ const tools = [
     IssueStatusModule,
   ],
   providers: [
+    IssueRepository,
+    IssueRelationRepository,
+    IssueSequenceRepository,
     IssueService,
     IssueLifecycleService,
     IssueOrderService,

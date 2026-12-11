@@ -50,11 +50,8 @@ In every domain module whose providers inject `Logger`, import static `LoggerMod
 
 ```ts
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [OrderRepository] }),
-    LoggerModule,
-  ],
-  providers: [OrderService],
+  imports: [DatabaseModule, LoggerModule],
+  providers: [OrderRepository, OrderService],
   exports: [OrderService],
 })
 export class OrderModule {}

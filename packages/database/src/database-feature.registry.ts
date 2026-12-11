@@ -4,6 +4,10 @@ import { DiscoveryService, ModuleRef } from "@nestjs/core";
 import { DATABASE_FEATURE_REGISTRATION } from "./database.constants.js";
 import type { DatabaseFeatureRegistration } from "./interfaces/database-feature-registration.interface.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
+import type { EntityRepositoryConstructor } from "./types/entity-repository-constructor.type.js";
+import type { RepositoryEntity } from "./types/repository-entity.type.js";
+import { getRepositoryEntity } from "./utils/get-repository-entity.util.js";
+import { registerRepositoryBinding } from "./utils/register-repository-binding.util.js";
 
 type ResolvedDatabaseFeature = Omit<
   DatabaseModuleFeatureOptions,
@@ -32,6 +36,25 @@ export class DatabaseFeatureRegistry {
       this.features.set(contextName, pending);
     }
     return pending;
+  }
+
+  /**
+   * Reads class tokens before ORM startup, while repository factories still await EntityManager.
+   * @returns Entity bindings for the application's EntityManager.
+   */
+  getRepositoryBindings() {
+    const bindings = new Map<RepositoryEntity, EntityRepositoryConstructor>();
+    for (const { token, metatype } of this.discoveryService.getProviders()) {
+      if (typeof token !== "function") {
+        continue;
+      }
+      const repository = token as EntityRepositoryConstructor;
+      const entity = getRepositoryEntity(repository);
+      if (entity && "useFactory" in token && token.useFactory === metatype) {
+        registerRepositoryBinding(bindings, entity, repository);
+      }
+    }
+    return bindings;
   }
 
   private async collect(

@@ -115,15 +115,13 @@ import { CreateIssueTool } from "./tools/create-issue.tool.js";
 
 @Module({
   imports: [
-    // Do NOT also list DatabaseModule when DatabaseModule.forFeature(...) is imported
-    DatabaseModule.forFeature({ repositories: [IssueRepository] }),
+    DatabaseModule,
     AuthModule,
     GraphQLConnectionModule,
     LoggerModule,
     IssueStatusModule,
   ],
-  // Never put IssueRepository in providers; DatabaseModule.forFeature registers it
-  providers: [IssueService, IssueResolver, CreateIssueTool],
+  providers: [IssueRepository, IssueService, IssueResolver, CreateIssueTool],
   // Another module imports IssueModule to inject the service or tool.
   exports: [IssueService, CreateIssueTool],
 })

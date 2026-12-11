@@ -146,11 +146,8 @@ import { IssueResolver } from "./resolvers/issue.resolver.js";
 import { IssueService } from "./services/issue.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [IssueRepository] }),
-    GraphQLConnectionModule,
-  ],
-  providers: [IssueService, IssueResolver],
+  imports: [DatabaseModule, GraphQLConnectionModule],
+  providers: [IssueRepository, IssueService, IssueResolver],
   exports: [IssueService],
 })
 export class IssueModule {}

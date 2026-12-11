@@ -205,28 +205,26 @@ export class ItemRepository extends EntityRepository<Item> {}
       writeFile(
         badRepoFile,
         `import { EntityRepository, Repository } from "@nest-boot/database";
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { Item } from "../entities/item.entity.js";
 
 @Injectable()
 @Repository(Item)
-export class WrongItemRepository extends EntityRepository<Item> {}
+export class WrongItemRepository extends EntityRepository<Item> {
+  static useFactory = () => new Map();
+  @Inject("cache") cache!: unknown;
+  constructor(em: any) { super(em, Item); }
+}
 `,
       ),
       writeFile(
         moduleFile,
         `import { Module } from "@nestjs/common";
 import { DatabaseModule } from "@nest-boot/database";
-import { Item } from "./entities/item.entity.js";
 import { ItemRepository } from "./repositories/item.repository.js";
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({
-      entities: [Item],
-      repositories: [ItemRepository],
-    }),
-  ],
+  imports: [DatabaseModule],
   providers: [ItemRepository],
 })
 export class CatalogModule {}
@@ -257,23 +255,19 @@ export class CatalogModule {}
           ({ ruleId }) => ruleId === "nest-boot/database-repository-definition",
         )
         .map(({ messageId }) => messageId),
-    ).toEqual(["noInjectable", "repositoryName"]);
+    ).toEqual([
+      "noInjectable",
+      "repositoryName",
+      "reservedStatic",
+      "noPropertyInjection",
+      "noConstructor",
+    ]);
 
     const moduleResult = results.find((r) => r.filePath === moduleFile);
-    expect(
-      moduleResult?.messages
-        .filter(
-          ({ ruleId }) =>
-            ruleId === "nest-boot/database-repository-registration",
-        )
-        .map(({ messageId }) => messageId),
-    ).toEqual(["noProviderRegistration"]);
-    expect(moduleResult?.output).toContain(
-      "DatabaseModule.forFeature({\n      repositories: [ItemRepository],\n    })",
-    );
+    expect(moduleResult?.messages).toEqual([]);
   });
 
-  it("enforces prefer-repository and no-repository-export across typed domain files", async () => {
+  it("enforces prefer-repository and allows explicit repository exports", async () => {
     const domainDir = join(fixtureDirectory, "src/app/billing");
     await mkdir(join(domainDir, "entities"), { recursive: true });
     await mkdir(join(domainDir, "repositories"), { recursive: true });
@@ -365,12 +359,13 @@ export class BillingService {
         moduleFile,
         `import { DatabaseModule } from "@nest-boot/database";
 import { Module } from "@nestjs/common";
+
 import { InvoiceRepository } from "./repositories/invoice.repository.js";
 import { BillingService } from "./services/billing.service.js";
 
 @Module({
-  imports: [DatabaseModule.forFeature({ repositories: [InvoiceRepository] })],
-  providers: [BillingService],
+  imports: [DatabaseModule],
+  providers: [InvoiceRepository, BillingService],
   exports: [BillingService, InvoiceRepository],
 })
 export class BillingModule {}
@@ -415,11 +410,7 @@ export class BillingModule {}
     ).toEqual(["preferRepository"]);
 
     const moduleResult = results.find((r) => r.filePath === moduleFile);
-    expect(
-      moduleResult?.messages
-        .filter(({ ruleId }) => ruleId === "app-structure/no-repository-export")
-        .map(({ messageId }) => messageId),
-    ).toEqual(["noRepositoryExport"]);
+    expect(moduleResult?.messages).toEqual([]);
   });
 
   it.each([

@@ -4,11 +4,11 @@
     {
       "id": 1,
       "prompt": "We are starting a new billing domain module in our Nest Boot v8 app (using @nest-boot/eslint/app). It needs an Invoice entity, database queries, a GraphQL resolver, a CreateInvoiceInput DTO, an InvoiceStatus enum, and a daily overdue cron job. Show the exact folder layout, module wiring, and validation approach.",
-      "expected_output": "A src/app/billing/ layout matching @nest-boot/eslint/app role directories, direct singleton module imports without @Global() wrappers, Zod validation via @nest-boot/validator, and @Repository(Invoice) registered through DatabaseModule.forFeature({ repositories }).",
+      "expected_output": "A src/app/billing/ layout matching @nest-boot/eslint/app role directories, direct singleton module imports without @Global() wrappers, Zod validation via @nest-boot/validator, and @Repository(Invoice) registered in the module providers with DatabaseModule imported.",
       "files": [],
       "expectations": [
         "Places files under src/app/billing/ with entities/invoice.entity.ts, repositories/invoice.repository.ts, services/invoice.service.ts, resolvers/invoice.resolver.ts, dtos/create-invoice.input.ts, enums/invoice-status.enum.ts, and schedulers/overdue-invoice.scheduler.ts",
-        "Registers InvoiceRepository via DatabaseModule.forFeature({ repositories: [InvoiceRepository] }) without exporting InvoiceRepository or DatabaseModule from BillingModule",
+        "Registers InvoiceRepository with DatabaseModule imported and providers: [InvoiceRepository] without exporting InvoiceRepository or DatabaseModule from BillingModule",
         "Uses @nest-boot/validator (@ZodField / ValidatorModule) instead of class-validator",
         "Omits index.ts barrel files under src/app/billing/"
       ]

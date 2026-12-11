@@ -34,7 +34,7 @@ const tools = [
 
 @Module({
   imports: [
-    DatabaseModule.forFeature({ repositories: [ProjectRepository] }),
+    DatabaseModule,
     CustomFieldModule.forFeature([Project]),
     AuthModule,
     GraphQLConnectionModule,
@@ -42,6 +42,7 @@ const tools = [
     ScheduleModule,
   ],
   providers: [
+    ProjectRepository,
     ProjectService,
     ProjectResolver,
     ProjectRetentionScheduler,

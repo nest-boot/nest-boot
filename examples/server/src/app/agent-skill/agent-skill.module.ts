@@ -10,12 +10,9 @@ import { WorkspaceMemberAgentSkillsResolver } from './resolvers/workspace-member
 import { AgentSkillService } from './services/agent-skill.service.js';
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [AgentSkillRepository] }),
-    AuthModule,
-    GraphQLConnectionModule,
-  ],
+  imports: [DatabaseModule, AuthModule, GraphQLConnectionModule],
   providers: [
+    AgentSkillRepository,
     AgentSkillService,
     AgentSkillResolver,
     WorkspaceAgentSkillsResolver,

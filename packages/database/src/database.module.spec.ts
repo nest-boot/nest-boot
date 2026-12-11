@@ -3,7 +3,7 @@ import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
-import type { DynamicModule, FactoryProvider } from "@nestjs/common";
+import type { DynamicModule } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { TestEntity } from "../test/entities/test.entity.js";
@@ -13,10 +13,7 @@ import {
   MODULE_OPTIONS_TOKEN,
 } from "./database.constants.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
-import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
-import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
-import { DatabaseModule, EntityRepository, Repository } from "./index.js";
-import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
+import { DatabaseModule, EntityRepository } from "./index.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
 
@@ -24,23 +21,18 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
  * Resolves root database options using a stubbed feature registry.
  * @param options - Explicit database module options.
  * @param configService - Nest Boot ConfigService instance.
- * @param registry - Optional feature registry double.
- * @param registry.resolve - Resolver returning registered feature metadata.
  * @returns Resolved MikroORM options object.
  */
 async function runResolveDatabaseOptions(
   options: DatabaseModuleOptions | undefined,
   configService = new ConfigService({}),
-  registry: Pick<DatabaseFeatureRegistry, "resolve"> = {
-    resolve: () =>
-      Promise.resolve(
-        [] as Omit<DatabaseModuleFeatureOptions, "contextName">[],
-      ),
-  },
 ) {
   return await resolveDatabaseOptions(
     options,
-    registry as DatabaseFeatureRegistry,
+    {
+      resolve: () => Promise.resolve([]),
+      getRepositoryBindings: () => new Map(),
+    },
     configService,
   );
 }
@@ -235,49 +227,19 @@ describe("DatabaseModule", () => {
       .spyOn(BaseDatabaseModule, "clearStorage")
       .mockReturnValue();
 
-    @Repository(TestEntity)
-    class TestEntityRepository extends EntityRepository<TestEntity> {}
-
-    const syncFeature = DatabaseModule.forFeature({
-      repositories: [TestEntityRepository],
-    });
+    const syncFeature = DatabaseModule.forFeature({ entities: [TestEntity] });
     const asyncFeature = DatabaseModule.forFeatureAsync({
-      repositories: [TestEntityRepository],
       useFactory: () => ({ entities: [TestEntity] }),
     });
 
-    expect(syncFeature.module.prototype).toBeInstanceOf(
-      DatabaseFeatureHostModule,
-    );
-    expect(asyncFeature.module.prototype).toBeInstanceOf(
-      DatabaseFeatureHostModule,
-    );
     expect(syncFeature.module).not.toBe(asyncFeature.module);
-    expect(syncFeature.imports).toEqual([DatabaseModule]);
-    expect(asyncFeature.imports).toEqual([DatabaseModule]);
-    expect(syncFeature.providers).toEqual(
-      expect.arrayContaining([
+    for (const feature of [syncFeature, asyncFeature]) {
+      expect(feature.imports).toEqual([DatabaseModule]);
+      expect(feature.providers).toEqual([
         expect.objectContaining({ provide: DATABASE_FEATURE_REGISTRATION }),
-        expect.objectContaining({
-          provide: TestEntityRepository,
-        }) as FactoryProvider,
-      ]),
-    );
-    expect(asyncFeature.providers).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ provide: DATABASE_FEATURE_REGISTRATION }),
-        expect.objectContaining({
-          provide: TestEntityRepository,
-        }) as FactoryProvider,
-      ]),
-    );
-    expect(asyncFeature.exports).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          provide: TestEntityRepository,
-        }) as FactoryProvider,
-      ]),
-    );
+      ]);
+      expect(feature.exports).toEqual([DatabaseModule]);
+    }
     expect(DatabaseModule.forMiddleware()).toBe(middlewareModule);
     DatabaseModule.clearStorage();
     expect(clearStorage).toHaveBeenCalledTimes(1);

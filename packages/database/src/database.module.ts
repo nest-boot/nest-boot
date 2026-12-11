@@ -4,13 +4,10 @@ import { type DynamicModule, Inject, Module, Optional } from "@nestjs/common";
 import { DATABASE_FEATURE_REGISTRATION } from "./database.constants.js";
 import { ConfigurableModuleClass } from "./database.module-definition.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
-import { DatabaseFeatureHostModule } from "./database-feature-host.module.js";
 import type { DatabaseFeatureRegistration } from "./interfaces/database-feature-registration.interface.js";
 import type { DatabaseModuleFeatureAsyncOptions } from "./interfaces/database-module-feature-async-options.interface.js";
 import type { DatabaseModuleFeatureOptions } from "./interfaces/database-module-feature-options.interface.js";
-import type { EntityRepositoryConstructor } from "./types/entity-repository-constructor.type.js";
 import { createRepositoryProviders } from "./utils/create-repository-providers.util.js";
-import { getRepositoryEntity } from "./utils/get-repository-entity.util.js";
 
 /**
  * MikroORM integration module with request-scoped entity manager.
@@ -25,52 +22,25 @@ import { getRepositoryEntity } from "./utils/get-repository-entity.util.js";
 })
 export class DatabaseModule extends ConfigurableModuleClass {
   private static createFeatureHostModule() {
-    class HostModule extends DatabaseFeatureHostModule {}
-    Module({})(HostModule);
-    Object.defineProperty(HostModule, "name", {
-      value: DatabaseFeatureHostModule.name,
-    });
-    return HostModule;
-  }
-
-  private static inferRepositoryEntities(
-    repositories: readonly EntityRepositoryConstructor[],
-  ) {
-    return repositories.map((repository) => {
-      const entity = getRepositoryEntity(repository);
-      if (!entity) {
-        throw new Error(
-          `Repository "${repository.name}" must be decorated with @Repository(Entity).`,
-        );
-      }
-      return entity;
-    });
+    @Module({})
+    class DatabaseFeatureHostModule {}
+    return DatabaseFeatureHostModule;
   }
 
   /**
-   * Registers synchronous feature entities, optional discovery hooks, and entity repositories.
+   * Registers feature entities and optional discovery hooks.
    * @param options - Synchronous feature registration options.
-   * @returns Dynamic module exporting DatabaseModule and the registered repositories.
+   * @returns Dynamic module exporting DatabaseModule and entity-defined providers.
    */
   static forFeature(options: DatabaseModuleFeatureOptions): DynamicModule {
     const { contextName, ...feature } = options;
-    const repositories = feature.repositories ?? [];
-    const inferredEntities = this.inferRepositoryEntities(repositories);
-    const entities = [
-      ...new Set([...(feature.entities ?? []), ...inferredEntities]),
-    ];
     const repositoryProviders = createRepositoryProviders(
-      entities,
-      repositories,
+      feature.entities ?? [],
       contextName,
     );
     const registration: DatabaseFeatureRegistration = {
       contextName: contextName ?? "default",
-      resolve: () => ({
-        ...feature,
-        entities,
-        repositories,
-      }),
+      resolve: () => feature,
     };
 
     return {
@@ -87,7 +57,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
   /**
    * Registers feature entities and optional discovery hooks from asynchronous configuration before ORM initialization.
    * @param options - Asynchronous feature registration options.
-   * @returns Dynamic module exporting DatabaseModule and the statically registered repositories.
+   * @returns Dynamic module exporting DatabaseModule.
    */
   static forFeatureAsync(
     options: DatabaseModuleFeatureAsyncOptions,
@@ -118,37 +88,11 @@ export class DatabaseModule extends ConfigurableModuleClass {
       }
     }
 
-    const repositories = options.repositories ?? [];
-    const inferredEntities = this.inferRepositoryEntities(repositories);
-    const repositoryProviders = createRepositoryProviders(
-      inferredEntities,
-      repositories,
-      options.contextName,
-    );
     const registration: DatabaseFeatureRegistration = {
       contextName: options.contextName ?? "default",
       resolve: async (moduleRef) => {
-        const resolved = await (
-          await moduleRef.create(FeatureFactoryHost)
-        ).create();
-        if (
-          "repositories" in resolved &&
-          (resolved as { repositories?: unknown }).repositories !== undefined
-        ) {
-          throw new Error(
-            "DatabaseModule.forFeatureAsync() does not support returning repositories from useFactory; declare repositories at the top level of forFeatureAsync({ repositories }).",
-          );
-        }
-        if (repositories.length === 0) {
-          return resolved;
-        }
-        return {
-          ...resolved,
-          entities: [
-            ...new Set([...(resolved.entities ?? []), ...inferredEntities]),
-          ],
-          repositories,
-        };
+        const factory = await moduleRef.create(FeatureFactoryHost);
+        return await factory.create();
       },
     };
 
@@ -157,9 +101,8 @@ export class DatabaseModule extends ConfigurableModuleClass {
       imports: [DatabaseModule, ...(options.imports ?? [])],
       providers: [
         { provide: DATABASE_FEATURE_REGISTRATION, useValue: registration },
-        ...repositoryProviders,
       ],
-      exports: [DatabaseModule, ...repositoryProviders],
+      exports: [DatabaseModule],
     };
   }
 

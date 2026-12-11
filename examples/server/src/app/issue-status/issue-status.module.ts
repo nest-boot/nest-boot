@@ -21,12 +21,9 @@ const tools = [
 ];
 
 @Module({
-  imports: [
-    DatabaseModule.forFeature({ repositories: [IssueStatusRepository] }),
-    AuthModule,
-    GraphQLConnectionModule,
-  ],
+  imports: [DatabaseModule, AuthModule, GraphQLConnectionModule],
   providers: [
+    IssueStatusRepository,
     IssueStatusService,
     WorkspaceIssueStatusesResolver,
     IssueStatusResolver,
