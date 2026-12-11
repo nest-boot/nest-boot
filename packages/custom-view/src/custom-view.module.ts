@@ -32,7 +32,7 @@ export class CustomViewModule extends ConfigurableModuleClass {
     return {
       module: CustomViewFeatureModule,
       imports: [CustomViewModule, ...modules],
-      exports: [CustomViewModule],
+      exports: [CustomViewModule, ...modules],
       providers: [
         { provide: CUSTOM_VIEW_FEATURE_RESOURCES, useValue: resources },
       ],

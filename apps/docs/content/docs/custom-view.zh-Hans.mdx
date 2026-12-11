@@ -19,6 +19,8 @@ export class IssueModule {}
 
 首次注册某个范围的资源后，生成并应用业务应用的数据库迁移。仅注册用户资源时，只需用户视图表，且可关闭工作区认证功能。
 
+`forFeature` 会按已注册的范围导出 `UserCustomViewService` 或 `WorkspaceCustomViewService`。在同一数据库会话中，身份和资源类型相同的多个字段并发使用同一视图时，只查询一次视图表。
+
 ## 保存和使用视图
 
 ```graphql

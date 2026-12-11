@@ -104,6 +104,7 @@
   },
   "dependencies": {
     "@nest-boot/common": "workspace:^",
+    "dataloader": "^2.2.3",
     "inflection": "^3.0.2"
   }
 }

@@ -19,6 +19,8 @@ Entities using `mixinUser` or `mixinWorkspace` carry their ownership scope. For 
 
 Generate and apply an application database migration after registering the first resource in each scope. A user-only registration needs only the user view table and works with workspace authentication disabled.
 
+The feature module exports `UserCustomViewService` or `WorkspaceCustomViewService` for each registered scope. Concurrent fields that apply the same saved view share a database read when their session, identity and resource type match.
+
 ## Saving and using views
 
 ```graphql

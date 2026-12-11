@@ -12,13 +12,14 @@ import type { CreateWorkspaceCustomViewInput } from "../dtos/create-workspace-cu
 import type { UpdateWorkspaceCustomViewInput } from "../dtos/update-workspace-custom-view.input.js";
 import { WorkspaceCustomViewConnection } from "../dtos/workspace-custom-view.connection.js";
 import type { WorkspaceCustomViewConnectionArgs } from "../dtos/workspace-custom-view-connection.args.js";
-import { WorkspaceCustomView } from "../entities/workspace-custom-view.entity.js";
+import { WorkspaceCustomViewRepository } from "../repositories/workspace-custom-view.repository.js";
 import { CustomViewRegistryService } from "./custom-view-registry.service.js";
 
 @Injectable()
 export class WorkspaceCustomViewService {
   constructor(
     private readonly em: EntityManager,
+    private readonly workspaceCustomViewRepository: WorkspaceCustomViewRepository,
     private readonly cm: ConnectionManager,
     private readonly customViewRegistryService: CustomViewRegistryService,
   ) {}
@@ -35,18 +36,14 @@ export class WorkspaceCustomViewService {
     return { workspace, owner };
   }
 
-  private visible() {
-    const { workspace, owner } = this.membership;
-    return {
-      workspace: workspace.id,
-      $or: [{ owner: owner.id }, { shared: true }],
-    };
-  }
-
   async list(resourceType: string, args: WorkspaceCustomViewConnectionArgs) {
     this.customViewRegistryService.require("workspace", resourceType);
+    const { workspace, owner } = this.membership;
     return await this.cm.find(WorkspaceCustomViewConnection, args, {
-      where: { ...this.visible(), resourceType },
+      where: {
+        ...this.workspaceCustomViewRepository.visibleTo(workspace.id, owner.id),
+        resourceType,
+      },
     });
   }
 
@@ -54,11 +51,13 @@ export class WorkspaceCustomViewService {
     if (resourceType !== undefined) {
       this.customViewRegistryService.require("workspace", resourceType);
     }
-    const view = await this.em.findOne(WorkspaceCustomView, {
-      ...this.visible(),
-      ...(resourceType === undefined ? {} : { resourceType }),
-      id: this.customViewRegistryService.id(id),
-    });
+    const { workspace, owner } = this.membership;
+    const view = await this.workspaceCustomViewRepository.loadVisible(
+      this.customViewRegistryService.id(id),
+      workspace.id,
+      owner.id,
+      resourceType,
+    );
     if (view && resourceType === undefined) {
       this.customViewRegistryService.require("workspace", view.resourceType);
     }
@@ -73,7 +72,7 @@ export class WorkspaceCustomViewService {
     );
     return await this.em.transactional(
       async (em) => {
-        const view = em.create(WorkspaceCustomView, {
+        const view = this.workspaceCustomViewRepository.create({
           ...this.membership,
           shared: this.customViewRegistryService.shared(input.shared),
           resourceType: input.resourceType,
@@ -89,10 +88,9 @@ export class WorkspaceCustomViewService {
     );
   }
 
-  private async lock(id: string, em: EntityManager) {
+  private async lock(id: string) {
     const { workspace, owner } = this.membership;
-    const view = await em.findOne(
-      WorkspaceCustomView,
+    const view = await this.workspaceCustomViewRepository.findOne(
       {
         workspace: workspace.id,
         owner: owner.id,
@@ -112,8 +110,8 @@ export class WorkspaceCustomViewService {
 
   async update(input: UpdateWorkspaceCustomViewInput) {
     return await this.em.transactional(
-      async (em) => {
-        const view = await this.lock(input.id, em);
+      async () => {
+        const view = await this.lock(input.id);
         if (input.shared !== undefined) {
           view.shared = this.customViewRegistryService.shared(input.shared);
         }
@@ -130,7 +128,7 @@ export class WorkspaceCustomViewService {
   async delete(id: string) {
     return await this.em.transactional(
       async (em) => {
-        const view = await this.lock(id, em);
+        const view = await this.lock(id);
         em.remove(view);
         return view.id;
       },

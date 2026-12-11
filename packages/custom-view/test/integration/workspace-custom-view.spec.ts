@@ -19,7 +19,13 @@ import { compile, inspectGuardArgs, Issue } from "./custom-view.fixture.js";
 import { ViewGuard } from "./view-guard.fixture.js";
 
 it("binds shared views to the owning workspace member and enforces database visibility", async () => {
-  const module = await compile(true);
+  const viewReads: string[] = [];
+  const module = await compile(true, (sql) => {
+    if (/\bfrom\s+"workspace_custom_view"/i.test(sql)) {
+      viewReads.push(sql);
+    }
+    return sql;
+  });
   const app = module.createNestApplication();
   app.useLogger(false);
   try {
@@ -109,6 +115,19 @@ it("binds shared views to the owning workspace member and enforces database visi
           2,
         );
         const bobEm = select(bob);
+        viewReads.length = 0;
+        const batch = await Promise.all(
+          [personal.id, shared.id.toUpperCase(), alice.id, shared.id].map(
+            (id) => service.get(id, "ISSUE"),
+          ),
+        );
+        expect(batch.map((view) => view?.id ?? null)).toEqual([
+          null,
+          shared.id,
+          null,
+          shared.id,
+        ]);
+        expect(viewReads).toHaveLength(1);
         const apply = (id: string, overrides: Record<string, unknown> = {}) =>
           graphql({
             schema: executable,
@@ -165,29 +184,29 @@ it("binds shared views to the owning workspace member and enforces database visi
             schema: executable,
             contextValue: { req: {} },
             source: `query($id: ID!, $filter: IssueFilter!) {
-            issues(first: 1) { edges { node {
+            issues(first: 2) { edges { node {
               children(first: 2, customViewId: $id, filter: $filter) { edges { node { priority } } }
               childrenCount(customViewId: $id, filter: $filter) { count }
             } } }
           }`,
             variableValues: { id, filter: { issue_priority: { $gt: 2 } } },
           });
+        viewReads.length = 0;
         expect(await nested(shared.id)).toEqual({
           data: {
             issues: {
-              edges: [
-                {
-                  node: {
-                    children: {
-                      edges: [4, 3].map((priority) => ({ node: { priority } })),
-                    },
-                    childrenCount: { count: 2 },
+              edges: Array.from({ length: 2 }, () => ({
+                node: {
+                  children: {
+                    edges: [4, 3].map((priority) => ({ node: { priority } })),
                   },
+                  childrenCount: { count: 2 },
                 },
-              ],
+              })),
             },
           },
         });
+        expect(viewReads).toHaveLength(1);
         expect((await nested(personal.id)).errors?.[0]?.message).toMatch(
           /not found/i,
         );

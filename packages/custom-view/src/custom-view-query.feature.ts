@@ -7,11 +7,7 @@ import {
   getConnectionMetadata,
   parseConnectionQuery,
 } from "@nest-boot/graphql-connection";
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
 import {
   coerceInputValue,
   type GraphQLFieldConfig,
@@ -21,19 +17,20 @@ import {
 } from "graphql";
 
 import { CustomViewRegistryService } from "./services/custom-view-registry.service.js";
-import { UserCustomViewService } from "./services/user-custom-view.service.js";
-import { WorkspaceCustomViewService } from "./services/workspace-custom-view.service.js";
+import type { UserCustomViewService } from "./services/user-custom-view.service.js";
+import type { WorkspaceCustomViewService } from "./services/workspace-custom-view.service.js";
 import type { describeViewResource } from "./utils/describe-view-resource.util.js";
 
 const resourceExtension = "nestBootCustomViewResource";
 type Resource = ReturnType<typeof describeViewResource>;
 
-@Injectable()
 export class CustomViewQueryFeature extends GraphQLQueryFieldFeature {
   constructor(
     private readonly customViewRegistryService: CustomViewRegistryService,
-    private readonly userCustomViewService: UserCustomViewService,
-    private readonly workspaceCustomViewService: WorkspaceCustomViewService,
+    private readonly scope: Resource["scope"],
+    private readonly service:
+      | UserCustomViewService
+      | WorkspaceCustomViewService,
   ) {
     super();
   }
@@ -69,6 +66,9 @@ export class CustomViewQueryFeature extends GraphQLQueryFieldFeature {
         `Ambiguous custom view resource on ${parentType}.${name}`,
       );
     }
+    if (resource.scope !== this.scope) {
+      return;
+    }
     const existing = field.args?.customViewId;
     if (existing?.extensions?.[resourceExtension]) {
       return;
@@ -98,10 +98,11 @@ export class CustomViewQueryFeature extends GraphQLQueryFieldFeature {
     const registration = field.args?.customViewId?.extensions?.[
       resourceExtension
     ] as (() => { resource: Resource; count: boolean }) | undefined;
-    if (!registration) {
+    const match = registration?.();
+    if (match?.resource.scope !== this.scope) {
       return undefined;
     }
-    const { resource, count } = registration();
+    const { resource, count } = match;
     return async (args: Record<string, unknown>, info: GraphQLResolveInfo) => {
       if (!Object.hasOwn(args, "customViewId")) {
         return args;
@@ -110,11 +111,7 @@ export class CustomViewQueryFeature extends GraphQLQueryFieldFeature {
       if (customViewId == null) {
         return expanded;
       }
-      const service =
-        resource.scope === "user"
-          ? this.userCustomViewService
-          : this.workspaceCustomViewService;
-      const view = await service.get(customViewId as string, resource.key);
+      const view = await this.service.get(customViewId as string, resource.key);
       if (!view) {
         throw new NotFoundException("Custom view not found");
       }

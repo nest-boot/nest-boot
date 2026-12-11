@@ -1116,6 +1116,9 @@ importers:
       '@nest-boot/common':
         specifier: workspace:^
         version: link:../common
+      dataloader:
+        specifier: ^2.2.3
+        version: 2.2.3
       inflection:
         specifier: ^3.0.2
         version: 3.0.2

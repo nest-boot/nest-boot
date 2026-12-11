@@ -144,9 +144,13 @@ afterAll(async () => {
 });
 /**
  * @param workspaces - Enable workspace authentication and register the issue list.
+ * @param onQuery - Optional observer for SQL issued by the integration database.
  * @returns The compiled Nest test module.
  */
-export async function compile(workspaces: boolean) {
+export async function compile(
+  workspaces: boolean,
+  onQuery?: (sql: string, params: readonly unknown[]) => string,
+) {
   return await Test.createTestingModule({
     imports: [
       GraphQLConnectionModule,
@@ -156,6 +160,7 @@ export async function compile(workspaces: boolean) {
       }),
       DatabaseModule.forRoot({
         driver: PgliteDriver,
+        ...(onQuery && { onQuery }),
         dbName: "memory://",
         entities: workspaces ? [Note, Issue] : [Note],
       }),
