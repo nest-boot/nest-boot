@@ -17,20 +17,15 @@ export const {
   .setClassMethodName("forRoot")
   .setExtras<Required<MetricsModuleExtrasOptions>>(
     { path: "/metrics", decorators: [] },
-    (definition, { path, decorators }) => {
-      if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
-        throw new Error("Metrics path must be a non-empty trimmed string");
-      }
-      return {
-        ...definition,
-        controllers: [
-          ...(definition.controllers ?? []),
-          createDynamicController(MetricsController, [
-            ...decorators,
-            Controller({ path, version: VERSION_NEUTRAL }),
-          ]),
-        ],
-      };
-    },
+    (definition, { path, decorators }) => ({
+      ...definition,
+      controllers: [
+        ...(definition.controllers ?? []),
+        createDynamicController(MetricsController, [
+          ...decorators,
+          Controller({ path, version: VERSION_NEUTRAL }),
+        ]),
+      ],
+    }),
   )
   .build({});

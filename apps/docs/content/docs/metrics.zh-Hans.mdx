@@ -66,7 +66,7 @@ export class AppModule {}
 
 | 选项                           | 配置位置     | 类型                     | 默认值               | 说明                                                                                                          |
 | ------------------------------ | ------------ | ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `path`                         | 顶层同步项   | `string`                 | `"/metrics"`         | 非空且首尾无空白的 Prometheus 抓取 HTTP 路径。                                                                |
+| `path`                         | 顶层同步项   | `string`                 | `"/metrics"`         |  Prometheus 抓取 HTTP 路径。                                                                |
 | `decorators`                   | 顶层同步项   | `ClassDecorator[]`       | `[]`                 | 应用于 `MetricsController` 的类装饰器列表（例如 `[Public()]` 或 `[Public(), UseGuards(ScrapeTokenGuard)]`）。 |
 | `prefix`                       | `useFactory` | `string`                 | `""`                 | 为所有默认 Node.js 进程指标名称添加统一前缀（如 `"acme_"`）。                                                 |
 | `labels`                       | `useFactory` | `Record<string, string>` | `{}`                 | 附加到默认采集指标上的静态标签。                                                                              |

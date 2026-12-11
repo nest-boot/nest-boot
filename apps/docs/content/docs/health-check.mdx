@@ -79,7 +79,7 @@ export class AppModule {}
 
 | Option       | Type               | Default      | Description                                                                                                                                                                                                |
 | ------------ | ------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`       | `string`           | `"/health"`  | Non-empty trimmed route path for the probe controller (for example `"/readyz"`).                                                                                                                           |
+| `path`       | `string`           | `"/health"`  | Route path for the probe controller (for example `"/readyz"`).                                                                                                                           |
 | `decorators` | `ClassDecorator[]` | `[Public()]` | Class decorators applied to the controller. Supports metadata decorators (`Public()`, `SkipThrottle()`) and Nest enhancers (`UseGuards(...)`, `UseInterceptors(...)`, `UsePipes(...)`, `UseFilters(...)`). |
 
 ### Global Prefix Exclusion & Graceful Shutdown Hooks

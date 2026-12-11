@@ -17,20 +17,15 @@ export const {
   .setClassMethodName("forRoot")
   .setExtras<Required<HealthCheckModuleExtrasOptions>>(
     { path: "/health", decorators: [Public()] },
-    (definition, { path, decorators }) => {
-      if (typeof path !== "string" || !path.trim() || path.trim() !== path) {
-        throw new Error("Health check path must be a non-empty trimmed string");
-      }
-      return {
-        ...definition,
-        controllers: [
-          ...(definition.controllers ?? []),
-          createDynamicController(HealthCheckController, [
-            ...decorators,
-            Controller({ path, version: VERSION_NEUTRAL }),
-          ]),
-        ],
-      };
-    },
+    (definition, { path, decorators }) => ({
+      ...definition,
+      controllers: [
+        ...(definition.controllers ?? []),
+        createDynamicController(HealthCheckController, [
+          ...decorators,
+          Controller({ path, version: VERSION_NEUTRAL }),
+        ]),
+      ],
+    }),
   )
   .build({});

@@ -8,8 +8,5 @@ import { DEFAULT_MASTRA_SERVER_PREFIX } from "../mastra.constants.js";
  * @returns Normalized server prefix (defaults to `/api/mastra`)
  */
 export function resolveMastraServerPrefix(prefix?: string): string {
-  if (prefix !== undefined && typeof prefix !== "string") {
-    throw new Error("Mastra server path must be a string");
-  }
   return normalizeStudioBase(prefix ?? DEFAULT_MASTRA_SERVER_PREFIX) || "/api";
 }

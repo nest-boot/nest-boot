@@ -67,7 +67,7 @@ Endpoint routing (`MetricsModuleExtrasOptions`) is configured synchronously at t
 
 | Option                         | Placement    | Type                     | Default               | Description                                                                                                              |
 | ------------------------------ | ------------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `path`                         | Top-level    | `string`                 | `"/metrics"`          | Non-empty trimmed HTTP path for the Prometheus scrape endpoint.                                                          |
+| `path`                         | Top-level    | `string`                 | `"/metrics"`          | HTTP path for the Prometheus scrape endpoint.                                                          |
 | `decorators`                   | Top-level    | `ClassDecorator[]`       | `[]`                  | Class decorators applied to `MetricsController` (for example `[Public()]` or `[Public(), UseGuards(ScrapeTokenGuard)]`). |
 | `prefix`                       | `useFactory` | `string`                 | `""`                  | Optional prefix prepended to all default Node.js process metric names (for example `"acme_"`).                           |
 | `labels`                       | `useFactory` | `Record<string, string>` | `{}`                  | Static labels attached to collected default metrics.                                                                     |
