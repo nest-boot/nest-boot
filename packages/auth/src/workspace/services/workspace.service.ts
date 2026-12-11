@@ -48,7 +48,6 @@ import type { UpdateWorkspaceOptions } from "../interfaces/update-workspace-opti
 import { WorkspaceRepository } from "../repositories/workspace.repository.js";
 import { WorkspaceMemberRepository } from "../repositories/workspace-member.repository.js";
 import { getCurrentWorkspaceMember } from "../utils/get-current-workspace-member.util.js";
-import { lockWorkspace } from "../utils/lock-workspace.util.js";
 
 /** Workspace queries and lifecycle operations. */
 @Injectable()
@@ -536,7 +535,7 @@ export class WorkspaceService {
     }
     await this.em.transactional(
       async (em) => {
-        await lockWorkspace(em, workspace);
+        await this.workspaceRepository.lockForUpdate(workspace, em);
         authorize("delete", workspace);
         const count = await this.workspaceRepository
           .withManager(em)

@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { EntityManager, EntitySchema, MikroORM } from "@mikro-orm/core";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
+import type { SqlEntityManager } from "@mikro-orm/sql";
 import { DatabaseModule, MIKRO_ORM_MODULE_OPTIONS } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
-import { readInvitationIdentity } from "../../src/workspace/utils/read-invitation-identity.util.js";
+import { User } from "../../src/core/entities/user.entity.js";
+import { UserRepository } from "../../src/core/repositories/user.repository.js";
 
 /** The lookup contract must also hold on PostgreSQL with a single available connection. */
 describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
@@ -14,18 +16,14 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
     const suffix = randomUUID().replaceAll("-", "");
     const schema = `nb_auth_lookup_${suffix}`;
     const role = `nb_lookup_${suffix}`;
-    const table = `"${schema}".lookup_record`;
+    const table = `"${schema}"."user"`;
+    const hiddenId = randomUUID();
     let orm: MikroORM;
     beforeAll(async () => {
       const configModuleRef = await Test.createTestingModule({
         imports: [
           DatabaseModule.forRoot({
-            entities: [
-              new EntitySchema({
-                name: "InvitationLookupProbe",
-                properties: { id: { type: "number", primary: true } },
-              }),
-            ],
+            entities: [User],
             entitiesTs: [],
             preferTs: false,
             schema,
@@ -47,12 +45,7 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
           ...(options.driverOptions as Record<string, unknown> | undefined),
           connectionTimeoutMillis: 1000,
         },
-        entities: [
-          new EntitySchema({
-            name: "InvitationLookupProbe",
-            properties: { id: { type: "number", primary: true } },
-          }),
-        ],
+        entities: [User],
         context: () =>
           RequestContext.isActive()
             ? RequestContext.get(EntityManager)
@@ -62,10 +55,11 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
       await connection.execute(`create role "${role}" nologin noinherit`);
       await connection.execute(`create schema "${schema}"`);
       await connection.execute(
-        `create table ${table} (id integer primary key, workspace text not null)`,
+        `create table ${table} (id uuid primary key, workspace text not null, email text not null)`,
       );
       await connection.execute(
-        `insert into ${table} values (1, 'one'), (2, 'two')`,
+        `insert into ${table} values (?, 'one', 'one@example.com'), (?, 'two', 'two@example.com')`,
+        [randomUUID(), hiddenId],
       );
       await connection.execute(
         `alter table ${table} enable row level security`,
@@ -112,37 +106,24 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
               expect(before[0].role).toBe(role);
               expect(
                 await connection.execute(
-                  `select id from ${table} where id = 2`,
+                  `select id from ${table} where email = 'two@example.com'`,
                   [],
                   "all",
                   ctx,
                 ),
               ).toEqual([]);
-              const lookup = readInvitationIdentity(
-                transaction,
-                async (reader) => {
-                  const readerConnection = reader.getConnection();
-                  const readerContext = reader.getTransactionContext();
-                  if (failure) {
-                    await readerConnection.execute(
-                      "select 1 / 0",
-                      [],
-                      "all",
-                      readerContext,
-                    );
-                  }
-                  return await readerConnection.execute(
-                    `select id, pg_backend_pid() as pid from ${table} where id = 2`,
-                    [],
-                    "all",
-                    readerContext,
-                  );
-                },
+              const repository = new UserRepository(
+                transaction as SqlEntityManager,
+                User,
               );
+              // PostgreSQL rejects a zero byte in a text parameter inside the savepoint.
+              const email = failure ? "two\0@example.com" : " TWO@EXAMPLE.COM ";
+              const lookup = repository.findIdForWorkspaceInvitation(email);
               if (failure) {
                 await expect(lookup).rejects.toThrow();
               } else {
-                expect(await lookup).toEqual([{ id: 2, pid: before[0].pid }]);
+                // The caller holds the pool's only connection for this transaction.
+                expect(await lookup).toBe(hiddenId);
               }
               expect(
                 await connection.execute(
@@ -154,7 +135,7 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
               ).toEqual(before);
               expect(
                 await connection.execute(
-                  `select id from ${table} where id = 2`,
+                  `select id from ${table} where email = 'two@example.com'`,
                   [],
                   "all",
                   ctx,

@@ -47,20 +47,6 @@ const typedRuleTester = new RuleTester({
 
 typedRuleTester.run("database-prefer-repository", rule, {
   valid: [
-    // Non-service helpers may use EntityManager for entities without a dedicated repository.
-    `
-      ${setup}
-      class AuditHelper {
-        constructor(private readonly em: EntityManager) {}
-        async manage(log: AuditLog) {
-          const created = this.em.create(AuditLog, { id: "1" });
-          this.em.assign(created, { id: "2" });
-          this.em.getReference(AuditLog, "1");
-          await this.em.populate([log], []);
-          return this.em.find(AuditLog, {});
-        }
-      }
-    `,
     // EntityManager-only UoW lifecycle methods remain allowed even for repository-backed entities.
     `
       ${setup}
@@ -140,34 +126,6 @@ typedRuleTester.run("database-prefer-repository", rule, {
         }
       }
     `,
-    // Raw query builder table names do not trigger entity checks.
-    `
-      ${setup}
-      class RawQueryHelper {
-        constructor(private readonly em: SqlEntityManager) {}
-        build() {
-          const args = [User, {}] as const;
-          this.em.find(...args);
-          (this.em as unknown as { find: (x: unknown) => void }).find(null);
-          return this.em.createQueryBuilder("user");
-        }
-      }
-    `,
-    // Files without any @Repository declarations exit early safely.
-    `
-      ${header}
-      function queryWithoutRepos(em: EntityManager) {
-        return em.find(Object as never, {});
-      }
-    `,
-    // Nullable constructable expression with null type leaf does not crash.
-    `
-      ${setup}
-      function queryNullableCtor(em: EntityManager) {
-        const ctor: typeof User | null = null;
-        return em.find(ctor as never, {});
-      }
-    `,
     // Non-EntityManager helpers with matching method names are ignored.
     `
       ${setup}
@@ -210,6 +168,32 @@ typedRuleTester.run("database-prefer-repository", rule, {
   ],
   invalid: [
     {
+      code: `${setup}
+        function query(em: SqlEntityManager) {
+          const args = [User, {}] as const;
+          em.find(...args);
+          em.createQueryBuilder("user");
+          return em.execute("select 1");
+        }`,
+      errors: ["find", "createQueryBuilder", "execute"].map((method) => ({
+        messageId: "requireRepository" as const,
+        data: { method },
+      })),
+    },
+    ...[
+      "class AuditService { read(em: EntityManager) { return em.find(AuditLog, {}); } }",
+      "class AuditResolver { read(em: EntityManager) { return em.find(AuditLog, {}); } }",
+      "function read(em: EntityManager) { return em.find(AuditLog, {}); }",
+    ].map((read) => ({
+      name: `entity without a repository: ${read}`,
+      code: `${header}
+        @Entity() class AuditLog extends BaseEntity {}
+        ${read}`,
+      errors: [
+        { messageId: "requireRepository" as const, data: { method: "find" } },
+      ],
+    })),
+    {
       filename: "audit.service.ts",
       code: `${header}
         @Entity() class AuditLog extends BaseEntity {}
@@ -243,16 +227,7 @@ typedRuleTester.run("database-prefer-repository", rule, {
           }
         }
       `,
-      errors: [
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "find",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-      ],
+      errors: [{ messageId: "requireRepository", data: { method: "find" } }],
     },
     {
       code: `
@@ -281,143 +256,27 @@ typedRuleTester.run("database-prefer-repository", rule, {
         }
       `,
       errors: [
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "findOne",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "findOneOrFail",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "findAll",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "findAndCount",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "findByCursor",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "stream",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "count",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "countBy",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "insert",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "insertMany",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "upsert",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "upsertMany",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "nativeUpdate",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "nativeDelete",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "createQueryBuilder",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "qb",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "findOne",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-      ],
+        "findOne",
+        "findOneOrFail",
+        "findAll",
+        "findAndCount",
+        "findByCursor",
+        "stream",
+        "count",
+        "countBy",
+        "insert",
+        "insertMany",
+        "upsert",
+        "upsertMany",
+        "nativeUpdate",
+        "nativeDelete",
+        "createQueryBuilder",
+        "qb",
+        "findOne",
+      ].map((method) => ({
+        messageId: "requireRepository" as const,
+        data: { method },
+      })),
     },
     {
       code: `
@@ -427,16 +286,7 @@ typedRuleTester.run("database-prefer-repository", rule, {
           return em.findOne(Entity, { id: "1" });
         }
       `,
-      errors: [
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "findOne",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-      ],
+      errors: [{ messageId: "requireRepository", data: { method: "findOne" } }],
     },
     {
       code: `
@@ -474,151 +324,28 @@ typedRuleTester.run("database-prefer-repository", rule, {
         }
       `,
       errors: [
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "create",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "getReference",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "map",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "canPopulate",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "merge",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "merge",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "assign",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "assign",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "assign",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "assign",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "populate",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "populate",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "populate",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "populate",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "insert",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "insertMany",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "upsert",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "upsertMany",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-      ],
+        "create",
+        "getReference",
+        "map",
+        "canPopulate",
+        "merge",
+        "merge",
+        "assign",
+        "assign",
+        "assign",
+        "assign",
+        "populate",
+        "populate",
+        "populate",
+        "populate",
+        "insert",
+        "insertMany",
+        "upsert",
+        "upsertMany",
+      ].map((method) => ({
+        messageId: "requireRepository" as const,
+        data: { method },
+      })),
     },
     {
       code: `
@@ -635,16 +362,7 @@ typedRuleTester.run("database-prefer-repository", rule, {
           return em.findOne(Scoped.ScopedUser, { id: "1" });
         }
       `,
-      errors: [
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "findOne",
-            entityName: "ScopedUser",
-            repositoryName: "ScopedUserRepository",
-          },
-        },
-      ],
+      errors: [{ messageId: "requireRepository", data: { method: "findOne" } }],
     },
     {
       code: `
@@ -653,16 +371,7 @@ typedRuleTester.run("database-prefer-repository", rule, {
           return em?.find(User, {});
         }
       `,
-      errors: [
-        {
-          messageId: "preferRepository",
-          data: {
-            method: "find",
-            entityName: "User",
-            repositoryName: "UserRepository",
-          },
-        },
-      ],
+      errors: [{ messageId: "requireRepository", data: { method: "find" } }],
     },
   ],
 });

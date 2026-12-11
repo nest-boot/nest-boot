@@ -49,6 +49,7 @@ export const authServiceProviders = [
     WorkspaceMemberMutationService,
     "workspace",
     [
+      WorkspaceRepository,
       WorkspaceInvitationRepository,
       WorkspaceMemberRepository,
       EntityManager,
@@ -56,12 +57,14 @@ export const authServiceProviders = [
     ],
     (
       options,
+      workspaceRepo: WorkspaceRepository,
       workspaceInvitationRepo: WorkspaceInvitationRepository,
       workspaceMemberRepo: WorkspaceMemberRepository,
       em: EntityManager,
       context: AuthContextService,
     ) =>
       new WorkspaceMemberMutationService(
+        workspaceRepo,
         workspaceInvitationRepo,
         workspaceMemberRepo,
         em,
@@ -98,6 +101,7 @@ export const authServiceProviders = [
     "workspace",
     [
       UserRepository,
+      WorkspaceRepository,
       WorkspaceInvitationRepository,
       WorkspaceMemberRepository,
       EntityManager,
@@ -105,12 +109,14 @@ export const authServiceProviders = [
     (
       options,
       userRepo: UserRepository,
+      workspaceRepo: WorkspaceRepository,
       workspaceInvitationRepo: WorkspaceInvitationRepository,
       workspaceMemberRepo: WorkspaceMemberRepository,
       em: EntityManager,
     ) =>
       new WorkspaceInvitationLifecycleService(
         userRepo,
+        workspaceRepo,
         workspaceInvitationRepo,
         workspaceMemberRepo,
         em,
