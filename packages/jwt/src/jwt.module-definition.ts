@@ -13,7 +13,6 @@ import { JwksController } from "./controllers/jwks.controller.js";
 import type { JwtModuleExtrasOptions } from "./interfaces/jwt-module-extras-options.interface.js";
 import type { JwtModuleOptions } from "./interfaces/jwt-module-options.interface.js";
 import { JWKS_PATH_TOKEN } from "./jwt.constants.js";
-import { assertJwksPath } from "./utils/assert-jwks-path.util.js";
 
 export const {
   ConfigurableModuleClass,
@@ -25,7 +24,6 @@ export const {
   .setExtras<Required<JwtModuleExtrasOptions>>(
     { path: "/.well-known/jwks.json", decorators: [Public()] },
     (definition, { path, decorators }) => {
-      assertJwksPath(path);
       const pathHost: DynamicModule = {
         global: true,
         module: class JwksPathHostModule {},
