@@ -12,7 +12,7 @@ const dynamicDatabaseImportSelector = `ImportExpression:matches([source.value=${
 export const dynamicEntryDatabaseImport = {
   selector: dynamicDatabaseImportSelector,
   message:
-    "Access persistence and connection queries through a domain service instead of importing database modules dynamically.",
+    "Dynamic imports expose the entire persistence module. Call a domain service for database or connection queries.",
 };
 export const dynamicSupportDatabaseImport = {
   selector: dynamicDatabaseImportSelector,
@@ -87,6 +87,6 @@ export const supportRestrictedDatabaseImportsRule =
 
 export const entryRestrictedDatabaseImportsRule =
   createRestrictedDatabaseImportsRule(
-    "Run connection queries in a domain service instead of importing ConnectionManager in an entry or Mastra class.",
-    "Access persistence through a domain service instead of importing database handles in an entry or Mastra class.",
+    "Move the ConnectionManager query to a domain service and call that service from this entry.",
+    "Move the database operation to a domain service and inject that service into this entry.",
   );

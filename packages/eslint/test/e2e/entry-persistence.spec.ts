@@ -34,9 +34,9 @@ describe("entry persistence in application and library presets", () => {
       "node_modules/catalog/package.json":
         '{"name":"catalog","type":"module","types":"./index.d.ts"}',
       "node_modules/catalog/index.d.ts":
-        'export { Store as Catalog } from "./store.js"; export declare class CatalogService {}',
+        'export { Store as Catalog, NativeStore } from "./store.js"; export * as storage from "./store.js"; export interface Task { id: string } export declare class CatalogService {}',
       "node_modules/catalog/store.d.ts":
-        'import { EntityRepository, BaseEntity } from "@nest-boot/database"; export declare class Store extends EntityRepository<BaseEntity> {}',
+        'import { EntityRepository, BaseEntity } from "@nest-boot/database"; import { EntityRepository as Native } from "@mikro-orm/core"; export declare class Store extends EntityRepository<BaseEntity> {} export declare class NativeStore extends Native<BaseEntity> {} export interface Model { id: string }',
       [dir + "/orm.ts"]:
         'export { EntityManager as StoreManager } from "@mikro-orm/core";',
       [dir + "/dtos/task.inputs.ts"]: "export {};",
@@ -55,6 +55,13 @@ describe("entry persistence in application and library presets", () => {
         'void import("@nest-boot/database");',
         'import { StoreManager } from "../orm.js";',
         'import { TaskSubscriber } from "../subscribers/task.subscriber.js";',
+        'import { NativeStore } from "catalog";',
+        'import { storage } from "catalog";',
+        'import type * as Models from "catalog";',
+        'export type TaskId = Models.Task["id"];',
+        'import type * as Database from "catalog";',
+        "export type Store = Database.storage.Store;",
+        "export const repo = storage.Store;",
       ].join("\n");
     }
     await Promise.all(
@@ -91,7 +98,9 @@ describe("entry persistence in application and library presets", () => {
             "library-structure/layer-dependencies",
           ].includes(m.ruleId ?? ""),
       );
-      expect(messages.map((m) => m.line)).toEqual([1, 2, 3, 6, 7, 8]);
+      expect(messages.map((m) => m.line)).toEqual([
+        1, 2, 3, 6, 7, 8, 9, 10, 13,
+      ]);
     }
   });
 

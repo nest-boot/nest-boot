@@ -12,7 +12,6 @@ import {
   DATABASE_MODULE,
   typeInheritsDatabaseClass,
 } from "../utils/database.js";
-import { getSymbolOriginName } from "../utils/imports.js";
 import {
   isPersistenceHandle,
   persistenceModule,
@@ -27,6 +26,8 @@ type Dependency =
   | TSESTree.TSImportEqualsDeclaration
   | TSESTree.ExportNamedDeclaration
   | TSESTree.ExportAllDeclaration;
+
+const repositoryModules = [DATABASE_MODULE, "@mikro-orm/core"];
 
 const supportRoles = new Set([
   "connection-definition",
@@ -60,9 +61,9 @@ export function createLayerDependencyRule(
       schema: [],
       messages: {
         entry:
-          "Access persistence through a domain service instead of depending on a repository or subscriber in an entry class.",
+          "This entry imports a database handle, repository, or subscriber. Call a domain service for persistence.",
         mastra:
-          "Delegate persistence to a domain service; a Mastra provider cannot depend on a repository, subscriber, or application entry.",
+          "A Mastra provider imports a database handle, repository, subscriber, or application entry. Delegate the operation to a domain service.",
         service:
           "A service cannot depend on a subscriber, controller, resolver, command, processor, or scheduler; move shared domain logic into a service.",
         subscriber:
@@ -115,11 +116,12 @@ export function createLayerDependencyRule(
           (isEntry || isMastra) &&
           symbol &&
           symbol.flags & ts.SymbolFlags.Class &&
-          getSymbolOriginName(symbol, DATABASE_MODULE) !== "EntityRepository" &&
+          !isPersistenceHandle(symbol) &&
           typeInheritsDatabaseClass(
             checker.getDeclaredTypeOfSymbol(symbol),
             checker,
             "EntityRepository",
+            repositoryModules,
           )
         ) {
           return true;
@@ -178,7 +180,7 @@ export function createLayerDependencyRule(
       }
 
       /**
-       * Follows aliases and local namespace exports to their original declarations.
+       * Follows aliases and namespace exports to their original declarations.
        * @param symbol - Imported or re-exported symbol.
        * @param visited - Module symbols already inspected for this dependency.
        * @param checkHandles - Also check for handles imported through a re-export.
@@ -203,12 +205,13 @@ export function createLayerDependencyRule(
         }
         if (
           !(symbol.flags & ts.SymbolFlags.Module) ||
-          !symbol.declarations?.some(
-            (declaration) =>
-              !program.isSourceFileFromExternalLibrary(
-                declaration.getSourceFile(),
-              ),
-          )
+          (!checkHandles &&
+            !symbol.declarations?.some(
+              (declaration) =>
+                !program.isSourceFileFromExternalLibrary(
+                  declaration.getSourceFile(),
+                ),
+            ))
         ) {
           return false;
         }
@@ -294,10 +297,12 @@ export function createLayerDependencyRule(
           node.type === AST_NODE_TYPES.TSImportType ||
           node.type === AST_NODE_TYPES.ImportExpression ||
           node.type === AST_NODE_TYPES.ExportAllDeclaration ||
-          node.specifiers.some(
-            (specifier) =>
-              specifier.type === AST_NODE_TYPES.ImportNamespaceSpecifier,
-          )
+          (node.type === AST_NODE_TYPES.ImportDeclaration &&
+            (!(isEntry || isMastra) || node.importKind !== "type") &&
+            node.specifiers.some(
+              (specifier) =>
+                specifier.type === AST_NODE_TYPES.ImportNamespaceSpecifier,
+            ))
         ) {
           restricted = checker
             .getExportsOfModule(target)
@@ -305,13 +310,43 @@ export function createLayerDependencyRule(
               pointsToRestricted(member, visited, checkHandles),
             );
         } else {
-          restricted = node.specifiers.some((specifier) =>
-            pointsToRestricted(
-              symbolAt(specifier.local),
-              visited,
-              checkHandles,
-            ),
-          );
+          restricted = node.specifiers.some((specifier) => {
+            const symbol = symbolAt(specifier.local);
+            if (
+              (isEntry || isMastra) &&
+              node.type === AST_NODE_TYPES.ImportDeclaration &&
+              (node.importKind === "type" ||
+                ("importKind" in specifier &&
+                  specifier.importKind === "type")) &&
+              symbol &&
+              symbol.flags & ts.SymbolFlags.Alias &&
+              checker.getAliasedSymbol(symbol).flags & ts.SymbolFlags.Module
+            ) {
+              // A type-only namespace cannot provide a value for injection.
+              // Check its referenced members, including nested qualified names.
+              return context.sourceCode
+                .getDeclaredVariables(specifier)
+                .some((binding) =>
+                  binding.references.some(({ identifier }) => {
+                    let name: ts.Node = esTreeNodeToTSNodeMap.get(identifier);
+                    while (
+                      ts.isQualifiedName(name.parent) &&
+                      name.parent.left === name
+                    ) {
+                      name = name.parent;
+                    }
+                    return pointsToRestricted(
+                      checker.getSymbolAtLocation(
+                        ts.isQualifiedName(name) ? name.right : name,
+                      ),
+                      visited,
+                      checkHandles,
+                    );
+                  }),
+                );
+            }
+            return pointsToRestricted(symbol, visited, checkHandles);
+          });
         }
         if (restricted) {
           context.report({
