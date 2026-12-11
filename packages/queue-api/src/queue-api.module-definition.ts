@@ -7,15 +7,15 @@ import { JobResolver } from "./resolvers/job.resolver.js";
 export const { ConfigurableModuleClass } =
   new ConfigurableModuleBuilder<object>()
     .setClassMethodName("forRoot")
-    .setExtras<QueueApiModuleExtrasOptions>(
-      { decorators: undefined },
-      (definition, extras) => ({
+    .setExtras<Required<QueueApiModuleExtrasOptions>>(
+      { decorators: [] },
+      (definition, { decorators }) => ({
         ...definition,
         providers: [
           ...(definition.providers ?? []),
           {
             provide: JobResolver,
-            useClass: configureResolver(JobResolver, extras),
+            useClass: configureResolver(JobResolver, { decorators }),
           },
         ],
         exports: [...(definition.exports ?? []), JobResolver],

@@ -19,13 +19,13 @@ describe("ConfigurableModuleBuilder", () => {
       })
         .setClassMethodName("forRoot")
         .setFactoryMethodName("createCustomOptions")
-        .setExtras<{ tag?: string }>(
+        .setExtras<{ tag: string }>(
           { tag: "default" },
-          (definition, extras) => ({
+          (definition, { tag }) => ({
             ...definition,
             providers: [
               ...(definition.providers ?? []),
-              { provide: "EXTRA_TAG", useValue: extras.tag },
+              { provide: "EXTRA_TAG", useValue: tag },
             ],
           }),
         )

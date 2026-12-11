@@ -20,15 +20,15 @@ import {
 export const { ConfigurableModuleClass } =
   new ConfigurableModuleBuilder<UploadModuleOptions>()
     .setClassMethodName("forRoot")
-    .setExtras<ConfigureResolverOptions>(
-      { decorators: undefined },
-      (definition, extras) => ({
+    .setExtras<Required<ConfigureResolverOptions>>(
+      { decorators: [] },
+      (definition, { decorators }) => ({
         ...definition,
         providers: [
           ...(definition.providers ?? []),
           {
             provide: UploadResolver,
-            useClass: configureResolver(UploadResolver, extras),
+            useClass: configureResolver(UploadResolver, { decorators }),
           },
         ],
         exports: [...(definition.exports ?? []), UploadResolver],

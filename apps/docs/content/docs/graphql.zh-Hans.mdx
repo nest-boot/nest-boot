@@ -219,11 +219,11 @@ import { StatusResolver } from "./resolvers/status.resolver.js";
 export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
   new ConfigurableModuleBuilder<object>()
     .setClassMethodName("forRoot")
-    .setExtras<ConfigureResolverOptions>(
-      { decorators: undefined },
-      (definition, extras) => {
+    .setExtras<Required<ConfigureResolverOptions>>(
+      { decorators: [] },
+      (definition, { decorators }) => {
         const ConfiguredResolver = configureResolver(StatusResolver, {
-          decorators: extras.decorators,
+          decorators,
         });
 
         return {

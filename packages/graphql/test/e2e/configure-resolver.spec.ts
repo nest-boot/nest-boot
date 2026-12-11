@@ -68,15 +68,15 @@ const { ConfigurableModuleClass } = new ConfigurableModuleBuilder<
   Record<string, never>
 >()
   .setClassMethodName("forRoot")
-  .setExtras<{ decorators?: readonly ClassDecorator[] }>(
+  .setExtras<{ decorators: readonly ClassDecorator[] }>(
     { decorators: [] },
-    (definition, extras) => ({
+    (definition, { decorators }) => ({
       ...definition,
       providers: [
         ...(definition.providers ?? []),
         {
           provide: WidgetResolver,
-          useClass: configureResolver(WidgetResolver, extras),
+          useClass: configureResolver(WidgetResolver, { decorators }),
         },
       ],
       exports: [...(definition.exports ?? []), WidgetResolver],

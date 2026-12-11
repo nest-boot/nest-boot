@@ -191,7 +191,7 @@ import {
 import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
-import type { SmsModuleExtras } from "./interfaces/sms-module-extras.interface.js";
+import type { SmsModuleExtrasOptions } from "./interfaces/sms-module-extras-options.interface.js";
 import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
 
 export const {
@@ -201,7 +201,7 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<SmsModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<Required<SmsModuleExtras>>(
+  .setExtras<Required<SmsModuleExtrasOptions>>(
     { webhook: {} },
     (definition, { webhook }) => {
       if (webhook === false) return definition;
