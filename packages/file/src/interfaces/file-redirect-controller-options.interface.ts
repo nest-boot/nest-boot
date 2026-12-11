@@ -1,6 +1,6 @@
 /** Synchronous controller mount options for `FileRedirectController`. */
 export interface FileRedirectControllerOptions {
-  /** Static route path under the Nest global prefix. Defaults to `"files"`. */
+  /** Route prefix used in signed URLs, relative to the Nest global prefix. Defaults to `"files"`. */
   path?: string;
 
   /**

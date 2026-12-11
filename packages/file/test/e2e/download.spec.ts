@@ -430,12 +430,3 @@ it.each([
     }
   },
 );
-
-it("rejects dynamic segments in the signed download path", () => {
-  expect(() =>
-    FileModule.forRoot({
-      s3: { bucket: "files" },
-      fileRedirectController: { path: "/files/:id" },
-    }),
-  ).toThrow("File redirect path must contain only static URL segments");
-});
