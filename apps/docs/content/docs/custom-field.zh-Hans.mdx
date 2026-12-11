@@ -21,7 +21,7 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 1. 在 `Issue` 所属的业务模块中导入 `CustomFieldModule.forFeature([Issue])`。每个宿主只注册一次。整个应用至少要注册一个宿主，GraphQL 才能生成 `CustomFieldOwnerType` 枚举。业务模块可以直接注入 `CustomFieldService`，无需在 `AppModule` 中额外导入。
 2. 只使用 `CustomFieldService` 的模块可以直接导入 `CustomFieldModule`，由其他业务模块注册宿主。
 
-`CustomFieldModule` 提供字段定义的查询和变更操作，并为 `HasCustomFields` 提供共享的字段解析器。在每个宿主的 GraphQL 对象类型上声明 `implements: () => [HasCustomFields]`，即可查询 `customField` 和 `customFields`。所有宿主共享核心模块中的服务、`CustomFieldDefinition` 实体注册和定时清理任务。
+`CustomFieldModule` 提供字段定义的查询和变更操作，并为 `HasCustomFields` 提供共享的字段解析器。GraphQL 宿主实体使用 `mixinCustomFields` 后，即可查询 `customField` 和 `customFields`。所有宿主共享核心模块中的服务、`CustomFieldDefinition` 实体注册和定时清理任务。
 
 Nest Boot 收集各模块通过 `forFeature()` 注册的宿主，然后在生成 schema 前调用 `registerEnumType()`。例如，`Issue` 和 `Project` 对应枚举成员 `ISSUE` 和 `PROJECT`。每个进程只设置一次枚举。通过 `@nest-boot/common` 的 `NestFactory` 启动应用。重启或更换宿主时，请使用新的进程。生成的 SDL 和在已配置应用中直接调用 `GraphQLSchemaFactory.create()` 都会包含这些成员。
 
@@ -76,18 +76,19 @@ export class IssueModule {}
 
 `HasCustomFields` 同时声明实体上 JSONB 属性的 TypeScript 类型和 GraphQL 接口。请勿直接公开存储的 JSON 文档。共享解析器会先检查权限，再按请求的键返回字段值。
 
-在 `mixinWorkspace(BaseEntity)` 之上叠加 `mixinCustomFields(...)`，并在 `@ObjectType` 中声明 `implements: () => [HasCustomFields]`：
+在 `mixinWorkspace(BaseEntity)` 之上叠加 `mixinCustomFields(...)`。该 mixin 会声明 GraphQL 接口。
+
+让具体的 `@ObjectType()` 直接继承该 mixin，或在两者之间只使用带 GraphQL 装饰器的基类。如果中间有普通基类，在具体对象类型上声明 `implements: () => [HasCustomFields]`。
 
 ```typescript title="src/app/issue/entities/issue.entity.ts"
 import { t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { mixinWorkspace } from "@nest-boot/auth";
-import { HasCustomFields, mixinCustomFields } from "@nest-boot/custom-field";
+import { mixinCustomFields } from "@nest-boot/custom-field";
 import { BaseEntity } from "@nest-boot/database";
 import { Field, ObjectType } from "@nest-boot/graphql";
 
 @ObjectType({
-  implements: () => [HasCustomFields],
   description: "A workspace issue supporting dynamic custom fields.",
 })
 @Entity()
@@ -261,7 +262,7 @@ export class IssueService {
 
 ## 在 GraphQL 中查询自定义字段
 
-所有声明了 `@ObjectType({ implements: () => [HasCustomFields] })` 的宿主类型都会自动获得两个内置 DataLoader 批处理的 GraphQL 字段：
+使用 `mixinCustomFields` 的 GraphQL 对象类型会公开两个支持 DataLoader 批处理的字段：
 
 - `customField(key: String!): CustomField`：按 `key` 读取单个自定义字段。若定义不存在或调用方当前 `WorkspaceRole` 不在 `readRoles` 中则返回 `null`；若定义可读但当前记录未赋值，则返回对象且 `jsonValue` 为 `null`。
 - `customFields(keys: [String!]!): [CustomField]!`：按传入的 `keys` 顺序批量解析最多 128 个自定义字段，复杂度计费为 `Math.max(1, keys.length * (1 + childComplexity))`。

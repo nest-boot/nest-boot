@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { BaseEntity } from "@nest-boot/database";
 import {
   Field,
   GraphQLModule,
@@ -22,19 +23,29 @@ import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.i
 import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
 import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
+import { mixinCustomFields } from "../../src/utils/mixin-custom-fields.util.js";
 import { compileCustomFieldModule } from "../custom-field-module.fixture.js";
 
-class Owner implements CustomFieldOwner {
-  id!: string;
+@ObjectType({ isAbstract: true })
+abstract class Owner
+  extends mixinCustomFields(BaseEntity)
+  implements CustomFieldOwner
+{
   workspace!: CustomFieldOwner["workspace"];
-  customFields!: CustomFieldOwner["customFields"];
 }
-@ObjectType({ implements: () => [HasCustomFields] })
+@ObjectType()
 class Issue extends Owner {
   @Field(() => ID) declare id: string;
 }
+abstract class ProjectOwner
+  extends mixinCustomFields(BaseEntity)
+  implements CustomFieldOwner
+{
+  workspace!: CustomFieldOwner["workspace"];
+}
+
 @ObjectType({ implements: () => [HasCustomFields] })
-class Project extends Owner {
+class Project extends ProjectOwner {
   @Field(() => ID) declare id: string;
 }
 @Resolver()

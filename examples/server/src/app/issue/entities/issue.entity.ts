@@ -13,7 +13,7 @@ import {
   WorkspaceManyToOne,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import { HasCustomFields, mixinCustomFields } from '@nest-boot/custom-field';
+import { mixinCustomFields } from '@nest-boot/custom-field';
 import {
   BaseEntity,
   mixinPosition,
@@ -35,7 +35,6 @@ import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js'
 import { Project } from '@/app/project/entities/project.entity.js';
 
 @ObjectType({
-  implements: () => [HasCustomFields],
   description:
     'A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields.',
 })

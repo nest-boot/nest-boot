@@ -21,7 +21,7 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 1. Import `CustomFieldModule.forFeature([Issue])` in the domain module that owns `Issue`. Register each owner once and register at least one owner across the application so GraphQL can build the `CustomFieldOwnerType` enum. The feature exports `CustomFieldService` through `CustomFieldModule`. No extra import in `AppModule` is needed.
 2. If a module only needs `CustomFieldService`, import `CustomFieldModule` directly. Another module must register the owner.
 
-`CustomFieldModule` provides the definition queries and mutations and a shared resolver for `HasCustomFields`. Declare `implements: () => [HasCustomFields]` on each owner’s GraphQL object type to expose `customField` and `customFields`. The core module shares the service, the `CustomFieldDefinition` entity registration and the retention scheduler across all owners.
+`CustomFieldModule` provides the definition queries and mutations and a shared resolver for `HasCustomFields`. Compose `mixinCustomFields` on each GraphQL owner to expose `customField` and `customFields`. The core module shares the service, the `CustomFieldDefinition` entity registration and the retention scheduler across all owners.
 
 Nest Boot collects the owners registered via `forFeature()` and calls `registerEnumType()` before building the schema. For example, `Issue` and `Project` become the enum members `ISSUE` and `PROJECT`. The enum is set once per process. Start the application through `NestFactory` from `@nest-boot/common` and use a fresh process to restart or change the registered owners. Both the generated SDL and a direct `GraphQLSchemaFactory.create()` call on the configured application include these members.
 
@@ -76,18 +76,19 @@ export class IssueModule {}
 
 `HasCustomFields` serves as both the TypeScript contract for the JSONB property and the GraphQL interface. Keep the stored document private. The shared resolver checks permissions before returning values for the requested keys.
 
-Compose `mixinCustomFields(...)` on top of `mixinWorkspace(BaseEntity)` and declare `implements: () => [HasCustomFields]` on `@ObjectType`:
+Compose `mixinCustomFields(...)` on top of `mixinWorkspace(BaseEntity)`. The mixin supplies the GraphQL interface.
+
+Keep it directly below the concrete `@ObjectType()` or under other GraphQL-decorated bases. If a plain base class sits in between, declare `implements: () => [HasCustomFields]` on the concrete object type.
 
 ```typescript title="src/app/issue/entities/issue.entity.ts"
 import { t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { mixinWorkspace } from "@nest-boot/auth";
-import { HasCustomFields, mixinCustomFields } from "@nest-boot/custom-field";
+import { mixinCustomFields } from "@nest-boot/custom-field";
 import { BaseEntity } from "@nest-boot/database";
 import { Field, ObjectType } from "@nest-boot/graphql";
 
 @ObjectType({
-  implements: () => [HasCustomFields],
   description: "A workspace issue supporting dynamic custom fields.",
 })
 @Entity()
@@ -261,7 +262,7 @@ export class IssueService {
 
 ## Querying Custom Fields in GraphQL
 
-Every `@ObjectType({ implements: () => [HasCustomFields] })` automatically gains two DataLoader-batched GraphQL fields:
+GraphQL objects using `mixinCustomFields` expose two DataLoader-batched fields:
 
 - `customField(key: String!): CustomField`: Resolves a single custom field by `key` (returns `null` when the key does not exist or the caller's `WorkspaceRole` is not in `readRoles`; returns `jsonValue: null` when the definition exists and is readable, with no value set on the record).
 - `customFields(keys: [String!]!): [CustomField]!`: Resolves up to 128 keys in the exact order requested, charging `Math.max(1, keys.length * (1 + childComplexity))` query complexity points.

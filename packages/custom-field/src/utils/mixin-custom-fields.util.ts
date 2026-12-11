@@ -2,13 +2,13 @@ import { defineEntity, type EntityCtor, p } from "@mikro-orm/core";
 import { BaseEntity } from "@nest-boot/database";
 import { ObjectType } from "@nest-boot/graphql";
 
-import type { HasCustomFields } from "../interfaces/has-custom-fields.interface.js";
+import { HasCustomFields } from "../interfaces/has-custom-fields.interface.js";
 import type { JsonValue } from "../types/json-value.type.js";
 
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 
 /**
- * Extends a `BaseEntity` subclass with a definition-ID keyed JSON document.
+ * Adds custom field storage and the GraphQL interface to a `BaseEntity` subclass.
  * @param base - The `BaseEntity` subclass to extend.
  * @returns An abstract mapped superclass.
  */
@@ -43,7 +43,9 @@ export function mixinCustomFields<TBase extends EntityCtor<BaseEntity>>(
     indexes: [{ properties: ["customFields"], type: "gin" }],
   });
   schema.setClass(schema.class);
-  ObjectType({ isAbstract: true })(schema.class);
+  ObjectType({ isAbstract: true, implements: () => [HasCustomFields] })(
+    schema.class,
+  );
 
   const created = schema.class as EntityCtor<
     InstanceType<TBase> & HasCustomFields

@@ -16,8 +16,9 @@ description: Add workspace-scoped dynamic custom fields, role-restricted field d
    - In service-only modules that do not own custom fields but inject `CustomFieldService`, import bare `CustomFieldModule`.
 
 2. **Compose `mixinCustomFields` (`HasCustomFields`) on the entity and `mixinCustomFieldsInput` on DTOs.**
-   - Use `HasCustomFields` for both the TypeScript property contract and the GraphQL interface. Leave the JSONB property undecorated by `@Field` so all GraphQL reads use the shared resolver's permission checks.
-   - Entity: `@ObjectType({ implements: () => [HasCustomFields] }) @Entity() export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity))` — adds a `GIN`-indexed `customFields` JSONB column (`defaultRaw: "'{}'::jsonb"`) keyed internally by `CustomFieldDefinition.id`.
+   - `mixinCustomFields` supplies the `HasCustomFields` property contract and GraphQL interface. Leave the JSONB property undecorated by `@Field` so all GraphQL reads use the shared resolver's permission checks.
+   - Keep GraphQL-decorated bases adjacent. Declare `implements: () => [HasCustomFields]` on the concrete `@ObjectType` if a plain superclass separates it from the mixin.
+   - Entity: `@ObjectType() @Entity() export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity))` — adds a `GIN`-indexed `customFields` JSONB column (`defaultRaw: "'{}'::jsonb"`) keyed internally by `CustomFieldDefinition.id`.
    - Input DTOs: `export class CreateIssueInput extends mixinCustomFieldsInput()` (adds `customFields?: CustomFieldValueInput[] | null` validated by `changesSchema.nullish()`), and `UpdateIssueInput extends ZodPartialType(CreateIssueInput, PartialType)`.
 
 3. **Grant unconditional `manage` ability for definition writes and respect `readRoles` / `writeRoles` invariants.**
