@@ -51,7 +51,7 @@ import { CommentModule } from "@/app/comment/comment.module.js";
 export class AppModule {}
 ```
 
-When using `FileModule.forRootAsync`, pass structural `FileModuleExtras` (`fileRedirectController`, `temporaryFileUploadResolver`) synchronously at the top level and return runtime `FileModuleOptions` (`s3`, `upload`, `redirect`, `queue`) from `useFactory`.
+When using `FileModule.forRootAsync`, pass structural `FileModuleExtrasOptions` (`fileRedirectController`, `temporaryFileUploadResolver`) synchronously at the top level and return runtime `FileModuleOptions` (`s3`, `upload`, `redirect`, `queue`) from `useFactory`.
 
 ### Environment Variables
 

@@ -19,6 +19,8 @@ await app.listen(3000);
 
 `ConfigurableModuleBuilder` extends Nest's `ConfigurableModuleBuilder` so `forRoot(options)` / `forRootAsync(options)` configures module options at most once per application while direct module imports (`imports: [XxxModule]`) share the same singleton `XxxCoreModule` providers.
 
+The third argument to a `setExtras()` transform is the dynamic module that holds the options providers. Use it to register and export values needed by the singleton core module.
+
 Use `build({})` when `{}` is a valid default for the module. The generated synchronous method then accepts `forRoot()` and supplies those defaults to the options provider. Plain `build()` keeps the options argument required.
 
 ## `@Public()`
@@ -29,27 +31,31 @@ import { IS_PUBLIC_KEY, Public } from "@nest-boot/common";
 
 Apply `@Public()` to a controller or route handler to mark it as publicly accessible (`IS_PUBLIC_KEY` metadata set to `true`), or `@Public(false)` to override a class-level marker on a specific handler.
 
-## `configureController`
+## `createDynamicController`
 
-Use `configureController(BaseController, { path, decorators })` inside `ConfigurableModuleBuilder.setExtras()` to create an isolated controller subclass with custom route `path` and class `decorators` (including `@Public()`, `@UseGuards()`, `@UseInterceptors()`, `@UsePipes()`, and `@UseFilters()`) synchronously before NestJS scans module metadata:
+Use `createDynamicController` to decorate a controller subclass before Nest scans the routes. Decorators cannot replace the controller class. The final `Controller()` sets the controller options, including scope and host.
 
 ```ts
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
   Public,
 } from "@nest-boot/common";
+import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 export const { ConfigurableModuleClass } =
   new ConfigurableModuleBuilder<WebhookModuleOptions>()
     .setClassMethodName("forRoot")
-    .setExtras<{ path?: string; decorators?: readonly ClassDecorator[] }>(
+    .setExtras<{ path: string; decorators: readonly ClassDecorator[] }>(
       { path: "/webhooks", decorators: [Public()] },
-      (definition, extras) => ({
+      (definition, { path, decorators }) => ({
         ...definition,
         controllers: [
           ...(definition.controllers ?? []),
-          configureController(WebhookController, extras),
+          createDynamicController(WebhookController, [
+            ...decorators,
+            Controller({ path, version: VERSION_NEUTRAL }),
+          ]),
         ],
       }),
     )

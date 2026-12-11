@@ -2,6 +2,9 @@ import type { HttpAdapterHost } from "@nestjs/core";
 import { Registry, type RegistryContentType } from "prom-client";
 
 import { MetricsController } from "./metrics.controller.js";
+
+class TestMetricsController extends MetricsController {}
+
 describe("MetricsController", () => {
   it("should return metrics serialized by the module registry", async () => {
     const exposition =
@@ -10,7 +13,7 @@ describe("MetricsController", () => {
       "test_counter 1\n";
     const metrics = vi.fn().mockResolvedValue(exposition);
     const setHeader = vi.fn();
-    const controller = new MetricsController(
+    const controller = new TestMetricsController(
       {
         contentType:
           "application/openmetrics-text; version=1.0.0; charset=utf-8",
@@ -35,7 +38,7 @@ describe("MetricsController", () => {
     const error = new Error("serialization failed");
     const metrics = vi.fn().mockRejectedValue(error);
     const setHeader = vi.fn();
-    const controller = new MetricsController(
+    const controller = new TestMetricsController(
       {
         contentType: "text/plain; version=0.0.4; charset=utf-8",
         metrics,

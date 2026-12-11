@@ -1,5 +1,3 @@
-import { request as httpRequest } from "node:http";
-
 import { Mastra } from "@mastra/core/mastra";
 import { AuthAbility } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
@@ -624,50 +622,4 @@ describe("MastraModule HTTP & Studio (e2e)", () => {
       }
     },
   );
-
-  it("preserves server path and VERSION_NEUTRAL when decorators includes @Controller({ host })", async () => {
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        MastraServerModule.forRoot({
-          path: "/api/host-mastra",
-          decorators: [Controller({ host: "mastra.example.test" })],
-        }),
-      ],
-      providers: [WriterAgent],
-    }).compile();
-
-    const app = moduleRef.createNestApplication();
-    app.useLogger(false);
-    app.enableVersioning({
-      type: VersioningType.URI,
-      defaultVersion: "1",
-    });
-    await app.listen(0, "127.0.0.1");
-
-    try {
-      const url = await app.getUrl();
-      expect((await fetch(`${url}/api/host-mastra/agents`)).status).toBe(404);
-
-      const hostMatchedStatus = await new Promise<number>((resolve, reject) => {
-        const req = httpRequest(
-          `${url}/api/host-mastra/agents`,
-          { headers: { host: "mastra.example.test" } },
-          (res) => {
-            res.resume();
-            res.on("end", () => {
-              resolve(res.statusCode ?? 0);
-            });
-          },
-        );
-        req.on("error", reject);
-        req.end();
-      });
-      expect(hostMatchedStatus).toBe(200);
-
-      const studioRes = await fetch(`${url}/api/host-mastra/studio/`);
-      expect(studioRes.status).toBe(404);
-    } finally {
-      await app.close();
-    }
-  });
 });

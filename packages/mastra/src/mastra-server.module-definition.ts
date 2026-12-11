@@ -16,15 +16,22 @@ import {
 import { GuardAuthorize } from "@nest-boot/auth";
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
 } from "@nest-boot/common";
-import type { DynamicModule } from "@nestjs/common";
-import { RouterModule } from "@nestjs/core";
+import {
+  Controller,
+  type DynamicModule,
+  VERSION_NEUTRAL,
+} from "@nestjs/common";
 
 import { MastraController } from "./controllers/mastra.controller.js";
-import { MASTRA_CONTROLLER_TYPE } from "./mastra.constants.js";
+import {
+  DEFAULT_MASTRA_SERVER_PREFIX,
+  MASTRA_CONTROLLER_TYPE,
+} from "./mastra.constants.js";
 import { MastraModule } from "./mastra.module.js";
 import { MastraStudioService } from "./services/mastra-studio.service.js";
+import type { MastraServerModuleExtrasOptions } from "./types/mastra-server-module-extras-options.type.js";
 import type { MastraServerModuleOptions } from "./types/mastra-server-module-options.type.js";
 import { resolveMastraServerPrefix } from "./utils/resolve-mastra-server-prefix.util.js";
 export const {
@@ -33,23 +40,24 @@ export const {
   OPTIONS_TYPE,
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<
-  Omit<MastraServerModuleOptions, "path" | "decorators" | "studio">
+  Omit<MastraServerModuleOptions, keyof MastraServerModuleExtrasOptions>
 >()
   .setClassMethodName("forRoot")
-  .setExtras<Pick<MastraServerModuleOptions, "path" | "decorators" | "studio">>(
-    { path: undefined, decorators: undefined, studio: true },
-    (definition, extras): DynamicModule => {
-      const prefix = resolveMastraServerPrefix(extras.path);
-      const controller = configureController(MastraController, {
-        decorators: extras.decorators ?? [GuardAuthorize("manage", Mastra)],
-      });
+  .setExtras<Required<MastraServerModuleExtrasOptions>>(
+    {
+      path: DEFAULT_MASTRA_SERVER_PREFIX,
+      decorators: [GuardAuthorize("manage", Mastra)],
+      studio: true,
+    },
+    (definition, { path, decorators, studio }): DynamicModule => {
+      const prefix = resolveMastraServerPrefix(path);
+      const controller = createDynamicController(MastraController, [
+        ...decorators,
+        Controller({ path: prefix, version: VERSION_NEUTRAL }),
+      ]);
       return {
         ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          MastraModule,
-          RouterModule.register([{ path: prefix, module: definition.module }]),
-        ],
+        imports: [...(definition.imports ?? []), MastraModule],
         controllers: [controller],
         providers: [
           ...(definition.providers ?? []),
@@ -63,7 +71,7 @@ export const {
               ...options,
               mastra,
               prefix,
-              studio: extras.studio !== false,
+              studio,
               auth: { enabled: false },
             }),
           },

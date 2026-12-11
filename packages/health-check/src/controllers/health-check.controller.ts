@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Get,
-  Res,
-  SetMetadata,
-  VERSION_NEUTRAL,
-} from "@nestjs/common";
+import { Controller, Get, Res, SetMetadata } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 
 import type { HealthCheckResult } from "../interfaces/health-check-result.interface.js";
@@ -13,8 +7,8 @@ import { HealthCheckService } from "../services/health-check.service.js";
 const CACHE_KEY_METADATA = "cache_module:cache_key";
 
 /** Exposes the application's aggregated health check endpoint. */
-@Controller({ version: VERSION_NEUTRAL })
-export class HealthCheckController {
+@Controller()
+export abstract class HealthCheckController {
   /**
    * Creates the health check controller.
    * @param healthCheckService - Service that executes the registered indicators

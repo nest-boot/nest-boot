@@ -6,18 +6,15 @@ import {
   Param,
   Query,
   Res,
-  Version,
-  VERSION_NEUTRAL,
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 
 import { MISSING_FILE_DOWNLOAD_SEGMENT } from "../file.constants.js";
 import { FileLinkService } from "../services/file-link.service.js";
-import { DEFAULT_FILE_PATH } from "../utils/resolve-download-path.util.js";
 
 /** Validates storage download requests and redirects to S3. */
-@Controller(DEFAULT_FILE_PATH)
-export class FileRedirectController {
+@Controller()
+export abstract class FileRedirectController {
   /**
    * Creates a FileRedirectController instance.
    * @param fileLinkService - Service that verifies file links and resolves the redirect target.
@@ -36,7 +33,6 @@ export class FileRedirectController {
    */
   // Express 5 path-to-regexp named wildcard; Nest Boot HTTP packages target Express 5.
   @Get("*key")
-  @Version(VERSION_NEUTRAL)
   @Header("Cache-Control", "no-store")
   @Header("X-Content-Type-Options", "nosniff")
   async redirect(

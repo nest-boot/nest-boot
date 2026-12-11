@@ -164,12 +164,12 @@ export class AppModule {}
 
 ## API 参考
 
-### `JwtModuleOptions` 与 `JwksOptions`
+### `JwtModuleOptions` 与 `JwtModuleExtrasOptions`
 
 | 选项               | 类型                              | 默认值                     | 说明                                                                                                             |
 | ------------------ | --------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `issuer`           | `string`                          | `APP_URL`                  | 必填的 JWT `iss` 声明值。若 `issuer` 与 `APP_URL` 均未配置，启动时将抛出错误。                                   |
-| `path`             | `string`                          | `"/.well-known/jwks.json"` | 暴露公开 JSON Web Key Set 的字面量绝对 HTTP 路径（`VERSION_NEUTRAL`）。                                          |
+| `path`             | `string`                          | `"/.well-known/jwks.json"` | 暴露公开 JSON Web Key Set 的HTTP 路径（`VERSION_NEUTRAL`）。                                          |
 | `decorators`       | `ClassDecorator[]`                | `[Public()]`               | 应用于 `JwksController` 的类装饰器数组（支持元数据装饰器与 `@UseGuards` 等增强器）；传 `[]` 则遵循全局认证守卫。 |
 | `alg`              | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                | 生成新 `Jwk` 密钥对时使用的非对称 JWS 签名算法。                                                                 |
 | `rotationInterval` | `number`                          | `2592000`（30 天）         | 单个签名密钥用于签发新令牌的活跃时长（正整数秒）。                                                               |
@@ -188,7 +188,6 @@ export class AppModule {}
 
 | 成员       | 签名                                                                | 说明                                                                                      |
 | ---------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `jwksPath` | `string`                                                            | 已解析的公开 JWKS HTTP 路径。                                                             |
 | `sign`     | `(payload: JWTPayload, options: JwtSignOptions) => Promise<string>` | 使用活跃的数据库 `Jwk` 签发 JWT，必要时自动惰性创建或轮换密钥。                           |
 | `verify`   | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | 对照活跃期与宽限期内的 `Jwk` 公钥校验令牌；失败时抛出 `UnauthorizedException`。           |
 | `getJwks`  | `() => Promise<JSONWebKeySet>`                                      | 返回所有处于活跃期或宽限期内密钥的公开 `JSONWebKeySet`（含 `use: "sig"`、`kid`、`alg`）。 |

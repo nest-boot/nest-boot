@@ -74,11 +74,11 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-### `HealthCheckModuleOptions` 配置项
+### `HealthCheckModuleExtrasOptions` 配置项
 
 | 选项         | 类型               | 默认值       | 说明                                                                                                                                                                             |
 | ------------ | ------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`       | `string`           | `"/health"`  | 非空且首尾无空白的探测路由路径（例如 `"/readyz"`）。                                                                                                                             |
+| `path`       | `string`           | `"/health"`  | 探测路由路径（例如 `"/readyz"`）。                                                                                                                             |
 | `decorators` | `ClassDecorator[]` | `[Public()]` | 应用于控制器的类装饰器列表。同时支持元数据装饰器（`Public()`、`SkipThrottle()`）与 Nest 增强器（`UseGuards(...)`、`UseInterceptors(...)`、`UsePipes(...)`、`UseFilters(...)`）。 |
 
 ### 全局路由前缀排除与优雅停机钩子

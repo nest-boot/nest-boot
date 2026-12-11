@@ -1,12 +1,12 @@
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
+  Public,
 } from "@nest-boot/common";
-import { RouterModule } from "@nestjs/core";
+import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { HealthCheckController } from "./controllers/health-check.controller.js";
-import type { HealthCheckModuleOptions } from "./interfaces/health-check-module-options.interface.js";
-import { resolveHealthCheckOptions } from "./utils/resolve-health-check-options.util.js";
+import type { HealthCheckModuleExtrasOptions } from "./interfaces/health-check-module-extras-options.interface.js";
 
 export const {
   ConfigurableModuleClass,
@@ -15,21 +15,17 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<object>()
   .setClassMethodName("forRoot")
-  .setExtras<HealthCheckModuleOptions>(
-    { path: undefined, decorators: undefined },
-    (definition, extras) => {
-      const { path, decorators } = resolveHealthCheckOptions(extras);
-      return {
-        ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          RouterModule.register([{ path, module: definition.module }]),
-        ],
-        controllers: [
-          ...(definition.controllers ?? []),
-          configureController(HealthCheckController, { decorators }),
-        ],
-      };
-    },
+  .setExtras<Required<HealthCheckModuleExtrasOptions>>(
+    { path: "/health", decorators: [Public()] },
+    (definition, { path, decorators }) => ({
+      ...definition,
+      controllers: [
+        ...(definition.controllers ?? []),
+        createDynamicController(HealthCheckController, [
+          ...decorators,
+          Controller({ path, version: VERSION_NEUTRAL }),
+        ]),
+      ],
+    }),
   )
   .build({});

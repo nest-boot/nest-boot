@@ -16,7 +16,7 @@ import {
   UseInterceptors,
   VersioningType,
 } from "@nestjs/common";
-import { APP_GUARD, Reflector, RouterModule } from "@nestjs/core";
+import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { Observable } from "rxjs";
 
@@ -190,27 +190,29 @@ it.each([
     path: undefined,
     route: "files",
     excluded: false,
+    prefix: "",
   },
   {
     registration: "sync",
     path: "/media/download/",
     route: "media/download",
     excluded: false,
+    prefix: "gateway//api",
   },
   {
     registration: "async",
-    path: "assets/signed",
-    route: "assets/signed",
+    path: "assets//signed",
+    route: "assets//signed",
     excluded: true,
+    prefix: "gateway/api",
   },
 ] as const)(
   "mounts the $registration download route at $route (excluded: $excluded) with @Public() and a version-neutral GET",
-  async ({ registration, path: configuredPath, route, excluded }) => {
+  async ({ registration, path: configuredPath, route, excluded, prefix }) => {
     vi.stubEnv("S3_BUCKET", "files");
     getSignedUrlMock.mockResolvedValue(
       "https://files.example.com/image.png?signature=example",
     );
-    const prefix = registration === "default" ? "" : "gateway/api";
     const rootPath = registration === "async" ? "tenant-a" : "";
     const key =
       "files/2026/11/27/019b7cd3-9dad-71d1-80b4-00c04fd430c8.preview #? %.png";
@@ -259,13 +261,7 @@ it.each([
       }),
     }[registration];
     const module = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        registeredModule,
-        ...(registration === "async"
-          ? [RouterModule.register([{ path: "business", module: FileModule }])]
-          : []),
-      ],
+      imports: [FileTestModule, registeredModule],
       controllers: [ProtectedController],
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
     })
@@ -428,39 +424,5 @@ it.each([
       await app.close();
       vi.unstubAllEnvs();
     }
-  },
-);
-
-it.each([
-  [
-    "forRoot",
-    () =>
-      FileModule.forRoot({
-        s3: { bucket: "files" },
-        fileRedirectController: { path: "/files/:id" },
-      }),
-    "File redirect path must contain only static URL segments",
-  ],
-  [
-    "forRootAsync",
-    () =>
-      FileModule.forRootAsync({
-        useFactory: () => ({
-          s3: { bucket: "files" },
-          redirect: null as never,
-        }),
-      }),
-    "File redirect options must be an object",
-  ],
-] as const)(
-  "rejects invalid redirect options with %s",
-  async (_, register, message) => {
-    await expect(
-      (async () => {
-        await Test.createTestingModule({
-          imports: [FileTestModule, register()],
-        }).compile();
-      })(),
-    ).rejects.toThrow(message);
   },
 );

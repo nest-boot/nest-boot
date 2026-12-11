@@ -63,11 +63,11 @@ Out of the box, `MetricsModule`:
 
 ### Configuration Reference
 
-Endpoint routing (`MetricsEndpointOptions`) is configured synchronously at the top level of `forRoot` / `forRootAsync`, while collector settings (`MetricsModuleOptions` — all `prom-client` `DefaultMetricsCollectorConfiguration` options except `register`) are passed in `forRoot` or returned by `forRootAsync`'s `useFactory`:
+Endpoint routing (`MetricsModuleExtrasOptions`) is configured synchronously at the top level of `forRoot` / `forRootAsync`, while collector settings (`MetricsModuleOptions` — all `prom-client` `DefaultMetricsCollectorConfiguration` options except `register`) are passed in `forRoot` or returned by `forRootAsync`'s `useFactory`:
 
 | Option                         | Placement    | Type                     | Default               | Description                                                                                                              |
 | ------------------------------ | ------------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `path`                         | Top-level    | `string`                 | `"/metrics"`          | Non-empty trimmed HTTP path for the Prometheus scrape endpoint.                                                          |
+| `path`                         | Top-level    | `string`                 | `"/metrics"`          | HTTP path for the Prometheus scrape endpoint.                                                          |
 | `decorators`                   | Top-level    | `ClassDecorator[]`       | `[]`                  | Class decorators applied to `MetricsController` (for example `[Public()]` or `[Public(), UseGuards(ScrapeTokenGuard)]`). |
 | `prefix`                       | `useFactory` | `string`                 | `""`                  | Optional prefix prepended to all default Node.js process metric names (for example `"acme_"`).                           |
 | `labels`                       | `useFactory` | `Record<string, string>` | `{}`                  | Static labels attached to collected default metrics.                                                                     |

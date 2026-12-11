@@ -32,7 +32,7 @@ import { decodeJwt, decodeProtectedHeader } from "jose";
 import { type Observable } from "rxjs";
 
 import { Jwk } from "../../src/entities/jwk.entity.js";
-import type { JwksOptions } from "../../src/interfaces/jwks-options.interface.js";
+import type { JwtModuleExtrasOptions } from "../../src/interfaces/jwt-module-extras-options.interface.js";
 import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.interface.js";
 import { JwtModule } from "../../src/jwt.module.js";
 import { JwtService } from "../../src/services/jwt.service.js";
@@ -42,14 +42,16 @@ class CustomJwksException extends Error {}
 
 @Injectable()
 class InjectableJwksGuard implements CanActivate {
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(private readonly httpAdapterHost: HttpAdapterHost) {}
 
   canActivate(context: ExecutionContext): boolean {
     const req = context
       .switchToHttp()
       .getRequest<{ headers: Record<string, string | undefined> }>();
     if (req.headers["x-trigger-filter"] === "1") {
-      throw new CustomJwksException(this.jwtService.jwksPath);
+      throw new CustomJwksException(
+        this.httpAdapterHost.httpAdapter.getRequestUrl(req),
+      );
     }
     return req.headers["x-deny-jwks"] !== "1";
   }
@@ -57,27 +59,26 @@ class InjectableJwksGuard implements CanActivate {
 
 @Injectable()
 class InjectableJwksInterceptor implements NestInterceptor {
-  constructor(
-    private readonly jwtService: JwtService,
-    private readonly httpAdapterHost: HttpAdapterHost,
-  ) {}
+  constructor(private readonly httpAdapterHost: HttpAdapterHost) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     this.httpAdapterHost.httpAdapter.setHeader(
       context.switchToHttp().getResponse(),
       "x-jwks-path",
-      this.jwtService.jwksPath,
+      this.httpAdapterHost.httpAdapter.getRequestUrl(
+        context.switchToHttp().getRequest(),
+      ),
     );
     return next.handle();
   }
 }
 
-let instantiatedPipePath: string | undefined;
+let pipeJwtService: JwtService | undefined;
 
 @Injectable()
 class InjectableJwksPipe implements PipeTransform {
   constructor(jwtService: JwtService) {
-    instantiatedPipePath = jwtService.jwksPath;
+    pipeJwtService = jwtService;
   }
 
   transform(value: unknown): unknown {
@@ -166,7 +167,7 @@ describe("standalone JWT module", () => {
     vi.stubEnv("APP_URL", undefined);
     vi.stubEnv("CRYPT_SECRET", undefined);
     vi.stubEnv("APP_SECRET", undefined);
-    instantiatedPipePath = undefined;
+    pipeJwtService = undefined;
     await sharedOrm.em.getConnection().execute('truncate table "jwk"');
   });
 
@@ -218,8 +219,7 @@ describe("standalone JWT module", () => {
     });
     const jwt = app.get(JwtService);
     const crypt = app.get(CryptService);
-    expect(jwt.jwksPath).toBe("/.well-known/jwks.json");
-    app.setGlobalPrefix("api", { exclude: [jwt.jwksPath] });
+    app.setGlobalPrefix("api");
     await app.listen(0, "127.0.0.1");
     const url = await app.getUrl();
 
@@ -294,7 +294,6 @@ describe("standalone JWT module", () => {
     const url = await app.getUrl();
 
     const jwt = app.get(JwtService);
-    expect(jwt.jwksPath).toBe("/custom/jwks.json");
 
     const token = await jwt.sign(
       {},
@@ -338,7 +337,6 @@ describe("standalone JWT module", () => {
             defaultVersion: "1",
           });
           const jwt = createdApp.get(JwtService);
-          expect(jwt.jwksPath).toBe(path);
           vi.spyOn(jwt, "getJwks").mockResolvedValue({ keys: [] });
           return Promise.resolve();
         },
@@ -385,7 +383,7 @@ describe("standalone JWT module", () => {
         true,
       );
 
-      expect(instantiatedPipePath).toBe(path);
+      expect(pipeJwtService).toBe(app.get(JwtService));
 
       const okResponse = await fetch(`${url}${path}`);
       expect(okResponse.status).toBe(200);
@@ -734,7 +732,7 @@ describe("standalone JWT module", () => {
    * @returns URL of the listening server.
    */
   async function createApp(
-    overrides: JwtModuleOptions & JwksOptions = {},
+    overrides: JwtModuleOptions & JwtModuleExtrasOptions = {},
     prefix?: string,
     asyncOptions = false,
     exclude: string[] = [],

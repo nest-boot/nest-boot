@@ -9,7 +9,7 @@ import type { FileModuleOptions } from "../interfaces/file-module-options.interf
 import { resolveS3Options } from "./resolve-s-3-options.util.js";
 
 /**
- * Resolves and validates runtime `FileModuleOptions` from explicit options and `ConfigService`.
+ * Resolves runtime `FileModuleOptions` from explicit options and `ConfigService`.
  * @param options - Explicit runtime file module options, if provided.
  * @param configService - Nest Boot ConfigService instance.
  * @returns Resolved file module options with S3, upload, and redirect defaults merged.
@@ -19,23 +19,6 @@ export function resolveFileOptions(
   configService: ConfigService,
 ): FileModuleOptions {
   const rawOptions = options ?? {};
-  if (
-    rawOptions.upload !== undefined &&
-    (rawOptions.upload === null ||
-      typeof rawOptions.upload !== "object" ||
-      Array.isArray(rawOptions.upload))
-  ) {
-    throw new Error("File upload options must be an object");
-  }
-  if (
-    rawOptions.redirect !== undefined &&
-    (rawOptions.redirect === null ||
-      typeof rawOptions.redirect !== "object" ||
-      Array.isArray(rawOptions.redirect))
-  ) {
-    throw new Error("File redirect options must be an object");
-  }
-
   return {
     ...rawOptions,
     s3: resolveS3Options(rawOptions.s3, configService),

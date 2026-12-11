@@ -5,17 +5,19 @@ import {
   RAW_OPTIONS_TOKEN,
 } from "./auth.constants.js";
 import { AuthOptionsModule } from "./auth-options.module.js";
-import type { AuthFeatureOptions } from "./core/interfaces/auth-feature-options.interface.js";
 import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
+import type { AuthModuleExtrasOptions } from "./core/types/auth-module-extras-options.type.js";
 import { authResolvers } from "./core/utils/auth-resolvers.util.js";
 
 export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
-  new ConfigurableModuleBuilder<Omit<AuthModuleOptions, "features">>({
+  new ConfigurableModuleBuilder<
+    Omit<AuthModuleOptions, keyof AuthModuleExtrasOptions>
+  >({
     optionsInjectionToken: RAW_OPTIONS_TOKEN,
   })
     .setClassMethodName("forRoot")
-    .setExtras<{ features?: AuthFeatureOptions }>(
-      { features: undefined },
+    .setExtras<Required<AuthModuleExtrasOptions>>(
+      { features: {} },
       (definition, { features }) => ({
         ...definition,
         imports: [
@@ -28,7 +30,10 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
                 provide: BASE_MODULE_OPTIONS_TOKEN,
                 inject: [RAW_OPTIONS_TOKEN],
                 useFactory: (
-                  options: Omit<AuthModuleOptions, "features">,
+                  options: Omit<
+                    AuthModuleOptions,
+                    keyof AuthModuleExtrasOptions
+                  >,
                 ): AuthModuleOptions => ({
                   ...options,
                   features,

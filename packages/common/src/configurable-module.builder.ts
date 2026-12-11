@@ -42,6 +42,7 @@ export class ConfigurableModuleBuilder<
   private readonly userTransform?: (
     definition: DynamicModule,
     extras: ExtraModuleDefinitionOptions,
+    optionsHost: DynamicModule,
   ) => DynamicModule;
 
   /**
@@ -65,6 +66,7 @@ export class ConfigurableModuleBuilder<
       userTransform?: (
         definition: DynamicModule,
         extras: ExtraModuleDefinitionOptions,
+        optionsHost: DynamicModule,
       ) => DynamicModule;
     },
   ) {
@@ -91,7 +93,7 @@ export class ConfigurableModuleBuilder<
   /**
    * Registers extra DynamicModule definition options and an optional definition transform.
    * @param extras - Default values for extra options stripped from `MODULE_OPTIONS_TOKEN`.
-   * @param transformDefinition - Optional transform applied to the outer DynamicModule.
+   * @param transformDefinition - Optional transform receiving the outer module, extras, and the module hosting the options providers.
    * @returns A new builder carrying the configured extras.
    */
   setExtras<NextExtras>(
@@ -99,6 +101,7 @@ export class ConfigurableModuleBuilder<
     transformDefinition?: (
       definition: DynamicModule,
       extras: NextExtras,
+      optionsHost: DynamicModule,
     ) => DynamicModule,
   ): ConfigurableModuleBuilder<
     ModuleOptions,
@@ -238,42 +241,28 @@ export class ConfigurableModuleBuilder<
           },
         };
 
-        let wrappedDefinition: DynamicModule;
-        if (isTargetGlobal) {
-          wrappedDefinition = {
-            module: targetModule,
-            ...(innerDefinition.imports
-              ? { imports: innerDefinition.imports }
-              : {}),
-            providers: [
-              registrationIdProvider,
-              registrationGuardProvider,
-              ...(innerDefinition.providers ?? []),
-            ],
-            exports: [optionsToken],
-          };
-        } else {
-          const hostModule: DynamicModule = {
-            global: true,
-            module: ConfigurableOptionsHostModule,
-            ...(innerDefinition.imports
-              ? { imports: innerDefinition.imports }
-              : {}),
-            providers: [
-              registrationIdProvider,
-              registrationGuardProvider,
-              ...(innerDefinition.providers ?? []),
-            ],
-            exports: [optionsToken],
-          };
-          wrappedDefinition = {
-            module: targetModule,
-            imports: [hostModule, ...(innerDefinition.imports ?? [])],
-          };
-        }
+        const optionsHost: DynamicModule = {
+          ...(isTargetGlobal ? {} : { global: true }),
+          module: isTargetGlobal ? targetModule : ConfigurableOptionsHostModule,
+          ...(innerDefinition.imports
+            ? { imports: innerDefinition.imports }
+            : {}),
+          providers: [
+            registrationIdProvider,
+            registrationGuardProvider,
+            ...(innerDefinition.providers ?? []),
+          ],
+          exports: [optionsToken],
+        };
+        const wrappedDefinition: DynamicModule = isTargetGlobal
+          ? optionsHost
+          : {
+              module: targetModule,
+              imports: [optionsHost, ...(innerDefinition.imports ?? [])],
+            };
 
         return userTransform
-          ? userTransform(wrappedDefinition, extras)
+          ? userTransform(wrappedDefinition, extras, optionsHost)
           : wrappedDefinition;
       },
     );

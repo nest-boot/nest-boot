@@ -164,12 +164,12 @@ export class AppModule {}
 
 ## API Reference
 
-### `JwtModuleOptions` & `JwksOptions`
+### `JwtModuleOptions` & `JwtModuleExtrasOptions`
 
 | Option             | Type                              | Default                    | Description                                                                                                                                                       |
 | ------------------ | --------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `issuer`           | `string`                          | `APP_URL`                  | Required JWT `iss` claim value. Startup throws if both `issuer` and `APP_URL` are unset.                                                                          |
-| `path`             | `string`                          | `"/.well-known/jwks.json"` | Literal absolute HTTP route path serving the public JSON Web Key Set (`VERSION_NEUTRAL`).                                                                         |
+| `path`             | `string`                          | `"/.well-known/jwks.json"` | HTTP route path serving the public JSON Web Key Set (`VERSION_NEUTRAL`).                                                                         |
 | `decorators`       | `ClassDecorator[]`                | `[Public()]`               | Class decorators applied to `JwksController` (supports metadata decorators and Nest enhancers such as `@UseGuards`). Pass `[]` to require default authentication. |
 | `alg`              | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                | Asymmetric JWS algorithm used when generating new `Jwk` key pairs.                                                                                                |
 | `rotationInterval` | `number`                          | `2592000` (30 days)        | Positive integer seconds a signing key actively signs new tokens before rotating.                                                                                 |
@@ -188,7 +188,6 @@ export class AppModule {}
 
 | Member     | Signature                                                           | Description                                                                                                       |
 | ---------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `jwksPath` | `string`                                                            | Resolved HTTP path of the public JWKS endpoint.                                                                   |
 | `sign`     | `(payload: JWTPayload, options: JwtSignOptions) => Promise<string>` | Signs `payload` with an active database-backed `Jwk`, lazily creating or rotating keys as needed.                 |
 | `verify`   | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | Verifies `token` against active and grace-period `Jwk` public keys; throws `UnauthorizedException` on failure.    |
 | `getJwks`  | `() => Promise<JSONWebKeySet>`                                      | Returns the public `JSONWebKeySet` (`use: "sig"`, `kid`, `alg`) for all keys within their active or grace window. |

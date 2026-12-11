@@ -1,15 +1,13 @@
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
+  Public,
 } from "@nest-boot/common";
-import type { DynamicModule } from "@nestjs/common";
-import { RouterModule } from "@nestjs/core";
+import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { JwksController } from "./controllers/jwks.controller.js";
-import type { JwksOptions } from "./interfaces/jwks-options.interface.js";
+import type { JwtModuleExtrasOptions } from "./interfaces/jwt-module-extras-options.interface.js";
 import type { JwtModuleOptions } from "./interfaces/jwt-module-options.interface.js";
-import { JWKS_PATH_TOKEN } from "./jwt.constants.js";
-import { resolveJwksOptions } from "./utils/resolve-jwks-options.util.js";
 
 export const {
   ConfigurableModuleClass,
@@ -18,28 +16,17 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<JwtModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<JwksOptions>(
-    { path: undefined, decorators: undefined },
-    (definition, extras) => {
-      const { path, decorators } = resolveJwksOptions(extras);
-      const pathHost: DynamicModule = {
-        global: true,
-        module: class JwksPathHostModule {},
-        providers: [{ provide: JWKS_PATH_TOKEN, useValue: path }],
-        exports: [JWKS_PATH_TOKEN],
-      };
-      return {
-        ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          pathHost,
-          RouterModule.register([{ path, module: definition.module }]),
-        ],
-        controllers: [
-          ...(definition.controllers ?? []),
-          configureController(JwksController, { decorators }),
-        ],
-      };
-    },
+  .setExtras<Required<JwtModuleExtrasOptions>>(
+    { path: "/.well-known/jwks.json", decorators: [Public()] },
+    (definition, { path, decorators }) => ({
+      ...definition,
+      controllers: [
+        ...(definition.controllers ?? []),
+        createDynamicController(JwksController, [
+          ...decorators,
+          Controller({ path, version: VERSION_NEUTRAL }),
+        ]),
+      ],
+    }),
   )
   .build({});

@@ -10,20 +10,13 @@ import type { ConfigureResolverOptions } from "../interfaces/configure-resolver-
  * @param baseResolver - Base resolver class defining the GraphQL handlers.
  * @param options - Optional class decorators.
  * @returns An isolated subclass of `baseResolver`, or `baseResolver` unchanged when no decorators are given.
- * @throws {Error} When `decorators` is invalid or a decorator returns a replacement constructor.
+ * @throws {Error} When a decorator returns a replacement constructor.
  */
 export function configureResolver<TResolver extends object>(
   baseResolver: Type<TResolver>,
   options: ConfigureResolverOptions = {},
 ): Type<TResolver> {
   const { decorators = [] } = options;
-
-  if (
-    !Array.isArray(decorators) ||
-    decorators.some((decorator) => typeof decorator !== "function")
-  ) {
-    throw new Error("Resolver decorators must be an array of class decorators");
-  }
 
   if (decorators.length === 0) {
     return baseResolver;

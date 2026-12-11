@@ -1,13 +1,13 @@
 ---
 title: "Common"
-description: "Core Nest Boot v8 runtime and library primitives: @Public(), Singleton-Core ConfigurableModuleBuilder, configureController, and identifier types."
+description: "Core Nest Boot v8 runtime and library primitives: @Public(), Singleton-Core ConfigurableModuleBuilder, createDynamicController, and identifier types."
 ---
 
 `@nest-boot/common` provides the foundational runtime and compile-time primitives shared across Nest Boot v8 applications and reusable `@nest-boot/*` library packages:
 
 1. **`@Public()` (`IS_PUBLIC_KEY`)** — Route and GraphQL resolver metadata decorator for anonymous access.
 2. **`ConfigurableModuleBuilder`** — Nest Boot's non-global Singleton-Core configurable module factory.
-3. **`configureController`** — Synchronous helper that creates container-isolated controller subclasses with custom route paths and class enhancers inside `ConfigurableModuleBuilder.setExtras(...)`.
+3. **`createDynamicController`** — Synchronous helper that creates container-isolated controller subclasses with custom route paths and class enhancers inside `ConfigurableModuleBuilder.setExtras(...)`.
 4. **Compile-time identifier types** — `LowercaseIdentifier`, `KebabCaseIdentifier`, and `SnakeCaseIdentifier`.
 
 ## Installation
@@ -178,25 +178,20 @@ export class SmsModule extends ConfigurableModuleClass {}
 
 Applications register `SmsModule.forRoot()` / `SmsModule.forRootAsync(...)` once in `AppModule` and import the static `SmsModule` class in every domain module that injects `SmsService`.
 
-## 3. `configureController`
+## 3. `createDynamicController`
 
-When a reusable module exposes an HTTP endpoint (such as `/health`, `/metrics`, or `/api/mastra`) whose route `path` or class `decorators` (`Public()`, `UseGuards()`, `SkipThrottle()`) are configured via `forRoot` / `forRootAsync`, mutating `Reflect.defineMetadata` directly on the shared controller class leaks routes and guards across parallel Nest containers (such as concurrent E2E test suites).
-
-`configureController(BaseController, options?)` is a synchronous helper designed for `ConfigurableModuleBuilder.setExtras(...)`:
-
-- **No overrides**: When `path` is `undefined` and `decorators` is empty, it returns `BaseController` unchanged.
-- **Isolated subclass**: When `path` or `decorators` is provided, it creates a fresh subclass extending `BaseController` (preserving its `name`), applies every decorator in place (throwing immediately if a decorator returns a replacement constructor), and writes `@Controller(path)` metadata onto the subclass without mutating `BaseController`.
-- **Standard NestJS scanning**: Because `configureController` runs synchronously during `forRoot` / `forRootAsync`, NestJS scans the returned controller natively—supporting metadata decorators (`Public()`, `SkipThrottle()`) and enhancers (`@UseGuards`, `@UseInterceptors`, `@UsePipes`, `@UseFilters`) without runtime container patching.
+Use `createDynamicController(Base, decorators?, name?)` in `setExtras()` to create a subclass. Decorators run in array order. Apply `Controller({ path, version: VERSION_NEUTRAL })` last to register an unversioned endpoint. Decorators cannot replace the controller class. The final `Controller()` sets the controller options, including scope and host.
 
 ```ts title="packages/sms/src/sms.module-definition.ts"
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
   Public,
 } from "@nest-boot/common";
+import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { SmsDeliveryController } from "./controllers/sms-delivery.controller.js";
-import type { SmsModuleExtras } from "./interfaces/sms-module-extras.interface.js";
+import type { SmsModuleExtrasOptions } from "./interfaces/sms-module-extras-options.interface.js";
 import type { SmsModuleOptions } from "./interfaces/sms-module-options.interface.js";
 
 export const {
@@ -206,21 +201,24 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<SmsModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<SmsModuleExtras>({ webhook: undefined }, (definition, extras) => {
-    if (extras.webhook === false) {
-      return definition;
-    }
+  .setExtras<Required<SmsModuleExtrasOptions>>(
+    { webhook: {} },
+    (definition, { webhook }) => {
+      if (webhook === false) return definition;
 
-    const webhookController = configureController(SmsDeliveryController, {
-      path: extras.webhook?.path ?? "webhooks/sms",
-      decorators: extras.webhook?.decorators ?? [Public()],
-    });
-
-    return {
-      ...definition,
-      controllers: [...(definition.controllers ?? []), webhookController],
-    };
-  })
+      const { path = "webhooks/sms", decorators = [Public()] } = webhook;
+      return {
+        ...definition,
+        controllers: [
+          ...(definition.controllers ?? []),
+          createDynamicController(SmsDeliveryController, [
+            ...decorators,
+            Controller({ path, version: VERSION_NEUTRAL }),
+          ]),
+        ],
+      };
+    },
+  )
   .build({});
 ```
 

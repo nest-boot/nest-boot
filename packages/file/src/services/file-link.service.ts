@@ -11,6 +11,7 @@ import {
 import { ApplicationConfig } from "@nestjs/core";
 
 import {
+  DEFAULT_FILE_PATH,
   DEFAULT_FILE_URL_EXPIRES_IN,
   FILE_REDIRECT_PATH,
   MISSING_FILE_DOWNLOAD_SEGMENT,
@@ -24,7 +25,6 @@ import { getFilePreviewHeaders } from "../utils/get-file-preview-headers.util.js
 import { isPermanentFileKey } from "../utils/is-permanent-file-key.util.js";
 import { isValidLifetimeSeconds } from "../utils/is-valid-lifetime-seconds.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
-import { DEFAULT_FILE_PATH } from "../utils/resolve-download-path.util.js";
 import { FileStorageService } from "./file-storage.service.js";
 
 const DOWNLOAD_JWT_SCOPE = {
@@ -236,10 +236,12 @@ export class FileLinkService {
   }
 
   private appDownloadRoutePrefix(): string {
-    const prefix =
-      this.applicationConfig?.getGlobalPrefix().replace(/^\/+|\/+$/g, "") ?? "";
+    const prefix = this.applicationConfig?.getGlobalPrefix() ?? "";
     const path = this.downloadPath ?? DEFAULT_FILE_PATH;
-    const routePath = `/${path}/*key`;
+    // Match Nest's slash joining at segment boundaries and preserve interior slashes.
+    const controllerPath = path.startsWith("/") ? path : `/${path}`;
+    const routePrefix = `${controllerPath.replace(/\/$/, "")}/`;
+    const routePath = `${routePrefix}*key`;
     const excluded = this.applicationConfig
       ?.getGlobalPrefixOptions()
       .exclude?.some(
@@ -248,7 +250,10 @@ export class FileLinkService {
             route.requestMethod === RequestMethod.GET) &&
           route.pathRegex.test(routePath),
       );
-    return prefix && !excluded ? `/${prefix}/${path}/` : `/${path}/`;
+    const prefixedPath = excluded
+      ? routePrefix
+      : `${prefix.replace(/\/$/, "")}${routePrefix}`;
+    return prefixedPath.startsWith("/") ? prefixedPath : `/${prefixedPath}`;
   }
 
   private isObjectKey(key: string): boolean {

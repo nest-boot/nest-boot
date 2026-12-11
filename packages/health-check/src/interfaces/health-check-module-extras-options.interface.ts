@@ -1,5 +1,5 @@
 /** Configuration options for {@link HealthCheckModule}. */
-export interface HealthCheckModuleOptions {
+export interface HealthCheckModuleExtrasOptions {
   /** HTTP route path, defaulting to `"/health"`. */
   path?: string;
 

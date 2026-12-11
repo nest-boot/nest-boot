@@ -1,13 +1,12 @@
 import {
   ConfigurableModuleBuilder,
-  configureController,
+  createDynamicController,
 } from "@nest-boot/common";
-import { RouterModule } from "@nestjs/core";
+import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 
 import { MetricsController } from "./controllers/metrics.controller.js";
-import type { MetricsEndpointOptions } from "./interfaces/metrics-endpoint-options.interface.js";
+import type { MetricsModuleExtrasOptions } from "./interfaces/metrics-module-extras-options.interface.js";
 import type { MetricsModuleOptions } from "./types/metrics-module-options.type.js";
-import { resolveMetricsOptions } from "./utils/resolve-metrics-options.util.js";
 
 export const {
   ConfigurableModuleClass,
@@ -16,23 +15,17 @@ export const {
   ASYNC_OPTIONS_TYPE,
 } = new ConfigurableModuleBuilder<MetricsModuleOptions>()
   .setClassMethodName("forRoot")
-  .setExtras<MetricsEndpointOptions>(
-    { path: undefined, decorators: undefined },
-    (definition, extras) => {
-      const { path, decorators } = resolveMetricsOptions(extras);
-      return {
-        ...definition,
-        imports: [
-          ...(definition.imports ?? []),
-          RouterModule.register([
-            { path: path ?? "/metrics", module: definition.module },
-          ]),
-        ],
-        controllers: [
-          ...(definition.controllers ?? []),
-          configureController(MetricsController, { decorators }),
-        ],
-      };
-    },
+  .setExtras<Required<MetricsModuleExtrasOptions>>(
+    { path: "/metrics", decorators: [] },
+    (definition, { path, decorators }) => ({
+      ...definition,
+      controllers: [
+        ...(definition.controllers ?? []),
+        createDynamicController(MetricsController, [
+          ...decorators,
+          Controller({ path, version: VERSION_NEUTRAL }),
+        ]),
+      ],
+    }),
   )
   .build({});

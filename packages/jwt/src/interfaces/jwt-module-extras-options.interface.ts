@@ -1,5 +1,5 @@
 /** Synchronous HTTP endpoint options for the JWKS controller. */
-export interface JwksOptions {
+export interface JwtModuleExtrasOptions {
   /** HTTP route path, defaulting to `/.well-known/jwks.json`. */
   path?: string;
 

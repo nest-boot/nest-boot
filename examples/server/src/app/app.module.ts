@@ -29,6 +29,8 @@ import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
 import { ProjectLabelModule } from '@/app/project-label/project-label.module.js';
 
+export const JWKS_PATH = '/.well-known/jwks.json';
+
 /** Root application composition module for the example server. */
 @Module({
   imports: [
@@ -62,7 +64,7 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
           : {},
     }),
     HealthCheckModule.forRoot(),
-    JwtModule.forRoot(),
+    JwtModule.forRoot({ path: JWKS_PATH }),
     MetricsModule.forRoot(),
     MastraModule.forRoot(),
     QueueModule.forRoot(),

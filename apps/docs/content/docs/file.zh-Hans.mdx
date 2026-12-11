@@ -51,7 +51,7 @@ import { CommentModule } from "@/app/comment/comment.module.js";
 export class AppModule {}
 ```
 
-使用 `FileModule.forRootAsync` 时，请将结构性 `FileModuleExtras`（`fileRedirectController`、`temporaryFileUploadResolver`）放在顶层同步传入，由 `useFactory` 返回运行时 `FileModuleOptions`（`s3`、`upload`、`redirect`、`queue`）。
+使用 `FileModule.forRootAsync` 时，请将结构性 `FileModuleExtrasOptions`（`fileRedirectController`、`temporaryFileUploadResolver`）放在顶层同步传入，由 `useFactory` 返回运行时 `FileModuleOptions`（`s3`、`upload`、`redirect`、`queue`）。
 
 ### 环境变量参考表
 
