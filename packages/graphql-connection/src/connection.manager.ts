@@ -1,3 +1,4 @@
+/* eslint nest-boot/database-prefer-repository: "off" -- Connection counts resolve the entity from runtime connection metadata. */
 import {
   EntityManager,
   type EntityMetadata,
@@ -127,7 +128,6 @@ export class ConnectionManager {
     const entity = em.getMetadata(entityClass);
     let count: number;
     if (entity.virtual || assertMatch) {
-      // The connection supplies its entity at runtime, together with the active query manager.
       const matches = await em.find(entityClass, where, {
         ...scope,
         limit: COUNT_LIMIT + 1,
