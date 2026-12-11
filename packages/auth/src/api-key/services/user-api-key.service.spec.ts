@@ -486,6 +486,7 @@ describe("API-key management", () => {
         expect(em.create).toHaveBeenCalledWith(
           ApiKey,
           expect.objectContaining({ owner: user }),
+          undefined,
         );
         expect(created.entity.createdBy?.id).toBe(user.id);
         expect(created.entity.lastModifiedBy?.id).toBe(user.id);
@@ -545,6 +546,7 @@ describe("API-key management", () => {
         expect(em.create).toHaveBeenCalledWith(
           ApiKey,
           expect.objectContaining({ permissions }),
+          undefined,
         );
       },
     );

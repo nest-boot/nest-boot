@@ -15,7 +15,6 @@ import { UserDeletionService } from "../../src/core/services/user-deletion.servi
 import { createAuthInstance } from "../../src/core/utils/create-auth-instance.util.js";
 import {
   Account,
-  AdminUserService,
   AuthMiddleware,
   type AuthModuleOptions,
   AuthService,
@@ -33,6 +32,8 @@ import {
 } from "../fixtures/auth-context.fixture.js";
 import { createAuthRlsOrm } from "../fixtures/auth-rls.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import { createTestAdminUserService } from "../fixtures/management-services.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 describe("Auth services and native RLS boundaries", () => {
   let orm: MikroORM;
@@ -64,7 +65,7 @@ describe("Auth services and native RLS boundaries", () => {
       orm,
       { sendMail: vi.fn() } as never,
       {} as never,
-      new UserDeletionService(admin),
+      new UserDeletionService(testRepositories(admin).user, admin),
       createTestAuthContext(orm.em, options),
     );
     const firstEmail = `${randomUUID()}@example.test`;
@@ -99,12 +100,17 @@ describe("Auth services and native RLS boundaries", () => {
     });
     const em = orm.em.fork();
     const authContext = createTestAuthContext(em, options);
-    const sessions = new SessionService(backend, em, authContext);
+    const sessions = new SessionService(
+      testRepositories(em).session,
+      testRepositories(em).user,
+      backend,
+      em,
+      authContext,
+    );
     const middleware = new AuthMiddleware(
       options,
       sessions,
       {} as never,
-      em,
       authContext,
     );
     const service = new AuthService(
@@ -276,7 +282,7 @@ describe("Auth services and native RLS boundaries", () => {
         orm,
         { sendMail: vi.fn() },
         {},
-        new UserDeletionService(admin),
+        new UserDeletionService(testRepositories(admin).user, admin),
         createTestAuthContext(orm?.em, options),
       ) as ResetBackend;
       const email = `${randomUUID()}@example.test`;
@@ -297,6 +303,8 @@ describe("Auth services and native RLS boundaries", () => {
           },
         });
         const sessions = new SessionService(
+          testRepositories(em).session,
+          testRepositories(em).user,
           backend,
           em,
           createTestAuthContext(em, {}),
@@ -338,6 +346,8 @@ describe("Auth services and native RLS boundaries", () => {
             if (revoke) {
               await expect(
                 new WorkspaceService(
+                  testRepositories(em).workspace,
+                  testRepositories(em).workspaceMember,
                   em,
                   options,
                   createTestAuthContext(em, options),
@@ -393,7 +403,7 @@ describe("Auth services and native RLS boundaries", () => {
         { em },
         { sendMail: vi.fn() },
         {},
-        new UserDeletionService(admin),
+        new UserDeletionService(testRepositories(admin).user, admin),
         createTestAuthContext({ em }?.em, options),
       ) as {
         api: {
@@ -438,6 +448,8 @@ describe("Auth services and native RLS boundaries", () => {
           variables: { "app.auth.user.id": user.id },
         });
         const sessions = new SessionService(
+          testRepositories(em).session,
+          testRepositories(em).user,
           backend,
           em,
           createTestAuthContext(em, {}),
@@ -481,6 +493,8 @@ describe("Auth services and native RLS boundaries", () => {
             if (deleted) {
               await expect(
                 new WorkspaceService(
+                  testRepositories(em).workspace,
+                  testRepositories(em).workspaceMember,
                   em,
                   options,
                   createTestAuthContext(em, options),
@@ -517,7 +531,7 @@ describe("Auth services and native RLS boundaries", () => {
           {} as never,
           {} as never,
         );
-        const adminUsers = new AdminUserService(
+        const adminUsers = createTestAdminUserService(
           em,
           withAuthTestFeatures({}),
           {} as never,

@@ -14,7 +14,6 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  Optional,
 } from "@nestjs/common";
 
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
@@ -32,7 +31,7 @@ import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { AuthContextService } from "../../core/services/auth-context.service.js";
+import { UserRepository } from "../../core/repositories/user.repository.js";
 import type { AuthModuleRoles } from "../../core/types/auth-module-roles.type.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
 import { assertUserSession } from "../../core/utils/assert-user-session.util.js";
@@ -47,6 +46,7 @@ import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
 import type { AddWorkspaceMemberOptions } from "../interfaces/add-workspace-member-options.interface.js";
 import type { UpdateWorkspaceMemberOptions } from "../interfaces/update-workspace-member-options.interface.js";
 import type { WorkspaceHasPermissionsOptions } from "../interfaces/workspace-has-permissions-options.interface.js";
+import { WorkspaceMemberRepository } from "../repositories/workspace-member.repository.js";
 import { getCurrentWorkspaceMember } from "../utils/get-current-workspace-member.util.js";
 import { WorkspaceMemberMutationService } from "./workspace-member-mutation.service.js";
 
@@ -55,23 +55,19 @@ import { WorkspaceMemberMutationService } from "./workspace-member-mutation.serv
 export class WorkspaceMemberService {
   /**
    * Creates a workspace member domain service.
+   * @param userRepository - Repository for user records.
+   * @param workspaceMemberRepository - Repository for workspace member records.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
-   * @param authContextService - Internal authentication context coordinator.
    * @param workspaceMemberMutationService - Internal collaborator for membership mutations.
    */
   constructor(
-    /** MikroORM entity manager used for workspace persistence. */
+    private readonly userRepository: UserRepository,
+    private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     protected readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
-    authContextService: AuthContextService,
-    @Optional()
-    private readonly workspaceMemberMutationService: WorkspaceMemberMutationService = new WorkspaceMemberMutationService(
-      em,
-      authOptions,
-      authContextService,
-    ),
+    private readonly workspaceMemberMutationService: WorkspaceMemberMutationService,
   ) {}
 
   /**
@@ -159,7 +155,7 @@ export class WorkspaceMemberService {
     user: User,
   ): Promise<WorkspaceMember | null> {
     assertUserSession(user);
-    return await this.em.findOne(WorkspaceMember, {
+    return await this.workspaceMemberRepository.findOne({
       status: "ACTIVE",
       user,
       workspace,
@@ -180,7 +176,7 @@ export class WorkspaceMemberService {
       throw new ForbiddenException("A workspace must be selected");
     }
     const where = this.getWorkspaceMemberListFilter(workspace);
-    return await this.em.findOne(WorkspaceMember, { ...where, id });
+    return await this.workspaceMemberRepository.findOne({ ...where, id });
   }
 
   /**
@@ -203,8 +199,7 @@ export class WorkspaceMemberService {
       assertCurrentWorkspace(workspace);
       authorize("read", User);
     }
-    const current = await this.em.findOne(
-      WorkspaceMember,
+    const current = await this.workspaceMemberRepository.findOne(
       {
         id: member.id,
         workspace,
@@ -215,8 +210,7 @@ export class WorkspaceMemberService {
     if (!current?.user?.id) {
       return null;
     }
-    const user = await this.em.findOne(
-      User,
+    const user = await this.userRepository.findOne(
       { id: current.user.id },
       { refresh: true },
     );
@@ -310,11 +304,9 @@ export class WorkspaceMemberService {
       }),
     );
     return await runAuthQuery(this.em, async (em) => {
-      const user = await em.findOne(
-        User,
-        { email: email.trim().toLowerCase() },
-        { filters: false },
-      );
+      const user = await this.userRepository
+        .withManager(em)
+        .findOne({ email: email.trim().toLowerCase() }, { filters: false });
       if (!user) {
         throw new NotFoundException("User not found");
       }

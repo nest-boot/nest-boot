@@ -5,6 +5,7 @@ import type { Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { withAuthTestFeatures } from "../../test/fixtures/enabled-auth-features.fixture.js";
+import { testRepositoryProviders } from "../../test/fixtures/repositories.fixture.js";
 import {
   createTestWorkspace,
   createTestWorkspaceMember,
@@ -70,6 +71,7 @@ describe("auth service execution boundaries", () => {
           ApiKey,
           { id: apiKey.id, ownerType: "user" },
           { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
+          undefined,
         );
         expect(RequestContext.get(EntityManager)).toBe(em);
         expect(em.getSessionContext()).toBe(session);
@@ -311,6 +313,7 @@ async function createProvider<T>(
 ): Promise<T> {
   const module = await Test.createTestingModule({
     providers: [
+      ...testRepositoryProviders(em),
       ...authServiceProviders,
       ...adminProviders,
       AuthContextService,

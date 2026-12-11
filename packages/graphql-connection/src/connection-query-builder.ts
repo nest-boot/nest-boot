@@ -1,3 +1,4 @@
+/* eslint nest-boot/database-prefer-repository: "off" -- Pagination queries use the entity supplied by each connection at runtime. */
 import {
   type EntityKey,
   type FilterQuery,

@@ -26,4 +26,6 @@ export const DATABASE_ENTITY_MANAGER = Symbol("DatabaseEntityManager");
 
 export const REPOSITORY_ENTITY_METADATA = Symbol("RepositoryEntity");
 
+export const AUTO_LOAD_REPOSITORY_ENTITY = Symbol("AutoLoadRepositoryEntity");
+
 export const PGLITE_OWNERSHIP = new WeakMap<object, boolean>();

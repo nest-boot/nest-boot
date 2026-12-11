@@ -2,7 +2,12 @@ import { EntityManager } from "@mikro-orm/core";
 import { HashService } from "@nest-boot/hash";
 import type { Provider } from "@nestjs/common";
 
+import { ApiKeyRepository } from "../api-key/repositories/api-key.repository.js";
+import { SystemAccountRepository } from "../api-key/repositories/system-account.repository.js";
 import { featureProvider } from "../common/utils/feature-provider.util.js";
+import { AccountRepository } from "../core/repositories/account.repository.js";
+import { SessionRepository } from "../core/repositories/session.repository.js";
+import { UserRepository } from "../core/repositories/user.repository.js";
 import { AuthContextService } from "../core/services/auth-context.service.js";
 import { SessionService } from "../core/services/session.service.js";
 import { UserDeletionService } from "../core/services/user-deletion.service.js";
@@ -16,29 +21,62 @@ export const adminProviders: Provider[] = [
   featureProvider(
     SystemAccountService,
     "admin",
-    [EntityManager],
-    (options, em: EntityManager) => new SystemAccountService(em, options),
+    [SystemAccountRepository, EntityManager],
+    (options, systemAccountRepo: SystemAccountRepository, em: EntityManager) =>
+      new SystemAccountService(systemAccountRepo, em, options),
   ),
   featureProvider(
     AdminUserCredentialService,
     "admin",
-    [EntityManager, HashService],
-    (options, em: EntityManager, hashService: HashService) =>
-      new AdminUserCredentialService(em, options, hashService),
+    [AccountRepository, UserRepository, EntityManager, HashService],
+    (
+      options,
+      accountRepo: AccountRepository,
+      userRepo: UserRepository,
+      em: EntityManager,
+      hashService: HashService,
+    ) =>
+      new AdminUserCredentialService(
+        accountRepo,
+        userRepo,
+        em,
+        options,
+        hashService,
+      ),
   ),
   featureProvider(
     AdminUserModerationService,
     "admin",
-    [EntityManager, AuthContextService],
-    (options, em: EntityManager, authContextService: AuthContextService) =>
-      new AdminUserModerationService(em, options, authContextService),
+    [
+      ApiKeyRepository,
+      SessionRepository,
+      UserRepository,
+      EntityManager,
+      AuthContextService,
+    ],
+    (
+      options,
+      apiKeyRepo: ApiKeyRepository,
+      sessionRepo: SessionRepository,
+      userRepo: UserRepository,
+      em: EntityManager,
+      authContextService: AuthContextService,
+    ) =>
+      new AdminUserModerationService(
+        apiKeyRepo,
+        sessionRepo,
+        userRepo,
+        em,
+        options,
+        authContextService,
+      ),
   ),
   featureProvider(
     AdminUserService,
     "admin",
     [
+      UserRepository,
       EntityManager,
-      HashService,
       UserDeletionService,
       AuthContextService,
       SessionService,
@@ -47,8 +85,8 @@ export const adminProviders: Provider[] = [
     ],
     (
       options,
+      userRepo: UserRepository,
       em: EntityManager,
-      hashService: HashService,
       userDeletionService: UserDeletionService,
       authContextService: AuthContextService,
       sessionService: SessionService,
@@ -56,9 +94,9 @@ export const adminProviders: Provider[] = [
       moderation: AdminUserModerationService,
     ) =>
       new AdminUserService(
+        userRepo,
         em,
         options,
-        hashService,
         userDeletionService,
         authContextService,
         sessionService,

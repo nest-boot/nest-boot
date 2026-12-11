@@ -8,6 +8,7 @@ import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
 import { CUSTOM_FIELD_OWNERS } from "./custom-field.constants.js";
 import { CustomFieldDefinition } from "./entities/custom-field-definition.entity.js";
+import { CustomFieldDefinitionRepository } from "./repositories/custom-field-definition.repository.js";
 import { CustomFieldRetentionScheduler } from "./schedulers/custom-field-retention.scheduler.js";
 import { CustomFieldService } from "./services/custom-field.service.js";
 import { CustomFieldRetentionService } from "./services/custom-field-retention.service.js";
@@ -24,6 +25,7 @@ import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.ut
     DatabaseModule.forFeature({ entities: [CustomFieldDefinition] }),
   ],
   providers: [
+    CustomFieldDefinitionRepository,
     {
       provide: CUSTOM_FIELD_OWNERS,
       inject: [DiscoveryService],

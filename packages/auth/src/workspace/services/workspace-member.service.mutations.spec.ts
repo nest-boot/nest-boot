@@ -354,6 +354,7 @@ describe("WorkspaceMemberService", () => {
       WorkspaceInvitation,
       { workspace, email: "alice@example.com", status: "pending" },
       { status: "canceled" },
+      undefined,
     );
   });
 
@@ -569,7 +570,11 @@ describe("WorkspaceMemberService", () => {
     expect(member.status).toBe("DISABLED");
     expect(member.roles).toEqual(["admin"]);
     expect(member.permissions).toEqual(["workspace:update"]);
-    expect(em.assign).toHaveBeenCalledWith(member, { status: "DISABLED" });
+    expect(em.assign).toHaveBeenCalledWith(
+      member,
+      { status: "DISABLED" },
+      undefined,
+    );
   });
 
   it("edits shared member fields without changing private user fields", async () => {
@@ -592,10 +597,14 @@ describe("WorkspaceMemberService", () => {
     expect(member.email).toBe("shared@example.com");
     expect(user.name).toBe("Private name");
     expect(user.email).toBe("private@example.com");
-    expect(em.assign).toHaveBeenCalledWith(member, {
-      name: "Shared name",
-      email: "shared@example.com",
-    });
+    expect(em.assign).toHaveBeenCalledWith(
+      member,
+      {
+        name: "Shared name",
+        email: "shared@example.com",
+      },
+      undefined,
+    );
     em.findOne.mockResolvedValue(member);
     await workspaceMemberService.updateWorkspaceMember(member, {
       email: null,
@@ -604,7 +613,11 @@ describe("WorkspaceMemberService", () => {
     expect(member.email).toBeNull();
     expect(member.name).toBe("Shared name");
     expect(user.email).toBe("private@example.com");
-    expect(em.assign).toHaveBeenLastCalledWith(member, { email: null });
+    expect(em.assign).toHaveBeenLastCalledWith(
+      member,
+      { email: null },
+      undefined,
+    );
   });
 
   it.each(["", "  ", null])(
@@ -639,9 +652,13 @@ describe("WorkspaceMemberService", () => {
     ).resolves.toBe(member);
     expect(member.email).toBe("occupied@example.com");
     expect(em.findOne).toHaveBeenCalledTimes(1);
-    expect(em.assign).toHaveBeenCalledWith(member, {
-      email: "occupied@example.com",
-    });
+    expect(em.assign).toHaveBeenCalledWith(
+      member,
+      {
+        email: "occupied@example.com",
+      },
+      undefined,
+    );
     expect(em.flush).toHaveBeenCalledOnce();
   });
 

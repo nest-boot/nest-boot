@@ -1,7 +1,6 @@
-import { type EntityManager, ref, wrap } from "@mikro-orm/core";
+import type { EntityManager } from "@mikro-orm/core";
 
-import { File } from "../entities/file.entity.js";
-import { FileReference } from "../entities/file-reference.entity.js";
+import { FileReferenceRepository } from "../repositories/file-reference.repository.js";
 import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
 
 /**
@@ -15,23 +14,5 @@ export async function replaceFileReferences(
   owner: FileReferenceOwner,
   fileIds: readonly string[],
 ): Promise<void> {
-  await em.flush();
-  const ownerType = wrap(owner, true).__meta.tableName;
-  const ownerId = owner.id;
-  const current = await em.find(FileReference, {
-    ownerType,
-    ownerId,
-  });
-  const requested = new Set(fileIds);
-  for (const reference of current) {
-    if (!requested.delete(reference.file.id)) {
-      em.remove(reference);
-    }
-  }
-  for (const file of requested) {
-    const reference = new FileReference();
-    reference.setOwner(owner);
-    reference.file = ref(em.getReference(File, file));
-    em.persist(reference);
-  }
+  await FileReferenceRepository.replaceForOwner(em, owner, fileIds);
 }

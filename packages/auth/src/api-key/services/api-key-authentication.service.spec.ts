@@ -3,6 +3,7 @@ import { UnauthorizedException } from "@nestjs/common";
 
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
@@ -75,6 +76,10 @@ function fixture() {
     systemKey,
     em,
     service: new ApiKeyAuthenticationService(
+      testRepositories(em).apiKey,
+      testRepositories(em).systemAccount,
+      testRepositories(em).user,
+      testRepositories(em).workspaceMember,
       em as unknown as EntityManager,
       withAuthTestFeatures({ features: { workspace: true } }),
     ),
@@ -109,6 +114,7 @@ describe("API-key authentication", () => {
         ApiKey,
         { id: memberKey.id, ownerType: "workspace_member" },
         { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
+        undefined,
       );
       expect(em.nativeUpdate).not.toHaveBeenCalled();
     },
@@ -203,6 +209,7 @@ describe("API-key authentication", () => {
           ownerType: scope === "member" ? "workspace_member" : scope,
         },
         { updatedAt: expect.any(Date), lastUsedAt: expect.any(Date) },
+        undefined,
       );
     });
   }
@@ -270,6 +277,7 @@ describe("API-key authentication", () => {
       ApiKey,
       { id: userKey.id, ownerType: "user" },
       { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
+      undefined,
     );
     expect(em.nativeUpdate).not.toHaveBeenCalled();
   });
@@ -285,6 +293,10 @@ describe("optional workspace behavior", () => {
     async (options) => {
       const { em } = fixture();
       const service = new ApiKeyAuthenticationService(
+        testRepositories(em).apiKey,
+        testRepositories(em).systemAccount,
+        testRepositories(em).user,
+        testRepositories(em).workspaceMember,
         em as unknown as EntityManager,
         options,
       );
@@ -311,6 +323,10 @@ describe("optional workspace behavior", () => {
       populate: vi.fn().mockResolvedValue(key),
     };
     const service = new ApiKeyAuthenticationService(
+      testRepositories(em).apiKey,
+      testRepositories(em).systemAccount,
+      testRepositories(em).user,
+      testRepositories(em).workspaceMember,
       em as unknown as EntityManager,
       { features: { apiKey: { enabled: true, user: true } } },
     );

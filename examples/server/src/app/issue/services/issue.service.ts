@@ -4,6 +4,7 @@ import {
   LoadStrategy,
   LockMode,
 } from '@mikro-orm/core';
+import { WorkspaceMemberRepository } from '@nest-boot/auth';
 import {
   authorize,
   PreAuthorize,
@@ -53,6 +54,7 @@ import { IssueOrderService } from './issue-order.service.js';
 @Injectable()
 export class IssueService {
   constructor(
+    private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     private readonly em: EntityManager,
     private readonly issueRepository: IssueRepository,
     private readonly issueRelationRepository: IssueRelationRepository,
@@ -458,16 +460,17 @@ export class IssueService {
     if (id == null) {
       return null;
     }
-    const assignee = await em.findOne(
-      WorkspaceMember,
-      {
-        id,
-        workspace: workspaceId,
-        status: WorkspaceMemberStatus.ACTIVE,
-        type: WorkspaceMemberType.USER,
-      },
-      { lockMode: LockMode.PESSIMISTIC_READ },
-    );
+    const assignee = await this.workspaceMemberRepository
+      .withManager(em)
+      .findOne(
+        {
+          id,
+          workspace: workspaceId,
+          status: WorkspaceMemberStatus.ACTIVE,
+          type: WorkspaceMemberType.USER,
+        },
+        { lockMode: LockMode.PESSIMISTIC_READ },
+      );
     if (!assignee) {
       throw new BadRequestException(
         'Assignee is unavailable in this workspace',

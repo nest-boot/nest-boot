@@ -2,6 +2,7 @@ import { EntityManager, LockMode } from "@mikro-orm/core";
 import { NotFoundException } from "@nestjs/common";
 import type { Mocked } from "vitest";
 
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { User } from "../entities/user.entity.js";
 import { UserDeletionService } from "./user-deletion.service.js";
 
@@ -30,9 +31,13 @@ describe("UserDeletionService", () => {
         scoped ? { clear: true } : {},
       );
       expect(beforeDelete).toHaveBeenCalledOnce();
-      expect(em.nativeDelete).toHaveBeenCalledExactlyOnceWith(User, {
-        id: user.id,
-      });
+      expect(em.nativeDelete).toHaveBeenCalledExactlyOnceWith(
+        User,
+        {
+          id: user.id,
+        },
+        undefined,
+      );
       expect(beforeDelete.mock.invocationCallOrder[0]).toBeLessThan(
         em.nativeDelete.mock.invocationCallOrder[0],
       );
@@ -91,5 +96,8 @@ function createService(scoped = false) {
     transactional: vi.fn(),
   } as unknown as Mocked<EntityManager>;
   em.transactional.mockImplementation(async (callback) => await callback(em));
-  return { em, service: new UserDeletionService(em) };
+  return {
+    em,
+    service: new UserDeletionService(testRepositories(em).user, em),
+  };
 }

@@ -175,7 +175,11 @@ describe("WorkspaceService and cross-domain coordination", () => {
     await expect(
       workspaceService.getUserWorkspaceBySlug(" acme ", user),
     ).resolves.toBe(workspace);
-    expect(em.findOne).toHaveBeenCalledWith(Workspace, { slug: "acme" });
+    expect(em.findOne).toHaveBeenCalledWith(
+      Workspace,
+      { slug: "acme" },
+      undefined,
+    );
     em.count = vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0);
     await expect(workspaceService.slugExists(" acme ", user)).resolves.toBe(
       true,
@@ -183,7 +187,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
     await expect(workspaceService.slugExists("available", user)).resolves.toBe(
       false,
     );
-    expect(em.count).toHaveBeenCalledWith(Workspace, { slug: "acme" });
+    expect(em.count).toHaveBeenCalledWith(Workspace, { slug: "acme" }, {});
     expect(authorization.authorize).toHaveBeenCalledWith("create", Workspace);
     await expect(
       workspaceService.getUserWorkspaceBySlug("invalid/slug", user),
@@ -212,9 +216,13 @@ describe("WorkspaceService and cross-domain coordination", () => {
         await expect(
           workspaceService.getUserWorkspaceBySlug("acme", user),
         ).resolves.toBe(workspace);
-        expect(em.findOne).toHaveBeenLastCalledWith(Workspace, {
-          $and: [{ slug: "acme" }, { id: workspace.id }],
-        });
+        expect(em.findOne).toHaveBeenLastCalledWith(
+          Workspace,
+          {
+            $and: [{ slug: "acme" }, { id: workspace.id }],
+          },
+          undefined,
+        );
         expect(authorization.assertUserSession).not.toHaveBeenCalled();
       },
       { type: "test" },
@@ -318,10 +326,15 @@ describe("WorkspaceService and cross-domain coordination", () => {
       name: "Acme",
       slug: "acme",
     });
-    expect(em.create).toHaveBeenNthCalledWith(1, Workspace, {
-      name: "Acme",
-      slug: "acme",
-    });
+    expect(em.create).toHaveBeenNthCalledWith(
+      1,
+      Workspace,
+      {
+        name: "Acme",
+        slug: "acme",
+      },
+      undefined,
+    );
     expect(em.create).toHaveBeenNthCalledWith(
       2,
       WorkspaceMember,
@@ -331,6 +344,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
         user: user.id,
         workspace,
       }),
+      undefined,
     );
     expect(em.persist).toHaveBeenCalledTimes(2);
     expect(em.flush).toHaveBeenCalledTimes(1);
@@ -383,11 +397,13 @@ describe("WorkspaceService and cross-domain coordination", () => {
       2,
       WorkspaceMember,
       expect.objectContaining({ roles: ["founder"] }),
+      undefined,
     );
     expect(em.create).toHaveBeenNthCalledWith(
       3,
       WorkspaceMember,
       expect.objectContaining({ roles: ["viewer"] }),
+      undefined,
     );
     expect(
       workspaceMemberService.getEffectiveWorkspaceMemberPermissions(
@@ -474,14 +490,24 @@ describe("WorkspaceService and cross-domain coordination", () => {
     await expect(
       workspaceMemberService.getWorkspaceMemberByUser(workspace, user),
     ).resolves.toBe(member);
-    expect(em.findOne).toHaveBeenNthCalledWith(1, Workspace, {
-      $and: [{ id: workspace.id }, { id: workspace.id }],
-    });
-    expect(em.findOne).toHaveBeenNthCalledWith(2, WorkspaceMember, {
-      status: "ACTIVE",
-      user,
-      workspace,
-    });
+    expect(em.findOne).toHaveBeenNthCalledWith(
+      1,
+      Workspace,
+      {
+        $and: [{ id: workspace.id }, { id: workspace.id }],
+      },
+      undefined,
+    );
+    expect(em.findOne).toHaveBeenNthCalledWith(
+      2,
+      WorkspaceMember,
+      {
+        status: "ACTIVE",
+        user,
+        workspace,
+      },
+      undefined,
+    );
   });
 
   it("allows creator roles when adding members and inviting users", async () => {

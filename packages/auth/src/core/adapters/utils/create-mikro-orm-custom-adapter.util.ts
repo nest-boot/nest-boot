@@ -1,3 +1,4 @@
+/* eslint nest-boot/database-prefer-repository: "off" -- Better Auth supplies the model at runtime and its storage operations must use the active manager. */
 import { type EntityManager, LockMode } from "@mikro-orm/core";
 import { onFullTextCreate } from "@nest-boot/database";
 import type {

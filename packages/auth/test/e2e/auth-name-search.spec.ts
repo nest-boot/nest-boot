@@ -27,8 +27,9 @@ import { WorkspaceConnection } from "../../src/workspace/dtos/workspace.connecti
 import { WorkspaceMemberConnection } from "../../src/workspace/dtos/workspace-member.connection.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
-import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import { createTestWorkspaceMemberService } from "../fixtures/management-services.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 const cases = [
   ["user", User, UserConnection],
@@ -231,26 +232,50 @@ describe("Auth name search through real connection queries", () => {
               }
             },
           });
-          const context = new AuthContextService(orm.em, options);
+          const context = new AuthContextService(
+            testRepositories(orm.em).workspace,
+            testRepositories(orm.em).session,
+            testRepositories(orm.em).user,
+            testRepositories(orm.em).workspaceMember,
+            orm.em,
+            options,
+          );
           context.initialize({
             user,
             selectedWorkspace: workspace,
             member,
             session: Object.assign(new Session(), { user }),
           });
-          const persistence = new ApiKeyService(orm.em, context);
-          const personal = new UserApiKeyService(orm.em, options, persistence);
-          const shared = new WorkspaceApiKeyService(
+          const persistence = new ApiKeyService(
+            testRepositories(orm.em).apiKey,
+            orm.em,
+            context,
+          );
+          const personal = new UserApiKeyService(
+            testRepositories(orm.em).apiKey,
             orm.em,
             options,
             persistence,
-            new WorkspaceMemberService(orm.em, options, context),
+          );
+          const shared = new WorkspaceApiKeyService(
+            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).workspaceMember,
+            orm.em,
+            options,
+            persistence,
+            createTestWorkspaceMemberService(orm.em, options, context),
           );
           const system = new SystemApiKeyService(
+            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).systemAccount,
             orm.em,
             options,
             persistence,
-            new SystemAccountService(orm.em, options),
+            new SystemAccountService(
+              testRepositories(orm.em).systemAccount,
+              orm.em,
+              options,
+            ),
           );
           const tag = crypto.randomUUID();
           const input = { name: `你好世界 Deployment ${tag}`, permissions: [] };

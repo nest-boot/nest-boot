@@ -4,6 +4,7 @@ import { ForbiddenException } from "@nestjs/common";
 
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
+import { createTestWorkspaceMemberService } from "../../../test/fixtures/management-services.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import {
   createTestUser,
@@ -24,7 +25,6 @@ import { createAuthAbility } from "../../core/utils/create-auth-ability.util.js"
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../enums/workspace-member-type.enum.js";
-import { WorkspaceMemberService } from "./workspace-member.service.js";
 
 describe("WorkspaceMemberService", () => {
   afterEach(() => {
@@ -95,11 +95,15 @@ describe("WorkspaceMemberService", () => {
             type: { $in: [type] },
           });
           await workspaceMemberService.getWorkspaceMember("target-member");
-          expect(em.findOne).toHaveBeenCalledWith(WorkspaceMember, {
-            id: "target-member",
-            workspace,
-            type: { $in: [type] },
-          });
+          expect(em.findOne).toHaveBeenCalledWith(
+            WorkspaceMember,
+            {
+              id: "target-member",
+              workspace,
+              type: { $in: [type] },
+            },
+            undefined,
+          );
         },
         { type: "test" },
       );
@@ -155,7 +159,7 @@ describe("WorkspaceMemberService", () => {
     async (present) => {
       const { em } = createWorkspaceServices();
       restoreAuthorization();
-      const service = new WorkspaceMemberService(
+      const service = createTestWorkspaceMemberService(
         em,
         { features: { workspace: true } },
         createTestAuthContext(em, { features: { workspace: true } }),
@@ -185,7 +189,7 @@ describe("WorkspaceMemberService", () => {
     const lockedWorkspaceMember = Object.assign(createTestWorkspaceMember(), {
       workspace,
     });
-    const service = new WorkspaceMemberService(
+    const service = createTestWorkspaceMemberService(
       em,
       { features: { workspace: true } },
       createTestAuthContext(em, { features: { workspace: true } }),
@@ -234,7 +238,7 @@ describe("WorkspaceMemberService", () => {
       restoreAuthorization();
       const workspace = createTestWorkspace();
       const member = Object.assign(createTestWorkspaceMember(), { workspace });
-      const service = new WorkspaceMemberService(
+      const service = createTestWorkspaceMemberService(
         em,
         { features: { workspace: true } },
         createTestAuthContext(em, { features: { workspace: true } }),
@@ -274,7 +278,7 @@ describe("WorkspaceMemberService", () => {
     const session = mockRlsContext(em);
     const workspace = createTestWorkspace();
     const member = Object.assign(createTestWorkspaceMember(), { workspace });
-    const service = new WorkspaceMemberService(
+    const service = createTestWorkspaceMemberService(
       em,
       { features: { workspace: true } },
       createTestAuthContext(em, { features: { workspace: true } }),
@@ -505,10 +509,14 @@ describe("WorkspaceMemberService", () => {
         async () => {
           RequestContext.set(SELECTED_WORKSPACE, workspace);
           await workspaceMemberService.getWorkspaceMember("member-1");
-          expect(em.findOne).toHaveBeenLastCalledWith(WorkspaceMember, {
-            id: "member-1",
-            workspace,
-          });
+          expect(em.findOne).toHaveBeenLastCalledWith(
+            WorkspaceMember,
+            {
+              id: "member-1",
+              workspace,
+            },
+            undefined,
+          );
         },
         { type: "test" },
       );
@@ -601,10 +609,14 @@ describe("WorkspaceMemberService", () => {
       "read",
       WorkspaceMember,
     );
-    expect(em.findOne).toHaveBeenCalledWith(WorkspaceMember, {
-      id: member.id,
-      workspace,
-    });
+    expect(em.findOne).toHaveBeenCalledWith(
+      WorkspaceMember,
+      {
+        id: member.id,
+        workspace,
+      },
+      undefined,
+    );
   });
 
   it("checks flattened member permissions regardless of role", () => {
@@ -631,7 +643,7 @@ describe("WorkspaceMemberService", () => {
     em.isInTransaction.mockReturnValue(true);
     const workspace = createTestWorkspace();
     const member = Object.assign(createTestWorkspaceMember(), { workspace });
-    const service = new WorkspaceMemberService(
+    const service = createTestWorkspaceMemberService(
       em,
       { features: { workspace: true } },
       createTestAuthContext(em, { features: { workspace: true } }),

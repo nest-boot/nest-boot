@@ -13,7 +13,6 @@ import {
   User,
   Workspace,
   WorkspaceInvitation,
-  WorkspaceInvitationService,
   WorkspaceMember,
   WorkspaceMemberStatus,
   WorkspaceService,
@@ -24,6 +23,8 @@ import {
 } from "../fixtures/auth-context.fixture.js";
 import { createAuthRlsOrm } from "../fixtures/auth-rls.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import { createTestWorkspaceInvitationService } from "../fixtures/management-services.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 describe("Auth services and native workspace RLS boundaries", () => {
   let orm: MikroORM;
@@ -56,9 +57,15 @@ describe("Auth services and native workspace RLS boundaries", () => {
       });
     const options = { features: { workspace: true } };
     const workspaceServiceFor = (em: EntityManager) =>
-      new WorkspaceService(em, options, createTestAuthContext(em, options));
+      new WorkspaceService(
+        testRepositories(em).workspace,
+        testRepositories(em).workspaceMember,
+        em,
+        options,
+        createTestAuthContext(em, options),
+      );
     const invitationServiceFor = (em: EntityManager) =>
-      new WorkspaceInvitationService(em, options);
+      createTestWorkspaceInvitationService(em, options);
 
     beforeAll(async () => {
       const admin = orm.em.fork();
@@ -487,7 +494,6 @@ describe("Auth services and native workspace RLS boundaries", () => {
             .mockResolvedValue({ user, session: new Session() }),
         } as unknown as SessionService,
         { validate: vi.fn() } as unknown as ApiKeyAuthenticationService,
-        em,
         createTestAuthContext(em, withAuthTestFeatures({})),
       );
       const request = {

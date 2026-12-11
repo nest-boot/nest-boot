@@ -37,6 +37,7 @@ import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
+import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
 import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
@@ -52,12 +53,13 @@ export class UserApiKeyService {
 
   /**
    * Creates an API-key domain service.
+   * @param apiKeyRepository - Repository for api key records.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
    * @param apiKeyService - Shared credential persistence service.
    */
   constructor(
-    /** MikroORM entity manager used for API-key persistence. */
+    private readonly apiKeyRepository: ApiKeyRepository,
     protected readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
@@ -240,7 +242,7 @@ export class UserApiKeyService {
     const now = new Date();
     const entity = await this.em.transactional(
       async (em) => {
-        const entity = em.create(ApiKey, {
+        const entity = this.apiKeyRepository.withManager(em).create({
           ...data,
           owner: user,
           createdByUser: actorRef,
@@ -266,8 +268,7 @@ export class UserApiKeyService {
     id: string,
     user: User,
   ): Promise<OwnedApiKey<"user"> | null> {
-    const apiKey = await this.em.findOne(
-      ApiKey,
+    const apiKey = await this.apiKeyRepository.findOne(
       {
         $and: [{ id }, this.getOwnedListFilter(user)],
       },
@@ -283,8 +284,7 @@ export class UserApiKeyService {
   }
 
   private async findWritableApiKey(id: string): Promise<OwnedApiKey<"user">> {
-    const apiKey = await this.em.findOne(
-      ApiKey,
+    const apiKey = await this.apiKeyRepository.findOne(
       { id, ownerType: "user" },
       {
         populate: ["owner"],

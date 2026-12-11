@@ -1,4 +1,5 @@
 import { EntityManager, LockMode } from '@mikro-orm/core';
+import { WorkspaceRepository } from '@nest-boot/auth';
 import { authorize, PreAuthorize, Workspace } from '@nest-boot/auth';
 import { generatePositions } from '@nest-boot/database';
 import {
@@ -28,6 +29,7 @@ const statusTypes = Object.values(IssueStatusType);
 @Injectable()
 export class IssueStatusService {
   constructor(
+    private readonly workspaceRepository: WorkspaceRepository,
     private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
     private readonly issueStatusRepository: IssueStatusRepository,
@@ -147,7 +149,7 @@ export class IssueStatusService {
     const current = requireWorkspace(workspace);
     authorize('update', current);
     return await this.em.transactional(async (em) => {
-      await em.findOneOrFail(Workspace, current.id, {
+      await this.workspaceRepository.withManager(em).findOneOrFail(current.id, {
         lockMode: LockMode.PESSIMISTIC_WRITE,
       });
       const statuses = await this.issueStatusRepository.find(

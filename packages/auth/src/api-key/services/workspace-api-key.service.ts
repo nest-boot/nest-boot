@@ -36,6 +36,7 @@ import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspac
 import { assertCurrentWorkspaceMember } from "../../core/utils/assert-current-workspace-member.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
 import { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
@@ -44,6 +45,7 @@ import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateWorkspaceApiKeyOptions } from "../interfaces/create-workspace-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
+import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import type { OwnedApiKey } from "../types/owned-api-key.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
 import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
@@ -60,13 +62,16 @@ export class WorkspaceApiKeyService {
 
   /**
    * Creates an API-key domain service.
+   * @param apiKeyRepository - Repository for api key records.
+   * @param workspaceMemberRepository - Repository for workspace member records.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
    * @param apiKeyService - Shared credential persistence service.
    * @param workspaceMemberService - Workspace service-account creation service.
    */
   constructor(
-    /** MikroORM entity manager used for API-key persistence. */
+    private readonly apiKeyRepository: ApiKeyRepository,
+    private readonly workspaceMemberRepository: WorkspaceMemberRepository,
     protected readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
@@ -259,8 +264,7 @@ export class WorkspaceApiKeyService {
   ): Promise<WorkspaceMember> {
     const member =
       typeof owner === "string"
-        ? await this.em.findOne(
-            WorkspaceMember,
+        ? await this.workspaceMemberRepository.findOne(
             { id: owner, workspace },
             { populate: ["workspace", "user"], refresh: true },
           )
@@ -313,7 +317,7 @@ export class WorkspaceApiKeyService {
         const actor = this.currentActorMember();
         const actorRef = actor ? ref(WorkspaceMember, actor) : null;
         const now = new Date();
-        const entity = em.create(ApiKey, {
+        const entity = this.apiKeyRepository.withManager(em).create({
           ...data,
           owner: member,
           createdByWorkspaceMember: actorRef,
@@ -339,8 +343,7 @@ export class WorkspaceApiKeyService {
     id: string,
     workspace: Workspace,
   ): Promise<OwnedApiKey<"workspace_member"> | null> {
-    const apiKey = await this.em.findOne(
-      ApiKey,
+    const apiKey = await this.apiKeyRepository.findOne(
       {
         $and: [{ id }, this.getOwnedListFilter(workspace)],
       },
@@ -351,9 +354,10 @@ export class WorkspaceApiKeyService {
     }
     assertApiKeyOwner(apiKey, "workspace_member");
     if (apiKey.member) {
-      await this.em.populate(Reference.unwrapReference(apiKey.member), [
-        "workspace",
-      ]);
+      await this.workspaceMemberRepository.populate(
+        Reference.unwrapReference(apiKey.member),
+        ["workspace"],
+      );
     }
     this.assertWorkspace(apiKey, workspace);
     assertApiKeyPermissionCeiling(this.authOptions, apiKey.permissions ?? []);
@@ -363,8 +367,7 @@ export class WorkspaceApiKeyService {
   private async findWritableApiKey(
     id: string,
   ): Promise<OwnedApiKey<"workspace_member">> {
-    const apiKey = await this.em.findOne(
-      ApiKey,
+    const apiKey = await this.apiKeyRepository.findOne(
       { id, ownerType: "workspace_member" },
       {
         populate: ["owner"],
@@ -377,9 +380,10 @@ export class WorkspaceApiKeyService {
     }
     assertApiKeyOwner(apiKey, "workspace_member");
     if (apiKey.member) {
-      await this.em.populate(Reference.unwrapReference(apiKey.member), [
-        "workspace",
-      ]);
+      await this.workspaceMemberRepository.populate(
+        Reference.unwrapReference(apiKey.member),
+        ["workspace"],
+      );
     }
     this.assertWorkspacePrincipal(this.unwrapWorkspace(apiKey));
     assertApiKeyPermissionCeiling(this.authOptions, apiKey.permissions ?? []);
@@ -391,8 +395,8 @@ export class WorkspaceApiKeyService {
     return {
       ownerType: "workspace_member",
       [raw((alias) => `${alias}."owner_id"`)]: {
-        $in: (this.em as SqlEntityManager)
-          .createQueryBuilder(WorkspaceMember)
+        $in: this.workspaceMemberRepository
+          .createQueryBuilder()
           .select("id")
           .where({ workspace: workspace.id })
           .toRaw(),

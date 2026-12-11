@@ -35,8 +35,10 @@ import { Jwk } from "../../src/entities/jwk.entity.js";
 import type { JwtModuleExtrasOptions } from "../../src/interfaces/jwt-module-extras-options.interface.js";
 import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.interface.js";
 import { JwtModule } from "../../src/jwt.module.js";
+import { JwkRepository } from "../../src/repositories/jwk.repository.js";
 import { JwtService } from "../../src/services/jwt.service.js";
 import { resolveJwtOptions } from "../../src/utils/resolve-jwt-options.util.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 class CustomJwksException extends Error {}
 
@@ -191,6 +193,8 @@ describe("standalone JWT module", () => {
           JwtModule,
         ],
       })
+        .overrideProvider(JwkRepository)
+        .useValue(testRepositories(sharedOrm.em).jwk)
         .overrideProvider(MikroORM)
         .useValue(sharedOrmProxy)
         .compile(),
@@ -284,6 +288,8 @@ describe("standalone JWT module", () => {
         }),
       ],
     })
+      .overrideProvider(JwkRepository)
+      .useValue(testRepositories(sharedOrm.em).jwk)
       .overrideProvider(MikroORM)
       .useValue(sharedOrmProxy)
       .compile();
@@ -477,6 +483,7 @@ describe("standalone JWT module", () => {
     const configService = app.get(ConfigService);
 
     const longGraceSigner = new JwtService(
+      testRepositories(sharedOrm.em).jwk,
       sharedOrm.em,
       resolveJwtOptions(
         {
@@ -493,10 +500,12 @@ describe("standalone JWT module", () => {
       alg: "ES512",
     };
     const secondSigner = new JwtService(
+      testRepositories(sharedOrm.em).jwk,
       sharedOrm.em,
       resolveJwtOptions(nextAlgOptions, configService),
     );
     const thirdSigner = new JwtService(
+      testRepositories(sharedOrm.em).jwk,
       sharedOrm.em,
       resolveJwtOptions(nextAlgOptions, configService),
     );
@@ -558,6 +567,7 @@ describe("standalone JWT module", () => {
       expect(await sharedOrm.em.fork().count(Jwk)).toBe(1);
 
       const explicit = new JwtService(
+        testRepositories(sharedOrm.em).jwk,
         sharedOrm.em,
         resolveJwtOptions(
           {
@@ -575,6 +585,7 @@ describe("standalone JWT module", () => {
       expect(
         () =>
           new JwtService(
+            testRepositories(sharedOrm.em).jwk,
             sharedOrm.em,
             resolveJwtOptions(rotatedOptions, emptyConfig),
           ),
@@ -708,6 +719,7 @@ describe("standalone JWT module", () => {
     const rlsFork = sharedOrm.em.fork({ useContext: true });
     rlsFork.setSessionContext({ variables: { "app.tenant_id": "t1" } });
     const rlsJwt = new JwtService(
+      testRepositories(rlsFork).jwk,
       rlsFork,
       resolveJwtOptions(
         {
@@ -775,6 +787,8 @@ describe("standalone JWT module", () => {
           }
         : {}),
     })
+      .overrideProvider(JwkRepository)
+      .useValue(testRepositories(sharedOrm.em).jwk)
       .overrideProvider(MikroORM)
       .useValue(sharedOrmProxy)
       .compile();

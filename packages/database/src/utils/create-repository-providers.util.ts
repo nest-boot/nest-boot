@@ -4,6 +4,7 @@ import type { Provider } from "@nestjs/common";
 
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 import type { EntityRepositoryConstructor } from "../types/entity-repository-constructor.type.js";
+import { getManagedRepository } from "./get-managed-repository.util.js";
 
 /**
  * Creates Nest providers for repositories declared in MikroORM entity metadata.
@@ -37,9 +38,7 @@ export function createRepositoryProviders(
         registered.add(repositoryClass);
         providers.push({
           provide: repositoryClass,
-          useFactory: (em: EntityManager) =>
-            // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Internal provider factory bridging NestJS DI to MikroORM.
-            em.getRepository(entity),
+          useFactory: (em: EntityManager) => getManagedRepository(em, entity),
           inject: [entityManagerToken],
         });
       }

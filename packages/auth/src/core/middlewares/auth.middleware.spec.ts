@@ -8,6 +8,7 @@ import type { Mock } from "vitest";
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
+import { testRepositoryProviders } from "../../../test/fixtures/repositories.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { SystemApiKey } from "../../api-key/dtos/system-api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
@@ -54,6 +55,7 @@ async function createMiddleware(
   };
   const moduleRef = await Test.createTestingModule({
     providers: [
+      ...testRepositoryProviders(em),
       AuthMiddleware,
       AuthContextService,
       {
@@ -652,11 +654,15 @@ describe("AuthMiddleware", () => {
     expect(set).toHaveBeenCalledWith(SELECTED_WORKSPACE, workspace);
     expect(set).toHaveBeenCalledWith(ApiKey, apiKey);
     expect(set).toHaveBeenCalledWith(User, user);
-    expect(findOne).toHaveBeenLastCalledWith(expect.any(Function), {
-      status: "ACTIVE",
-      user,
-      workspace,
-    });
+    expect(findOne).toHaveBeenLastCalledWith(
+      expect.any(Function),
+      {
+        status: "ACTIVE",
+        user,
+        workspace,
+      },
+      undefined,
+    );
     expect(set).toHaveBeenCalledWith(WorkspaceMember, member);
   });
 
@@ -691,11 +697,15 @@ describe("AuthMiddleware", () => {
     await runInRequestContext(request, async () => {
       await middleware.use(request, {} as never, vi.fn());
     });
-    expect(findOne).toHaveBeenLastCalledWith(expect.any(Function), {
-      status: "ACTIVE",
-      user,
-      workspace,
-    });
+    expect(findOne).toHaveBeenLastCalledWith(
+      expect.any(Function),
+      {
+        status: "ACTIVE",
+        user,
+        workspace,
+      },
+      undefined,
+    );
     expect(set).not.toHaveBeenCalledWith(WorkspaceMember, expect.anything());
   });
 
@@ -767,7 +777,7 @@ describe("AuthMiddleware", () => {
           workspace,
         );
       });
-      expect(findOne).toHaveBeenCalledWith(Workspace, where);
+      expect(findOne).toHaveBeenCalledWith(Workspace, where, undefined);
     },
   );
 });
@@ -794,7 +804,6 @@ describe("optional workspace behavior", () => {
         withAuthTestFeatures({}),
         sessionService as unknown as SessionService,
         apiKeys as unknown as ApiKeyAuthenticationService,
-        em as unknown as EntityManager,
         createTestAuthContext(em, withAuthTestFeatures({})),
       );
       const request = {

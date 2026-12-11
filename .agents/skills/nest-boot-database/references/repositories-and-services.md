@@ -1,5 +1,7 @@
 # Repositories, Services, Batch Loading & Joins
 
+Use `repository.withManager(em)` when an operation must run on an explicit fork or transaction. A feature that owns an optional table can register its repository with `@Repository(Entity, { autoLoadEntity: false })`. Its provider resolves to null while the entity is unmapped.
+
 ## Custom Repositories (`@Repository(Entity)`)
 
 Every domain entity persisted by application services should have a colocated repository in `repositories/<stem>.repository.ts`:

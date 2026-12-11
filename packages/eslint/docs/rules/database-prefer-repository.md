@@ -10,8 +10,6 @@
 
 In a `*.service.ts` file or a `*Service` class, use an injected repository for entity reads, writes, query builders and raw SQL. Declare and register a repository when the entity has none. Continue to use `EntityManager` for transactions and unit-of-work operations such as `persist`, `remove`, and `flush`. Outside services the rule flags direct entity operations when a repository already exists. Repository implementations, MikroORM event subscribers, and tests are exempt.
 
-In this monorepo, existing violations are recorded per file in package-local `eslint-suppressions.json` files. ESLint reports violations above those counts. As a service migrates to repositories, run `pnpm exec eslint . --prune-suppressions` in its package and commit the reduced baseline.
-
 ## Examples
 
 ### Incorrect

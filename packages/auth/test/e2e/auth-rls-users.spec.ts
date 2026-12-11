@@ -9,7 +9,6 @@ import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-
 import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
 import {
   Account,
-  AdminUserService,
   AuthMiddleware,
   type AuthModuleOptions,
   Session,
@@ -29,6 +28,8 @@ import {
   createAuthRlsOrm,
 } from "../fixtures/auth-rls.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import { createTestAdminUserService } from "../fixtures/management-services.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 describe("Auth services and native RLS user boundaries", () => {
   let orm: MikroORM;
@@ -293,7 +294,6 @@ describe("Auth services and native RLS user boundaries", () => {
             ),
         } as unknown as SessionService,
         { validate: vi.fn() } as unknown as ApiKeyAuthenticationService,
-        em,
         createTestAuthContext(em, withAuthTestFeatures(options)),
       );
       const request = {
@@ -477,7 +477,6 @@ describe("Auth services and native RLS user boundaries", () => {
             workspace,
           }),
         } as unknown as ApiKeyAuthenticationService,
-        em,
         createTestAuthContext(em, withAuthTestFeatures(options)),
       );
       const request = {
@@ -608,6 +607,7 @@ describe("Auth services and native RLS user boundaries", () => {
       },
     };
     const service = new UserService(
+      testRepositories(scoped(viewer.id)).user,
       scoped(viewer.id),
       withAuthTestFeatures(options),
     );
@@ -686,14 +686,20 @@ describe("Auth services and native RLS user boundaries", () => {
         variables: { "app.auth.user.id": actor.id },
       },
     });
-    const users = new AdminUserService(
+    const users = createTestAdminUserService(
       em,
       withAuthTestFeatures(options),
       {} as never,
-      new UserDeletionService(em),
+      new UserDeletionService(testRepositories(em).user, em),
       createTestAuthContext(em, withAuthTestFeatures(options)),
     );
-    const sessions = new SessionService({}, em, createTestAuthContext(em, {}));
+    const sessions = new SessionService(
+      testRepositories(em).session,
+      testRepositories(em).user,
+      {},
+      em,
+      createTestAuthContext(em, {}),
+    );
     try {
       await RequestContext.run(
         async () => {

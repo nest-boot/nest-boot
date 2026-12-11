@@ -24,6 +24,7 @@ import { JobConnection } from "../dtos/job.connection.js";
 import { Job as JobEntity } from "../entities/job.entity.js";
 import { JobStatus } from "../enums/job-status.enum.js";
 import { JobQueue } from "../queues/job.queue.js";
+import { JobRepository } from "../repositories/job.repository.js";
 import { isQueueVisible } from "../utils/is-queue-visible.util.js";
 
 const jobStatuses = new Map<string, JobStatus>(
@@ -39,6 +40,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   private shutdown?: Promise<void>;
 
   constructor(
+    private readonly jobRepository: JobRepository,
     private readonly em: EntityManager,
     private readonly jobQueue: JobQueue,
     private readonly queueManager: QueueManager,
@@ -162,8 +164,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     ) {
       return null;
     }
-    return await this.em.findOne(
-      JobEntity,
+    return await this.jobRepository.findOne(
       { $and: [{ id }, this.visibleFilter(where)] },
       { refresh: true },
     );

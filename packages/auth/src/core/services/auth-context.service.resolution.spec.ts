@@ -9,6 +9,7 @@ import {
 } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
+import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
@@ -427,6 +428,10 @@ describe("session transitions and profile reloads", () => {
       findOne,
     };
     const service = new AuthContextService(
+      testRepositories(em).workspace,
+      testRepositories(em).session,
+      testRepositories(em).user,
+      testRepositories(em).workspaceMember,
       em as unknown as EntityManager,
       withAuthTestFeatures(options),
     );
@@ -583,9 +588,13 @@ describe("session transitions and profile reloads", () => {
         RequestContext.set(EntityManager, em as unknown as EntityManager);
         await expect(service.loadRegisteredUser(user.id)).resolves.toBe(user);
         await service.reloadUser();
-        expect(findOneOrFail).toHaveBeenCalledExactlyOnceWith(User, {
-          id: user.id,
-        });
+        expect(findOneOrFail).toHaveBeenCalledExactlyOnceWith(
+          User,
+          {
+            id: user.id,
+          },
+          { failHandler: expect.any(Function) },
+        );
         expect(RequestContext.get(User)).toBeUndefined();
         expect(RequestContext.get(Session)).toBeUndefined();
         expect(RequestContext.get(EntityManager)).toBe(em);
@@ -775,10 +784,14 @@ describe("session transitions and profile reloads", () => {
     await expect(invalidService.adoptSession("invalid")).rejects.toThrow(
       "not valid",
     );
-    expect(invalidFindOne).toHaveBeenCalledWith(Session, {
-      token: "invalid",
-      expiresAt: { $gt: expect.any(Date) },
-    });
+    expect(invalidFindOne).toHaveBeenCalledWith(
+      Session,
+      {
+        token: "invalid",
+        expiresAt: { $gt: expect.any(Date) },
+      },
+      undefined,
+    );
     invalidFindOne
       .mockResolvedValueOnce({ user: { id: "banned" } })
       .mockResolvedValueOnce({ banned: true });

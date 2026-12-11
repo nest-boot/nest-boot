@@ -1,14 +1,15 @@
-import { EntityManager, LockMode, raw } from "@mikro-orm/core";
+import { EntityManager, LockMode } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
-import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
+import { CustomFieldDefinitionRepository } from "../repositories/custom-field-definition.repository.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
 
 @Injectable()
 export class CustomFieldRetentionService {
   constructor(
+    private readonly customFieldDefinitionRepository: CustomFieldDefinitionRepository,
     @Inject(EntityManager) private readonly em: SqlEntityManager,
     @Inject(CUSTOM_FIELD_OWNERS)
     private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
@@ -29,17 +30,18 @@ export class CustomFieldRetentionService {
 
   private async purgeDeletionBatch(ownerTypes: string[]): Promise<boolean> {
     return await this.em.transactional(async (em) => {
-      const [definition] = await em.find(
-        CustomFieldDefinition,
-        { ownerType: { $in: ownerTypes }, deletedAt: { $ne: null } },
-        {
-          filters: { activeDefinition: false },
-          fields: ["id", "workspace", "ownerType"],
-          orderBy: { id: "asc" },
-          lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE,
-          limit: 1,
-        },
-      );
+      const [definition] = await this.customFieldDefinitionRepository
+        .withManager(em)
+        .find(
+          { ownerType: { $in: ownerTypes }, deletedAt: { $ne: null } },
+          {
+            filters: { activeDefinition: false },
+            fields: ["id", "workspace", "ownerType"],
+            orderBy: { id: "asc" },
+            lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE,
+            limit: 1,
+          },
+        );
       if (!definition) {
         return false;
       }
@@ -50,30 +52,14 @@ export class CustomFieldRetentionService {
         );
       }
       const limit = 100;
-      // QueryBuilder includes soft-deleted rows hidden by default ORM filters.
-      const batch = em
-        .createQueryBuilder(registered)
-        .select("id")
-        .where({
-          workspace: definition.workspace.id,
-          customFields: { $hasKey: definition.id },
-        })
-        .orderBy({ id: "asc" })
-        .limit(limit)
-        .setLockMode(LockMode.PESSIMISTIC_WRITE);
-      const [column] =
-        em.getMetadata(registered).properties.customFields.fieldNames;
-      const { affectedRows } = await em
-        .createQueryBuilder(registered)
-        .with("cleanup_batch", batch, { columns: ["owner_id"] })
-        .update({ customFields: raw("?? - ?::text", [column, definition.id]) })
-        .where({
-          workspace: definition.workspace.id,
-          id: { $in: raw("select owner_id from cleanup_batch") },
-        })
-        // An explicit RETURNING prevents MikroORM from returning the raw-updated JSON.
-        .returning("id")
-        .execute("run");
+      const affectedRows =
+        await this.customFieldDefinitionRepository.purgeOwnerValues(
+          em,
+          registered,
+          definition.workspace.id,
+          definition.id,
+          limit,
+        );
       if (affectedRows < limit) {
         em.remove(definition);
       }

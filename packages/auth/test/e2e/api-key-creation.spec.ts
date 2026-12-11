@@ -17,8 +17,9 @@ import { AuthContextService } from "../../src/core/services/auth-context.service
 import { entities, workspaceEntities } from "../../src/index.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
-import { WorkspaceMemberService } from "../../src/workspace/services/workspace-member.service.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
+import { createTestWorkspaceMemberService } from "../fixtures/management-services.fixture.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 const baseOptions = withAuthTestFeatures({ features: { workspace: true } });
 
@@ -90,26 +91,45 @@ describe("atomic API key and service-account creation", () => {
       async () => {
         const em = orm.em.fork();
         RequestContext.set(EntityManager, em);
-        const context = new AuthContextService(orm.em, options);
+        const context = new AuthContextService(
+          testRepositories(orm.em).workspace,
+          testRepositories(orm.em).session,
+          testRepositories(orm.em).user,
+          testRepositories(orm.em).workspaceMember,
+          orm.em,
+          options,
+        );
         context.initialize({
           user,
           selectedWorkspace: workspace,
           member,
           session: Object.assign(new Session(), { user }),
         });
-        const persistence = new ApiKeyService(orm.em, context);
+        const persistence = new ApiKeyService(
+          testRepositories(orm.em).apiKey,
+          orm.em,
+          context,
+        );
         return await run({
           system: new SystemApiKeyService(
+            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).systemAccount,
             orm.em,
             options,
             persistence,
-            new SystemAccountService(orm.em, options),
+            new SystemAccountService(
+              testRepositories(orm.em).systemAccount,
+              orm.em,
+              options,
+            ),
           ),
           workspace: new WorkspaceApiKeyService(
+            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).workspaceMember,
             orm.em,
             options,
             persistence,
-            new WorkspaceMemberService(orm.em, options, context),
+            createTestWorkspaceMemberService(orm.em, options, context),
           ),
           em,
         });

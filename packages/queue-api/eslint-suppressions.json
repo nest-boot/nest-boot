@@ -1,7 +1,0 @@
-{
-  "src/services/job.service.ts": {
-    "nest-boot/database-prefer-repository": {
-      "count": 1
-    }
-  }
-}

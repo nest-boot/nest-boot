@@ -26,17 +26,19 @@ import { UserConnection } from "../dtos/user.connection.js";
 import { User } from "../entities/user.entity.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { UserHasPermissionsOptions } from "../interfaces/user-has-permissions-options.interface.js";
+import { UserRepository } from "../repositories/user.repository.js";
 
 /** Core user queries, password policy lookup, and effective permission inspection. */
 @Injectable()
 export class UserService {
   /**
    * Creates a new UserService instance.
+   * @param userRepository - Repository for user records.
    * @param em - Entity manager used for persistence.
    * @param options - Authentication module configuration.
    */
   constructor(
-    /** MikroORM entity manager used for authentication persistence. */
+    private readonly userRepository: UserRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: AuthModuleOptions = {},
@@ -65,7 +67,7 @@ export class UserService {
   @PreAuthorize("read", User)
   @PostAuthorize("read")
   async getUser(userId: string): Promise<User | null> {
-    return await this.em.findOne(User, {
+    return await this.userRepository.findOne({
       id: userId,
     });
   }
@@ -78,7 +80,7 @@ export class UserService {
   @PreAuthorize("read", User)
   @PostAuthorize("read")
   async getUserByEmail(email: string): Promise<User | null> {
-    return await this.em.findOne(User, {
+    return await this.userRepository.findOne({
       email: email.trim().toLowerCase(),
     });
   }
