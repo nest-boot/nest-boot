@@ -15,7 +15,7 @@ import { IssueConnection } from "./dtos/issue.connection.js";
 export class IssueModule {}
 ```
 
-使用 `mixinUser` 或 `mixinWorkspace` 的实体自带归属标记。如列表归属有歧义，可在 Connection 类上声明 `@AuthResourceScope("user")` 或 `@AuthResourceScope("workspace")`。文件连接直接读取对应实体 `UserFile` 或 `WorkspaceFile` 上的归属标记。持久化的资源标识取自公开的 GraphQL 连接名，例如 `IssueConnection` 对应 `ISSUE`。重命名 TypeScript 类时应保留 GraphQL 名称；若更改公开名称，需迁移已有视图。
+CustomView 通过 `@nest-boot/database` 的 `getResourceOwnerType()` 读取 `mixinTenant` 声明的归属实体。`User` 对应个人视图，`Workspace` 对应工作区视图；`mixinUser` 和 `mixinWorkspace` 自动提供该信息。如列表归属有歧义，可在 Connection 类上声明 `@AuthResourceScope("user")` 或 `@AuthResourceScope("workspace")`。持久化的资源标识取自公开的 GraphQL 连接名，例如 `IssueConnection` 对应 `ISSUE`。重命名 TypeScript 类时应保留 GraphQL 名称；若更改公开名称，需迁移已有视图。
 
 首次注册某个范围的资源后，生成并应用业务应用的数据库迁移。仅注册用户资源时，只需用户视图表，且可关闭工作区认证功能。
 

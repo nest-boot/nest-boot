@@ -411,6 +411,7 @@ For applications using `@nest-boot/auth`, prefer the built-in `mixinWorkspace` /
 For custom tenant models outside `@nest-boot/auth`, `@nest-boot/database` provides `mixinTenant` and `@TenantManyToOne`:
 
 - `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` adds the `Ref<Organization>` relation, a composite `UNIQUE (organization_id, id)` constraint, a `BEFORE INSERT` trigger defaulting `organization_id` from `current_setting('app.organization.id', true)`, and an `authenticated` RLS policy. (When `policy.variable` is omitted, it defaults to `"app.tenant.id"`.)
+- For an entity defined with this mixin, `getResourceOwnerType(Invoice)` returns the `Organization` class. It returns `undefined` for an entity without a tenant mixin and throws if inherited mixins declare different owner types.
 - `@TenantManyToOne(() => Department, { tenant: "organization" })` enables `{ ref: true }` automatically and creates a same-tenant composite foreign key `(department_id, organization_id) -> (id, organization_id)` so cross-tenant references are impossible even at the SQL constraint level.
 
 ```typescript title="src/app/billing/entities/invoice.entity.ts"

@@ -5,7 +5,6 @@ import {
   type MixinTenantPropertyOptions,
 } from "@nest-boot/database";
 
-import { AuthResourceScope } from "../../common/decorators/auth-resource-scope.decorator.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import type { HasWorkspace } from "../interfaces/has-workspace.interface.js";
 import type { MixinWorkspaceOptions } from "../interfaces/mixin-workspace-options.interface.js";
@@ -72,8 +71,6 @@ export function mixinWorkspace<
         ? false
         : { variable: DEFAULT_WORKSPACE_VARIABLE },
   });
-
-  AuthResourceScope("workspace")(created);
 
   if (!hasCustomOptions) {
     mixinCache.set(base, created);

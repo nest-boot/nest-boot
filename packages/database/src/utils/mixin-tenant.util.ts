@@ -10,6 +10,7 @@ import {
 } from "@mikro-orm/core";
 import { ObjectType } from "@nest-boot/graphql";
 
+import { RESOURCE_OWNER_TYPE } from "../database.constants.js";
 import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
 import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.interface.js";
@@ -235,6 +236,7 @@ export function mixinTenant<
     generatedClass = NullableTenantMixin;
   }
 
+  Reflect.defineMetadata(RESOURCE_OWNER_TYPE, entity, generatedClass);
   schema.setClass(generatedClass as typeof schema.class);
   ObjectType({ isAbstract: true })(generatedClass);
 

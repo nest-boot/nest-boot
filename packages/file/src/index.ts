@@ -1,3 +1,5 @@
+export { FileConnection } from "./dtos/file.connection.js";
+export { FileConnectionArgs } from "./dtos/file-connection.args.js";
 export { ReferencedUserFileConnectionArgs } from "./dtos/referenced-user-file-connection.args.js";
 export { ReferencedWorkspaceFileConnectionArgs } from "./dtos/referenced-workspace-file-connection.args.js";
 export * from "./dtos/temporary-file-upload.object.js";
@@ -31,6 +33,7 @@ export { WorkspaceFilesResolver } from "./resolvers/workspace-files.resolver.js"
 export { FileService } from "./services/file.service.js";
 export { UserFileService } from "./services/user-file.service.js";
 export { WorkspaceFileService } from "./services/workspace-file.service.js";
+export type { ScopedFileWhere } from "./types/scoped-file-where.type.js";
 export { UserFileModule } from "./user-file.module.js";
 export { createFileMapping } from "./utils/create-file-mapping.util.js";
 export { createFileReferenceSchema } from "./utils/create-file-reference-schema.util.js";

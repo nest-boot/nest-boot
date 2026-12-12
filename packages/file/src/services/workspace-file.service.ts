@@ -1,4 +1,4 @@
-import { type FilterQuery, ref } from "@mikro-orm/core";
+import { ref } from "@mikro-orm/core";
 import {
   PostAuthorize,
   PreAuthorize,
@@ -18,12 +18,13 @@ import type { CreateWorkspaceFileInput } from "../inputs/create-workspace-file.i
 import type { UpdateWorkspaceFileInput } from "../inputs/update-workspace-file.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
+import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import { requireWorkspace } from "../utils/require-workspace.util.js";
 import { FileService } from "./file.service.js";
 
 const workspaceFileConfig = {
   subjectType: WorkspaceFile,
-  scopeWhere: { workspace: { $ne: null } } satisfies FilterQuery<File>,
+  scopeWhere: { workspace: { $ne: null } },
 };
 
 /** Manages files owned by an authenticated workspace. */
@@ -42,7 +43,7 @@ export class WorkspaceFileService {
   @PreAuthorize("read", WorkspaceFile)
   async listWorkspaceFiles(
     args: WorkspaceFileConnectionArgs,
-    where: FilterQuery<File> = {},
+    where: ScopedFileWhere<WorkspaceFile> = {},
     options: FileListOptions & { workspace?: Workspace } = {},
   ): Promise<ConnectionResult<WorkspaceFile>> {
     const { workspace, ...listOptions } = options;
