@@ -11,6 +11,7 @@ import {
   UserFileResolver,
   UserFileService,
   UserFilesResolver,
+  WorkspaceFile,
   WorkspaceFileService,
 } from "../../src/index.js";
 import { FileQueue } from "../../src/queues/file.queue.js";
@@ -42,7 +43,7 @@ it("isolates user files from other users and from workspace files even when both
       emailVerified: true,
     });
     const workspace = em.create(Workspace, { name: "Shared" });
-    const aliceFile = em.create(File, {
+    const aliceFile = em.create(UserFile, {
       user: alice,
       filename: "avatar.png",
       storageKey: "files/avatar.png",
@@ -50,7 +51,7 @@ it("isolates user files from other users and from workspace files even when both
       mimeType: "image/png",
       status: FileStatus.READY,
     });
-    const bobFile = em.create(File, {
+    const bobFile = em.create(UserFile, {
       user: bob,
       filename: "bob.png",
       storageKey: "files/bob.png",
@@ -58,7 +59,7 @@ it("isolates user files from other users and from workspace files even when both
       mimeType: "image/png",
       status: FileStatus.READY,
     });
-    const workspaceFile = em.create(File, {
+    const workspaceFile = em.create(WorkspaceFile, {
       workspace,
       filename: "team.png",
       storageKey: "files/team.png",
@@ -120,7 +121,6 @@ it("isolates user files from other users and from workspace files even when both
     const resolver = new UserFileResolver(userFiles, userService);
     const ownerResolver = new UserFilesResolver(userFiles);
 
-    expect(() => new UserFile(new File())).toThrow("File has no user owner");
     expect(() =>
       resolveOwnerMetadataScope({
         className: "Orphan",
@@ -152,7 +152,7 @@ it("isolates user files from other users and from workspace files even when both
       }),
     ).rejects.toThrow("Invalid filename");
     vi.spyOn(storage, "prepareUpload").mockImplementation(async () => {
-      const id = new File().id;
+      const id = new UserFile().id;
       return {
         id,
         key: `files/2026/12/07/${id}.txt`,

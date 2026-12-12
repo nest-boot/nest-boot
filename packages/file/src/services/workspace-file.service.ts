@@ -12,19 +12,18 @@ import { Injectable } from "@nestjs/common";
 
 import { WorkspaceFileConnection } from "../dtos/workspace-file.connection.js";
 import type { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
-import { File } from "../entities/file.entity.js";
+import type { File } from "../entities/file.entity.js";
+import { WorkspaceFile } from "../entities/workspace-file.entity.js";
 import type { CreateWorkspaceFileInput } from "../inputs/create-workspace-file.input.js";
 import type { UpdateWorkspaceFileInput } from "../inputs/update-workspace-file.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
-import { WorkspaceFile } from "../objects/workspace-file.object.js";
 import { requireWorkspace } from "../utils/require-workspace.util.js";
 import { FileService } from "./file.service.js";
 
 const workspaceFileConfig = {
   subjectType: WorkspaceFile,
   scopeWhere: { workspace: { $ne: null } } satisfies FilterQuery<File>,
-  toView: (file: File) => new WorkspaceFile(file),
 };
 
 /** Manages files owned by an authenticated workspace. */
@@ -37,11 +36,7 @@ export class WorkspaceFileService {
     input: UploadFileInput,
   ): Promise<WorkspaceFile & { storageKey: string }> {
     const file = this.newWorkspaceFile(workspace);
-    return await this.fileService.uploadScopedFile(
-      file,
-      input,
-      workspaceFileConfig.toView,
-    );
+    return await this.fileService.uploadScopedFile(file, input, WorkspaceFile);
   }
 
   @PreAuthorize("read", WorkspaceFile)
@@ -65,7 +60,7 @@ export class WorkspaceFileService {
   @PreAuthorize("read", WorkspaceFile)
   @PostAuthorize("read")
   async getWorkspaceFile(
-    fileIdOrEntity: IdOrEntity<File> | WorkspaceFile,
+    fileIdOrEntity: IdOrEntity<File>,
     workspace?: Workspace,
   ): Promise<WorkspaceFile | null> {
     if (workspace) {
@@ -78,7 +73,7 @@ export class WorkspaceFileService {
   }
 
   async signWorkspaceFileUrl(
-    fileIdOrEntity: IdOrEntity<File> | WorkspaceFile,
+    fileIdOrEntity: IdOrEntity<File>,
   ): Promise<string | null> {
     const file = await this.getWorkspaceFile(fileIdOrEntity);
     return await this.fileService.signScopedFileUrl(file);
@@ -110,7 +105,7 @@ export class WorkspaceFileService {
 
   @PreAuthorize("update", WorkspaceFile)
   async updateWorkspaceFile(
-    fileIdOrEntity: IdOrEntity<File> | WorkspaceFile,
+    fileIdOrEntity: IdOrEntity<File>,
     input: UpdateWorkspaceFileInput,
   ): Promise<WorkspaceFile> {
     return await this.fileService.updateScopedFile(
@@ -126,9 +121,7 @@ export class WorkspaceFileService {
   }
 
   @PreAuthorize("delete", WorkspaceFile)
-  async deleteWorkspaceFile(
-    fileIdOrEntity: IdOrEntity<File> | WorkspaceFile,
-  ): Promise<string> {
+  async deleteWorkspaceFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
     return await this.fileService.deleteScopedFile(
       workspaceFileConfig,
       fileIdOrEntity,
@@ -142,8 +135,8 @@ export class WorkspaceFileService {
     );
   }
 
-  private newWorkspaceFile(workspace: IdOrEntity<Workspace>): File {
-    const file = new File();
+  private newWorkspaceFile(workspace: IdOrEntity<Workspace>): WorkspaceFile {
+    const file = new WorkspaceFile();
     file.workspace = ref(
       Workspace,
       typeof workspace === "string" ? workspace : workspace.id,

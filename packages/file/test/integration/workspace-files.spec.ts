@@ -110,7 +110,7 @@ it("checks conditional create permissions against the inspected file before rese
             },
           ]),
         );
-        const inlineId = new File().id;
+        const inlineId = new WorkspaceFile().id;
         const inlineKey = `files/2026/12/01/${inlineId}.txt`;
         prepare.mockResolvedValueOnce({
           ...upload,
@@ -158,7 +158,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
     await orm.schema.create();
     const workspace = em.create(Workspace, { name: "Images" });
     const other = em.create(Workspace, { name: "Notes" });
-    const file = em.create(File, {
+    const file = em.create(WorkspaceFile, {
       workspace,
       filename: "image.png",
       storageKey: "files/image.png",
@@ -249,7 +249,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
           (await files.listWorkspaceFiles(args, { workspace: workspace.id }))
             .edges,
         ).toEqual([]);
-        expect(await resolver.url(new WorkspaceFile(file))).toBeNull();
+        expect(await resolver.url(file)).toBeNull();
         expect(sign).not.toHaveBeenCalled();
         expect(await files.getWorkspaceFile(file.id)).toBeNull();
         expect(await files.getWorkspaceFile(file)).toBeNull();
@@ -262,7 +262,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
           );
         }
         selectWorkspace(workspace);
-        const detached = await em.fork().findOneOrFail(File, file.id);
+        const detached = await em.fork().findOneOrFail(WorkspaceFile, file.id);
         detached.filename = "permitted.png";
         detached.storageKey = "wrong-key";
         RequestContext.set(
@@ -309,13 +309,10 @@ it("isolates file queries, edits and signed links across workspaces until retent
           filename: "new.png",
           alt: null,
         });
-        const view = new WorkspaceFile(file);
+        const view = file;
         expect(view.workspaceId).toBe(workspace.id);
         expect(view.createdById).toBeNull();
         expect(view.lastModifiedById).toBeNull();
-        expect(() => new WorkspaceFile(new File())).toThrow(
-          "File has no workspace owner",
-        );
         expect(await resolver.createdBy(view, workspace, null)).toBeNull();
         expect(await resolver.lastModifiedBy(view, workspace, null)).toBeNull();
 
@@ -325,12 +322,10 @@ it("isolates file queries, edits and signed links across workspaces until retent
         });
         const actorRef = ref(actor);
         vi.spyOn(actorRef, "load").mockResolvedValue(actor);
-        const auditedView = new WorkspaceFile(
-          Object.assign(new File(), file, {
-            createdBy: actorRef,
-            lastModifiedBy: actorRef,
-          }),
-        );
+        const auditedView = Object.assign(new WorkspaceFile(), {
+          createdBy: actorRef,
+          lastModifiedBy: actorRef,
+        });
         expect(auditedView.createdById).toBe(actor.id);
         expect(auditedView.lastModifiedById).toBe(actor.id);
         expect(await resolver.createdBy(auditedView, workspace, actor)).toBe(
@@ -359,9 +354,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
         });
         expect(await resolver.url(pendingCreated)).toBeNull();
         await files.deleteWorkspaceFile(pendingCreated.id);
-        expect(await resolver.url(new WorkspaceFile(detached))).toBe(
-          `/signed#file=${file.id}`,
-        );
+        expect(await resolver.url(detached)).toBe(`/signed#file=${file.id}`);
         expect(sign).toHaveBeenCalledWith(file.storageKey, {
           mimeType: "image/png",
           subject: `user:${user.id}`,
@@ -429,11 +422,10 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     ]);
     const newFile = () =>
       em.create(
-        File,
+        WorkspaceFile,
         { workspace, filename: "photo.png", status: FileStatus.PENDING },
         { persist: false },
       );
-    const toView = (file: File) => new WorkspaceFile(file);
     const url = "https://example.com/photo.png";
     const file = await imports.submitImport(
       em,
@@ -441,7 +433,6 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
       url,
       ability,
       WorkspaceFile,
-      toView,
     );
     expect(file.status).toBe(FileStatus.PENDING);
     const read = (id: string) =>
@@ -488,7 +479,6 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
       url,
       ability,
       WorkspaceFile,
-      toView,
     );
     prepare.mockRejectedValueOnce(new Error("Remote server unavailable"));
     await expect(imports.processImport(failed.id, true)).rejects.toThrow(
@@ -504,7 +494,6 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
       url,
       ability,
       WorkspaceFile,
-      toView,
     );
     prepare.mockImplementationOnce(async () => {
       await em
@@ -527,7 +516,6 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
       url,
       ability,
       WorkspaceFile,
-      toView,
     );
     enqueue.mockResolvedValueOnce({ getState: async () => "failed" } as Awaited<
       ReturnType<FileQueue["enqueue"]>

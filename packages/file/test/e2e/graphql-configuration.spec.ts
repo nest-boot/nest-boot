@@ -211,17 +211,19 @@ describe("FileModule GraphQL registration", () => {
       });
       expect(response.body.data.internal).toBeNull();
       expect(response.body.data.rawFile).toBeNull();
-      expect(response.body.data.userFile.fields).not.toContainEqual({
-        name: "storageKey",
-      });
+      for (const { fields } of [
+        response.body.data.userFile,
+        response.body.data.workspaceFile,
+      ]) {
+        for (const name of ["kind", "originalSource", "storageKey"]) {
+          expect(fields).not.toContainEqual({ name });
+        }
+      }
       expect(response.body.data.userFile.fields).not.toContainEqual({
         name: "createdBy",
       });
       expect(response.body.data.userFile.fields).toContainEqual({
         name: "status",
-      });
-      expect(response.body.data.workspaceFile.fields).not.toContainEqual({
-        name: "storageKey",
       });
       expect(response.body.data.workspaceFile.fields).toContainEqual({
         name: "createdBy",

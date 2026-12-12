@@ -2,11 +2,15 @@ import { type FilterQuery, type Opt, type Ref, t } from "@mikro-orm/core";
 import { Entity, Enum, Property, Unique } from "@mikro-orm/decorators/legacy";
 import type { User, Workspace, WorkspaceMember } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
+import { Field, HideField, ID, Int, ObjectType } from "@nest-boot/graphql";
 
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
 
+@ObjectType({ isAbstract: true })
 @Entity({
+  abstract: true,
+  discriminatorColumn: "kind",
   policies: [
     {
       name: "file_update_active_only",
@@ -27,47 +31,90 @@ import type { FileMappingOptions } from "../interfaces/file-mapping-options.inte
   ],
 })
 @Unique({ properties: ["storageKey"] })
-export class File extends BaseEntity {
+export abstract class File extends BaseEntity {
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- MikroORM creates the STI discriminator property.
+  @HideField()
+  declare readonly kind: Opt<"user" | "workspace">;
+
+  @Field(() => ID, {
+    description: "The file's unique UUIDv7 identifier.",
+  })
   declare id: Opt<string>;
 
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- Registered conditionally by createFileSchema when user files are enabled.
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- createFileSchema registers this relation only for enabled scopes.
+  @HideField()
   user: Ref<User> | null = null;
 
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- Registered conditionally by createFileSchema when workspace files are enabled.
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- createFileSchema registers this relation only for enabled scopes.
+  @HideField()
   workspace: Ref<Workspace> | null = null;
 
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- Registered conditionally by createFileSchema when workspace files are enabled.
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- createFileSchema registers this relation only for enabled scopes.
+  @HideField()
   createdBy: Ref<WorkspaceMember> | null = null;
 
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- Registered conditionally by createFileSchema when workspace files are enabled.
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- createFileSchema registers this relation only for enabled scopes.
+  @HideField()
   lastModifiedBy: Ref<WorkspaceMember> | null = null;
 
   @Property({ type: t.datetime, nullable: true })
+  @Field(() => Date, {
+    nullable: true,
+    description:
+      "When the file metadata was last modified, in UTC. Null if never modified after creation.",
+  })
   lastModifiedAt: Date | null = null;
 
   @Property({ type: t.text })
+  @Field(() => String, {
+    description: "Original or updated display file name including extension.",
+  })
   filename!: string;
 
   @Property({ type: t.text, nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Detected MIME media type of the stored file (such as `image/png`). Null until ingestion finishes.",
+  })
   mimeType: string | null = null;
 
   @Property({ type: t.integer, nullable: true })
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      "Size of the stored file in bytes. Null until ingestion finishes.",
+  })
   size: number | null = null;
 
   @Property({ type: t.text, nullable: true })
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Optional alternative text describing the file for accessibility. Null if unset.",
+  })
   alt: string | null = null;
 
   @Property({ type: t.text, hidden: true, nullable: true })
+  @HideField()
   storageKey: string | null = null;
 
   /** Durable import intent. It can contain a signed URL and is never public. */
   @Property({ type: t.text, hidden: true, nullable: true })
+  @HideField()
   originalSource: string | null = null;
 
   @Enum({ items: () => FileStatus, default: FileStatus.PENDING })
+  @Field(() => FileStatus, {
+    description: "Current ingestion or deletion lifecycle status of the file.",
+  })
   status!: FileStatus;
 
   @Property({ type: t.boolean, persist: false })
+  @Field(() => Boolean, {
+    description:
+      "Whether at least one domain resource currently holds an active reference to this file.",
+  })
   isUsed: Opt<boolean> = false;
 
   static purgeCriteria(
@@ -91,7 +138,13 @@ export class File extends BaseEntity {
     };
   }
 
+  @Field(() => Date, {
+    description: "When the file record was created, in UTC.",
+  })
   declare createdAt: Opt<Date>;
 
+  @Field(() => Date, {
+    description: "When the file record was last updated, in UTC.",
+  })
   declare updatedAt: Opt<Date>;
 }

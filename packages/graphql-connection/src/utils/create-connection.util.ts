@@ -32,7 +32,6 @@ import { createConnectionComplexity } from "./create-connection-complexity.util.
  * @param EdgeClass - The Edge type class to use for edges
  * @param fieldOptionsMap - Map of field configurations
  * @param filterQuerySchema - Zod schema for validating filter queries
- * @param resourceClass - Public subject for a projected connection.
  * @returns A class implementing ConnectionInterface
  * @internal
  */
@@ -42,7 +41,6 @@ export function createConnection<Entity extends object>(
   EdgeClass: Type<EdgeInterface<Entity>>,
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
   filterQuerySchema: ZodType<FilterQuery<Entity>>,
-  resourceClass?: EntityClass<object>,
 ): Type<ConnectionInterface<Entity>> & {
   readonly complexity: ComplexityEstimator;
 } {
@@ -50,7 +48,6 @@ export function createConnection<Entity extends object>(
 
   @Reflect.metadata(GRAPHQL_CONNECTION_METADATA, {
     entityClass,
-    resourceClass,
     fieldOptionsMap,
     filterQuerySchema,
   } satisfies ConnectionMetadata<Entity>)

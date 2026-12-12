@@ -14,11 +14,9 @@ import { underscore } from "inflection";
  */
 export function describeViewResource(connection: ConnectionClass<object>) {
   const metadata = getConnectionMetadata(connection);
-  const subject = metadata.resourceClass ?? metadata.entityClass;
+  const subject = metadata.entityClass;
   const scope =
-    getAuthResourceScope(connection) ??
-    getAuthResourceScope(subject) ??
-    getAuthResourceScope(metadata.entityClass);
+    getAuthResourceScope(connection) ?? getAuthResourceScope(subject);
   if (!scope) {
     throw new Error(
       `Declare @AuthResourceScope on ${connection.name}: ownership is missing or ambiguous`,

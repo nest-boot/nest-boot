@@ -163,7 +163,7 @@ describe('Workspace custom views (e2e)', () => {
       const id = uuidv7();
       const key = `files/2026/01/01/${id}${extname(filename)}`;
       await ctx.migrationOrm.em.execute(
-        "insert into file (id, workspace_id, status, filename, mime_type, size, storage_key) values (?, ?, 'ready', ?, ?, 1, ?)",
+        "insert into file (kind, id, workspace_id, status, filename, mime_type, size, storage_key) values ('workspace', ?, ?, 'ready', ?, ?, 1, ?)",
         [id, workspace.id, filename, mimeType, key],
       );
       return { id, markdown: `![${filename}](/api/files/${key})` };

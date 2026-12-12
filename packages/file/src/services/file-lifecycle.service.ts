@@ -13,7 +13,6 @@ import { UnrecoverableError } from "bullmq";
 import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
-import type { FileObject } from "../objects/file.object.js";
 import { FileQueue } from "../queues/file.queue.js";
 import { FileRepository } from "../repositories/file.repository.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
@@ -62,13 +61,11 @@ export class FileLifecycleService {
       authorizeCreate(file);
     }
     file.status = FileStatus.PENDING;
-    // A failed copy or owner rollback leaves a committed key for the retention task.
-    await em.transactional(
-      async () => {
-        await this.fileRepository.insert(file);
-      },
-      { propagation: "requires_new", clear: true },
-    );
+    // Reserve only the file row so retention can recover its key after a rollback.
+    await em.transactional(() => this.fileRepository.insert(file), {
+      propagation: "requires_new",
+      clear: true,
+    });
     // The lock and the READY transition belong to the same transaction.
     return await em.transactional(
       async () => {
@@ -82,14 +79,13 @@ export class FileLifecycleService {
     );
   }
 
-  async submitImport<TView extends FileObject>(
+  async submitImport<TFile extends File>(
     em: EntityManager,
-    file: File,
+    file: TFile,
     url: string,
     ability: AuthAbility,
-    subjectType: Type<TView>,
-    toView: (file: File) => TView,
-  ): Promise<File> {
+    subjectType: Type<TFile>,
+  ): Promise<TFile> {
     if (Boolean(file.user) === Boolean(file.workspace)) {
       throw new TypeError(
         "Exactly one user or workspace owner is required to create a file",
@@ -106,17 +102,15 @@ export class FileLifecycleService {
       );
       this.assignMetadata(file, upload);
       file.status = FileStatus.READY;
-      ability.authorize("create", toView(file));
+      ability.authorize("create", file);
       originalSource = upload.stagedUrl ?? url;
     }
     file.status = FileStatus.PENDING;
     file.originalSource = originalSource;
-    await em.transactional(
-      async (tx) => {
-        await tx.persist(file).flush();
-      },
-      { propagation: "requires_new", clear: true },
-    );
+    await em.transactional(() => this.fileRepository.insert(file), {
+      propagation: "requires_new",
+      clear: true,
+    });
     // The row is the durable intent. Redis availability must not hold the request open.
     void this.fileQueue.enqueue(file.id).catch(() => {
       Logger.warn(

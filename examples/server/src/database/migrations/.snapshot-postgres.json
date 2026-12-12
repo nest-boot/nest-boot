@@ -2625,6 +2625,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": ["workspace"],
+          "mappedType": "enum"
+        },
         "last_modified_at": {
           "name": "last_modified_at",
           "type": "timestamptz(6)",
@@ -2790,6 +2807,14 @@
           "where": "(\"workspace_id\" is null or \"status\" != 'ready')"
         },
         {
+          "columnNames": ["kind"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_kind_index",
+          "primary": false,
+          "unique": false
+        },
+        {
           "columnNames": ["id"],
           "composite": false,
           "constraint": true,
@@ -2824,6 +2849,12 @@
       ],
       "checks": [
         {
+          "name": "file_kind_check",
+          "expression": "\"kind\" in ('workspace')",
+          "definition": "check (\"kind\" in ('workspace'))",
+          "columnName": "kind"
+        },
+        {
           "name": "file_status_check",
           "expression": "\"status\" in ('pending', 'processing', 'failed', 'ready', 'deleting')",
           "definition": "check (\"status\" in ('pending', 'processing', 'failed', 'ready', 'deleting'))",
@@ -2836,7 +2867,7 @@
           "timing": "before",
           "events": ["update"],
           "forEach": "row",
-          "body": "if (new.\"workspace_id\" is not null and new.\"workspace_id\" is distinct from old.\"workspace_id\") then raise exception 'File owner cannot be changed' using errcode = '42501'; end if; return new;"
+          "body": "if new.\"kind\" is distinct from old.\"kind\" or (new.\"workspace_id\" is not null and new.\"workspace_id\" is distinct from old.\"workspace_id\") then raise exception 'File owner cannot be changed' using errcode = '42501'; end if; return new;"
         },
         {
           "name": "set_last_modified_by",
