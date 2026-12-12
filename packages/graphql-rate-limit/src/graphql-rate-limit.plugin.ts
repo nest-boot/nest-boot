@@ -89,7 +89,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
     };
     let deferredVariableError: GraphQLError | undefined;
     let reserved = false;
-    const childCosts = new Map<FieldNode, number>();
+    const childCosts = new Map<FieldNode | string, number>();
 
     return {
       didResolveOperation: async (args) => {
@@ -129,19 +129,21 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
             variables: request.variables,
             estimators: [
               (field) => {
-                const cost = estimateCost(
-                  field,
-                  mutationSelections?.has(field.node) === true,
-                );
+                const isRootMutation =
+                  mutationSelections?.has(field.node) === true;
                 // The same fragment node can be visited under several response paths.
                 // A concrete implementor may prepare arguments on an interface field.
                 if (
                   field.field.extensions[PREPARED_ARGS_EXTENSION] ||
                   isInterfaceType(field.type)
                 ) {
-                  childCosts.set(field.node, field.childComplexity);
+                  // Root mutations are collected into new AST nodes by response key.
+                  const key = isRootMutation
+                    ? (field.node.alias?.value ?? field.node.name.value)
+                    : field.node;
+                  childCosts.set(key, field.childComplexity);
                 }
-                return cost;
+                return estimateCost(field, isRootMutation);
               },
             ],
           });
@@ -209,10 +211,12 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
               registerExpandedArgsCost(info, async (expanded) => {
                 // Reprice this invocation once, even when several selections merge or
                 // the same fragment executes for multiple parents.
-                const childComplexity = [...new Set(info.fieldNodes)].reduce(
-                  (sum, node) => sum + (childCosts.get(node) ?? 0),
-                  0,
-                );
+                const childComplexity = isRootMutation
+                  ? (childCosts.get(String(info.path.key)) ?? 0)
+                  : [...new Set(info.fieldNodes)].reduce(
+                      (sum, node) => sum + (childCosts.get(node) ?? 0),
+                      0,
+                    );
                 const estimate = { ...estimatorArgs, childComplexity };
                 const extra =
                   estimateCost(

@@ -6,6 +6,7 @@ import {
   GraphQLModule,
   GraphQLSchemaTransformer,
   Int,
+  Mutation,
   ObjectType,
   Query,
   ResolveField,
@@ -36,6 +37,14 @@ class Summary {
 class SummaryResolver {
   @Query(() => Summary)
   summary(
+    @Args("factor", { type: () => Int }) _factor: number,
+    @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
+  ) {
+    return { title: "Summary" };
+  }
+
+  @Mutation(() => Summary, { name: "summary", mutationComplexity: 1 })
+  updateSummary(
     @Args("factor", { type: () => Int }) _factor: number,
     @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
   ) {
@@ -99,6 +108,19 @@ it("prices prepared arguments using the selected children and settles using the 
     expect(aliased.body).toMatchObject({
       data: { a: { title: "Summary" }, b: { title: "Summary" } },
       extensions: { cost: { requestedQueryCost: 10, actualQueryCost: 9 } },
+    });
+    const mergedMutation = await request(app.getHttpServer())
+      .post("/graphql")
+      .send({
+        query: `mutation {
+          report: summary(factor: 1, savedFactor: 2) { title }
+          report: summary(factor: 1, savedFactor: 2) { other: title }
+        }`,
+      })
+      .expect(200);
+    expect(mergedMutation.body).toMatchObject({
+      data: { report: { title: "Summary", other: "Summary" } },
+      extensions: { cost: { requestedQueryCost: 9, actualQueryCost: 7 } },
     });
     const reduced = await query(4, 1);
     expect(reduced.errors).toBeUndefined();
