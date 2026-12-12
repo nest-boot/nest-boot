@@ -1,4 +1,3 @@
-import type { EntityManager } from "@mikro-orm/core";
 import { EntityRepository, Repository } from "@nest-boot/database";
 
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
@@ -13,23 +12,19 @@ export class UserRepository extends EntityRepository<User> {
    */
   async findIdForWorkspaceInvitation(email: string): Promise<string | null> {
     const em = this.getEntityManager();
-    const read = async (manager: EntityManager) => {
-      const user = await this.withManager(manager).findOne(
+    const read = async () => {
+      const user = await this.findOne(
         { email: email.trim().toLowerCase() },
         { fields: ["id"], filters: false },
       );
       return user ? String(user.id) : null;
     };
-    const current = em.getContext(false);
-    if (!current.getSessionContext() || !current.isInTransaction()) {
+    if (!em.getSessionContext() || !em.isInTransaction()) {
       return await runAuthQuery(em, read);
     }
-    // Reuse the locked transaction's connection. The isolated identity lookup
-    // runs in a savepoint so errors restore the caller's role on rollback.
-    const reader = current.fork({
-      useContext: false,
-      keepTransactionContext: true,
-    });
+    // Keep privileged reads out of the caller's identity map while sharing its connection.
+    // The savepoint restores the caller's role if the lookup fails.
+    const reader = em.fork({ keepTransactionContext: true });
     return await reader.transactional(async (manager) => {
       const connection = manager.getConnection();
       const transaction = manager.getTransactionContext();
@@ -40,7 +35,7 @@ export class UserRepository extends EntityRepository<User> {
         transaction,
       );
       await connection.execute("set local role none", [], "run", transaction);
-      const result = await read(manager);
+      const result = await read();
       await connection.execute(
         `set local role "${role.replaceAll('"', '""')}"`,
         [],

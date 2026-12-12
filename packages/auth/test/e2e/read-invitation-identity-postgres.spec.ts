@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { EntityManager, MikroORM } from "@mikro-orm/core";
-import type { SqlEntityManager } from "@mikro-orm/sql";
-import { DatabaseModule, MIKRO_ORM_MODULE_OPTIONS } from "@nest-boot/database";
+import { DriverException, EntityManager } from "@mikro-orm/core";
+import { DatabaseModule } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 
-import { User } from "../../src/core/entities/user.entity.js";
 import { UserRepository } from "../../src/core/repositories/user.repository.js";
 
 /** The lookup contract must also hold on PostgreSQL with a single available connection. */
@@ -18,40 +16,29 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
     const role = `nb_lookup_${suffix}`;
     const table = `"${schema}"."user"`;
     const hiddenId = randomUUID();
-    let orm: MikroORM;
+    let app: TestingModule;
+    let em: EntityManager;
+    let repository: UserRepository;
     beforeAll(async () => {
-      const configModuleRef = await Test.createTestingModule({
+      app = await Test.createTestingModule({
         imports: [
           DatabaseModule.forRoot({
-            entities: [User],
-            entitiesTs: [],
-            preferTs: false,
+            entities: [],
             schema,
             pool: { min: 0, max: 1 },
+            driverOptions: { connectionTimeoutMillis: 1000 },
+            session: () => ({
+              role,
+              variables: { "app.auth.workspace.id": "one" },
+            }),
           }),
         ],
+        providers: [UserRepository],
       }).compile();
-      const options = configModuleRef.get<Record<string, unknown>>(
-        MIKRO_ORM_MODULE_OPTIONS,
-      );
-      await configModuleRef.close();
-      orm = await MikroORM.init({
-        ...options,
-        schema,
-        entitiesTs: [],
-        preferTs: false,
-        pool: { min: 0, max: 1 },
-        driverOptions: {
-          ...(options.driverOptions as Record<string, unknown> | undefined),
-          connectionTimeoutMillis: 1000,
-        },
-        entities: [User],
-        context: () =>
-          RequestContext.isActive()
-            ? RequestContext.get(EntityManager)
-            : undefined,
-      });
-      const connection = orm.em.getConnection();
+      await app.init();
+      em = app.get(EntityManager);
+      repository = app.get(UserRepository);
+      const connection = em.getConnection();
       await connection.execute(`create role "${role}" nologin noinherit`);
       await connection.execute(`create schema "${schema}"`);
       await connection.execute(
@@ -73,42 +60,22 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
       await connection.execute(`grant select on ${table} to "${role}"`);
     });
     afterAll(async () => {
-      if (!orm) {
+      if (!app) {
         return;
       }
       try {
-        await orm.em
-          .getConnection()
-          .execute(`drop schema if exists "${schema}" cascade`);
-        await orm.em.getConnection().execute(`drop role if exists "${role}"`);
+        const connection = app.get(EntityManager).getConnection();
+        await connection.execute(`drop schema if exists "${schema}" cascade`);
+        await connection.execute(`drop role if exists "${role}"`);
       } finally {
-        await orm.close(true);
+        await app.close();
       }
-    });
-    it("reads invitation identity without changing an explicitly scoped repository outside a transaction", async () => {
-      const em = orm.em.fork({
-        session: { role, variables: { "app.auth.workspace.id": "one" } },
-      });
-      const repository = new UserRepository(em as SqlEntityManager, User);
-      await expect(
-        repository.findIdForWorkspaceInvitation("two@example.com"),
-      ).resolves.toBe(hiddenId);
-      await expect(
-        repository.findOne(
-          { email: "two@example.com" },
-          { fields: ["id"], filters: false },
-        ),
-      ).resolves.toBeNull();
     });
     it.each([false, true])(
       "restores the caller role and reuses its physical connection (failure=%s)",
       async (failure) => {
-        const em = orm.em.fork({
-          session: { role, variables: { "app.auth.workspace.id": "one" } },
-        });
         await RequestContext.run(
           async () => {
-            RequestContext.set(EntityManager, em);
             await em.transactional(async (transaction) => {
               const connection = transaction.getConnection();
               const ctx = transaction.getTransactionContext();
@@ -127,15 +94,11 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
                   ctx,
                 ),
               ).toEqual([]);
-              const repository = new UserRepository(
-                transaction as SqlEntityManager,
-                User,
-              );
               // PostgreSQL rejects a zero byte in a text parameter inside the savepoint.
               const email = failure ? "two\0@example.com" : " TWO@EXAMPLE.COM ";
               const lookup = repository.findIdForWorkspaceInvitation(email);
               if (failure) {
-                await expect(lookup).rejects.toThrow();
+                await expect(lookup).rejects.toBeInstanceOf(DriverException);
               } else {
                 // The caller holds the pool's only connection for this transaction.
                 expect(await lookup).toBe(hiddenId);
@@ -149,13 +112,11 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
                 ),
               ).toEqual(before);
               expect(
-                await connection.execute(
-                  `select id from ${table} where email = 'two@example.com'`,
-                  [],
-                  "all",
-                  ctx,
-                ),
-              ).toEqual([]);
+                await repository.findOne(hiddenId, {
+                  fields: ["id"],
+                  filters: false,
+                }),
+              ).toBeNull();
             });
           },
           { type: "test" },

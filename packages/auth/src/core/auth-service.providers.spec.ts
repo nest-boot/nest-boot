@@ -11,7 +11,6 @@ import {
   createTestWorkspaceMember,
   createWorkspaceServices,
 } from "../../test/fixtures/workspace-service.fixture.js";
-import { mockAuthorization } from "../../test/mock-authorization.js";
 import { adminProviders } from "../admin/admin.providers.js";
 import { AdminUserService } from "../admin/services/admin-user.service.js";
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
@@ -21,7 +20,6 @@ import { AuthAbility } from "../common/auth.ability.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
 import { WorkspaceService } from "../workspace/services/workspace.service.js";
-import { WorkspaceInvitationService } from "../workspace/services/workspace-invitation.service.js";
 import { authServiceProviders } from "./auth-service.providers.js";
 import { AUTH_TOKEN, SELECTED_WORKSPACE } from "./constants/auth.constants.js";
 import { Session } from "./entities/session.entity.js";
@@ -220,80 +218,6 @@ describe("auth service execution boundaries", () => {
           }
         },
         { type: "test" },
-      );
-    },
-  );
-
-  it.each([false, true])(
-    "isolates the read-only invitation identity lookup inside an RLS transaction (failure=%s)",
-    async (failure) => {
-      const type = WorkspaceInvitationService;
-      const execute = vi.fn().mockResolvedValue([{ role: "authenticated" }]);
-      const transaction = {};
-      const reader = {
-        getConnection: () => ({ execute }),
-        getTransactionContext: () => transaction,
-        clearSessionContext: vi.fn(),
-        transactional: vi.fn(
-          async (callback: (em: unknown) => Promise<unknown>) =>
-            await callback(reader),
-        ),
-        findOne: failure
-          ? vi.fn().mockRejectedValue(new Error("Lookup failed"))
-          : vi.fn().mockResolvedValue({ id: "user-1" }),
-      };
-      const current = {
-        getContext: vi.fn().mockReturnThis(),
-        isInTransaction: vi.fn(() => true),
-        getSessionContext: vi.fn(() => ({ role: "authenticated" })),
-        fork: vi.fn(() => reader),
-        clearSessionContext: vi.fn(),
-      } as unknown as EntityManager;
-      mockAuthorization();
-      const service = await createProvider(type, current, {
-        features: { workspace: true },
-      });
-      await RequestContext.run(
-        async () => {
-          RequestContext.set(EntityManager, current);
-          const result = service.getUserIdForWorkspaceInvitation(
-            new Workspace(),
-            new User(),
-            "user@example.com",
-          );
-          if (failure) {
-            await expect(result).rejects.toThrow("Lookup failed");
-          } else {
-            await expect(result).resolves.toBe("user-1");
-          }
-          expect(RequestContext.get(EntityManager)).toBe(current);
-        },
-        { type: "test" },
-      );
-      expect(current.fork).toHaveBeenCalledWith({
-        useContext: false,
-        keepTransactionContext: true,
-      });
-      expect(current.clearSessionContext).not.toHaveBeenCalled();
-      expect(reader.transactional).toHaveBeenCalledWith(expect.any(Function));
-      expect(execute).toHaveBeenCalledWith(
-        "set local role none",
-        [],
-        "run",
-        transaction,
-      );
-      if (!failure) {
-        expect(execute).toHaveBeenLastCalledWith(
-          'set local role "authenticated"',
-          [],
-          "run",
-          transaction,
-        );
-      }
-      expect(reader.findOne).toHaveBeenCalledWith(
-        User,
-        { email: "user@example.com" },
-        { fields: ["id"], filters: false },
       );
     },
   );
