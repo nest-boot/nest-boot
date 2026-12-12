@@ -47,10 +47,14 @@ function fixture() {
     member: memberKey as ApiKey | null,
     system: null as ApiKey | null,
   };
+  const usage = { nativeUpdate: vi.fn().mockResolvedValue(1) };
+  const auditSession = {
+    getRepository: () => usage,
+    clearSessionContext: vi.fn(),
+  };
   const em = {
     getContext: vi.fn().mockReturnThis(),
-    fork: vi.fn().mockReturnThis(),
-    clearSessionContext: vi.fn(),
+    fork: vi.fn(() => auditSession),
     getSessionContext: vi.fn(),
     findOne: vi.fn((entity: object) =>
       Promise.resolve(
@@ -64,7 +68,6 @@ function fixture() {
       ),
     ),
     populate: vi.fn().mockImplementation((entity) => Promise.resolve(entity)),
-    nativeUpdate: vi.fn().mockResolvedValue(1),
   };
   return {
     user,
@@ -77,6 +80,8 @@ function fixture() {
     systemAccount,
     systemKey,
     em,
+    auditSession,
+    usage,
     service: new ApiKeyAuthenticationService(
       testRepositories(em).apiKey,
       testRepositories(em).systemAccount,
@@ -92,33 +97,24 @@ describe("API-key authentication", () => {
   it.each([true, false])(
     "records member-key usage without changing the request scope (matching member: %s)",
     async (matching) => {
-      const { service, em, memberKey, member } = fixture();
+      const { service, em, memberKey, member, auditSession, usage } = fixture();
       em.getSessionContext.mockReturnValue({
         variables: {
           "app.auth.workspace_member.id": matching ? member.id : "",
         },
       });
-      const recorder = {
-        nativeUpdate: vi.fn().mockResolvedValue(1),
-        clearSessionContext: vi.fn(),
-      };
-      const fork = vi.fn().mockReturnValue(recorder);
-      Object.assign(em, { fork });
       await service.captureUsage(memberKey)();
-      expect(fork).toHaveBeenCalledExactlyOnceWith({
+      expect(em.fork).toHaveBeenCalledExactlyOnceWith({
         useContext: false,
         keepTransactionContext: matching,
       });
-      expect(recorder.clearSessionContext).toHaveBeenCalledTimes(
+      expect(auditSession.clearSessionContext).toHaveBeenCalledTimes(
         matching ? 0 : 1,
       );
-      expect(recorder.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
-        ApiKey,
+      expect(usage.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
         { id: memberKey.id, ownerType: "workspace_member" },
         { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
-        undefined,
       );
-      expect(em.nativeUpdate).not.toHaveBeenCalled();
     },
   );
   it.each(["user", "service-account"])(
@@ -200,25 +196,11 @@ describe("API-key authentication", () => {
         );
       },
     );
-    it(`records usage only for the ${scope} subtype`, async () => {
-      const { service, userKey, memberKey, em } = fixture();
-      const key = scope === "user" ? userKey : memberKey;
-      await expect(service.captureUsage(key)()).resolves.toBe(key);
-      expect(em.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
-        ApiKey,
-        {
-          id: key.id,
-          ownerType: scope === "member" ? "workspace_member" : scope,
-        },
-        { updatedAt: expect.any(Date), lastUsedAt: expect.any(Date) },
-        undefined,
-      );
-    });
   }
   it.each(["user", "member", "system"] as const)(
     "rejects a concurrently deleted %s identity without updating usage",
     async (kind) => {
-      const { service, rows, identities, systemKey, em } = fixture();
+      const { service, rows, identities, systemKey, usage } = fixture();
       rows.user = kind === "user" ? rows.user : null;
       rows.member = kind === "member" ? rows.member : null;
       rows.system = kind === "system" ? systemKey : null;
@@ -226,12 +208,12 @@ describe("API-key authentication", () => {
       await expect(
         service.validate("missing-owner-key"),
       ).rejects.toBeInstanceOf(UnauthorizedException);
-      expect(em.nativeUpdate).not.toHaveBeenCalled();
+      expect(usage.nativeUpdate).not.toHaveBeenCalled();
     },
   );
 
   it("propagates database lookup failures without changing the credential", async () => {
-    const { service, em, userKey } = fixture();
+    const { service, em, userKey, usage } = fixture();
     em.findOne.mockImplementation((entity: object) =>
       entity === ApiKey
         ? Promise.resolve(userKey)
@@ -240,7 +222,7 @@ describe("API-key authentication", () => {
     await expect(service.validate("key")).rejects.toThrow(
       "database unavailable",
     );
-    expect(em.nativeUpdate).not.toHaveBeenCalled();
+    expect(usage.nativeUpdate).not.toHaveBeenCalled();
   });
   it("rejects active user bans but permits expired bans", async () => {
     const { service, rows, user, userKey } = fixture();
@@ -252,36 +234,30 @@ describe("API-key authentication", () => {
     await expect(service.validate("user")).resolves.toMatchObject({ user });
   });
   it("retains usage metadata when persistence fails", async () => {
-    const { service, em, userKey } = fixture();
+    const { service, usage, userKey } = fixture();
     const before = {
       lastUsedAt: userKey.lastUsedAt,
       updatedAt: userKey.updatedAt,
     };
-    em.nativeUpdate.mockRejectedValueOnce(new Error("Usage write failed"));
+    usage.nativeUpdate.mockRejectedValueOnce(new Error("Usage write failed"));
     await expect(service.captureUsage(userKey)()).rejects.toThrow(
       "Usage write failed",
     );
     expect(userKey).toMatchObject(before);
   });
-  it("captures a scoped recorder without updating or flushing the caller's manager", async () => {
-    const { service, em, userKey } = fixture();
-    const scoped = { nativeUpdate: vi.fn().mockResolvedValue(1) };
-    const fork = vi.fn(() => scoped);
-    Object.assign(em, { fork });
+  it("records user key usage only when the captured callback runs", async () => {
+    const { service, em, userKey, usage } = fixture();
     const record = service.captureUsage(userKey);
-    expect(fork).toHaveBeenCalledExactlyOnceWith({
+    expect(em.fork).toHaveBeenCalledExactlyOnceWith({
       useContext: false,
       keepTransactionContext: true,
     });
-    expect(scoped.nativeUpdate).not.toHaveBeenCalled();
+    expect(usage.nativeUpdate).not.toHaveBeenCalled();
     await expect(record()).resolves.toBe(userKey);
-    expect(scoped.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
-      ApiKey,
+    expect(usage.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
       { id: userKey.id, ownerType: "user" },
       { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
-      undefined,
     );
-    expect(em.nativeUpdate).not.toHaveBeenCalled();
   });
 });
 

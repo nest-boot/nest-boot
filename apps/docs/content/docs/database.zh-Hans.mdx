@@ -191,7 +191,9 @@ MikroORM 负责创建仓储实例，Nest 通过工厂获取该实例。仓储中
 
 仓储工厂为 Nest 注册保留了六个静态成员名，包括 `provide`、`inject`、`useFactory`、`useClass`、`useValue` 和 `useExisting`。同名实例成员不受限制。
 
-如果表由可选功能注册，使用 `@Repository(Entity, { autoLoadEntity: false })` 保留该功能对实体映射的控制。未注册实体时，仓储 provider 返回 `null`。如果调用方已经持有独立的 fork 或事务，`repository.withManager(em)` 会使用该管理器自己的仓储缓存、身份映射和数据库会话。
+如果表由可选功能注册，使用 `@Repository(Entity, { autoLoadEntity: false })` 保留该功能对实体映射的控制。未注册实体时，仓储 provider 返回 `null`。
+
+在 `em.transactional(...)` 回调中直接使用注入的仓储。延迟执行的查询或写入需要沿用调度时的数据库会话时，可以使用 `repository.withManager(em)` 绑定该会话。
 
 ### `EntityRepository` 内置能力
 

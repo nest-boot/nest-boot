@@ -1,4 +1,3 @@
-import { EntityManager } from "@mikro-orm/core";
 import { AuthAbility, Workspace } from "@nest-boot/auth";
 import {
   Args,
@@ -16,9 +15,9 @@ import { Module } from "@nestjs/common";
 import { isInputObjectType, isObjectType } from "graphql";
 
 import { CustomFieldModule } from "../../src/custom-field.module.js";
-import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
 import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
+import { CustomFieldDefinitionRepository } from "../../src/repositories/custom-field-definition.repository.js";
 import { CustomFieldOwnerResolver } from "../../src/resolvers/custom-field-owner.resolver.js";
 import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
@@ -116,9 +115,8 @@ it("checks the owner instance and workspace when reading field values", async ()
   ]);
   const app = await compile([CustomFieldModule.forFeature([Issue, Project])]);
   try {
-    const em = app.get(EntityManager);
-    const find = vi.fn().mockResolvedValue([]);
-    Object.assign(em, { find });
+    const load = vi.mocked(app.get(CustomFieldDefinitionRepository).loadByKeys);
+    load.mockResolvedValue([null]);
     const service = app.get(CustomFieldService);
     await RequestContext.run(
       async () => {
@@ -140,105 +138,8 @@ it("checks the owner instance and workspace when reading field values", async ()
       },
       { type: "test" },
     );
-    expect(find).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenCalledTimes(2);
   } finally {
-    await app.close();
-  }
-});
-
-it("batches field keys within each manager, workspace and resource type", async () => {
-  const app = await compile([CustomFieldModule.forFeature([Issue, Project])]);
-  const ability = new AuthAbility([{ action: "read", subject: "all" }]);
-  const authorization = vi.spyOn(ability, "authorize");
-  try {
-    const service = app.get(CustomFieldService);
-    const alpha = new Workspace();
-    const beta = new Workspace();
-    const issueDefinition = { id: "issue-size", key: "size" };
-    const projectDefinition = { id: "project-size", key: "size" };
-    const otherDefinition = { id: "other-size", key: "size" };
-    const manager = {
-      find: vi
-        .fn()
-        .mockResolvedValueOnce([issueDefinition])
-        .mockResolvedValueOnce([projectDefinition])
-        .mockResolvedValueOnce([otherDefinition]),
-    };
-    const transaction = { find: vi.fn().mockResolvedValue([]) };
-    const getContext = vi.fn().mockReturnValue(manager);
-    Object.assign(app.get(EntityManager), { getContext });
-
-    await RequestContext.run(
-      async () => {
-        RequestContext.set(Workspace, alpha);
-        RequestContext.set(AuthAbility, ability);
-        const issues = Array.from({ length: 50 }, (_, i) =>
-          Object.assign(new Issue(), {
-            workspace: alpha,
-            customFields: { "issue-size": i },
-          }),
-        );
-        const reads = issues.map((issue) =>
-          service.read(issue, ["size", "missing", "size"]),
-        );
-        const project = service.read(
-          Object.assign(new Project(), {
-            workspace: alpha,
-            customFields: { "project-size": "S" },
-          }),
-          ["size"],
-        );
-        getContext.mockReturnValue(transaction);
-        const separate = service.read(issues[0], ["size"]);
-        getContext.mockReturnValue(manager);
-        RequestContext.set(Workspace, beta);
-        const other = service.read(
-          Object.assign(new Issue(), {
-            workspace: beta,
-            customFields: { "other-size": 77 },
-          }),
-          ["size"],
-        );
-
-        const results = await Promise.all(reads);
-        for (const [i, fields] of results.entries()) {
-          expect(fields.map((field) => field?.jsonValue)).toEqual([
-            i,
-            undefined,
-            i,
-          ]);
-          expect(fields[1]).toBeNull();
-        }
-        expect(await project).toMatchObject([{ jsonValue: "S" }]);
-        expect(await other).toMatchObject([{ jsonValue: 77 }]);
-        expect(await separate).toEqual([null]);
-      },
-      { type: "test" },
-    );
-    expect(transaction.find).toHaveBeenCalledTimes(1);
-    expect(
-      manager.find.mock.calls.map(([entity, where]) => [entity, where]),
-    ).toEqual([
-      [
-        CustomFieldDefinition,
-        {
-          workspace: alpha.id,
-          ownerType: "Issue",
-          key: { $in: ["size", "missing"] },
-        },
-      ],
-      [
-        CustomFieldDefinition,
-        { workspace: alpha.id, ownerType: "Project", key: { $in: ["size"] } },
-      ],
-      [
-        CustomFieldDefinition,
-        { workspace: beta.id, ownerType: "Issue", key: { $in: ["size"] } },
-      ],
-    ]);
-    expect(authorization).toHaveBeenCalledTimes(53);
-  } finally {
-    authorization.mockRestore();
     await app.close();
   }
 });

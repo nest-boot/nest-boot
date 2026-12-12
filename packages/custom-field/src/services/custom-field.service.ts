@@ -145,9 +145,9 @@ export class CustomFieldService {
     };
     this.validateDefinitionAccessRules(data);
     return await this.em.transactional(
-      async (em) => {
+      async () => {
         const definition = this.customFieldDefinitionRepository.create(data);
-        await this.saveDefinition(em, definition);
+        await this.saveDefinition(definition);
         return definition;
       },
       { clear: true },
@@ -171,9 +171,9 @@ export class CustomFieldService {
       );
     }
   }
-  private async saveDefinition(em: EntityManager, d: CustomFieldDefinition) {
+  private async saveDefinition(definition: CustomFieldDefinition) {
     try {
-      await em.persist(d).flush();
+      await this.em.persist(definition).flush();
     } catch (error) {
       if (error instanceof UniqueConstraintViolationException) {
         throw new ConflictException("Custom field key already exists");
@@ -187,7 +187,7 @@ export class CustomFieldService {
     ...fields
   }: UpdateCustomFieldDefinitionInput) {
     return await this.em.transactional(
-      async (em) => {
+      async () => {
         const d = await this.lockManagedDefinition(id);
         const patch = {
           ...parseCustomFieldInput(
@@ -203,7 +203,7 @@ export class CustomFieldService {
         };
         this.validateDefinitionAccessRules({ ...d, ...patch });
         Object.assign(d, patch);
-        await this.saveDefinition(em, d);
+        await this.saveDefinition(d);
         return d;
       },
       { clear: true },

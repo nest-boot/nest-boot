@@ -185,7 +185,7 @@ Each `CustomFieldDefinition` stores optional `readRoles: WorkspaceRole[] | null`
 
 ## Transactional Value Changes (`applyValueChanges`)
 
-Inject `CustomFieldService` into the owner entity's domain Service and call `this.customFieldService.applyValueChanges(owner, action, changes)` **inside** `this.em.transactional(async (em) => { ... })`:
+Inject `CustomFieldService` into the owner entity's domain Service and call `this.customFieldService.applyValueChanges(owner, action, changes)` **inside** `this.em.transactional(async () => { ... })`:
 
 > **Mandatory Transaction & Create Rules**:
 >
@@ -213,7 +213,7 @@ export class IssueService {
 
   @PreAuthorize("create", Issue)
   async create(workspace: Workspace, input: CreateIssueInput): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = this.issueRepository.create({
         workspace: workspace.id,
         title: input.title,
@@ -224,7 +224,7 @@ export class IssueService {
         "create",
         input.customFields ?? [],
       );
-      await em.persist(issue).flush();
+      this.em.persist(issue);
       return issue;
     });
   }
@@ -235,7 +235,7 @@ export class IssueService {
     id: string,
     input: UpdateIssueInput,
   ): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = await this.issueRepository.findOneOrFail(
         { id, workspace: workspace.id },
         { lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -251,7 +251,6 @@ export class IssueService {
           input.customFields,
         );
       }
-      await em.flush();
       return issue;
     });
   }

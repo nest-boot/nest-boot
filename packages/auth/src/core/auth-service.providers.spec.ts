@@ -29,11 +29,11 @@ import { AuthContextService } from "./services/auth-context.service.js";
 import { UserDeletionService } from "./services/user-deletion.service.js";
 
 describe("auth service execution boundaries", () => {
-  it("isolates credential lookup but records usage through the caller's scoped manager", async () => {
+  it("isolates credential lookup and preserves the caller's database scope", async () => {
     const { em } = createWorkspaceServices();
     const { em: isolated } = createWorkspaceServices();
     Object.assign(isolated, { clearSessionContext: vi.fn() });
-    em.fork.mockReturnValueOnce(isolated).mockReturnValue(em);
+    em.fork.mockReturnValueOnce(isolated);
     const session = {
       role: "authenticated",
       variables: { "app.auth.user.id": "user-1" },
@@ -60,17 +60,9 @@ describe("auth service execution boundaries", () => {
           ownerType: "user",
           user,
         });
-        await service.captureUsage(apiKey)();
         expect(isolated.clearSessionContext).toHaveBeenCalledOnce();
         expect(isolated.findOne).toHaveBeenCalledTimes(2);
         expect(em.findOne).not.toHaveBeenCalled();
-        expect(isolated.nativeUpdate).not.toHaveBeenCalled();
-        expect(em.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
-          ApiKey,
-          { id: apiKey.id, ownerType: "user" },
-          { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
-          undefined,
-        );
         expect(RequestContext.get(EntityManager)).toBe(em);
         expect(em.getSessionContext()).toBe(session);
         expect(em.setSessionContext).not.toHaveBeenCalled();

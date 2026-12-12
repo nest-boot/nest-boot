@@ -185,7 +185,7 @@ export class UpdateIssueInput extends ZodPartialType(
 
 ## 在事务内写入字段值（`applyValueChanges`）
 
-在宿主实体的领域 Service 中注入 `CustomFieldService`，并在 `this.em.transactional(async (em) => { ... })` 事务回调内部调用 `this.customFieldService.applyValueChanges(owner, action, changes)`：
+在宿主实体的领域 Service 中注入 `CustomFieldService`，并在 `this.em.transactional(async () => { ... })` 事务回调内部调用 `this.customFieldService.applyValueChanges(owner, action, changes)`：
 
 > **强制事务与创建校验铁律**：
 >
@@ -213,7 +213,7 @@ export class IssueService {
 
   @PreAuthorize("create", Issue)
   async create(workspace: Workspace, input: CreateIssueInput): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = this.issueRepository.create({
         workspace: workspace.id,
         title: input.title,
@@ -224,7 +224,7 @@ export class IssueService {
         "create",
         input.customFields ?? [],
       );
-      await em.persist(issue).flush();
+      this.em.persist(issue);
       return issue;
     });
   }
@@ -235,7 +235,7 @@ export class IssueService {
     id: string,
     input: UpdateIssueInput,
   ): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = await this.issueRepository.findOneOrFail(
         { id, workspace: workspace.id },
         { lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -251,7 +251,6 @@ export class IssueService {
           input.customFields,
         );
       }
-      await em.flush();
       return issue;
     });
   }

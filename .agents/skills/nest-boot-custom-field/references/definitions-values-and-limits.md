@@ -62,30 +62,25 @@ export class UpdateProjectInput extends ZodPartialType(
 ) {}
 ```
 
-Inside `ProjectService`:
+Inside `ProjectService`, create the owner and apply its initial fields in the same transaction. Call `applyValueChanges` even when the input contains no fields so required definitions are checked.
 
 ```ts
-// On create: ALWAYS call applyValueChanges inside em.transactional so required fields are checked
-const project = this.projectRepository.create({
-  workspace: workspace.id,
-  name: input.name,
-});
-await this.customFieldService.applyValueChanges(
-  project,
-  "create",
-  input.customFields ?? [],
-);
-em.persist(project);
-
-// On update: apply patch when customFields is provided
-if (input.customFields?.length) {
+return await this.em.transactional(async () => {
+  const project = this.projectRepository.create({
+    workspace: workspace.id,
+    name: input.name,
+  });
   await this.customFieldService.applyValueChanges(
     project,
-    "update",
-    input.customFields,
+    "create",
+    input.customFields ?? [],
   );
-}
+  this.em.persist(project);
+  return project;
+});
 ```
+
+For updates, load the owner with a pessimistic write lock in its update transaction and call `applyValueChanges(project, "update", input.customFields)` when the field patch is supplied.
 
 ## 2. Supported `CustomFieldType` Values & Wire Encoding
 
