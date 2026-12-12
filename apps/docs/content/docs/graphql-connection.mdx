@@ -264,6 +264,8 @@ Every field registered on `ConnectionBuilder` is filterable by default (`filtera
 | `$or`       | Logical root / group                                         | Array of filter objects (up to `maxOrBranches`) | Logical disjunction—at least one branch must match.                                                       |
 | `$not`      | Logical group or field                                       | Filter object / operator map                    | Negates the nested filter predicate (`NOT (...)`).                                                        |
 
+A schema transformer can add public filter criteria to a field’s existing argument with `intersectConnectionFilters(filterType, criteria, args.filter)` from `@nest-boot/graphql-connection`. Pass the filter argument type from the executable schema. The helper combines the public inputs before applying field replacements and validating the full predicate against the connection’s limits.
+
 ### Whole-Day Date Normalization (`X-Timezone-Offset`)
 
 When a client passes a calendar date string (`"YYYY-MM-DD"`, such as `"2026-12-08"`) on a `type: "date"` field in `filter`, `@nest-boot/graphql-connection` treats it as the user's **entire local calendar day** rather than midnight UTC:

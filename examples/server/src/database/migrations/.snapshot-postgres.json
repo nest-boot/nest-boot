@@ -8184,6 +8184,267 @@
         }
       ],
       "rlsEnabled": true
+    },
+    {
+      "name": "workspace_custom_view",
+      "schema": "public",
+      "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "definition": {
+          "name": "definition",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "owner_id": {
+          "name": "owner_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "resource_type": {
+          "name": "resource_type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "shared": {
+          "name": "shared",
+          "type": "boolean",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "false",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "boolean"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(3)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 3,
+          "precision": null,
+          "scale": null,
+          "default": "statement_timestamp()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": ["id"],
+          "composite": false,
+          "constraint": true,
+          "keyName": "workspace_custom_view_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "id"],
+          "composite": true,
+          "constraint": true,
+          "keyName": "workspace_custom_view_workspace_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": ["workspace_id", "resource_type", "id"],
+          "composite": true,
+          "constraint": false,
+          "keyName": "workspace_custom_view_workspace_id_resource_type_id_index",
+          "primary": false,
+          "unique": false
+        }
+      ],
+      "checks": [],
+      "triggers": [
+        {
+          "name": "set_updated_at",
+          "timing": "before",
+          "events": ["update"],
+          "forEach": "row",
+          "body": "new.\"updated_at\" := statement_timestamp(); return new;"
+        },
+        {
+          "name": "set_workspace",
+          "timing": "before",
+          "events": ["insert"],
+          "forEach": "row",
+          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
+        }
+      ],
+      "foreignKeys": {
+        "workspace_custom_view_owner_id_foreign": {
+          "columnNames": ["owner_id"],
+          "constraintName": "workspace_custom_view_owner_id_foreign",
+          "localTableName": "public.workspace_custom_view",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace_member",
+          "deleteRule": "cascade"
+        },
+        "workspace_custom_view_workspace_id_foreign": {
+          "columnNames": ["workspace_id"],
+          "constraintName": "workspace_custom_view_workspace_id_foreign",
+          "localTableName": "public.workspace_custom_view",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.workspace",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null,
+      "policies": [
+        {
+          "name": "custom_view_owner_on_delete",
+          "command": "delete",
+          "type": "restrictive",
+          "roles": ["authenticated"],
+          "using": "\"owner_id\" = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid"
+        },
+        {
+          "name": "custom_view_owner_on_insert",
+          "command": "insert",
+          "type": "restrictive",
+          "roles": ["authenticated"],
+          "check": "\"owner_id\" = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid"
+        },
+        {
+          "name": "custom_view_owner_on_update",
+          "command": "update",
+          "type": "restrictive",
+          "roles": ["authenticated"],
+          "using": "\"owner_id\" = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid",
+          "check": "\"owner_id\" = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid"
+        },
+        {
+          "name": "custom_view_visibility",
+          "command": "select",
+          "type": "restrictive",
+          "roles": ["authenticated"],
+          "using": "\"shared\" or (\"owner_id\" = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid)"
+        },
+        {
+          "name": "workspace_custom_view_all_policy",
+          "command": "all",
+          "type": "permissive",
+          "roles": ["authenticated"],
+          "using": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid",
+          "check": "\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid"
+        }
+      ],
+      "rlsEnabled": true
     }
   ],
   "views": [],

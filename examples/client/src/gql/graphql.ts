@@ -127,6 +127,8 @@ export type Scalars = {
    * Supported fields: name, prefix, created_by_id, last_modified_by_id, revoked_by_id, revoked_at, last_modified_at, last_used_at, created_at
    */
   WorkspaceApiKeyFilter: { input: any; output: any };
+  /** A filter for WorkspaceCustomView that accepts MongoDB query syntax. */
+  WorkspaceCustomViewFilter: { input: any; output: any };
   /**
    * A filter for WorkspaceFile that accepts MongoDB query syntax.
    * Supported fields: filename, mime_type, created_at
@@ -673,6 +675,7 @@ export type Comment = HasWorkspaceFileReferences & {
 export type CommentFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
@@ -975,6 +978,18 @@ export type CreateWorkspaceApiKeyResult = {
   entity: WorkspaceApiKey;
 };
 
+/** Configuration of a new workspace view. */
+export type CreateWorkspaceCustomViewInput = {
+  /** List configuration saved by the view. */
+  definition: CustomViewDefinitionInput;
+  /** Display name of the view. */
+  name: Scalars["String"]["input"];
+  /** List resource to which this configuration applies. */
+  resourceType: WorkspaceCustomViewResourceType;
+  /** Share the view with authorized members of this workspace. */
+  shared?: InputMaybe<Scalars["Boolean"]["input"]>;
+};
+
 /** Source URL and optional metadata for importing a file owned by the current workspace. */
 export type CreateWorkspaceFileInput = {
   /** Optional accessibility alternative text up to 1,000 characters. Pass null to clear. */
@@ -1167,6 +1182,68 @@ export type CustomFieldValueInput = {
   value?: InputMaybe<Scalars["String"]["input"]>;
 };
 
+/** A named, saved configuration for a resource list. */
+export type CustomView = {
+  /** Arguments to replay on the registered list. */
+  definition: CustomViewDefinition;
+  /** Stable view identifier. */
+  id: Scalars["ID"]["output"];
+  /** Name displayed in the list of views. */
+  name: Scalars["String"]["output"];
+  /** Registered resource whose list accepts this definition. */
+  resourceType: CustomViewResourceType;
+};
+
+/** Reusable list arguments in their public GraphQL variable format. */
+export type CustomViewDefinition = {
+  __typename?: "CustomViewDefinition";
+  /** Structured filter accepted by the target connection. */
+  filter?: Maybe<Scalars["JSONObject"]["output"]>;
+  /** Public sort field and direction. */
+  orderBy?: Maybe<CustomViewOrder>;
+  /** Search expression accepted by the target connection. */
+  query?: Maybe<Scalars["String"]["output"]>;
+};
+
+/** Search, filters and ordering to save together. */
+export type CustomViewDefinitionInput = {
+  /** Structured filter accepted by the target connection. */
+  filter?: InputMaybe<Scalars["JSONObject"]["input"]>;
+  /** Public sort field and direction. */
+  orderBy?: InputMaybe<CustomViewOrderInput>;
+  /** Search expression accepted by the target connection. */
+  query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+/** Ordering saved with a custom view. */
+export type CustomViewOrder = {
+  __typename?: "CustomViewOrder";
+  /** Direction in which to order matching records. */
+  direction: OrderDirection;
+  /** GraphQL order field of the target connection, such as UPDATED_AT. */
+  field: Scalars["String"]["output"];
+};
+
+/** Public connection order to save. */
+export type CustomViewOrderInput = {
+  /** Direction in which to order matching records. */
+  direction: OrderDirection;
+  /** GraphQL order field of the target connection, such as UPDATED_AT. */
+  field: Scalars["String"]["input"];
+};
+
+/** Registered list resources for saved views. */
+export const CustomViewResourceType = {
+  /** Views of ISSUE resources. */
+  ISSUE: "ISSUE",
+  /** Views of PROJECT resources. */
+  PROJECT: "PROJECT",
+  /** Views of WORKSPACE_FILE resources. */
+  WORKSPACE_FILE: "WORKSPACE_FILE",
+} as const;
+
+export type CustomViewResourceType =
+  (typeof CustomViewResourceType)[keyof typeof CustomViewResourceType];
 /** Payload returned after permanently deleting a platform user account. */
 export type DeleteUserPayload = {
   __typename?: "DeleteUserPayload";
@@ -1224,6 +1301,7 @@ export type HasWorkspaceFileReferences = {
 export type HasWorkspaceFileReferencesFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
@@ -1307,6 +1385,7 @@ export type Issue = HasCustomFields &
 export type IssueChildrenArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
@@ -1341,6 +1420,7 @@ export type IssueCustomFieldsArgs = {
 export type IssueFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
@@ -1600,6 +1680,7 @@ export type IssueStatus = {
 export type IssueStatusIssuesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
@@ -1752,6 +1833,8 @@ export type Mutation = {
   createWorkspace: CreateWorkspacePayload;
   /** Issues a new workspace API key in the selected workspace and returns its plaintext token once. */
   createWorkspaceApiKey: CreateWorkspaceApiKeyResult;
+  /** Save a new workspace view. */
+  createWorkspaceCustomView: WorkspaceCustomView;
   /** Imports a staged source URL into a workspace-owned managed file and schedules background ingestion. */
   createWorkspaceFile: WorkspaceFile;
   /** Creates and sends a new email invitation to join the selected workspace. */
@@ -1782,6 +1865,8 @@ export type Mutation = {
   deleteUser: DeleteUserPayload;
   /** Permanently deletes the selected workspace and all of its tenant resources. */
   deleteWorkspace: DeleteWorkspacePayload;
+  /** Delete an owned workspace view and return its ID. */
+  deleteWorkspaceCustomView: Scalars["ID"]["output"];
   /** Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its UUID. */
   deleteWorkspaceFile: Scalars["ID"]["output"];
   /** Starts an administrative impersonation session acting as the target user. */
@@ -1896,6 +1981,8 @@ export type Mutation = {
   updateWorkspace: UpdateWorkspacePayload;
   /** Updates the display name, expiration, or permissions of an active workspace API key. */
   updateWorkspaceApiKey: WorkspaceApiKey;
+  /** Change an owned workspace view. */
+  updateWorkspaceCustomView: WorkspaceCustomView;
   /** Updates the display filename or alternative text of a workspace-owned file. */
   updateWorkspaceFile: WorkspaceFile;
   /** Updates a workspace member's workspace-scoped display name, contact email, or active status. */
@@ -2007,6 +2094,10 @@ export type MutationCreateWorkspaceApiKeyArgs = {
   input: CreateWorkspaceApiKeyInput;
 };
 
+export type MutationCreateWorkspaceCustomViewArgs = {
+  input: CreateWorkspaceCustomViewInput;
+};
+
 export type MutationCreateWorkspaceFileArgs = {
   input: CreateWorkspaceFileInput;
 };
@@ -2065,6 +2156,10 @@ export type MutationDeleteUserArgs = {
 };
 
 export type MutationDeleteWorkspaceArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type MutationDeleteWorkspaceCustomViewArgs = {
   id: Scalars["ID"]["input"];
 };
 
@@ -2302,6 +2397,10 @@ export type MutationUpdateWorkspaceApiKeyArgs = {
   input: UpdateWorkspaceApiKeyInput;
 };
 
+export type MutationUpdateWorkspaceCustomViewArgs = {
+  input: UpdateWorkspaceCustomViewInput;
+};
+
 export type MutationUpdateWorkspaceFileArgs = {
   id: Scalars["ID"]["input"];
   input: UpdateWorkspaceFileInput;
@@ -2403,6 +2502,7 @@ export type ProjectCustomFieldsArgs = {
 export type ProjectIssuesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
@@ -2685,6 +2785,10 @@ export type Query = {
   workspaceApiKeyPermissions: Array<WorkspaceApiKeyPermissionOption>;
   /** Lists workspace API keys across members of the selected workspace, with secret key hashes omitted. */
   workspaceApiKeys: WorkspaceApiKeyConnection;
+  /** Look up a visible workspace view by ID. */
+  workspaceCustomView?: Maybe<WorkspaceCustomView>;
+  /** List visible workspace views for a resource. */
+  workspaceCustomViews: WorkspaceCustomViewConnection;
   /** Checks whether a URL slug is already claimed by an existing workspace. */
   workspaceExists: Scalars["Boolean"]["output"];
   /** Finds a workspace invitation visible to the caller by UUID, or returns null if not found. */
@@ -2755,6 +2859,7 @@ export type QueryIssueArgs = {
 export type QueryIssuesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
@@ -2765,6 +2870,7 @@ export type QueryIssuesArgs = {
 };
 
 export type QueryIssuesCountArgs = {
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["IssueFilter"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
   includeTrashed?: Scalars["Boolean"]["input"];
@@ -2810,6 +2916,7 @@ export type QueryProjectLabelsArgs = {
 export type QueryProjectsArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
@@ -2820,6 +2927,7 @@ export type QueryProjectsArgs = {
 };
 
 export type QueryProjectsCountArgs = {
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["ProjectFilter"]["input"]>;
   includeArchived?: Scalars["Boolean"]["input"];
   includeTrashed?: Scalars["Boolean"]["input"];
@@ -2891,6 +2999,21 @@ export type QueryWorkspaceApiKeysArgs = {
   last?: InputMaybe<Scalars["Int"]["input"]>;
   orderBy?: InputMaybe<WorkspaceApiKeyOrder>;
   query?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type QueryWorkspaceCustomViewArgs = {
+  id: Scalars["ID"]["input"];
+};
+
+export type QueryWorkspaceCustomViewsArgs = {
+  after?: InputMaybe<Scalars["String"]["input"]>;
+  before?: InputMaybe<Scalars["String"]["input"]>;
+  filter?: InputMaybe<Scalars["WorkspaceCustomViewFilter"]["input"]>;
+  first?: InputMaybe<Scalars["Int"]["input"]>;
+  last?: InputMaybe<Scalars["Int"]["input"]>;
+  orderBy?: InputMaybe<WorkspaceCustomViewOrder>;
+  query?: InputMaybe<Scalars["String"]["input"]>;
+  resourceType: WorkspaceCustomViewResourceType;
 };
 
 export type QueryWorkspaceExistsArgs = {
@@ -3511,6 +3634,18 @@ export type UpdateWorkspaceApiKeyInput = {
   permissions?: InputMaybe<Array<WorkspaceApiKeyPermission>>;
 };
 
+/** Changes to a workspace view. Provide a definition to replace the complete configuration. */
+export type UpdateWorkspaceCustomViewInput = {
+  /** Replacement list configuration. */
+  definition?: InputMaybe<CustomViewDefinitionInput>;
+  /** ID of the view to change. */
+  id: Scalars["ID"]["input"];
+  /** Replacement display name. */
+  name?: InputMaybe<Scalars["String"]["input"]>;
+  /** Share the view with authorized members of this workspace. */
+  shared?: InputMaybe<Scalars["Boolean"]["input"]>;
+};
+
 /** The metadata changes to apply to a workspace-owned file. Omit a field to keep its current value. */
 export type UpdateWorkspaceFileInput = {
   /** Optional accessibility alternative text up to 1,000 characters. Pass null to clear. */
@@ -4009,6 +4144,7 @@ export type WorkspaceFileArgs = {
 export type WorkspaceFilesArgs = {
   after?: InputMaybe<Scalars["String"]["input"]>;
   before?: InputMaybe<Scalars["String"]["input"]>;
+  customViewId?: InputMaybe<Scalars["ID"]["input"]>;
   filter?: InputMaybe<Scalars["WorkspaceFileFilter"]["input"]>;
   first?: InputMaybe<Scalars["Int"]["input"]>;
   last?: InputMaybe<Scalars["Int"]["input"]>;
@@ -4203,6 +4339,73 @@ export type WorkspaceConnection = {
   pageInfo: PageInfo;
 };
 
+/** A member's private or shared list configuration within one workspace. */
+export type WorkspaceCustomView = CustomView & {
+  __typename?: "WorkspaceCustomView";
+  /** When the resource was created, in UTC. */
+  createdAt: Scalars["DateTime"]["output"];
+  /** Arguments to replay on the registered list. */
+  definition: CustomViewDefinition;
+  /** Stable view identifier. */
+  id: Scalars["ID"]["output"];
+  /** Name displayed in the list of views. */
+  name: Scalars["String"]["output"];
+  /** Workspace member who owns this view, including after sharing. */
+  ownerId: Scalars["ID"]["output"];
+  /** Registered resource whose list accepts this definition. */
+  resourceType: CustomViewResourceType;
+  /** Whether other members with access to the resource can use this view. */
+  shared: Scalars["Boolean"]["output"];
+  /** When the resource record was last updated, in UTC. */
+  updatedAt: Scalars["DateTime"]["output"];
+};
+
+/** A cursor-paginated list of workspace views. */
+export type WorkspaceCustomViewConnection = {
+  __typename?: "WorkspaceCustomViewConnection";
+  /** A list of edges. */
+  edges: Array<WorkspaceCustomViewEdge>;
+  /** Information to aid in pagination. */
+  pageInfo: PageInfo;
+};
+
+/** An auto-generated type which holds one WorkspaceCustomView and a cursor during pagination. */
+export type WorkspaceCustomViewEdge = {
+  __typename?: "WorkspaceCustomViewEdge";
+  /** A cursor for use in pagination. */
+  cursor: Scalars["String"]["output"];
+  /** The item at the end of WorkspaceCustomViewEdge. */
+  node: WorkspaceCustomView;
+};
+
+/** Ordering options for workspace custom view connections. */
+export type WorkspaceCustomViewOrder = {
+  /** The ordering direction. */
+  direction: OrderDirection;
+  /** The field to order workspace custom views by. */
+  field: WorkspaceCustomViewOrderField;
+};
+
+/** Properties by which workspace custom view connections can be ordered. */
+export const WorkspaceCustomViewOrderField = {
+  /** Order workspace custom views by unique identifier. */
+  ID: "ID",
+} as const;
+
+export type WorkspaceCustomViewOrderField =
+  (typeof WorkspaceCustomViewOrderField)[keyof typeof WorkspaceCustomViewOrderField];
+/** Registered list resources for saved views. */
+export const WorkspaceCustomViewResourceType = {
+  /** Views of ISSUE resources. */
+  ISSUE: "ISSUE",
+  /** Views of PROJECT resources. */
+  PROJECT: "PROJECT",
+  /** Views of WORKSPACE_FILE resources. */
+  WORKSPACE_FILE: "WORKSPACE_FILE",
+} as const;
+
+export type WorkspaceCustomViewResourceType =
+  (typeof WorkspaceCustomViewResourceType)[keyof typeof WorkspaceCustomViewResourceType];
 /** An auto-generated type which holds one Workspace and a cursor during pagination. */
 export type WorkspaceEdge = {
   __typename?: "WorkspaceEdge";

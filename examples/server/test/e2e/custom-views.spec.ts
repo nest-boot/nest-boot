@@ -1,0 +1,229 @@
+import { extname } from 'node:path';
+
+import { v7 as uuidv7 } from 'uuid';
+
+import {
+  createPostgresE2eContext,
+  expectNoGraphQLErrors,
+} from '../postgres-server.fixture.js';
+import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
+
+describe('Workspace custom views (e2e)', () => {
+  const ctx = createPostgresE2eContext();
+  const { gql } = ctx;
+  const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
+    createWorkspaceAuthHelpers(ctx);
+
+  it('applies an Issue view to root lists, counts and project issues, preserving project scope and filter costs', async () => {
+    const owner = await createAuthenticatedUser('Issue views');
+    const home = await createWorkspace(owner, 'Issue views');
+    const scope = { workspaceId: home.id, cookies: owner.cookies };
+    const save = async (definition: Record<string, unknown>) => {
+      const result = await gql(
+        'mutation($input: CreateWorkspaceCustomViewInput!) { createWorkspaceCustomView(input: $input) { id } }',
+        {
+          ...scope,
+          variables: {
+            input: { resourceType: 'ISSUE', name: 'Saved', definition },
+          },
+        },
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.createWorkspaceCustomView.id as string;
+    };
+    const savedFilter = { priority: { $in: [1, 2] } };
+    const requestFilter = { priority: { $gt: 0 } };
+    const viewId = await save({
+      query: 'priority:1 OR priority:2',
+      filter: savedFilter,
+    });
+    const saved = await gql(
+      'query ($id: ID!, $filter: IssueFilter!) { issues(first: 3, customViewId: $id, query: "priority:2", filter: $filter) { edges { node { id } } } issuesCount(customViewId: $id, query: "priority:2", filter: $filter) { count } }',
+      { ...scope, variables: { id: viewId, filter: requestFilter } },
+    );
+    expectNoGraphQLErrors(saved);
+    const direct = await gql(
+      'query ($filter: IssueFilter!) { issues(first: 3, query: "(priority:1 OR priority:2) AND priority:2", filter: $filter) { edges { node { id } } } issuesCount(query: "(priority:1 OR priority:2) AND priority:2", filter: $filter) { count } }',
+      {
+        ...scope,
+        variables: { filter: { $and: [savedFilter, requestFilter] } },
+      },
+    );
+    expectNoGraphQLErrors(direct);
+    expect(saved.body.data).toEqual(direct.body.data);
+    expect(saved.body.extensions.cost.requestedQueryCost).toBe(
+      direct.body.extensions.cost.requestedQueryCost,
+    );
+    expect(saved.body.extensions.cost.actualQueryCost).toBe(
+      direct.body.extensions.cost.actualQueryCost,
+    );
+    const projects = await gql(
+      'mutation { a: createProject(input: { name: "A" }) { id } b: createProject(input: { name: "B" }) { id } }',
+      scope,
+    );
+    expectNoGraphQLErrors(projects);
+    const projectId: string = projects.body.data.a.id;
+    const [status] = await workspaceIssueStatuses(scope);
+    const createIssue = async (project: string, priority: number) => {
+      const result = await gql(
+        'mutation($input: CreateIssueInput!) { createIssue(input: $input) { id } }',
+        {
+          ...scope,
+          variables: {
+            input: {
+              title: 'Nested view',
+              statusId: status.id,
+              projectId: project,
+              priority,
+            },
+          },
+        },
+      );
+      expectNoGraphQLErrors(result);
+      return result.body.data.createIssue.id as string;
+    };
+    const match = await createIssue(projectId, 2);
+    await createIssue(projectId, 3);
+    await createIssue(projects.body.data.b.id, 2);
+    const nested = await gql(
+      'query ($project: ID!, $view: ID!) { project(id: $project) { issues(first: 3, customViewId: $view) { edges { node { id } } } } }',
+      { ...scope, variables: { project: projectId, view: viewId } },
+    );
+    const explicit = await gql(
+      'query ($project: ID!, $filter: IssueFilter!) { project(id: $project) { issues(first: 3, query: "priority:1 OR priority:2", filter: $filter) { edges { node { id } } } } }',
+      { ...scope, variables: { project: projectId, filter: savedFilter } },
+    );
+    expectNoGraphQLErrors(nested);
+    expectNoGraphQLErrors(explicit);
+    expect(nested.body.data).toEqual({
+      project: { issues: { edges: [{ node: { id: match } }] } },
+    });
+    expect(nested.body.data).toEqual(explicit.body.data);
+    expect(nested.body.extensions.cost).toMatchObject({
+      requestedQueryCost: explicit.body.extensions.cost.requestedQueryCost,
+      actualQueryCost: explicit.body.extensions.cost.actualQueryCost,
+    });
+    const invalid = await save({ filter: { priority: 2147483648 } });
+    const rejected = await gql(
+      'query ($id: ID!) { issuesCount(customViewId: $id) { count } }',
+      { ...scope, variables: { id: invalid } },
+    );
+    expect(rejected.body.errors?.[0].extensions.code).toBe('BAD_USER_INPUT');
+  });
+
+  it('uses a Project view to filter the list and count independently of pagination', async () => {
+    const owner = await createAuthenticatedUser('Project views');
+    const workspace = await createWorkspace(owner, 'Project views');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const created = await gql(
+      `mutation {
+        alpha: createProject(input: { name: "Alpha", priority: 1 }) { id }
+        beta: createProject(input: { name: "Beta", priority: 1 }) { id }
+        other: createProject(input: { name: "Gamma", priority: 2 }) { id }
+        view: createWorkspaceCustomView(input: {
+          resourceType: PROJECT
+          name: "Priority one"
+          definition: { filter: { priority: 1 }, orderBy: { field: "NAME", direction: DESC } }
+        }) { id resourceType }
+      }`,
+      scope,
+    );
+    expectNoGraphQLErrors(created);
+    const { view, beta } = created.body.data;
+    expect(view.resourceType).toBe('PROJECT');
+    const result = await gql(
+      `query ($view: ID!) {
+        projects(first: 1, customViewId: $view) { edges { node { id } } pageInfo { hasNextPage } }
+        projectsCount(customViewId: $view) { count }
+      }`,
+      { ...scope, variables: { view: view.id } },
+    );
+    expectNoGraphQLErrors(result);
+    expect(result.body.data).toEqual({
+      projects: {
+        edges: [{ node: { id: beta.id } }],
+        pageInfo: { hasNextPage: true },
+      },
+      projectsCount: { count: 2 },
+    });
+
+    const wrongResource = await gql(
+      'query ($view: ID!) { issuesCount(customViewId: $view) { count } }',
+      { ...scope, variables: { view: view.id } },
+    );
+    expect(wrongResource.body.errors?.[0]?.extensions.code).toBe('NOT_FOUND');
+  });
+
+  it('applies one file view to the workspace library and the files referenced by an issue', async () => {
+    const owner = await createAuthenticatedUser('File views');
+    const workspace = await createWorkspace(owner, 'File views');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const [status] = await workspaceIssueStatuses(scope);
+    const readyImage = async (filename: string, mimeType: string) => {
+      const id = uuidv7();
+      const key = `files/2026/01/01/${id}${extname(filename)}`;
+      await ctx.migrationOrm.em.execute(
+        "insert into file (kind, id, workspace_id, status, filename, mime_type, size, storage_key) values ('workspace', ?, ?, 'ready', ?, ?, 1, ?)",
+        [id, workspace.id, filename, mimeType, key],
+      );
+      return { id, markdown: `![${filename}](/api/files/${key})` };
+    };
+    const attached = await readyImage('attached.png', 'image/png');
+    const otherType = await readyImage('attached.jpg', 'image/jpeg');
+    const standalone = await readyImage('standalone.png', 'image/png');
+
+    const setup = await gql(
+      `mutation ($input: CreateIssueInput!) {
+        createIssue(input: $input) { id }
+        createWorkspaceCustomView(input: {
+          resourceType: WORKSPACE_FILE
+          name: "PNG files"
+          definition: { filter: { mime_type: "image/png" }, orderBy: { field: "FILENAME", direction: ASC } }
+        }) { id }
+      }`,
+      {
+        ...scope,
+        variables: {
+          input: {
+            title: 'Screenshots',
+            statusId: status.id,
+            description: [attached.markdown, otherType.markdown].join('\n\n'),
+          },
+        },
+      },
+    );
+    expectNoGraphQLErrors(setup);
+    const result = await gql(
+      `query ($issue: ID!, $view: ID!) {
+        currentWorkspace {
+          files(first: 10, customViewId: $view) { edges { node { id } } }
+        }
+        issue(id: $issue) {
+          ... on HasWorkspaceFileReferences {
+            files(first: 10, customViewId: $view) { edges { node { id } } }
+          }
+          allAttachments: files(first: 10) { edges { node { id } } }
+        }
+      }`,
+      {
+        ...scope,
+        variables: {
+          issue: setup.body.data.createIssue.id,
+          view: setup.body.data.createWorkspaceCustomView.id,
+        },
+      },
+    );
+    expectNoGraphQLErrors(result);
+    expect(result.body.data.currentWorkspace.files.edges).toEqual([
+      { node: { id: attached.id } },
+      { node: { id: standalone.id } },
+    ]);
+    expect(result.body.data.issue.files.edges).toEqual([
+      { node: { id: attached.id } },
+    ]);
+    expect(result.body.data.issue.allAttachments.edges).toHaveLength(2);
+    expect(result.body.data.issue.allAttachments.edges).toContainEqual({
+      node: { id: otherType.id },
+    });
+  });
+});

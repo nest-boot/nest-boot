@@ -150,7 +150,11 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
    * @returns An object containing all generated connection types
    */
   build(): ConnectionBuildResult<Entity> {
-    const Edge = createEdge(this.entityClass, this.entityName);
+    const Edge = createEdge(
+      this.entityClass,
+      this.entityName,
+      this.options?.abstractEdge,
+    );
 
     const { Order, OrderField } = createOrder(
       this.entityName,
@@ -175,6 +179,7 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
       this.entityName,
       this.fieldOptionsMap,
       Filter,
+      Connection,
     );
     const ConnectionArgs = createConnectionArgs(
       this.entityName,

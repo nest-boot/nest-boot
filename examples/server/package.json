@@ -51,6 +51,7 @@
     "@nest-boot/config": "workspace:^",
     "@nest-boot/crypt": "workspace:^",
     "@nest-boot/custom-field": "workspace:^",
+    "@nest-boot/custom-view": "workspace:^",
     "@nest-boot/database": "workspace:^",
     "@nest-boot/file": "workspace:^",
     "@nest-boot/graphql": "workspace:^",

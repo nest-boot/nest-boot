@@ -15,3 +15,9 @@ export const MAX_CONNECTION_PAGE_SIZE = 100;
 
 /** Scalar extension used to recover a count field's filter complexity. */
 export const COUNT_COMPLEXITY_EXTENSION = "nestBootCountComplexity";
+
+/** Argument extension identifying the shared connection definition for list and count queries. */
+export const CONNECTION_DEFINITION_EXTENSION = "nestBootConnectionDefinition";
+
+/** Public inputs before scalar coercion replaces paths and normalizes values. */
+export const CONNECTION_FILTER_INPUTS = new WeakMap<object, unknown>();

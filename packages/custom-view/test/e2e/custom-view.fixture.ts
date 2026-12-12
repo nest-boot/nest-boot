@@ -1,0 +1,175 @@
+import { t } from "@mikro-orm/core";
+import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { PgliteDriver } from "@mikro-orm/pglite";
+import { AuthModule, mixinUser, mixinWorkspace } from "@nest-boot/auth";
+import { BaseEntity, DatabaseModule } from "@nest-boot/database";
+import {
+  Args,
+  ArgsType,
+  Field,
+  Float,
+  GqlExecutionContext,
+  GraphQLModule,
+  ObjectType,
+  Query,
+  ResolveField,
+  Resolver,
+} from "@nest-boot/graphql";
+import {
+  ConnectionBuilder,
+  ConnectionManager,
+  Count,
+  GraphQLConnectionModule,
+  OrderDirection,
+} from "@nest-boot/graphql-connection";
+import { type ExecutionContext, UseGuards } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
+
+import { CustomViewModule } from "../../src/index.js";
+import { ViewGuard } from "./view-guard.fixture.js";
+
+@Entity()
+@ObjectType({ description: "User note fixture." })
+export class Note extends mixinUser(BaseEntity) {
+  @Field(() => String)
+  @Property({ type: t.text })
+  title!: string;
+}
+@Entity()
+@ObjectType({ description: "Workspace issue fixture." })
+export class Issue extends mixinWorkspace(BaseEntity) {
+  @Field(() => Float)
+  @Property({ type: t.float })
+  priority!: number;
+}
+const noteDefinition = new ConnectionBuilder(Note)
+  .addField({
+    field: "created_at",
+    replacement: "createdAt",
+    type: "date",
+    filterable: true,
+    sortable: true,
+  })
+  .addField({
+    field: "title",
+    type: "string",
+    filterable: true,
+    sortable: true,
+  })
+  .build();
+@ObjectType({ description: "Note page." })
+class NoteConnection extends noteDefinition.Connection {}
+@ArgsType()
+class NoteArgs extends noteDefinition.ConnectionArgs {}
+
+@Resolver()
+class NoteResolver {
+  constructor(private readonly cm: ConnectionManager) {}
+
+  @Query(() => NoteConnection, { description: "Lists personal notes." })
+  notes(@Args() args: NoteArgs) {
+    return this.cm.find(NoteConnection, args);
+  }
+}
+const issueDefinition = new ConnectionBuilder(Issue)
+  .addField({
+    field: "issue_priority",
+    replacement: "priority",
+    type: "number",
+    filterable: true,
+    sortable: true,
+  })
+  .build();
+@ObjectType({ description: "Issue page." })
+class IssueConnection extends issueDefinition.Connection {}
+@ArgsType()
+class IssueArgs extends issueDefinition.ConnectionArgs {
+  @Field(() => issueDefinition.Order, {
+    nullable: true,
+    defaultValue: { field: "priority", direction: OrderDirection.ASC },
+  })
+  declare orderBy: InstanceType<typeof issueDefinition.Order> | null;
+}
+@ArgsType()
+class IssueCountArgs extends issueDefinition.CountArgs {}
+
+export const inspectGuardArgs = vi.fn((context: ExecutionContext) =>
+  GqlExecutionContext.create(context).getArgs<Record<string, unknown>>(),
+);
+
+@Resolver(() => Issue)
+class IssueResolver {
+  constructor(private readonly cm: ConnectionManager) {}
+
+  @Query(() => IssueConnection, { description: "List matching issues." })
+  @UseGuards({
+    canActivate(context: ExecutionContext) {
+      inspectGuardArgs(context);
+      return true;
+    },
+  })
+  issues(@Args() args: IssueArgs) {
+    return this.cm.find(IssueConnection, args);
+  }
+
+  @Query(() => Count, { description: "Count matching issues." })
+  matchingIssues(@Args() args: IssueCountArgs) {
+    return this.cm.count(IssueConnection, args);
+  }
+
+  @ResolveField(() => IssueConnection, { description: "Nested issue list." })
+  children(@Args() args: IssueArgs) {
+    return this.cm.find(IssueConnection, args);
+  }
+
+  @ResolveField(() => Count, { description: "Nested issue count." })
+  childrenCount(@Args() args: IssueCountArgs) {
+    return this.cm.count(IssueConnection, args);
+  }
+}
+
+beforeAll(() => {
+  vi.stubEnv("APP_SECRET", crypto.randomUUID() + crypto.randomUUID());
+});
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
+/**
+ * @param workspaces - Enable workspace authentication and register the issue list.
+ * @param onQuery - Optional observer for SQL issued by the integration database.
+ * @returns The compiled Nest test module.
+ */
+export async function compile(
+  workspaces: boolean,
+  onQuery?: (sql: string, params: readonly unknown[]) => string,
+) {
+  return await Test.createTestingModule({
+    imports: [
+      GraphQLConnectionModule,
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        graphiql: false,
+      }),
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        ...(onQuery && { onQuery }),
+        dbName: "memory://",
+        entities: workspaces ? [Note, Issue] : [Note],
+      }),
+      AuthModule.forRoot({
+        features: { workspace: workspaces },
+        baseURL: "http://localhost",
+      }),
+      // Both features contribute NoteConnection when workspace support is enabled.
+      CustomViewModule.forFeature([NoteConnection]),
+      ...(workspaces
+        ? [CustomViewModule.forFeature([NoteConnection, IssueConnection])]
+        : []),
+    ],
+    providers: [
+      ...(workspaces ? [NoteResolver, IssueResolver] : [NoteResolver]),
+      { provide: APP_GUARD, useClass: ViewGuard },
+    ],
+  }).compile();
+}

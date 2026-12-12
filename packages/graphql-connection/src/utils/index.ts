@@ -7,3 +7,6 @@ export { createCountArgs } from "./create-count-args.util.js";
 export { createEdge } from "./create-edge.util.js";
 export { createFilter } from "./create-filter.util.js";
 export { createOrder } from "./create-order.util.js";
+export { getConnectionMetadata } from "./get-connection-metadata.util.js";
+export { intersectConnectionFilters } from "./intersect-connection-filters.util.js";
+export { parseConnectionQuery } from "./parse-connection-query.util.js";

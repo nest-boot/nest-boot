@@ -20,4 +20,7 @@ export interface ConnectionBuilderOptions {
    * Controls limits on filter complexity to prevent abuse.
    */
   filter?: FilterOptions;
+
+  /** Include the edge only when reachable from the active schema. */
+  abstractEdge?: boolean;
 }

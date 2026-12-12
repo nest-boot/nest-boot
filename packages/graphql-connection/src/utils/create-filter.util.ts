@@ -8,7 +8,10 @@ import {
   FilterQuerySchemaBuilder,
 } from "mikro-orm-filter-query-schema";
 
-import { COUNT_COMPLEXITY_EXTENSION } from "../graphql-connection.constants.js";
+import {
+  CONNECTION_FILTER_INPUTS,
+  COUNT_COMPLEXITY_EXTENSION,
+} from "../graphql-connection.constants.js";
 import type { CreateFilterResult } from "../interfaces/create-filter-result.interface.js";
 import { ConnectionFieldOptions } from "../interfaces/index.js";
 import type { FilterQuerySchema } from "../types/filter-query-schema.type.js";
@@ -91,6 +94,13 @@ export function createFilter<Entity extends object>(
     filterQuerySchema,
   });
   const description = `A filter for ${entityName} that accepts MongoDB query syntax.`;
+  const coerce = (input: unknown) => {
+    const filter = filterQuerySchema.parse(input);
+    if (filter !== null && typeof filter === "object") {
+      CONNECTION_FILTER_INPUTS.set(filter, input);
+    }
+    return filter;
+  };
   const Filter = new GraphQLScalarType<FilterQuery<Entity>>({
     name: `${entityName}Filter`,
     extensions: { [COUNT_COMPLEXITY_EXTENSION]: countComplexity },
@@ -101,11 +111,11 @@ export function createFilter<Entity extends object>(
     serialize: (value) => value as FilterQuery<Entity>,
     parseValue: (value) => {
       const parsed = parseJson(value);
-      return filterQuerySchema.parse(parsed);
+      return coerce(parsed);
     },
     parseLiteral: (ast) => {
       const parsed = parseLiteralValue(ast);
-      return filterQuerySchema.parse(parsed);
+      return coerce(parsed);
     },
   });
 
