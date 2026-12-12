@@ -168,6 +168,8 @@ it("registers user and workspace files, cascades references, and purges only orp
       .findOneOrFail(File, userFile.id, { filters: false });
     expect(orphan).toBeInstanceOf(UserFile);
     expect(orphan.user).toBeNull();
+    expect(await em.count(File, { id: userFile.id })).toBe(0);
+    expect(await em.count(UserFile, { id: userFile.id })).toBe(0);
     await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("avatar");
     expect(await em.count(File, { id: workspaceFile.id })).toBe(1);
