@@ -1,3 +1,5 @@
+export { FileConnection } from "./dtos/file.connection.js";
+export { FileConnectionArgs } from "./dtos/file-connection.args.js";
 export { ReferencedUserFileConnectionArgs } from "./dtos/referenced-user-file-connection.args.js";
 export { ReferencedWorkspaceFileConnectionArgs } from "./dtos/referenced-workspace-file-connection.args.js";
 export * from "./dtos/temporary-file-upload.object.js";

@@ -1,4 +1,7 @@
+import { OrderDirection } from "@nest-boot/graphql-connection";
+
 import { UserFileConnection } from "../dtos/user-file.connection.js";
+import { WorkspaceFileConnection } from "../dtos/workspace-file.connection.js";
 import { UserFile } from "../entities/user-file.entity.js";
 import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import type { FileService } from "./file.service.js";
@@ -13,6 +16,7 @@ declare const id: string;
 declare const byUser: ScopedFileWhere<UserFile>;
 await personal.listUserFiles({}, byUser);
 await personal.listUserFiles({}, [id]);
+await personal.listUserFiles({}, { $in: [id] });
 
 const byName = { filename: { $ilike: "%.pdf" } };
 await personal.listUserFiles({}, byName);
@@ -52,3 +56,21 @@ const config = {
 await files.listScopedFiles(config, {}, workspaceOnly);
 // @ts-expect-error The scope predicate uses the same mapped fields as caller criteria.
 await files.listScopedFiles({ ...config, scopeWhere: workspaceOnly }, {});
+
+// @ts-expect-error A personal connection cannot filter by workspace ownership.
+await personal.listUserFiles({ filter: workspaceOnly });
+await shared.listWorkspaceFiles({
+  // @ts-expect-error Only configured sortable fields are accepted.
+  orderBy: { field: "mimeType", direction: OrderDirection.ASC },
+});
+// @ts-expect-error Collection operators need a collection property.
+await personal.listUserFiles({}, { $some: { filename: "notes.txt" } });
+await files.listScopedFiles(
+  // @ts-expect-error A personal file config must use a personal file connection.
+  { ...config, connection: WorkspaceFileConnection },
+  {},
+);
+await files.getScopedFile(
+  { subjectType: UserFile, scopeWhere: { user: id, workspace: null } },
+  id,
+);

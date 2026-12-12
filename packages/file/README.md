@@ -21,7 +21,7 @@ FileModule.forRoot({
 // imports: [WorkspaceFileModule.forFeature([Issue, Comment])]
 ```
 
-`fileRedirectController` and `temporaryFileUploadResolver` are synchronous top-level options on both `FileModule.forRoot` and `FileModule.forRootAsync`. Ownership scopes are opt-in via standalone modules: importing `UserFileModule` enables `UserFileService`, `UserFileResolver`, `UserFilesResolver`, and user-scoped database mappings; importing `WorkspaceFileModule` enables `WorkspaceFileService`, `WorkspaceFileResolver`, `WorkspaceFilesResolver`, and workspace-scoped database mappings. CASL permissions use `UserFile` and `WorkspaceFile` as subject types; the internal `File` ORM entity is not exposed in GraphQL.
+`fileRedirectController` and `temporaryFileUploadResolver` are synchronous top-level options on both `FileModule.forRoot` and `FileModule.forRootAsync`. Ownership scopes are opt-in via standalone modules: importing `UserFileModule` enables `UserFileService`, `UserFileResolver`, `UserFilesResolver`, and user-scoped database mappings; importing `WorkspaceFileModule` enables `WorkspaceFileService`, `WorkspaceFileResolver`, `WorkspaceFilesResolver`, and workspace-scoped database mappings. CASL permissions use `UserFile` and `WorkspaceFile` as subject types; the built-in GraphQL lists use `UserFileConnection` and `WorkspaceFileConnection`. On the server, `ConnectionManager.find(FileConnection, args)` paginates the enabled file types together under the current database session.
 
 All allowed MIME types default to `"1GB"` (1,073,741,824 bytes), the maximum per file. Set smaller limits in `upload.limits` using integer byte counts or size strings such as `"5MB"`.
 
