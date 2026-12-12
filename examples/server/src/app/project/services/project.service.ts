@@ -146,7 +146,7 @@ export class ProjectService {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>
       this.em.transactional(
-        async (em) => {
+        async () => {
           const project = await this.requireWritableProject(workspaceId, id);
           const { customFields, statusId, ...fields } = input;
           if (statusId !== undefined) {
