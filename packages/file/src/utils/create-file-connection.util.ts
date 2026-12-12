@@ -9,17 +9,15 @@ import {
 } from "@nest-boot/graphql-connection";
 import type { Type } from "@nestjs/common";
 
-import { File } from "../entities/file.entity.js";
-import type { FileObject } from "../objects/file.object.js";
+import type { File } from "../entities/file.entity.js";
 
 /**
- * Creates a GraphQL connection backed by the shared File entity for a scoped view DTO.
- * @param view - Public GraphQL object type for this file ownership scope.
+ * Creates a GraphQL connection for a concrete file entity.
+ * @template TFile - File subtype exposed by the connection.
+ * @param entity - Concrete file entity and GraphQL object type.
  * @returns Scoped connection and pagination arguments.
  */
-export function createFileConnection<TView extends FileObject>(
-  view: Type<TView>,
-) {
+export function createFileConnection<TFile extends File>(entity: Type<TFile>) {
   const fields = new Map<string, ConnectionFieldOptions<File>>([
     [
       "filename",
@@ -51,17 +49,16 @@ export function createFileConnection<TView extends FileObject>(
     ],
   ]);
 
-  @ObjectType(`${view.name}Edge`, {
+  @ObjectType(`${entity.name}Edge`, {
     isAbstract: true,
-    description: `An auto-generated type which holds one ${view.name} and a cursor during pagination.`,
+    description: `An auto-generated type which holds one ${entity.name} and a cursor during pagination.`,
   })
-  class Edge implements EdgeInterface<File> {
-    // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- Scoped file services project File rows to this view before serialization.
-    @Field(() => view, {
+  class Edge implements EdgeInterface<TFile> {
+    @Field(() => entity, {
       complexity: 0,
-      description: `The item at the end of ${view.name}Edge.`,
+      description: `The item at the end of ${entity.name}Edge.`,
     })
-    node!: File;
+    node!: TFile;
 
     @Field(() => String, {
       complexity: 0,
@@ -70,20 +67,25 @@ export function createFileConnection<TView extends FileObject>(
     cursor!: string;
   }
 
-  const { Order } = createOrder(view.name, fields);
-  const { Filter, filterQuerySchema } = createFilter(view.name, fields, {
+  const { Order } = createOrder(entity.name, fields);
+  const { Filter, filterQuerySchema } = createFilter(entity.name, fields, {
     maxDepth: 5,
     maxConditions: 20,
     maxOrBranches: 5,
     maxArrayLength: 100,
   });
   const Connection = createConnection(
-    File,
-    view.name,
+    entity,
+    entity.name,
     Edge,
     fields,
     filterQuerySchema,
   );
-  const ConnectionArgs = createConnectionArgs(view.name, fields, Order, Filter);
+  const ConnectionArgs = createConnectionArgs(
+    entity.name,
+    fields,
+    Order,
+    Filter,
+  );
   return { Connection, ConnectionArgs };
 }

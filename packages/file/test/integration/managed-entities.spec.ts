@@ -102,7 +102,7 @@ it("registers user and workspace files, cascades references, and purges only orp
       email: "alice@example.test",
       emailVerified: true,
     });
-    const workspaceFile = Object.assign(new File(), {
+    const workspaceFile = Object.assign(new WorkspaceFile(), {
       filename: "photo",
       storageKey: "photo",
       mimeType: "image/png",
@@ -110,7 +110,7 @@ it("registers user and workspace files, cascades references, and purges only orp
       status: FileStatus.READY,
       workspace: ref(workspace),
     });
-    const userFile = Object.assign(new File(), {
+    const userFile = Object.assign(new UserFile(), {
       filename: "avatar",
       storageKey: "avatar",
       mimeType: "image/png",
@@ -129,6 +129,17 @@ it("registers user and workspace files, cascades references, and purges only orp
     await replaceFileReferences(em, user, [userFile.id]);
     await em.flush();
     em.clear();
+
+    const all = await em.find(File, {});
+    expect(all).toHaveLength(2);
+    expect(all.find((file) => file.id === userFile.id)).toBeInstanceOf(
+      UserFile,
+    );
+    expect(all.find((file) => file.id === workspaceFile.id)).toBeInstanceOf(
+      WorkspaceFile,
+    );
+    expect(await em.fork().findOne(UserFile, workspaceFile.id)).toBeNull();
+    expect(await em.fork().findOne(WorkspaceFile, userFile.id)).toBeNull();
 
     const docUsage = await em.findOneOrFail(FileReference, { ownerId: doc.id });
     expect(docUsage.file.id).toBe(workspaceFile.id);
@@ -152,14 +163,11 @@ it("registers user and workspace files, cascades references, and purges only orp
 
     // Deleting User sets user_id = NULL on userFile and cascades FileReference, then retention reaps S3 + DB row.
     await em.nativeDelete(User, { id: user.id });
-    expect(
-      (
-        await em.findOneOrFail(File, userFile.id, {
-          filters: false,
-          refresh: true,
-        })
-      ).user,
-    ).toBeNull();
+    const orphan = await em
+      .fork()
+      .findOneOrFail(File, userFile.id, { filters: false });
+    expect(orphan).toBeInstanceOf(UserFile);
+    expect(orphan.user).toBeNull();
     await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("avatar");
     expect(await em.count(File, { id: workspaceFile.id })).toBe(1);
@@ -240,7 +248,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     const note = em.create(MeetingNote, { workspace });
     const other = em.create(MeetingNote, { workspace: otherWorkspace });
     const draft = em.create(UserDraft, { user });
-    const file = em.create(File, {
+    const file = em.create(WorkspaceFile, {
       workspace,
       filename: "notes",
       storageKey: "notes",
@@ -248,7 +256,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       size: 10,
       status: FileStatus.READY,
     });
-    const personalFile = em.create(File, {
+    const personalFile = em.create(UserFile, {
       user,
       filename: "draft",
       storageKey: "draft",
@@ -261,8 +269,30 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     // Reject assigning both user and workspace on insert, and reject owner mutation on update.
     await expect(
       em.execute(
-        'insert into "MappedFile" ("id", "filename", "user_id", "workspace_id") values (?, \'both\', ?, ?)',
-        ["019b7cd3-9dad-71d1-80b4-00c04fd430ff", user.id, workspace.id],
+        'insert into "MappedFile" ("kind", "id", "filename", "user_id", "workspace_id") values (?, ?, \'both\', ?, ?)',
+        [
+          "workspace",
+          "019b7cd3-9dad-71d1-80b4-00c04fd430ff",
+          user.id,
+          workspace.id,
+        ],
+      ),
+    ).rejects.toThrow(/file_owner_check/);
+    await expect(
+      em.execute('update "MappedFile" set "kind" = ? where "id" = ?', [
+        "user",
+        file.id,
+      ]),
+    ).rejects.toThrow("File owner cannot be changed");
+    await expect(
+      em.execute(
+        'insert into "MappedFile" ("kind", "id", "filename", "workspace_id") values (?, ?, ?, ?)',
+        [
+          "user",
+          "019b7cd3-9dad-71d1-80b4-00c04fd430ff",
+          "wrong scope",
+          workspace.id,
+        ],
       ),
     ).rejects.toThrow(/file_owner_check/);
     await expect(
@@ -435,7 +465,7 @@ it("supports user-only schema mapping without registering Workspace or Workspace
       email: "solo@example.test",
       emailVerified: true,
     });
-    const file = em.create(File, {
+    const file = em.create(UserFile, {
       user,
       filename: "bookmark.png",
       storageKey: "files/bookmark.png",
@@ -522,7 +552,7 @@ it("classifies user owners with nullable workspace relations consistently across
       email: "dual@example.test",
       emailVerified: true,
     });
-    const userFile = em.create(File, {
+    const userFile = em.create(UserFile, {
       user,
       filename: "personal.png",
       storageKey: "files/personal.png",
@@ -576,7 +606,7 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
     const storage = app.get(FileStorageService);
     const workspace = em.create(Workspace, { name: "Uploads" });
     await em.flush();
-    const file = new File();
+    const file = new WorkspaceFile();
     await expect(
       files.createReadyFile(em, file, {
         data: "bytes",

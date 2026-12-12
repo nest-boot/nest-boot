@@ -31,7 +31,6 @@ import type { BaseCreateFileInput } from "../inputs/base-create-file.input.js";
 import type { BaseFileFieldsInput } from "../inputs/base-file-fields.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
-import type { FileObject } from "../objects/file.object.js";
 import { FileRepository } from "../repositories/file.repository.js";
 import { FileReferenceRepository } from "../repositories/file-reference.repository.js";
 import { filenameSchema } from "../schemas/filename.schema.js";
@@ -39,10 +38,9 @@ import { FileLifecycleService } from "./file-lifecycle.service.js";
 import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
 
-interface ScopedFileConfig<TView extends FileObject> {
-  subjectType: Type<TView>;
+interface ScopedFileConfig<TFile extends File> {
+  subjectType: Type<TFile>;
   scopeWhere: FilterQuery<File>;
-  toView: (file: File) => TView;
 }
 
 @Injectable()
@@ -72,11 +70,11 @@ export class FileService {
     return this.fileStorageService.isTemporaryFile(keyOrUrl);
   }
 
-  async uploadScopedFile<TView extends FileObject>(
+  async uploadScopedFile<TFile extends File>(
     file: File,
     input: UploadFileInput,
-    toView: (file: File) => TView,
-  ): Promise<TView & { storageKey: string }> {
+    subjectType: Type<TFile>,
+  ): Promise<TFile & { storageKey: string }> {
     const { filename, data, ...options } = input;
     const parsed = filenameSchema.safeParse(filename);
     if (!parsed.success) {
@@ -88,17 +86,17 @@ export class FileService {
       file,
       { data, options },
     );
-    return Object.assign(toView(ready), { storageKey: ready.storageKey });
+    return this.requireFileType(ready, subjectType);
   }
 
-  async listScopedFiles<TView extends FileObject>(
-    config: ScopedFileConfig<TView> & {
+  async listScopedFiles<TFile extends File>(
+    config: ScopedFileConfig<TFile> & {
       connection: Type<ConnectionInterface<File>>;
     },
     args: ConnectionArgsInterface<File> & { used?: boolean },
     where: FilterQuery<File> = {},
     { owner, lockMode }: FileListOptions = {},
-  ): Promise<ConnectionResult<TView>> {
+  ): Promise<ConnectionResult<TFile>> {
     const { used, ...connectionArgs } = args;
     if (owner) {
       authorize("read", owner);
@@ -138,7 +136,7 @@ export class FileService {
       },
     );
     const edges = page.edges.map((edge) => {
-      const node = config.toView(edge.node);
+      const node = this.requireFileType(edge.node, config.subjectType);
       authorize("read", node);
       return { cursor: edge.cursor, node };
     });
@@ -148,10 +146,10 @@ export class FileService {
     };
   }
 
-  async getScopedFile<TView extends FileObject>(
-    config: ScopedFileConfig<TView>,
-    fileIdOrEntity: IdOrEntity<File> | TView,
-  ): Promise<TView | null> {
+  async getScopedFile<TFile extends File>(
+    config: ScopedFileConfig<TFile>,
+    fileIdOrEntity: IdOrEntity<File>,
+  ): Promise<TFile | null> {
     const where: FilterQuery<File> = {
       $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere],
     };
@@ -160,10 +158,10 @@ export class FileService {
       filters: { activeFile: false },
       refresh: true,
     });
-    return file ? config.toView(file) : null;
+    return file instanceof config.subjectType ? file : null;
   }
 
-  async signScopedFileUrl(file: FileObject | null): Promise<string | null> {
+  async signScopedFileUrl(file: File | null): Promise<string | null> {
     if (file?.status !== FileStatus.READY || !file.storageKey) {
       return null;
     }
@@ -187,35 +185,32 @@ export class FileService {
     return `${url}#file=${file.id}`;
   }
 
-  async importScopedFile<TView extends FileObject>(
+  async importScopedFile<TFile extends File>(
     config: {
-      createFile: () => File;
-      subjectType: Type<TView>;
-      toView: (file: File) => TView;
+      createFile: () => TFile;
+      subjectType: Type<TFile>;
     },
     input: BaseCreateFileInput,
     options?: { background?: false },
-  ): Promise<TView & { storageKey: string }>;
+  ): Promise<TFile & { storageKey: string }>;
 
-  async importScopedFile<TView extends FileObject>(
+  async importScopedFile<TFile extends File>(
     config: {
-      createFile: () => File;
-      subjectType: Type<TView>;
-      toView: (file: File) => TView;
+      createFile: () => TFile;
+      subjectType: Type<TFile>;
     },
     input: BaseCreateFileInput,
     options: { background?: boolean },
-  ): Promise<TView>;
+  ): Promise<TFile>;
 
-  async importScopedFile<TView extends FileObject>(
+  async importScopedFile<TFile extends File>(
     config: {
-      createFile: () => File;
-      subjectType: Type<TView>;
-      toView: (file: File) => TView;
+      createFile: () => TFile;
+      subjectType: Type<TFile>;
     },
     input: BaseCreateFileInput,
     options: { background?: boolean } = {},
-  ): Promise<TView> {
+  ): Promise<TFile> {
     const ability = getAuthAbility();
     const file = config.createFile();
     const em = this.requireAuthenticatedManager();
@@ -243,28 +238,25 @@ export class FileService {
         input.originalSource,
         ability,
         config.subjectType,
-        config.toView,
       );
-      return config.toView(submitted);
+      return submitted;
     }
     const ready = await this.fileLifecycleService.createReadyFile(
       em.fork(),
       file,
       { url: input.originalSource },
       (inspected) => {
-        ability.authorize("create", config.toView(inspected));
+        ability.authorize("create", inspected);
       },
     );
-    return Object.assign(config.toView(ready), {
-      storageKey: ready.storageKey,
-    });
+    return this.requireFileType(ready, config.subjectType);
   }
 
-  async updateScopedFile<TView extends FileObject>(
-    config: ScopedFileConfig<TView> & { applyAudit?: (file: File) => void },
-    fileIdOrEntity: IdOrEntity<File> | TView,
+  async updateScopedFile<TFile extends File>(
+    config: ScopedFileConfig<TFile> & { applyAudit?: (file: File) => void },
+    fileIdOrEntity: IdOrEntity<File>,
     input: BaseFileFieldsInput,
-  ): Promise<TView> {
+  ): Promise<TFile> {
     const updated = await this.requireAuthenticatedManager().transactional(
       async () => {
         const file = await this.lockFileForWrite(
@@ -272,26 +264,24 @@ export class FileService {
           fileIdOrEntity,
           "update",
         );
-        this.fileRepository.assign(
-          file,
-          {
-            filename: input.filename,
-            alt: input.alt,
-            lastModifiedAt: new Date(),
-          },
-          { ignoreUndefined: true },
-        );
+        if (input.filename !== undefined) {
+          file.filename = input.filename;
+        }
+        if (input.alt !== undefined) {
+          file.alt = input.alt;
+        }
+        file.lastModifiedAt = new Date();
         config.applyAudit?.(file);
         return file;
       },
       { clear: true },
     );
-    return config.toView(updated);
+    return updated;
   }
 
-  async deleteScopedFile<TView extends FileObject>(
-    config: ScopedFileConfig<TView>,
-    fileIdOrEntity: IdOrEntity<File> | TView,
+  async deleteScopedFile<TFile extends File>(
+    config: ScopedFileConfig<TFile>,
+    fileIdOrEntity: IdOrEntity<File>,
   ): Promise<string> {
     return await this.requireAuthenticatedManager().transactional(
       async () => {
@@ -308,6 +298,16 @@ export class FileService {
     );
   }
 
+  private requireFileType<TFile extends File, TRecord extends File>(
+    file: TRecord,
+    type: Type<TFile>,
+  ): TRecord & TFile {
+    if (!(file instanceof type)) {
+      throw new TypeError("Unexpected file subtype");
+    }
+    return file;
+  }
+
   private requireAuthenticatedManager(): EntityManager {
     if (this.em.getSessionContext()?.role !== "authenticated") {
       throw new UnauthorizedException();
@@ -315,7 +315,7 @@ export class FileService {
     return this.em;
   }
 
-  private fileWhere(fileIdOrEntity: IdOrEntity<File> | FileObject) {
+  private fileWhere(fileIdOrEntity: IdOrEntity<File>) {
     return {
       id:
         typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id,
@@ -323,9 +323,9 @@ export class FileService {
     };
   }
 
-  private async lockFileForWrite<TView extends FileObject>(
-    config: ScopedFileConfig<TView>,
-    fileIdOrEntity: IdOrEntity<File> | TView,
+  private async lockFileForWrite<TFile extends File>(
+    config: ScopedFileConfig<TFile>,
+    fileIdOrEntity: IdOrEntity<File>,
     action: "update" | "delete",
   ) {
     const file = await this.fileRepository.findOne(
@@ -335,10 +335,10 @@ export class FileService {
         lockMode: LockMode.PESSIMISTIC_WRITE,
       },
     );
-    if (!file) {
+    if (!(file instanceof config.subjectType)) {
       throw new NotFoundException("File not found");
     }
-    authorize(action, config.toView(file));
+    authorize(action, file);
     return file;
   }
 }

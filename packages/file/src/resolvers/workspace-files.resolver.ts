@@ -4,7 +4,7 @@ import { ParseUUIDPipe } from "@nestjs/common";
 
 import { WorkspaceFileConnection } from "../dtos/workspace-file.connection.js";
 import { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
-import { WorkspaceFile } from "../objects/workspace-file.object.js";
+import { WorkspaceFile } from "../entities/workspace-file.entity.js";
 import { WorkspaceFileService } from "../services/workspace-file.service.js";
 
 @Resolver(() => Workspace)
