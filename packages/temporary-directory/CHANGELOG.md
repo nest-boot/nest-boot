@@ -1,3 +1,22 @@
+## 8.2.0
+
+### Minor Changes
+
+- 211fa43: Add a `prefix` option for request directory names, defaulting to `nest-boot-`. Export `FilenamePrefix<Value>` to check literal prefixes at compile time and validate configured values at startup. The first valid `create()` call allocates a unique root directly under the system temporary directory. Concurrent calls share the root, and it is removed when the request ends.
+
+### Patch Changes
+
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [b44809d]
+- Updated dependencies [0d798eb]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [5045088]
+  - @nest-boot/common@8.2.0
+  - @nest-boot/request-context@8.2.0
+
 ## 8.1.0
 
 ### Minor Changes

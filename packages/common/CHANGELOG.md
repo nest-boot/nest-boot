@@ -1,5 +1,27 @@
 # @nest-boot/common
 
+## 8.2.0
+
+### Minor Changes
+
+- 211fa43: Add `ConfigurableModuleBuilder.build(defaultOptions)` to support no-argument synchronous registration with type-checked defaults.
+- f486f9d: Add `LowercaseIdentifier`, `SnakeCaseIdentifier`, and `KebabCaseIdentifier` compile-time identifier validation types to `@nest-boot/common`, reuse `KebabCaseIdentifier` for `RoleName` and `PermissionName` in `@nest-boot/auth` (also rejecting trailing hyphens), enforce lowercase `snake_case` `field` names and required `replacement` mappings for non-entity aliases in `@nest-boot/graphql-connection`'s `ConnectionBuilder.addField()`, and rename `@nest-boot/file`'s `UserFileFilter` and `WorkspaceFileFilter` fields from `mimeType` and `createdAt` to `mime_type` and `created_at`.
+- facfa9d: Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Controller decorators cannot replace the class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
+  
+  Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
+  
+  Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+  
+  The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.
+- b44809d: Register managed file owners through `UserFileModule.forFeature([Owner])` or `WorkspaceFileModule.forFeature([Owner])`. Import each scope's module to expose its services and GraphQL operations. Configure the redirect controller and temporary upload resolver as synchronous options on `FileModule.forRoot` or `forRootAsync`. Add `createDynamicController` and `createDynamicResolver` for applying route and decorator options during module registration. A bare module import leaves signed downloads disabled until a root registration mounts the redirect controller.
+- 07b2bc2: Register job queries with `QueueApiModule.forRoot()` or `forRootAsync()`. Set resolver decorators on the registration options. Feature modules can import `QueueApiModule` for job services.
+  
+  Remove `withDynamicController` and `withDynamicResolver`. Use `createDynamicController` or `createDynamicResolver` when declaring controllers and providers.
+- fbd73f0: Remove `ConditionalModule.registerWhen`, `ConditionalModuleOptions`, and `ConditionalModuleLoader`. Choose optional module imports before bootstrap. For behavior controlled by injected configuration, configure the provider through its factory.
+- 5045088: Import `NestFactory` from `@nest-boot/common` for HTTP applications, standalone contexts and microservices. Only one bootstrap attempt is allowed per Node.js process, including CLI commands. Start another process after a failure or shutdown.
+  
+  Install `@nest-boot/repl` and move the `repl` import there from `@nest-boot/request-context`. Each session keeps its request context until exit and closes its Nest application on shutdown.
+
 ## 8.1.0
 
 ### Minor Changes

@@ -1,3 +1,9 @@
+## 8.1.1
+
+### Patch Changes
+
+- 64f41c8: Throw a fail-fast error when `MiddlewareManager` or `MiddlewareConfigurator` methods are invoked after NestJS has finalized HTTP middleware via `configure()`, and tighten `Logger` TypeScript call overloads (plus `{ err }` serialization when an `Error` instance is passed to non-error log levels) to reject reversed Pino `(bindings, message)` calls at compile time.
+
 ## 8.1.0
 
 ### Minor Changes

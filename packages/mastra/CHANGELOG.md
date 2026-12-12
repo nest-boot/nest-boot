@@ -1,5 +1,51 @@
 # @nest-boot/mastra
 
+## 8.3.0
+
+### Minor Changes
+
+- facfa9d: Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Controller decorators cannot replace the class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
+  
+  Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
+  
+  Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+  
+  The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.
+- 30b2522: Default `MastraModule` `idGenerator` to `() => uuidv7()` when omitted, while preserving explicit `idGenerator` overrides via `MastraModule.forRoot` / `forRootAsync`.
+- ba6f090: Keep the HTTP adapter private to `MastraServerModule.forRoot()` and `forRootAsync()`. Feature modules can import `MastraModule` to inject the shared `Mastra` runtime.
+- d44e412: Remove the public `MastraManager` provider and its query methods. Import the owning feature modules and inject the tools, agents, or workflows an agent uses through its Nest constructor. Pass these instances in the `tools`, `agents`, or `workflows` array in the agent configuration. For runtime registry access, inject `Mastra` from `@mastra/core/mastra` and use its native lookup methods. Provider registration and shutdown are handled internally by `MastraModule`.
+  
+  Startup now reports a conflicting provider ID when a different workflow already occupies its registration key. Give the provider or configured workflow a unique key.
+- c93bb72: Import `MastraServerModule.forRoot()` to expose the Mastra API and embedded Studio on the same guarded controller. `MastraModule` provides the shared runtime and discovery without HTTP routes. Configure the API prefix, controller decorators, and Studio on the server registration.
+- 9f57986: Unify `BaseAgent(definition)` as a class factory alongside `BaseTool`, `BaseStep`, and `BaseWorkflow` (taking static `id?`, `name`, `description?` with `super(config)` owning runtime DI options), enforce `@nest-boot/common` compile-time identifier contracts on custom `id` values (`SnakeCaseIdentifier` for `BaseTool`; `KebabCaseIdentifier` for `BaseAgent`, `BaseWorkflow`, and `BaseStep`), strip trailing role suffixes (`Tool`, `Agent`, `Step`, `Workflow`) when deriving default IDs (`snake_case` for tools, `kebab-case` for agents/steps/workflows, falling back to the full formatted name when the class name equals the suffix), and allow `BaseAgent` `config.tools`, `config.agents`, and `config.workflows` to accept static or dynamic arrays automatically keyed by `id`.
+- 3f71adf: Allow calling `forRoot()` without options on the GraphQL, GraphQL logger, GraphQL rate limit, Mastra, and validator modules. Omitting the argument uses the same defaults as `forRoot({})`.
+
+### Patch Changes
+
+- af39c37: Use module extras defaults when an application omits a structural option or explicitly passes `undefined`.
+- Updated dependencies [7a43577]
+- Updated dependencies [a6cc986]
+- Updated dependencies [6c94bda]
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [5fb3e30]
+- Updated dependencies [b44809d]
+- Updated dependencies [b047351]
+- Updated dependencies [af39c37]
+- Updated dependencies [bc9a1c9]
+- Updated dependencies [445bc32]
+- Updated dependencies [0d798eb]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [a4bfb22]
+- Updated dependencies [8b6fe74]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+  - @nest-boot/auth@8.9.0
+  - @nest-boot/common@8.2.0
+  - @nest-boot/config@8.2.0
+
 ## 8.2.0
 
 ### Minor Changes

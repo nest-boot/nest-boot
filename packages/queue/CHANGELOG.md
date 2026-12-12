@@ -1,3 +1,35 @@
+## 8.5.0
+
+### Minor Changes
+
+- 3f052af: Mount metrics and health HTTP endpoints with `forRoot()` or `forRootAsync()`. Configure their paths and class decorators at registration time. Bare imports provide services and registries without mounting routes.
+  
+  Applications that register the exported controllers directly must supply their module route prefix. The controllers now handle GET at the module root.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+
+### Patch Changes
+
+- 2264791: Register infrastructure health indicators through the shared health registry. Synchronous and asynchronous module options still support `healthCheck: false`. Call `HealthCheckModule.forRoot()` to expose the HTTP endpoint.
+- Updated dependencies [97e13cc]
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [b44809d]
+- Updated dependencies [af39c37]
+- Updated dependencies [3f052af]
+- Updated dependencies [0d798eb]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+- Updated dependencies [2264791]
+  - @nest-boot/command@8.3.0
+  - @nest-boot/common@8.2.0
+  - @nest-boot/health-check@8.2.0
+  - @nest-boot/redis@8.2.0
+  - @nest-boot/request-context@8.2.0
+  - @nest-boot/config@8.2.0
+
 ## 8.4.0
 
 ### Minor Changes

@@ -1,3 +1,54 @@
+## 8.6.0
+
+### Minor Changes
+
+- a12cbd2: Remove `subscribers` from `DatabaseModuleOptions` (rejecting runtime `subscribers` options in `resolveDatabaseOptions`) in favor of `@Injectable()` `EventSubscriber` providers that register themselves via `em.getEventManager().registerSubscriber(this)` inside their owning domain module, and add `subscribers/*.subscriber.ts` role and layer-boundary checks to `@nest-boot/eslint/app`.
+- a2937fc: Register `@Repository(Entity)` classes directly in Nest module `providers` and optionally export them by class. Import `DatabaseModule` to supply the entity manager. Nest Boot discovers the entities and shares MikroORM's cached repository instances.
+  
+  Remove the `repositories` option from `forFeature` and `forFeatureAsync` and retire the ESLint rules that prohibited direct registration and repository exports.
+  
+  Extend `database-repository-definition` to flag explicit constructors, Nest property injection, and static members that conflict with repository provider registration.
+- 3f052af: Mount metrics and health HTTP endpoints with `forRoot()` or `forRootAsync()`. Configure their paths and class decorators at registration time. Bare imports provide services and registries without mounting routes.
+  
+  Applications that register the exported controllers directly must supply their module route prefix. The controllers now handle GET at the module root.
+- bc9a1c9: Use repositories for service persistence and remove the legacy ESLint suppressions. Support repository bindings for optionally mapped entities and explicit database sessions. Export the auth repositories used by application services. Applications that construct services manually must supply their repository dependencies. Nest-managed callers can continue injecting services as before.
+- 445bc32: Rename entity capability interfaces to `HasUser`, `HasWorkspace`, `HasWorkspaceMember`, `HasPosition`, and `HasSoftDelete`. Replace the corresponding `With` imports with `Has` imports. File reference owners use the renamed interfaces with the same scope and nullability requirements.
+  
+  Mixin functions, generated class names, and composed types such as `WithLoadBy` keep their existing names.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+- 9f5919e: Export `getResourceOwnerType()` to read the entity class declared by `mixinTenant`. Personal and workspace files now declare their owners through the user and workspace mixins, preserving shared table access and orphan cleanup. Scoped file list criteria now accept the columns mapped by their file subtype, including in nested conditions. Define independent connections for `File`, `UserFile`, and `WorkspaceFile`.
+
+### Patch Changes
+
+- 6ed3012: Register driver-specific MikroORM and EntityManager aliases through dynamic module providers without changing DatabaseCoreModule metadata.
+- b047351: Add the `nest-boot/graphql-require-description` ESLint rule to `@nest-boot/eslint` and add comprehensive GraphQL SDL descriptions across framework object types, interfaces, input types, enums (including enum values), connections, fields, queries, mutations, and arguments.
+- 36e6a04: Show each `forFeature()` and `forFeatureAsync()` registration as `DatabaseFeatureModule` in Nest startup logs. Each registration keeps its own configuration and discovery hooks.
+- 2264791: Register infrastructure health indicators through the shared health registry. Synchronous and asynchronous module options still support `healthCheck: false`. Call `HealthCheckModule.forRoot()` to expose the HTTP endpoint.
+- Updated dependencies [97e13cc]
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [af39c37]
+- Updated dependencies [3c9d9e2]
+- Updated dependencies [b44809d]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [2924dea]
+- Updated dependencies [60b0183]
+- Updated dependencies [af39c37]
+- Updated dependencies [3f052af]
+- Updated dependencies [0d798eb]
+- Updated dependencies [3f71adf]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+  - @nest-boot/command@8.3.0
+  - @nest-boot/common@8.2.0
+  - @nest-boot/graphql@8.2.0
+  - @nest-boot/health-check@8.2.0
+  - @nest-boot/request-context@8.2.0
+  - @nest-boot/config@8.2.0
+
 ## 8.5.0
 
 ### Minor Changes

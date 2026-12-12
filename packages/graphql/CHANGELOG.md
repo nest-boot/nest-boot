@@ -1,3 +1,41 @@
+## 8.2.0
+
+### Minor Changes
+
+- af39c37: Use `createDynamicResolver(BaseResolver, decorators)` to apply class decorators during resolver registration. It returns the base resolver when the decorators array is empty and rejects class replacements.
+- b44809d: Register managed file owners through `UserFileModule.forFeature([Owner])` or `WorkspaceFileModule.forFeature([Owner])`. Import each scope's module to expose its services and GraphQL operations. Configure the redirect controller and temporary upload resolver as synchronous options on `FileModule.forRoot` or `forRootAsync`. Add `createDynamicController` and `createDynamicResolver` for applying route and decorator options during module registration. A bare module import leaves signed downloads disabled until a root registration mounts the redirect controller.
+- 8ce7fb7: Add `GraphQLDate` for `YYYY-MM-DD` calendar dates and export `calendarDateSchema` for validating the same format outside GraphQL.
+- 60b0183: Register singleton `GraphQLSchemaTransformer` providers to extend a schema from feature modules. The framework awaits each transform in Nest discovery order before invoking the application’s `transformSchema`. Fields can prepare arguments before their final resolver.
+  
+  GraphQL now always enables `sortSchema` and `transformAutoSchemaFile`. Remove both keys from module options. Code-first applications writing an SDL file run their transforms once for the file and once for the executable schema, before sorting each.
+- 3f71adf: Allow calling `forRoot()` without options on the GraphQL, GraphQL logger, GraphQL rate limit, Mastra, and validator modules. Omitting the argument uses the same defaults as `forRoot({})`.
+- 07b2bc2: Register job queries with `QueueApiModule.forRoot()` or `forRootAsync()`. Set resolver decorators on the registration options. Feature modules can import `QueueApiModule` for job services.
+  
+  Remove `withDynamicController` and `withDynamicResolver`. Use `createDynamicController` or `createDynamicResolver` when declaring controllers and providers.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+
+### Patch Changes
+
+- facfa9d: Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Controller decorators cannot replace the class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
+  
+  Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
+  
+  Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+  
+  The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.
+- 3c9d9e2: Rename the internal field cost hook to `setFieldCostReservationHandler` and update the rate-limit plugin to use it.
+- 2924dea: Type field transform arguments as shallowly read-only. Return a new argument object when changing field values so downstream cost accounting sees the change.
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [b44809d]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+  - @nest-boot/common@8.2.0
+  - @nest-boot/config@8.2.0
+
 ## 8.1.0
 
 ### Minor Changes

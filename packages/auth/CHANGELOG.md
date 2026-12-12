@@ -1,3 +1,80 @@
+## 8.9.0
+
+### Minor Changes
+
+- 7a43577: Separate administrative user management and impersonation from core identity services into a public feature-gated `AdminUserService`, and replace procedural domain `utils/` with internal `@Injectable()` collaborators:
+  
+  - Extract `AdminUserService` (exported from `@nest-boot/auth` and registered only when `admin.enabled` is `true`, returning `null` otherwise) to own `createUser`, `updateUser`, `deleteUser`, `setUserPassword`, `setUserRoles`, `setUserPermissions`, `listRoles`, `listPermissions`, `banUser`, `unbanUser`, `impersonateUser`, `stopImpersonating`, `impersonateUserSession`, and `stopImpersonatingSession`.
+  - Slim `UserService` (`constructor(em, options)`) down to core RLS-scoped user reads (`getUser`, `getUserByEmail`, `getUserConnection`, `getUserCount`), `getPasswordPolicy`, and permission/role inspection (`getEffectiveUserPermissions`, `hasPermissions`, `isAdmin`), and remove administrative `impersonateUser` / `stopImpersonating` from `AuthService`.
+  - Replace transactional procedural `core/utils/*.util.ts` and `workspace/utils/*.util.ts` commands with internal `@Injectable()` collaborators (`AdminUserCredentialService`, `AdminUserModerationService`, `WorkspaceMemberMutationService`, and `WorkspaceInvitationLifecycleService`).
+- a6cc986: Register enabled Auth resolvers as Nest class providers so they remain visible with request-scoped global guards. Configure admin, workspace and API key switches under `features` in both `forRoot()` and `forRootAsync()`.
+- 6c94bda: Add `language` and `timezone` settings to users and workspaces. Language values use ISO 639-1 and time zones use IANA identifiers. Regenerate the database migration to add non-null columns defaulting to `en` and `UTC`.
+- f486f9d: Add `LowercaseIdentifier`, `SnakeCaseIdentifier`, and `KebabCaseIdentifier` compile-time identifier validation types to `@nest-boot/common`, reuse `KebabCaseIdentifier` for `RoleName` and `PermissionName` in `@nest-boot/auth` (also rejecting trailing hyphens), enforce lowercase `snake_case` `field` names and required `replacement` mappings for non-entity aliases in `@nest-boot/graphql-connection`'s `ConnectionBuilder.addField()`, and rename `@nest-boot/file`'s `UserFileFilter` and `WorkspaceFileFilter` fields from `mimeType` and `createdAt` to `mime_type` and `created_at`.
+- facfa9d: Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Controller decorators cannot replace the class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
+  
+  Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
+  
+  Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+  
+  The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.
+- bc9a1c9: Use repositories for service persistence and remove the legacy ESLint suppressions. Support repository bindings for optionally mapped entities and explicit database sessions. Export the auth repositories used by application services. Applications that construct services manually must supply their repository dependencies. Nest-managed callers can continue injecting services as before.
+- 445bc32: Rename entity capability interfaces to `HasUser`, `HasWorkspace`, `HasWorkspaceMember`, `HasPosition`, and `HasSoftDelete`. Replace the corresponding `With` imports with `Has` imports. File reference owners use the renamed interfaces with the same scope and nullability requirements.
+  
+  Mixin functions, generated class names, and composed types such as `WithLoadBy` keep their existing names.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+
+### Patch Changes
+
+- 5fb3e30: Use injected repositories for operations in the current request or transaction. Read JWT keys with isolated identity maps and insert new keys without flushing unrelated changes.
+- b047351: Add the `nest-boot/graphql-require-description` ESLint rule to `@nest-boot/eslint` and add comprehensive GraphQL SDL descriptions across framework object types, interfaces, input types, enums (including enum values), connections, fields, queries, mutations, and arguments.
+- af39c37: Use module extras defaults when an application omits a structural option or explicitly passes `undefined`.
+- 0d798eb: Use named wildcard paths for the default middleware routes to avoid Express 5 legacy path warnings.
+- a4bfb22: Move entity authorization to the owner service. When upgrading, remove the manager and action arguments and call `CustomFieldService.applyValueChanges(owner, changes)` after authorizing the new or locked entity inside its transaction. The field service enforces workspace scope, field roles and value validation. Concurrent custom field reads batch definition queries by workspace and owner type within the request. Invitation lookups and file publication use the database transaction to scope their work.
+  
+  API key authentication now records `lastUsedAt` after validating the credential and its owner, before the business handler runs. Failed authentication leaves the timestamp unchanged. Remove any explicit registration of the former `ApiKeyUsageInterceptor` when upgrading.
+- 8b6fe74: Apply `database-prefer-repository` to entity access in resolvers, ordinary functions and other production code even when the entity has no repository. The rule no longer scans the TypeScript program for repository declarations. Existing repository, subscriber and test exemptions remain in effect.
+  
+  Move the workspace write-lock helper into `WorkspaceRepository`. Membership, invitation and workspace mutations keep the lock on their active transaction. Encapsulate the invitation email lookup and its temporary database role in `UserRepository`.
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [af39c37]
+- Updated dependencies [fdb695c]
+- Updated dependencies [6ed3012]
+- Updated dependencies [a12cbd2]
+- Updated dependencies [a2937fc]
+- Updated dependencies [3c9d9e2]
+- Updated dependencies [b44809d]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [2924dea]
+- Updated dependencies [b047351]
+- Updated dependencies [60b0183]
+- Updated dependencies [2a4ca06]
+- Updated dependencies [3f052af]
+- Updated dependencies [64f41c8]
+- Updated dependencies [bc9a1c9]
+- Updated dependencies [445bc32]
+- Updated dependencies [0d798eb]
+- Updated dependencies [3f71adf]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [36e6a04]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+- Updated dependencies [2264791]
+- Updated dependencies [9f5919e]
+  - @nest-boot/common@8.2.0
+  - @nest-boot/graphql-connection@8.4.0
+  - @nest-boot/graphql@8.2.0
+  - @nest-boot/database@8.6.0
+  - @nest-boot/middleware@8.1.1
+  - @nest-boot/request-context@8.2.0
+  - @nest-boot/validator@8.2.0
+  - @nest-boot/config@8.2.0
+  - @nest-boot/hash@8.2.0
+  - @nest-boot/mailer@8.2.0
+
 ## 8.8.0
 
 ### Minor Changes
