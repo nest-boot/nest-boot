@@ -8,7 +8,9 @@ import {
 
 import { RETURN_TYPE_FOR_COMPLEXITY } from "../constants/field-complexity-defaults.constants.js";
 import { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
-import { transformQuerySchema } from "./transform-query-schema.util.js";
+import type { GraphQLQueryFieldFeature } from "../graphql-query-field-feature.js";
+import { configureQuerySchema } from "./configure-query-schema.util.js";
+import { prepareQuerySchema } from "./prepare-query-schema.util.js";
 
 it("adds arguments and prepares executable fields without changing the source schema", async () => {
   const resolve = vi.fn(
@@ -31,17 +33,18 @@ it("adds arguments and prepares executable fields without changing the source sc
   expect(original).toBeDefined();
   Object.freeze(original?.args);
   Object.freeze(original);
-  const mapped = await transformQuerySchema(
-    schema,
-    [
-      {
-        configure: (field) => ({
-          ...field,
-          args: { ...field.args, value: { type: GraphQLString } },
-        }),
-        prepareArgs: () => async (args) => ({ ...args, value: "prepared" }),
-      },
-    ],
+  const features: GraphQLQueryFieldFeature[] = [
+    {
+      configure: (field) => ({
+        ...field,
+        args: { ...field.args, value: { type: GraphQLString } },
+      }),
+      prepareArgs: () => async (args) => ({ ...args, value: "prepared" }),
+    },
+  ];
+  const mapped = prepareQuerySchema(
+    configureQuerySchema(schema, features),
+    features,
     new GraphQLExceptionFilter(new Logger()),
   );
   expect(

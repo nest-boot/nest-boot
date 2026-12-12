@@ -8,7 +8,9 @@ import type { GraphQLSchema } from "graphql";
 import { graphql, isObjectType } from "graphql/index.js";
 
 import {
+  AbstractGraphQLDriver,
   Field,
+  GRAPHQL_MODULE_OPTIONS,
   GraphQLModule,
   GraphQLQueryFieldFeature,
   GraphQLSchemaHost,
@@ -177,7 +179,9 @@ describe("field complexity defaults", () => {
       const module = await Test.createTestingModule({
         imports: [
           GraphQLModule.forRoot({
-            autoSchemaFile: schemaFile,
+            autoSchemaFile: transformAutoSchemaFile
+              ? schemaFile
+              : { path: schemaFile },
             transformAutoSchemaFile,
             transformResolvers: () => ({}),
             graphiql: false,
@@ -233,6 +237,20 @@ describe("field complexity defaults", () => {
           transformAutoSchemaFile,
         );
         expect(sdl).toContain("Published report from the root query feature.");
+
+        // Generating again in the same container must honor the same SDL setting.
+        transformSchema.mockClear();
+        const driver = app.get(AbstractGraphQLDriver);
+        const rebuilt = await driver.generateSchema(
+          app.get(GRAPHQL_MODULE_OPTIONS),
+        );
+        expect(rebuilt?.getQueryType()?.getFields().published.description).toBe(
+          query?.published.description,
+        );
+        expect(await readFile(schemaFile, "utf8")).toBe(sdl);
+        expect(transformSchema).toHaveBeenCalledTimes(
+          transformAutoSchemaFile ? 2 : 1,
+        );
 
         const owner = schema.getType("ReportOwner");
         if (!isObjectType(owner)) {
