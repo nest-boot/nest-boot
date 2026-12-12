@@ -1,4 +1,4 @@
-import { authorize, type AuthResourceScopeType } from "@nest-boot/auth";
+import { authorize } from "@nest-boot/auth";
 import { registerEnumType } from "@nest-boot/graphql";
 import { parseConnectionQuery } from "@nest-boot/graphql-connection";
 import { BadRequestException, Injectable } from "@nestjs/common";
@@ -16,6 +16,7 @@ import {
   customViewDefinitionSchema,
   customViewNameSchema,
 } from "../schemas/custom-view-definition.schema.js";
+import type { CustomViewScopeType } from "../types/custom-view-scope-type.type.js";
 import type { describeViewResource } from "../utils/describe-view-resource.util.js";
 
 type Resource = ReturnType<typeof describeViewResource>;
@@ -47,7 +48,7 @@ export class CustomViewRegistryService {
 
   private registerEnum(
     values: Record<string, string>,
-    scope?: AuthResourceScopeType,
+    scope?: CustomViewScopeType,
   ) {
     const keys = [...this.resources.values()]
       .filter((resource) => !scope || scope === resource.scope)
@@ -107,7 +108,7 @@ export class CustomViewRegistryService {
   }
 
   fields(
-    scope: AuthResourceScopeType,
+    scope: CustomViewScopeType,
     key: string,
     input: { name: string; definition: CustomViewDefinition },
   ) {
@@ -118,7 +119,7 @@ export class CustomViewRegistryService {
   }
 
   updateFields(
-    scope: AuthResourceScopeType,
+    scope: CustomViewScopeType,
     view: {
       name: string;
       definition: CustomViewDefinition;
@@ -138,7 +139,7 @@ export class CustomViewRegistryService {
     }
   }
 
-  require(scope: AuthResourceScopeType, key: string) {
+  require(scope: CustomViewScopeType, key: string) {
     const resource = this.resources.get(key);
     if (resource?.scope !== scope) {
       throw new BadRequestException(
@@ -150,7 +151,7 @@ export class CustomViewRegistryService {
   }
 
   private validate(
-    scope: AuthResourceScopeType,
+    scope: CustomViewScopeType,
     key: string,
     input: CustomViewDefinition,
   ) {

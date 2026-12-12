@@ -7,9 +7,9 @@ import { humanize, pluralize, underscore } from "inflection";
 import { CONNECTION_DEFINITION_EXTENSION } from "../graphql-connection.constants.js";
 import type {
   ConnectionFieldOptions,
+  ConnectionMetadata,
   CountArgsInterface,
 } from "../interfaces/index.js";
-import type { ConnectionClass } from "../types/connection-class.type.js";
 
 /**
  * Creates the GraphQL arguments shared by list and count queries.
@@ -17,14 +17,12 @@ import type { ConnectionClass } from "../types/connection-class.type.js";
  * @param entityName - Entity name used for the GraphQL type.
  * @param fieldOptionsMap - Field configurations.
  * @param FilterScalar - Filter scalar shared by the two operations.
- * @param connection - Connection definition shared by the list and count.
  * @returns The count arguments class.
  */
 export function createCountArgs<Entity extends object>(
   entityName: string,
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
   FilterScalar: GraphQLScalarType<FilterQuery<Entity>>,
-  connection?: ConnectionClass<Entity>,
 ): Type<CountArgsInterface<Entity>> {
   const humanizeAndPluralizeEntityName = pluralize(
     humanize(underscore(entityName), true),
@@ -47,9 +45,13 @@ export function createCountArgs<Entity extends object>(
     })
     query?: string | null;
 
-    @Extensions(
-      connection ? { [CONNECTION_DEFINITION_EXTENSION]: () => connection } : {},
-    )
+    @Extensions({
+      [CONNECTION_DEFINITION_EXTENSION]: (
+        metadata: ConnectionMetadata<Entity>,
+      ) =>
+        metadata.entityName === entityName &&
+        metadata.fieldOptionsMap === fieldOptionsMap,
+    })
     @Field(() => FilterScalar, {
       nullable: true,
       description: `Filter ${humanizeAndPluralizeEntityName} using MongoDB query syntax.`,

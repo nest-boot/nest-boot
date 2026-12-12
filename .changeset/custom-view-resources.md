@@ -2,7 +2,6 @@
 "@nest-boot/custom-view": minor
 "@nest-boot/graphql": minor
 "@nest-boot/graphql-rate-limit": patch
-"@nest-boot/auth": minor
 "@nest-boot/graphql-connection": minor
 ---
 

@@ -1,10 +1,11 @@
-import { getAuthResourceScope } from "@nest-boot/auth";
 import { TypeMetadataStorage } from "@nest-boot/graphql";
 import {
   type ConnectionClass,
   getConnectionMetadata,
 } from "@nest-boot/graphql-connection";
 import { underscore } from "inflection";
+
+import { getCustomViewScope } from "./get-custom-view-scope.util.js";
 
 /**
  * Resolves the public resource, ownership and validation contract for a list.
@@ -15,11 +16,10 @@ import { underscore } from "inflection";
 export function describeViewResource(connection: ConnectionClass<object>) {
   const metadata = getConnectionMetadata(connection);
   const subject = metadata.entityClass;
-  const scope =
-    getAuthResourceScope(connection) ?? getAuthResourceScope(subject);
+  const scope = getCustomViewScope(connection) ?? getCustomViewScope(subject);
   if (!scope) {
     throw new Error(
-      `Declare @AuthResourceScope on ${connection.name}: ownership is missing or ambiguous`,
+      `Declare @CustomViewScope on ${connection.name}: ownership is missing or ambiguous`,
     );
   }
   const publicName =

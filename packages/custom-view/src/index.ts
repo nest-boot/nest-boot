@@ -1,4 +1,5 @@
 export { CustomViewModule } from "./custom-view.module.js";
+export { CustomViewScope } from "./decorators/custom-view-scope.decorator.js";
 export type { CreateUserCustomViewInput } from "./dtos/create-user-custom-view.input.js";
 export type { CreateWorkspaceCustomViewInput } from "./dtos/create-workspace-custom-view.input.js";
 export { CustomViewDefinition } from "./dtos/custom-view-definition.input.js";
@@ -10,3 +11,4 @@ export { WorkspaceCustomView } from "./entities/workspace-custom-view.entity.js"
 export { CustomView } from "./interfaces/custom-view.interface.js";
 export { UserCustomViewService } from "./services/user-custom-view.service.js";
 export { WorkspaceCustomViewService } from "./services/workspace-custom-view.service.js";
+export type { CustomViewScopeType } from "./types/custom-view-scope-type.type.js";

@@ -3,7 +3,6 @@ import {
   type ConnectionFieldOptions,
   createConnection,
   createConnectionArgs,
-  createCountArgs,
   createFilter,
   createOrder,
   type EdgeInterface,
@@ -150,13 +149,6 @@ export function createApiKeyConnection<Key extends ApiKeyObject>(
     fields,
     filterQuerySchema,
   );
-  const CountArgs = createCountArgs(view.name, fields, Filter, Connection);
-  const ConnectionArgs = createConnectionArgs(
-    view.name,
-    fields,
-    Order,
-    Filter,
-    CountArgs,
-  );
+  const ConnectionArgs = createConnectionArgs(view.name, fields, Order, Filter);
   return { Connection, ConnectionArgs };
 }
