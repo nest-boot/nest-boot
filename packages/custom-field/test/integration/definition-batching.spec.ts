@@ -1,4 +1,3 @@
-import { EntityManager } from "@mikro-orm/core";
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
@@ -9,7 +8,7 @@ import { CustomFieldDefinition } from "../../src/entities/custom-field-definitio
 import { CustomFieldType } from "../../src/enums/custom-field-type.enum.js";
 import { CustomFieldDefinitionRepository } from "../../src/repositories/custom-field-definition.repository.js";
 
-it("batches definition keys by manager, workspace and owner type", async () => {
+it("batches concurrent definition reads by workspace and owner type within a request", async () => {
   const app = await Test.createTestingModule({
     imports: [
       DatabaseModule.forRoot({
@@ -21,6 +20,7 @@ it("batches definition keys by manager, workspace and owner type", async () => {
     providers: [CustomFieldDefinitionRepository],
   }).compile();
   try {
+    await app.init();
     const orm = app.get(MikroORM);
     const seed = orm.em.fork();
     await seed.execute("create role authenticated");
@@ -47,13 +47,9 @@ it("batches definition keys by manager, workspace and owner type", async () => {
     await seed.flush();
 
     const definitions = app.get(CustomFieldDefinitionRepository);
-    const first = orm.em.fork();
-    const second = orm.em.fork();
-    const firstFind = vi.spyOn(first, "find");
-    const secondFind = vi.spyOn(second, "find");
+    const find = vi.spyOn(orm.em.getDriver(), "find");
     await RequestContext.run(
       async () => {
-        RequestContext.set(EntityManager, first);
         const reads = Array.from({ length: 50 }, () =>
           definitions.loadByKeys(alpha.id, "Issue", [
             "size",
@@ -65,8 +61,6 @@ it("batches definition keys by manager, workspace and owner type", async () => {
           "size",
         ]);
         const otherRead = definitions.loadByKeys(beta.id, "Issue", ["size"]);
-        RequestContext.set(EntityManager, second);
-        const secondRead = definitions.loadByKeys(alpha.id, "Issue", ["size"]);
         for (const batch of await Promise.all(reads)) {
           expect(batch.map((row) => row?.id ?? null)).toEqual([
             issue.id,
@@ -76,12 +70,10 @@ it("batches definition keys by manager, workspace and owner type", async () => {
         }
         expect((await projectRead)[0]?.id).toBe(project.id);
         expect((await otherRead)[0]?.id).toBe(other.id);
-        expect((await secondRead)[0]?.id).toBe(issue.id);
       },
       { type: "test" },
     );
-    expect(firstFind).toHaveBeenCalledTimes(3);
-    expect(secondFind).toHaveBeenCalledOnce();
+    expect(find).toHaveBeenCalledTimes(3);
   } finally {
     await app.close();
   }

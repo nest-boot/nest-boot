@@ -23,11 +23,9 @@ export class CustomFieldDefinitionRepository extends EntityRepository<CustomFiel
     const scope = `${workspace}:${ownerType}`;
     let loader = scopes.get(scope);
     if (!loader) {
-      // The batch may dispatch after another manager becomes current.
-      const definitions = this.withManager(em);
       loader = new DataLoader<string, CustomFieldDefinition | null>(
         async (keys) => {
-          const rows = await definitions.find({
+          const rows = await this.find({
             workspace,
             ownerType,
             key: { $in: [...new Set(keys)] },

@@ -193,7 +193,7 @@ The factory reserves six static member names for Nest provider registration — 
 
 When a feature controls whether a table exists, `@Repository(Entity, { autoLoadEntity: false })` binds the repository only if the feature registered the entity with MikroORM. The provider resolves to `null` when the mapping is absent.
 
-Inside `em.transactional(...)`, call the injected repository directly. Use `repository.withManager(em)` when deferred work must use the database session captured before it was scheduled.
+Inside `em.transactional(...)`, call the injected repository directly.
 
 ### Built-In `EntityRepository` Capabilities
 
