@@ -62,7 +62,6 @@ function fixture() {
               : identities.system,
       ),
     ),
-    populate: vi.fn().mockImplementation((entity) => Promise.resolve(entity)),
   };
   return {
     user,
@@ -246,7 +245,7 @@ describe("optional workspace behavior", () => {
         "API keys are disabled",
       );
       expect(em.findOne).not.toHaveBeenCalled();
-      expect(em.populate).not.toHaveBeenCalled();
+      expect(em.nativeUpdate).not.toHaveBeenCalled();
     },
   );
 
@@ -263,7 +262,6 @@ describe("optional workspace behavior", () => {
         (entity: object): Promise<User | ApiKey> =>
           Promise.resolve(entity === ApiKey ? key : user),
       ),
-      populate: vi.fn().mockResolvedValue(key),
     };
     const service = new ApiKeyAuthenticationService(
       testRepositories(em).apiKey,
@@ -287,7 +285,7 @@ describe("optional workspace behavior", () => {
       { refresh: true, exclude: ["key"] },
     );
     expect(em.findOne).toHaveBeenCalledWith(User, user.id, { refresh: true });
-    expect(em.populate).not.toHaveBeenCalled();
+    expect(em.nativeUpdate).toHaveBeenCalledTimes(1);
     em.findOne.mockResolvedValue(
       Object.assign(persistedEntity(new ApiKey()), {
         member: persistedEntity(new WorkspaceMember()),
@@ -297,6 +295,6 @@ describe("optional workspace behavior", () => {
       "Invalid API key",
     );
     expect(em.findOne).toHaveBeenCalledTimes(3);
-    expect(em.populate).not.toHaveBeenCalled();
+    expect(em.nativeUpdate).toHaveBeenCalledTimes(1);
   });
 });

@@ -27,6 +27,7 @@ import { RevokedAuthenticationException } from "../../core/revoked-authenticatio
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { assertCurrentSession } from "../../core/utils/assert-current-session.util.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
+import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import type { BanUserOptions } from "../interfaces/ban-user-options.interface.js";
 import type { ImpersonationOptions } from "../interfaces/impersonation-options.interface.js";
 
@@ -163,10 +164,7 @@ export class AdminUserModerationService {
       if ((user.roles ?? [defaultRole]).some((role) => adminRoles.has(role))) {
         authorize("impersonate-admin", user);
       }
-      if (
-        user.banned &&
-        (!user.banExpiresAt || user.banExpiresAt.getTime() > Date.now())
-      ) {
+      if (isUserBanned(user)) {
         throw new ForbiddenException("Banned users cannot be impersonated");
       }
       const session = await queryEm.transactional(
@@ -216,11 +214,7 @@ export class AdminUserModerationService {
           if (!administrator) {
             return null;
           }
-          if (
-            administrator.banned &&
-            (!administrator.banExpiresAt ||
-              administrator.banExpiresAt.getTime() > Date.now())
-          ) {
+          if (isUserBanned(administrator)) {
             await tx.remove(currentSession).flush();
             return "banned-administrator" as const;
           }

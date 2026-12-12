@@ -4,6 +4,7 @@ import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { UserRepository } from "../../core/repositories/user.repository.js";
+import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
@@ -29,7 +30,7 @@ export class ApiKeyAuthenticationService {
   ) {}
 
   /**
-   * Resolves one unambiguous, active credential and its owner.
+   * Validates the credential and its owner, then records the authentication time.
    * @param plaintext - Unhashed API key presented by the caller.
    * @returns Validated credential and its owning identity.
    * @throws {UnauthorizedException} When the credential or its owner is invalid.
@@ -112,13 +113,7 @@ export class ApiKeyAuthenticationService {
       const user = await this.userRepository.findOne(ownerId, {
         refresh: true,
       });
-      if (!user) {
-        throw new UnauthorizedException("Invalid API key");
-      }
-      if (
-        user.banned &&
-        (!user.banExpiresAt || user.banExpiresAt > new Date())
-      ) {
+      if (!user || isUserBanned(user)) {
         throw new UnauthorizedException("Invalid API key");
       }
       assertApiKeyOwner(apiKey, "user");
@@ -137,7 +132,7 @@ export class ApiKeyAuthenticationService {
       !member.workspace ||
       (member.type === "USER" && !user) ||
       (member.type === "SERVICE_ACCOUNT" && user) ||
-      (user?.banned && (!user.banExpiresAt || user.banExpiresAt > new Date()))
+      (user && isUserBanned(user))
     ) {
       throw new UnauthorizedException("Invalid API key");
     }

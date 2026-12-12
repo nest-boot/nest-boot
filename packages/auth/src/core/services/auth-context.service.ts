@@ -32,6 +32,7 @@ import { SessionRepository } from "../repositories/session.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import { buildRequestAbility } from "../utils/build-request-ability.util.js";
 import { clearAuthenticationContext } from "../utils/clear-authentication-context.util.js";
+import { isUserBanned } from "../utils/is-user-banned.util.js";
 
 /**
  * Internal coordinator synchronizing request identity, database RLS scope, CASL ability,
@@ -192,12 +193,7 @@ export class AuthContextService {
         : null;
       return { session, user };
     });
-    if (
-      !data.session ||
-      !data.user ||
-      (data.user.banned &&
-        (!data.user.banExpiresAt || data.user.banExpiresAt > new Date()))
-    ) {
+    if (!data.session || !data.user || isUserBanned(data.user)) {
       throw new UnauthorizedException("The new session is not valid");
     }
     try {
