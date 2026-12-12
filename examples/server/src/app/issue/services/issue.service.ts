@@ -215,9 +215,9 @@ export class IssueService {
             number,
             position,
           });
+          authorize('create', issue);
           await this.customFieldService.applyValueChanges(
             issue,
-            'create',
             customFields ?? [],
           );
           em.persist(issue);
@@ -301,7 +301,6 @@ export class IssueService {
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
               issue,
-              'update',
               customFields,
             );
           }

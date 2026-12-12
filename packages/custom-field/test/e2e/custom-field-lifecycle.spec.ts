@@ -251,7 +251,7 @@ it("rolls back flushed custom field values when the owner transaction fails", as
     await expect(
       em.transactional(async (tx) => {
         const owner = await tx.findOneOrFail(Issue, issue.id);
-        await service.applyValueChanges(owner, "update", [
+        await service.applyValueChanges(owner, [
           { key: definition.key, value: "3" },
         ]);
         await tx.flush();
@@ -277,9 +277,7 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
     em.clear();
     const owner = await em.findOneOrFail(Issue, issue.id);
     await em.transactional(() =>
-      service.applyValueChanges(owner, "update", [
-        { key: "estimate", value: "3" },
-      ]),
+      service.applyValueChanges(owner, [{ key: "estimate", value: "3" }]),
     );
     expect(
       (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
@@ -300,13 +298,11 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
     ]);
     await expect(
       em.transactional(() =>
-        service.applyValueChanges(owner, "update", [
-          { key: "points", value: "0" },
-        ]),
+        service.applyValueChanges(owner, [{ key: "points", value: "0" }]),
       ),
     ).rejects.toThrow();
     await em.transactional(() =>
-      service.applyValueChanges(owner, "update", [
+      service.applyValueChanges(owner, [
         { definitionId: definition.id, value: null },
       ]),
     );
@@ -375,12 +371,10 @@ it("hides a deleted definition immediately and purges its values in batches", as
         status: 404,
       });
       const newIssue = em.create(Issue, { workspace });
-      await em.transactional(() =>
-        service.applyValueChanges(newIssue, "create", []),
-      );
+      await em.transactional(() => service.applyValueChanges(newIssue, []));
       await expect(
         em.transactional(() =>
-          service.applyValueChanges(newIssue, "update", [
+          service.applyValueChanges(newIssue, [
             { definitionId: removed.id, value: "88" },
           ]),
         ),
@@ -388,7 +382,7 @@ it("hides a deleted definition immediately and purges its values in batches", as
       const replacement = await service.createDefinition(definitionInput);
       expect(replacement.id).not.toBe(removed.id);
       await em.transactional(async (tx) => {
-        await service.applyValueChanges(newIssue, "create", [
+        await service.applyValueChanges(newIssue, [
           { key: removed.key, value: "42" },
         ]);
         tx.persist(newIssue);
@@ -513,15 +507,15 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
         ...definitionInput,
         validations: { required: true },
       });
+      await expect(service.applyValueChanges(issue, [])).rejects.toThrow(
+        "require a transaction",
+      );
       await expect(
-        service.applyValueChanges(issue, "update", []),
-      ).rejects.toThrow("require a transaction");
-      await expect(
-        em.transactional(() => service.applyValueChanges(issue, "update", [])),
+        em.transactional(() => service.applyValueChanges(issue, [])),
       ).rejects.toThrow("Missing required");
       await expect(
         em.transactional(() =>
-          service.applyValueChanges(issue, "update", [
+          service.applyValueChanges(issue, [
             { definitionId: definition.id, value: "1" },
             { key: definition.key, value: "2" },
           ]),
@@ -551,7 +545,7 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
         }),
       ).rejects.toMatchObject({ status: 404 });
       await expect(
-        em.transactional(() => service.applyValueChanges(issue, "update", [])),
+        em.transactional(() => service.applyValueChanges(issue, [])),
       ).rejects.toMatchObject({ status: 403 });
     },
   );
@@ -571,7 +565,7 @@ it("rejects invalid database strings before storing a definition or owner value"
     ).rejects.toMatchObject({ status: 400 });
     await expect(
       em.transactional(() =>
-        service.applyValueChanges(issue, "update", [
+        service.applyValueChanges(issue, [
           {
             key: definition.key,
             value: JSON.stringify({ nested: ["\uD800"] }),
@@ -676,7 +670,7 @@ it("validates the resulting role policy before storing a new definition or patch
   });
 });
 
-it("requires a matching membership and instance permission for each submitted field", async () => {
+it("enforces field roles on writes and owner read permission on reads", async () => {
   await withFixture(
     async ({ em, setMember, ability, issue, service, definitionInput }) => {
       const secret = await service.createDefinition({
@@ -690,7 +684,7 @@ it("requires a matching membership and instance permission for each submitted fi
       });
       const update = (value: number | null) =>
         em.transactional(() =>
-          service.applyValueChanges(issue, "update", [
+          service.applyValueChanges(issue, [
             { key: open.key, value: "1" },
             {
               definitionId: secret.id,
@@ -718,28 +712,10 @@ it("requires a matching membership and instance permission for each submitted fi
       expect(await service.read(issue, [secret.key])).toEqual([null]);
       actor.roles = ["admin"];
       setMember(actor);
-      ability.update([
-        { action: ["read", "create"], subject: Issue, fields: ["title"] },
-        {
-          action: "update",
-          subject: Issue,
-          conditions: { id: "another-issue" },
-        },
-      ]);
-      await em.transactional(() =>
-        service.applyValueChanges(issue, "create", [
-          { key: secret.key, value: "2" },
-        ]),
-      );
-      expect(await service.read(issue, [secret.key])).toMatchObject([
-        { jsonValue: 2 },
-      ]);
-      await expect(update(null)).rejects.toMatchObject({ status: 403 });
       ability.update([{ action: "update", subject: Issue }]);
-      await expect(update(null)).rejects.toMatchObject({ status: 403 });
-      ability.update([
-        { action: ["read", "update"], subject: Issue, fields: ["title"] },
-      ]);
+      await expect(service.read(issue, [secret.key])).rejects.toMatchObject({
+        status: 403,
+      });
       await update(null);
       expect(
         (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
@@ -764,7 +740,7 @@ it("revokes stored role grants until the same workspace role is registered again
         });
         const write = (value: number) =>
           em.transactional(() =>
-            service.applyValueChanges(issue, "update", [
+            service.applyValueChanges(issue, [
               { key: field.key, value: String(value) },
             ]),
           );

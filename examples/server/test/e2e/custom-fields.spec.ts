@@ -123,7 +123,7 @@ describe('Custom fields (e2e)', () => {
     const key = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Project writer',
       memberId: null,
-      permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+      permissions: ['PROJECT_MANAGEMENT__WRITE'],
     });
     const writer = { workspaceId: workspace.id, bearerToken: key.apiKey };
     const definition = await gql(
@@ -147,7 +147,7 @@ describe('Custom fields (e2e)', () => {
     expect(rejected.body.errors[0].extensions.code).toBe('BAD_USER_INPUT');
     const read = await gql(
       'query($id:ID!){project(id:$id){customField(key:"codes"){jsonValue}}}',
-      { ...writer, variables: { id } },
+      { ...scope, variables: { id } },
     );
     expectNoGraphQLErrors(read);
     expect(read.body.data.project.customField.jsonValue).toEqual(['A']);

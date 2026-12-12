@@ -258,14 +258,12 @@ export class CustomFieldService {
   }
   /**
    * Applies a patch in the caller's owner transaction, including initial required fields.
-   * @param owner - New or locked entity.
-   * @param action - Resource operation performed by the caller.
-   * @param input - Changes addressed by definition ID or key.
+   * @param owner - New or locked entity authorized by the calling service.
+   * @param changes - Changes addressed by definition ID or key.
    */
   async applyValueChanges(
     owner: CustomFieldOwner,
-    action: "create" | "update",
-    input: CustomFieldChange[],
+    changes: CustomFieldChange[],
   ): Promise<void> {
     const ownerType = this.ownerTypeOf(owner);
     if (!this.em.isInTransaction()) {
@@ -274,11 +272,7 @@ export class CustomFieldService {
     if (owner.workspace.id !== this.workspace.id) {
       throw new ForbiddenException();
     }
-    const changes = parseCustomFieldInput(changesSchema, input);
-    if (changes.length) {
-      authorize("read", owner);
-      authorize(action, owner);
-    }
+    const validatedChanges = parseCustomFieldInput(changesSchema, changes);
     const roles =
       (RequestContext.isActive()
         ? RequestContext.get(WorkspaceMember)?.roles
@@ -294,7 +288,7 @@ export class CustomFieldService {
       Object.entries(owner.customFields ?? {}).filter(([id]) => byId.has(id)),
     );
     const touched = new Set<CustomFieldDefinition>();
-    for (const { key, definitionId, value } of changes) {
+    for (const { key, definitionId, value } of validatedChanges) {
       const d = definitionId
         ? byId.get(definitionId.toLowerCase())
         : byKey.get(key ?? "");

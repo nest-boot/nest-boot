@@ -127,9 +127,9 @@ export class ProjectService {
         lastModifiedAt: new Date(),
         lastModifiedBy: actor,
       });
+      authorize('create', project);
       await this.customFieldService.applyValueChanges(
         project,
-        'create',
         customFields ?? [],
       );
       await em.persist(project).flush();
@@ -159,7 +159,6 @@ export class ProjectService {
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
               project,
-              'update',
               customFields,
             );
           }

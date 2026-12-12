@@ -70,9 +70,9 @@ return await this.em.transactional(async () => {
     workspace: workspace.id,
     name: input.name,
   });
+  authorize("create", project);
   await this.customFieldService.applyValueChanges(
     project,
-    "create",
     input.customFields ?? [],
   );
   this.em.persist(project);
@@ -80,7 +80,7 @@ return await this.em.transactional(async () => {
 });
 ```
 
-For updates, load the owner with a pessimistic write lock in its update transaction and call `applyValueChanges(project, "update", input.customFields)` when the field patch is supplied.
+For updates, load the owner with a pessimistic write lock in its update transaction and authorize the update on that instance. Call `applyValueChanges(project, input.customFields)` when the field patch is supplied.
 
 ## 2. Supported `CustomFieldType` Values & Wire Encoding
 
