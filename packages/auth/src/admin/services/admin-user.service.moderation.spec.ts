@@ -52,7 +52,6 @@ function createService(
     findOne: vi.fn(),
     flush: vi.fn(),
     nativeDelete: vi.fn(),
-    nativeUpdate: vi.fn(),
     persist: vi.fn(),
     remove: vi.fn(),
     transactional: vi.fn(),
@@ -136,8 +135,8 @@ describe("AdminUserService moderation and impersonation", () => {
     vi.restoreAllMocks();
   });
 
-  it("records the final API-key use atomically before self-ban clears authentication", async () => {
-    const { service, em } = createService();
+  it("clears the authenticating API key when its owner bans itself", async () => {
+    const { service } = createService();
     const user = Object.assign(new User(), {
       id: "self",
       banned: false,
@@ -151,27 +150,7 @@ describe("AdminUserService moderation and impersonation", () => {
       async () => {
         RequestContext.set(User, user);
         RequestContext.set<ApiKeyObject | null>(ApiKey, key);
-        em.nativeUpdate.mockRejectedValueOnce(new Error("Usage write failed"));
-        await expect(service.banUser(user)).rejects.toThrow(
-          "Usage write failed",
-        );
-        expect(user.banned).toBe(false);
-        expect(key.lastUsedAt).toBeNull();
-        expect(RequestContext.get(ApiKey)).toBe(key);
-        em.nativeUpdate.mockImplementationOnce(() => {
-          expect(RequestContext.get(ApiKey)).toBe(key);
-          return Promise.resolve(1);
-        });
         await service.banUser(user);
-        expect(em.nativeUpdate).toHaveBeenLastCalledWith(
-          ApiKey,
-          { id: key.id },
-          {
-            lastUsedAt: expect.any(Date),
-            updatedAt: expect.any(Date),
-          },
-          undefined,
-        );
         expect(user.banned).toBe(true);
         expect(RequestContext.get(ApiKey)).toBeUndefined();
         expect(RequestContext.get(User)).toBeUndefined();

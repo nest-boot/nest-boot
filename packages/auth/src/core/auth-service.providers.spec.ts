@@ -62,6 +62,8 @@ describe("auth service execution boundaries", () => {
         });
         expect(isolated.clearSessionContext).toHaveBeenCalledOnce();
         expect(isolated.findOne).toHaveBeenCalledTimes(2);
+        expect(isolated.nativeUpdate).toHaveBeenCalledOnce();
+        expect(em.nativeUpdate).not.toHaveBeenCalled();
         expect(em.findOne).not.toHaveBeenCalled();
         expect(RequestContext.get(EntityManager)).toBe(em);
         expect(em.getSessionContext()).toBe(session);

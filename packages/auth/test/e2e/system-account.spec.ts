@@ -7,7 +7,6 @@ import { SystemAccountService } from "../../src/admin/services/system-account.se
 import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
-import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
@@ -630,46 +629,7 @@ describe("independent system accounts with real persistence and authentication",
     });
     const stored = await orm.em.fork().findOneOrFail(ApiKey, issued.entity.id);
     expect(stored.permissions).toEqual(["user:read", "workspace:read-any"]);
-    const authentication = new ApiKeyAuthenticationService(
-      testRepositories(
-        orm.em.fork({
-          session: {
-            role: "authenticated",
-          },
-        }),
-      ).apiKey,
-      testRepositories(
-        orm.em.fork({
-          session: {
-            role: "authenticated",
-          },
-        }),
-      ).systemAccount,
-      testRepositories(
-        orm.em.fork({
-          session: {
-            role: "authenticated",
-          },
-        }),
-      ).user,
-      testRepositories(
-        orm.em.fork({
-          session: {
-            role: "authenticated",
-          },
-        }),
-      ).workspaceMember,
-      orm.em.fork({
-        session: {
-          role: "authenticated",
-        },
-      }),
-      withAuthTestFeatures(options),
-    );
-    await authentication.captureUsage(stored)();
-    expect(
-      (await orm.em.fork().findOneOrFail(ApiKey, stored.id)).lastUsedAt,
-    ).toBeInstanceOf(Date);
+    expect(stored.lastUsedAt).toBeInstanceOf(Date);
   });
 
   it.each(["user", "workspace_member", "system_account"])(

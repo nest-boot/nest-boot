@@ -47,7 +47,6 @@ export function createTestAdminUserService(
       hash,
     ),
     new AdminUserModerationService(
-      repositories.apiKey,
       repositories.session,
       repositories.user,
       em,

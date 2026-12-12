@@ -316,6 +316,12 @@ describe('Authentication serial mutations (e2e)', () => {
     });
     expect(rejected.status).toBe(401);
     expect(rejected.body.message).toBe('Invalid API key');
+    expect(
+      await connection.execute(
+        'select last_used_at from api_key where id = ?',
+        [key.entity.id],
+      ),
+    ).toEqual([stored]);
   });
 
   it('clears authentication after signing out before the next mutation', async () => {

@@ -137,6 +137,29 @@ describe('Custom fields (e2e)', () => {
       name: 'Release',
       customFields: [{ key: 'codes', value: '["A"]' }],
     };
+    const connection = ctx.migrationOrm.em.getConnection();
+    const usage = () =>
+      connection.execute(
+        'select last_used_at is not null as used from api_key where id = ?',
+        [key.entity.id],
+      );
+    expect(await usage()).toEqual([{ used: false }]);
+
+    const attemptedName = 'Missing required codes';
+    const failed = await gql(create, {
+      ...writer,
+      variables: { input: { name: attemptedName } },
+    });
+    expect(failed.body.errors[0].message).toContain(
+      'Missing required custom field',
+    );
+    expect(
+      await connection.execute(
+        'select id from project where workspace_id = ? and name = ?',
+        [workspace.id, attemptedName],
+      ),
+    ).toEqual([]);
+    expect(await usage()).toEqual([{ used: true }]);
     const created = await gql(create, { ...writer, variables: { input } });
     expectNoGraphQLErrors(created);
     const id = created.body.data.createProject.id as string;

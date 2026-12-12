@@ -10,8 +10,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { ApiKeyRepository } from "../../api-key/repositories/api-key.repository.js";
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
@@ -37,7 +35,6 @@ import type { ImpersonationOptions } from "../interfaces/impersonation-options.i
 export class AdminUserModerationService {
   /**
    * Creates a new AdminUserModerationService instance.
-   * @param apiKeyRepository - Repository for api key records.
    * @param sessionRepository - Repository for session records.
    * @param userRepository - Repository for user records.
    * @param em - Entity manager used for persistence.
@@ -45,7 +42,6 @@ export class AdminUserModerationService {
    * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
-    private readonly apiKeyRepository: ApiKeyRepository,
     private readonly sessionRepository: SessionRepository,
     private readonly userRepository: UserRepository,
     private readonly em: EntityManager,
@@ -92,22 +88,10 @@ export class AdminUserModerationService {
       user.banned = true;
       user.banReason = input.banReason ?? null;
       user.banExpiresAt = banExpiresAt;
-      const apiKey = getCurrentApiKey();
 
       try {
         await queryEm.transactional(
           async (tx) => {
-            // Persist the final use in the same transaction before revoking identity.
-            if (apiKey?.ownerType === "user" && apiKey.user?.id === user.id) {
-              const now = new Date();
-              await this.apiKeyRepository.nativeUpdate(
-                { id: apiKey.id },
-                {
-                  lastUsedAt: now,
-                  updatedAt: now,
-                },
-              );
-            }
             await this.sessionRepository.nativeDelete({
               $or: [{ user: String(user.id) }, { impersonatedBy: user }],
             });

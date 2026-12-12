@@ -60,7 +60,6 @@ export * from "./api-key/entities/system-account.entity.js";
 export * from "./api-key/enums/system-api-key-permission.enum.js";
 export * from "./api-key/enums/user-api-key-permission.enum.js";
 export * from "./api-key/enums/workspace-api-key-permission.enum.js";
-export * from "./api-key/interceptors/api-key-usage.interceptor.js";
 export type { ApiKeyOwnerMap } from "./api-key/interfaces/api-key-owner-map.interface.js";
 export * from "./api-key/interfaces/auth-module-api-key-options.interface.js";
 export * from "./api-key/interfaces/auth-module-api-key-scope-options.interface.js";

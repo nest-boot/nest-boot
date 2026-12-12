@@ -47,14 +47,9 @@ function fixture() {
     member: memberKey as ApiKey | null,
     system: null as ApiKey | null,
   };
-  const usage = { nativeUpdate: vi.fn().mockResolvedValue(1) };
-  const auditSession = {
-    getRepository: () => usage,
-    clearSessionContext: vi.fn(),
-  };
   const em = {
+    nativeUpdate: vi.fn().mockResolvedValue(1),
     getContext: vi.fn().mockReturnThis(),
-    fork: vi.fn(() => auditSession),
     getSessionContext: vi.fn(),
     findOne: vi.fn((entity: object) =>
       Promise.resolve(
@@ -80,8 +75,6 @@ function fixture() {
     systemAccount,
     systemKey,
     em,
-    auditSession,
-    usage,
     service: new ApiKeyAuthenticationService(
       testRepositories(em).apiKey,
       testRepositories(em).systemAccount,
@@ -94,29 +87,6 @@ function fixture() {
 }
 
 describe("API-key authentication", () => {
-  it.each([true, false])(
-    "records member-key usage without changing the request scope (matching member: %s)",
-    async (matching) => {
-      const { service, em, memberKey, member, auditSession, usage } = fixture();
-      em.getSessionContext.mockReturnValue({
-        variables: {
-          "app.auth.workspace_member.id": matching ? member.id : "",
-        },
-      });
-      await service.captureUsage(memberKey)();
-      expect(em.fork).toHaveBeenCalledExactlyOnceWith({
-        useContext: false,
-        keepTransactionContext: matching,
-      });
-      expect(auditSession.clearSessionContext).toHaveBeenCalledTimes(
-        matching ? 0 : 1,
-      );
-      expect(usage.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
-        { id: memberKey.id, ownerType: "workspace_member" },
-        { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
-      );
-    },
-  );
   it.each(["user", "service-account"])(
     "resolves the member identity of a %s key and rejects disabled members",
     async (kind) => {
@@ -179,11 +149,12 @@ describe("API-key authentication", () => {
         },
       );
       expect(em.findOne).toHaveBeenCalledTimes(2);
+      expect(key?.lastUsedAt).toBeInstanceOf(Date);
     });
     it.each(["revoked", "expired"])(
       `rejects %s ${scope} keys`,
       async (state) => {
-        const { service, rows, userKey, memberKey } = fixture();
+        const { service, rows, userKey, memberKey, em } = fixture();
         rows[scope === "user" ? "member" : "user"] = null;
         const key = scope === "user" ? userKey : memberKey;
         if (state === "revoked") {
@@ -194,13 +165,14 @@ describe("API-key authentication", () => {
         await expect(service.validate("plaintext")).rejects.toBeInstanceOf(
           UnauthorizedException,
         );
+        expect(em.nativeUpdate).not.toHaveBeenCalled();
       },
     );
   }
   it.each(["user", "member", "system"] as const)(
     "rejects a concurrently deleted %s identity without updating usage",
     async (kind) => {
-      const { service, rows, identities, systemKey, usage } = fixture();
+      const { service, rows, identities, systemKey, em } = fixture();
       rows.user = kind === "user" ? rows.user : null;
       rows.member = kind === "member" ? rows.member : null;
       rows.system = kind === "system" ? systemKey : null;
@@ -208,12 +180,12 @@ describe("API-key authentication", () => {
       await expect(
         service.validate("missing-owner-key"),
       ).rejects.toBeInstanceOf(UnauthorizedException);
-      expect(usage.nativeUpdate).not.toHaveBeenCalled();
+      expect(em.nativeUpdate).not.toHaveBeenCalled();
     },
   );
 
   it("propagates database lookup failures without changing the credential", async () => {
-    const { service, em, userKey, usage } = fixture();
+    const { service, em, userKey } = fixture();
     em.findOne.mockImplementation((entity: object) =>
       entity === ApiKey
         ? Promise.resolve(userKey)
@@ -222,7 +194,7 @@ describe("API-key authentication", () => {
     await expect(service.validate("key")).rejects.toThrow(
       "database unavailable",
     );
-    expect(usage.nativeUpdate).not.toHaveBeenCalled();
+    expect(em.nativeUpdate).not.toHaveBeenCalled();
   });
   it("rejects active user bans but permits expired bans", async () => {
     const { service, rows, user, userKey } = fixture();
@@ -234,30 +206,22 @@ describe("API-key authentication", () => {
     await expect(service.validate("user")).resolves.toMatchObject({ user });
   });
   it("retains usage metadata when persistence fails", async () => {
-    const { service, usage, userKey } = fixture();
+    const { service, em, userKey } = fixture();
     const before = {
       lastUsedAt: userKey.lastUsedAt,
       updatedAt: userKey.updatedAt,
     };
-    usage.nativeUpdate.mockRejectedValueOnce(new Error("Usage write failed"));
-    await expect(service.captureUsage(userKey)()).rejects.toThrow(
-      "Usage write failed",
-    );
+    em.nativeUpdate.mockRejectedValueOnce(new Error("Usage write failed"));
+    await expect(service.validate("key")).rejects.toThrow("Usage write failed");
     expect(userKey).toMatchObject(before);
   });
-  it("records user key usage only when the captured callback runs", async () => {
-    const { service, em, userKey, usage } = fixture();
-    const record = service.captureUsage(userKey);
-    expect(em.fork).toHaveBeenCalledExactlyOnceWith({
-      useContext: false,
-      keepTransactionContext: true,
-    });
-    expect(usage.nativeUpdate).not.toHaveBeenCalled();
-    await expect(record()).resolves.toBe(userKey);
-    expect(usage.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
-      { id: userKey.id, ownerType: "user" },
-      { lastUsedAt: expect.any(Date), updatedAt: expect.any(Date) },
+  it("rejects a key that became inactive after its owner was validated", async () => {
+    const { service, em, userKey } = fixture();
+    em.nativeUpdate.mockResolvedValueOnce(0);
+    await expect(service.validate("key")).rejects.toThrow(
+      UnauthorizedException,
     );
+    expect(userKey.lastUsedAt).toBeNull();
   });
 });
 
@@ -292,6 +256,7 @@ describe("optional workspace behavior", () => {
       user,
     });
     const em = {
+      nativeUpdate: vi.fn().mockResolvedValue(1),
       getContext: vi.fn().mockReturnThis(),
       getSessionContext: vi.fn(),
       findOne: vi.fn(

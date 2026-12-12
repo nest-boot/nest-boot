@@ -65,7 +65,7 @@ curl https://api.example.com/graphql \
 >
 > - Only `Authorization: Bearer <token>` is accepted (`x-api-key` headers are **not** used).
 > - If a request includes both a valid session `Cookie` and an `Authorization: Bearer` header, **the Cookie session takes precedence**.
-> - `ApiKeyUsageInterceptor` automatically updates `lastUsedAt` when an API-key-authenticated request succeeds.
+> - Authentication updates `lastUsedAt` once the API key and its owner are validated, before business processing starts. Later authorization errors and transaction rollbacks preserve this timestamp.
 > - A key is rejected immediately with `401 Unauthorized` if it is expired (`expiresAt <= now`), revoked (`revokedAt != null`), owned by a banned `User`, owned by a `DISABLED` `WorkspaceMember`, or owned by a disabled `SystemAccount` (`enabled: false`).
 
 ## Terminal Revocation (`revokedAt`) & Audit Trail

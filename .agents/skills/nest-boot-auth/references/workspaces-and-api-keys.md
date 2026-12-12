@@ -21,6 +21,7 @@ All API keys live in the single polymorphic `api_key` table with stored generate
 API keys have **no** `delete*ApiKey` mutation and **no** `enabled` toggle:
 
 - `revokeUserApiKey(id)` / `revokeWorkspaceApiKey(id)` / `revokeSystemApiKey(id)` idempotently sets `revokedAt`, `revokedBy`, `lastModifiedAt`, and `lastModifiedBy`.
+- Successful authentication records `lastUsedAt` before the business transaction starts. A later business error preserves the timestamp.
 - Once revoked, authentication immediately rejects the key (without touching `lastUsedAt`) and any subsequent `update*ApiKey` call fails (`API key is revoked`). Rows are physically deleted only via `ON DELETE CASCADE` when the owning identity or workspace is deleted.
 
 ## 3. Exclusive Arc Audit Actors

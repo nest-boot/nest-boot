@@ -378,7 +378,7 @@ describe("API-key management", () => {
             });
             const changed = await invoke();
             if (operation === "revoke") {
-              expect(changed.lastUsedAt).toBeInstanceOf(Date);
+              expect(changed.lastUsedAt).toEqual(key.lastUsedAt);
               expect(key.lastUsedAt).toEqual(new Date(0));
             }
             if (operation === "permissions") {

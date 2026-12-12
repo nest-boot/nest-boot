@@ -219,7 +219,6 @@ export class ApiKeyService {
     authorize("write", candidate);
     authorize("write", candidate, "revokedAt");
     // A conditional write preserves the first timestamp and actor under concurrent revocation.
-    const current = isCurrentApiKey(apiKey);
     const row = await this.apiKeyRepository.updateReturningTimestamp(
       this.manager as SqlEntityManager,
       { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
@@ -237,14 +236,10 @@ export class ApiKeyService {
               revokedByUser: resolvedActor.user?.id ?? null,
               lastModifiedByUser: resolvedActor.user?.id ?? null,
             }),
-        ...(current && { lastUsedAt: revokedAt }),
       },
     );
     if (row) {
       candidate.updatedAt = row.updatedAt;
-      if (current) {
-        candidate.lastUsedAt = revokedAt;
-      }
     } else {
       const persisted = await this.apiKeyRepository.findOne(
         { id: apiKey.id, ownerType: apiKey.ownerType },
