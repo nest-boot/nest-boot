@@ -317,7 +317,7 @@ export class WorkspaceApiKeyService {
         const actor = this.currentActorMember();
         const actorRef = actor ? ref(WorkspaceMember, actor) : null;
         const now = new Date();
-        const entity = this.apiKeyRepository.withManager(em).create({
+        const entity = this.apiKeyRepository.create({
           ...data,
           owner: member,
           createdByWorkspaceMember: actorRef,

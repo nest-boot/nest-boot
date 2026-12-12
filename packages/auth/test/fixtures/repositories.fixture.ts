@@ -1,5 +1,10 @@
-import type { EntityManager, EntityName } from "@mikro-orm/core";
+import {
+  EntityManager,
+  type EntityName,
+  TransactionContext,
+} from "@mikro-orm/core";
 import type { BaseEntity, EntityRepository } from "@nest-boot/database";
+import { RequestContext } from "@nest-boot/request-context";
 import { vi } from "vitest";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
@@ -25,7 +30,7 @@ type SqlManager = ConstructorParameters<typeof AccountRepository>[0];
  * @param manager - Standalone or mocked manager supplied to the service.
  * @returns Repositories normally supplied by Nest.
  */
-export function testRepositories(manager?: unknown) {
+export function testRepositories(manager: unknown) {
   /**
    *
    * @param RepositoryClass - Concrete repository used by the service.
@@ -36,12 +41,22 @@ export function testRepositories(manager?: unknown) {
     RepositoryClass: new (em: SqlManager, entity: EntityName<E>) => R,
     entity: EntityName<E>,
   ): R {
+    if (manager instanceof EntityManager) {
+      const em = manager.global
+        ? manager
+        : manager.fork({ useContext: true, keepTransactionContext: true });
+      return new RepositoryClass(em as SqlManager, entity);
+    }
+    // Manager doubles do not implement MikroORM's transaction/request context resolution.
     const repository = new RepositoryClass(manager as SqlManager, entity);
-    vi.spyOn(
-      repository as { withManager(fork: EntityManager): unknown },
-      "withManager",
-    ).mockImplementation(
-      (fork: EntityManager) => new RepositoryClass(fork as SqlManager, entity),
+    const contextualRepository: EntityRepository<E> = repository;
+    vi.spyOn(contextualRepository, "getEntityManager").mockImplementation(
+      () =>
+        (TransactionContext.getEntityManager() ??
+          (RequestContext.isActive()
+            ? RequestContext.get(EntityManager)
+            : undefined) ??
+          manager) as SqlManager,
     );
     return repository;
   }

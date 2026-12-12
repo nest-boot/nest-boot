@@ -303,10 +303,11 @@ export class WorkspaceMemberService {
         type: WorkspaceMemberType.USER,
       }),
     );
-    return await runAuthQuery(this.em, async (em) => {
-      const user = await this.userRepository
-        .withManager(em)
-        .findOne({ email: email.trim().toLowerCase() }, { filters: false });
+    return await runAuthQuery(this.em, async () => {
+      const user = await this.userRepository.findOne(
+        { email: email.trim().toLowerCase() },
+        { filters: false },
+      );
       if (!user) {
         throw new NotFoundException("User not found");
       }

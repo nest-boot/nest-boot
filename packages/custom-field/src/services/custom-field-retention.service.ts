@@ -30,18 +30,16 @@ export class CustomFieldRetentionService {
 
   private async purgeDeletionBatch(ownerTypes: string[]): Promise<boolean> {
     return await this.em.transactional(async (em) => {
-      const [definition] = await this.customFieldDefinitionRepository
-        .withManager(em)
-        .find(
-          { ownerType: { $in: ownerTypes }, deletedAt: { $ne: null } },
-          {
-            filters: { activeDefinition: false },
-            fields: ["id", "workspace", "ownerType"],
-            orderBy: { id: "asc" },
-            lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE,
-            limit: 1,
-          },
-        );
+      const [definition] = await this.customFieldDefinitionRepository.find(
+        { ownerType: { $in: ownerTypes }, deletedAt: { $ne: null } },
+        {
+          filters: { activeDefinition: false },
+          fields: ["id", "workspace", "ownerType"],
+          orderBy: { id: "asc" },
+          lockMode: LockMode.PESSIMISTIC_PARTIAL_WRITE,
+          limit: 1,
+        },
+      );
       if (!definition) {
         return false;
       }

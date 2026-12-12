@@ -123,7 +123,7 @@ describe('Custom fields (e2e)', () => {
     const key = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'Project writer',
       memberId: null,
-      permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
+      permissions: ['PROJECT_MANAGEMENT__WRITE'],
     });
     const writer = { workspaceId: workspace.id, bearerToken: key.apiKey };
     const definition = await gql(
@@ -137,6 +137,29 @@ describe('Custom fields (e2e)', () => {
       name: 'Release',
       customFields: [{ key: 'codes', value: '["A"]' }],
     };
+    const connection = ctx.migrationOrm.em.getConnection();
+    const usage = () =>
+      connection.execute(
+        'select last_used_at is not null as used from api_key where id = ?',
+        [key.entity.id],
+      );
+    expect(await usage()).toEqual([{ used: false }]);
+
+    const attemptedName = 'Missing required codes';
+    const failed = await gql(create, {
+      ...writer,
+      variables: { input: { name: attemptedName } },
+    });
+    expect(failed.body.errors[0].message).toContain(
+      'Missing required custom field',
+    );
+    expect(
+      await connection.execute(
+        'select id from project where workspace_id = ? and name = ?',
+        [workspace.id, attemptedName],
+      ),
+    ).toEqual([]);
+    expect(await usage()).toEqual([{ used: true }]);
     const created = await gql(create, { ...writer, variables: { input } });
     expectNoGraphQLErrors(created);
     const id = created.body.data.createProject.id as string;
@@ -147,7 +170,7 @@ describe('Custom fields (e2e)', () => {
     expect(rejected.body.errors[0].extensions.code).toBe('BAD_USER_INPUT');
     const read = await gql(
       'query($id:ID!){project(id:$id){customField(key:"codes"){jsonValue}}}',
-      { ...writer, variables: { id } },
+      { ...scope, variables: { id } },
     );
     expectNoGraphQLErrors(read);
     expect(read.body.data.project.customField.jsonValue).toEqual(['A']);

@@ -182,7 +182,7 @@ export class IssueService {
               : await this.fileMarkdownService.persist(description);
           const number = await this.issueSequenceRepository.nextNumber(id);
           const parent = await this.resolveParentIssue(id, parentId);
-          const assignee = await this.findAssignee(em, id, assigneeId);
+          const assignee = await this.findAssignee(id, assigneeId);
           const position =
             await this.issueOrderService.allocateInitialPosition(id);
           const subIssuePosition = parent
@@ -215,10 +215,9 @@ export class IssueService {
             number,
             position,
           });
+          authorize('create', issue);
           await this.customFieldService.applyValueChanges(
-            em,
             issue,
-            'create',
             customFields ?? [],
           );
           em.persist(issue);
@@ -298,12 +297,10 @@ export class IssueService {
             assigneeId === undefined ||
             assigneeId === (issue.assignee?.id ?? null)
               ? issue.assignee
-              : await this.findAssignee(em, current.id, assigneeId);
+              : await this.findAssignee(current.id, assigneeId);
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
-              em,
               issue,
-              'update',
               customFields,
             );
           }
@@ -453,24 +450,21 @@ export class IssueService {
   }
 
   private async findAssignee(
-    em: EntityManager,
     workspaceId: string,
     id?: string | null,
   ): Promise<WorkspaceMember | null> {
     if (id == null) {
       return null;
     }
-    const assignee = await this.workspaceMemberRepository
-      .withManager(em)
-      .findOne(
-        {
-          id,
-          workspace: workspaceId,
-          status: WorkspaceMemberStatus.ACTIVE,
-          type: WorkspaceMemberType.USER,
-        },
-        { lockMode: LockMode.PESSIMISTIC_READ },
-      );
+    const assignee = await this.workspaceMemberRepository.findOne(
+      {
+        id,
+        workspace: workspaceId,
+        status: WorkspaceMemberStatus.ACTIVE,
+        type: WorkspaceMemberType.USER,
+      },
+      { lockMode: LockMode.PESSIMISTIC_READ },
+    );
     if (!assignee) {
       throw new BadRequestException(
         'Assignee is unavailable in this workspace',

@@ -64,24 +64,22 @@ export class FileLifecycleService {
     file.status = FileStatus.PENDING;
     // A failed copy or owner rollback leaves a committed key for the retention task.
     await em.transactional(
-      async (pending) => {
-        await this.fileRepository.withManager(pending).insert(file);
+      async () => {
+        await this.fileRepository.insert(file);
       },
       { propagation: "requires_new", clear: true },
     );
-    const publishPending = async (tx: EntityManager) => {
-      const pending = await this.fileRepository.withManager(tx).findOneOrFail(
-        { id: file.id, status: FileStatus.PENDING },
-        {
-          filters,
-          lockMode: LockMode.PESSIMISTIC_WRITE,
-        },
-      );
-      return await this.publish(pending, upload);
-    };
-    return em.isInTransaction()
-      ? await publishPending(em)
-      : await em.transactional(publishPending, { clear: true });
+    // The lock and the READY transition belong to the same transaction.
+    return await em.transactional(
+      async () => {
+        const pending = await this.fileRepository.findOneOrFail(
+          { id: file.id, status: FileStatus.PENDING },
+          { filters, lockMode: LockMode.PESSIMISTIC_WRITE },
+        );
+        return await this.publish(pending, upload);
+      },
+      { clear: true },
+    );
   }
 
   async submitImport<TView extends FileObject>(
@@ -130,22 +128,24 @@ export class FileLifecycleService {
   }
 
   async processImport(id: string, lastAttempt: boolean): Promise<void> {
-    const em = this.em.fork();
-    const importable = this.importableCriteria(em);
+    const importable = this.importableCriteria();
     if (!importable) {
       return;
     }
     const where: FilterQuery<File> = { $and: [{ id }, importable] };
-    const claimed = await this.fileRepository
-      .withManager(em)
-      .nativeUpdate(where, { status: FileStatus.PROCESSING }, { filters });
+    const claimed = await this.fileRepository.nativeUpdate(
+      where,
+      { status: FileStatus.PROCESSING },
+      { filters },
+    );
     if (!claimed) {
       return;
     }
     try {
-      const file = await this.fileRepository
-        .withManager(em)
-        .findOne(where, { filters, refresh: true });
+      const file = await this.fileRepository.findOne(where, {
+        filters,
+        refresh: true,
+      });
       if (!file?.originalSource) {
         return;
       }
@@ -155,14 +155,12 @@ export class FileLifecycleService {
         { id, date: file.createdAt },
       );
       // Reserve a single immutable destination before attempting an S3 write.
-      const reserved = await em.transactional(
-        async (tx) => {
-          const record = await this.fileRepository
-            .withManager(tx)
-            .findOne(where, {
-              filters,
-              lockMode: LockMode.PESSIMISTIC_WRITE,
-            });
+      const reserved = await this.em.transactional(
+        async () => {
+          const record = await this.fileRepository.findOne(where, {
+            filters,
+            lockMode: LockMode.PESSIMISTIC_WRITE,
+          });
           if (!record) {
             return false;
           }
@@ -183,14 +181,12 @@ export class FileLifecycleService {
       if (!reserved) {
         return;
       }
-      await em.transactional(
-        async (tx) => {
-          const record = await this.fileRepository
-            .withManager(tx)
-            .findOne(where, {
-              filters,
-              lockMode: LockMode.PESSIMISTIC_WRITE,
-            });
+      await this.em.transactional(
+        async () => {
+          const record = await this.fileRepository.findOne(where, {
+            filters,
+            lockMode: LockMode.PESSIMISTIC_WRITE,
+          });
           if (!record) {
             return;
           }
@@ -202,51 +198,45 @@ export class FileLifecycleService {
       if (!lastAttempt && !(error instanceof BadRequestException)) {
         throw new Error("File import attempt failed");
       }
-      const failed = await this.fileRepository
-        .withManager(em)
-        .nativeUpdate(
-          where,
-          { status: FileStatus.FAILED, originalSource: null },
-          { filters },
-        );
+      const failed = await this.fileRepository.nativeUpdate(
+        where,
+        { status: FileStatus.FAILED, originalSource: null },
+        { filters },
+      );
       if (failed) {
         throw new UnrecoverableError("File import failed");
       }
     }
   }
 
-  async reconcileImports(em: EntityManager = this.em): Promise<void> {
-    const importable = this.importableCriteria(em);
+  async reconcileImports(): Promise<void> {
+    const importable = this.importableCriteria();
     if (!importable) {
       return;
     }
     const cutoff = new Date(Date.now() - 60_000);
     let cursor: string | undefined;
     for (;;) {
-      const files: Pick<File, "id">[] = await this.fileRepository
-        .withManager(em)
-        .find(
-          {
-            $and: [
-              importable,
-              {
-                updatedAt: { $lt: cutoff },
-                ...(cursor && { id: { $gt: cursor } }),
-              },
-            ],
-          },
-          { fields: ["id"], filters, orderBy: { id: "asc" }, limit: 100 },
-        );
+      const files: Pick<File, "id">[] = await this.fileRepository.find(
+        {
+          $and: [
+            importable,
+            {
+              updatedAt: { $lt: cutoff },
+              ...(cursor && { id: { $gt: cursor } }),
+            },
+          ],
+        },
+        { fields: ["id"], filters, orderBy: { id: "asc" }, limit: 100 },
+      );
       for (const { id } of files) {
         const job = await this.fileQueue.enqueue(id);
         if ((await job.getState()) === "failed") {
-          await this.fileRepository
-            .withManager(em)
-            .nativeUpdate(
-              { $and: [{ id }, importable] },
-              { status: FileStatus.FAILED, originalSource: null },
-              { filters },
-            );
+          await this.fileRepository.nativeUpdate(
+            { $and: [{ id }, importable] },
+            { status: FileStatus.FAILED, originalSource: null },
+            { filters },
+          );
         }
       }
       if (files.length < 100) {
@@ -258,24 +248,23 @@ export class FileLifecycleService {
 
   /**
    * Reaps deleted, orphaned and abandoned pending objects, retrying S3 failures on the next run.
-   * @param em - Manager for the retention run.
    */
-  async purgeDeletedFiles(em: EntityManager = this.em): Promise<void> {
-    const scopes = this.resolveScopes(em);
+  async purgeDeletedFiles(): Promise<void> {
+    const scopes = this.resolveScopes();
     if (!scopes) {
       return;
     }
     const where = File.purgeCriteria(new Date(Date.now() - 86_400_000), scopes);
-    const files = await this.fileRepository.withManager(em).find(where, {
+    const files = await this.fileRepository.find(where, {
       fields: ["id"],
       filters,
     });
     const failures: unknown[] = [];
     for (const { id } of files) {
       try {
-        await em.transactional(
-          async (em) => {
-            const file = await this.fileRepository.withManager(em).findOne(
+        await this.em.transactional(
+          async () => {
+            const file = await this.fileRepository.findOne(
               { $and: [{ id }, where] },
               {
                 filters,
@@ -286,7 +275,7 @@ export class FileLifecycleService {
               if (file.storageKey) {
                 await this.fileStorageService.deleteObject(file.storageKey);
               }
-              em.remove(file);
+              this.em.remove(file);
             }
           },
           { clear: true },
@@ -300,10 +289,8 @@ export class FileLifecycleService {
     }
   }
 
-  private resolveScopes(
-    em: EntityManager,
-  ): { user: boolean; workspace: boolean } | null {
-    const metadata = em.getMetadata();
+  private resolveScopes(): { user: boolean; workspace: boolean } | null {
+    const metadata = this.em.getMetadata();
     if (!metadata.has(File)) {
       return null;
     }
@@ -313,8 +300,8 @@ export class FileLifecycleService {
     return user || workspace ? { user, workspace } : null;
   }
 
-  private importableCriteria(em: EntityManager): FilterQuery<File> | null {
-    const scopes = this.resolveScopes(em);
+  private importableCriteria(): FilterQuery<File> | null {
+    const scopes = this.resolveScopes();
     if (!scopes) {
       return null;
     }

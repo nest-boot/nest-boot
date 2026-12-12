@@ -35,9 +35,10 @@ it("checks conditional create permissions against the inspected file before rese
 
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
+    const jobEm = orm.em.fork({ useContext: true });
     const imports = new FileLifecycleService(
-      em,
-      testRepositories().file,
+      jobEm,
+      testRepositories(jobEm).file,
       storage,
       queue,
     );
@@ -45,6 +46,7 @@ it("checks conditional create permissions against the inspected file before rese
       "grant select, insert, update on all tables in schema public to authenticated",
     );
     const requestEm = em.fork({
+      useContext: true,
       session: {
         role: "authenticated",
         variables: { "app.auth.workspace.id": workspace.id },
@@ -182,16 +184,17 @@ it("isolates file queries, edits and signed links across workspaces until retent
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
+    const jobEm = orm.em.fork({ useContext: true });
     const imports = new FileLifecycleService(
-      em,
-      testRepositories().file,
+      jobEm,
+      testRepositories(jobEm).file,
       storage,
       queue,
     );
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
-    const requestEm = em.fork();
+    const requestEm = em.fork({ useContext: true });
     const selectWorkspace = (target: Workspace | null) => {
       if (target) {
         RequestContext.set(Workspace, target);
@@ -414,9 +417,10 @@ it("recovers a missed dispatch, retries transient failures, and never republishe
     const enqueue = vi
       .spyOn(queue, "enqueue")
       .mockRejectedValueOnce(new Error("Redis unavailable"));
+    const jobEm = orm.em.fork({ useContext: true });
     const imports = new FileLifecycleService(
-      em,
-      testRepositories().file,
+      jobEm,
+      testRepositories(jobEm).file,
       storage,
       queue,
     );

@@ -128,11 +128,9 @@ describe("Redis QueueEvents and Job history", () => {
     status: JobStatus.WAITING,
     createdAt: 1000,
   });
-  it("registers Job as a standard queue and contextual processor", async () => {
+  it("persists job history when the worker starts with a restricted database role", async () => {
     const queue = app.get(JobQueue);
     const processor = app.get(JobProcessor);
-    expect(queue).toBeInstanceOf(BaseQueue);
-    expect(processor).toBeInstanceOf(BaseProcessor);
     expect(queue.opts).toMatchObject({
       ...redis.options,
       defaultJobOptions: {
@@ -140,7 +138,6 @@ describe("Redis QueueEvents and Job history", () => {
         backoff: { type: "exponential", delay: 1000 },
       },
     });
-    expect(producer.get(JobProcessor)).toBeInstanceOf(JobProcessor);
     const contexts: unknown[] = [];
     const process = processor.processSync.bind(processor);
     const observed = vi

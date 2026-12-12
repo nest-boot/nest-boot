@@ -46,6 +46,32 @@ describe("Job history persistence in PostgreSQL", () => {
     status: JobStatus.WAITING,
     createdAt: 1000,
   });
+  it("syncs and prunes history independently of a restricted caller that rolls back", async () => {
+    await apply({ eventId: "1000-0", data: snapshot("expired", "old") });
+    const scoped = orm.em.fork({ session: { role: "authenticated" } });
+    const rollback = new Error("roll back caller");
+    await expect(
+      scoped.transactional(async (tx) => {
+        const role = () =>
+          tx.execute<{ role: string }[]>("select current_user as role");
+        expect(await role()).toEqual([{ role: "authenticated" }]);
+        await apply({
+          eventId: `${Date.now()}-0`,
+          data: snapshot("independent", "saved"),
+        });
+        expect(await role()).toEqual([{ role: "authenticated" }]);
+        await processor.processCleanup({ data: {} } as Job<
+          JobQueue,
+          "cleanup"
+        >);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(await orm.em.fork().count(JobEntity, { jobId: "expired" })).toBe(0);
+    expect(await orm.em.fork().count(JobEntity, { jobId: "independent" })).toBe(
+      1,
+    );
+  });
   it("uses application-generated UUIDv7 IDs, retains them on updates and ignores older stream IDs", async () => {
     await apply({ eventId: "1000-10", data: snapshot("ordered", "new") });
     const first = await orm.em

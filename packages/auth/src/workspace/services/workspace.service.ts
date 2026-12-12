@@ -119,8 +119,7 @@ export class WorkspaceService {
   async getPlatformWorkspace(id: string): Promise<Workspace | null> {
     return await runAuthQuery(
       this.em,
-      async (em) =>
-        await this.workspaceRepository.withManager(em).findOne({ id }),
+      async () => await this.workspaceRepository.findOne({ id }),
     );
   }
 
@@ -140,9 +139,10 @@ export class WorkspaceService {
     const workspace = await runAuthQuery(this.em, (em) =>
       em.transactional(
         async (tx) => {
-          const workspace = await this.workspaceRepository
-            .withManager(tx)
-            .findOne({ id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+          const workspace = await this.workspaceRepository.findOne(
+            { id },
+            { lockMode: LockMode.PESSIMISTIC_WRITE },
+          );
           if (!workspace) {
             throw new NotFoundException("Workspace not found");
           }
@@ -153,9 +153,9 @@ export class WorkspaceService {
               authorize("update-any", workspace, field);
             }
           }
-          this.workspaceRepository
-            .withManager(tx)
-            .assign(workspace, input, { ignoreUndefined: true });
+          this.workspaceRepository.assign(workspace, input, {
+            ignoreUndefined: true,
+          });
           authorize("update-any", workspace);
           for (const [field, value] of Object.entries(input)) {
             if (value !== undefined) {
@@ -192,15 +192,16 @@ export class WorkspaceService {
     this.assertCurrentWorkspaceCanChange(id);
     const workspace = await runAuthQuery(this.em, (em) =>
       em.transactional(
-        async (tx) => {
-          const workspace = await this.workspaceRepository
-            .withManager(tx)
-            .findOne({ id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+        async () => {
+          const workspace = await this.workspaceRepository.findOne(
+            { id },
+            { lockMode: LockMode.PESSIMISTIC_WRITE },
+          );
           if (!workspace) {
             throw new NotFoundException("Workspace not found");
           }
           authorize("delete-any", workspace);
-          await this.workspaceRepository.withManager(tx).nativeDelete({ id });
+          await this.workspaceRepository.nativeDelete({ id });
           return workspace;
         },
         { clear: true },
@@ -379,23 +380,21 @@ export class WorkspaceService {
       try {
         return await em.transactional(
           async (em) => {
-            const workspace = this.workspaceRepository.withManager(em).create({
+            const workspace = this.workspaceRepository.create({
               ...fields,
               name: input.name,
               slug: fields.slug ?? generateUrlIdentifier(),
             });
             authorize("create", workspace);
-            const member = this.workspaceMemberRepository
-              .withManager(em)
-              .create({
-                name: user.name,
-                email: user.email.trim().toLowerCase(),
-                roles: [this.creatorRole],
-                status: "ACTIVE",
-                // Do not attach the caller's potentially dirty user to this fork.
-                user: user.id,
-                workspace,
-              });
+            const member = this.workspaceMemberRepository.create({
+              name: user.name,
+              email: user.email.trim().toLowerCase(),
+              roles: [this.creatorRole],
+              status: "ACTIVE",
+              // Do not attach the caller's potentially dirty user to this fork.
+              user: user.id,
+              workspace,
+            });
 
             await em.persist(workspace).persist(member).flush();
             return workspace;
@@ -452,7 +451,7 @@ export class WorkspaceService {
       workspace = await this.em.transactional(
         async (em) => {
           // Check and write the same locked, transaction-managed record.
-          const entity = await this.workspaceRepository.withManager(em).findOne(
+          const entity = await this.workspaceRepository.findOne(
             { id },
             {
               refresh: true,
@@ -468,9 +467,9 @@ export class WorkspaceService {
               authorize("update", entity, field);
             }
           }
-          this.workspaceRepository
-            .withManager(em)
-            .assign(entity, input, { ignoreUndefined: true });
+          this.workspaceRepository.assign(entity, input, {
+            ignoreUndefined: true,
+          });
           authorize("update", entity);
           for (const [field, value] of Object.entries(input)) {
             if (value !== undefined) {
@@ -537,11 +536,9 @@ export class WorkspaceService {
       async (em) => {
         await this.workspaceRepository.lockForUpdate(workspace, em);
         authorize("delete", workspace);
-        const count = await this.workspaceRepository
-          .withManager(em)
-          .nativeDelete({
-            id: workspace.id,
-          });
+        const count = await this.workspaceRepository.nativeDelete({
+          id: workspace.id,
+        });
         if (count !== 1) {
           throw new NotFoundException("Workspace not found");
         }

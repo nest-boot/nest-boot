@@ -1,3 +1,11 @@
+import { AuthAbility, Workspace } from '@nest-boot/auth';
+import { RequestContext } from '@nest-boot/request-context';
+
+import { Issue } from '@/app/issue/entities/issue.entity.js';
+import { IssueService } from '@/app/issue/services/issue.service.js';
+import { Project } from '@/app/project/entities/project.entity.js';
+import { ProjectService } from '@/app/project/services/project.service.js';
+
 import {
   createPostgresE2eContext,
   expectNoGraphQLErrors,
@@ -13,6 +21,51 @@ describe('Projects and issue statuses (e2e)', () => {
     workspaceIssueStatuses,
     addWorkspaceMember,
   } = createWorkspaceAuthHelpers(ctx);
+
+  it('checks conditional create permissions on each new issue and project when custom fields are omitted', async () => {
+    const owner = await createAuthenticatedUser('Conditional creator');
+    const workspace = Object.assign(
+      new Workspace(),
+      await createWorkspace(owner, 'Conditional creates'),
+    );
+    const [status] = await workspaceIssueStatuses({
+      cookies: owner.cookies,
+      workspaceId: workspace.id,
+    });
+    const app = await ctx.startWorker();
+    const issues = app.get(IssueService);
+    const projects = app.get(ProjectService);
+
+    await RequestContext.run(
+      async (request) => {
+        request.set(Workspace, workspace);
+        request.set(
+          AuthAbility,
+          new AuthAbility([
+            {
+              action: 'create',
+              subject: [Issue, Project],
+              conditions: { priority: 1 },
+            },
+          ]),
+        );
+        const createIssue = (priority: number) =>
+          issues.createIssue(workspace, {
+            title: 'Conditional issue',
+            statusId: status.id,
+            priority,
+          });
+        const createProject = (priority: number) =>
+          projects.create(workspace, { name: 'Conditional project', priority });
+
+        await expect(createIssue(2)).rejects.toMatchObject({ status: 403 });
+        await expect(createProject(2)).rejects.toMatchObject({ status: 403 });
+        await expect(createIssue(1)).resolves.toMatchObject({ priority: 1 });
+        await expect(createProject(1)).resolves.toMatchObject({ priority: 1 });
+      },
+      { type: 'test' },
+    );
+  });
 
   it('sets and clears project and issue priorities while preserving zero', async () => {
     const owner = await createAuthenticatedUser('Priority owner');

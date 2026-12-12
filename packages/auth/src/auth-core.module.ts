@@ -11,7 +11,7 @@ import {
 } from "@nest-boot/request-context";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Inject, Module, type NestMiddleware } from "@nestjs/common";
-import { APP_GUARD, APP_INTERCEPTOR, ApplicationConfig } from "@nestjs/core";
+import { APP_GUARD, ApplicationConfig } from "@nestjs/core";
 
 import { adminProviders } from "./admin/admin.providers.js";
 import { AdminUserService } from "./admin/services/admin-user.service.js";
@@ -19,7 +19,6 @@ import { SystemAccountService } from "./admin/services/system-account.service.js
 import { apiKeyProviders } from "./api-key/api-key.providers.js";
 import { ApiKey } from "./api-key/entities/api-key.entity.js";
 import { SystemAccount } from "./api-key/entities/system-account.entity.js";
-import { ApiKeyUsageInterceptor } from "./api-key/interceptors/api-key-usage.interceptor.js";
 import { ApiKeyRepository } from "./api-key/repositories/api-key.repository.js";
 import { SystemAccountRepository } from "./api-key/repositories/system-account.repository.js";
 import { ApiKeyService } from "./api-key/services/api-key.service.js";
@@ -137,7 +136,6 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     AuthContextService,
     ApiKeyService,
     AccountService,
-    ApiKeyUsageInterceptor,
     AuthService,
     UserDeletionService,
     AuthGuard,
@@ -146,10 +144,6 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     {
       provide: APP_GUARD,
       useExisting: AuthGuard,
-    },
-    {
-      provide: APP_INTERCEPTOR,
-      useExisting: ApiKeyUsageInterceptor,
     },
     {
       provide: AUTH_TOKEN,

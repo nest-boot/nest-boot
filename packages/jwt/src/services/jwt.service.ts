@@ -96,15 +96,13 @@ export class JwtService {
           ) {
             throw new UnauthorizedException("Invalid token");
           }
-          const key = await this.jwkRepository
-            .withManager(this.createEntityManager())
-            .findOne(
-              {
-                id: kid,
-                expiresAt: { $gt: this.verificationCutoff() },
-              },
-              { connectionType: "write" },
-            );
+          const key = await this.jwkRepository.findOne(
+            {
+              id: kid,
+              expiresAt: { $gt: this.verificationCutoff() },
+            },
+            { disableIdentityMap: true, connectionType: "write" },
+          );
           if (key?.publicKey.alg !== alg) {
             throw new UnauthorizedException("Invalid token");
           }
@@ -127,16 +125,15 @@ export class JwtService {
   }
 
   async getJwks(): Promise<JSONWebKeySet> {
-    const keys = await this.jwkRepository
-      .withManager(this.createEntityManager())
-      .find(
-        { expiresAt: { $gt: this.verificationCutoff() } },
-        {
-          fields: ["id", "publicKey"],
-          orderBy: { createdAt: "desc" },
-          connectionType: "write",
-        },
-      );
+    const keys = await this.jwkRepository.find(
+      { expiresAt: { $gt: this.verificationCutoff() } },
+      {
+        fields: ["id", "publicKey"],
+        orderBy: { createdAt: "desc" },
+        disableIdentityMap: true,
+        connectionType: "write",
+      },
+    );
 
     return {
       keys: keys.map(({ id, publicKey }) => ({
@@ -160,10 +157,6 @@ export class JwtService {
     return new Date(Date.now() - this.jwks.gracePeriod * 1000);
   }
 
-  private createEntityManager(): EntityManager {
-    return this.em.fork({ keepTransactionContext: true });
-  }
-
   private async prepareSigningKey(): Promise<{
     key: Jwk;
     privateKey: CryptoKey;
@@ -174,12 +167,12 @@ export class JwtService {
   }
 
   private async findOrCreateSigningKey(): Promise<Jwk> {
-    const em = this.createEntityManager();
-    const existing = await this.jwkRepository.withManager(em).findOne(
+    const existing = await this.jwkRepository.findOne(
       { expiresAt: { $gt: new Date() } },
       {
         populate: ["privateKey"],
         orderBy: { createdAt: "desc" },
+        disableIdentityMap: true,
         connectionType: "write",
         cache: false,
       },
@@ -188,22 +181,19 @@ export class JwtService {
       return existing;
     }
 
-    if (em.isInTransaction()) {
-      return await this.createAndPersistKey(em);
+    if (this.em.isInTransaction()) {
+      return await this.createAndPersistKey();
     }
 
-    return await (this.inflightKeyCreation ??= this.createAndPersistKey(
-      em,
-    ).finally(() => {
-      this.inflightKeyCreation = undefined;
-    }));
+    return await (this.inflightKeyCreation ??=
+      this.createAndPersistKey().finally(() => {
+        this.inflightKeyCreation = undefined;
+      }));
   }
 
-  private async createAndPersistKey(em: EntityManager): Promise<Jwk> {
-    const key = this.jwkRepository
-      .withManager(em)
-      .create(await this.createKey(), { persist: true });
-    await em.flush();
+  private async createAndPersistKey(): Promise<Jwk> {
+    const key = Object.assign(new Jwk(), await this.createKey());
+    await this.jwkRepository.insert(key);
     return key;
   }
 

@@ -191,7 +191,9 @@ MikroORM constructs the repository and Nest receives it from a factory. Omit the
 
 The factory reserves six static member names for Nest provider registration — `provide`, `inject`, `useFactory`, `useClass`, `useValue`, and `useExisting`. Instance members can use these names.
 
-When a feature controls whether a table exists, `@Repository(Entity, { autoLoadEntity: false })` binds the repository only if the feature registered the entity with MikroORM. The provider resolves to `null` when the mapping is absent. For an operation that already owns a specific fork or transaction, `repository.withManager(em)` uses that manager’s repository cache, identity map and database session.
+When a feature controls whether a table exists, `@Repository(Entity, { autoLoadEntity: false })` binds the repository only if the feature registered the entity with MikroORM. The provider resolves to `null` when the mapping is absent.
+
+Inside `em.transactional(...)`, call the injected repository directly.
 
 ### Built-In `EntityRepository` Capabilities
 

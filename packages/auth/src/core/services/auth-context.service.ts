@@ -32,6 +32,7 @@ import { SessionRepository } from "../repositories/session.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import { buildRequestAbility } from "../utils/build-request-ability.util.js";
 import { clearAuthenticationContext } from "../utils/clear-authentication-context.util.js";
+import { isUserBanned } from "../utils/is-user-banned.util.js";
 
 /**
  * Internal coordinator synchronizing request identity, database RLS scope, CASL ability,
@@ -182,24 +183,17 @@ export class AuthContextService {
    * @returns Persisted user associated with the authenticated session.
    */
   async adoptSession(token: string): Promise<User> {
-    const data = await runAuthQuery(this.em, async (em) => {
-      const session = await this.sessionRepository.withManager(em).findOne({
+    const data = await runAuthQuery(this.em, async () => {
+      const session = await this.sessionRepository.findOne({
         token,
         expiresAt: { $gt: new Date() },
       });
       const user = session
-        ? await this.userRepository
-            .withManager(em)
-            .findOne({ id: session.user.id })
+        ? await this.userRepository.findOne({ id: session.user.id })
         : null;
       return { session, user };
     });
-    if (
-      !data.session ||
-      !data.user ||
-      (data.user.banned &&
-        (!data.user.banExpiresAt || data.user.banExpiresAt > new Date()))
-    ) {
+    if (!data.session || !data.user || isUserBanned(data.user)) {
       throw new UnauthorizedException("The new session is not valid");
     }
     try {
@@ -290,8 +284,8 @@ export class AuthContextService {
     if (!members || this.options.features?.workspace !== true || !workspace) {
       return null;
     }
-    return await runAuthQuery(this.em, (em) =>
-      members.withManager(em).findOne({ status: "ACTIVE", user, workspace }),
+    return await runAuthQuery(this.em, () =>
+      members.findOne({ status: "ACTIVE", user, workspace }),
     );
   }
 
@@ -301,8 +295,8 @@ export class AuthContextService {
    * @returns Persisted user entity.
    */
   async loadRegisteredUser(id: string): Promise<User> {
-    return await runAuthQuery(this.em, (em) =>
-      this.userRepository.withManager(em).findOneOrFail({ id }),
+    return await runAuthQuery(this.em, () =>
+      this.userRepository.findOneOrFail({ id }),
     );
   }
 

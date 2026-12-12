@@ -78,7 +78,7 @@ export class AdminUserCredentialService {
 
       return await queryEm.transactional(
         async (tx) => {
-          const user = this.userRepository.withManager(tx).create({
+          const user = this.userRepository.create({
             email,
             emailVerified: false,
             name: input.name,
@@ -96,7 +96,7 @@ export class AdminUserCredentialService {
           await tx.flush();
 
           const userId = String(user.id);
-          const account = this.accountRepository.withManager(tx).create({
+          const account = this.accountRepository.create({
             accountId: userId,
             issuer: CREDENTIAL_ISSUER,
             password,
@@ -122,14 +122,14 @@ export class AdminUserCredentialService {
     newPassword: string,
   ): Promise<void> {
     await runAuthQuery(this.em, async (queryEm) => {
-      const user = await this.resolveUser(target, queryEm);
+      const user = await this.resolveUser(target);
       authorize("set-password", user);
       this.assertPasswordLength(newPassword);
       const password = await this.hashPassword(newPassword);
 
       await queryEm.transactional(
         async (tx) => {
-          const account = await this.accountRepository.withManager(tx).findOne(
+          const account = await this.accountRepository.findOne(
             {
               issuer: CREDENTIAL_ISSUER,
               accountId: String(user.id),
@@ -143,7 +143,7 @@ export class AdminUserCredentialService {
             account.password = password;
           } else {
             tx.persist(
-              this.accountRepository.withManager(tx).create({
+              this.accountRepository.create({
                 accountId: String(user.id),
                 issuer: CREDENTIAL_ISSUER,
                 password,
@@ -186,16 +186,14 @@ export class AdminUserCredentialService {
     )(password);
   }
 
-  private async resolveUser(
-    user: User | string,
-    em: EntityManager,
-  ): Promise<User> {
+  private async resolveUser(user: User | string): Promise<User> {
     if (typeof user !== "string") {
       return user;
     }
-    const entity = await this.userRepository
-      .withManager(em)
-      .findOne({ id: user }, { refresh: true });
+    const entity = await this.userRepository.findOne(
+      { id: user },
+      { refresh: true },
+    );
     if (!entity) {
       throw new NotFoundException("User not found");
     }

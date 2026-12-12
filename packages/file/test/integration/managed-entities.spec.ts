@@ -1,6 +1,11 @@
 import { Readable } from "node:stream";
 
-import { type Ref, ref, UnderscoreNamingStrategy } from "@mikro-orm/core";
+import {
+  EntityManager,
+  type Ref,
+  ref,
+  UnderscoreNamingStrategy,
+} from "@mikro-orm/core";
 import { Entity, ManyToOne } from "@mikro-orm/decorators/legacy";
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import {
@@ -66,6 +71,14 @@ it("registers user and workspace files, cascades references, and purges only orp
     await orm.schema.create();
     const em = orm.em.fork();
     const files = app.get(FileLifecycleService);
+    const purge = () =>
+      RequestContext.run(
+        (ctx) => {
+          ctx.set(EntityManager, orm.em.fork({ useContext: true }));
+          return files.purgeDeletedFiles();
+        },
+        { type: "queue" },
+      );
 
     expect(() => createFileSchema({ user: false, workspace: false })).toThrow(
       "requires at least one enabled owner",
@@ -134,7 +147,7 @@ it("registers user and workspace files, cascades references, and purges only orp
       .mockResolvedValue(undefined);
 
     // Active user and workspace files each have one null owner column and must NOT be purged!
-    await files.purgeDeletedFiles(em);
+    await purge();
     expect(remove).not.toHaveBeenCalled();
 
     // Deleting User sets user_id = NULL on userFile and cascades FileReference, then retention reaps S3 + DB row.
@@ -147,7 +160,7 @@ it("registers user and workspace files, cascades references, and purges only orp
         })
       ).user,
     ).toBeNull();
-    await files.purgeDeletedFiles(em);
+    await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("avatar");
     expect(await em.count(File, { id: workspaceFile.id })).toBe(1);
 
@@ -157,7 +170,7 @@ it("registers user and workspace files, cascades references, and purges only orp
       { id: workspaceFile.id },
       { status: FileStatus.DELETING },
     );
-    await files.purgeDeletedFiles(em);
+    await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("photo");
     expect(await em.count(FileReference)).toBe(0);
     expect(await em.count(File, {}, { filters: false })).toBe(0);
@@ -314,6 +327,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
 
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const requestEm = em.fork({
+      useContext: true,
       session: {
         role: "authenticated",
         variables: {
@@ -328,7 +342,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       new FileLifecycleService(
         requestEm,
-        testRepositories().file,
+        testRepositories(orm.em).file,
         storage,
         Object.create(FileQueue.prototype) as FileQueue,
       ),
@@ -444,9 +458,10 @@ it("supports user-only schema mapping without registering Workspace or Workspace
 
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const queue = Object.create(FileQueue.prototype) as FileQueue;
+    const jobEm = orm.em.fork({ useContext: true });
     const lifecycle = new FileLifecycleService(
-      em,
-      testRepositories().file,
+      jobEm,
+      testRepositories(jobEm).file,
       storage,
       queue,
     );
@@ -467,7 +482,7 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     const queue = Object.create(FileQueue.prototype) as FileQueue;
     const lifecycle = new FileLifecycleService(
       unmappedOrm.em.fork(),
-      testRepositories().file,
+      testRepositories(unmappedOrm.em).file,
       storage,
       queue,
     );

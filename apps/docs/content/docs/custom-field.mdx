@@ -178,19 +178,19 @@ Definition keys must match `/^[a-z][a-z0-9_]{0,63}$/`. Clients write every custo
 
 Each `CustomFieldDefinition` stores optional `readRoles: WorkspaceRole[] | null` and `writeRoles: WorkspaceRole[] | null` arrays:
 
-- **`null` means all workspace roles**: Any caller with CASL `read` (or `create` / `update`) permission on the owner entity—including workspace service accounts—can read or write the field.
+- **`null` means all workspace roles**: Workspace service accounts can also use fields with unrestricted roles.
 - **`[]` means no workspace roles**: Neither members nor service accounts can read or write the field. If all roles listed in a non-null array are later removed from `AuthModule` configuration, `getActiveWorkspaceRoles` fails closed to `[]` (never escalating to `null`).
 - **`writeRoles` subset of `readRoles`**: `writeRoles` must always be a subset of `readRoles` (enforced on create and update; modifying a value checks both `readRoles` and `writeRoles`). Setting `readRoles: [ADMIN]` with `writeRoles: null` or `writeRoles: [MEMBER]` throws `BadRequestException`.
 - **`required: true` requires unrestricted roles**: Definitions with `validations.required: true` **must** set both `readRoles: null` and `writeRoles: null`. Restricting `writeRoles` on a required field is rejected because unprivileged writers and service accounts would otherwise be unable to create owner records.
 
 ## Transactional Value Changes (`applyValueChanges`)
 
-Inject `CustomFieldService` into the owner entity's domain Service and call `this.customFieldService.applyValueChanges(em, owner, action, changes)` **inside** `this.em.transactional(async (em) => { ... })`:
+The owner service authorizes creation on the new entity or update on the locked entity, then calls `applyValueChanges(owner, changes)` in the same transaction. The field service checks the workspace, field roles and resulting values. Reading field values requires separate read permission on the owner.
 
 > **Mandatory Transaction & Create Rules**:
 >
 > 1. `applyValueChanges` **throws an error** (`"Custom field changes require a transaction"`) if `em.isInTransaction()` is `false`, because it acquires `LockMode.PESSIMISTIC_READ` locks on active `CustomFieldDefinition` rows in deterministic UUID order.
-> 2. **Always invoke `applyValueChanges(em, owner, "create", input.customFields ?? [])` on creation**—even when the client omits `customFields`—so `validations.required: true` definitions on that `ownerType` are enforced!
+> 2. **Always invoke `applyValueChanges(owner, input.customFields ?? [])` on creation**—even when the client omits `customFields`—so `validations.required: true` definitions on that `ownerType` are enforced!
 
 ```typescript title="src/app/issue/services/issue.service.ts"
 import { EntityManager, LockMode } from "@mikro-orm/core";
@@ -213,19 +213,17 @@ export class IssueService {
 
   @PreAuthorize("create", Issue)
   async create(workspace: Workspace, input: CreateIssueInput): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = this.issueRepository.create({
         workspace: workspace.id,
         title: input.title,
       });
       authorize("create", issue);
       await this.customFieldService.applyValueChanges(
-        em,
         issue,
-        "create",
         input.customFields ?? [],
       );
-      await em.persist(issue).flush();
+      this.em.persist(issue);
       return issue;
     });
   }
@@ -236,7 +234,7 @@ export class IssueService {
     id: string,
     input: UpdateIssueInput,
   ): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = await this.issueRepository.findOneOrFail(
         { id, workspace: workspace.id },
         { lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -247,13 +245,10 @@ export class IssueService {
       }
       if (input.customFields !== undefined && input.customFields !== null) {
         await this.customFieldService.applyValueChanges(
-          em,
           issue,
-          "update",
           input.customFields,
         );
       }
-      await em.flush();
       return issue;
     });
   }
