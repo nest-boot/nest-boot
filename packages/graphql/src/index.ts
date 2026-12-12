@@ -18,7 +18,7 @@ export { type QueryOptions } from "./types/query-options.type.js";
 export { type ResolveFieldOptions } from "./types/resolve-field-options.type.js";
 export { defineComplexity } from "./utils/define-complexity.util.js";
 export * from "./utils/index.js";
-export { registerExpandedArgsCost } from "./utils/register-expanded-args-cost.util.js";
+export { setFieldCostReservationHandler } from "./utils/set-field-cost-reservation-handler.util.js";
 export { withFieldArgsTransform } from "./utils/with-field-args-transform.util.js";
 export { Plugin } from "@nestjs/apollo";
 export * from "@nestjs/graphql";

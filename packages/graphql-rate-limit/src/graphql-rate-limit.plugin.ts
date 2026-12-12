@@ -10,7 +10,7 @@ import {
   GraphQLSchemaHost,
   GraphQLTooManyRequestsError,
   PREPARED_ARGS_EXTENSION,
-  registerExpandedArgsCost,
+  setFieldCostReservationHandler,
 } from "@nest-boot/graphql";
 import { Plugin } from "@nestjs/apollo";
 import { Inject } from "@nestjs/common";
@@ -208,7 +208,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
             };
 
             if (field?.extensions[PREPARED_ARGS_EXTENSION]) {
-              registerExpandedArgsCost(info, async (expanded) => {
+              setFieldCostReservationHandler(info, async (expanded) => {
                 // Reprice this invocation once, even when several selections merge or
                 // the same fragment executes for multiple parents.
                 const childComplexity = isRootMutation

@@ -5,8 +5,8 @@ import {
   GraphQLString,
 } from "graphql/index.js";
 
-import { EXPANDED_ARGS_COST_RESERVATIONS } from "../graphql.constants.js";
-import { registerExpandedArgsCost } from "./register-expanded-args-cost.util.js";
+import { FIELD_COST_RESERVATION_HANDLERS } from "../graphql.constants.js";
+import { setFieldCostReservationHandler } from "./set-field-cost-reservation-handler.util.js";
 
 it("tracks simultaneous reservations by field execution without writing to resolve info", async () => {
   const callbacks = { first: vi.fn(), second: vi.fn() };
@@ -19,10 +19,10 @@ it("tracks simultaneous reservations by field execution without writing to resol
           async resolve(_source, _args, _context, info) {
             const key = String(info.path.key) as keyof typeof callbacks;
             Object.freeze(info);
-            expect(EXPANDED_ARGS_COST_RESERVATIONS.get(info)).toBeUndefined();
-            registerExpandedArgsCost(info, callbacks[key]);
+            expect(FIELD_COST_RESERVATION_HANDLERS.get(info)).toBeUndefined();
+            setFieldCostReservationHandler(info, callbacks[key]);
             await Promise.resolve();
-            await EXPANDED_ARGS_COST_RESERVATIONS.get(info)?.({ key });
+            await FIELD_COST_RESERVATION_HANDLERS.get(info)?.({ key });
             return key;
           },
         },
