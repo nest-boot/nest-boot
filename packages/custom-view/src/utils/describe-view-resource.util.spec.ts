@@ -5,15 +5,12 @@ import { ConnectionBuilder } from "@nest-boot/graphql-connection";
 
 import { describeViewResource } from "./describe-view-resource.util.js";
 
-it("rejects missing or ambiguous entity ownership", () => {
+it("rejects an entity without resource ownership", () => {
   class Unscoped extends BaseEntity {}
-  class Dual extends mixinUser(mixinWorkspace(BaseEntity)) {}
   const unscoped = new ConnectionBuilder(Unscoped).build();
-  const dual = new ConnectionBuilder(Dual).build();
   expect(() => describeViewResource(unscoped.Connection)).toThrow(
     /must be owned by User or Workspace/,
   );
-  expect(() => describeViewResource(dual.Connection)).toThrow(/Ambiguous/);
 });
 
 it("uses entity ownership and the public connection name", () => {

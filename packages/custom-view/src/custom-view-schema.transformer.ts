@@ -1,5 +1,6 @@
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
+  GraphQLBadUserInputError,
   GraphQLSchemaTransformer,
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
@@ -125,22 +126,21 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
     const definition = view.definition;
     const query = args.query as string | undefined;
     if (definition.query?.trim()) {
+      let effectiveQuery = definition.query;
       try {
-        parseConnectionQuery(definition.query, resource.metadata);
         if (query?.trim()) {
+          // Validate each side before grouping, then enforce limits on the intersection.
+          parseConnectionQuery(definition.query, resource.metadata);
           parseConnectionQuery(query, resource.metadata);
+          effectiveQuery = `(${definition.query}) AND\n(${query})`;
         }
+        parseConnectionQuery(effectiveQuery, resource.metadata);
       } catch {
-        throw new BadRequestException(
-          "Invalid search expression for this resource",
+        throw new GraphQLBadUserInputError(
+          "The search expression is invalid or exceeds the connection limits",
         );
       }
-      if (query?.trim()) {
-        // Group independently valid expressions, keeping quoted tokens on their own side.
-        expanded.query = `(${definition.query}) AND\n(${query})`;
-      } else {
-        expanded.query = definition.query;
-      }
+      expanded.query = effectiveQuery;
     }
     const filter = field.args?.filter;
     if (definition.filter != null && filter) {
@@ -151,7 +151,9 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
           args.filter,
         );
       } catch {
-        throw new BadRequestException("Invalid saved view filter");
+        throw new GraphQLBadUserInputError(
+          "The resulting filter is invalid or exceeds the connection limits",
+        );
       }
     }
     if (!count && definition.orderBy != null) {

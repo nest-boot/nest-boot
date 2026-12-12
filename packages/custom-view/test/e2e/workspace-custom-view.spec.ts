@@ -162,13 +162,39 @@ it("binds shared views to the owning workspace member and enforces database visi
           filter: { priority: { $lt: 5 } },
           orderBy: { field: "priority", direction: OrderDirection.DESC },
         });
+        // The request alone fits the depth limit. Intersecting it with the saved OR adds one level.
+        let deepQuery = "issue_priority:0";
+        for (const operator of ["OR", "AND", "OR", "AND", "OR"]) {
+          deepQuery = `(${deepQuery} ${operator} issue_priority:1)`;
+        }
+        for (const field of [
+          "issues(first: 1, query: $query, customViewId: $id) { edges { node { priority } } }",
+          "matchingIssues(query: $query, customViewId: $id) { count }",
+        ]) {
+          const document = `query($query: String!, $id: ID) { ${field} }`;
+          expect(
+            (await execute(document, { query: deepQuery })).errors,
+          ).toBeUndefined();
+          const result = await execute(document, {
+            query: deepQuery,
+            id: shared.id,
+          });
+          expect(result.errors).toMatchObject([
+            { extensions: { code: "BAD_USER_INPUT" } },
+          ]);
+        }
         let deepFilter: Record<string, unknown> = { issue_priority: 2 };
         for (let depth = 0; depth < 5; depth++) {
           deepFilter = { $and: [deepFilter] };
         }
         expect(
-          (await apply(shared.id, { filter: deepFilter })).errors?.[0]?.message,
-        ).toMatch(/Invalid saved view filter/);
+          (await apply(shared.id, { filter: deepFilter })).errors?.[0],
+        ).toMatchObject({
+          message: expect.stringMatching(
+            /resulting filter.*connection limits/i,
+          ),
+          extensions: { code: "BAD_USER_INPUT" },
+        });
         const criteria = {
           query: "issue_priority:>=2 OR issue_priority:0",
           filter: { issue_priority: { $ne: 4 } },
