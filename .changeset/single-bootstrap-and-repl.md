@@ -1,8 +1,8 @@
 ---
 "@nest-boot/common": minor
 "@nest-boot/repl": minor
-"@nest-boot/request-context": major
-"@nest-boot/command": major
+"@nest-boot/request-context": minor
+"@nest-boot/command": minor
 "@nest-boot/eslint": minor
 ---
 

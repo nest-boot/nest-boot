@@ -1,5 +1,5 @@
 ---
-"@nest-boot/file": major
+"@nest-boot/file": minor
 "@nest-boot/common": minor
 "@nest-boot/graphql": minor
 ---
