@@ -34,7 +34,6 @@ const graphqlOptionsModule = {
       ): GraphQLModuleOptions => ({
         path: "/graphql",
         useGlobalPrefix: true,
-        sortSchema: true,
         graphiql: true,
         ...options,
         debug:
@@ -64,9 +63,10 @@ const graphqlOptionsModule = {
           path: "/graphql",
           useGlobalPrefix: true,
           autoSchemaFile: isRuntimeMode ? "schema.gql" : true,
-          sortSchema: true,
           graphiql: true,
           ...resolvedOptions,
+          sortSchema: true,
+          transformAutoSchemaFile: true,
         };
       },
     }),

@@ -57,10 +57,11 @@ export class AppModule {}
 | `path`            | `"/graphql"`                | GraphQL HTTP 基础路由路径。                                                                                          |
 | `useGlobalPrefix` | `true`                      | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
 | `autoSchemaFile`  | `"schema.gql"`              | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
-| `sortSchema`      | `true`                      | 按字典序排列所有类型与字段，保证 `schema.gql` 的 Git diff 稳定可预测。                                               |
 | `graphiql`        | `true`                      | 默认启用内置的 GraphiQL 交互式调试界面。                                                                             |
 | `debug`           | `NODE_ENV !== "production"` | 自动通过 `ConfigService` 解析，在生产环境下隐藏内部堆栈信息。                                                        |
 | `APP_FILTER`      | `GraphQLExceptionFilter`    | 自动将 Nest `HttpException` 与 `ZodValidationException` 映射为规范的 GraphQL 错误码。                                |
+
+框架将 `sortSchema` 和 `transformAutoSchemaFile` 固定为 `true`。升级时请从模块配置中移除这两项。使用代码优先模式时，Nest 会先执行应用的 `transformSchema`，再排序。指定文件路径时，每次构建会调用两次回调，分别处理写入文件的 SDL 和运行时 schema。使用 `autoSchemaFile: true` 时，只为内存中的 schema 调用一次。回调应能独立处理每一份 schema。
 
 ## Schema 建模规范
 

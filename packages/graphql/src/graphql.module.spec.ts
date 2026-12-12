@@ -20,6 +20,7 @@ describe("GraphQLModule", () => {
           graphiql: true,
           path: "/graphql",
           sortSchema: true,
+          transformAutoSchemaFile: true,
           useGlobalPrefix: true,
         });
       } finally {
@@ -28,11 +29,18 @@ describe("GraphQLModule", () => {
     },
   );
 
-  it("merges custom options from forRoot and forRootAsync", async () => {
+  it("enforces schema options for both registration methods", async () => {
+    // JavaScript callers can still supply options omitted from the public type.
+    const options = {
+      path: "/gql",
+      graphiql: false,
+      sortSchema: false,
+      transformAutoSchemaFile: false,
+    };
     for (const registration of [
-      GraphQLModule.forRoot({ path: "/gql", graphiql: false }),
+      GraphQLModule.forRoot(options),
       GraphQLModule.forRootAsync({
-        useFactory: () => ({ path: "/gql", graphiql: false }),
+        useFactory: () => options,
       }),
     ]) {
       const moduleRef = await Test.createTestingModule({
@@ -45,6 +53,7 @@ describe("GraphQLModule", () => {
           graphiql: false,
           path: "/gql",
           sortSchema: true,
+          transformAutoSchemaFile: true,
         });
       } finally {
         await moduleRef.close();

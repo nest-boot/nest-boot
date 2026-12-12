@@ -5,12 +5,10 @@ import { join } from "node:path";
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import { Test } from "@nestjs/testing";
 import type { GraphQLSchema } from "graphql";
-import { graphql, isObjectType } from "graphql/index.js";
+import { graphql, isObjectType, printSchema } from "graphql/index.js";
 
 import {
-  AbstractGraphQLDriver,
   Field,
-  GRAPHQL_MODULE_OPTIONS,
   GraphQLModule,
   GraphQLQueryFieldFeature,
   GraphQLSchemaHost,
@@ -127,9 +125,9 @@ describe("field complexity defaults", () => {
       await app.close();
     }
   });
-  it.each([false, true])(
-    "composes complexity and query field features with transformAutoSchemaFile=%s",
-    async (transformAutoSchemaFile) => {
+  it.each(["file", "memory"] as const)(
+    "applies field features and application transforms before sorting in %s mode",
+    async (mode) => {
       const directory = await mkdtemp(join(tmpdir(), "graphql-schema-"));
       const schemaFile = join(directory, "schema.gql");
       const prepare = vi.fn(async (args: Record<string, unknown>) => args);
@@ -157,6 +155,10 @@ describe("field complexity defaults", () => {
         expect(
           schema.getQueryType()?.getFields().published.extensions.complexity,
         ).toBe(BaseReport.complexity);
+        const names = Object.keys(schema.getQueryType()?.getFields() ?? {});
+        expect(names.indexOf("published")).toBeLessThan(
+          names.indexOf("freeReport"),
+        );
         return mapSchema(schema, {
           [MapperKind.OBJECT_FIELD]: (field, name, parentType) =>
             parentType === "ReportOwner" && name === "latest"
@@ -179,10 +181,7 @@ describe("field complexity defaults", () => {
       const module = await Test.createTestingModule({
         imports: [
           GraphQLModule.forRoot({
-            autoSchemaFile: transformAutoSchemaFile
-              ? schemaFile
-              : { path: schemaFile },
-            transformAutoSchemaFile,
+            autoSchemaFile: mode === "file" ? schemaFile : true,
             transformResolvers: () => ({}),
             graphiql: false,
             transformSchema,
@@ -212,9 +211,7 @@ describe("field complexity defaults", () => {
           complexity: BaseReport.complexity,
           mutationComplexity: 7,
         });
-        expect(transformSchema).toHaveBeenCalledTimes(
-          transformAutoSchemaFile ? 2 : 1,
-        );
+        expect(transformSchema).toHaveBeenCalledTimes(mode === "file" ? 2 : 1);
         expect(
           await graphql({
             schema,
@@ -232,25 +229,13 @@ describe("field complexity defaults", () => {
         expect(query?.published.description).toBe(
           "Published report from the root query feature. Application transform.",
         );
-        const sdl = await readFile(schemaFile, "utf8");
-        expect(sdl.includes("Application transform.")).toBe(
-          transformAutoSchemaFile,
-        );
-        expect(sdl).toContain("Published report from the root query feature.");
-
-        // Generating again in the same container must honor the same SDL setting.
-        transformSchema.mockClear();
-        const driver = app.get(AbstractGraphQLDriver);
-        const rebuilt = await driver.generateSchema(
-          app.get(GRAPHQL_MODULE_OPTIONS),
-        );
-        expect(rebuilt?.getQueryType()?.getFields().published.description).toBe(
-          query?.published.description,
-        );
-        expect(await readFile(schemaFile, "utf8")).toBe(sdl);
-        expect(transformSchema).toHaveBeenCalledTimes(
-          transformAutoSchemaFile ? 2 : 1,
-        );
+        const names = Object.keys(query ?? {});
+        expect(names).toEqual([...names].sort());
+        if (mode === "file") {
+          expect(await readFile(schemaFile, "utf8")).toContain(
+            printSchema(schema),
+          );
+        }
 
         const owner = schema.getType("ReportOwner");
         if (!isObjectType(owner)) {

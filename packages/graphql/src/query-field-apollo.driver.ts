@@ -1,7 +1,7 @@
 import { ApolloDriver, type ApolloDriverConfig } from "@nestjs/apollo";
 import { Inject, Injectable } from "@nestjs/common";
 import { DiscoveryService, ModulesContainer } from "@nestjs/core";
-import { type GraphQLSchema, lexicographicSortSchema } from "graphql";
+import type { GraphQLSchema } from "graphql";
 
 import { GRAPHQL_RUNTIME_MODE } from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
@@ -36,40 +36,14 @@ export class QueryFieldApolloDriver extends ApolloDriver {
           .filter((provider) => provider.token === GraphQLQueryFieldFeature)
           .map((provider) => provider.instance as GraphQLQueryFieldFeature)
       : [];
-    const path =
-      typeof options.autoSchemaFile === "object"
-        ? options.autoSchemaFile.path
-        : options.autoSchemaFile;
-    const runtimeTransform =
-      features.length > 0 &&
-      typeof path === "string" &&
-      path.length > 0 &&
-      !options.transformAutoSchemaFile
-        ? options.transformSchema
-        : undefined;
     const schema = await this.graphQlFactory.generateSchema({
       ...options,
-      transformAutoSchemaFile:
-        features.length > 0 || options.transformAutoSchemaFile,
       async transformSchema(source) {
         const configured = configureQuerySchema(source, features);
-        if (runtimeTransform || !options.transformSchema) {
-          return configured;
-        }
-        return (await options.transformSchema(configured)) ?? configured;
+        return (await options.transformSchema?.(configured)) ?? configured;
       },
     });
 
-    // At this boundary Nest has finished generating the SDL. Only the
-    // executable schema is passed to a runtime-only application transform.
-    const transformed = (await runtimeTransform?.(schema)) ?? schema;
-    const prepared = prepareQuerySchema(
-      transformed,
-      features,
-      this.graphQLExceptionFilter,
-    );
-    return runtimeTransform && options.sortSchema
-      ? lexicographicSortSchema(prepared)
-      : prepared;
+    return prepareQuerySchema(schema, features, this.graphQLExceptionFilter);
   }
 }

@@ -57,10 +57,11 @@ Pass options to `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(
 | `path`            | `"/graphql"`                | Base GraphQL HTTP route.                                                                                         |
 | `useGlobalPrefix` | `true`                      | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`). |
 | `autoSchemaFile`  | `"schema.gql"`              | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).           |
-| `sortSchema`      | `true`                      | Sorts types and fields lexicographically for deterministic `schema.gql` diffs.                                   |
 | `graphiql`        | `true`                      | Enables the built-in GraphiQL IDE endpoint.                                                                      |
 | `debug`           | `NODE_ENV !== "production"` | Resolved automatically through `ConfigService`; hides stack traces in production.                                |
 | `APP_FILTER`      | `GraphQLExceptionFilter`    | Maps Nest `HttpException` and `ZodValidationException` instances to typed GraphQL errors.                        |
+
+The framework sets `sortSchema` and `transformAutoSchemaFile` to `true`. Remove both keys from existing module options. For code-first schemas, Nest calls your `transformSchema` before sorting. With a file path, it calls the transform twice per schema build, once for the generated SDL and once for the executable schema. With `autoSchemaFile: true`, it calls the transform once for the in-memory schema. Write transforms that can run independently on each schema.
 
 ## Schema Modeling
 
