@@ -15,7 +15,7 @@ import { IssueConnection } from "./dtos/issue.connection.js";
 export class IssueModule {}
 ```
 
-CustomView uses `getResourceOwnerType()` from `@nest-boot/database` to read the owner entity declared by `mixinTenant`. A `User` owner selects personal views and a `Workspace` owner selects workspace views. Entities using `mixinUser` or `mixinWorkspace` supply this information automatically. For a list with ambiguous ownership, import `CustomViewScope` from `@nest-boot/custom-view` and declare `@CustomViewScope("user")` or `@CustomViewScope("workspace")` on its connection. The public GraphQL connection name determines the persisted resource key. For example, `IssueConnection` yields `ISSUE`. Keep the GraphQL name stable when renaming a TypeScript class, or migrate existing views.
+CustomView uses `getResourceOwnerType()` from `@nest-boot/database` to read the owner entity declared by `mixinTenant`. A `User` owner selects personal views and a `Workspace` owner selects workspace views. Entities using `mixinUser` or `mixinWorkspace` supply this information automatically. Registration requires the connection entity to have a single supported owner. The public GraphQL connection name determines the persisted resource key. For example, `IssueConnection` yields `ISSUE`. Keep the GraphQL name stable when renaming a TypeScript class, or migrate existing views.
 
 Generate and apply an application database migration after registering the first resource in each scope. A user-only registration needs only the user view table and works with workspace authentication disabled.
 

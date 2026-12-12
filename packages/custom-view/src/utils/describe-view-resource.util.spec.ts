@@ -3,24 +3,28 @@ import { BaseEntity } from "@nest-boot/database";
 import { ObjectType } from "@nest-boot/graphql";
 import { ConnectionBuilder } from "@nest-boot/graphql-connection";
 
-import { CustomViewScope } from "../decorators/custom-view-scope.decorator.js";
 import { describeViewResource } from "./describe-view-resource.util.js";
 
-it("requires a declaration for missing or ambiguous ownership and honors a scoped list", () => {
+it("rejects missing or ambiguous entity ownership", () => {
   class Unscoped extends BaseEntity {}
   class Dual extends mixinUser(mixinWorkspace(BaseEntity)) {}
   const unscoped = new ConnectionBuilder(Unscoped).build();
   const dual = new ConnectionBuilder(Dual).build();
-  expect(() => describeViewResource(unscoped.Connection)).toThrow(/ownership/);
+  expect(() => describeViewResource(unscoped.Connection)).toThrow(
+    /must be owned by User or Workspace/,
+  );
   expect(() => describeViewResource(dual.Connection)).toThrow(/Ambiguous/);
+});
 
-  @CustomViewScope("workspace")
+it("uses entity ownership and the public connection name", () => {
+  class Asset extends mixinWorkspace(BaseEntity) {}
+  const { Connection } = new ConnectionBuilder(Asset).build();
   @ObjectType("WorkspaceAssetConnection", { description: "Workspace assets." })
-  class RenamedAssetPage extends dual.Connection {}
+  class RenamedAssetPage extends Connection {}
   expect(describeViewResource(RenamedAssetPage)).toMatchObject({
     key: "WORKSPACE_ASSET",
     scope: "workspace",
-    subject: Dual,
+    subject: Asset,
   });
 });
 

@@ -1,3 +1,5 @@
+import { User, Workspace } from "@nest-boot/auth";
+import { getResourceOwnerType } from "@nest-boot/database";
 import { TypeMetadataStorage } from "@nest-boot/graphql";
 import {
   type ConnectionClass,
@@ -5,7 +7,7 @@ import {
 } from "@nest-boot/graphql-connection";
 import { underscore } from "inflection";
 
-import { getCustomViewScope } from "./get-custom-view-scope.util.js";
+import type { CustomViewScopeType } from "../types/custom-view-scope-type.type.js";
 
 /**
  * Resolves the public resource, ownership and validation contract for a list.
@@ -16,10 +18,15 @@ import { getCustomViewScope } from "./get-custom-view-scope.util.js";
 export function describeViewResource(connection: ConnectionClass<object>) {
   const metadata = getConnectionMetadata(connection);
   const subject = metadata.entityClass;
-  const scope = getCustomViewScope(connection) ?? getCustomViewScope(subject);
-  if (!scope) {
+  const owner = getResourceOwnerType(subject);
+  let scope: CustomViewScopeType;
+  if (owner === User) {
+    scope = "user";
+  } else if (owner === Workspace) {
+    scope = "workspace";
+  } else {
     throw new Error(
-      `Declare @CustomViewScope on ${connection.name}: ownership is missing or ambiguous`,
+      `Cannot register ${connection.name}: ${subject.name} must be owned by User or Workspace`,
     );
   }
   const publicName =

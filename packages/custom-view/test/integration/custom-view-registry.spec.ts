@@ -1,3 +1,4 @@
+import { mixinUser } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import { ObjectType } from "@nest-boot/graphql";
 import { ConnectionBuilder } from "@nest-boot/graphql-connection";
@@ -5,18 +6,15 @@ import { DiscoveryModule } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "../../src/custom-view.constants.js";
-import { CustomViewScope } from "../../src/index.js";
 import { CustomViewRegistryService } from "../../src/services/custom-view-registry.service.js";
 import { describeViewResource } from "../../src/utils/describe-view-resource.util.js";
 
-class Task extends BaseEntity {}
+class Task extends mixinUser(BaseEntity) {}
 const definition = new ConnectionBuilder(Task).build();
 
-@CustomViewScope("user")
 @ObjectType({ description: "Personal tasks." })
 class TaskConnection extends definition.Connection {}
 
-@CustomViewScope("user")
 @ObjectType({ description: "Archived personal tasks." })
 class ArchiveConnection extends definition.Connection {}
 
