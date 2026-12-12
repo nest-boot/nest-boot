@@ -11,6 +11,7 @@ import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Check, X } from "lucide-react";
 import { isEmpty } from "lodash";
+import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
 import { workspaceSearchSchema } from "@/schemas/workspace-search-schema";
@@ -160,7 +161,7 @@ function UserWorkspacesComponent() {
   const [rejectingWorkspaceInvitationId, setRejectingWorkspaceInvitationId] =
     useState<string | null>(null);
 
-  const { data, loading, refetch } = useQuery(
+  const { data, loading, error, refetch } = useQuery(
     GET_WORKSPACES_FROM_USER_WORKSPACES_ROUTE,
     {
       fetchPolicy: "network-only",
@@ -186,7 +187,7 @@ function UserWorkspacesComponent() {
 
     try {
       await acceptWorkspaceInvitation({ variables: { id: invitationId } });
-      await refreshAfterMutation(() => refetch());
+      await refreshAfterMutation(() => refetch(), { retryInPage: true });
       toast.add({
         type: "success",
         title: t("user:workspaces.invitations.toast.accepted"),
@@ -209,7 +210,7 @@ function UserWorkspacesComponent() {
 
     try {
       await rejectWorkspaceInvitation({ variables: { id: invitationId } });
-      await refreshAfterMutation(() => refetch());
+      await refreshAfterMutation(() => refetch(), { retryInPage: true });
       toast.add({
         type: "success",
         title: t("user:workspaces.invitations.toast.rejected"),
@@ -286,6 +287,7 @@ function UserWorkspacesComponent() {
               <CardContent>
                 <DataTable
                   locale={i18n.resolvedLanguage}
+                  empty={error ? false : loading ? <QueryLoading /> : undefined}
                   columns={invitationsColumnHelper.columns([
                     invitationsColumnHelper.column("workspace.name", {
                       header: t("user:workspaces.invitations.table.workspace"),
@@ -393,7 +395,9 @@ function UserWorkspacesComponent() {
                     });
                   }}
                 />
+                {error && <ListReadError error={error} retry={refetch} />}
                 <DataTable
+                  empty={error ? false : loading ? <QueryLoading /> : undefined}
                   locale={i18n.resolvedLanguage}
                   columns={workspacesColumnHelper.columns([
                     workspacesColumnHelper.column("name", {

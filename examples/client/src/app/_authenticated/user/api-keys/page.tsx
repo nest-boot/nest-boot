@@ -70,14 +70,15 @@ function ApiKeysComponent() {
     searchSchema: apiKeySearchSchema,
     search,
   });
-  const { data } = useQuery(GET_USER_API_KEYS, {
+  const listQuery = useQuery(GET_USER_API_KEYS, {
     fetchPolicy: "network-only",
     variables: search,
   });
-  const connection = data?.currentUser?.apiKeys;
+  const connection = listQuery.data?.currentUser?.apiKeys;
 
   return (
     <ApiKeysPage
+      queryState={listQuery}
       subject="UserApiKey"
       ability={ability}
       title={t("api-key:user.title")}

@@ -6,6 +6,7 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
+import { QueryReadError } from "@/components/query-feedback";
 
 import {
   defaultFormOptions,
@@ -258,7 +259,7 @@ function AdminUserDetails() {
   const navigate = useNavigate();
   const currentUser = useAuthUserContext();
   const ability = useAbility();
-  const { data, loading, refetch, fetchMore } = useQuery(
+  const { data, loading, error, refetch, fetchMore } = useQuery(
     GET_USER_FROM_USER_ROUTE,
     {
       fetchPolicy: "network-only",
@@ -347,7 +348,7 @@ function AdminUserDetails() {
         window.location.assign("/user/workspaces");
         return;
       }
-      await refreshAfterMutation(() => refetch());
+      await refreshAfterMutation(() => refetch(), { retryInPage: true });
       toast.add({ type: "success", title: message });
     } catch (error) {
       const message =
@@ -546,7 +547,14 @@ function AdminUserDetails() {
 
   const banning = useSelector(banForm.store, (state) => state.isSubmitting);
 
-  if (loading) {
+  if (error) {
+    return (
+      <Page variant="compact" title={t("admin:user.title")}>
+        <QueryReadError retry={refetch} />
+      </Page>
+    );
+  }
+  if (loading && !user) {
     return <Page variant="compact" title={t("admin:user.loading")} />;
   }
   if (!user) {
@@ -933,6 +941,11 @@ function AdminUserDetails() {
                                 }
                               : fetchMoreResult.user,
                         }),
+                      }).catch(() => {
+                        toast.add({
+                          type: "error",
+                          title: t("common:query.failed"),
+                        });
                       })
                     }
                   >

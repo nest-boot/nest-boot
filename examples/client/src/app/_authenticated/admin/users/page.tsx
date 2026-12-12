@@ -6,6 +6,7 @@ import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { isEmpty } from "lodash";
+import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
 import { adminUserSearchSchema } from "@/schemas/admin-user-search-schema";
 import { adminUsersResourceKey } from "@/lib/resource-keys";
@@ -84,10 +85,13 @@ function AdminUsersPage() {
   const ability = useAbility();
   const query = search.query ?? "";
   const filterValues = (search.filter ?? {}) as Record<string, unknown>;
-  const { data, loading } = useQuery(GET_USERS_FROM_USERS_ROUTE, {
-    fetchPolicy: "network-only",
-    variables: search,
-  });
+  const { data, loading, error, refetch } = useQuery(
+    GET_USERS_FROM_USERS_ROUTE,
+    {
+      fetchPolicy: "network-only",
+      variables: search,
+    },
+  );
   const users = data?.users.edges.map(({ node }) => node) ?? [];
   const canCreate = ability.can("create", "User");
   const usersColumnHelper =
@@ -153,7 +157,9 @@ function AdminUsersPage() {
               }}
             />
 
+            {error && <ListReadError error={error} retry={refetch} />}
             <DataTable
+              empty={error ? false : loading ? <QueryLoading /> : undefined}
               locale={i18n.resolvedLanguage}
               data={users}
               columns={usersColumnHelper.columns([

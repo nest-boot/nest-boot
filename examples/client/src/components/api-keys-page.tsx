@@ -4,6 +4,7 @@ import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import { isEmpty } from "lodash";
 
+import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { ApiKeyStatusBadge } from "@/components/api-key-status-badge";
 import { Link } from "@/components/link";
 import { DataFilter } from "@/components/thread-ui/data-filter";
@@ -71,6 +72,11 @@ interface ApiKeysPageProps<
   search: ApiKeySearch;
   apiKeys: Array<ApiKeyRow<Permission>>;
   pageInfo?: PageInfo;
+  queryState?: {
+    loading: boolean;
+    error?: Error;
+    refetch: () => Promise<unknown>;
+  };
   createPath: string;
   breadcrumbActions?: ComponentProps<typeof Page>["breadcrumbActions"];
   canCreate?: boolean;
@@ -93,6 +99,7 @@ export function ApiKeysPage<
   search,
   apiKeys,
   pageInfo,
+  queryState,
   createPath,
   breadcrumbActions,
   canCreate: allowCreate,
@@ -170,7 +177,20 @@ export function ApiKeysPage<
               }}
             />
 
+            {queryState?.error && (
+              <ListReadError
+                error={queryState.error}
+                retry={queryState.refetch}
+              />
+            )}
             <DataTable
+              empty={
+                queryState?.error ? (
+                  false
+                ) : queryState?.loading ? (
+                  <QueryLoading />
+                ) : undefined
+              }
               locale={i18n.resolvedLanguage}
               columns={apiKeysColumnHelper.columns([
                 apiKeysColumnHelper.column("name", {

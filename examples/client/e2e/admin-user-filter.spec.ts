@@ -103,3 +103,40 @@ test("filters administrator users and preserves filters across pagination and re
     .click();
   await expect(rows).toHaveCount(3);
 });
+
+test("distinguishes a failed user detail query from a missing user", async ({
+  page,
+}) => {
+  const name = uniqueSeed("user-details");
+  await signInAsE2eAdministrator(page);
+  const { createUser } = await graphqlRequest<{ createUser: { id: string } }>(
+    page.request,
+    "mutation($input: CreateUserInput!) { createUser(input: $input) { id } }",
+    { input: { name, email: `${name}@example.com`, password: testPassword } },
+  );
+  let fail = true;
+  await page.route("**/api/graphql", async (route) => {
+    const request = route.request().postDataJSON();
+    if (
+      fail &&
+      request?.operationName === "getUserFromUserRoute" &&
+      request.variables.includeSessions
+    ) {
+      fail = false;
+      return route.fulfill({
+        json: { errors: [{ message: "Temporarily unavailable" }] },
+      });
+    }
+    return route.continue();
+  });
+  await page.goto(`/admin/users/${createUser.id}`);
+  const alert = page
+    .getByRole("alert")
+    .filter({ hasText: "Could not load the requested data." });
+  await expect(alert).toBeVisible();
+  await expect(page.getByText("User not found", { exact: true })).toHaveCount(
+    0,
+  );
+  await alert.getByRole("button").click();
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+});

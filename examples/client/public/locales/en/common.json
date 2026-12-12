@@ -36,6 +36,11 @@
   "navigation": {
     "retry": "Retry"
   },
+  "query": {
+    "invalid_input": "Check your search or filters and try again.",
+    "loading": "Loading…",
+    "failed": "Could not load the requested data."
+  },
   "overview": {
     "title": "Overview",
     "workspace": "Workspace",

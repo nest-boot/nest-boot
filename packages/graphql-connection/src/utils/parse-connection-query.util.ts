@@ -1,5 +1,13 @@
 import type { FilterQuery } from "@mikro-orm/core";
-import { parse, type ParseOptions } from "search-syntax";
+import { GraphQLBadUserInputError } from "@nest-boot/graphql";
+import {
+  NoSearchableFieldsError,
+  parse,
+  ParseError,
+  type ParseOptions,
+  UnsupportedSyntaxError,
+} from "search-syntax";
+import { ZodError } from "zod";
 
 import type { ConnectionMetadata } from "../interfaces/index.js";
 
@@ -8,6 +16,7 @@ import type { ConnectionMetadata } from "../interfaces/index.js";
  * @param query - The caller's search expression.
  * @param metadata - Filterable fields and the connection's filter schema.
  * @returns The normalized search filter, if any.
+ * @throws {GraphQLBadUserInputError} When the expression is invalid for the connection.
  */
 export function parseConnectionQuery<Entity extends object>(
   query: string | null | undefined,
@@ -36,6 +45,20 @@ export function parseConnectionQuery<Entity extends object>(
     }
   }
 
-  const rawFilter = parse(query, { fields });
-  return rawFilter === null ? null : filterQuerySchema.parse(rawFilter);
+  try {
+    const rawFilter = parse(query, { fields });
+    return rawFilter === null ? null : filterQuerySchema.parse(rawFilter);
+  } catch (error) {
+    if (
+      error instanceof ParseError ||
+      error instanceof UnsupportedSyntaxError ||
+      error instanceof NoSearchableFieldsError ||
+      error instanceof ZodError
+    ) {
+      throw new GraphQLBadUserInputError(
+        "The search expression is invalid or exceeds the connection limits",
+      );
+    }
+    throw error;
+  }
 }

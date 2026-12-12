@@ -323,6 +323,25 @@ describe("Connection complexity over GraphQL HTTP", () => {
     });
   });
 
+  it("reports invalid search input on list and count fields", async () => {
+    const url = await startApp(GraphQLRateLimitModule.forRoot({}));
+    let nested = "name:alpha";
+    for (const operator of ["OR", "AND", "OR", "AND", "OR", "AND"]) {
+      nested = `(${nested} ${operator} name:beta)`;
+    }
+    for (const field of [
+      'catalog(first: 1, query: "(") { edges { cursor } }',
+      'catalogCount(query: "(") { count }',
+      'catalogCount(query: "standalone") { count }',
+      `catalogCount(query: "${nested}") { count }`,
+    ]) {
+      const response = await query(url, `{ ${field} }`);
+      expect(await response.json()).toMatchObject({
+        errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+      });
+    }
+  });
+
   it.each([false, true])(
     "keeps pagination errors on the executed field with rate limiting=%s",
     async (rateLimited) => {
