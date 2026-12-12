@@ -61,13 +61,11 @@ export class FileLifecycleService {
       authorizeCreate(file);
     }
     file.status = FileStatus.PENDING;
-    // A failed copy or owner rollback leaves a committed key for the retention task.
-    await em.transactional(
-      async (tx) => {
-        await tx.persist(file).flush();
-      },
-      { propagation: "requires_new", clear: true },
-    );
+    // Reserve only the file row so retention can recover its key after a rollback.
+    await em.transactional(() => this.fileRepository.insert(file), {
+      propagation: "requires_new",
+      clear: true,
+    });
     // The lock and the READY transition belong to the same transaction.
     return await em.transactional(
       async () => {
@@ -109,12 +107,10 @@ export class FileLifecycleService {
     }
     file.status = FileStatus.PENDING;
     file.originalSource = originalSource;
-    await em.transactional(
-      async (tx) => {
-        await tx.persist(file).flush();
-      },
-      { propagation: "requires_new", clear: true },
-    );
+    await em.transactional(() => this.fileRepository.insert(file), {
+      propagation: "requires_new",
+      clear: true,
+    });
     // The row is the durable intent. Redis availability must not hold the request open.
     void this.fileQueue.enqueue(file.id).catch(() => {
       Logger.warn(
