@@ -6,7 +6,7 @@ import {
 } from "graphql";
 
 import {
-  EXPANDED_ARGS_COST_RESERVATIONS,
+  FIELD_COST_RESERVATION_HANDLERS,
   PREPARED_ARGS_EXTENSION,
 } from "../graphql.constants.js";
 import type { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
@@ -44,7 +44,7 @@ export function prepareQuerySchema(
         try {
           expanded = await prepare(args, info, field);
           if (expanded !== args) {
-            await EXPANDED_ARGS_COST_RESERVATIONS.get(info)?.(expanded);
+            await FIELD_COST_RESERVATION_HANDLERS.get(info)?.(expanded);
           }
         } catch (error) {
           throw exceptionFilter.transform(error as Error);
