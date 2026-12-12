@@ -24,7 +24,6 @@ it("uses entity ownership and the public connection name", () => {
   expect(describeViewResource(RenamedAssetPage)).toMatchObject({
     key: "WORKSPACE_ASSET",
     scope: "workspace",
-    subject: Asset,
   });
 });
 

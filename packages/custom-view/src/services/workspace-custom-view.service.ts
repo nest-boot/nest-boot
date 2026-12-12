@@ -3,6 +3,7 @@ import { authorize, Workspace, WorkspaceMember } from "@nest-boot/auth";
 import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -64,6 +65,13 @@ export class WorkspaceCustomViewService {
     return view;
   }
 
+  private validateShared(value = false) {
+    if (typeof value !== "boolean") {
+      throw new BadRequestException("Expected a boolean for shared");
+    }
+    return value;
+  }
+
   async create(input: CreateWorkspaceCustomViewInput) {
     const fields = this.customViewRegistryService.fields(
       "workspace",
@@ -74,7 +82,7 @@ export class WorkspaceCustomViewService {
       async (em) => {
         const view = this.workspaceCustomViewRepository.create({
           ...this.membership,
-          shared: this.customViewRegistryService.shared(input.shared),
+          shared: this.validateShared(input.shared),
           resourceType: input.resourceType,
           ...fields,
         });
@@ -113,7 +121,7 @@ export class WorkspaceCustomViewService {
       async () => {
         const view = await this.lock(input.id);
         if (input.shared !== undefined) {
-          view.shared = this.customViewRegistryService.shared(input.shared);
+          view.shared = this.validateShared(input.shared);
         }
         this.customViewRegistryService.updateFields("workspace", view, input);
         if (view.shared) {

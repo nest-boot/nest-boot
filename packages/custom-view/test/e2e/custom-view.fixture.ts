@@ -1,7 +1,3 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
 import { t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
@@ -133,13 +129,10 @@ class IssueResolver {
   }
 }
 
-let directory: string;
-beforeAll(async () => {
-  directory = await mkdtemp(join(tmpdir(), "custom-view-schema-"));
+beforeAll(() => {
   vi.stubEnv("APP_SECRET", crypto.randomUUID() + crypto.randomUUID());
 });
-afterAll(async () => {
-  await rm(directory, { recursive: true, force: true });
+afterAll(() => {
   vi.unstubAllEnvs();
 });
 /**
@@ -155,7 +148,7 @@ export async function compile(
     imports: [
       GraphQLConnectionModule,
       GraphQLModule.forRoot({
-        autoSchemaFile: workspaces ? join(directory, "schema.gql") : true,
+        autoSchemaFile: true,
         graphiql: false,
       }),
       DatabaseModule.forRoot({
@@ -168,8 +161,11 @@ export async function compile(
         features: { workspace: workspaces },
         baseURL: "http://localhost",
       }),
+      // Both features contribute NoteConnection when workspace support is enabled.
       CustomViewModule.forFeature([NoteConnection]),
-      ...(workspaces ? [CustomViewModule.forFeature([IssueConnection])] : []),
+      ...(workspaces
+        ? [CustomViewModule.forFeature([NoteConnection, IssueConnection])]
+        : []),
     ],
     providers: [
       ...(workspaces ? [NoteResolver, IssueResolver] : [NoteResolver]),

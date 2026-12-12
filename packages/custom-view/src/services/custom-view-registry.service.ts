@@ -31,7 +31,8 @@ export class CustomViewRegistryService {
         continue;
       }
       for (const resource of provider.instance as Resource[]) {
-        if (this.resources.has(resource.key)) {
+        const existing = this.resources.get(resource.key);
+        if (existing && existing.connection !== resource.connection) {
           throw new Error(`Duplicate custom view resource: ${resource.key}`);
         }
         this.resources.set(resource.key, resource);
@@ -59,9 +60,10 @@ export class CustomViewRegistryService {
     }
     const prefix =
       scope === "user" ? "User" : scope === "workspace" ? "Workspace" : "";
-    if (Object.keys(values).length) {
+    const registeredCount = Object.keys(values).length;
+    if (registeredCount) {
       if (
-        Object.keys(values).length !== keys.length ||
+        registeredCount !== keys.length ||
         keys.some((key) => values[key] !== key)
       ) {
         throw new Error(
@@ -95,16 +97,6 @@ export class CustomViewRegistryService {
       );
     }
     return result.data;
-  }
-
-  shared(value: boolean | undefined) {
-    if (value === undefined) {
-      return false;
-    }
-    if (typeof value !== "boolean") {
-      throw new BadRequestException("Expected a boolean for shared");
-    }
-    return value;
   }
 
   fields(
@@ -146,7 +138,7 @@ export class CustomViewRegistryService {
         "Unknown custom view resource for this scope",
       );
     }
-    authorize("read", resource.subject);
+    authorize("read", resource.metadata.entityClass);
     return resource;
   }
 

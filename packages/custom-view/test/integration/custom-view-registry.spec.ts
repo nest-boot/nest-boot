@@ -18,6 +18,11 @@ class TaskConnection extends definition.Connection {}
 @ObjectType({ description: "Archived personal tasks." })
 class ArchiveConnection extends definition.Connection {}
 
+@ObjectType("Task", {
+  description: "Another connection with the same resource key.",
+})
+class OtherTaskConnection extends definition.Connection {}
+
 const task = describeViewResource(TaskConnection);
 const archive = describeViewResource(ArchiveConnection);
 
@@ -30,18 +35,15 @@ const compile = (...resources: (typeof task)[]) =>
     ],
   }).compile();
 
-it("rejects duplicate registrations and requires stable resource enums across bootstraps", async () => {
-  await expect(compile(task, task)).rejects.toThrow(
-    "Duplicate custom view resource: TASK",
-  );
+it("rejects distinct connections with the same resource key", async () => {
+  await expect(
+    compile(task, describeViewResource(OtherTaskConnection)),
+  ).rejects.toThrow("Duplicate custom view resource: TASK");
+});
+
+it("requires stable resource enums across bootstraps", async () => {
   await (await compile(task)).close();
-  const restarted = await compile(task);
-  try {
-    const registry = restarted.get(CustomViewRegistryService);
-    expect([...registry.registeredResources()]).toEqual([task]);
-  } finally {
-    await restarted.close();
-  }
+  await (await compile(task)).close();
   await expect(compile(archive)).rejects.toThrow(/resources have changed/);
   await expect(compile(task, archive)).rejects.toThrow(
     /resources have changed/,

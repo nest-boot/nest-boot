@@ -17,8 +17,7 @@ import type { CustomViewScopeType } from "../types/custom-view-scope-type.type.j
  */
 export function describeViewResource(connection: ConnectionClass<object>) {
   const metadata = getConnectionMetadata(connection);
-  const subject = metadata.entityClass;
-  const owner = getResourceOwnerType(subject);
+  const owner = getResourceOwnerType(metadata.entityClass);
   let scope: CustomViewScopeType;
   if (owner === User) {
     scope = "user";
@@ -26,7 +25,7 @@ export function describeViewResource(connection: ConnectionClass<object>) {
     scope = "workspace";
   } else {
     throw new Error(
-      `Cannot register ${connection.name}: ${subject.name} must be owned by User or Workspace`,
+      `Cannot register ${connection.name}: ${metadata.entityClass.name} must be owned by User or Workspace`,
     );
   }
   const publicName =
@@ -41,5 +40,5 @@ export function describeViewResource(connection: ConnectionClass<object>) {
   if (!/^[A-Z][A-Z0-9_]*$/.test(key)) {
     throw new Error(`Invalid custom view resource name: ${name}`);
   }
-  return { connection, key, subject, scope, metadata };
+  return { connection, key, scope, metadata };
 }
