@@ -63,7 +63,7 @@ Pass options to `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(
 
 The framework sets `sortSchema` and `transformAutoSchemaFile` to `true`. Remove both keys from existing module options. For code-first schemas, Nest calls your `transformSchema` before sorting. With a file path, it calls the transform twice per schema build, once for the generated SDL and once for the executable schema. With `autoSchemaFile: true`, it calls the transform once for the in-memory schema. Write transforms that can run independently on each schema.
 
-Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. Return a new argument object when values change so the rate limiter can price the effective arguments.
+Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. Return the original argument object when values are unchanged and a new object when they change.
 
 ## Schema Modeling
 
