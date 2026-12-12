@@ -3,7 +3,7 @@ title: 自定义视图
 description: 使用 @nest-boot/custom-view 为用户资源和工作区资源保存具名列表配置。
 ---
 
-在资源所属的业务模块注册公开的列表 Connection。模块启动时解析资源类型及其归属范围。
+在资源所属的业务模块注册由 `ConnectionBuilder` 生成的公开列表连接。模块启动时解析资源类型及其归属范围。
 
 ```typescript title="src/app/issue/issue.module.ts"
 import { CustomViewModule } from "@nest-boot/custom-view";

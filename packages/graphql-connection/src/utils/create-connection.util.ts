@@ -47,7 +47,6 @@ export function createConnection<Entity extends object>(
   const pluralizeEntityName = pluralize(entityName);
 
   @Reflect.metadata(GRAPHQL_CONNECTION_METADATA, {
-    entityName,
     entityClass,
     fieldOptionsMap,
     filterQuerySchema,

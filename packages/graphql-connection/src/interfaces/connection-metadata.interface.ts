@@ -13,9 +13,6 @@ import { ConnectionFieldOptions } from "../types/connection-field-options.type.j
  * @internal
  */
 export interface ConnectionMetadata<Entity extends object> {
-  /** GraphQL name assigned by the connection factory, shared with its generated arguments. */
-  entityName?: string;
-
   /**
    * The MikroORM entity class.
    */

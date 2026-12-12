@@ -179,6 +179,7 @@ export class ConnectionBuilder<Entity extends BaseEntity> {
       this.entityName,
       this.fieldOptionsMap,
       Filter,
+      Connection,
     );
     const ConnectionArgs = createConnectionArgs(
       this.entityName,

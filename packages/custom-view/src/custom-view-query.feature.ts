@@ -1,8 +1,10 @@
 import { GraphQLQueryFieldFeature } from "@nest-boot/graphql";
 import {
   CONNECTION_DEFINITION_EXTENSION,
+  type ConnectionClass,
   Count,
   getConnectionFilterInput,
+  getConnectionMetadata,
   parseConnectionQuery,
 } from "@nest-boot/graphql-connection";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
@@ -39,17 +41,20 @@ export class CustomViewQueryFeature extends GraphQLQueryFieldFeature {
     returnType: unknown,
     parentType: string,
   ) {
-    const matchesDefinition =
+    const definition =
       field.args?.filter?.extensions?.[CONNECTION_DEFINITION_EXTENSION];
-    if (typeof matchesDefinition !== "function") {
+    if (typeof definition !== "function") {
       return;
     }
 
+    const metadata = getConnectionMetadata(
+      (definition as () => ConnectionClass<object>)(),
+    );
     const matches = [
       ...this.customViewRegistryService.registeredResources(),
     ].filter(
       (resource) =>
-        matchesDefinition(resource.metadata) &&
+        resource.metadata === metadata &&
         (returnType === Count || returnType === resource.connection),
     );
     const [resource] = matches;
