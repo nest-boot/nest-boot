@@ -28,7 +28,7 @@ describe('Files (e2e)', () => {
 
       const fileId = uuidv7();
       await ctx.migrationOrm.em.execute(
-        "insert into file (id, workspace_id, status, filename, mime_type, size, storage_key) values (?, ?, 'ready', 'note.txt', 'text/plain', 1, ?)",
+        "insert into file (kind, id, workspace_id, status, filename, mime_type, size, storage_key) values ('workspace', ?, ?, 'ready', 'note.txt', 'text/plain', 1, ?)",
         [fileId, workspace.id, fileId],
       );
       const attach = {

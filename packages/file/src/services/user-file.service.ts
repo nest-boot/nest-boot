@@ -7,19 +7,18 @@ import { Injectable } from "@nestjs/common";
 
 import { UserFileConnection } from "../dtos/user-file.connection.js";
 import type { UserFileConnectionArgs } from "../dtos/user-file-connection.args.js";
-import { File } from "../entities/file.entity.js";
+import type { File } from "../entities/file.entity.js";
+import { UserFile } from "../entities/user-file.entity.js";
 import type { CreateUserFileInput } from "../inputs/create-user-file.input.js";
 import type { UpdateUserFileInput } from "../inputs/update-user-file.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
-import { UserFile } from "../objects/user-file.object.js";
 import { requireUser } from "../utils/require-user.util.js";
 import { FileService } from "./file.service.js";
 
 const userFileConfig = {
   subjectType: UserFile,
   scopeWhere: { user: { $ne: null } } satisfies FilterQuery<File>,
-  toView: (file: File) => new UserFile(file),
 };
 
 /** Manages files owned by an authenticated user. */
@@ -32,11 +31,7 @@ export class UserFileService {
     input: UploadFileInput,
   ): Promise<UserFile & { storageKey: string }> {
     const file = this.newUserFile(user);
-    return await this.fileService.uploadScopedFile(
-      file,
-      input,
-      userFileConfig.toView,
-    );
+    return await this.fileService.uploadScopedFile(file, input, UserFile);
   }
 
   @PreAuthorize("read", UserFile)
@@ -60,7 +55,7 @@ export class UserFileService {
   @PreAuthorize("read", UserFile)
   @PostAuthorize("read")
   async getUserFile(
-    fileIdOrEntity: IdOrEntity<File> | UserFile,
+    fileIdOrEntity: IdOrEntity<File>,
     user?: User,
   ): Promise<UserFile | null> {
     if (user) {
@@ -70,7 +65,7 @@ export class UserFileService {
   }
 
   async signUserFileUrl(
-    fileIdOrEntity: IdOrEntity<File> | UserFile,
+    fileIdOrEntity: IdOrEntity<File>,
   ): Promise<string | null> {
     const file = await this.getUserFile(fileIdOrEntity);
     return await this.fileService.signScopedFileUrl(file);
@@ -101,7 +96,7 @@ export class UserFileService {
 
   @PreAuthorize("update", UserFile)
   async updateUserFile(
-    fileIdOrEntity: IdOrEntity<File> | UserFile,
+    fileIdOrEntity: IdOrEntity<File>,
     input: UpdateUserFileInput,
   ): Promise<UserFile> {
     return await this.fileService.updateScopedFile(
@@ -112,9 +107,7 @@ export class UserFileService {
   }
 
   @PreAuthorize("delete", UserFile)
-  async deleteUserFile(
-    fileIdOrEntity: IdOrEntity<File> | UserFile,
-  ): Promise<string> {
+  async deleteUserFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
     return await this.fileService.deleteScopedFile(
       userFileConfig,
       fileIdOrEntity,
@@ -127,8 +120,8 @@ export class UserFileService {
     );
   }
 
-  private newUserFile(user: IdOrEntity<User>): File {
-    const file = new File();
+  private newUserFile(user: IdOrEntity<User>): UserFile {
+    const file = new UserFile();
     file.user = ref(User, typeof user === "string" ? user : user.id);
     file.lastModifiedAt = new Date();
     return file;

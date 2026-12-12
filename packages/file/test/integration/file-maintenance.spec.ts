@@ -4,7 +4,11 @@ import { DatabaseModule } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
-import { createFileMapping, File, FileStatus } from "../../src/index.js";
+import {
+  createFileMapping,
+  FileStatus,
+  WorkspaceFile,
+} from "../../src/index.js";
 import { FileQueue } from "../../src/queues/file.queue.js";
 import { FileRepository } from "../../src/repositories/file.repository.js";
 import { FileRetentionScheduler } from "../../src/schedulers/file-retention.scheduler.js";
@@ -55,7 +59,7 @@ it("reconciles only the files visible to each concurrent workspace task", async 
     );
     const fixtures = ["first", "second"].map((name) => {
       const workspace = seed.create(Workspace, { name });
-      const file = seed.create(File, {
+      const file = seed.create(WorkspaceFile, {
         workspace,
         filename: name,
         originalSource: "https://example.com/image.png",

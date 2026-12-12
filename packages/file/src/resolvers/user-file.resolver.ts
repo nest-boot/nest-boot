@@ -9,10 +9,10 @@ import {
 } from "@nest-boot/graphql";
 import { ParseUUIDPipe } from "@nestjs/common";
 
+import { UserFile } from "../entities/user-file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import { CreateUserFileInput } from "../inputs/create-user-file.input.js";
 import { UpdateUserFileInput } from "../inputs/update-user-file.input.js";
-import { UserFile } from "../objects/user-file.object.js";
 import { UserFileService } from "../services/user-file.service.js";
 
 @Resolver(() => UserFile)
@@ -43,6 +43,9 @@ export class UserFileResolver {
     @Parent() entity: UserFile,
     @AuthUser() currentUser: User | null,
   ): Promise<User | null> {
+    if (!entity.user) {
+      return null;
+    }
     if (currentUser?.id === entity.user.id) {
       return currentUser;
     }

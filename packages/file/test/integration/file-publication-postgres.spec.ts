@@ -9,6 +9,7 @@ import {
   File,
   FileModule,
   FileStatus,
+  WorkspaceFile,
   WorkspaceFileModule,
 } from "../../src/index.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
@@ -36,7 +37,7 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
       await orm.schema.create();
       const workspace = em.create(Workspace, { name: "File publication" });
       await em.flush();
-      const file = new File();
+      const file = new WorkspaceFile();
       file.workspace = ref(workspace);
       const id = file.id;
       const key = `files/${id}.txt`;

@@ -16,10 +16,10 @@ import {
 } from "@nest-boot/graphql";
 import { ParseUUIDPipe } from "@nestjs/common";
 
+import { WorkspaceFile } from "../entities/workspace-file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import { CreateWorkspaceFileInput } from "../inputs/create-workspace-file.input.js";
 import { UpdateWorkspaceFileInput } from "../inputs/update-workspace-file.input.js";
-import { WorkspaceFile } from "../objects/workspace-file.object.js";
 import { WorkspaceFileService } from "../services/workspace-file.service.js";
 
 @Resolver(() => WorkspaceFile)

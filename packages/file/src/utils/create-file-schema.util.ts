@@ -91,7 +91,8 @@ export function createFileSchema({
     timing: "before",
     events: ["update"],
     body: (columns) => {
-      const checks: string[] = [];
+      const kind = columns.kind.replaceAll('"', '""');
+      const checks = [`new."${kind}" is distinct from old."${kind}"`];
       if (user) {
         const userColumn = columns.user.replaceAll('"', '""');
         checks.push(
@@ -141,15 +142,15 @@ export function createFileSchema({
       {
         name: "file_owner_check",
         expression: (columns) =>
-          `num_nonnulls("${columns.user.replaceAll('"', '""')}", "${columns.workspace.replaceAll('"', '""')}") <= 1`,
+          `("${columns.user.replaceAll('"', '""')}" is null or "${columns.kind.replaceAll('"', '""')}" = 'user') and ("${columns.workspace.replaceAll('"', '""')}" is null or "${columns.kind.replaceAll('"', '""')}" = 'workspace')`,
       },
       {
         name: "file_user_audit_check",
         expression: (columns) => {
-          const userColumn = columns.user.replaceAll('"', '""');
+          const kind = columns.kind.replaceAll('"', '""');
           const createdBy = columns.createdBy.replaceAll('"', '""');
           const lastModifiedBy = columns.lastModifiedBy.replaceAll('"', '""');
-          return `"${userColumn}" is null or ("${createdBy}" is null and "${lastModifiedBy}" is null)`;
+          return `"${kind}" <> 'user' or ("${createdBy}" is null and "${lastModifiedBy}" is null)`;
         },
       },
     );

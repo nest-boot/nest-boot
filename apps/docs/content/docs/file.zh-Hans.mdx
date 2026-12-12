@@ -5,6 +5,8 @@ description: "使用 @nest-boot/file 管理基于 PostgreSQL 与 S3 的用户及
 
 使用 `@nest-boot/file` 管理用户和工作区文件。PostgreSQL 保存文件元数据和引用，S3 兼容存储保存文件内容。
 
+`UserFile` 和 `WorkspaceFile` 是共用 `file` 表的 MikroORM 实体。通过对应作用域的服务创建文件；后台任务可以查询根实体 `File`，同时读取两种类型。
+
 ## 安装
 
 安装 `@nest-boot/file` 及其 Nest Boot、MikroORM、BullMQ 与 Zod 对等依赖：

@@ -7,6 +7,8 @@ description: Manage database-backed user and workspace files, staged direct-to-S
 
 `@nest-boot/file` (`^8.2.0`) manages `UserFile` and `WorkspaceFile` records across PostgreSQL (with RLS) and an S3-compatible bucket—completely replacing legacy `@nest-boot/staged-upload` and `@nest-boot/staged-upload-graphql`.
 
+The scoped services return managed `UserFile` and `WorkspaceFile` entities. They use MikroORM single-table inheritance on `File`, which the lifecycle service queries across both kinds.
+
 ## Core Principles
 
 1. **Configure `FileModule.forRoot` / `forRootAsync` at root and register scoped owners via `UserFileModule` / `WorkspaceFileModule`.**

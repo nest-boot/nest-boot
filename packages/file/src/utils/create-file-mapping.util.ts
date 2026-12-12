@@ -7,6 +7,8 @@ import type {
 
 import { File } from "../entities/file.entity.js";
 import { FileReference } from "../entities/file-reference.entity.js";
+import { UserFile } from "../entities/user-file.entity.js";
+import { WorkspaceFile } from "../entities/workspace-file.entity.js";
 import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
 import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
 import { configureFileMapping } from "./configure-file-mapping.util.js";
@@ -33,8 +35,12 @@ export function createFileMapping(
   const file = createFileSchema(scopes);
   const reference = createFileReferenceSchema(ownerClasses, scopes);
 
+  const subtypes = [
+    ...(scopes.user ? [UserFile] : []),
+    ...(scopes.workspace ? [WorkspaceFile] : []),
+  ];
   return {
-    entities: [file, reference],
+    entities: [file, reference, ...subtypes],
     discovery: {
       afterDiscovered(storage: MetadataStorage, platform: Platform) {
         const usage: EntityMetadata = storage.get(FileReference);
@@ -62,13 +68,12 @@ export function createFileMapping(
         });
         // Recompute the dirty-checking metadata now that the owner columns are generated.
         usage.sync();
-        configureFileMapping(
-          storage.get(File),
-          usage,
-          targets,
-          platform,
-          scopes,
-        );
+        const root = storage.get(File);
+        configureFileMapping(root, usage, targets, platform, scopes);
+        for (const subtype of subtypes) {
+          storage.get<File>(subtype).properties.isUsed.formula =
+            root.properties.isUsed.formula;
+        }
       },
     },
   };

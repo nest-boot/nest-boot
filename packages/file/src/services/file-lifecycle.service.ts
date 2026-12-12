@@ -13,7 +13,6 @@ import { UnrecoverableError } from "bullmq";
 import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
-import type { FileObject } from "../objects/file.object.js";
 import { FileQueue } from "../queues/file.queue.js";
 import { FileRepository } from "../repositories/file.repository.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
@@ -64,8 +63,8 @@ export class FileLifecycleService {
     file.status = FileStatus.PENDING;
     // A failed copy or owner rollback leaves a committed key for the retention task.
     await em.transactional(
-      async () => {
-        await this.fileRepository.insert(file);
+      async (tx) => {
+        await tx.persist(file).flush();
       },
       { propagation: "requires_new", clear: true },
     );
@@ -82,14 +81,13 @@ export class FileLifecycleService {
     );
   }
 
-  async submitImport<TView extends FileObject>(
+  async submitImport<TFile extends File>(
     em: EntityManager,
-    file: File,
+    file: TFile,
     url: string,
     ability: AuthAbility,
-    subjectType: Type<TView>,
-    toView: (file: File) => TView,
-  ): Promise<File> {
+    subjectType: Type<TFile>,
+  ): Promise<TFile> {
     if (Boolean(file.user) === Boolean(file.workspace)) {
       throw new TypeError(
         "Exactly one user or workspace owner is required to create a file",
@@ -106,7 +104,7 @@ export class FileLifecycleService {
       );
       this.assignMetadata(file, upload);
       file.status = FileStatus.READY;
-      ability.authorize("create", toView(file));
+      ability.authorize("create", file);
       originalSource = upload.stagedUrl ?? url;
     }
     file.status = FileStatus.PENDING;

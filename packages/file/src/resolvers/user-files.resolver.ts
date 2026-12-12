@@ -4,7 +4,7 @@ import { ParseUUIDPipe } from "@nestjs/common";
 
 import { UserFileConnection } from "../dtos/user-file.connection.js";
 import { UserFileConnectionArgs } from "../dtos/user-file-connection.args.js";
-import { UserFile } from "../objects/user-file.object.js";
+import { UserFile } from "../entities/user-file.entity.js";
 import { UserFileService } from "../services/user-file.service.js";
 
 @Resolver(() => User)

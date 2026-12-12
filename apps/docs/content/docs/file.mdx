@@ -5,6 +5,8 @@ description: "Manage database-backed user and workspace files, direct-to-S3 stag
 
 `@nest-boot/file` manages user and workspace files. PostgreSQL stores metadata and references, and S3-compatible storage holds the file contents.
 
+`UserFile` and `WorkspaceFile` are MikroORM entities that share the `file` table. Create files through the service for their scope. Background tasks can query the `File` root entity to read both kinds.
+
 ## Installation
 
 Install `@nest-boot/file` and its Nest Boot, MikroORM, BullMQ, and Zod peers:
