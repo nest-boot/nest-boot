@@ -5,7 +5,7 @@ description: Add workspace-scoped dynamic custom fields, role-restricted field d
 
 # Nest Boot v8 Dynamic Custom Fields (`@nest-boot/custom-field`)
 
-`@nest-boot/custom-field` (`^8.1.0`) provides workspace- and `ownerType`-scoped custom field definitions (`CustomFieldDefinition`), RE2-safe and Shopify-bounded value validation across 16 scalar/list types, role-based field visibility/mutability, GraphQL field resolvers, and background value cleanup.
+`@nest-boot/custom-field` provides workspace- and `ownerType`-scoped custom field definitions (`CustomFieldDefinition`), RE2-safe and Shopify-bounded value validation across 16 scalar/list types, role-based field visibility/mutability, GraphQL field resolvers, and background value cleanup.
 
 ## Core Principles
 
@@ -31,6 +31,7 @@ description: Add workspace-scoped dynamic custom fields, role-restricted field d
      - **`options` vs `regex` mutual exclusivity**: On `TEXT` / `TEXT_LIST` / `TEXTAREA`, `validations.options` (dropdown choices, `TEXT` / `TEXT_LIST` only) and `validations.regex` (`TEXT` / `TEXTAREA` only, evaluated with linear-time `re2js`) cannot both be set.
 
 4. **Always call `customFieldService.applyValueChanges` inside `em.transactional(...)`.**
+   - The examples use the `@nest-boot/custom-field` 9.x signature. On 8.1.x, call `applyValueChanges(em, owner, action, changes)` with the transaction callback's manager.
    - `applyValueChanges(owner, "create" | "update", customFields ?? [])` **throws** if called outside an active transaction.
    - On `"create"`, always invoke `applyValueChanges` even when `input.customFields` is omitted or empty so `validations.required` definitions are enforced!
    - On `"update"`, pass `customFields` when supplied (`value: null` clears an optional field; omitting keys preserves existing values; all required definitions on the owner remain enforced).
