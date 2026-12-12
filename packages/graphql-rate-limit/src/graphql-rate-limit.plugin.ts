@@ -9,6 +9,8 @@ import {
   type FieldComplexityEstimatorArgs,
   GraphQLSchemaHost,
   GraphQLTooManyRequestsError,
+  PREPARED_ARGS_EXTENSION,
+  registerExpandedArgsCost,
 } from "@nest-boot/graphql";
 import { Plugin } from "@nestjs/apollo";
 import { Inject } from "@nestjs/common";
@@ -16,6 +18,7 @@ import { ModuleRef } from "@nestjs/core";
 import {
   type FieldNode,
   GraphQLError,
+  isInterfaceType,
   OperationTypeNode,
   TypeNameMetaFieldDef,
 } from "graphql/index.js";
@@ -86,6 +89,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
     };
     let deferredVariableError: GraphQLError | undefined;
     let reserved = false;
+    const childCosts = new Map<FieldNode | string, number>();
 
     return {
       didResolveOperation: async (args) => {
@@ -124,11 +128,23 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
             query,
             variables: request.variables,
             estimators: [
-              (field) =>
-                estimateCost(
-                  field,
-                  mutationSelections?.has(field.node) === true,
-                ),
+              (field) => {
+                const isRootMutation =
+                  mutationSelections?.has(field.node) === true;
+                // The same fragment node can be visited under several response paths.
+                // A concrete implementor may prepare arguments on an interface field.
+                if (
+                  field.field.extensions[PREPARED_ARGS_EXTENSION] ||
+                  isInterfaceType(field.type)
+                ) {
+                  // Root mutations are collected into new AST nodes by response key.
+                  const key = isRootMutation
+                    ? (field.node.alias?.value ?? field.node.name.value)
+                    : field.node;
+                  childCosts.set(key, field.childComplexity);
+                }
+                return estimateCost(field, isRootMutation);
+              },
             ],
           });
         } catch (error) {
@@ -163,7 +179,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
 
         reserved = true;
       },
-      executionDidStart: async () => {
+      executionDidStart: async (request) => {
         if (!reserved) {
           const error = deferredVariableError;
           return error
@@ -190,6 +206,46 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
               node: info.fieldNodes[0],
               type: info.parentType,
             };
+
+            if (field?.extensions[PREPARED_ARGS_EXTENSION]) {
+              registerExpandedArgsCost(info, async (expanded) => {
+                // Reprice this invocation once, even when several selections merge or
+                // the same fragment executes for multiple parents.
+                const childComplexity = isRootMutation
+                  ? (childCosts.get(String(info.path.key)) ?? 0)
+                  : [...new Set(info.fieldNodes)].reduce(
+                      (sum, node) => sum + (childCosts.get(node) ?? 0),
+                      0,
+                    );
+                const estimate = { ...estimatorArgs, childComplexity };
+                const extra =
+                  estimateCost(
+                    { ...estimate, args: expanded },
+                    isRootMutation,
+                  ) - estimateCost(estimate, isRootMutation);
+                if (extra <= 0) {
+                  estimatorArgs.args = expanded;
+                  return;
+                }
+                if (cost.requestedQueryCost + extra > maxComplexity) {
+                  throw new GraphQLTooManyRequestsError(
+                    "Expanded query exceeds maximum complexity",
+                  );
+                }
+                // Include in-flight reservations when sibling fields execute concurrently.
+                cost.requestedQueryCost += extra;
+                try {
+                  const status = await this.storage.subPoint(request, extra);
+                  if (status.blocked) {
+                    throw new GraphQLTooManyRequestsError();
+                  }
+                } catch (error) {
+                  cost.requestedQueryCost -= extra;
+                  throw error;
+                }
+                estimatorArgs.args = expanded;
+              });
+            }
 
             return (error, result: unknown) => {
               if (error === null) {
