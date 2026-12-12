@@ -52,7 +52,7 @@ describe("decorator complexity metadata", () => {
       const source = schema.getQueryType()?.getFields().pricedBook;
       assert.isDefined(source);
       const extensions = source.extensions;
-      const mapped = configureQuerySchema(schema, []);
+      const mapped = configureQuerySchema(schema);
       expect(source.extensions).toBe(extensions);
       expect(source.extensions.complexity).toBeUndefined();
 

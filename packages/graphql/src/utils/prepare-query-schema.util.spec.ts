@@ -1,3 +1,4 @@
+import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import { Logger } from "@nestjs/common";
 import {
   graphql,
@@ -6,11 +7,9 @@ import {
   GraphQLString,
 } from "graphql/index.js";
 
-import { RETURN_TYPE_FOR_COMPLEXITY } from "../constants/field-complexity-defaults.constants.js";
 import { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
-import type { GraphQLQueryFieldFeature } from "../graphql-query-field-feature.js";
-import { configureQuerySchema } from "./configure-query-schema.util.js";
 import { prepareQuerySchema } from "./prepare-query-schema.util.js";
+import { withFieldArgsTransform } from "./with-field-args-transform.util.js";
 
 it("adds arguments and prepares executable fields without changing the source schema", async () => {
   const resolve = vi.fn(
@@ -24,7 +23,6 @@ it("adds arguments and prepares executable fields without changing the source sc
         greeting: {
           type: GraphQLString,
           resolve,
-          extensions: { [RETURN_TYPE_FOR_COMPLEXITY]: () => String },
         },
       },
     }),
@@ -33,18 +31,18 @@ it("adds arguments and prepares executable fields without changing the source sc
   expect(original).toBeDefined();
   Object.freeze(original?.args);
   Object.freeze(original);
-  const features: GraphQLQueryFieldFeature[] = [
-    {
-      configure: (field) => ({
-        ...field,
-        args: { ...field.args, value: { type: GraphQLString } },
-      }),
-      prepareArgs: () => async (args) => ({ ...args, value: "prepared" }),
-    },
-  ];
+  const configured = mapSchema(schema, {
+    [MapperKind.QUERY_ROOT_FIELD]: (field) =>
+      withFieldArgsTransform(
+        withFieldArgsTransform(
+          { ...field, args: { ...field.args, value: { type: GraphQLString } } },
+          async (args) => ({ ...args, value: "first" }),
+        ),
+        (args) => ({ ...args, value: String(args.value) + "-second" }),
+      ),
+  });
   const mapped = prepareQuerySchema(
-    configureQuerySchema(schema, features),
-    features,
+    configured,
     new GraphQLExceptionFilter(new Logger()),
   );
   expect(
@@ -55,7 +53,7 @@ it("adds arguments and prepares executable fields without changing the source sc
   ).toEqual(["value"]);
   expect(
     await graphql({ schema: mapped, source: '{ greeting(value: "request") }' }),
-  ).toEqual({ data: { greeting: "prepared" } });
+  ).toEqual({ data: { greeting: "first-second" } });
   expect(original?.args).toEqual([]);
   expect(original?.resolve).toBe(resolve);
   expect(await graphql({ schema, source: "{ greeting }" })).toEqual({

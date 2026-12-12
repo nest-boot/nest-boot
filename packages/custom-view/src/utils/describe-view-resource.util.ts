@@ -40,5 +40,5 @@ export function describeViewResource(connection: ConnectionClass<object>) {
   if (!/^[A-Z][A-Z0-9_]*$/.test(key)) {
     throw new Error(`Invalid custom view resource name: ${name}`);
   }
-  return { connection, key, scope, metadata };
+  return { connection, publicName, key, scope, metadata };
 }

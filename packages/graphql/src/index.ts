@@ -6,9 +6,10 @@ export * from "./errors/index.js";
 export { PREPARED_ARGS_EXTENSION } from "./graphql.constants.js";
 export { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 export { GraphQLModule } from "./graphql.module.js";
-export { GraphQLQueryFieldFeature } from "./graphql-query-field-feature.js";
+export { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
 export { GraphQLDate } from "./scalars/date.scalar.js";
 export { calendarDateSchema } from "./schemas/calendar-date.schema.js";
+export type { FieldArgsTransform } from "./types/field-args-transform.type.js";
 export type { FieldComplexityEstimatorArgs } from "./types/field-complexity-estimator-args.type.js";
 export { type FieldOptions } from "./types/field-options.type.js";
 export type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
@@ -18,5 +19,6 @@ export { type ResolveFieldOptions } from "./types/resolve-field-options.type.js"
 export { defineComplexity } from "./utils/define-complexity.util.js";
 export * from "./utils/index.js";
 export { registerExpandedArgsCost } from "./utils/register-expanded-args-cost.util.js";
+export { withFieldArgsTransform } from "./utils/with-field-args-transform.util.js";
 export { Plugin } from "@nestjs/apollo";
 export * from "@nestjs/graphql";

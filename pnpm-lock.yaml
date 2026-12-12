@@ -1113,6 +1113,9 @@ importers:
 
   packages/custom-view:
     dependencies:
+      '@graphql-tools/utils':
+        specifier: ^12.1.0
+        version: 12.1.0
       '@nest-boot/common':
         specifier: workspace:^
         version: link:../common
@@ -1886,6 +1889,9 @@ importers:
       '@as-integrations/express5':
         specifier: ^1.1.2
         version: 1.1.2
+      '@graphql-tools/utils':
+        specifier: ^12.1.0
+        version: 12.1.0
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint

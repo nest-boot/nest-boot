@@ -1,16 +1,19 @@
+import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
   Args,
   Field,
   type FieldComplexityEstimatorArgs,
   GraphQLModule,
-  GraphQLQueryFieldFeature,
+  GraphQLSchemaTransformer,
   Int,
   ObjectType,
   Query,
   ResolveField,
   Resolver,
+  withFieldArgsTransform,
 } from "@nest-boot/graphql";
 import { Test } from "@nestjs/testing";
+import type { GraphQLSchema } from "graphql";
 import request from "supertest";
 
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
@@ -40,16 +43,20 @@ class SummaryResolver {
   }
 }
 
-const feature: GraphQLQueryFieldFeature = {
-  configure: () => undefined,
-  prepareArgs: (_field, name) =>
-    name !== "summary"
-      ? undefined
-      : async (args) =>
-          args.savedFactor == null
-            ? args
-            : { ...args, factor: args.savedFactor },
-};
+class SummaryTransformer extends GraphQLSchemaTransformer {
+  transform(schema: GraphQLSchema) {
+    return mapSchema(schema, {
+      [MapperKind.OBJECT_FIELD]: (field, name) =>
+        name === "summary"
+          ? withFieldArgsTransform(field, (args) =>
+              args.savedFactor == null
+                ? args
+                : { ...args, factor: args.savedFactor },
+            )
+          : undefined,
+    });
+  }
+}
 
 it("prices prepared arguments using the selected children and settles using the effective arguments", async () => {
   const module = await Test.createTestingModule({
@@ -57,10 +64,7 @@ it("prices prepared arguments using the selected children and settles using the 
       GraphQLModule.forRoot({ autoSchemaFile: true }),
       GraphQLRateLimitModule.forRoot({ maxComplexity: 10 }),
     ],
-    providers: [
-      SummaryResolver,
-      { provide: GraphQLQueryFieldFeature, useValue: feature },
-    ],
+    providers: [SummaryResolver, SummaryTransformer],
   }).compile();
   const app = module.createNestApplication({ logger: false });
   try {
@@ -140,10 +144,7 @@ it("reserves each nested expansion once per returned parent and enforces a share
       GraphQLModule.forRoot({ autoSchemaFile: true }),
       GraphQLRateLimitModule.forRoot({ maxComplexity: 24 }),
     ],
-    providers: [
-      GroupResolver,
-      { provide: GraphQLQueryFieldFeature, useValue: feature },
-    ],
+    providers: [GroupResolver, SummaryTransformer],
   }).compile();
   const app = module.createNestApplication({ logger: false });
   try {
@@ -207,10 +208,7 @@ it("refunds the initial reservation when the expanded field exceeds the availabl
         maximumAvailable: 4,
       }),
     ],
-    providers: [
-      GroupResolver,
-      { provide: GraphQLQueryFieldFeature, useValue: feature },
-    ],
+    providers: [GroupResolver, SummaryTransformer],
   }).compile();
   const app = module.createNestApplication({ logger: false });
   try {

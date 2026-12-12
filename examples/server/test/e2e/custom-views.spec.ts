@@ -199,7 +199,9 @@ describe('Workspace custom views (e2e)', () => {
           files(first: 10, customViewId: $view) { edges { node { id } } }
         }
         issue(id: $issue) {
-          files(first: 10, customViewId: $view) { edges { node { id } } }
+          ... on HasWorkspaceFileReferences {
+            files(first: 10, customViewId: $view) { edges { node { id } } }
+          }
           allAttachments: files(first: 10) { edges { node { id } } }
         }
       }`,

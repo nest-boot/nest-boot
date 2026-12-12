@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
+import { Injectable, Scope } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { GraphQLSchema } from "graphql";
 import { graphql, isObjectType, printSchema } from "graphql/index.js";
@@ -10,13 +11,14 @@ import { graphql, isObjectType, printSchema } from "graphql/index.js";
 import {
   Field,
   GraphQLModule,
-  GraphQLQueryFieldFeature,
   GraphQLSchemaHost,
+  GraphQLSchemaTransformer,
   Mutation,
   ObjectType,
   Query,
   ResolveField,
   Resolver,
+  withFieldArgsTransform,
 } from "../../src/index.js";
 
 @Resolver()
@@ -126,7 +128,7 @@ describe("field complexity defaults", () => {
     }
   });
   it.each(["file", "memory"] as const)(
-    "applies field features and application transforms before sorting in %s mode",
+    "applies discovered schema transformers and application transforms before sorting in %s mode",
     async (mode) => {
       const directory = await mkdtemp(join(tmpdir(), "graphql-schema-"));
       const schemaFile = join(directory, "schema.gql");
@@ -134,23 +136,37 @@ describe("field complexity defaults", () => {
       const prepareLatest = vi.fn(
         async (args: Record<string, unknown>) => args,
       );
-      const feature: GraphQLQueryFieldFeature = {
-        prepareArgs: (_field, name, parentType) => {
-          if (parentType === "ReportOwner" && name === "latest") {
-            return prepareLatest;
-          }
-          return name === "published" ? prepare : undefined;
-        },
-        configure(field, name) {
-          if (name === "published") {
-            return {
-              ...field,
-              description: "Published report from the root query feature.",
-            };
-          }
-          return undefined;
-        },
-      };
+      class ReportTransformer extends GraphQLSchemaTransformer {
+        async transform(schema: GraphQLSchema) {
+          return mapSchema(schema, {
+            [MapperKind.QUERY_ROOT_FIELD]: (field, name) =>
+              name === "published"
+                ? withFieldArgsTransform(
+                    { ...field, description: "Published report." },
+                    prepare,
+                  )
+                : undefined,
+            [MapperKind.OBJECT_FIELD]: (field, name, parentType) =>
+              parentType === "ReportOwner" && name === "latest"
+                ? withFieldArgsTransform(field, prepareLatest)
+                : undefined,
+          });
+        }
+      }
+      class DescriptionTransformer extends GraphQLSchemaTransformer {
+        transform(schema: GraphQLSchema) {
+          return mapSchema(schema, {
+            [MapperKind.QUERY_ROOT_FIELD]: (field, name) =>
+              name === "published"
+                ? {
+                    ...field,
+                    description:
+                      (field.description ?? "") + " Second transform.",
+                  }
+                : undefined,
+          });
+        }
+      }
       const transformSchema = vi.fn((schema: GraphQLSchema) => {
         expect(
           schema.getQueryType()?.getFields().published.extensions.complexity,
@@ -190,7 +206,9 @@ describe("field complexity defaults", () => {
         providers: [
           ReportQueries,
           ReportOwnerResolver,
-          { provide: GraphQLQueryFieldFeature, useValue: feature },
+          ReportTransformer,
+          { provide: "reportAlias", useExisting: ReportTransformer },
+          DescriptionTransformer,
         ],
       }).compile();
       const app = module.createNestApplication({ logger: false });
@@ -227,7 +245,7 @@ describe("field complexity defaults", () => {
         expect(prepare).toHaveBeenCalledOnce();
         expect(prepareLatest).toHaveBeenCalledOnce();
         expect(query?.published.description).toBe(
-          "Published report from the root query feature. Application transform.",
+          "Published report. Second transform. Application transform.",
         );
         const names = Object.keys(query ?? {});
         expect(names).toEqual([...names].sort());
@@ -254,3 +272,32 @@ describe("field complexity defaults", () => {
     },
   );
 });
+
+it.each([Scope.REQUEST, Scope.TRANSIENT])(
+  "rejects a scoped schema transformer (%s)",
+  async (scope) => {
+    @Injectable({ scope })
+    class ScopedTransformer extends GraphQLSchemaTransformer {
+      transform(schema: GraphQLSchema) {
+        return schema;
+      }
+    }
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({
+          autoSchemaFile: undefined,
+          typeDefs: "type Query { greeting: String }",
+        }),
+      ],
+      providers: [ScopedTransformer],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await expect(app.init()).rejects.toThrow(
+        /ScopedTransformer must be a singleton/,
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);

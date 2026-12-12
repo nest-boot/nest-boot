@@ -103,6 +103,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@graphql-tools/utils": "^12.1.0",
     "@nest-boot/common": "workspace:^",
     "dataloader": "^2.2.3",
     "inflection": "^3.0.2"

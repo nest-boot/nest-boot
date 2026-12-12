@@ -9,7 +9,7 @@ import {
 } from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./graphql.module-definition.js";
-import { QueryFieldApolloDriver } from "./query-field-apollo.driver.js";
+import { SchemaTransformApolloDriver } from "./schema-transform-apollo.driver.js";
 import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 
 const graphqlOptionsModule = {
@@ -50,7 +50,7 @@ const graphqlOptionsModule = {
   imports: [
     graphqlOptionsModule,
     BaseGraphQLModule.forRootAsync({
-      driver: QueryFieldApolloDriver,
+      driver: SchemaTransformApolloDriver,
       imports: [graphqlOptionsModule, DiscoveryModule],
       inject: [MODULE_OPTIONS_TOKEN, GRAPHQL_RUNTIME_MODE],
       useFactory: (
