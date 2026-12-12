@@ -1,5 +1,33 @@
 # @nest-boot/eslint
 
+## 8.2.0
+
+### Minor Changes
+
+- a12cbd2: Remove `subscribers` from `DatabaseModuleOptions` (rejecting runtime `subscribers` options in `resolveDatabaseOptions`) in favor of `@Injectable()` `EventSubscriber` providers that register themselves via `em.getEventManager().registerSubscriber(this)` inside their owning domain module, and add `subscribers/*.subscriber.ts` role and layer-boundary checks to `@nest-boot/eslint/app`.
+- a2937fc: Register `@Repository(Entity)` classes directly in Nest module `providers` and optionally export them by class. Import `DatabaseModule` to supply the entity manager. Nest Boot discovers the entities and shares MikroORM's cached repository instances.
+  
+  Remove the `repositories` option from `forFeature` and `forFeatureAsync` and retire the ESLint rules that prohibited direct registration and repository exports.
+  
+  Extend `database-repository-definition` to flag explicit constructors, Nest property injection, and static members that conflict with repository provider registration.
+- 53a7320: Split the standalone `@nest-boot/eslint/base` preset from plugin-only `nestBoot.configs.recommended` (removing `@nest-boot/eslint/recommended`), enforce `max-lines` (`500` for general files and `1000` for tests and `test/**` fixtures with `skipBlankLines` and `skipComments`), allow unexported file-private top-level helper functions outside module files in `app` and `library` presets, and allow single-segment `kebab-case` topic-suffixed co-located test splits (`foo.<topic>.spec.*` and `foo.<topic>.spec-d.*`).
+- 2bb1a8c: Seal application and library layer dependency escape hatches (`utils/`, `enums/`, `schemas/`, `interfaces/`, `types/`, `connections/`, and Mastra provider persistence boundaries), add `nest-boot/queue-require-module-import` and `nest-boot/logger-no-direct-nestjs-import`, and upgrade structural lint diagnostics into actionable refactoring prompts.
+- b047351: Add the `nest-boot/graphql-require-description` ESLint rule to `@nest-boot/eslint` and add comprehensive GraphQL SDL descriptions across framework object types, interfaces, input types, enums (including enum values), connections, fields, queries, mutations, and arguments.
+- fb3ac46: Require services to access entities through repositories even when no custom repository has been declared.
+- 8b6fe74: Apply `database-prefer-repository` to entity access in resolvers, ordinary functions and other production code even when the entity has no repository. The rule no longer scans the TypeScript program for repository declarations. Existing repository, subscriber and test exemptions remain in effect.
+  
+  Move the workspace write-lock helper into `WorkspaceRepository`. Membership, invitation and workspace mutations keep the lock on their active transaction. Encapsulate the invitation email lookup and its temporary database role in `UserRepository`.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+- a3395a4: Share entry persistence checks between the app and library presets. Library entry points now report direct ORM handles and concrete repository imports, including repositories re-exported by other packages. The public preset exports and existing structure rule IDs are unchanged. Move file lifecycle and job history persistence behind services.
+- 5045088: Import `NestFactory` from `@nest-boot/common` for HTTP applications, standalone contexts and microservices. Only one bootstrap attempt is allowed per Node.js process, including CLI commands. Start another process after a failure or shutdown.
+  
+  Install `@nest-boot/repl` and move the `repl` import there from `@nest-boot/request-context`. Each session keeps its request context until exit and closes its Nest application on shutdown.
+
+### Patch Changes
+
+- ea75cd5: Translate the `@nest-boot/eslint` package `README.md` and all rule documentation pages under `docs/rules/` to English.
+- 46caab9: Ignore unrelated forRoot methods and check local metadata constants for missing root registrations.
+
 ## 8.1.0
 
 ### Minor Changes

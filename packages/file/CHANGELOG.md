@@ -1,5 +1,85 @@
 # @nest-boot/file
 
+## 8.3.0
+
+### Minor Changes
+
+- f486f9d: Add `LowercaseIdentifier`, `SnakeCaseIdentifier`, and `KebabCaseIdentifier` compile-time identifier validation types to `@nest-boot/common`, reuse `KebabCaseIdentifier` for `RoleName` and `PermissionName` in `@nest-boot/auth` (also rejecting trailing hyphens), enforce lowercase `snake_case` `field` names and required `replacement` mappings for non-entity aliases in `@nest-boot/graphql-connection`'s `ConnectionBuilder.addField()`, and rename `@nest-boot/file`'s `UserFileFilter` and `WorkspaceFileFilter` fields from `mimeType` and `createdAt` to `mime_type` and `created_at`.
+- facfa9d: Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Controller decorators cannot replace the class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
+  
+  Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
+  
+  Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+  
+  The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.
+- b44809d: Register managed file owners through `UserFileModule.forFeature([Owner])` or `WorkspaceFileModule.forFeature([Owner])`. Import each scope's module to expose its services and GraphQL operations. Configure the redirect controller and temporary upload resolver as synchronous options on `FileModule.forRoot` or `forRootAsync`. Add `createDynamicController` and `createDynamicResolver` for applying route and decorator options during module registration. A bare module import leaves signed downloads disabled until a root registration mounts the redirect controller.
+- c642464: Compose `mixinUserFileReferences` or `mixinWorkspaceFileReferences` on GraphQL owners to expose the existing paginated `files` field.
+- af39c37: Root FileModule registration always mounts signed downloads and the temporary upload mutation. Remove the boolean values from `fileRedirectController` and `temporaryFileUploadResolver`.
+- 4b48bb0: Map UserFile and WorkspaceFile as MikroORM subtypes in the shared file table. Create files through the scoped services and query File for cross-scope maintenance. Existing database schemas need a kind discriminator column.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+
+### Patch Changes
+
+- 5fb3e30: Use injected repositories for operations in the current request or transaction. Read JWT keys with isolated identity maps and insert new keys without flushing unrelated changes.
+- 780bd40: Use the task's database session for file imports and retention. Run job history synchronization and cleanup in an isolated system session.
+- b047351: Add the `nest-boot/graphql-require-description` ESLint rule to `@nest-boot/eslint` and add comprehensive GraphQL SDL descriptions across framework object types, interfaces, input types, enums (including enum values), connections, fields, queries, mutations, and arguments.
+- bc9a1c9: Use repositories for service persistence and remove the legacy ESLint suppressions. Support repository bindings for optionally mapped entities and explicit database sessions. Export the auth repositories used by application services. Applications that construct services manually must supply their repository dependencies. Nest-managed callers can continue injecting services as before.
+- 445bc32: Rename entity capability interfaces to `HasUser`, `HasWorkspace`, `HasWorkspaceMember`, `HasPosition`, and `HasSoftDelete`. Replace the corresponding `With` imports with `Has` imports. File reference owners use the renamed interfaces with the same scope and nullability requirements.
+  
+  Mixin functions, generated class names, and composed types such as `WithLoadBy` keep their existing names.
+- a4bfb22: Move entity authorization to the owner service. When upgrading, remove the manager and action arguments and call `CustomFieldService.applyValueChanges(owner, changes)` after authorizing the new or locked entity inside its transaction. The field service enforces workspace scope, field roles and value validation. Concurrent custom field reads batch definition queries by workspace and owner type within the request. Invitation lookups and file publication use the database transaction to scope their work.
+  
+  API key authentication now records `lastUsedAt` after validating the credential and its owner, before the business handler runs. Failed authentication leaves the timestamp unchanged. Remove any explicit registration of the former `ApiKeyUsageInterceptor` when upgrading.
+- a3395a4: Share entry persistence checks between the app and library presets. Library entry points now report direct ORM handles and concrete repository imports, including repositories re-exported by other packages. The public preset exports and existing structure rule IDs are unchanged. Move file lifecycle and job history persistence behind services.
+- 9f5919e: Export `getResourceOwnerType()` to read the entity class declared by `mixinTenant`. Personal and workspace files now declare their owners through the user and workspace mixins, preserving shared table access and orphan cleanup. Scoped file list criteria now accept the columns mapped by their file subtype, including in nested conditions. Define independent connections for `File`, `UserFile`, and `WorkspaceFile`.
+- Updated dependencies [7a43577]
+- Updated dependencies [a6cc986]
+- Updated dependencies [6c94bda]
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [af39c37]
+- Updated dependencies [fdb695c]
+- Updated dependencies [6ed3012]
+- Updated dependencies [a12cbd2]
+- Updated dependencies [5fb3e30]
+- Updated dependencies [a2937fc]
+- Updated dependencies [3c9d9e2]
+- Updated dependencies [b44809d]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [2924dea]
+- Updated dependencies [b047351]
+- Updated dependencies [60b0183]
+- Updated dependencies [af39c37]
+- Updated dependencies [2a4ca06]
+- Updated dependencies [152b01b]
+- Updated dependencies [3f052af]
+- Updated dependencies [bc9a1c9]
+- Updated dependencies [445bc32]
+- Updated dependencies [0d798eb]
+- Updated dependencies [3f71adf]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [36e6a04]
+- Updated dependencies [a4bfb22]
+- Updated dependencies [8b6fe74]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+- Updated dependencies [2264791]
+- Updated dependencies [9f5919e]
+  - @nest-boot/auth@8.9.0
+  - @nest-boot/common@8.2.0
+  - @nest-boot/graphql-connection@8.4.0
+  - @nest-boot/graphql@8.2.0
+  - @nest-boot/jwt@8.2.0
+  - @nest-boot/database@8.6.0
+  - @nest-boot/queue@8.5.0
+  - @nest-boot/request-context@8.2.0
+  - @nest-boot/validator@8.2.0
+  - @nest-boot/config@8.2.0
+  - @nest-boot/schedule@8.3.0
+
 ## 8.2.0
 
 ### Minor Changes

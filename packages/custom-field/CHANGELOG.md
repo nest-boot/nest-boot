@@ -1,5 +1,72 @@
 # @nest-boot/custom-field
 
+## 8.2.0
+
+### Minor Changes
+
+- ac45630: Register the custom field definition resolver as a native Nest provider when a domain registers owners with `CustomFieldModule.forFeature([Owner])`. The feature module also exports `CustomFieldService`, so domains can remove the additional bare import.
+  
+  Register the process-wide owner enum from the active feature modules before code-first schema generation. Start applications through `NestFactory` from `@nest-boot/common` and use a fresh process for each bootstrap.
+- a4bfb22: Move entity authorization to the owner service. When upgrading, remove the manager and action arguments and call `CustomFieldService.applyValueChanges(owner, changes)` after authorizing the new or locked entity inside its transaction. The field service enforces workspace scope, field roles and value validation. Concurrent custom field reads batch definition queries by workspace and owner type within the request. Invitation lookups and file publication use the database transaction to scope their work.
+  
+  API key authentication now records `lastUsedAt` after validating the credential and its owner, before the business handler runs. Failed authentication leaves the timestamp unchanged. Remove any explicit registration of the former `ApiKeyUsageInterceptor` when upgrading.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+- 11fa698: Share the GraphQL definition and `HasCustomFields` resolvers through `CustomFieldModule`. Each `forFeature([Owner])` call only registers owners and re-exports the shared module.
+  
+  Applications importing `CustomFieldModule` must register at least one owner across the application. Declare `implements: () => [HasCustomFields]` on owner object types to expose their field values.
+  
+  Replace TypeScript imports of `WithCustomFields` with `HasCustomFields`. The GraphQL interface name and existing fragments stay unchanged.
+
+### Patch Changes
+
+- 5872bcb: `mixinCustomFields` declares the `HasCustomFields` GraphQL interface on its abstract object type. GraphQL owners can inherit the interface from the mixin.
+- 5fb3e30: Use injected repositories for operations in the current request or transaction. Read JWT keys with isolated identity maps and insert new keys without flushing unrelated changes.
+- b047351: Add the `nest-boot/graphql-require-description` ESLint rule to `@nest-boot/eslint` and add comprehensive GraphQL SDL descriptions across framework object types, interfaces, input types, enums (including enum values), connections, fields, queries, mutations, and arguments.
+- bc9a1c9: Use repositories for service persistence and remove the legacy ESLint suppressions. Support repository bindings for optionally mapped entities and explicit database sessions. Export the auth repositories used by application services. Applications that construct services manually must supply their repository dependencies. Nest-managed callers can continue injecting services as before.
+- Updated dependencies [7a43577]
+- Updated dependencies [a6cc986]
+- Updated dependencies [6c94bda]
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [af39c37]
+- Updated dependencies [fdb695c]
+- Updated dependencies [6ed3012]
+- Updated dependencies [a12cbd2]
+- Updated dependencies [5fb3e30]
+- Updated dependencies [a2937fc]
+- Updated dependencies [3c9d9e2]
+- Updated dependencies [b44809d]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [2924dea]
+- Updated dependencies [b047351]
+- Updated dependencies [60b0183]
+- Updated dependencies [af39c37]
+- Updated dependencies [2a4ca06]
+- Updated dependencies [3f052af]
+- Updated dependencies [bc9a1c9]
+- Updated dependencies [445bc32]
+- Updated dependencies [0d798eb]
+- Updated dependencies [3f71adf]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [36e6a04]
+- Updated dependencies [a4bfb22]
+- Updated dependencies [8b6fe74]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+- Updated dependencies [2264791]
+- Updated dependencies [9f5919e]
+  - @nest-boot/auth@8.9.0
+  - @nest-boot/common@8.2.0
+  - @nest-boot/graphql-connection@8.4.0
+  - @nest-boot/graphql@8.2.0
+  - @nest-boot/database@8.6.0
+  - @nest-boot/request-context@8.2.0
+  - @nest-boot/validator@8.2.0
+  - @nest-boot/schedule@8.3.0
+
 ## 8.1.0
 
 ### Minor Changes

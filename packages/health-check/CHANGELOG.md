@@ -1,3 +1,30 @@
+## 8.2.0
+
+### Minor Changes
+
+- facfa9d: Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Controller decorators cannot replace the class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
+  
+  Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
+  
+  Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+  
+  The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.
+- 3f052af: Mount metrics and health HTTP endpoints with `forRoot()` or `forRootAsync()`. Configure their paths and class decorators at registration time. Bare imports provide services and registries without mounting routes.
+  
+  Applications that register the exported controllers directly must supply their module route prefix. The controllers now handle GET at the module root.
+
+### Patch Changes
+
+- af39c37: Use module extras defaults when an application omits a structural option or explicitly passes `undefined`.
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [b44809d]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [5045088]
+  - @nest-boot/common@8.2.0
+
 ## 8.1.0
 
 ### Minor Changes

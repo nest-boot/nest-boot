@@ -1,5 +1,46 @@
 # @nest-boot/jwt
 
+## 8.2.0
+
+### Minor Changes
+
+- facfa9d: Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Controller decorators cannot replace the class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
+  
+  Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
+  
+  Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+  
+  The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.
+- 152b01b: Mount JWKS with `JwtModule.forRoot()` or `forRootAsync()`. Configure `path` and `decorators` at registration. Configure `issuer`, `alg`, `rotationInterval`, and `gracePeriod` directly or through the options factory. Bare module imports expose `JwtService` without mounting HTTP routes.
+
+### Patch Changes
+
+- 5fb3e30: Use injected repositories for operations in the current request or transaction. Read JWT keys with isolated identity maps and insert new keys without flushing unrelated changes.
+- af39c37: Use module extras defaults when an application omits a structural option or explicitly passes `undefined`.
+- bc9a1c9: Use repositories for service persistence and remove the legacy ESLint suppressions. Support repository bindings for optionally mapped entities and explicit database sessions. Export the auth repositories used by application services. Applications that construct services manually must supply their repository dependencies. Nest-managed callers can continue injecting services as before.
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [6ed3012]
+- Updated dependencies [a12cbd2]
+- Updated dependencies [a2937fc]
+- Updated dependencies [b44809d]
+- Updated dependencies [b047351]
+- Updated dependencies [3f052af]
+- Updated dependencies [bc9a1c9]
+- Updated dependencies [445bc32]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [36e6a04]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+- Updated dependencies [2264791]
+- Updated dependencies [9f5919e]
+  - @nest-boot/common@8.2.0
+  - @nest-boot/database@8.6.0
+  - @nest-boot/config@8.2.0
+  - @nest-boot/crypt@8.2.0
+
 ## 8.1.0
 
 ### Minor Changes

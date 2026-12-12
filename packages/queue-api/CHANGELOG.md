@@ -1,5 +1,71 @@
 # @nest-boot/queue-api
 
+## 8.3.0
+
+### Minor Changes
+
+- facfa9d: Register HTTP endpoints with `createDynamicController(Base, decorators?, name?)` and Nest's `Controller` decorator. Controller decorators cannot replace the class. `MastraController` is now abstract. Register the HTTP endpoints through `MastraServerModule.forRoot()` or `forRootAsync()`.
+  
+  Use the `*ModuleExtrasOptions` types for synchronous registration options in Auth, File, Health Check, JWT, Mastra Server, Metrics, and Queue API.
+  
+  Reuse the configured JWKS path in global prefix exclusions. `JwtService.jwksPath` has been removed.
+  
+  The `setExtras()` transform can access the options host as its third argument. File shares its download path through this host.
+- 07b2bc2: Register job queries with `QueueApiModule.forRoot()` or `forRootAsync()`. Set resolver decorators on the registration options. Feature modules can import `QueueApiModule` for job services.
+  
+  Remove `withDynamicController` and `withDynamicResolver`. Use `createDynamicController` or `createDynamicResolver` when declaring controllers and providers.
+
+### Patch Changes
+
+- af39c37: Use `createDynamicResolver(BaseResolver, decorators)` to apply class decorators during resolver registration. It returns the base resolver when the decorators array is empty and rejects class replacements.
+- 780bd40: Use the task's database session for file imports and retention. Run job history synchronization and cleanup in an isolated system session.
+- b047351: Add the `nest-boot/graphql-require-description` ESLint rule to `@nest-boot/eslint` and add comprehensive GraphQL SDL descriptions across framework object types, interfaces, input types, enums (including enum values), connections, fields, queries, mutations, and arguments.
+- af39c37: Use module extras defaults when an application omits a structural option or explicitly passes `undefined`.
+- bc9a1c9: Use repositories for service persistence and remove the legacy ESLint suppressions. Support repository bindings for optionally mapped entities and explicit database sessions. Export the auth repositories used by application services. Applications that construct services manually must supply their repository dependencies. Nest-managed callers can continue injecting services as before.
+- a3395a4: Share entry persistence checks between the app and library presets. Library entry points now report direct ORM handles and concrete repository imports, including repositories re-exported by other packages. The public preset exports and existing structure rule IDs are unchanged. Move file lifecycle and job history persistence behind services.
+- Updated dependencies [7a43577]
+- Updated dependencies [a6cc986]
+- Updated dependencies [6c94bda]
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [af39c37]
+- Updated dependencies [fdb695c]
+- Updated dependencies [6ed3012]
+- Updated dependencies [a12cbd2]
+- Updated dependencies [5fb3e30]
+- Updated dependencies [a2937fc]
+- Updated dependencies [3c9d9e2]
+- Updated dependencies [b44809d]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [2924dea]
+- Updated dependencies [b047351]
+- Updated dependencies [60b0183]
+- Updated dependencies [af39c37]
+- Updated dependencies [2a4ca06]
+- Updated dependencies [3f052af]
+- Updated dependencies [bc9a1c9]
+- Updated dependencies [445bc32]
+- Updated dependencies [0d798eb]
+- Updated dependencies [3f71adf]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [36e6a04]
+- Updated dependencies [a4bfb22]
+- Updated dependencies [8b6fe74]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+- Updated dependencies [2264791]
+- Updated dependencies [9f5919e]
+  - @nest-boot/auth@8.9.0
+  - @nest-boot/common@8.2.0
+  - @nest-boot/graphql-connection@8.4.0
+  - @nest-boot/graphql@8.2.0
+  - @nest-boot/database@8.6.0
+  - @nest-boot/queue@8.5.0
+  - @nest-boot/request-context@8.2.0
+
 ## 8.2.0
 
 ### Minor Changes
