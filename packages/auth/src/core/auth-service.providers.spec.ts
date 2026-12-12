@@ -35,7 +35,7 @@ describe("auth service execution boundaries", () => {
     const { em } = createWorkspaceServices();
     const { em: isolated } = createWorkspaceServices();
     Object.assign(isolated, { clearSessionContext: vi.fn() });
-    em.fork.mockReturnValue(isolated);
+    em.fork.mockReturnValueOnce(isolated).mockReturnValue(em);
     const session = {
       role: "authenticated",
       variables: { "app.auth.user.id": "user-1" },
@@ -62,7 +62,7 @@ describe("auth service execution boundaries", () => {
           ownerType: "user",
           user,
         });
-        await service.recordUsage(apiKey);
+        await service.captureUsage(apiKey)();
         expect(isolated.clearSessionContext).toHaveBeenCalledOnce();
         expect(isolated.findOne).toHaveBeenCalledTimes(2);
         expect(em.findOne).not.toHaveBeenCalled();

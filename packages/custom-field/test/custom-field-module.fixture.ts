@@ -1,4 +1,4 @@
-import { MikroORM } from "@mikro-orm/core";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
 import { AuthModule } from "@nest-boot/auth";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module, type ModuleMetadata } from "@nestjs/common";
@@ -21,7 +21,11 @@ export function compileCustomFieldModule(
 ) {
   return Test.createTestingModule({ imports }, options)
     .overrideProvider(CustomFieldDefinitionRepository)
-    .useValue(testRepositories().customFieldDefinition)
+    .useFactory({
+      inject: [EntityManager],
+      factory: (em: EntityManager) =>
+        testRepositories(em).customFieldDefinition,
+    })
     .overrideProvider(MikroORM)
     .useValue({
       em: {

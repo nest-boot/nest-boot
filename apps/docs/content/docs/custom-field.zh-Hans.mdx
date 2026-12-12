@@ -185,12 +185,14 @@ export class UpdateIssueInput extends ZodPartialType(
 
 ## 在事务内写入字段值（`applyValueChanges`）
 
-在宿主实体的领域 Service 中注入 `CustomFieldService`，并在 `this.em.transactional(async (em) => { ... })` 事务回调内部调用 `this.customFieldService.applyValueChanges(em, owner, action, changes)`：
+在宿主实体的领域 Service 中注入 `CustomFieldService`，并在 `this.em.transactional(async (em) => { ... })` 事务回调内部调用 `this.customFieldService.applyValueChanges(owner, action, changes)`：
 
 > **强制事务与创建校验铁律**：
 >
 > 1. `applyValueChanges` 必须在活跃事务内调用（否则立即抛出 `"Custom field changes require a transaction"`），因为它需要按 UUID 升序对工作区内的 `CustomFieldDefinition` 行加 `LockMode.PESSIMISTIC_READ` 共享锁以防止并发定义变更竞态。
-> 2. **在 `"create"` 创建分支中必须始终调用 `applyValueChanges(em, owner, "create", input.customFields ?? [])`**——即使客户端未传 `customFields`，也必须执行该调用以强制校验所有 `validations.required: true` 的必填自定义字段！
+> 2. **在 `"create"` 创建分支中必须始终调用 `applyValueChanges(owner, "create", input.customFields ?? [])`**——即使客户端未传 `customFields`，也必须执行该调用以强制校验所有 `validations.required: true` 的必填自定义字段！
+
+使用 `await manager.begin()` 手动开启事务时，将该 manager 作为第一个参数传入，确保定义行的锁落在同一条连接上。
 
 ```typescript title="src/app/issue/services/issue.service.ts"
 import { EntityManager, LockMode } from "@mikro-orm/core";
@@ -220,7 +222,6 @@ export class IssueService {
       });
       authorize("create", issue);
       await this.customFieldService.applyValueChanges(
-        em,
         issue,
         "create",
         input.customFields ?? [],
@@ -247,7 +248,6 @@ export class IssueService {
       }
       if (input.customFields !== undefined && input.customFields !== null) {
         await this.customFieldService.applyValueChanges(
-          em,
           issue,
           "update",
           input.customFields,

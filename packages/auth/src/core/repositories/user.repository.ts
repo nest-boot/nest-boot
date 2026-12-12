@@ -1,6 +1,5 @@
-import { EntityManager } from "@mikro-orm/core";
+import type { EntityManager } from "@mikro-orm/core";
 import { EntityRepository, Repository } from "@nest-boot/database";
-import { RequestContext } from "@nest-boot/request-context";
 
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../entities/user.entity.js";
@@ -22,10 +21,7 @@ export class UserRepository extends EntityRepository<User> {
       return user ? String(user.id) : null;
     };
     const current = em.getContext(false);
-    if (!current.getSessionContext() && !current.global) {
-      return await read(current);
-    }
-    if (!current.isInTransaction()) {
+    if (!current.getSessionContext() || !current.isInTransaction()) {
       return await runAuthQuery(em, read);
     }
     // Reuse the locked transaction's connection. The isolated identity lookup
@@ -34,30 +30,24 @@ export class UserRepository extends EntityRepository<User> {
       useContext: false,
       keepTransactionContext: true,
     });
-    const run = () =>
-      reader.transactional(async (manager) => {
-        const connection = manager.getConnection();
-        const transaction = manager.getTransactionContext();
-        const [{ role }]: { role: string }[] = await connection.execute(
-          "select current_user as role",
-          [],
-          "all",
-          transaction,
-        );
-        await connection.execute("set local role none", [], "run", transaction);
-        RequestContext.set(EntityManager, manager);
-        const result = await read(manager);
-        await connection.execute(
-          `set local role "${role.replaceAll('"', '""')}"`,
-          [],
-          "run",
-          transaction,
-        );
-        return result;
-      });
-    return await RequestContext.run(
-      run,
-      RequestContext.isActive() ? undefined : { type: "invitation-identity" },
-    );
+    return await reader.transactional(async (manager) => {
+      const connection = manager.getConnection();
+      const transaction = manager.getTransactionContext();
+      const [{ role }]: { role: string }[] = await connection.execute(
+        "select current_user as role",
+        [],
+        "all",
+        transaction,
+      );
+      await connection.execute("set local role none", [], "run", transaction);
+      const result = await read(manager);
+      await connection.execute(
+        `set local role "${role.replaceAll('"', '""')}"`,
+        [],
+        "run",
+        transaction,
+      );
+      return result;
+    });
   }
 }

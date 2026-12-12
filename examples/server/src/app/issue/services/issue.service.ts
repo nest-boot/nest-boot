@@ -216,7 +216,6 @@ export class IssueService {
             position,
           });
           await this.customFieldService.applyValueChanges(
-            em,
             issue,
             'create',
             customFields ?? [],
@@ -301,7 +300,6 @@ export class IssueService {
               : await this.findAssignee(current.id, assigneeId);
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
-              em,
               issue,
               'update',
               customFields,

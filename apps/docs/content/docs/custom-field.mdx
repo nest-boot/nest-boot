@@ -185,12 +185,14 @@ Each `CustomFieldDefinition` stores optional `readRoles: WorkspaceRole[] | null`
 
 ## Transactional Value Changes (`applyValueChanges`)
 
-Inject `CustomFieldService` into the owner entity's domain Service and call `this.customFieldService.applyValueChanges(em, owner, action, changes)` **inside** `this.em.transactional(async (em) => { ... })`:
+Inject `CustomFieldService` into the owner entity's domain Service and call `this.customFieldService.applyValueChanges(owner, action, changes)` **inside** `this.em.transactional(async (em) => { ... })`:
 
 > **Mandatory Transaction & Create Rules**:
 >
 > 1. `applyValueChanges` **throws an error** (`"Custom field changes require a transaction"`) if `em.isInTransaction()` is `false`, because it acquires `LockMode.PESSIMISTIC_READ` locks on active `CustomFieldDefinition` rows in deterministic UUID order.
-> 2. **Always invoke `applyValueChanges(em, owner, "create", input.customFields ?? [])` on creation**—even when the client omits `customFields`—so `validations.required: true` definitions on that `ownerType` are enforced!
+> 2. **Always invoke `applyValueChanges(owner, "create", input.customFields ?? [])` on creation**—even when the client omits `customFields`—so `validations.required: true` definitions on that `ownerType` are enforced!
+
+For a transaction opened manually with `await manager.begin()`, pass that manager as the first argument so definition locks use the same connection.
 
 ```typescript title="src/app/issue/services/issue.service.ts"
 import { EntityManager, LockMode } from "@mikro-orm/core";
@@ -220,7 +222,6 @@ export class IssueService {
       });
       authorize("create", issue);
       await this.customFieldService.applyValueChanges(
-        em,
         issue,
         "create",
         input.customFields ?? [],
@@ -247,7 +248,6 @@ export class IssueService {
       }
       if (input.customFields !== undefined && input.customFields !== null) {
         await this.customFieldService.applyValueChanges(
-          em,
           issue,
           "update",
           input.customFields,

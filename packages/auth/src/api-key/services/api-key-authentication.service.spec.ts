@@ -49,6 +49,8 @@ function fixture() {
   };
   const em = {
     getContext: vi.fn().mockReturnThis(),
+    fork: vi.fn().mockReturnThis(),
+    clearSessionContext: vi.fn(),
     getSessionContext: vi.fn(),
     findOne: vi.fn((entity: object) =>
       Promise.resolve(
@@ -201,7 +203,7 @@ describe("API-key authentication", () => {
     it(`records usage only for the ${scope} subtype`, async () => {
       const { service, userKey, memberKey, em } = fixture();
       const key = scope === "user" ? userKey : memberKey;
-      await expect(service.recordUsage(key)).resolves.toBe(key);
+      await expect(service.captureUsage(key)()).resolves.toBe(key);
       expect(em.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
         ApiKey,
         {
@@ -256,7 +258,7 @@ describe("API-key authentication", () => {
       updatedAt: userKey.updatedAt,
     };
     em.nativeUpdate.mockRejectedValueOnce(new Error("Usage write failed"));
-    await expect(service.recordUsage(userKey)).rejects.toThrow(
+    await expect(service.captureUsage(userKey)()).rejects.toThrow(
       "Usage write failed",
     );
     expect(userKey).toMatchObject(before);

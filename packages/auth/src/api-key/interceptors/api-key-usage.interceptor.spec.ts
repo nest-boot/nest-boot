@@ -16,7 +16,6 @@ describe("ApiKeyUsageInterceptor", () => {
     const recordUsage = vi.fn().mockResolvedValue(apiKey);
     const service = {
       captureUsage: vi.fn(() => recordUsage),
-      recordUsage,
     } as unknown as Mocked<ApiKeyAuthenticationService>;
     await RequestContext.run(
       async () => {

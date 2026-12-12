@@ -1,5 +1,6 @@
 import {
   EntityManager,
+  type EntityRepository,
   LockMode,
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
@@ -23,7 +24,6 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import DataLoader from "dataloader";
 import { z } from "zod";
 
 import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
@@ -46,13 +46,14 @@ import { parseCustomFieldInput } from "../utils/parse-custom-field-input.util.js
 import { parseValidations } from "../utils/parse-validations.util.js";
 import { validateValue } from "../utils/validate-value.util.js";
 
+type ValueChanges = [
+  owner: CustomFieldOwner,
+  action: "create" | "update",
+  input: CustomFieldChange[],
+];
+
 @Injectable()
 export class CustomFieldService {
-  private readonly definitionLoaders = new WeakMap<
-    EntityManager,
-    Map<string, DataLoader<string, CustomFieldDefinition | null>>
-  >();
-
   constructor(
     private readonly customFieldDefinitionRepository: CustomFieldDefinitionRepository,
     private readonly cm: ConnectionManager,
@@ -232,36 +233,6 @@ export class CustomFieldService {
     }
     return type;
   }
-  private definitionLoader(workspace: string, ownerType: string) {
-    const em = this.em.getContext();
-    let scopes = this.definitionLoaders.get(em);
-    if (!scopes) {
-      scopes = new Map();
-      this.definitionLoaders.set(em, scopes);
-    }
-    const scope = `${workspace}:${ownerType}`;
-    let loader = scopes.get(scope);
-    if (!loader) {
-      // The batch may dispatch after another manager becomes current.
-      const definitions = this.customFieldDefinitionRepository.withManager(em);
-      loader = new DataLoader<string, CustomFieldDefinition | null>(
-        async (keys) => {
-          const rows = await definitions.find({
-            workspace,
-            ownerType,
-            key: { $in: [...new Set(keys)] },
-          });
-          const byKey = new Map(rows.map((d) => [d.key, d]));
-          return keys.map((key) => byKey.get(key) ?? null);
-        },
-        // A later mutation in this request can rename or delete a definition.
-        { cache: false },
-      );
-      scopes.set(scope, loader);
-    }
-    return loader;
-  }
-
   private matchesRoles(
     allowed: WorkspaceRole[] | null,
     roles: WorkspaceRole[],
@@ -277,8 +248,11 @@ export class CustomFieldService {
     }
     authorize("read", owner);
     parseCustomFieldInput(customFieldKeysSchema, keys);
-    const loader = this.definitionLoader(owner.workspace.id, ownerType);
-    const definitions = await Promise.all(keys.map((key) => loader.load(key)));
+    const definitions = await this.customFieldDefinitionRepository.loadByKeys(
+      owner.workspace.id,
+      ownerType,
+      keys,
+    );
     const roles =
       (RequestContext.isActive()
         ? RequestContext.get(WorkspaceMember)?.roles
@@ -291,19 +265,42 @@ export class CustomFieldService {
   }
   /**
    * Applies a patch in the caller's owner transaction, including initial required fields.
-   * @param em - Transaction holding the owner row.
    * @param owner - New or locked entity.
    * @param action - Resource operation performed by the caller.
    * @param input - Changes addressed by definition ID or key.
    */
-  async applyValueChanges(
-    em: EntityManager,
+  applyValueChanges(
+    owner: CustomFieldOwner,
+    action: "create" | "update",
+    input: CustomFieldChange[],
+  ): Promise<void>;
+  /**
+   * Applies changes in an explicitly managed owner transaction, including one opened with begin().
+   * @param em - Manager holding the owner transaction.
+   * @param changes - Owner, action and requested changes.
+   */
+  applyValueChanges(em: EntityManager, ...changes: ValueChanges): Promise<void>;
+  applyValueChanges(
+    ...args: ValueChanges | [EntityManager, ...ValueChanges]
+  ): Promise<void> {
+    if (args.length === 4) {
+      const [em, ...changes] = args;
+      return this.applyChanges(
+        this.customFieldDefinitionRepository.withManager(em),
+        ...changes,
+      );
+    }
+    return this.applyChanges(this.customFieldDefinitionRepository, ...args);
+  }
+
+  private async applyChanges(
+    definitions: EntityRepository<CustomFieldDefinition>,
     owner: CustomFieldOwner,
     action: "create" | "update",
     input: CustomFieldChange[],
   ) {
     const ownerType = this.ownerTypeOf(owner);
-    if (!em.isInTransaction()) {
+    if (!definitions.getEntityManager().isInTransaction()) {
       throw new Error("Custom field changes require a transaction");
     }
     if (owner.workspace.id !== this.workspace.id) {
@@ -319,12 +316,10 @@ export class CustomFieldService {
         ? RequestContext.get(WorkspaceMember)?.roles
         : undefined) ?? [];
     const workspace = owner.workspace.id;
-    const defs = await this.customFieldDefinitionRepository
-      .withManager(em)
-      .find(
-        { workspace, ownerType },
-        { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "asc" } },
-      );
+    const defs = await definitions.find(
+      { workspace, ownerType },
+      { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "asc" } },
+    );
     const byKey = new Map(defs.map((d) => [d.key, d]));
     const byId = new Map(defs.map((d) => [d.id, d]));
     const values = new Map(

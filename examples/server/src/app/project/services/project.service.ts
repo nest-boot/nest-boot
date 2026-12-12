@@ -128,7 +128,6 @@ export class ProjectService {
         lastModifiedBy: actor,
       });
       await this.customFieldService.applyValueChanges(
-        em,
         project,
         'create',
         customFields ?? [],
@@ -159,7 +158,6 @@ export class ProjectService {
           }
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
-              em,
               project,
               'update',
               customFields,

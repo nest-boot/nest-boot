@@ -156,29 +156,15 @@ export class ApiKeyAuthenticationService {
       manager.clearSessionContext();
     }
     const repository = this.apiKeyRepository.withManager(manager);
-    return () => this.writeUsage(repository, apiKey);
-  }
-
-  /**
-   * Records successful use for the credential's concrete owner type without recreating removed rows.
-   * @param apiKey - API key whose metadata is being accessed.
-   * @returns Key metadata after recording its last-used timestamp.
-   */
-  async recordUsage(apiKey: ApiKeyRecord): Promise<ApiKeyRecord> {
-    return await this.writeUsage(this.apiKeyRepository, apiKey);
-  }
-
-  private async writeUsage(
-    repository: Pick<ApiKeyRepository, "nativeUpdate">,
-    apiKey: ApiKeyRecord,
-  ): Promise<ApiKeyRecord> {
-    const now = new Date();
-    await repository.nativeUpdate(
-      { id: apiKey.id, ownerType: apiKey.ownerType },
-      { lastUsedAt: now, updatedAt: now },
-    );
-    apiKey.lastUsedAt = now;
-    apiKey.updatedAt = now;
-    return apiKey;
+    return async () => {
+      const now = new Date();
+      await repository.nativeUpdate(
+        { id: apiKey.id, ownerType: apiKey.ownerType },
+        { lastUsedAt: now, updatedAt: now },
+      );
+      apiKey.lastUsedAt = now;
+      apiKey.updatedAt = now;
+      return apiKey;
+    };
   }
 }

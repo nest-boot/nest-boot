@@ -71,7 +71,6 @@ const project = this.projectRepository.create({
   name: input.name,
 });
 await this.customFieldService.applyValueChanges(
-  em,
   project,
   "create",
   input.customFields ?? [],
@@ -81,7 +80,6 @@ em.persist(project);
 // On update: apply patch when customFields is provided
 if (input.customFields?.length) {
   await this.customFieldService.applyValueChanges(
-    em,
     project,
     "update",
     input.customFields,

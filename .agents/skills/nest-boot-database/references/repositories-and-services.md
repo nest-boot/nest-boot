@@ -1,6 +1,8 @@
 # Repositories, Services, Batch Loading & Joins
 
-Use `repository.withManager(em)` when an operation must run on an explicit fork or transaction. A feature that owns an optional table can register its repository with `@Repository(Entity, { autoLoadEntity: false })`. Its provider resolves to null while the entity is unmapped.
+Injected repositories follow the current request and the active `em.transactional(...)` callback automatically. Use them directly inside that callback. Use `repository.withManager(em)` when a query must run on a specific manager, such as a manually opened transaction or a deferred audit write that must retain the originating database identity.
+
+A feature that owns an optional table can register its repository with `@Repository(Entity, { autoLoadEntity: false })`. Its provider resolves to null while the entity is unmapped.
 
 ## Custom Repositories (`@Repository(Entity)`)
 

@@ -25,12 +25,12 @@ import { RequestContext } from "@nest-boot/request-context";
 
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import { CustomFieldType } from "../../src/enums/custom-field-type.enum.js";
+import { CustomFieldDefinitionRepository } from "../../src/repositories/custom-field-definition.repository.js";
 import { CustomFieldRetentionScheduler } from "../../src/schedulers/custom-field-retention.scheduler.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import { CustomFieldRetentionService } from "../../src/services/custom-field-retention.service.js";
 import type { CustomFieldOwnerClass } from "../../src/types/custom-field-owner-class.type.js";
 import { mixinCustomFields } from "../../src/utils/mixin-custom-fields.util.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 @Entity()
 @Filter({ name: "active", cond: { deletedAt: null }, default: true })
@@ -105,7 +105,7 @@ async function createFixture() {
   };
   const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
   const service = new CustomFieldService(
-    testRepositories(orm.em).customFieldDefinition,
+    new CustomFieldDefinitionRepository(orm.em, CustomFieldDefinition),
     new ConnectionManager(em),
     em,
     owners,
@@ -245,6 +245,27 @@ it("keeps the caller's definition unchanged after a conflicting rename", async (
   });
 });
 
+it("keeps writes on an explicitly supplied transaction until the caller commits", async () => {
+  await withFixture(async ({ em, issue, service, definitionInput }) => {
+    const definition = await service.createDefinition(definitionInput);
+    const tx = em.fork();
+    await tx.begin();
+    try {
+      const owner = await tx.findOneOrFail(Issue, issue.id);
+      await service.applyValueChanges(tx, owner, "update", [
+        { key: definition.key, value: "3" },
+      ]);
+      await tx.flush();
+      expect(owner.customFields).toEqual({ [definition.id]: 3 });
+    } finally {
+      await tx.rollback();
+    }
+    expect(
+      (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
+    ).toEqual({});
+  });
+});
+
 it("creates, patches, renames and clears a persisted custom field", async () => {
   await withFixture(async ({ em, issue, service, definitionInput }) => {
     const definition = await service.createDefinition(definitionInput);
@@ -256,8 +277,8 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
     expect(await service.getDefinition(definition.id)).toBe(definition);
     em.clear();
     const owner = await em.findOneOrFail(Issue, issue.id);
-    await em.transactional((tx) =>
-      service.applyValueChanges(tx, owner, "update", [
+    await em.transactional(() =>
+      service.applyValueChanges(owner, "update", [
         { key: "estimate", value: "3" },
       ]),
     );
@@ -279,14 +300,14 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
       expect.objectContaining({ jsonValue: 3 }),
     ]);
     await expect(
-      em.transactional((tx) =>
-        service.applyValueChanges(tx, owner, "update", [
+      em.transactional(() =>
+        service.applyValueChanges(owner, "update", [
           { key: "points", value: "0" },
         ]),
       ),
     ).rejects.toThrow();
-    await em.transactional((tx) =>
-      service.applyValueChanges(tx, owner, "update", [
+    await em.transactional(() =>
+      service.applyValueChanges(owner, "update", [
         { definitionId: definition.id, value: null },
       ]),
     );
@@ -355,12 +376,12 @@ it("hides a deleted definition immediately and purges its values in batches", as
         status: 404,
       });
       const newIssue = em.create(Issue, { workspace });
-      await em.transactional((tx) =>
-        service.applyValueChanges(tx, newIssue, "create", []),
+      await em.transactional(() =>
+        service.applyValueChanges(newIssue, "create", []),
       );
       await expect(
-        em.transactional((tx) =>
-          service.applyValueChanges(tx, newIssue, "update", [
+        em.transactional(() =>
+          service.applyValueChanges(newIssue, "update", [
             { definitionId: removed.id, value: "88" },
           ]),
         ),
@@ -368,14 +389,14 @@ it("hides a deleted definition immediately and purges its values in batches", as
       const replacement = await service.createDefinition(definitionInput);
       expect(replacement.id).not.toBe(removed.id);
       await em.transactional(async (tx) => {
-        await service.applyValueChanges(tx, newIssue, "create", [
+        await service.applyValueChanges(newIssue, "create", [
           { key: removed.key, value: "42" },
         ]);
         tx.persist(newIssue);
       });
       const scheduler = new CustomFieldRetentionScheduler(
         new CustomFieldRetentionService(
-          testRepositories(orm.em).customFieldDefinition,
+          new CustomFieldDefinitionRepository(orm.em, CustomFieldDefinition),
           em,
           owners,
         ),
@@ -457,7 +478,7 @@ it("only updates the selected workspace when owners share a local ID", async () 
     await em.flush();
 
     await new CustomFieldRetentionService(
-      testRepositories(orm.em).customFieldDefinition,
+      new CustomFieldDefinitionRepository(orm.em, CustomFieldDefinition),
       em,
       owners,
     ).purgeDeletedFieldValues();
@@ -494,16 +515,14 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
         validations: { required: true },
       });
       await expect(
-        service.applyValueChanges(em, issue, "update", []),
+        service.applyValueChanges(issue, "update", []),
       ).rejects.toThrow("require a transaction");
       await expect(
-        em.transactional((tx) =>
-          service.applyValueChanges(tx, issue, "update", []),
-        ),
+        em.transactional(() => service.applyValueChanges(issue, "update", [])),
       ).rejects.toThrow("Missing required");
       await expect(
-        em.transactional((tx) =>
-          service.applyValueChanges(tx, issue, "update", [
+        em.transactional(() =>
+          service.applyValueChanges(issue, "update", [
             { definitionId: definition.id, value: "1" },
             { key: definition.key, value: "2" },
           ]),
@@ -533,9 +552,7 @@ it("rejects invalid changes and keeps definition management scoped to the worksp
         }),
       ).rejects.toMatchObject({ status: 404 });
       await expect(
-        em.transactional((tx) =>
-          service.applyValueChanges(tx, issue, "update", []),
-        ),
+        em.transactional(() => service.applyValueChanges(issue, "update", [])),
       ).rejects.toMatchObject({ status: 403 });
     },
   );
@@ -554,8 +571,8 @@ it("rejects invalid database strings before storing a definition or owner value"
       service.updateDefinition({ id: definition.id, description: "\uDC00" }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
-      em.transactional((tx) =>
-        service.applyValueChanges(tx, issue, "update", [
+      em.transactional(() =>
+        service.applyValueChanges(issue, "update", [
           {
             key: definition.key,
             value: JSON.stringify({ nested: ["\uD800"] }),
@@ -673,8 +690,8 @@ it("requires a matching membership and instance permission for each submitted fi
         key: "open",
       });
       const update = (value: number | null) =>
-        em.transactional((tx) =>
-          service.applyValueChanges(tx, issue, "update", [
+        em.transactional(() =>
+          service.applyValueChanges(issue, "update", [
             { key: open.key, value: "1" },
             {
               definitionId: secret.id,
@@ -710,8 +727,8 @@ it("requires a matching membership and instance permission for each submitted fi
           conditions: { id: "another-issue" },
         },
       ]);
-      await em.transactional((tx) =>
-        service.applyValueChanges(tx, issue, "create", [
+      await em.transactional(() =>
+        service.applyValueChanges(issue, "create", [
           { key: secret.key, value: "2" },
         ]),
       );
@@ -747,8 +764,8 @@ it("revokes stored role grants until the same workspace role is registered again
           writeRoles: ["finance"],
         });
         const write = (value: number) =>
-          em.transactional((tx) =>
-            service.applyValueChanges(tx, issue, "update", [
+          em.transactional(() =>
+            service.applyValueChanges(issue, "update", [
               { key: field.key, value: String(value) },
             ]),
           );
