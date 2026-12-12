@@ -409,7 +409,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
           (
             await workspaceFiles.listWorkspaceFiles(
               args,
-              { id: file.id },
+              { workspace: workspace.id, createdBy: null },
               { owner: note },
             )
           ).edges.map(({ node }) => node.id),
@@ -425,7 +425,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
           (
             await userFiles.listUserFiles(
               args,
-              { id: personalFile.id },
+              { user: user.id, filename: personalFile.filename },
               { owner: draft },
             )
           ).edges.map(({ node }) => node.id),

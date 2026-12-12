@@ -34,13 +34,14 @@ import type { UploadFileInput } from "../interfaces/upload-file-input.interface.
 import { FileRepository } from "../repositories/file.repository.js";
 import { FileReferenceRepository } from "../repositories/file-reference.repository.js";
 import { filenameSchema } from "../schemas/filename.schema.js";
+import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import { FileLifecycleService } from "./file-lifecycle.service.js";
 import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
 
 interface ScopedFileConfig<TFile extends File> {
   subjectType: Type<TFile>;
-  scopeWhere: FilterQuery<File>;
+  scopeWhere: ScopedFileWhere<NoInfer<TFile>>;
 }
 
 @Injectable()
@@ -94,7 +95,7 @@ export class FileService {
       connection: Type<ConnectionInterface<File>>;
     },
     args: ConnectionArgsInterface<File> & { used?: boolean },
-    where: FilterQuery<File> = {},
+    where: ScopedFileWhere<NoInfer<TFile>> = {},
     { owner, lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<TFile>> {
     const { used, ...connectionArgs } = args;
