@@ -7,8 +7,8 @@ import {
   CONNECTION_DEFINITION_EXTENSION,
   type ConnectionClass,
   Count,
-  getConnectionFilterInput,
   getConnectionMetadata,
+  intersectConnectionFilters,
   parseConnectionQuery,
 } from "@nest-boot/graphql-connection";
 import { BadRequestException, NotFoundException } from "@nestjs/common";
@@ -144,15 +144,15 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
     }
     const filter = field.args?.filter;
     if (definition.filter != null && filter) {
-      const input =
-        args.filter == null
-          ? definition.filter
-          : {
-              $and: [definition.filter, getConnectionFilterInput(args.filter)],
-            };
-      expanded.filter = coerceInputValue(input, filter.type, () => {
+      try {
+        expanded.filter = intersectConnectionFilters(
+          filter.type,
+          definition.filter,
+          args.filter,
+        );
+      } catch {
         throw new BadRequestException("Invalid saved view filter");
-      });
+      }
     }
     if (!count && definition.orderBy != null) {
       const order = field.args?.orderBy;

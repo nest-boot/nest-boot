@@ -264,6 +264,8 @@ export class IssueResolver {
 | `$or`       | 逻辑根 / 分组                                               | 过滤对象数组（上限 `maxOrBranches`） | 逻辑或——组内至少满足一个分支条件。                                                        |
 | `$not`      | 逻辑分组或字段内部                                          | 过滤对象 / 操作符映射                | 对嵌套条件取逻辑非（`NOT (...)`）。                                                       |
 
+在 schema transformer 中，可以调用 `@nest-boot/graphql-connection` 的 `intersectConnectionFilters(filterType, criteria, args.filter)` 给请求追加筛选条件。`filterType` 取自可执行 schema 的过滤参数，`criteria` 使用对外公开的字段名。连接先将两组条件取交集，再转换字段名并校验整个条件的复杂度限制。
+
 ### 基于 `X-Timezone-Offset` 的自然日归一化
 
 当客户端在 `filter` 中对 `type: "date"` 字段传入纯日历日期字符串（`"YYYY-MM-DD"`，例如 `"2026-12-08"`）时，`@nest-boot/graphql-connection` 会将其视为**调用方本地时区的完整自然日**，而非 UTC 零点这一瞬时时刻：
