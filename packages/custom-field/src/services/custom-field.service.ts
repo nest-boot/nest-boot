@@ -1,6 +1,5 @@
 import {
   EntityManager,
-  type EntityRepository,
   LockMode,
   UniqueConstraintViolationException,
 } from "@mikro-orm/core";
@@ -45,12 +44,6 @@ import { getCustomFieldRuleViolation } from "../utils/get-custom-field-rule-viol
 import { parseCustomFieldInput } from "../utils/parse-custom-field-input.util.js";
 import { parseValidations } from "../utils/parse-validations.util.js";
 import { validateValue } from "../utils/validate-value.util.js";
-
-type ValueChanges = [
-  owner: CustomFieldOwner,
-  action: "create" | "update",
-  input: CustomFieldChange[],
-];
 
 @Injectable()
 export class CustomFieldService {
@@ -269,38 +262,13 @@ export class CustomFieldService {
    * @param action - Resource operation performed by the caller.
    * @param input - Changes addressed by definition ID or key.
    */
-  applyValueChanges(
+  async applyValueChanges(
     owner: CustomFieldOwner,
     action: "create" | "update",
     input: CustomFieldChange[],
-  ): Promise<void>;
-  /**
-   * Applies changes in an explicitly managed owner transaction, including one opened with begin().
-   * @param em - Manager holding the owner transaction.
-   * @param changes - Owner, action and requested changes.
-   */
-  applyValueChanges(em: EntityManager, ...changes: ValueChanges): Promise<void>;
-  applyValueChanges(
-    ...args: ValueChanges | [EntityManager, ...ValueChanges]
   ): Promise<void> {
-    if (args.length === 4) {
-      const [em, ...changes] = args;
-      return this.applyChanges(
-        this.customFieldDefinitionRepository.withManager(em),
-        ...changes,
-      );
-    }
-    return this.applyChanges(this.customFieldDefinitionRepository, ...args);
-  }
-
-  private async applyChanges(
-    definitions: EntityRepository<CustomFieldDefinition>,
-    owner: CustomFieldOwner,
-    action: "create" | "update",
-    input: CustomFieldChange[],
-  ) {
     const ownerType = this.ownerTypeOf(owner);
-    if (!definitions.getEntityManager().isInTransaction()) {
+    if (!this.em.isInTransaction()) {
       throw new Error("Custom field changes require a transaction");
     }
     if (owner.workspace.id !== this.workspace.id) {
@@ -316,7 +284,7 @@ export class CustomFieldService {
         ? RequestContext.get(WorkspaceMember)?.roles
         : undefined) ?? [];
     const workspace = owner.workspace.id;
-    const defs = await definitions.find(
+    const defs = await this.customFieldDefinitionRepository.find(
       { workspace, ownerType },
       { lockMode: LockMode.PESSIMISTIC_READ, orderBy: { id: "asc" } },
     );

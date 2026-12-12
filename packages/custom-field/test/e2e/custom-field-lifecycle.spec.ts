@@ -107,7 +107,7 @@ async function createFixture() {
   const service = new CustomFieldService(
     new CustomFieldDefinitionRepository(orm.em, CustomFieldDefinition),
     new ConnectionManager(em),
-    em,
+    orm.em,
     owners,
   );
   const definitionInput = {
@@ -245,21 +245,20 @@ it("keeps the caller's definition unchanged after a conflicting rename", async (
   });
 });
 
-it("keeps writes on an explicitly supplied transaction until the caller commits", async () => {
+it("rolls back flushed custom field values when the owner transaction fails", async () => {
   await withFixture(async ({ em, issue, service, definitionInput }) => {
     const definition = await service.createDefinition(definitionInput);
-    const tx = em.fork();
-    await tx.begin();
-    try {
-      const owner = await tx.findOneOrFail(Issue, issue.id);
-      await service.applyValueChanges(tx, owner, "update", [
-        { key: definition.key, value: "3" },
-      ]);
-      await tx.flush();
-      expect(owner.customFields).toEqual({ [definition.id]: 3 });
-    } finally {
-      await tx.rollback();
-    }
+    await expect(
+      em.transactional(async (tx) => {
+        const owner = await tx.findOneOrFail(Issue, issue.id);
+        await service.applyValueChanges(owner, "update", [
+          { key: definition.key, value: "3" },
+        ]);
+        await tx.flush();
+        expect(owner.customFields).toEqual({ [definition.id]: 3 });
+        throw new Error("Owner update failed");
+      }),
+    ).rejects.toThrow("Owner update failed");
     expect(
       (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
     ).toEqual({});
