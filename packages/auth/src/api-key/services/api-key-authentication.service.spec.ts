@@ -148,7 +148,16 @@ describe("API-key authentication", () => {
         },
       );
       expect(em.findOne).toHaveBeenCalledTimes(2);
-      expect(key?.lastUsedAt).toBeInstanceOf(Date);
+      expect(em.nativeUpdate).toHaveBeenCalledExactlyOnceWith(
+        ApiKey,
+        {
+          id: key?.id,
+          revokedAt: null,
+          $or: [{ expiresAt: null }, { expiresAt: { $gt: expect.any(Date) } }],
+        },
+        { lastUsedAt: expect.any(Date) },
+        undefined,
+      );
     });
     it.each(["revoked", "expired"])(
       `rejects %s ${scope} keys`,

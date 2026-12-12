@@ -74,13 +74,11 @@ export class ApiKeyAuthenticationService {
           revokedAt: null,
           $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
         },
-        { lastUsedAt: now, updatedAt: now },
+        { lastUsedAt: now },
       );
       if (!updated) {
         throw new UnauthorizedException("Invalid API key");
       }
-      apiKey.lastUsedAt = now;
-      apiKey.updatedAt = now;
       return identity;
     });
   }
