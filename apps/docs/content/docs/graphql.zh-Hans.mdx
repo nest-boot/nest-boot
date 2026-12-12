@@ -63,7 +63,7 @@ export class AppModule {}
 
 框架将 `sortSchema` 和 `transformAutoSchemaFile` 固定为 `true`。升级时请从模块配置中移除这两项。使用代码优先模式时，Nest 会先执行应用的 `transformSchema`，再排序。指定文件路径时，每次构建会调用两次回调，分别处理写入文件的 SDL 和运行时 schema。使用 `autoSchemaFile: true` 时，只为内存中的 schema 调用一次。回调应能独立处理每一份 schema。
 
-功能模块可以在自己的 `providers` 中注册继承 `GraphQLSchemaTransformer` 的单例。实现 `transform(schema: GraphQLSchema)` 并返回 schema 或 Promise。框架按 Nest 发现 provider 的顺序执行，将每次转换的结果传给下一个 transformer，最后调用应用的 `transformSchema`。若要在最终 resolver 执行前处理参数，可以在 `mapSchema` 中用 `withFieldArgsTransform(field, prepare)` 返回字段配置。参数相同时返回原对象，有变化时返回新对象。
+功能模块可以在自己的 `providers` 中注册继承 `GraphQLSchemaTransformer` 的单例。实现 `transform(schema: GraphQLSchema)` 并返回 schema 或 Promise。框架按 Nest 发现 provider 的顺序执行，将每次转换的结果传给下一个 transformer，最后调用应用的 `transformSchema`。若要在最终 resolver 执行前处理参数，可以在 `mapSchema` 中用 `withFieldArgsTransform(field, prepare)` 返回字段配置。回调收到的参数对象在类型上是浅只读的。参数相同时返回原对象。修改嵌套值时，复制要修改的值并返回新的参数对象。
 
 ## Schema 建模规范
 
