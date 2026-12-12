@@ -1,22 +1,23 @@
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { ApolloDriver } from "@nestjs/apollo";
 import { Logger, Module } from "@nestjs/common";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, DiscoveryModule } from "@nestjs/core";
 import { GraphQLModule as BaseGraphQLModule } from "@nestjs/graphql";
-import type { GraphQLSchema } from "graphql";
 
-import { MODULE_OPTIONS_TOKEN } from "./graphql.constants.js";
+import {
+  GRAPHQL_RUNTIME_MODE,
+  MODULE_OPTIONS_TOKEN,
+} from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./graphql.module-definition.js";
+import { SchemaTransformApolloDriver } from "./schema-transform-apollo.driver.js";
 import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
-import { applyDefaultFieldComplexity } from "./utils/apply-default-field-complexity.util.js";
-
-const GRAPHQL_RUNTIME_MODE = Symbol("GraphQLRuntimeMode");
 
 const graphqlOptionsModule = {
   module: class GraphQLRuntimeProbeModule {},
   imports: [ConfigModule],
   providers: [
+    Logger,
+    GraphQLExceptionFilter,
     {
       provide: GRAPHQL_RUNTIME_MODE,
       useFactory: () => true,
@@ -33,7 +34,6 @@ const graphqlOptionsModule = {
       ): GraphQLModuleOptions => ({
         path: "/graphql",
         useGlobalPrefix: true,
-        sortSchema: true,
         graphiql: true,
         ...options,
         debug:
@@ -42,7 +42,7 @@ const graphqlOptionsModule = {
       }),
     },
   ],
-  exports: [GRAPHQL_RUNTIME_MODE, MODULE_OPTIONS_TOKEN],
+  exports: [GRAPHQL_RUNTIME_MODE, MODULE_OPTIONS_TOKEN, GraphQLExceptionFilter],
 };
 
 /** Singleton core module hosting Apollo Server configuration and exception filter. */
@@ -50,12 +50,12 @@ const graphqlOptionsModule = {
   imports: [
     graphqlOptionsModule,
     BaseGraphQLModule.forRootAsync({
-      driver: ApolloDriver,
-      imports: [graphqlOptionsModule],
+      driver: SchemaTransformApolloDriver,
+      imports: [graphqlOptionsModule, DiscoveryModule],
       inject: [MODULE_OPTIONS_TOKEN, GRAPHQL_RUNTIME_MODE],
       useFactory: (
-        options?: GraphQLModuleOptions | null,
-        isRuntimeMode?: boolean | null,
+        options: GraphQLModuleOptions | null,
+        isRuntimeMode: boolean | null,
       ) => {
         const resolvedOptions = { ...options };
         delete resolvedOptions.debug;
@@ -63,22 +63,18 @@ const graphqlOptionsModule = {
           path: "/graphql",
           useGlobalPrefix: true,
           autoSchemaFile: isRuntimeMode ? "schema.gql" : true,
-          sortSchema: true,
           graphiql: true,
           ...resolvedOptions,
-          transformSchema(schema: GraphQLSchema) {
-            applyDefaultFieldComplexity(schema);
-            return resolvedOptions.transformSchema?.(schema) ?? schema;
-          },
+          sortSchema: true,
+          transformAutoSchemaFile: true,
         };
       },
     }),
   ],
   providers: [
-    Logger,
     {
       provide: APP_FILTER,
-      useClass: GraphQLExceptionFilter,
+      useExisting: GraphQLExceptionFilter,
     },
   ],
   exports: [graphqlOptionsModule],

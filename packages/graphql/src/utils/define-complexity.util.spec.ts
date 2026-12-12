@@ -15,7 +15,7 @@ import {
   ResolveField,
   Resolver,
 } from "../index.js";
-import { applyDefaultFieldComplexity } from "./apply-default-field-complexity.util.js";
+import { configureQuerySchema } from "./configure-query-schema.util.js";
 
 class Book {
   title!: string;
@@ -49,9 +49,14 @@ describe("decorator complexity metadata", () => {
         .get(GraphQLSchemaFactory)
         .create([PricedBookResolver]);
 
-      applyDefaultFieldComplexity(schema);
+      const source = schema.getQueryType()?.getFields().pricedBook;
+      assert.isDefined(source);
+      const extensions = source.extensions;
+      const mapped = configureQuerySchema(schema);
+      expect(source.extensions).toBe(extensions);
+      expect(source.extensions.complexity).toBeUndefined();
 
-      expect(schema.getQueryType()?.getFields().pricedBook.extensions).toEqual({
+      expect(mapped.getQueryType()?.getFields().pricedBook.extensions).toEqual({
         catalog: "books",
         complexity: 5,
       });
