@@ -42,7 +42,7 @@ export default defineConfig({
         extends: true,
         plugins: [tailwindcss()],
         optimizeDeps: {
-          include: ["vitest-browser-react"],
+          include: ["vitest-browser-react", "@apollo/client"],
         },
         test: {
           name: "integration",
