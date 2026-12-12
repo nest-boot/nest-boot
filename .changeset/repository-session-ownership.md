@@ -1,5 +1,5 @@
 ---
-"@nest-boot/custom-field": major
+"@nest-boot/custom-field": minor
 "@nest-boot/auth": patch
 "@nest-boot/file": patch
 ---
