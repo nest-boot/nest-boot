@@ -430,3 +430,37 @@ for (const field of ["CREATED_AT", "LAST_USED_AT"]) {
     expect(readSearch(page).orderBy).toEqual({ field, direction: "DESC" });
   });
 }
+
+test("shows a retryable read error before displaying an empty key list", async ({
+  page,
+}) => {
+  const seed = uniqueSeed("empty-keys");
+  await registerUserByApi(page.request, {
+    name: seed,
+    email: `${seed}@example.com`,
+  });
+  let failed = false;
+  await page.route("**/api/graphql", async (route) => {
+    if (
+      !failed &&
+      route.request().postDataJSON()?.operationName === "getUserApiKeys"
+    ) {
+      failed = true;
+      return route.fulfill({
+        json: { errors: [{ message: "Temporarily unavailable" }] },
+      });
+    }
+    return route.continue();
+  });
+  await page.goto("/user/api-keys");
+  const alert = page
+    .getByRole("alert")
+    .filter({ hasText: "Could not load the requested data." });
+  await expect(alert).toBeVisible();
+  await expect(page.getByText("No items found", { exact: true })).toHaveCount(
+    0,
+  );
+  await alert.getByRole("button").click();
+  await expect(page.getByText("No items found", { exact: true })).toBeVisible();
+  await expect(alert).toHaveCount(0);
+});

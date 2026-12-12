@@ -4,7 +4,6 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import { useTranslation } from "react-i18next";
 import { adminApiKeysResourceKey } from "@/lib/resource-keys";
 import { ApiKeysPage } from "@/components/api-keys-page";
-import { OverviewError } from "@/components/overview-card";
 import { apiKeySearchSchema } from "@/schemas/api-key-search-schema";
 import { useAbility } from "@/contexts/ability-context";
 import { graphql } from "@/gql";
@@ -72,21 +71,14 @@ function Keys() {
     searchSchema: apiKeySearchSchema,
     search,
   });
-  const { data, error, refetch } = useQuery(LIST, {
+  const listQuery = useQuery(LIST, {
     variables: search,
     fetchPolicy: "network-only",
   });
-  const connection = data?.systemApiKeys;
-  if (error)
-    return (
-      <OverviewError
-        onRetry={() => {
-          void refetch().catch(() => undefined);
-        }}
-      />
-    );
+  const connection = listQuery.data?.systemApiKeys;
   return (
     <ApiKeysPage
+      queryState={listQuery}
       showOwner
       ownerPath={(owner) =>
         owner.__typename === "SystemAccount" &&

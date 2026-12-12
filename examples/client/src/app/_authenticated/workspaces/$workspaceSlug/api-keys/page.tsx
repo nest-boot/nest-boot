@@ -88,7 +88,7 @@ function ApiKeysComponent() {
     searchSchema: apiKeySearchSchema,
     search,
   });
-  const { data } = useQuery(GET_WORKSPACE_API_KEYS, {
+  const listQuery = useQuery(GET_WORKSPACE_API_KEYS, {
     fetchPolicy: "no-cache",
     context: {
       headers: { "x-workspace": workspaceSlug },
@@ -96,10 +96,11 @@ function ApiKeysComponent() {
     },
     variables: search,
   });
-  const connection = data?.workspaceApiKeys;
+  const connection = listQuery.data?.workspaceApiKeys;
 
   return (
     <ApiKeysPage
+      queryState={listQuery}
       showOwner
       ownerPath={(owner) =>
         owner.__typename === "WorkspaceMember" &&

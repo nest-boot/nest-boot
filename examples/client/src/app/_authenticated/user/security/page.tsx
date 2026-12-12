@@ -6,6 +6,7 @@ import { MonitorSmartphone } from "lucide-react";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { QueryReadError } from "@/components/query-feedback";
 import { defaultFormOptions, handleFieldBlur, submitForm } from "@/lib/form";
 import { usePasswordPolicy } from "@/hooks/use-password-policy";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
@@ -157,6 +158,7 @@ function UserSecurityComponent() {
   const {
     data: sessionData,
     loading: sessionsLoading,
+    error: sessionsError,
     fetchMore: fetchMoreSessions,
     refetch,
   } = useQuery(GET_SESSIONS_FROM_USER_SECURITY);
@@ -204,7 +206,7 @@ function UserSecurityComponent() {
       if (!result.data?.revokeCurrentUserSession) {
         throw new Error(t("user:security.sessions.toast.revoke_failed"));
       }
-      await refreshAfterMutation(() => refetch());
+      await refreshAfterMutation(() => refetch(), { retryInPage: true });
       toast.add({
         type: "success",
         title: t("user:security.sessions.toast.revoked"),
@@ -229,7 +231,7 @@ function UserSecurityComponent() {
       if (!result.data?.revokeCurrentUserOtherSessions) {
         throw new Error(t("user:security.sessions.toast.revoke_failed"));
       }
-      await refreshAfterMutation(() => refetch());
+      await refreshAfterMutation(() => refetch(), { retryInPage: true });
       toast.add({
         type: "success",
         title: t("user:security.sessions.toast.others_revoked"),
@@ -273,7 +275,9 @@ function UserSecurityComponent() {
           throw new Error(t("user:security.toast.update_failed"));
         }
 
-        await refreshAfterMutation(() => refetch({ after: undefined }));
+        await refreshAfterMutation(() => refetch({ after: undefined }), {
+          retryInPage: true,
+        });
         formApi.reset({
           ...value,
           currentPassword: "",
@@ -534,7 +538,9 @@ function UserSecurityComponent() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {sessionsLoading ? (
+              {sessionsError ? (
+                <QueryReadError retry={refetch} />
+              ) : sessionsLoading ? (
                 <p className="text-muted-foreground text-sm">
                   {t("user:security.sessions.loading")}
                 </p>

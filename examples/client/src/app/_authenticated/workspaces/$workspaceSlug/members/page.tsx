@@ -11,6 +11,7 @@ import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { isEmpty } from "lodash";
+import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
 import { getWorkspaceMembersResourceKey } from "@/lib/resource-keys";
@@ -207,7 +208,7 @@ function WorkspaceMembersComponent() {
     before?: string;
   }>({ first: 20 });
 
-  const { data, refetch } = useQuery(
+  const { data, error, loading, refetch } = useQuery(
     GET_WORKSPACE_MEMBERS_FROM_WORKSPACE_MEMBERS_ROUTE,
     {
       fetchPolicy: "network-only",
@@ -311,7 +312,7 @@ function WorkspaceMembersComponent() {
     if (!confirmed) return;
 
     await cancelWorkspaceInvitation({ variables: { id: invitationId } });
-    await refreshAfterMutation(() => refetch());
+    await refreshAfterMutation(() => refetch(), { retryInPage: true });
   };
 
   return (
@@ -373,7 +374,9 @@ function WorkspaceMembersComponent() {
                   }}
                 />
 
+                {error && <ListReadError error={error} retry={refetch} />}
                 <DataTable
+                  empty={error ? false : loading ? <QueryLoading /> : undefined}
                   locale={i18n.resolvedLanguage}
                   columns={membersColumnHelper.columns([
                     membersColumnHelper.column("name", {

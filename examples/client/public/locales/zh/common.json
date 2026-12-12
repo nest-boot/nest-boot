@@ -36,6 +36,11 @@
   "navigation": {
     "retry": "重试"
   },
+  "query": {
+    "invalid_input": "请检查搜索条件或筛选条件后再试。",
+    "loading": "正在加载…",
+    "failed": "无法加载请求的数据。"
+  },
   "overview": {
     "title": "概览",
     "workspace": "工作空间",

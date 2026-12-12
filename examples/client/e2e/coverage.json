@@ -26,8 +26,8 @@
       "domain": "Auth",
       "scenario": "Current-user session list and remote-session revocation",
       "status": "covered",
-      "specs": ["user.spec.ts", "admin.spec.ts"],
-      "notes": "Creates two browser sessions, revokes the other session, and verifies it can no longer access the application. Administrator self-session and all-session revocation reload authentication and leave the protected page."
+      "specs": ["user.spec.ts", "admin.spec.ts", "query-feedback.spec.ts"],
+      "notes": "Verifies that a failed session read can be retried. Creates two browser sessions, revokes the other session, and verifies it can no longer access the application. Administrator self-session and all-session revocation reload authentication and leave the protected page."
     },
     {
       "domain": "Auth",
@@ -132,16 +132,17 @@
       "status": "covered",
       "specs": [
         "user-api-key-navigation.spec.ts",
-        "workspace-api-key-navigation.spec.ts"
+        "workspace-api-key-navigation.spec.ts",
+        "query-feedback.spec.ts"
       ],
-      "notes": "Preserves filters, order, page size and cursor through creation and details. Traverses adjacent records across list pages, restores browser history and reloads, and returns the current record as the first row using the preceding cursor. Checks default/direct entry, invalid session data, failed neighbor queries and retry, null sort values, and two workspaces with distinct filters and pagination in the same browser session. After returning from details, alternates next/previous/next list pages and verifies the custom page size, saved cursor, and reload position."
+      "notes": "Preserves filters, order, page size and cursor through creation and details. Traverses adjacent records across list pages, restores browser history and reloads, and returns the current record as the first row using the preceding cursor. Checks default/direct entry, invalid session data, failed neighbor queries and retry, null sort values, and two workspaces with distinct filters and pagination in the same browser session. After returning from details, alternates next/previous/next list pages and verifies the custom page size, saved cursor, and reload position. Invalid searches can be corrected in the member and personal key lists. A failed personal key list read shows a retry action, followed by the genuine empty state when the retry succeeds."
     },
     {
       "domain": "Administration",
       "scenario": "User search and DataFilter conditions with persistent pagination state",
       "status": "covered",
       "specs": ["admin-user-filter.spec.ts"],
-      "notes": "Searches by email prefix, filters by name, email, and creation date, resets the cursor when filters change, and preserves search and filters across next/previous pages and reloads."
+      "notes": "Searches by email prefix, filters by name, email, and creation date, resets the cursor when filters change, and preserves search and filters across next/previous pages and reloads. A failed user details request shows a retry action and loads the same user after recovery."
     },
     {
       "domain": "Navigation",
