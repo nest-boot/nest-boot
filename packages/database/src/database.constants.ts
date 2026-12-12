@@ -29,3 +29,5 @@ export const REPOSITORY_ENTITY_METADATA = Symbol("RepositoryEntity");
 export const AUTO_LOAD_REPOSITORY_ENTITY = Symbol("AutoLoadRepositoryEntity");
 
 export const PGLITE_OWNERSHIP = new WeakMap<object, boolean>();
+
+export const RESOURCE_OWNER_TYPE = Symbol("ResourceOwnerType");

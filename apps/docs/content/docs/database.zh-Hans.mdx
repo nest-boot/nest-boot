@@ -411,6 +411,7 @@ export function createSessionContext(): ForkOptions["session"] {
 对于 `@nest-boot/auth` 之外的自定义租户模型，`@nest-boot/database` 提供了 `mixinTenant` 与 `@TenantManyToOne`：
 
 - `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` 会自动添加 `Ref<Organization>` 关联、`UNIQUE (organization_id, id)` 复合唯一约束、从 `current_setting('app.organization.id', true)` 读取默认值的 `BEFORE INSERT` 触发器，以及面向 `authenticated` 角色的 RLS 策略（省略 `policy.variable` 时默认使用 `"app.tenant.id"`）。
+- 对使用此 mixin 的实体，`getResourceOwnerType(Invoice)` 返回 `Organization` 类。没有租户 mixin 的实体返回 `undefined`；继承链上声明了不同的归属实体时会抛出错误。
 - `@TenantManyToOne(() => Department, { tenant: "organization" })` 自动开启 `{ ref: true }`，并生成同租户复合外键 `(department_id, organization_id) -> (id, organization_id)`，从数据库约束层面杜绝跨租户引用。
 
 ```typescript title="src/app/billing/entities/invoice.entity.ts"

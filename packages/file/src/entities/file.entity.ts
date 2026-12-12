@@ -41,19 +41,19 @@ export abstract class File extends BaseEntity {
   })
   declare id: Opt<string>;
 
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- createFileSchema registers this relation only for enabled scopes.
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- The STI subtype maps this relation when its scope is enabled.
   @HideField()
   user: Ref<User> | null = null;
 
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- createFileSchema registers this relation only for enabled scopes.
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- The STI subtype maps this relation when its scope is enabled.
   @HideField()
   workspace: Ref<Workspace> | null = null;
 
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- createFileSchema registers this relation only for enabled scopes.
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- The STI subtype maps this relation when its scope is enabled.
   @HideField()
   createdBy: Ref<WorkspaceMember> | null = null;
 
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- createFileSchema registers this relation only for enabled scopes.
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- The STI subtype maps this relation when its scope is enabled.
   @HideField()
   lastModifiedBy: Ref<WorkspaceMember> | null = null;
 

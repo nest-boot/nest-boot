@@ -15,7 +15,11 @@ import {
   User,
   Workspace,
 } from "@nest-boot/auth";
-import { BaseEntity, DatabaseModule } from "@nest-boot/database";
+import {
+  BaseEntity,
+  DatabaseModule,
+  getResourceOwnerType,
+} from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
@@ -79,6 +83,10 @@ it("registers user and workspace files, cascades references, and purges only orp
         },
         { type: "queue" },
       );
+
+    expect(getResourceOwnerType(UserFile)).toBe(User);
+    expect(getResourceOwnerType(WorkspaceFile)).toBe(Workspace);
+    expect(getResourceOwnerType(File)).toBeUndefined();
 
     expect(() => createFileSchema({ user: false, workspace: false })).toThrow(
       "requires at least one enabled owner",
@@ -168,6 +176,8 @@ it("registers user and workspace files, cascades references, and purges only orp
       .findOneOrFail(File, userFile.id, { filters: false });
     expect(orphan).toBeInstanceOf(UserFile);
     expect(orphan.user).toBeNull();
+    expect(await em.count(File, { id: userFile.id })).toBe(0);
+    expect(await em.count(UserFile, { id: userFile.id })).toBe(0);
     await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("avatar");
     expect(await em.count(File, { id: workspaceFile.id })).toBe(1);
