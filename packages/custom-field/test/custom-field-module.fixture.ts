@@ -5,7 +5,6 @@ import { Module, type ModuleMetadata } from "@nestjs/common";
 import { Test, type TestingModuleOptions } from "@nestjs/testing";
 
 import { CustomFieldDefinitionRepository } from "../src/repositories/custom-field-definition.repository.js";
-import { testRepositories } from "./fixtures/repositories.fixture.js";
 
 @Module({})
 class MockInfrastructureModule {}
@@ -21,14 +20,13 @@ export function compileCustomFieldModule(
 ) {
   return Test.createTestingModule({ imports }, options)
     .overrideProvider(CustomFieldDefinitionRepository)
-    .useValue(testRepositories().customFieldDefinition)
+    .useValue({ loadByKeys: vi.fn() })
     .overrideProvider(MikroORM)
     .useValue({
       em: {
         fork: vi.fn().mockReturnThis(),
         getConnection: () => ({}),
         getRepository: vi.fn(),
-        getContext: vi.fn().mockReturnThis(),
       },
       close: vi.fn(),
     })

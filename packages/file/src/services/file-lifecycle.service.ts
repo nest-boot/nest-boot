@@ -69,19 +69,17 @@ export class FileLifecycleService {
       },
       { propagation: "requires_new", clear: true },
     );
-    const publishPending = async (tx: EntityManager) => {
-      const pending = await this.fileRepository.withManager(tx).findOneOrFail(
-        { id: file.id, status: FileStatus.PENDING },
-        {
-          filters,
-          lockMode: LockMode.PESSIMISTIC_WRITE,
-        },
-      );
-      return await this.publish(pending, upload);
-    };
-    return em.isInTransaction()
-      ? await publishPending(em)
-      : await em.transactional(publishPending, { clear: true });
+    // The lock and the READY transition belong to the same transaction.
+    return await em.transactional(
+      async () => {
+        const pending = await this.fileRepository.findOneOrFail(
+          { id: file.id, status: FileStatus.PENDING },
+          { filters, lockMode: LockMode.PESSIMISTIC_WRITE },
+        );
+        return await this.publish(pending, upload);
+      },
+      { clear: true },
+    );
   }
 
   async submitImport<TView extends FileObject>(

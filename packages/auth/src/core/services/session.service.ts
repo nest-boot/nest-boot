@@ -32,6 +32,7 @@ import { adaptBetterAuth } from "../utils/adapt-better-auth.util.js";
 import { createSessionCookieOptions } from "../utils/create-session-cookie-options.util.js";
 import { createSignedCookieValue } from "../utils/create-signed-cookie-value.util.js";
 import { expireCookieAndChunks } from "../utils/expire-cookie-and-chunks.util.js";
+import { isUserBanned } from "../utils/is-user-banned.util.js";
 import { AuthContextService } from "./auth-context.service.js";
 
 /** Application-facing session management operations. */
@@ -289,19 +290,13 @@ export class SessionService {
       }),
     ]);
 
-    if (!user || !session) {
-      return null;
-    }
-    if (
-      user.banned &&
-      (!user.banExpiresAt || user.banExpiresAt.getTime() > Date.now())
-    ) {
+    if (!user || !session || isUserBanned(user)) {
       return null;
     }
 
     return {
-      session: session,
-      user: user,
+      session,
+      user,
     };
   }
 

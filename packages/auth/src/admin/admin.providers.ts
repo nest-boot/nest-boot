@@ -2,7 +2,6 @@ import { EntityManager } from "@mikro-orm/core";
 import { HashService } from "@nest-boot/hash";
 import type { Provider } from "@nestjs/common";
 
-import { ApiKeyRepository } from "../api-key/repositories/api-key.repository.js";
 import { SystemAccountRepository } from "../api-key/repositories/system-account.repository.js";
 import { featureProvider } from "../common/utils/feature-provider.util.js";
 import { AccountRepository } from "../core/repositories/account.repository.js";
@@ -47,23 +46,15 @@ export const adminProviders: Provider[] = [
   featureProvider(
     AdminUserModerationService,
     "admin",
-    [
-      ApiKeyRepository,
-      SessionRepository,
-      UserRepository,
-      EntityManager,
-      AuthContextService,
-    ],
+    [SessionRepository, UserRepository, EntityManager, AuthContextService],
     (
       options,
-      apiKeyRepo: ApiKeyRepository,
       sessionRepo: SessionRepository,
       userRepo: UserRepository,
       em: EntityManager,
       authContextService: AuthContextService,
     ) =>
       new AdminUserModerationService(
-        apiKeyRepo,
         sessionRepo,
         userRepo,
         em,

@@ -9,7 +9,7 @@
       "expectations": [
         "Explains that definition mutations check getAuthAbility().authorizeUnrestricted('manage', Deal)",
         "Composes mixinCustomFields (implementing HasCustomFields) on Deal and mixinCustomFieldsInput on CreateDealInput",
-        "Calls customFieldService.applyValueChanges(em, deal, 'create', input.customFields ?? []) inside em.transactional even when customFields is omitted",
+        "Authorizes creation on the new Deal instance and calls customFieldService.applyValueChanges(deal, input.customFields ?? []) inside em.transactional even when customFields is omitted",
         "States that required fields must keep readRoles: null and writeRoles: null, while commission uses readRoles: null and writeRoles: ['OWNER', 'ADMIN'] (or writeRoles subset of readRoles when both are non-null)"
       ]
     },

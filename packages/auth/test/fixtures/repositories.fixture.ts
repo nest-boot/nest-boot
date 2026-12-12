@@ -30,7 +30,7 @@ type SqlManager = ConstructorParameters<typeof AccountRepository>[0];
  * @param manager - Standalone or mocked manager supplied to the service.
  * @returns Repositories normally supplied by Nest.
  */
-export function testRepositories(manager?: unknown) {
+export function testRepositories(manager: unknown) {
   /**
    *
    * @param RepositoryClass - Concrete repository used by the service.
@@ -57,12 +57,6 @@ export function testRepositories(manager?: unknown) {
             ? RequestContext.get(EntityManager)
             : undefined) ??
           manager) as SqlManager,
-    );
-    vi.spyOn(
-      repository as { withManager(fork: EntityManager): unknown },
-      "withManager",
-    ).mockImplementation(
-      (fork: EntityManager) => new RepositoryClass(fork as SqlManager, entity),
     );
     return repository;
   }

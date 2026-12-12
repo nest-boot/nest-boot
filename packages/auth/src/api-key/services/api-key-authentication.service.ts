@@ -4,6 +4,7 @@ import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { UserRepository } from "../../core/repositories/user.repository.js";
+import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
@@ -29,7 +30,7 @@ export class ApiKeyAuthenticationService {
   ) {}
 
   /**
-   * Resolves one unambiguous, active credential and its owner.
+   * Validates the credential and its owner, then records the authentication time.
    * @param plaintext - Unhashed API key presented by the caller.
    * @returns Validated credential and its owning identity.
    * @throws {UnauthorizedException} When the credential or its owner is invalid.
@@ -65,120 +66,82 @@ export class ApiKeyAuthenticationService {
       if (apiKey.expiresAt && apiKey.expiresAt <= new Date()) {
         throw new UnauthorizedException("API key has expired");
       }
-      // Re-read the concrete owner to validate live status flags rather than trusting
-      // an uninitialized reference or a stale identity-map entry in this manager.
-      const ownerId = apiKey.owner?.id;
-      if (!ownerId) {
+      const identity = await this.validateOwner(apiKey);
+      const now = new Date();
+      const updated = await this.apiKeyRepository.nativeUpdate(
+        {
+          id: apiKey.id,
+          revokedAt: null,
+          $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+        },
+        { lastUsedAt: now },
+      );
+      if (!updated) {
         throw new UnauthorizedException("Invalid API key");
       }
-      if (apiKey.ownerType === "system_account") {
-        const systemAccount = await this.systemAccountRepository.findOne(
-          ownerId,
-          {
-            refresh: true,
-          },
-        );
-        if (!systemAccount?.enabled) {
-          throw new UnauthorizedException("Invalid API key");
-        }
-        assertApiKeyOwner(apiKey, "system_account");
-        return {
-          apiKey,
-          ownerType: "system_account",
-          systemAccount,
-        };
-      }
-      if (apiKey.ownerType === "user") {
-        const user = await this.userRepository.findOne(ownerId, {
+      return identity;
+    });
+  }
+
+  private async validateOwner(apiKey: ApiKeyRecord): Promise<ApiKeyValidation> {
+    // Re-read the concrete owner to validate live status flags rather than trusting
+    // an uninitialized reference or a stale identity-map entry in this manager.
+    const ownerId = apiKey.owner?.id;
+    if (!ownerId) {
+      throw new UnauthorizedException("Invalid API key");
+    }
+    if (apiKey.ownerType === "system_account") {
+      const systemAccount = await this.systemAccountRepository.findOne(
+        ownerId,
+        {
           refresh: true,
-        });
-        if (!user) {
-          throw new UnauthorizedException("Invalid API key");
-        }
-        if (
-          user.banned &&
-          (!user.banExpiresAt || user.banExpiresAt > new Date())
-        ) {
-          throw new UnauthorizedException("Invalid API key");
-        }
-        assertApiKeyOwner(apiKey, "user");
-        return { apiKey, ownerType: "user", user };
-      }
-      const member = await this.workspaceMemberRepository.findOne(ownerId, {
-        refresh: true,
-        populate: ["workspace", "user"],
-      });
-      if (!member) {
+        },
+      );
+      if (!systemAccount?.enabled) {
         throw new UnauthorizedException("Invalid API key");
       }
-      const user = member.user ? Reference.unwrapReference(member.user) : null;
-      if (
-        member.status !== "ACTIVE" ||
-        !member.workspace ||
-        (member.type === "USER" && !user) ||
-        (member.type === "SERVICE_ACCOUNT" && user) ||
-        (user?.banned && (!user.banExpiresAt || user.banExpiresAt > new Date()))
-      ) {
-        throw new UnauthorizedException("Invalid API key");
-      }
-      const workspace = Reference.unwrapReference(member.workspace);
-      assertApiKeyOwner(apiKey, "workspace_member");
+      assertApiKeyOwner(apiKey, "system_account");
       return {
         apiKey,
-        ownerType: "workspace_member",
-        workspace,
-        member,
-        user,
+        ownerType: "system_account",
+        systemAccount,
       };
-    });
-  }
-
-  /**
-   * Captures the authenticating key's RLS scope before a handler can replace it.
-   * @param apiKey - API key whose metadata is being accessed.
-   * @returns Callback that records usage for the captured key.
-   */
-  captureUsage(apiKey: ApiKeyRecord): () => Promise<ApiKeyRecord> {
-    const isolated =
-      apiKey.ownerType === "system_account" ||
-      (apiKey.ownerType === "workspace_member" &&
-        this.em.getSessionContext()?.variables?.[
-          "app.auth.workspace_member.id"
-        ] !== apiKey.member?.id);
-    // System credentials and member keys used outside their owning workspace have
-    // no request-role access to their key row. Isolate only that captured audit
-    // write; never change the business request's database scope or transaction.
-    const manager = this.em.fork({
-      useContext: false,
-      keepTransactionContext: !isolated,
-    });
-    if (isolated) {
-      manager.clearSessionContext();
     }
-    const repository = this.apiKeyRepository.withManager(manager);
-    return () => this.writeUsage(repository, apiKey);
-  }
-
-  /**
-   * Records successful use for the credential's concrete owner type without recreating removed rows.
-   * @param apiKey - API key whose metadata is being accessed.
-   * @returns Key metadata after recording its last-used timestamp.
-   */
-  async recordUsage(apiKey: ApiKeyRecord): Promise<ApiKeyRecord> {
-    return await this.writeUsage(this.apiKeyRepository, apiKey);
-  }
-
-  private async writeUsage(
-    repository: Pick<ApiKeyRepository, "nativeUpdate">,
-    apiKey: ApiKeyRecord,
-  ): Promise<ApiKeyRecord> {
-    const now = new Date();
-    await repository.nativeUpdate(
-      { id: apiKey.id, ownerType: apiKey.ownerType },
-      { lastUsedAt: now, updatedAt: now },
-    );
-    apiKey.lastUsedAt = now;
-    apiKey.updatedAt = now;
-    return apiKey;
+    if (apiKey.ownerType === "user") {
+      const user = await this.userRepository.findOne(ownerId, {
+        refresh: true,
+      });
+      if (!user || isUserBanned(user)) {
+        throw new UnauthorizedException("Invalid API key");
+      }
+      assertApiKeyOwner(apiKey, "user");
+      return { apiKey, ownerType: "user", user };
+    }
+    const member = await this.workspaceMemberRepository.findOne(ownerId, {
+      refresh: true,
+      populate: ["workspace", "user"],
+    });
+    if (!member) {
+      throw new UnauthorizedException("Invalid API key");
+    }
+    const user = member.user ? Reference.unwrapReference(member.user) : null;
+    if (
+      member.status !== "ACTIVE" ||
+      !member.workspace ||
+      (member.type === "USER" && !user) ||
+      (member.type === "SERVICE_ACCOUNT" && user) ||
+      (user && isUserBanned(user))
+    ) {
+      throw new UnauthorizedException("Invalid API key");
+    }
+    const workspace = Reference.unwrapReference(member.workspace);
+    assertApiKeyOwner(apiKey, "workspace_member");
+    return {
+      apiKey,
+      ownerType: "workspace_member",
+      workspace,
+      member,
+      user,
+    };
   }
 }

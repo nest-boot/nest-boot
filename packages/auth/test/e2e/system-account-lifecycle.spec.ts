@@ -328,6 +328,30 @@ describe("system account and API-key lifecycle", () => {
     },
   );
 
+  it("preserves a newer usage timestamp when an earlier request flushes", async () => {
+    const { orm, administrator, withKey } = harness;
+    const observer = orm.em.fork();
+    const plaintext = randomUUID();
+    const key = observer.create(ApiKey, {
+      key: hashApiKey(plaintext),
+      owner: administrator,
+      name: "Usage tracking",
+    });
+    await observer.flush();
+
+    await withKey(plaintext, async (requestEm) => {
+      await observer.refresh(key);
+      expect(key.lastUsedAt).toBeInstanceOf(Date);
+      const later = new Date(Date.now() + 1000);
+      await observer.nativeUpdate(ApiKey, key.id, { lastUsedAt: later });
+
+      await requestEm.flush();
+
+      await observer.refresh(key);
+      expect(key.lastUsedAt).toEqual(later);
+    });
+  });
+
   it("preserves the first revocation during concurrent requests and refreshes warmed authentication state", async () => {
     const { orm, administrator, asAdministrator, issue } = harness;
     const issued = await issue(["user:read"]);

@@ -65,7 +65,7 @@ curl https://api.example.com/graphql \
 >
 > - 仅识别 `Authorization: Bearer <token>` 标准头部（**不支持** `x-api-key` 请求头）。
 > - 若同一请求同时携带有效的会话 `Cookie` 与 `Authorization: Bearer` 请求头，**Cookie 会话优先级更高**。
-> - 请求执行成功后，全局 `ApiKeyUsageInterceptor` 会自动更新该密钥的 `lastUsedAt` 时间戳。
+> - API Key 和所属账号通过认证后，认证服务会在业务处理开始前更新 `lastUsedAt`。后续权限检查失败或业务事务回滚都会保留此次认证的时间戳。`@AuthApiKey()` 注入的凭据保留此次写入前读取的 `lastUsedAt` 和 `updatedAt`。
 > - 当密钥已过期（`expiresAt <= now`）、已吊销（`revokedAt != null`）、所属 `User` 已被封禁、所属 `WorkspaceMember` 处于 `DISABLED` 状态，或所属 `SystemAccount` 被禁用（`enabled: false`）时，请求将立即以 `401 Unauthorized` 拒绝。
 
 ## 不可逆终态吊销（`revokedAt`）与审计追踪

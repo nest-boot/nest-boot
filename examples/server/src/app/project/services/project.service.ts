@@ -127,10 +127,9 @@ export class ProjectService {
         lastModifiedAt: new Date(),
         lastModifiedBy: actor,
       });
+      authorize('create', project);
       await this.customFieldService.applyValueChanges(
-        em,
         project,
-        'create',
         customFields ?? [],
       );
       await em.persist(project).flush();
@@ -147,7 +146,7 @@ export class ProjectService {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>
       this.em.transactional(
-        async (em) => {
+        async () => {
           const project = await this.requireWritableProject(workspaceId, id);
           const { customFields, statusId, ...fields } = input;
           if (statusId !== undefined) {
@@ -159,9 +158,7 @@ export class ProjectService {
           }
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
-              em,
               project,
-              'update',
               customFields,
             );
           }

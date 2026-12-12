@@ -1,12 +1,46 @@
-import { LockMode, raw } from "@mikro-orm/core";
+import { type EntityManager, LockMode, raw } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { EntityRepository, Repository } from "@nest-boot/database";
+import DataLoader from "dataloader";
 
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
 
 @Repository(CustomFieldDefinition)
 export class CustomFieldDefinitionRepository extends EntityRepository<CustomFieldDefinition> {
+  private readonly definitionLoaders = new WeakMap<
+    EntityManager,
+    Map<string, DataLoader<string, CustomFieldDefinition | null>>
+  >();
+
+  loadByKeys(workspace: string, ownerType: string, keys: string[]) {
+    const em = this.getEntityManager().getContext();
+    let scopes = this.definitionLoaders.get(em);
+    if (!scopes) {
+      scopes = new Map();
+      this.definitionLoaders.set(em, scopes);
+    }
+    const scope = `${workspace}:${ownerType}`;
+    let loader = scopes.get(scope);
+    if (!loader) {
+      loader = new DataLoader<string, CustomFieldDefinition | null>(
+        async (keys) => {
+          const rows = await this.find({
+            workspace,
+            ownerType,
+            key: { $in: [...new Set(keys)] },
+          });
+          const byKey = new Map(rows.map((d) => [d.key, d]));
+          return keys.map((key) => byKey.get(key) ?? null);
+        },
+        // A later mutation in this request can rename or delete a definition.
+        { cache: false },
+      );
+      scopes.set(scope, loader);
+    }
+    return Promise.all(keys.map((key) => loader.load(key)));
+  }
+
   async purgeOwnerValues(
     em: SqlEntityManager,
     registered: CustomFieldOwnerClass,

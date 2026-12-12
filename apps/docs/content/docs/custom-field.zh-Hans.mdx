@@ -178,19 +178,19 @@ export class UpdateIssueInput extends ZodPartialType(
 
 每个 `CustomFieldDefinition` 可配置 `readRoles: WorkspaceRole[] | null` 与 `writeRoles: WorkspaceRole[] | null`：
 
-- **`null` 代表允许所有工作区角色**：任何对宿主实体拥有 CASL `read`（或 `create` / `update`）权限的调用方（包含工作区服务账号 `SERVICE_ACCOUNT`）均可读取或修改该字段。
+- **`null` 代表允许所有工作区角色**：工作区服务账号也可使用此类字段。
 - **`[]` 代表禁止所有工作区角色**：任何成员或服务账号均不可读写该字段。若某定义原本配置的角色后续从 `AuthModule` 中被全部移除，`getActiveWorkspaceRoles` 会按安全默认拒绝原则收敛为 `[]`，绝不会提权为 `null`。
 - **`writeRoles` 必须是 `readRoles` 的子集**：写权限角色集合必须包含于读权限角色集合之内（写入字段值时会同时校验 `readRoles` 与 `writeRoles`）。例如设置 `readRoles: [ADMIN]` 而 `writeRoles: null` 或 `writeRoles: [MEMBER]` 会直接抛出 `BadRequestException`。
 - **`required: true` 必填字段禁止限制角色**：凡是开启 `validations.required: true` 的字段定义，**必须**保持 `readRoles: null` 且 `writeRoles: null`；否则受限成员或服务账号在创建宿主记录时将无法填写必填字段。
 
 ## 在事务内写入字段值（`applyValueChanges`）
 
-在宿主实体的领域 Service 中注入 `CustomFieldService`，并在 `this.em.transactional(async (em) => { ... })` 事务回调内部调用 `this.customFieldService.applyValueChanges(em, owner, action, changes)`：
+业务 Service 对新建的实体校验创建权限，或对已加锁的实体校验更新权限，然后在同一事务内调用 `applyValueChanges(owner, changes)`。字段服务校验工作区、字段角色以及变更后的值。读取字段值还需要宿主实体的读取权限。
 
 > **强制事务与创建校验铁律**：
 >
 > 1. `applyValueChanges` 必须在活跃事务内调用（否则立即抛出 `"Custom field changes require a transaction"`），因为它需要按 UUID 升序对工作区内的 `CustomFieldDefinition` 行加 `LockMode.PESSIMISTIC_READ` 共享锁以防止并发定义变更竞态。
-> 2. **在 `"create"` 创建分支中必须始终调用 `applyValueChanges(em, owner, "create", input.customFields ?? [])`**——即使客户端未传 `customFields`，也必须执行该调用以强制校验所有 `validations.required: true` 的必填自定义字段！
+> 2. **在 `"create"` 创建分支中必须始终调用 `applyValueChanges(owner, input.customFields ?? [])`**——即使客户端未传 `customFields`，也必须执行该调用以强制校验所有 `validations.required: true` 的必填自定义字段！
 
 ```typescript title="src/app/issue/services/issue.service.ts"
 import { EntityManager, LockMode } from "@mikro-orm/core";
@@ -213,19 +213,17 @@ export class IssueService {
 
   @PreAuthorize("create", Issue)
   async create(workspace: Workspace, input: CreateIssueInput): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = this.issueRepository.create({
         workspace: workspace.id,
         title: input.title,
       });
       authorize("create", issue);
       await this.customFieldService.applyValueChanges(
-        em,
         issue,
-        "create",
         input.customFields ?? [],
       );
-      await em.persist(issue).flush();
+      this.em.persist(issue);
       return issue;
     });
   }
@@ -236,7 +234,7 @@ export class IssueService {
     id: string,
     input: UpdateIssueInput,
   ): Promise<Issue> {
-    return await this.em.transactional(async (em) => {
+    return await this.em.transactional(async () => {
       const issue = await this.issueRepository.findOneOrFail(
         { id, workspace: workspace.id },
         { lockMode: LockMode.PESSIMISTIC_WRITE },
@@ -247,13 +245,10 @@ export class IssueService {
       }
       if (input.customFields !== undefined && input.customFields !== null) {
         await this.customFieldService.applyValueChanges(
-          em,
           issue,
-          "update",
           input.customFields,
         );
       }
-      await em.flush();
       return issue;
     });
   }

@@ -10,8 +10,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { ApiKeyRepository } from "../../api-key/repositories/api-key.repository.js";
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
@@ -29,6 +27,7 @@ import { RevokedAuthenticationException } from "../../core/revoked-authenticatio
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { assertCurrentSession } from "../../core/utils/assert-current-session.util.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
+import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import type { BanUserOptions } from "../interfaces/ban-user-options.interface.js";
 import type { ImpersonationOptions } from "../interfaces/impersonation-options.interface.js";
 
@@ -37,7 +36,6 @@ import type { ImpersonationOptions } from "../interfaces/impersonation-options.i
 export class AdminUserModerationService {
   /**
    * Creates a new AdminUserModerationService instance.
-   * @param apiKeyRepository - Repository for api key records.
    * @param sessionRepository - Repository for session records.
    * @param userRepository - Repository for user records.
    * @param em - Entity manager used for persistence.
@@ -45,7 +43,6 @@ export class AdminUserModerationService {
    * @param authContextService - Internal authentication context coordinator.
    */
   constructor(
-    private readonly apiKeyRepository: ApiKeyRepository,
     private readonly sessionRepository: SessionRepository,
     private readonly userRepository: UserRepository,
     private readonly em: EntityManager,
@@ -92,22 +89,10 @@ export class AdminUserModerationService {
       user.banned = true;
       user.banReason = input.banReason ?? null;
       user.banExpiresAt = banExpiresAt;
-      const apiKey = getCurrentApiKey();
 
       try {
         await queryEm.transactional(
           async (tx) => {
-            // Persist the final use in the same transaction before revoking identity.
-            if (apiKey?.ownerType === "user" && apiKey.user?.id === user.id) {
-              const now = new Date();
-              await this.apiKeyRepository.nativeUpdate(
-                { id: apiKey.id },
-                {
-                  lastUsedAt: now,
-                  updatedAt: now,
-                },
-              );
-            }
             await this.sessionRepository.nativeDelete({
               $or: [{ user: String(user.id) }, { impersonatedBy: user }],
             });
@@ -179,10 +164,7 @@ export class AdminUserModerationService {
       if ((user.roles ?? [defaultRole]).some((role) => adminRoles.has(role))) {
         authorize("impersonate-admin", user);
       }
-      if (
-        user.banned &&
-        (!user.banExpiresAt || user.banExpiresAt.getTime() > Date.now())
-      ) {
+      if (isUserBanned(user)) {
         throw new ForbiddenException("Banned users cannot be impersonated");
       }
       const session = await queryEm.transactional(
@@ -232,11 +214,7 @@ export class AdminUserModerationService {
           if (!administrator) {
             return null;
           }
-          if (
-            administrator.banned &&
-            (!administrator.banExpiresAt ||
-              administrator.banExpiresAt.getTime() > Date.now())
-          ) {
+          if (isUserBanned(administrator)) {
             await tx.remove(currentSession).flush();
             return "banned-administrator" as const;
           }
