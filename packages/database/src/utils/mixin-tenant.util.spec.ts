@@ -8,11 +8,34 @@ import { Entity } from "@mikro-orm/decorators/legacy";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import type { MixinTenantOptions } from "../interfaces/mixin-tenant-options.interface.js";
+import { getResourceOwnerType } from "./get-resource-owner-type.util.js";
 import { mixinTenant } from "./mixin-tenant.util.js";
 
 describe("mixinTenant", () => {
   @Entity()
   class Organization extends BaseEntity {}
+
+  it("resolves custom owner types through inheritance, including nullable ownership without RLS", () => {
+    class Team extends BaseEntity {}
+    const TeamOwned = mixinTenant(BaseEntity, {
+      property: { entity: () => Team, name: "owner", nullable: true },
+      policy: false,
+    });
+    class Asset extends TeamOwned {}
+    class SameOwner extends mixinTenant(Asset, {
+      property: { entity: () => Team, name: "team" },
+    }) {}
+    class Mixed extends mixinTenant(Asset, {
+      property: { entity: () => Organization, name: "organization" },
+    }) {}
+
+    expect(getResourceOwnerType(BaseEntity)).toBeUndefined();
+    expect(getResourceOwnerType(Asset)).toBe(Team);
+    expect(getResourceOwnerType(SameOwner)).toBe(Team);
+    expect(() => getResourceOwnerType(Mixed)).toThrow(
+      /Ambiguous resource ownership/,
+    );
+  });
 
   it("creates a ManyToOne tenant mixin with composite unique (tenant, id), defaultRaw, and app.tenant.id policy", () => {
     const Mixed = mixinTenant(BaseEntity, {

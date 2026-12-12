@@ -1,4 +1,4 @@
-import { type FilterQuery, ref } from "@mikro-orm/core";
+import { ref } from "@mikro-orm/core";
 import { PostAuthorize, PreAuthorize, User } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
 import type { ConnectionResult } from "@nest-boot/graphql-connection";
@@ -13,12 +13,13 @@ import type { CreateUserFileInput } from "../inputs/create-user-file.input.js";
 import type { UpdateUserFileInput } from "../inputs/update-user-file.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
+import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import { requireUser } from "../utils/require-user.util.js";
 import { FileService } from "./file.service.js";
 
 const userFileConfig = {
   subjectType: UserFile,
-  scopeWhere: { user: { $ne: null } } satisfies FilterQuery<File>,
+  scopeWhere: { user: { $ne: null } },
 };
 
 /** Manages files owned by an authenticated user. */
@@ -37,7 +38,7 @@ export class UserFileService {
   @PreAuthorize("read", UserFile)
   async listUserFiles(
     args: UserFileConnectionArgs,
-    where: FilterQuery<File> = {},
+    where: ScopedFileWhere<UserFile> = {},
     options: FileListOptions & { user?: User } = {},
   ): Promise<ConnectionResult<UserFile>> {
     const { user, ...listOptions } = options;

@@ -4,14 +4,13 @@ import {
   MetadataStorage,
   Utils,
 } from "@mikro-orm/core";
-import { User, Workspace, WorkspaceMember } from "@nest-boot/auth";
 
 import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
 
 /**
- * Clones File metadata with the enabled user/workspace owner mappings, indexes, filters and RLS policy.
+ * Clones File metadata with the shared table constraints, cleanup index, filter and RLS policy for the enabled file scopes.
  * @param options - Enabled file ownership scopes.
  * @param options.user - Whether user-owned files are enabled.
  * @param options.workspace - Whether workspace-owned files are enabled.
@@ -34,45 +33,13 @@ export function createFileSchema({
   const cloned = Utils.copy(definition, false);
   cloned.policies = [...definition.policies];
   cloned.indexes = [...definition.indexes];
-  cloned.uniques = [...definition.uniques];
+  cloned.filters = { ...definition.filters };
   cloned.checks = [...definition.checks];
   cloned.triggers = [...definition.triggers];
-  cloned.filters = { ...definition.filters };
 
   const schema = EntitySchema.fromMetadata<File>(cloned);
 
-  if (user) {
-    schema.addManyToOne("user", User.name, {
-      entity: () => User,
-      ref: true,
-      nullable: true,
-      deleteRule: "set null",
-    });
-    schema.addIndex({ properties: ["user", "createdAt"] });
-    schema.addUnique({ properties: ["user", "id"] });
-  }
-
   if (workspace) {
-    schema.addManyToOne("workspace", Workspace.name, {
-      entity: () => Workspace,
-      ref: true,
-      nullable: true,
-      deleteRule: "set null",
-    });
-    schema.addManyToOne("createdBy", WorkspaceMember.name, {
-      entity: () => WorkspaceMember,
-      ref: true,
-      nullable: true,
-      deleteRule: "set null",
-    });
-    schema.addManyToOne("lastModifiedBy", WorkspaceMember.name, {
-      entity: () => WorkspaceMember,
-      ref: true,
-      nullable: true,
-      deleteRule: "set null",
-    });
-    schema.addIndex({ properties: ["workspace", "createdAt"] });
-    schema.addUnique({ properties: ["workspace", "id"] });
     schema.meta.triggers.push({
       name: "set_last_modified_by",
       timing: "before",
@@ -109,13 +76,6 @@ export function createFileSchema({
     },
   });
 
-  const activeOwnerCondition: FilterQuery<File> =
-    user && workspace
-      ? { $or: [{ user: { $ne: null } }, { workspace: { $ne: null } }] }
-      : user
-        ? { user: { $ne: null } }
-        : { workspace: { $ne: null } };
-
   const orphanedCondition: FilterQuery<File> = {
     ...(user ? { user: null } : {}),
     ...(workspace ? { workspace: null } : {}),
@@ -123,13 +83,9 @@ export function createFileSchema({
 
   schema.meta.filters.activeFile = {
     name: "activeFile",
-    cond: {
-      ...activeOwnerCondition,
-      status: FileStatus.READY,
-    },
+    cond: { status: FileStatus.READY, $not: orphanedCondition },
     default: true,
   };
-
   schema.addIndex({
     properties: ["id"],
     where: {

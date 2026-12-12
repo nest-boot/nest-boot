@@ -15,7 +15,12 @@ import {
   User,
   Workspace,
 } from "@nest-boot/auth";
-import { BaseEntity, DatabaseModule } from "@nest-boot/database";
+import {
+  BaseEntity,
+  DatabaseModule,
+  getResourceOwnerType,
+} from "@nest-boot/database";
+import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
@@ -24,6 +29,7 @@ import {
   createFileReferenceSchema,
   createFileSchema,
   File,
+  FileConnection,
   FileModule,
   FileReference,
   FileService,
@@ -80,6 +86,10 @@ it("registers user and workspace files, cascades references, and purges only orp
         { type: "queue" },
       );
 
+    expect(getResourceOwnerType(UserFile)).toBe(User);
+    expect(getResourceOwnerType(WorkspaceFile)).toBe(Workspace);
+    expect(getResourceOwnerType(File)).toBeUndefined();
+
     expect(() => createFileSchema({ user: false, workspace: false })).toThrow(
       "requires at least one enabled owner",
     );
@@ -130,7 +140,10 @@ it("registers user and workspace files, cascades references, and purges only orp
     await em.flush();
     em.clear();
 
-    const all = await em.find(File, {});
+    const page = await new ConnectionManager(em).find(FileConnection, {
+      first: 2,
+    });
+    const all = page.edges.map(({ node }) => node);
     expect(all).toHaveLength(2);
     expect(all.find((file) => file.id === userFile.id)).toBeInstanceOf(
       UserFile,
@@ -168,6 +181,8 @@ it("registers user and workspace files, cascades references, and purges only orp
       .findOneOrFail(File, userFile.id, { filters: false });
     expect(orphan).toBeInstanceOf(UserFile);
     expect(orphan.user).toBeNull();
+    expect(await em.count(File, { id: userFile.id })).toBe(0);
+    expect(await em.count(UserFile, { id: userFile.id })).toBe(0);
     await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("avatar");
     expect(await em.count(File, { id: workspaceFile.id })).toBe(1);
@@ -399,7 +414,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
           (
             await workspaceFiles.listWorkspaceFiles(
               args,
-              { id: file.id },
+              { workspace: workspace.id, createdBy: null },
               { owner: note },
             )
           ).edges.map(({ node }) => node.id),
@@ -415,7 +430,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
           (
             await userFiles.listUserFiles(
               args,
-              { id: personalFile.id },
+              { user: user.id, filename: personalFile.filename },
               { owner: draft },
             )
           ).edges.map(({ node }) => node.id),

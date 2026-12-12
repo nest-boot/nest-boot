@@ -34,6 +34,7 @@ import type { UploadFileInput } from "../interfaces/upload-file-input.interface.
 import { FileRepository } from "../repositories/file.repository.js";
 import { FileReferenceRepository } from "../repositories/file-reference.repository.js";
 import { filenameSchema } from "../schemas/filename.schema.js";
+import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import { FileLifecycleService } from "./file-lifecycle.service.js";
 import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
@@ -90,11 +91,13 @@ export class FileService {
   }
 
   async listScopedFiles<TFile extends File>(
-    config: ScopedFileConfig<TFile> & {
-      connection: Type<ConnectionInterface<File>>;
+    config: {
+      subjectType: Type<TFile>;
+      scopeWhere: ScopedFileWhere<NoInfer<TFile>>;
+      connection: Type<ConnectionInterface<NoInfer<TFile>>>;
     },
-    args: ConnectionArgsInterface<File> & { used?: boolean },
-    where: FilterQuery<File> = {},
+    args: ConnectionArgsInterface<NoInfer<TFile>> & { used?: boolean },
+    where: ScopedFileWhere<NoInfer<TFile>> = {},
     { owner, lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<TFile>> {
     const { used, ...connectionArgs } = args;
@@ -135,15 +138,10 @@ export class FileService {
         },
       },
     );
-    const edges = page.edges.map((edge) => {
-      const node = this.requireFileType(edge.node, config.subjectType);
-      authorize("read", node);
-      return { cursor: edge.cursor, node };
-    });
-    return {
-      pageInfo: page.pageInfo,
-      edges,
-    };
+    for (const { node } of page.edges) {
+      authorize("read", this.requireFileType(node, config.subjectType));
+    }
+    return page;
   }
 
   async getScopedFile<TFile extends File>(
