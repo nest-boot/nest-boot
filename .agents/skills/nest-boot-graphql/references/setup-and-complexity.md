@@ -31,9 +31,11 @@ export class AppModule {}
 
 - `driver`: `ApolloDriver`
 - `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
-- `autoSchemaFile`: `"schema.gql"` with `sortSchema: true`
+- `autoSchemaFile`: `"schema.gql"`. The framework fixes `sortSchema` and `transformAutoSchemaFile` at `true`. A file build runs the application transform on the SDL schema and the executable schema before sorting each one. An in-memory build runs it once.
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
 - Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes.
+
+To extend the schema from a feature module, register a singleton provider extending `GraphQLSchemaTransformer`. Its `transform(schema)` method returns a schema or a promise. The framework awaits each transformer before calling the application’s `transformSchema`. Use `withFieldArgsTransform` on a mapped field to prepare arguments before its final resolver.
 
 Import static `GraphQLConnectionModule` directly in each feature module whose Service injects `ConnectionManager` (never call `.forRoot()` / `.forRootAsync()` in feature modules).
 
