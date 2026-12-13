@@ -22,6 +22,7 @@
     "crypt",
     "---Async, Jobs & AI---",
     "queue",
+    "job-history",
     "schedule",
     "redis",
     "mastra",

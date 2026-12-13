@@ -133,7 +133,7 @@ await app.listen(Number(configService.get("PORT") ?? 3000));
 | 包名                     | 文档入口                                                          | 核心职责                                                                                          |
 | ------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `@nest-boot/queue`       | [消息队列](/docs/queue)                                           | 基于 BullMQ 6 与 Zod `dataSchema` 的强类型队列、`@Processor(JobClass)` 与 `nb queue start`        |
-| `@nest-boot/job-history` | [消息队列](/docs/queue#persisted-job-history-and-graphql-queries) | 异步任务历史落库与 `JobHistoryModule.forFeature()` 个人/工作区/系统级 GraphQL 查询                |
+| `@nest-boot/job-history` | [任务历史](/docs/job-history) | 异步任务历史落库与 `JobHistoryModule.forFeature()` 个人/工作区/系统级 GraphQL 查询                |
 | `@nest-boot/schedule`    | [定时任务](/docs/schedule)                                        | 基于 BullMQ 的分布式 `@Cron`、`@Interval` 与 `@Schedule` 调度器                                   |
 | `@nest-boot/redis`       | [Redis 客户端](/docs/redis)                                       | 支持 `REDIS_URL` 解析、健康检查探针与优雅关闭的共享 `ioredis` 客户端                              |
 | `@nest-boot/mastra`      | [Mastra AI](/docs/mastra)                                         | 支持依赖注入的 `BaseAgent`、`BaseTool`、`BaseStep`、`BaseWorkflow`、`@MastraAuthorize` 与流式对话 |

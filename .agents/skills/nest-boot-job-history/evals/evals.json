@@ -1,0 +1,28 @@
+{
+  "skill_name": "nest-boot-job-history",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Workspace members need to query export progress through GraphQL in Nest Boot. The export job already exists. What do I register, how do I submit it, and how do I get the ID for a detail query?",
+      "expected_output": "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeature (no mikro-orm.config.ts), requires JobHistoryModule.forFeature([ExportJob]) + workspaceId in job.data + running the job queue worker, and enforces ownership in JobService without PostgreSQL RLS. Reads the UUID from the scoped history connection.",
+      "files": [],
+      "expectations": [
+        "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeature and no mikro-orm.config.ts is needed",
+        "Registers the export job class with JobHistoryModule.forFeature([ExportJob]) and includes workspaceId in job.data for workspace-scoped visibility",
+        "Notes that the job queue worker must run (nb queue start / --queue job) and that JobService enforces user/workspace/system authorization without RLS on the job table",
+        "Gets the history UUID for workspaceJob from workspaceJobs rather than using the Redis job ID"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Redis shows our export completed. Sometimes the job table is empty, sometimes there is a row but our workspace query is empty. How do I diagnose each case?",
+      "expected_output": "Separates snapshot ingestion from GraphQL visibility.",
+      "files": [],
+      "expectations": [
+        "Checks the internal job consumer and its Redis connection for missing rows",
+        "Checks the exact registered queue and job pair and workspace identity for an existing row",
+        "Accounts for asynchronous snapshots and absence of startup replay"
+      ]
+    }
+  ]
+}

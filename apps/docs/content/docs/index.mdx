@@ -133,7 +133,7 @@ Every `@nest-boot/*` package in the monorepo is documented below by architectura
 | Package                  | Guide                                                          | Purpose                                                                                                     |
 | ------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `@nest-boot/queue`       | [Queue](/docs/queue)                                           | BullMQ 6 queues with Zod `dataSchema`, typed `@Processor(JobClass)` handlers, and `nb queue start`          |
-| `@nest-boot/job-history` | [Queue](/docs/queue#persisted-job-history-and-graphql-queries) | Asynchronous database job history and `JobHistoryModule.forFeature()` user/workspace/system GraphQL queries |
+| `@nest-boot/job-history` | [Job History](/docs/job-history) | Asynchronous database job history and `JobHistoryModule.forFeature()` user/workspace/system GraphQL queries |
 | `@nest-boot/schedule`    | [Schedule](/docs/schedule)                                     | Distributed BullMQ-backed `@Cron`, `@Interval`, and `@Schedule` workers                                     |
 | `@nest-boot/redis`       | [Redis](/docs/redis)                                           | Shared `ioredis` client with `REDIS_URL` parsing, health check probe, and graceful shutdown                 |
 | `@nest-boot/mastra`      | [Mastra AI](/docs/mastra)                                      | DI-enabled `BaseAgent`, `BaseTool`, `BaseStep`, `BaseWorkflow`, `@MastraAuthorize`, and UI chat streaming   |
