@@ -1,3 +1,4 @@
+/* eslint-disable nest-boot/queue-prefer-job -- BaseJob validates submissions and forwards them to BullMQ. */
 import type { Type } from "@nestjs/common";
 import type {
   JobSchedulerTemplateOptions,

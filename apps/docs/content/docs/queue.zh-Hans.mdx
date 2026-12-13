@@ -147,7 +147,7 @@ export class SendEmailProcessor {
 
 定时任务使用 `upsertJobScheduler(id, repeat, data, opts?)`。模板支持的 `attempts`、`backoff`、`removeOnComplete` 等选项沿用相同的优先顺序。BullMQ 根据 `repeat` 计算每次任务的到期时间，并生成任务 ID。例如，即使 Job 默认设置了 60 秒的 `delay`，每小时整点的 cron 仍在整点到期。模板不支持 `delay`、`jobId`、`deduplication` 和 `repeat`。再次传入同一个调度器 `id` 会更新已有的调度计划。[BullMQ 定时任务文档](https://docs.bullmq.io/guide/job-schedulers/)
 
-有返回值的任务声明 `resultSchema`。装饰器在编译期检查处理器签名。投递、消费和完成时使用 Zod 校验原始 JSON 值。处理器收到的是由 `z.input` 推导的原生 BullMQ Job，调用 `updateData()` 后重试也会重新校验。直接使用队列的 BullMQ 方法会跳过 Job 的投递校验和默认选项，Worker 在消费时仍会校验载荷。
+有返回值的任务声明 `resultSchema`。装饰器在编译期检查处理器签名。投递、消费和完成时使用 Zod 校验原始 JSON 值。处理器收到的是由 `z.input` 推导的原生 BullMQ Job，调用 `updateData()` 后重试也会重新校验。通过 Job 投递任务，通过队列执行 `getJob`、`getDelayed` 等管理操作。直接通过队列投递会跳过 Job 的校验和默认选项，ESLint 规则 `nest-boot/queue-prefer-job` 会报告这种用法。
 
 ## 使用 `nb queue start` 启动消费进程
 

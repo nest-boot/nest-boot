@@ -1,3 +1,4 @@
+/* eslint-disable nest-boot/queue-prefer-job -- These cases exercise worker validation with payloads from external BullMQ producers. */
 import { Inject } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import { Job as BullmqJob, Queue as BullmqQueue } from "bullmq";

@@ -1428,6 +1428,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.1
         version: 5.1.1
+      bullmq:
+        specifier: ^6.3.12
+        version: 6.3.12
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2232,9 +2235,6 @@ importers:
       bullmq:
         specifier: ^6.3.12
         version: 6.3.12
-      dotenv:
-        specifier: ^17.2.3
-        version: 17.4.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2715,9 +2715,6 @@ importers:
       bullmq:
         specifier: ^6.3.12
         version: 6.3.12
-      dotenv:
-        specifier: ^17.2.3
-        version: 17.2.3
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2943,9 +2940,6 @@ importers:
       bullmq:
         specifier: ^6.3.12
         version: 6.3.12
-      dotenv:
-        specifier: ^17.2.3
-        version: 17.2.3
       eslint:
         specifier: ^9.39.3
         version: 9.39.3

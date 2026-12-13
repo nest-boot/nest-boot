@@ -15,6 +15,7 @@ import graphqlFieldDefiniteAssignment from "./graphql-field-definite-assignment.
 import graphqlNoDirectNestjsImport from "./graphql-no-direct-nestjs-import.js";
 import graphqlRequireDescription from "./graphql-require-description.js";
 import loggerNoDirectNestjsImport from "./logger-no-direct-nestjs-import.js";
+import queuePreferJob from "./queue-prefer-job.js";
 import queueProcessorName from "./queue-processor-name.js";
 import queueRequireModuleImport from "./queue-require-module-import.js";
 import testLayout from "./test-layout.js";
@@ -40,6 +41,7 @@ export const rules: Record<
   "graphql-require-description": graphqlRequireDescription,
   "common-no-direct-nest-factory": commonNoDirectNestFactory,
   "logger-no-direct-nestjs-import": loggerNoDirectNestjsImport,
+  "queue-prefer-job": queuePreferJob,
   "queue-processor-name": queueProcessorName,
   "queue-require-module-import": queueRequireModuleImport,
   "test-layout": testLayout,
