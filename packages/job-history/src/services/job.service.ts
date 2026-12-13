@@ -25,7 +25,6 @@ import { Job as JobEntity } from "../entities/job.entity.js";
 import { JobStatus } from "../enums/job-status.enum.js";
 import { CleanupJob } from "../jobs/cleanup.job.js";
 import { SyncJob } from "../jobs/sync.job.js";
-import { JobQueue } from "../queues/job.queue.js";
 import { JobRepository } from "../repositories/job.repository.js";
 import { JobVisibilityService } from "./job-visibility.service.js";
 
@@ -37,7 +36,7 @@ const jobStatuses = new Map<string, JobStatus>(
 @Injectable()
 export class JobService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(JobService.name);
-  private readonly sources: BaseQueue[] = [];
+  private readonly subscriptions = new Map<string, (() => void)[]>();
   private readonly pending = new Set<Promise<void>>();
   private shutdown?: Promise<void>;
 
@@ -208,11 +207,12 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
       {},
     );
     for (const source of this.queueManager.getQueues()) {
-      if (source instanceof JobQueue) {
+      if (source === this.syncJob.queue) {
         continue;
       }
       const events = source.queueEvents;
-      this.sources.push(source);
+      const unsubscribe: (() => void)[] = [];
+      this.subscriptions.set(source.name, unsubscribe);
       for (const state of [
         "waiting",
         "active",
@@ -222,25 +222,26 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
         "failed",
         "progress",
       ] as const) {
-        events.on(
-          state,
-          (
-            args: {
-              jobId: string;
-              data?: JobProgress;
-              returnvalue?: unknown;
-              failedReason?: string;
-            },
-            id: string,
-          ) => {
-            const pending = this.forward(source, state, args, id)
-              .catch((error: unknown) => {
-                this.logger.error(error);
-              })
-              .finally(() => this.pending.delete(pending));
-            this.pending.add(pending);
+        const forward = (
+          args: {
+            jobId: string;
+            data?: JobProgress;
+            returnvalue?: unknown;
+            failedReason?: string;
           },
-        );
+          id: string,
+        ) => {
+          const pending = this.forward(source, state, args, id)
+            .catch((error: unknown) => {
+              this.logger.error(error);
+            })
+            .finally(() => this.pending.delete(pending));
+          this.pending.add(pending);
+        };
+        events.on(state, forward);
+        unsubscribe.push(() => {
+          events.off(state, forward);
+        });
       }
     }
   }
@@ -303,17 +304,14 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  private async closeReaders(): Promise<void> {
-    const results = await Promise.allSettled(
-      this.sources.map(async (source) => {
-        await source.queueEvents.close();
-      }),
-    );
-    await Promise.all(this.pending);
-    const failed = results.find((result) => result.status === "rejected");
-    if (failed) {
-      throw failed.reason;
+  private async stopForwarding(): Promise<void> {
+    for (const listeners of this.subscriptions.values()) {
+      for (const unsubscribe of listeners) {
+        unsubscribe();
+      }
     }
+    this.subscriptions.clear();
+    await Promise.all(this.pending);
   }
 
   /**
@@ -327,8 +325,8 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
   private async close(): Promise<void> {
     const failures: unknown[] = [];
     for (const close of [
-      () => this.queueManager.stop(this.sources.map((source) => source.name)),
-      () => this.closeReaders(),
+      () => this.queueManager.stop([...this.subscriptions.keys()]),
+      () => this.stopForwarding(),
       () => this.queueManager.stop([this.syncJob.queue.name]),
     ]) {
       try {

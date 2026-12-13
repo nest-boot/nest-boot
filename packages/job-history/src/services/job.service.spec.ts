@@ -1,57 +1,20 @@
-import type { EventEmitter } from "node:events";
+import { EventEmitter } from "node:events";
 
 import type { EntityManager } from "@mikro-orm/core";
 import { User } from "@nest-boot/auth";
 import { OrderDirection } from "@nest-boot/graphql-connection";
-import { BaseQueue, type QueueManager } from "@nest-boot/queue";
+import type { BaseQueue, QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import { Logger } from "@nestjs/common";
-import type { Job as BullmqJob, QueueEventsOptions } from "bullmq";
-import { QueueEvents as BullmqQueueEvents } from "bullmq";
-import type { Mock } from "vitest";
+import type { Job as BullmqJob } from "bullmq";
 
 import { createAuthServices } from "../../test/auth.fixture.js";
 import { testRepositories } from "../../test/fixtures/repositories.fixture.js";
 import { CleanupJob } from "../jobs/cleanup.job.js";
 import { SyncJob } from "../jobs/sync.job.js";
-import { JobQueue } from "../queues/job.queue.js";
 import { JobService } from "./job.service.js";
 import type { JobVisibilityService } from "./job-visibility.service.js";
 
-interface Reader extends EventEmitter {
-  name: string;
-  opts: QueueEventsOptions;
-  run: Mock<() => Promise<void>>;
-  close: Mock<() => Promise<void>>;
-  waitUntilReady: Mock<() => Promise<void>>;
-}
-const { readers, findJob } = vi.hoisted(() => ({
-  readers: [] as Reader[],
-  findJob: vi.fn<(...args: unknown[]) => Promise<BullmqJob | undefined>>(),
-}));
-vi.mock("bullmq", async (original) => {
-  const actual = await original<typeof import("bullmq")>();
-  const { EventEmitter } = await import("node:events");
-  return {
-    ...actual,
-    QueueEvents: class extends EventEmitter {
-      close = vi.fn().mockResolvedValue(undefined);
-      run = vi.fn().mockResolvedValue(undefined);
-      waitUntilReady = vi.fn().mockResolvedValue(undefined);
-      constructor(
-        readonly name: string,
-        readonly opts: QueueEventsOptions,
-      ) {
-        super();
-        readers.push(this);
-      }
-    },
-  };
-});
-beforeEach(() => {
-  readers.length = 0;
-  findJob.mockReset().mockResolvedValue(undefined);
-});
 afterEach(() => vi.restoreAllMocks());
 
 /**
@@ -59,31 +22,32 @@ afterEach(() => vi.restoreAllMocks());
  * @param name - Queue name.
  * @returns Source queue identity.
  */
-function source(name: string): BaseQueue {
-  const queue = Object.assign(Object.create(BaseQueue.prototype) as BaseQueue, {
+function source(name: string) {
+  return {
     name,
     qualifiedName: `test:${name}`,
-    getJob: findJob,
-    opts: { connection: { host: "127.0.0.1" }, prefix: "test" },
-  });
-  Object.defineProperty(queue, "queueEvents", {
-    value: new BullmqQueueEvents(name, queue.opts),
-  });
-  return queue;
+    getJob: vi.fn<BaseQueue["getJob"]>().mockResolvedValue(undefined),
+    queueEvents: new EventEmitter(),
+  };
 }
+
 /**
  * Creates the service with registered queues and an observable snapshot sink.
  * @param sources - Validated singleton queues, including the internal queue.
  * @param workspaceEnabled - Whether Auth provides workspace services.
  * @returns Service and snapshot submission mock.
  */
-function createService(sources: BaseQueue[], workspaceEnabled = true) {
+function createService(
+  sources: ReturnType<typeof source>[],
+  workspaceEnabled = true,
+) {
   const add = vi
     .fn<(...args: unknown[]) => Promise<void>>()
     .mockResolvedValue(undefined);
   const upsertJobScheduler = vi.fn().mockResolvedValue(undefined);
+  const internal = source("job");
   const manager = {
-    getQueues: () => sources,
+    getQueues: () => [...sources, internal],
     stop: vi
       .fn<(...args: unknown[]) => Promise<void>>()
       .mockResolvedValue(undefined),
@@ -92,7 +56,7 @@ function createService(sources: BaseQueue[], workspaceEnabled = true) {
   const service = new JobService(
     testRepositories({}).job,
     {} as EntityManager,
-    Object.assign(new SyncJob(), { queue: { name: "job" }, add }),
+    Object.assign(new SyncJob(), { queue: internal, add }),
     Object.assign(new CleanupJob(), { upsertJobScheduler }),
     manager as unknown as QueueManager,
     auth.users,
@@ -104,31 +68,26 @@ function createService(sources: BaseQueue[], workspaceEnabled = true) {
     upsertJobScheduler,
     service,
     manager,
-    start: async () => {
-      await service.onModuleInit();
-    },
+    internal,
   };
 }
 
 it("subscribes to existing business readers and skips its own queue", async () => {
   const email = source("email");
-  const internal = Object.create(JobQueue.prototype) as JobQueue;
-  const { service, start, upsertJobScheduler } = createService([
+  const reports = source("reports");
+  const { service, internal, upsertJobScheduler } = createService([
     email,
-    source("reports"),
-    internal,
+    reports,
   ]);
-  await start();
+  await service.onModuleInit();
   expect(upsertJobScheduler).toHaveBeenCalledExactlyOnceWith(
     "cleanup",
     { pattern: "0 0 * * *", tz: "UTC" },
     {},
   );
-  expect(readers.map((reader) => reader.name)).toEqual(["email", "reports"]);
-  expect(readers[0].listenerCount("waiting")).toBe(1);
-  expect(readers.every((reader) => reader.run.mock.calls.length === 0)).toBe(
-    true,
-  );
+  expect(email.queueEvents.listenerCount("waiting")).toBe(1);
+  expect(reports.queueEvents.listenerCount("waiting")).toBe(1);
+  expect(internal.queueEvents.listenerCount("waiting")).toBe(0);
   await service.onModuleDestroy();
 });
 
@@ -150,10 +109,11 @@ it.each([
 ])(
   "preserves $event metadata when the original Redis job is gone",
   async ({ event, args, expected }) => {
-    const { service, add, start } = createService([source("email")]);
-    await start();
+    const email = source("email");
+    const { service, add } = createService([email]);
+    await service.onModuleInit();
     try {
-      readers[0].emit(event, { jobId: "42", ...args }, "2000-3");
+      email.queueEvents.emit(event, { jobId: "42", ...args }, "2000-3");
       await vi.waitFor(() => {
         expect(add).toHaveBeenCalledExactlyOnceWith(
           {
@@ -177,7 +137,8 @@ it.each([
 it.each(["waiting", "progress"])(
   "captures the stored job and applies the %s event payload",
   async (event) => {
-    findJob.mockResolvedValue({
+    const email = source("email");
+    email.getJob.mockResolvedValue({
       name: "send",
       data: { userId: "alice" },
       priority: 7,
@@ -189,10 +150,10 @@ it.each(["waiting", "progress"])(
       finishedOn: undefined,
       getState: () => Promise.resolve("active"),
     } as unknown as BullmqJob);
-    const { service, add, start } = createService([source("email")]);
-    await start();
+    const { service, add } = createService([email]);
+    await service.onModuleInit();
     try {
-      readers[0].emit(event, { jobId: "42", data: 80 }, "2000-3");
+      email.queueEvents.emit(event, { jobId: "42", data: 80 }, "2000-3");
       await vi.waitFor(() => {
         expect(add).toHaveBeenCalledWith(
           {
@@ -224,15 +185,16 @@ it("logs a failed snapshot submission and continues forwarding later events", as
   const log = vi
     .spyOn(Logger.prototype, "error")
     .mockImplementation(() => undefined);
-  const { service, add, start } = createService([source("email")]);
+  const email = source("email");
+  const { service, add } = createService([email]);
   add.mockRejectedValueOnce(new Error("Redis submission failed"));
-  await start();
+  await service.onModuleInit();
   try {
-    readers[0].emit("waiting", { jobId: "1" }, "2000-1");
+    email.queueEvents.emit("waiting", { jobId: "1" }, "2000-1");
     await vi.waitFor(() => {
       expect(log).toHaveBeenCalledOnce();
     });
-    readers[0].emit("waiting", { jobId: "2" }, "2000-2");
+    email.queueEvents.emit("waiting", { jobId: "2" }, "2000-2");
     await vi.waitFor(() => {
       expect(add).toHaveBeenCalledTimes(2);
     });
@@ -245,102 +207,51 @@ it("logs a failed snapshot submission and continues forwarding later events", as
   }
 });
 
-it("waits for every reader and pending snapshot before reporting a close failure", async () => {
-  const sources = [source("email"), source("reports")];
-  const { service, add, start } = createService(sources);
-  let submit!: () => void;
-  add.mockImplementation(
-    () =>
-      new Promise<void>((resolve) => {
-        submit = resolve;
-      }),
+it("drains source Workers and pending events before stopping the Job Worker", async () => {
+  const email = source("email");
+  const { service, add, manager } = createService([email]);
+  let finishSubmission!: () => void;
+  add.mockReturnValue(
+    new Promise<void>((resolve) => {
+      finishSubmission = resolve;
+    }),
   );
-  await start();
-  expect(sources[0].queueEvents).toBe(readers[0]);
-  expect(sources[1].queueEvents).toBe(readers[1]);
-  readers[0].emit("waiting", { jobId: "pending" }, "1000-1");
+  await service.onModuleInit();
+  email.queueEvents.emit("waiting", { jobId: "pending" }, "1000-1");
   await vi.waitFor(() => {
     expect(add).toHaveBeenCalledOnce();
   });
-
-  const failure = new Error("Reader close failed");
-  readers[0].close.mockRejectedValueOnce(failure);
-  let stopReader!: () => void;
-  readers[1].close.mockImplementationOnce(
-    () =>
-      new Promise<void>((resolve) => {
-        stopReader = resolve;
-      }),
-  );
+  const observer = vi.fn();
+  email.queueEvents.on("waiting", observer);
   const closing = service.onModuleDestroy();
   expect(service.onModuleDestroy()).toBe(closing);
-  const rejected = expect(closing).rejects.toMatchObject({ errors: [failure] });
-  let settled = false;
-  void closing.then(
-    () => {
-      settled = true;
-    },
-    () => {
-      settled = true;
-    },
-  );
-  try {
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(readers[1].close).toHaveBeenCalledOnce();
-    expect(settled).toBe(false);
-    stopReader();
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(settled).toBe(false);
-    submit();
-    await rejected;
-    expect(
-      readers.every((reader) => reader.close.mock.calls.length === 1),
-    ).toBe(true);
-  } finally {
-    stopReader();
-    submit();
-    await closing.catch(() => undefined);
-  }
-});
-
-it("drains source Workers and pending events before stopping the Job Worker", async () => {
-  const { service, add, manager, start } = createService([source("email")]);
-  let submit!: () => void;
-  add.mockImplementation(
-    () =>
-      new Promise<void>((resolve) => {
-        submit = resolve;
-      }),
-  );
-  await start();
-  readers[0].emit("waiting", { jobId: "pending" }, "1000-1");
-  await vi.waitFor(() => {
-    expect(add).toHaveBeenCalledOnce();
-  });
-  const closing = service.onModuleDestroy();
   try {
     await vi.waitFor(() => {
-      expect(readers[0].close).toHaveBeenCalledOnce();
+      expect(email.queueEvents.listeners("waiting")).toEqual([observer]);
     });
+    email.queueEvents.emit("waiting", { jobId: "later" }, "1000-2");
+    expect(observer).toHaveBeenCalledOnce();
+    expect(email.getJob).toHaveBeenCalledTimes(1);
     expect(manager.stop).toHaveBeenCalledExactlyOnceWith(["email"]);
-    submit();
+    finishSubmission();
     await closing;
     expect(manager.stop.mock.calls).toEqual([[["email"]], [["job"]]]);
   } finally {
-    submit();
+    finishSubmission();
     await closing;
   }
 });
 
-it("attempts reader and Job Worker shutdown even when a source Worker fails to close", async () => {
-  const { service, manager, start } = createService([source("email")]);
-  await start();
+it("detaches history listeners and stops the Job Worker even if a source Worker fails to close", async () => {
+  const email = source("email");
+  const { service, manager } = createService([email]);
+  await service.onModuleInit();
   const failure = new Error("Worker shutdown failed");
   manager.stop.mockRejectedValueOnce(failure);
   await expect(service.onModuleDestroy()).rejects.toMatchObject({
     errors: [failure],
   });
-  expect(readers[0].close).toHaveBeenCalledOnce();
+  expect(email.queueEvents.listenerCount("waiting")).toBe(0);
   expect(manager.stop.mock.calls).toEqual([[["email"]], [["job"]]]);
 });
 

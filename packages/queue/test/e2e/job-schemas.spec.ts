@@ -188,6 +188,15 @@ describe("Redis job schema contracts", () => {
     updated.mockClear();
   });
 
+  it("exposes submission methods only on the job provider", () => {
+    const producer = app.get(SendEmailJob);
+    expect(producer.queue).toBe(app.get(TypedQueue));
+    for (const method of ["add", "addBulk", "upsertJobScheduler"] as const) {
+      expect(producer[method]).toBeTypeOf("function");
+      expect(producer.queue).not.toHaveProperty(method);
+    }
+  });
+
   it("applies root defaults and queue overrides to the live Worker and producer", () => {
     const queue = app.get(TypedQueue);
     const shared = {
