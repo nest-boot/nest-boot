@@ -58,6 +58,8 @@ export class AppModule {}
 - **`@Interval(ms, options?)`**：按固定毫秒间隔调度方法（支持 `number` 或纯数字毫秒 `string`，如 `60_000` 或 `"60000"`）。
 - **`@Schedule(options)`**：底层通用装饰器，直接接收 `{ type: "cron" | "interval", value, timezone?, ...jobOptions }`。
 
+定时任务的模板支持 `attempts`、`backoff` 和 `removeOnComplete` 等选项。BullMQ 根据调度规则决定触发时间并生成任务 ID，模板不接受 `delay`、`jobId`、`deduplication` 或 `repeat`。调度方法内部通过 `job.add(data, opts)` 投递的业务任务使用自己的投递选项。
+
 ```ts title="src/app/billing/schedulers/invoice-settlement.scheduler.ts"
 import { Logger } from "@nest-boot/logger";
 import { Cron, Interval, Schedule } from "@nest-boot/schedule";
@@ -120,6 +122,27 @@ import { InvoiceSettlementService } from "./services/invoice-settlement.service.
   exports: [InvoiceSettlementService],
 })
 export class BillingModule {}
+```
+
+### 定时投递业务任务
+
+在业务模块的 `providers` 中注册 `DailyEmailScheduler`，并在同一模块提供或导入 `SendEmailJob`。以下任务每天 09:00 UTC 触发。调度 Worker 执行定时方法，email Worker 处理投递的邮件任务。用 `pnpm exec nb queue start --queue schedule --queue email` 同时消费两个队列。
+
+```ts title="src/app/notification/schedulers/daily-email.scheduler.ts"
+import { Cron } from "@nest-boot/schedule";
+import { Injectable } from "@nestjs/common";
+
+import { SendEmailJob } from "../jobs/send-email.job.js";
+
+@Injectable()
+export class DailyEmailScheduler {
+  constructor(private readonly sendEmailJob: SendEmailJob) {}
+
+  @Cron("0 9 * * *", { timezone: "UTC" })
+  async sendDigest(): Promise<void> {
+    await this.sendEmailJob.add({ to: "team@example.com" });
+  }
+}
 ```
 
 ## 每次触发的独立 `"queue"` `RequestContext`

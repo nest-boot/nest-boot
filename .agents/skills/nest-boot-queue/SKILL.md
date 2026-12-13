@@ -1,17 +1,16 @@
 ---
 name: nest-boot-queue
-description: Implement background jobs, distributed cron/interval schedulers, and optional persisted job history with @nest-boot/queue, @nest-boot/job-history, and @nest-boot/schedule (BullMQ 6 + Redis + Zod 4). Use when declaring @Queue() and @Job() providers with Zod schemas, writing @Processor(JobClass) handlers, decorating @Cron/@Interval/@Schedule schedulers, running nb queue start workers, or registering job classes for scoped history queries in GraphQL.
+description: Define typed BullMQ jobs, inject job providers for single and bulk submissions, run queue workers, and register optional GraphQL job history in Nest Boot v8.
 ---
 
-# Nest Boot v8 Queues, Schedulers & Job History
+# Nest Boot v8 Queues & Job History
 
-Build type-safe Redis background execution on `@nest-boot/queue` (`^8.4.0`, BullMQ `^6.3.12`), distributed cron/interval scheduling on `@nest-boot/schedule` (`^8.2.0`), and optional database job history on `@nest-boot/job-history` (`^8.2.0`).
+Build type-safe Redis background execution on `@nest-boot/queue` (`^8.4.0`, BullMQ `^6.3.12`), and optional database job history on `@nest-boot/job-history` (`^8.2.0`).
 
 ## Core Rules
 
 1. **Separate Redis execution from optional database job history.**
    - `@nest-boot/queue` handles Redis queueing, Zod contract validation, `QueueEvents`, and BullMQ workers—it has zero database or GraphQL dependency.
-   - `@nest-boot/schedule` registers distributed BullMQ Job Schedulers (`@Cron`, `@Interval`, `@Schedule`) on the internal `schedule` queue (`ScheduleQueue` / `RunScheduleProcessor`) and automatically removes stale scheduler IDs removed from code.
    - `@nest-boot/job-history` is optional: call `JobHistoryModule.forRoot({ decorators? })` (or `forRootAsync({ decorators?, ... })`, with `decorators` as a synchronous top-level option) in `AppModule` to listen to `QueueEvents`, sync monotonic snapshots into a UUIDv7 `JobEntity` (`job` table, auto-registered via `DatabaseModule.forFeature`), prune rows older than 30 days daily, and mount `JobResolver` for job classes enabled by `JobHistoryModule.forFeature([JobClass])`.
 
 2. **Import `QueueModule` in every module declaring a `BaseQueue` or `QueueManager`.**
@@ -26,7 +25,7 @@ Build type-safe Redis background execution on `@nest-boot/queue` (`^8.4.0`, Bull
 
    ```bash
    pnpm exec nb queue start
-   pnpm exec nb queue start --queue email --queue file --queue schedule
+   pnpm exec nb queue start --queue email --queue file
    ```
 
 6. **Re-establish tenant and actor authority per job.**
@@ -34,6 +33,6 @@ Build type-safe Redis background execution on `@nest-boot/queue` (`^8.4.0`, Bull
 
 ## References
 
-- [Installation, Module Wiring & Worker Processes](references/install.md) — `QueueModule`, `ScheduleModule`, `REDIS_URL` / `QUEUE_PREFIX`, and `nb queue start` topologies.
-- [Typed queues, jobs & `@Cron` Schedulers](references/usage.md) — Executable examples for job definitions, typed processors, `z.input` validation boundaries, and distributed `@Cron` / `@Interval` schedulers.
+- [Installation, Module Wiring & Worker Processes](references/install.md) — `QueueModule`, `REDIS_URL` / `QUEUE_PREFIX`, and `nb queue start` topologies.
+- [Typed queues and jobs](references/usage.md) — Executable examples for job definitions, job submissions, typed processors, and `z.input` validation boundaries.
 - [Optional Persisted Job History (`@nest-boot/job-history`)](references/job-history.md) — `JobHistoryModule`, `JobHistoryModule.forFeature()`, auto-registered `JobEntity`, `userId`/`workspaceId`/system visibility rules, and `job` queue workers.

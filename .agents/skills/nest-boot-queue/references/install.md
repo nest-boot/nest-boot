@@ -4,8 +4,6 @@
 
 ```bash
 pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/request-context bullmq zod
-# Optional distributed cron/interval scheduling:
-pnpm add @nest-boot/schedule
 # Optional database job history & GraphQL queries:
 pnpm add @nest-boot/job-history
 ```
@@ -40,8 +38,6 @@ import { NotificationService } from "./services/notification.service.js";
 export class NotificationModule {}
 ```
 
-Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRootAsync(...)`) once in `AppModule` when any domain module declares `@Cron`, `@Interval`, or `@Schedule` providers (`SCHEDULE_QUEUE_PREFIX` overrides `QUEUE_PREFIX` for the `schedule` queue if set).
-
 ## Process Topologies & `nb queue start`
 
 `src/cli.ts` (`await CommandFactory.run(AppModule)`) exposes `QueueStartCommand` under the space-separated path `nb queue start` (never `queue:start`):
@@ -52,11 +48,11 @@ Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRootAsync(...)`) once
   ```
 - **Consume specific queues in dedicated worker pools**:
   ```bash
-  pnpm exec nb queue start --queue email --queue schedule
+  pnpm exec nb queue start --queue email
   ```
 - **Compiled deployment**:
   ```bash
-  node dist/cli.js queue start --queue email --queue file --queue schedule
+  node dist/cli.js queue start --queue email --queue file
   ```
 
 Passing an unknown `--queue` name or starting with zero matched `@Processor` providers throws immediately so misconfigured worker deployments fail fast. `SIGINT` and `SIGTERM` drain in-flight jobs gracefully.

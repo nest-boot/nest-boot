@@ -7,7 +7,7 @@ Nest Boot v8 官方 AI Agent Skills 统一维护在 `nest-boot/nest-boot` 主仓
 
 ## 安装方式
 
-在业务项目根目录将全部 15 个官方 Skills 安装到通用 `.agents/skills/` 目录（Codex、Antigravity、Claude Code、Cursor 等编码 Agent 均可自动发现）：
+在业务项目根目录将全部 16 个官方 Skills 安装到通用 `.agents/skills/` 目录（Codex、Antigravity、Claude Code、Cursor 等编码 Agent 均可自动发现）：
 
 ```bash
 npx skills add https://github.com/nest-boot/nest-boot \
@@ -48,7 +48,8 @@ npx skills add https://github.com/nest-boot/nest-boot \
 | `nest-boot-auth`                | [认证与授权](/docs/auth)                                                    | Better Auth、多工作区与邀请、三级 API Key（`UserApiKey`、`WorkspaceApiKey`、`SystemApiKey`）与 CASL                                     |
 | `nest-boot-validator`           | [数据校验](/docs/validator)                                                 | Zod v4 `@ZodField`、`@ZodObject`、`.nullish()` 可空输入规范、`ZodPartialType` 与 `toZodSchema`                                          |
 | `nest-boot-graphql`             | [GraphQL](/docs/graphql)、[GraphQL 游标分页](/docs/graphql-connection)      | `@nest-boot/graphql`、`graphql-require-description`、`snake_case` `ConnectionBuilder`、独立 `Count` 与复杂度预算                        |
-| `nest-boot-queue`               | [消息队列](/docs/queue)、[定时任务](/docs/schedule)                         | `@nest-boot/queue`、`@nest-boot/job-history` 与 `@nest-boot/schedule`（`BaseQueue`、`@Processor(JobClass)`、`@Cron`、`nb queue start`） |
+| `nest-boot-queue` | [消息队列](/docs/queue) | Job 定义、投递、处理及任务历史 |
+| `nest-boot-schedule` | [定时任务](/docs/schedule) | Cron 和间隔调度、调度 Worker |
 | `nest-boot-file`                | [文件存储与引用](/docs/file)                                                | S3 直传暂存（`createTemporaryFileUploads`）、`replaceFileReferences`、JWT 下载重定向与 Markdown 图片动态签名                            |
 | `nest-boot-custom-field`        | [动态自定义字段](/docs/custom-field)                                        | 工作区动态字段（16 种类型）、`readRoles` / `writeRoles` 子集约束与事务内 `applyValueChanges`                                            |
 | `nest-boot-mastra`              | [Mastra AI](/docs/mastra)                                                   | `BaseAgent`、`BaseTool`、`BaseStep`、`BaseWorkflow`、`@MastraAuthorize`、AI SDK v7 流式会话与 RLS 对话记忆                              |

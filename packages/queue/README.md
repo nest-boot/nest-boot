@@ -63,7 +63,7 @@ Set `concurrency`, `lockDuration` and other Worker options directly on the queue
 
 ### Submitting jobs from a service
 
-Register `EmailSubmissionService` in the feature module’s `providers` and inject `SendEmailJob` through its constructor. The three methods submit one job, submit a batch of the same job type, and create or update a daily schedule at 09:00 UTC.
+Register `EmailSubmissionService` in the feature module’s `providers` and inject `SendEmailJob` through its constructor. Use `add` for one job and `addBulk` for a batch of the same job type.
 
 ```ts
 import { Injectable } from "@nestjs/common";
@@ -83,22 +83,14 @@ export class EmailSubmissionService {
       recipients.map((to) => ({ data: { to } })),
     );
   }
-
-  scheduleDaily(to: string) {
-    return this.sendEmailJob.upsertJobScheduler(
-      `daily-email-${to}`,
-      { pattern: "0 9 * * *", tz: "UTC" },
-      { to },
-    );
-  }
 }
 ```
 
 For ordinary jobs, options passed to `add(data, opts)` or to each item in `addBulk([{ data, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
 
-For scheduled jobs, `upsertJobScheduler(id, repeat, data, opts?)` uses the same precedence for supported template options such as `attempts`, `backoff`, and `removeOnComplete`. BullMQ uses `repeat` to determine when each job is due and generates its job ID. For example, an hourly cron schedule is due on the hour even if the job has a default `delay` of 60 seconds. The template excludes `delay`, `jobId`, `deduplication`, and `repeat`. Reusing the scheduler `id` updates the existing schedule. [BullMQ Job Schedulers](https://docs.bullmq.io/guide/job-schedulers/)
+Declare recurring work with `@Cron` or `@Interval` from `@nest-boot/schedule`. A scheduler can call `job.add(data)` when it fires. See the [Schedule guide](../../apps/docs/content/docs/schedule.mdx).
 
-Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Use the job provider for submissions and the queue for operations such as `getJob` and `getDelayed`. Queue providers expose management operations. Only job providers expose `add`, `addBulk`, and `upsertJobScheduler`.
+Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Use the job provider for submissions and the queue for operations such as `getJob` and `getDelayed`.
 
 ## Consumers and events
 

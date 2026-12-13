@@ -3,14 +3,14 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "帮我在 Nest Boot v8 里创建一个 WebhookDeliveryQueue 和对应的 Processor，支持 deliver-event（带返回值 statusCode）和 cleanup-logs（无返回值）两个任务，还要加一个每小时触发的 WebhookCleanupScheduler。请写出完整代码、Module 注册以及启动 Worker 的 CLI 命令。",
-      "expected_output": "Declares WebhookDeliveryQueue, DeliverEventJob and CleanupLogsJob with Zod schemas, and a processor per job. Each process method delegates to a service. Registers the providers, schedules hourly cleanup and starts workers via nb queue start.",
+      "prompt": "帮我在 Nest Boot v8 里创建一个 WebhookDeliveryQueue 和对应的 Processor，支持 deliver-event（带返回值 statusCode）和 cleanup-logs（无返回值）两个任务，并从业务服务投递单条和批量事件。请写出完整代码、Module 注册以及启动 Worker 的 CLI 命令。",
+      "expected_output": "Declares WebhookDeliveryQueue, DeliverEventJob and CleanupLogsJob with Zod schemas, and a processor per job. Each process method delegates to a service. Registers the providers, submits individual and bulk events through the injected job and starts workers via nb queue start.",
       "files": [],
       "expectations": [
         "Imports QueueModule in the feature module and registers the queue, job definitions and processors as providers",
         "Uses @Processor(DeliverEventJob) and @Processor(CleanupLogsJob) with typed process methods",
         "Infers the original input and result types from dataSchema and resultSchema",
-        "Uses space-separated CLI command nb queue start --queue webhook-delivery --queue schedule (not queue:start)"
+        "Uses job.add and job.addBulk for submission and nb queue start --queue webhook-delivery to consume"
       ]
     },
     {

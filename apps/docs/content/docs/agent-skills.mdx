@@ -7,7 +7,7 @@ Official AI Agent Skills for Nest Boot v8 live directly under [`.agents/skills/`
 
 ## Installation
 
-Install all 15 official skills into your project's universal `.agents/skills/` directory (discovered automatically by Codex, Antigravity, Claude Code, Cursor, and compatible AI coding agents):
+Install all 16 official skills into your project's universal `.agents/skills/` directory (discovered automatically by Codex, Antigravity, Claude Code, Cursor, and compatible AI coding agents):
 
 ```bash
 npx skills add https://github.com/nest-boot/nest-boot \
@@ -48,7 +48,8 @@ npx skills add https://github.com/nest-boot/nest-boot \
 | `nest-boot-auth`                | [Authentication](/docs/auth)                                          | Better Auth, workspaces & invitations, three-tier API keys (`UserApiKey`, `WorkspaceApiKey`, `SystemApiKey`), and CASL                   |
 | `nest-boot-validator`           | [Validator](/docs/validator)                                          | Zod v4 `@ZodField`, `@ZodObject`, `.nullish()` input rules, `ZodPartialType`, and `toZodSchema`                                          |
 | `nest-boot-graphql`             | [GraphQL](/docs/graphql), [Connections](/docs/graphql-connection)     | `@nest-boot/graphql`, `graphql-require-description`, `snake_case` `ConnectionBuilder`, standalone `Count`, and complexity budgets        |
-| `nest-boot-queue`               | [Queue](/docs/queue), [Schedule](/docs/schedule)                      | `@nest-boot/queue`, `@nest-boot/job-history`, and `@nest-boot/schedule` (`BaseQueue`, `@Processor(JobClass)`, `@Cron`, `nb queue start`) |
+| `nest-boot-queue` | [Queue](/docs/queue) | Job definitions, submission, processors, and job history |
+| `nest-boot-schedule` | [Schedule](/docs/schedule) | Distributed cron and interval tasks and the schedule worker |
 | `nest-boot-file`                | [File](/docs/file)                                                    | Staged S3 uploads (`createTemporaryFileUploads`), `replaceFileReferences`, JWT download redirects, and Markdown image signing            |
 | `nest-boot-custom-field`        | [Custom Field](/docs/custom-field)                                    | Workspace dynamic custom fields (16 types), `readRoles` / `writeRoles` invariants, and transactional `applyValueChanges`                 |
 | `nest-boot-mastra`              | [Mastra AI](/docs/mastra)                                             | `BaseAgent`, `BaseTool`, `BaseStep`, `BaseWorkflow`, `@MastraAuthorize`, AI SDK v7 UI streaming, and RLS conversation memory             |
