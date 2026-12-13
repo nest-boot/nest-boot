@@ -1,0 +1,132 @@
+---
+title: "任务历史"
+description: "将队列事件异步写入 PostgreSQL，通过 GraphQL 按用户、工作区或系统归属查询任务进度。"
+---
+
+本例为已有的业务队列（参见[队列指南](/docs/queue)）接入历史查询。根模块启用 GraphQL 查询，业务模块指定公开哪些 Job，内部 `job` Worker 将状态快照写入数据库。
+
+## 安装
+
+```bash
+pnpm add @nest-boot/job-history @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection @nestjs/graphql graphql @mikro-orm/core @mikro-orm/decorators @mikro-orm/postgresql @mikro-orm/sql
+```
+
+## 注册 `JobHistoryModule`
+
+在 `AppModule` 中注册 `JobHistoryModule.forRoot()` 即可开放任务查询。Resolver 的 `decorators` 放在 `forRoot()` 或 `forRootAsync()` 的顶层。静态导入 `JobHistoryModule` 提供任务服务和状态同步，不开放查询。
+
+```ts title="src/app/app.module.ts"
+import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { AuthModule } from "@nest-boot/auth";
+import { ConfigModule } from "@nest-boot/config";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueModule } from "@nest-boot/queue";
+import { JobHistoryModule } from "@nest-boot/job-history";
+import { Module } from "@nestjs/common";
+
+import { ReportModule } from "@/app/report/report.module.js";
+
+@Module({
+  imports: [
+    ConfigModule.forRoot(),
+    DatabaseModule.forRoot({ driver: PostgreSqlDriver }),
+    GraphQLModule.forRoot(),
+    AuthModule.forRoot({ features: { workspace: true } }),
+    QueueModule.forRoot(),
+    JobHistoryModule.forRoot(),
+    ReportModule,
+  ],
+})
+export class AppModule {}
+```
+
+生成并应用数据库迁移，创建 `job` 表。模块会自动注册 `JobEntity`。
+
+```bash
+pnpm exec nb database migration create
+pnpm exec nb database migration up
+```
+
+## 注册可查询的任务历史
+
+所有已注册业务队列的任务都会同步到 `job` 表。在提供该 Job 的业务模块中调用 `JobHistoryModule.forFeature`。下例中的 `ReportModule` 是应用自己的报表模块。每条记录的 Redis 队列名和任务名必须同时匹配，并按任务数据中的 `userId` 或 `workspaceId` 校验归属。
+
+```ts title="src/app/report/report.module.ts"
+import { JobHistoryModule } from "@nest-boot/job-history";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+import { GenerateReportJob } from "./jobs/generate-report.job.js";
+import { GenerateReportProcessor } from "./processors/generate-report.processor.js";
+import { ReportQueue } from "./queues/report.queue.js";
+
+@Module({
+  imports: [QueueModule, JobHistoryModule.forFeature([GenerateReportJob])],
+  providers: [ReportQueue, GenerateReportJob, GenerateReportProcessor],
+})
+export class ReportModule {}
+```
+
+## 查询第一条工作区任务
+
+启动报表队列和内部历史队列的消费者。
+
+```bash
+pnpm exec nb queue start --queue report --queue job
+```
+
+在 `GenerateReportJob.dataSchema` 中声明 `workspaceId`，投递时从已授权的当前工作区取值。以下示例使用默认队列名 `report` 和任务名 `generate-report`。
+
+```ts
+await this.generateReportJob.add({ workspaceId: workspace.id });
+```
+
+通过应用投递任务后，以该工作区有读取权限的成员身份执行以下查询。历史异步写入，首次读取可能为空。
+
+```graphql
+query WorkspaceReports {
+  workspaceJobs(first: 10, filter: { queue: "report", name: "generate-report" }) {
+    edges {
+      node {
+        id
+        status
+        progress
+      }
+    }
+  }
+}
+```
+
+单条查询 `workspaceJob(id: …)` 使用列表返回的 `node.id`（历史记录的 UUID）。`add()` 返回的 BullMQ Job ID 只用于 Redis。
+
+## 查询权限
+
+`JobService` 会在每次查询时严格执行作用域隔离与隐私脱敏：
+
+- **用户作用域（`userJob` / `userJobs`）**：要求已认证的 `User` 身份，仅匹配 `job.data.userId === currentUser.id` 的可见任务记录。
+- **工作区作用域（`workspaceJob` / `workspaceJobs`）**：要求当前请求处于有效且已授权的 `Workspace` 中，仅匹配 `job.data.workspaceId === currentWorkspace.id` 的可见任务记录。
+- **系统作用域（`systemJob` / `systemJobs`）**：要求已认证的平台管理员**用户会话**（通过 `AuthModule` 的 `user.adminRoles` 配置；API Key 凭证绝不继承管理员权限），且仅返回 `job.data.userId` 与 `job.data.workspaceId` 均不存在或为 `null` 的无归属系统任务。
+- **敏感字段脱敏**：公开的 GraphQL `Job` 类型仅暴露 `id`（UUIDv7）、`queue`、`name`、`status`、有限数值型 `progress`（`Float`；当进度为对象或非数值时返回 `null`）、`createdAt`、`startedAt` 和 `finishedAt`。原始 `data`、`returnValue`、`failedReason` 以及内部 BullMQ `jobId` 均不会暴露到 GraphQL Schema 中。
+
+列表支持游标分页，以及按 `queue`、`name`、`status`、`created_at` 筛选。默认按创建时间降序排列。
+
+### `JobStatus` 状态枚举
+
+| GraphQL 枚举值     | 数据库存储值         | 说明                                          |
+| ------------------ | -------------------- | --------------------------------------------- |
+| `ACTIVE`           | `"active"`           | 任务正在被 Worker 处理。                      |
+| `WAITING`          | `"waiting"`          | 任务已入队，正在等待可用 Worker（无优先级）。 |
+| `PRIORITIZED`      | `"prioritized"`      | 任务在 Redis 优先级等待集合中排队。           |
+| `DELAYED`          | `"delayed"`          | 延迟任务，计划在未来时间点执行。              |
+| `WAITING_CHILDREN` | `"waiting-children"` | 父任务正在等待所有子任务执行完成。            |
+| `COMPLETED`        | `"completed"`        | 任务已成功执行完成。                          |
+| `FAILED`           | `"failed"`           | 任务执行失败；仍可能根据重试策略继续重试。    |
+| `UNKNOWN`          | `"unknown"`          | 同步事件时无法从 Redis 恢复源任务状态。       |
+
+## 记录缺失或状态滞后
+
+- **数据库里没有记录。** 确认已应用迁移，并且至少有一个 Worker 使用与应用相同的 Redis 连接和前缀消费 `job` 队列。
+- **数据库有记录，查询结果为空。** 检查 `forFeature` 注册的队列名与 Job 名是否同时匹配，再检查任务数据中的归属 ID 和当前请求身份。注册后，保留期内已同步的记录也可查询。
+- **状态停留在上一次更新。** 历史只消费实时事件。关停时仍未读取的完成或失败事件，在重启后不会补录。
+- **以前的记录消失了。** 内部 Worker 每天 UTC 00:00 清理超过 30 天没有活动的记录。

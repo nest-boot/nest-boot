@@ -31,3 +31,5 @@ export class DailyEmailScheduler {
 Starting the HTTP process registers the schedule. Run `pnpm exec nb queue start --queue schedule` to consume its ticks. The example also needs an email consumer, so use `pnpm exec nb queue start --queue schedule --queue email` or run the two workers separately with the same Redis connection and prefix. `SCHEDULE_QUEUE_PREFIX` overrides `QUEUE_PREFIX` for the schedule queue.
 
 `ScheduleModule.forRoot({ concurrency })` sets the schedule worker's concurrency. Configure supported template options such as `attempts` or `backoff` on the decorator for the scheduled invocation. BullMQ derives tick timing and IDs from the repeat schedule. An ordinary job’s `delay` or `jobId` does not change the scheduled time or ID. Job options passed to `sendEmailJob.add` apply to the separate email job.
+
+For persisted progress of a business job submitted by a scheduler, use `nest-boot-job-history`.

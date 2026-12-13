@@ -1,0 +1,132 @@
+---
+title: "Job History"
+description: "Persist asynchronous queue snapshots in PostgreSQL and query job progress by user, workspace, or system scope over GraphQL."
+---
+
+This example adds history to an existing reporting job (see the [queue guide](/docs/queue)). The root module exposes GraphQL queries, the business module chooses which job types are visible, and the internal `job` worker writes snapshots to the database.
+
+## Installation
+
+```bash
+pnpm add @nest-boot/job-history @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection @nestjs/graphql graphql @mikro-orm/core @mikro-orm/decorators @mikro-orm/postgresql @mikro-orm/sql
+```
+
+## Registering `JobHistoryModule`
+
+Register `JobHistoryModule.forRoot()` in `AppModule` to expose job queries. Pass resolver `decorators` at the top level of `forRoot()` or `forRootAsync()`. A static `JobHistoryModule` import provides job services and synchronization without exposing queries.
+
+```ts title="src/app/app.module.ts"
+import { PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { AuthModule } from "@nest-boot/auth";
+import { ConfigModule } from "@nest-boot/config";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
+import { QueueModule } from "@nest-boot/queue";
+import { JobHistoryModule } from "@nest-boot/job-history";
+import { Module } from "@nestjs/common";
+
+import { ReportModule } from "@/app/report/report.module.js";
+
+@Module({
+  imports: [
+    ConfigModule.forRoot(),
+    DatabaseModule.forRoot({ driver: PostgreSqlDriver }),
+    GraphQLModule.forRoot(),
+    AuthModule.forRoot({ features: { workspace: true } }),
+    QueueModule.forRoot(),
+    JobHistoryModule.forRoot(),
+    ReportModule,
+  ],
+})
+export class AppModule {}
+```
+
+Generate and apply the database migration for the `job` table. The module registers `JobEntity` automatically.
+
+```bash
+pnpm exec nb database migration create
+pnpm exec nb database migration up
+```
+
+## Registering queryable job histories
+
+All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. Include `userId` or `workspaceId` in the payload for the corresponding ownership scope.
+
+```ts title="src/app/report/report.module.ts"
+import { JobHistoryModule } from "@nest-boot/job-history";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
+
+import { GenerateReportJob } from "./jobs/generate-report.job.js";
+import { GenerateReportProcessor } from "./processors/generate-report.processor.js";
+import { ReportQueue } from "./queues/report.queue.js";
+
+@Module({
+  imports: [QueueModule, JobHistoryModule.forFeature([GenerateReportJob])],
+  providers: [ReportQueue, GenerateReportJob, GenerateReportProcessor],
+})
+export class ReportModule {}
+```
+
+## Query the first workspace job
+
+Start consumers for both the report queue and the internal history queue.
+
+```bash
+pnpm exec nb queue start --queue report --queue job
+```
+
+Declare `workspaceId` in the data schema of `GenerateReportJob` and take its value from the authorized workspace when submitting. The example uses the default queue name `report` and job name `generate-report`.
+
+```ts
+await this.generateReportJob.add({ workspaceId: workspace.id });
+```
+
+After submitting the job through the application, run this query as a member with read access to that workspace. The first read may be empty while the snapshot is being persisted.
+
+```graphql
+query WorkspaceReports {
+  workspaceJobs(first: 10, filter: { queue: "report", name: "generate-report" }) {
+    edges {
+      node {
+        id
+        status
+        progress
+      }
+    }
+  }
+}
+```
+
+Pass the returned `node.id` (the history UUID) to `workspaceJob(id: …)` for a subsequent read. The BullMQ job ID returned by `add()` identifies the Redis job.
+
+## Query scopes
+
+`JobService` enforces scope isolation and privacy boundaries on every read:
+
+- **User scope (`userJob` / `userJobs`)**: Requires an authenticated `User` and matches rows where `job.data.userId === currentUser.id`.
+- **Workspace scope (`workspaceJob` / `workspaceJobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.data.workspaceId === currentWorkspace.id`.
+- **System scope (`systemJob` / `systemJobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.data.userId` and `job.data.workspaceId` are absent or `null`.
+- **Redacted internal fields**: The GraphQL `Job` type exposes only `id` (UUIDv7), `queue`, `name`, `status`, finite numeric `progress` (`Float`, returning `null` for non-numeric or object progress payloads), `createdAt`, `startedAt`, and `finishedAt`. Raw `data`, `returnValue`, `failedReason`, and internal BullMQ `jobId` values are never exposed.
+
+Connections support cursor pagination and filtering by `queue`, `name`, `status`, and `created_at`. Rows are ordered by creation time, newest first by default.
+
+### `JobStatus` Enum
+
+| GraphQL Enum       | Stored Value         | Description                                                                  |
+| ------------------ | -------------------- | ---------------------------------------------------------------------------- |
+| `ACTIVE`           | `"active"`           | Job is currently being processed by a worker.                                |
+| `WAITING`          | `"waiting"`          | Job is queued and waiting for an available worker (without priority).        |
+| `PRIORITIZED`      | `"prioritized"`      | Job is queued in the Redis prioritized waiting set.                          |
+| `DELAYED`          | `"delayed"`          | Job is scheduled to run at a future timestamp.                               |
+| `WAITING_CHILDREN` | `"waiting-children"` | Parent job is waiting for all of its child jobs to complete.                 |
+| `COMPLETED`        | `"completed"`        | Job finished executing successfully.                                         |
+| `FAILED`           | `"failed"`           | Job execution failed; it may still be retried according to its retry policy. |
+| `UNKNOWN`          | `"unknown"`          | No source job state could be recovered from Redis during synchronization.    |
+
+## Missing or stale history
+
+- **No database row.** Check the migration and verify that a worker consumes the `job` queue using the same Redis connection and prefix as the application.
+- **A row exists but the query is empty.** Check that the registered queue and job name both match, then check the payload owner and the authenticated scope. Registration also exposes matching snapshots already inside the retention window.
+- **Status is stuck.** History follows live events. A terminal event still unread at shutdown is not replayed on restart.
+- **Older rows disappeared.** The internal worker prunes records inactive for over 30 days daily at 00:00 UTC.

@@ -4,8 +4,6 @@
 
 ```bash
 pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/request-context bullmq zod
-# Optional database job history & GraphQL queries:
-pnpm add @nest-boot/job-history
 ```
 
 ## Module Registration
