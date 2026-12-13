@@ -1,34 +1,31 @@
-# Optional Persisted Job History (`@nest-boot/queue-api`)
+# Optional Persisted Job History (`@nest-boot/job-history`)
 
 ## Setup & Auto-Registered `JobEntity`
 
-Call `QueueApiModule.forRoot()` (or `QueueApiModule.forRoot({ decorators })` / `forRootAsync({ decorators, ... })`) in `AppModule` to mount `JobResolver` (`decorators` is a synchronous top-level option; importing bare `QueueApiModule` only provides `JobService` without mounting the GraphQL resolver):
+Call `JobHistoryModule.forRoot()` (or `JobHistoryModule.forRoot({ decorators })` / `forRootAsync({ decorators, ... })`) in `AppModule` to mount `JobResolver` (`decorators` is a synchronous top-level option; importing bare `JobHistoryModule` only provides `JobService` without mounting the GraphQL resolver):
 
-- `QueueApiModule` automatically registers `DatabaseModule.forFeature({ entities: [JobEntity] })` (UUIDv7 `job` table), `AuthModule`, `GraphQLConnectionModule`, and internal `JobQueue` (`job`) + `JobProcessor`.
+- `JobHistoryModule` automatically registers `DatabaseModule.forFeature({ entities: [JobEntity] })` (UUIDv7 `job` table), `AuthModule`, `GraphQLConnectionModule`, and internal `JobQueue` (`job`) + `SyncProcessor` / `CleanupProcessor`.
 - Do **not** create a `mikro-orm.config.ts` or manually pass `JobEntity` into `DatabaseModule.forRoot`; `nb database migration create` discovers `JobEntity` automatically through `AppModule`.
 - Ensure at least one worker process consumes the `job` queue (`nb queue start` or `nb queue start --queue job ...`) so `QueueEvents` snapshots sync to PostgreSQL and the built-in daily `00:00 UTC` 30-day retention cleanup runs.
 
-## Opt-In Visibility & Scope Rules (`@QueueVisible()`)
+### Registering queryable job histories
 
-By default, queues are hidden from GraphQL `Job` queries. Decorate user- or workspace-facing queues with `@QueueVisible()`:
+All registered business queues synchronize to the `job` table. Register each queryable job in its business module. Visibility matches the exact Redis queue and job name together. Include `userId` or `workspaceId` in the payload for the corresponding ownership scope.
 
 ```ts
-import { BaseQueue, Queue } from "@nest-boot/queue";
-import { QueueVisible } from "@nest-boot/queue-api";
-import { z } from "zod";
+import { JobHistoryModule } from "@nest-boot/job-history";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
 
-@QueueVisible()
-@Queue()
-export class ExportQueue extends BaseQueue {
-  readonly jobSchemas = {
-    "generate-csv": {
-      data: z.object({
-        workspaceId: z.uuid(),
-        requestedByMemberId: z.uuid(),
-      }),
-    },
-  };
-}
+import { GenerateReportJob } from "./jobs/generate-report.job.js";
+import { GenerateReportProcessor } from "./processors/generate-report.processor.js";
+import { ReportQueue } from "./queues/report.queue.js";
+
+@Module({
+  imports: [QueueModule, JobHistoryModule.forFeature([GenerateReportJob])],
+  providers: [ReportQueue, GenerateReportJob, GenerateReportProcessor],
+})
+export class ReportModule {}
 ```
 
 ### Ownership & Privacy Boundaries

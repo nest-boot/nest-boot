@@ -16,11 +16,13 @@ import { hasImportedDecorator } from "../structure/imported-reference.js";
 import {
   entryDirectories,
   mastraDirectories,
+  queueDirectories,
 } from "../structure/role-directories.js";
 
 const providerDirectories = {
   ...entryDirectories,
   ...mastraDirectories,
+  ...queueDirectories,
   repository: "repositories",
   service: "services",
 };

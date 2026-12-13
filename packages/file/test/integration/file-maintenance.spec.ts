@@ -9,7 +9,7 @@ import {
   FileStatus,
   WorkspaceFile,
 } from "../../src/index.js";
-import { FileQueue } from "../../src/queues/file.queue.js";
+import { ImportFileJob } from "../../src/jobs/import-file.job.js";
 import { FileRepository } from "../../src/repositories/file.repository.js";
 import { FileRetentionScheduler } from "../../src/schedulers/file-retention.scheduler.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
@@ -37,7 +37,7 @@ it("reconciles only the files visible to each concurrent workspace task", async 
       FileRepository,
       { provide: FileStorageService, useValue: {} },
       {
-        provide: FileQueue,
+        provide: ImportFileJob,
         useValue: {
           enqueue(id: string) {
             dispatched.push([RequestContext.current().id, id]);

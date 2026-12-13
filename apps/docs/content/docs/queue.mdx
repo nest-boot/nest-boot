@@ -3,7 +3,7 @@ title: "Queue"
 description: "Typed Redis-backed BullMQ queues, managed worker processes, and optional persisted GraphQL job history."
 ---
 
-`@nest-boot/queue` provides end-to-end type-safe background queues built on [BullMQ](https://docs.bullmq.io/) v6, Redis, and Zod v4. It separates Redis job execution from optional database history: `@nest-boot/queue` handles job contract validation, `QueueEvents` listeners, health indicators, and CLI-managed workers with zero database or GraphQL dependency, while `@nest-boot/queue-api` optionally synchronizes job snapshots into PostgreSQL and exposes scoped GraphQL queries.
+`@nest-boot/queue` provides end-to-end type-safe background queues built on [BullMQ](https://docs.bullmq.io/) v6, Redis, and Zod v4. It separates Redis job execution from optional database history: `@nest-boot/queue` handles job contract validation, `QueueEvents` listeners, health indicators, and CLI-managed workers with zero database or GraphQL dependency, while `@nest-boot/job-history` optionally synchronizes job snapshots into PostgreSQL and exposes scoped GraphQL queries.
 
 ## Installation
 
@@ -70,161 +70,84 @@ export class AppModule {}
 </Callout>
 
 ```ts title="src/app/notification/notification.module.ts"
+import { ConfigModule } from "@nest-boot/config";
 import { LoggerModule } from "@nest-boot/logger";
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
 
-import { EmailProcessor } from "./processors/email.processor.js";
+import { SendEmailJob } from "./jobs/send-email.job.js";
+import { SendEmailProcessor } from "./processors/send-email.processor.js";
 import { EmailQueue } from "./queues/email.queue.js";
 import { NotificationService } from "./services/notification.service.js";
 
 @Module({
-  imports: [QueueModule, LoggerModule],
-  providers: [EmailQueue, EmailProcessor, NotificationService],
-  exports: [EmailQueue, NotificationService],
+  imports: [ConfigModule, QueueModule, LoggerModule],
+  providers: [
+    EmailQueue,
+    SendEmailJob,
+    SendEmailProcessor,
+    NotificationService,
+  ],
+  exports: [SendEmailJob, NotificationService],
 })
 export class NotificationModule {}
 ```
 
-## Defining Typed Queues
-
-Create a singleton queue provider in `src/app/<domain>/queues/<stem>.queue.ts` extending `BaseQueue` and decorated with `@Queue()`.
-
-- `@Queue()` derives the Redis queue name in `kebab-case` after stripping a trailing `Queue` suffix (`EmailQueue` becomes `"email"`, `EmailDeliveryQueue` becomes `"email-delivery"`). Pass an explicit string such as `@Queue(" transactional-email ")` when overriding the default name.
-- Declare `readonly jobSchemas` as an un-widened property literal mapping each job name to `{ data, result? }`, where `data` is a Zod v4 `z.object(...)` schema and `result` is an optional Zod schema (omit `result` when the processor handler returns `Promise<void>`).
+## Queues, jobs and processors
 
 ```ts title="src/app/notification/queues/email.queue.ts"
 import { BaseQueue, Queue } from "@nest-boot/queue";
-import { z } from "zod";
 
 @Queue()
 export class EmailQueue extends BaseQueue {
-  readonly jobSchemas = {
-    sendEmail: {
-      data: z.object({
-        workspaceId: z.uuid(),
-        recipientEmail: z.email(),
-        template: z.enum(["welcome", "password-reset"]),
-      }),
-      result: z.object({
-        messageId: z.string().min(1),
-      }),
-    },
-    "purge-bounces": {
-      data: z.object({
-        cutoffIso: z.iso.datetime(),
-      }),
-    },
-  };
-}
-```
-
-<Callout type="info" title="Validation-only Zod semantics (z.input)">
-`BaseQueue` runs `parseAsync` on `add`, `addBulk` (validating the entire batch before submitting any jobs to Redis), `upsertJobScheduler`, worker job consumption, and handler completion, while preserving the original JSON payload rather than replacing it with Zod's parsed output. Static types (`Job<EmailQueue, "sendEmail">`) infer `z.input`, so keep job payloads plain JSON-serializable values instead of relying on `.default(...)`, `.transform(...)`, or `z.coerce.date()`. Do not widen `readonly jobSchemas` with `: JobSchemas` or `as const`.
-</Callout>
-
-## Enqueueing Jobs
-
-Inject your `BaseQueue` subclass directly by class token in domain Services to enqueue single jobs or validated batches:
-
-```ts title="src/app/notification/services/notification.service.ts"
-import { Logger } from "@nest-boot/logger";
-import { Injectable } from "@nestjs/common";
-
-import { EmailQueue } from "../queues/email.queue.js";
-
-@Injectable()
-export class NotificationService {
-  constructor(
-    private readonly emailQueue: EmailQueue,
-    private readonly logger: Logger,
-  ) {}
-
-  async enqueueWelcomeEmail(input: {
-    workspaceId: string;
-    recipientEmail: string;
-  }): Promise<string | undefined> {
-    const job = await this.emailQueue.add("sendEmail", {
-      workspaceId: input.workspaceId,
-      recipientEmail: input.recipientEmail,
-      template: "welcome",
-    });
-
-    this.logger.log("Welcome email queued", { jobId: job.id });
-    return job.id;
-  }
-
-  async deliverEmail(
-    data: {
-      workspaceId: string;
-      recipientEmail: string;
-      template: "welcome" | "password-reset";
-    },
-    signal?: AbortSignal,
-  ): Promise<{ messageId: string }> {
-    signal?.throwIfAborted();
-    this.logger.log("Delivering transactional email", {
-      recipientEmail: data.recipientEmail,
-      template: data.template,
-    });
-    return { messageId: `msg_${data.workspaceId}` };
-  }
-
-  async purgeBounces(cutoff: Date): Promise<void> {
-    this.logger.log("Purged bounce log", { cutoffIso: cutoff.toISOString() });
-  }
-}
-```
-
-## Writing Processors & Queue Request Context
-
-Create a matching singleton processor Entry class in `src/app/<domain>/processors/<stem>.processor.ts` decorated with `@Processor(EmailQueue)` and extending `BaseProcessor`.
-
-- **Naming & Layering**: Under `@nest-boot/eslint/app`, the processor for `EmailQueue` must be named `EmailProcessor` (`nest-boot/queue-processor-name`) and acts as an Entry layer class—delegate business logic and database persistence to domain Services rather than injecting `*Repository` or `EntityManager` directly.
-- **Named Handler Dispatch**: Every key in `jobSchemas` maps to `process<PascalCaseJobName>` (`"sendEmail"` and `"send-email"` both map to `processSendEmail`; declaring colliding job names on the same queue fails at compile time and during `onModuleInit`). Unknown job names or missing methods fail immediately with BullMQ `UnrecoverableError` without retries.
-- **Worker Options**: Pass BullMQ worker settings such as `concurrency` or `limiter` to `super(workerOptions)` in the constructor.
-- **Isolated `"queue"` `RequestContext`**: Each job execution runs inside a fresh [`RequestContext`](/docs/request-context) (`type: "queue"`, `id: job.id`) with the active BullMQ job bound to `JOB_REF` (`RequestContext.get(JOB_REF)`). Inject `Logger` from [`@nest-boot/logger`](/docs/logger) and call `this.logger.assign({ ... })` to attach structured fields to every log line emitted during that job.
-
-```ts title="src/app/notification/processors/email.processor.ts"
-import { Logger } from "@nest-boot/logger";
-import { BaseProcessor, type Job, JOB_REF, Processor } from "@nest-boot/queue";
-import { RequestContext } from "@nest-boot/request-context";
-
-import { EmailQueue } from "../queues/email.queue.js";
-import { NotificationService } from "../services/notification.service.js";
-
-@Processor(EmailQueue)
-export class EmailProcessor extends BaseProcessor {
-  constructor(
-    private readonly notificationService: NotificationService,
-    private readonly logger: Logger,
-  ) {
+  constructor() {
     super({ concurrency: 5 });
   }
+}
+```
 
-  async processSendEmail(
-    job: Job<EmailQueue, "sendEmail">,
-    _token?: string,
-    signal?: AbortSignal,
-  ): Promise<{ messageId: string }> {
-    const activeJob = RequestContext.get(JOB_REF);
-    this.logger.assign({
-      jobId: activeJob?.id,
-      jobName: job.name,
-      workspaceId: job.data.workspaceId,
-    });
+```ts title="src/app/notification/jobs/send-email.job.ts"
+import { ConfigService } from "@nest-boot/config";
+import { BaseJob, Job } from "@nest-boot/queue";
+import { z } from "zod";
 
-    return await this.notificationService.deliverEmail(job.data, signal);
-  }
+import { EmailQueue } from "../queues/email.queue.js";
 
-  async processPurgeBounces(
-    job: Job<EmailQueue, "purge-bounces">,
-  ): Promise<void> {
-    this.logger.assign({ jobName: job.name });
-    await this.notificationService.purgeBounces(new Date(job.data.cutoffIso));
+@Job(EmailQueue)
+export class SendEmailJob extends BaseJob {
+  readonly dataSchema = z.object({ to: z.email() });
+
+  constructor(config: ConfigService) {
+    super({ attempts: config.get<number>("email.attempts") ?? 3 });
   }
 }
 ```
+
+```ts title="src/app/notification/processors/send-email.processor.ts"
+import { type JobExecution, Processor } from "@nest-boot/queue";
+
+import { SendEmailJob } from "../jobs/send-email.job.js";
+import { NotificationService } from "../services/notification.service.js";
+
+@Processor(SendEmailJob)
+export class SendEmailProcessor {
+  constructor(private readonly notifications: NotificationService) {}
+
+  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
+    await this.notifications.deliverEmail(job.data.to);
+  }
+}
+```
+
+Register the queue, its jobs and their processors as singleton Nest providers. Each queue runs one Worker that dispatches by the job name stored in Redis. A producer-only application can register just the queue and jobs. A consumer needs a processor for every registered job on each selected queue.
+
+Set `concurrency`, `lockDuration` and other Worker options directly on the queue. The producer and Worker share common options such as `prefix`, `skipVersionCheck` and `settings.repeatStrategy`. Options passed to `super(...)` override root defaults.
+
+`EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. An explicit name must be a kebab-case string literal. Use an explicit name to keep the Redis identity stable when renaming a class. For legacy names with uppercase letters or underscores, stop submissions and recurring schedules under the old name. Let the old Worker finish waiting, delayed and retrying jobs before starting consumers, producers and schedules with the new name.
+
+Inject `SendEmailJob` and call `sendEmailJob.add({ to }, { attempts: 4 })`. Call options override the defaults passed to the job's `super(...)`, which override the queue defaults. The same precedence applies to `addBulk([{ data, opts }])` and `upsertJobScheduler(id, repeat, data, opts?)`.
+
+Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Direct BullMQ submissions through the queue bypass job-level producer validation and defaults. The Worker still validates their payloads.
 
 ## Running Workers with `nb queue start`
 
@@ -317,17 +240,17 @@ export class ReportGenerationService {
 }
 ```
 
-## Persisted Job History & GraphQL (`@nest-boot/queue-api`)
+## Persisted Job History & GraphQL (`@nest-boot/job-history`)
 
-When clients need to poll or paginate background job progress over GraphQL, install `@nest-boot/queue-api`:
+When clients need to poll or paginate background job progress over GraphQL, install `@nest-boot/job-history`:
 
 ```bash
-pnpm add @nest-boot/queue-api @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection @nestjs/graphql graphql @mikro-orm/core @mikro-orm/decorators @mikro-orm/postgresql @mikro-orm/sql
+pnpm add @nest-boot/job-history @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection @nestjs/graphql graphql @mikro-orm/core @mikro-orm/decorators @mikro-orm/postgresql @mikro-orm/sql
 ```
 
-### Registering `QueueApiModule`
+### Registering `JobHistoryModule`
 
-Register `QueueApiModule.forRoot()` in `AppModule` to expose job queries. Pass resolver `decorators` at the top level of `forRoot()` or `forRootAsync()`. A static `QueueApiModule` import provides job services and synchronization without exposing queries.
+Register `JobHistoryModule.forRoot()` in `AppModule` to expose job queries. Pass resolver `decorators` at the top level of `forRoot()` or `forRootAsync()`. A static `JobHistoryModule` import provides job services and synchronization without exposing queries.
 
 ```ts title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -335,7 +258,7 @@ import { ConfigModule } from "@nest-boot/config";
 import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
 import { QueueModule } from "@nest-boot/queue";
-import { QueueApiModule } from "@nest-boot/queue-api";
+import { JobHistoryModule } from "@nest-boot/job-history";
 import { Module } from "@nestjs/common";
 
 import { ReportModule } from "@/app/report/report.module.js";
@@ -347,17 +270,17 @@ import { ReportModule } from "@/app/report/report.module.js";
     GraphQLModule.forRoot(),
     AuthModule.forRoot(),
     QueueModule.forRoot(),
-    QueueApiModule.forRoot(),
+    JobHistoryModule.forRoot(),
     ReportModule,
   ],
 })
 export class AppModule {}
 ```
 
-`QueueApiModule` automatically:
+`JobHistoryModule` automatically:
 
 1. Registers `JobEntity` (`job` table, with a stable UUIDv7 `id`) via `DatabaseModule.forFeature`—generate and apply standard migrations with `pnpm exec nb database migration create` and `pnpm exec nb database migration up`.
-2. Subscribes to `QueueEvents` on every registered source queue and forwards deduplicated snapshots onto the internal `job` queue (`JobQueue` + `JobProcessor`), using Redis Stream IDs (`lastEventMs`, `lastEventSeq`) so out-of-order events never overwrite newer states.
+2. Subscribes to `QueueEvents` on every registered source queue and forwards deduplicated snapshots onto the internal `job` queue (`JobQueue` + `SyncProcessor` / `CleanupProcessor`), using Redis Stream IDs (`lastEventMs`, `lastEventSeq`) so out-of-order events never overwrite newer states.
 3. Registers a daily `00:00 UTC` BullMQ scheduler on the `job` queue that prunes job records inactive for more than 30 days.
 
 <Callout type="info" title="Run a consumer for the internal job queue">
@@ -367,28 +290,24 @@ export class AppModule {}
   exec nb queue start --queue report --queue job`).
 </Callout>
 
-### Exposing Queues with `@QueueVisible()` & Ownership Extraction
+### Registering queryable job histories
 
-All registered queues synchronize into the `job` table, but **every queue is hidden from GraphQL queries by default**. Add `@QueueVisible()` to the concrete `@Queue()` classes that clients are allowed to query, and include `userId` and/or `workspaceId` in `job.data`:
+All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. Include `userId` or `workspaceId` in the payload for the corresponding ownership scope.
 
-```ts title="src/app/report/queues/report.queue.ts"
-import { BaseQueue, Queue } from "@nest-boot/queue";
-import { QueueVisible } from "@nest-boot/queue-api";
-import { z } from "zod";
+```ts title="src/app/report/report.module.ts"
+import { JobHistoryModule } from "@nest-boot/job-history";
+import { QueueModule } from "@nest-boot/queue";
+import { Module } from "@nestjs/common";
 
-@QueueVisible()
-@Queue()
-export class ReportQueue extends BaseQueue {
-  readonly jobSchemas = {
-    generateCsv: {
-      data: z.object({
-        userId: z.uuid(),
-        workspaceId: z.uuid(),
-        reportId: z.uuid(),
-      }),
-    },
-  };
-}
+import { GenerateReportJob } from "./jobs/generate-report.job.js";
+import { GenerateReportProcessor } from "./processors/generate-report.processor.js";
+import { ReportQueue } from "./queues/report.queue.js";
+
+@Module({
+  imports: [QueueModule, JobHistoryModule.forFeature([GenerateReportJob])],
+  providers: [ReportQueue, GenerateReportJob, GenerateReportProcessor],
+})
+export class ReportModule {}
 ```
 
 `JobService` enforces scope isolation and privacy boundaries on every read:

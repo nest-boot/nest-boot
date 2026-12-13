@@ -2,71 +2,68 @@
 
 Redis queues and singleton processors for Nest, built on BullMQ. Queue state and
 processing require Redis only. Database records and authenticated GraphQL queries
-are provided separately by [`@nest-boot/queue-api`](../queue-api/README.md).
+are provided separately by [`@nest-boot/job-history`](../job-history/README.md).
 
 ## Usage
 
 Set `REDIS_URL`, register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `QueueModule.forRootAsync(options)`) in `AppModule`, and import static `QueueModule` in each feature module that registers queue and processor providers:
 
 ```ts
-import {
-  BaseProcessor,
-  BaseQueue,
-  type Job,
-  Processor,
-  Queue,
-  QueueModule,
-} from "@nest-boot/queue";
-import { Module } from "@nestjs/common";
-import { z } from "zod";
+// queues/email.queue.ts
+import { BaseQueue, Queue } from "@nest-boot/queue";
 
 @Queue()
-class EmailQueue extends BaseQueue {
-  readonly jobSchemas = {
-    send: { data: z.object({ to: z.email() }) },
-  };
-}
-
-@Processor(EmailQueue)
-class EmailProcessor extends BaseProcessor {
-  async processSend(job: Job<EmailQueue, "send">): Promise<void> {
-    console.log(job.data.to);
+export class EmailQueue extends BaseQueue {
+  constructor() {
+    super({ concurrency: 5 });
   }
 }
-
-@Module({
-  imports: [QueueModule],
-  providers: [EmailQueue, EmailProcessor],
-})
-export class EmailModule {}
 ```
 
-`@Queue()` removes the trailing `Queue` and converts the class name to kebab-case;
-`EmailQueue` becomes `email`. Use `@Queue("name")` to choose a static name.
-`QueueModule` resolves default `REDIS_URL` and `QUEUE_PREFIX` through `ConfigService`
-into `QueueModuleOptions` (and supports root overrides via `QueueModule.forRoot(options)` /
-`QueueModule.forRootAsync(options)`), while per-queue `super(options)` overrides root defaults.
-Worker settings belong in the Processor constructor, for example `super({ concurrency: 5 })`.
+```ts
+// jobs/send-email.job.ts
+import { ConfigService } from "@nest-boot/config";
+import { BaseJob, Job } from "@nest-boot/queue";
+import { z } from "zod";
 
-Keep providers singleton and queue names unique. Export and reuse the same queue
-provider across modules. Each handler gets an independent `RequestContext`; do
-not store current-job state on the singleton Processor.
+import { EmailQueue } from "../queues/email.queue.js";
 
-## Job contracts
+@Job(EmailQueue)
+export class SendEmailJob extends BaseJob {
+  readonly dataSchema = z.object({ to: z.email() });
 
-`readonly jobSchemas` determines allowed names, data and results. Each job needs
-an object data schema; an omitted result schema means `void`. Implement one
-`processXXX` method per job: `send` maps to `processSend`, and `send-email` maps to
-`processSendEmail`. The decorator checks every required method's exact Job
-parameter and Promise result. Colliding handler names are rejected. Unknown jobs
-and missing handlers fail without automatic retries.
+  constructor(config: ConfigService) {
+    super({ attempts: config.get<number>("email.attempts") ?? 3 });
+  }
+}
+```
 
-Submission, processing and completion validate with Zod `parseAsync()`. Parsed
-results are discarded: stored values, handler parameters and results use the
-original schema inputs (`z.input`). Defaults, transforms, coercions and field
-stripping do not replace payloads. Keep schema callbacks free of side effects and
-perform business conversions explicitly. Native BullMQ `updateData()` remains
-unchanged; updated data is validated before the next processing attempt.
+```ts
+// processors/send-email.processor.ts
+import { type JobExecution, Processor } from "@nest-boot/queue";
+
+import { SendEmailJob } from "../jobs/send-email.job.js";
+import { NotificationService } from "../services/notification.service.js";
+
+@Processor(SendEmailJob)
+export class SendEmailProcessor {
+  constructor(private readonly notifications: NotificationService) {}
+
+  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
+    await this.notifications.deliverEmail(job.data.to);
+  }
+}
+```
+
+Import `ConfigModule` in the feature module to inject `ConfigService`. Register the queue, its jobs and their processors as singleton Nest providers. Each queue runs one Worker that dispatches by the job name stored in Redis. A producer-only application can register just the queue and jobs. A consumer needs a processor for every registered job on each selected queue.
+
+Set `concurrency`, `lockDuration` and other Worker options directly on the queue. The producer and Worker share common options such as `prefix`, `skipVersionCheck` and `settings.repeatStrategy`. Options passed to `super(...)` override root defaults.
+
+`EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. An explicit name must be a kebab-case string literal. Use an explicit name to keep the Redis identity stable when renaming a class. For legacy names with uppercase letters or underscores, stop submissions and recurring schedules under the old name. Let the old Worker finish waiting, delayed and retrying jobs before starting consumers, producers and schedules with the new name.
+
+Inject `SendEmailJob` and call `sendEmailJob.add({ to }, { attempts: 4 })`. Call options override the defaults passed to the job's `super(...)`, which override the queue defaults. The same precedence applies to `addBulk([{ data, opts }])` and `upsertJobScheduler(id, repeat, data, opts?)`.
+
+Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Direct BullMQ submissions through the queue bypass job-level producer validation and defaults. The Worker still validates their payloads.
 
 ## Consumers and events
 
@@ -78,7 +75,7 @@ nb queue start --queue email
 ```
 
 Without filters, all registered consumers start. Filters apply uniformly,
-including queue-api's `job` consumer; select it explicitly when filtering if the
+including job-history's `job` consumer; select it explicitly when filtering if the
 same process should persist history. Unknown queue names or a CLI selection with
 no consumers fail before Workers start. Applications can also inject
 `QueueManager` and call `start(queueNames?)` after initialization.
@@ -86,7 +83,7 @@ no consumers fail before Workers start. Applications can also inject
 Every registered queue has a native QueueEvents reader, including producer-only
 applications. Readers listen for new events using BullMQ's default starting
 position, without startup replay. Use the read-only `queue.queueEvents` getter
-after application initialization and `processor.worker` after Worker startup.
+after application initialization and `queue.worker` after Worker startup.
 The framework creates and closes these transports. Import native classes from
 `bullmq` when needed.
 

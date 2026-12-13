@@ -16,17 +16,15 @@ vi.mock("@nest-boot/queue", async () => {
       }
     },
     Processor: vi.fn(() => vi.fn()),
-    BaseProcessor: class BaseProcessor {
-      constructor(readonly workerOptions: Record<string, unknown> = {}) {}
-    },
+    Job: vi.fn(() => vi.fn()),
+    BaseJob: class {},
     QueueModule,
   };
 });
 
-import { ScheduleProcessor } from "./processors/schedule.processor.js";
+import { ScheduleQueue } from "./queues/schedule.queue.js";
 import { MODULE_OPTIONS_TOKEN } from "./schedule.constants.js";
 import { ScheduleModule } from "./schedule.module.js";
-import { ScheduleQueue } from "./schedule.queue.js";
 
 describe("ScheduleModule", () => {
   beforeEach(() => {
@@ -38,12 +36,13 @@ describe("ScheduleModule", () => {
   });
 
   it.each(["default", "sync", "async"] as const)(
-    "injects %s configuration into ScheduleQueue and ScheduleProcessor without mutating options",
+    "injects %s configuration into ScheduleQueue without mutating options",
     async (mode) => {
       const options = {
         connection: { host: "schedule.redis" },
         prefix: "billing-schedule",
         concurrency: 3,
+        lockDuration: 60000,
       };
       const module = await Test.createTestingModule({
         imports: [
@@ -58,24 +57,17 @@ describe("ScheduleModule", () => {
       }).compile();
       try {
         expect(module.get(ScheduleQueue)).toBeInstanceOf(ScheduleQueue);
-        expect(module.get(ScheduleProcessor).workerOptions.concurrency).toBe(
-          mode === "default" ? 1 : 3,
-        );
         expect(module.get(MODULE_OPTIONS_TOKEN)).toEqual(
-          mode === "default" ? { concurrency: 1 } : options,
+          mode === "default" ? {} : options,
         );
         expect(createQueue).toHaveBeenCalledExactlyOnceWith(
-          mode === "default"
-            ? {}
-            : {
-                connection: options.connection,
-                prefix: "billing-schedule",
-              },
+          mode === "default" ? {} : options,
         );
         expect(options).toEqual({
           connection: { host: "schedule.redis" },
           prefix: "billing-schedule",
           concurrency: 3,
+          lockDuration: 60000,
         });
       } finally {
         await module.close();

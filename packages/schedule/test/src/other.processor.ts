@@ -1,10 +1,10 @@
-import { BaseProcessor, type Job, Processor } from "@nest-boot/queue";
+import { type JobExecution, Processor } from "@nest-boot/queue";
 
-import { OtherQueue } from "./other.queue.js";
+import { PingJob } from "./jobs/ping.job.js";
 
-@Processor(OtherQueue)
-export class OtherProcessor extends BaseProcessor {
-  async processPing(_job: Job<OtherQueue, "ping">): Promise<string> {
+@Processor(PingJob)
+export class PingProcessor {
+  async process(_job: JobExecution<typeof PingJob>): Promise<string> {
     await Promise.resolve();
     return "pong";
   }

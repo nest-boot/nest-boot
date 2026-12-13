@@ -7,7 +7,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/reques
 # Optional distributed cron/interval scheduling:
 pnpm add @nest-boot/schedule
 # Optional database job history & GraphQL queries:
-pnpm add @nest-boot/queue-api
+pnpm add @nest-boot/job-history
 ```
 
 ## Module Registration
@@ -16,17 +16,24 @@ pnpm add @nest-boot/queue-api
 
 ```ts
 // src/app/notification/notification.module.ts
+import { ConfigModule } from "@nest-boot/config";
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
 
-import { EmailProcessor } from "./processors/email.processor.js";
+import { SendEmailJob } from "./jobs/send-email.job.js";
+import { SendEmailProcessor } from "./processors/send-email.processor.js";
 import { EmailQueue } from "./queues/email.queue.js";
 import { NotificationService } from "./services/notification.service.js";
 
 @Module({
-  imports: [QueueModule],
-  providers: [EmailQueue, EmailProcessor, NotificationService],
-  exports: [EmailQueue],
+  imports: [ConfigModule, QueueModule],
+  providers: [
+    EmailQueue,
+    SendEmailJob,
+    SendEmailProcessor,
+    NotificationService,
+  ],
+  exports: [SendEmailJob],
 })
 export class NotificationModule {}
 ```

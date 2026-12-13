@@ -9,7 +9,7 @@ import nestBoot from "../index.js";
 import rule from "./queue-require-module-import.js";
 
 const setup = `
-  import { BaseProcessor, BaseQueue, Processor, Queue, QueueModule } from "@nest-boot/queue";
+  import { BaseJob, Job, BaseQueue, Processor, Queue, QueueModule } from "@nest-boot/queue";
   import { Module } from "@nestjs/common";
 
   @Queue("email")
@@ -17,8 +17,10 @@ const setup = `
 
   class ChildEmailQueue extends EmailQueue {}
 
-  @Processor(EmailQueue)
-  class EmailProcessor extends BaseProcessor {}
+  @Job(EmailQueue)
+  class EmailJob extends BaseJob {}
+  @Processor(EmailJob)
+  class EmailProcessor {}
 
   class EmailService {}
 `;

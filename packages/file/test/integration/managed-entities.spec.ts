@@ -42,7 +42,7 @@ import {
   WorkspaceFileModule,
   WorkspaceFileService,
 } from "../../src/index.js";
-import { FileQueue } from "../../src/queues/file.queue.js";
+import { ImportFileJob } from "../../src/jobs/import-file.job.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
@@ -389,7 +389,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         requestEm,
         testRepositories(orm.em).file,
         storage,
-        Object.create(FileQueue.prototype) as FileQueue,
+        Object.create(ImportFileJob.prototype) as ImportFileJob,
       ),
       storage,
       requestEm,
@@ -502,7 +502,7 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     ).toBe(false);
 
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
-    const queue = Object.create(FileQueue.prototype) as FileQueue;
+    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
     const jobEm = orm.em.fork({ useContext: true });
     const lifecycle = new FileLifecycleService(
       jobEm,
@@ -524,7 +524,7 @@ it("supports user-only schema mapping without registering Workspace or Workspace
   });
   try {
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
-    const queue = Object.create(FileQueue.prototype) as FileQueue;
+    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
     const lifecycle = new FileLifecycleService(
       unmappedOrm.em.fork(),
       testRepositories(unmappedOrm.em).file,

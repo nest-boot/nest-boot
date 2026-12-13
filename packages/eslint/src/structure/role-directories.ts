@@ -10,6 +10,9 @@ export const entryDirectories = {
 export const entryRoles = new Set(Object.keys(entryDirectories));
 export const entryFiles = `**/*.{${[...entryRoles].join(",")}}.ts`;
 
+/** Queue declarations and typed job producers. */
+export const queueDirectories = { queue: "queues", job: "jobs" };
+
 /** Nest Boot Mastra providers and their containing directories. */
 export const mastraDirectories = {
   workflow: "workflows",

@@ -1,6 +1,9 @@
-import type { QueueOptions as BullmqQueueOptions } from "bullmq";
+import type { QueueOptions as BullmqQueueOptions, WorkerOptions } from "bullmq";
 
-/** Redis queue settings; the connection defaults to REDIS_URL. */
-export type QueueOptions = Omit<BullmqQueueOptions, "connection"> & {
+/** Options shared by a queue and its managed Worker. The connection defaults to REDIS_URL. */
+export type QueueOptions = Omit<
+  BullmqQueueOptions & WorkerOptions,
+  "connection" | "autorun"
+> & {
   connection?: BullmqQueueOptions["connection"];
 };

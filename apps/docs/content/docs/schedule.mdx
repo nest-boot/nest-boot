@@ -17,17 +17,17 @@ pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/conf
 
 Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`) once in `AppModule`:
 
-- **`concurrency`**: Maximum number of scheduled ticks processed concurrently by a single `schedule` worker instance. Defaults to `1`.
+- **`concurrency`**: Maximum number of scheduled ticks processed concurrently by a single `schedule` worker instance. Inherits the root queue concurrency when omitted. BullMQ defaults to `1`.
 - **`prefix`**: Redis key prefix for the internal `schedule` queue. When omitted, `ScheduleModule` checks `SCHEDULE_QUEUE_PREFIX` first and falls back to `QUEUE_PREFIX` from [`ConfigService`](/docs/config).
 - **Redis Connection & Health Check**: `ScheduleModule` imports [`QueueModule`](/docs/queue) internally, inheriting `REDIS_URL` (unless overridden in `options.connection`) and registering a `queue.schedule` health indicator automatically.
 
-Mount `ScheduleDynamicModule` (or `ScheduleModule.forRoot()`) in `AppModule`:
+Here the root concurrency is four, and the schedule Worker processes up to two ticks at once.
 
 ```ts title="src/app/app.module.ts"
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { ScheduleModule } from "@nest-boot/schedule";
+import { ConfigModule } from "@nest-boot/config";
 import { LoggerModule } from "@nest-boot/logger";
 import { QueueModule } from "@nest-boot/queue";
+import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
 import { BillingModule } from "@/app/billing/billing.module.js";
 
@@ -35,17 +35,8 @@ import { BillingModule } from "@/app/billing/billing.module.js";
   imports: [
     ConfigModule.forRoot(),
     LoggerModule.forRoot(),
-    QueueModule.forRoot(),
-    ScheduleModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        concurrency: 2,
-        prefix:
-          configService.get<string>("SCHEDULE_QUEUE_PREFIX") ??
-          configService.get<string>("QUEUE_PREFIX"),
-      }),
-    }),
+    QueueModule.forRoot({ concurrency: 4 }),
+    ScheduleModule.forRoot({ concurrency: 2 }),
     BillingModule,
   ],
 })
@@ -58,7 +49,7 @@ At `onApplicationBootstrap`, `ScheduleRegistry` scans all singleton providers an
 
 Under `@nest-boot/eslint/app`, scheduled tasks live in `src/app/<domain>/schedulers/<stem>.scheduler.ts` as Entry-layer providers:
 
-- **Delegate to Domain Services**: Keep scheduler methods thin. Inject domain Services (or domain [`BaseQueue`](/docs/queue) subclasses to fan out per-tenant background jobs) rather than injecting `*Repository` or `EntityManager` directly.
+- **Delegate to Domain Services**: Keep scheduler methods thin. Inject domain Services (or domain [job classes](/docs/queue) to fan out per-tenant background jobs) rather than injecting `*Repository` or `EntityManager` directly.
 - **Structured Logging**: Import `LoggerModule` in the feature module and inject `Logger` from [`@nest-boot/logger`](/docs/logger)—never instantiate `new Logger()` from `@nestjs/common`.
 
 ### Decorators: `@Cron`, `@Interval`, and `@Schedule`
@@ -133,7 +124,7 @@ export class BillingModule {}
 
 ## Isolated `"queue"` `RequestContext` per Tick
 
-Because `ScheduleProcessor` is a `@nest-boot/queue` `BaseProcessor` consuming the `schedule` queue, every scheduled tick automatically executes inside its own isolated [`RequestContext`](/docs/request-context):
+Because `RunScheduleProcessor` is a `@nest-boot/queue` `@Processor(JobClass)` consuming the `schedule` queue, every scheduled tick automatically executes inside its own isolated [`RequestContext`](/docs/request-context):
 
 - `RequestContext.current().type` is `"queue"` and `RequestContext.current().id` matches the BullMQ job ID (`JOB_REF` is bound to the underlying `Job<ScheduleQueue, "run">`).
 - Registered `RequestContext` middlewares—such as [`@nest-boot/database`](/docs/database) contextual `EntityManager` forks and [`@nest-boot/logger`](/docs/logger) request correlation—run fresh on every tick and clean up when the handler resolves.

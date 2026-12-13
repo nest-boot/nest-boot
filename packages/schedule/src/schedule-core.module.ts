@@ -1,13 +1,13 @@
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { QueueModule } from "@nest-boot/queue";
+import { QueueModule, type QueueOptions } from "@nest-boot/queue";
 import { Logger, Module } from "@nestjs/common";
 import { DiscoveryModule } from "@nestjs/core";
 
-import type { ScheduleModuleOptions } from "./interfaces/schedule-module-options.interface.js";
-import { ScheduleProcessor } from "./processors/schedule.processor.js";
+import { RunScheduleJob } from "./jobs/run-schedule.job.js";
+import { RunScheduleProcessor } from "./processors/run-schedule.processor.js";
+import { ScheduleQueue } from "./queues/schedule.queue.js";
 import { MODULE_OPTIONS_TOKEN } from "./schedule.constants.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./schedule.module-definition.js";
-import { ScheduleQueue } from "./schedule.queue.js";
 import { ScheduleRegistry } from "./schedule.registry.js";
 
 /** Singleton core module hosting schedule registry, queue, and processor. */
@@ -16,8 +16,9 @@ import { ScheduleRegistry } from "./schedule.registry.js";
   providers: [
     Logger,
     ScheduleRegistry,
-    ScheduleProcessor,
+    RunScheduleProcessor,
     ScheduleQueue,
+    RunScheduleJob,
     {
       provide: MODULE_OPTIONS_TOKEN,
       inject: [
@@ -25,9 +26,9 @@ import { ScheduleRegistry } from "./schedule.registry.js";
         ConfigService,
       ],
       useFactory: (
-        options: ScheduleModuleOptions | undefined,
+        options: QueueOptions | undefined,
         configService: ConfigService,
-      ): ScheduleModuleOptions => {
+      ): QueueOptions => {
         const rawOptions = options ?? {};
         const schedulePrefix = configService
           .get<string>("SCHEDULE_QUEUE_PREFIX")
@@ -43,7 +44,6 @@ import { ScheduleRegistry } from "./schedule.registry.js";
             : undefined);
         return {
           ...rawOptions,
-          concurrency: rawOptions.concurrency ?? 1,
           ...(prefix !== undefined ? { prefix } : {}),
         };
       },

@@ -39,6 +39,14 @@ describe("library source layout", () => {
 
   it.each([
     [
+      "src/jobs/import-file.job.ts",
+      'import { Job as Declare } from "@nest-boot/queue"; @Declare(FileQueue) export class ImportFileJob {}',
+    ],
+    [
+      "src/queues/file.queue.ts",
+      'import { Queue } from "@nest-boot/queue"; @Queue() export class FileQueue {}',
+    ],
+    [
       "src/catalog.module.ts",
       'import { Module } from "@nestjs/common"; @Module({}) export class CatalogModule {}',
     ],
@@ -201,6 +209,16 @@ describe("library source layout", () => {
   });
 
   it.each([
+    [
+      "src/queues/import-file.job.ts",
+      "class ImportFileJob {}",
+      "check-file/folder-match-with-fex",
+    ],
+    [
+      "src/jobs/wrong.job.ts",
+      'import { Job } from "@nest-boot/queue"; @Job(FileQueue) class ImportFileJob {}',
+      "library-structure/declarations",
+    ],
     [
       "src/object-type.decorator.ts",
       "export function ObjectType() {}",

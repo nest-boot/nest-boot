@@ -9,111 +9,111 @@ const syntaxRuleTester = new RuleTester();
 
 syntaxRuleTester.run("queue-processor-name", rule, {
   valid: [
-    "@Processor(EmailQueue) class EmailProcessor extends BaseProcessor {}",
-    "@Processor(JobQueue) class JobProcessor extends BaseProcessor {}",
-    "class UnrelatedProcessor extends BaseProcessor {}",
-    'import { Processor } from "other-library"; @Processor(EmailQueue) class OtherProcessor {}',
-    "function Processor() {} @Processor(EmailQueue) class OtherProcessor {}",
-    'import { Processor } from "@nest-boot/queue"; function make(Processor: any) { @Processor(EmailQueue) class OtherProcessor {} }',
-    'import { Processor as Consume } from "@nest-boot/queue"; @Consume(EmailQueue) class EmailProcessor {}',
-    'import * as boot from "@nest-boot/queue"; @boot.Processor(EmailQueue) class EmailProcessor {}',
-    'import { EmailQueue as SelectedQueue } from "./email.queue.js"; @Processor(SelectedQueue) class EmailProcessor {}',
-    'import * as queues from "./queues.js"; @Processor(queues.EmailQueue) class EmailProcessor {}',
-    'import * as queues from "./queues.js"; @Processor(queues["EmailQueue"]) class EmailProcessor {}',
+    "@Processor(EmailJob) class EmailProcessor {}",
+    "@Processor(ImportJob) class ImportProcessor {}",
+    "class UnrelatedProcessor {}",
+    'import { Processor } from "other-library"; @Processor(EmailJob) class OtherProcessor {}',
+    "function Processor() {} @Processor(EmailJob) class OtherProcessor {}",
+    'import { Processor } from "@nest-boot/queue"; function make(Processor: any) { @Processor(EmailJob) class OtherProcessor {} }',
+    'import { Processor as Consume } from "@nest-boot/queue"; @Consume(EmailJob) class EmailProcessor {}',
+    'import * as boot from "@nest-boot/queue"; @boot.Processor(EmailJob) class EmailProcessor {}',
+    'import { EmailJob as SelectedJob } from "./email.job.js"; @Processor(SelectedJob) class EmailProcessor {}',
+    'import * as queues from "./queues.js"; @Processor(queues.EmailJob) class EmailProcessor {}',
+    'import * as queues from "./queues.js"; @Processor(queues["EmailJob"]) class EmailProcessor {}',
     'import * as queues from "./queues.js"; @Processor(queues[1]) class NumericKeyProcessor {}',
-    "@Processor(makeQueue()) class DynamicProcessor {}",
+    "@Processor(makeJob()) class DynamicProcessor {}",
     "@Processor() class IncompleteProcessor {}",
-    "const Selected = makeQueue(); @Processor(Selected) class DynamicProcessor {}",
-    "@OtherDecorator(EmailQueue) class OtherProcessor {}",
+    "const Selected = makeJob(); @Processor(Selected) class DynamicProcessor {}",
+    "@OtherDecorator(EmailJob) class OtherProcessor {}",
     "@Processor(Reports) class ReportsProcessor {}",
   ],
   invalid: [
     {
-      code: "@Processor(EmailQueue) class SmsProcessor extends BaseProcessor {}",
+      code: "@Processor(EmailJob) class SmsProcessor {}",
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },
     {
-      code: "@Processor(EmailQueue) class EmailWorker extends BaseProcessor {}",
+      code: "@Processor(EmailJob) class EmailWorker {}",
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },
     {
-      code: "@Processor(JobQueue) class SyncProcessor extends BaseProcessor {}",
+      code: "@Processor(ImportJob) class SyncProcessor {}",
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "JobQueue", expectedName: "JobProcessor" },
+          data: { jobName: "ImportJob", expectedName: "ImportProcessor" },
         },
       ],
     },
     {
-      code: "@Processor(Reports) class ReportsWorker extends BaseProcessor {}",
+      code: "@Processor(Reports) class ReportsWorker {}",
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "Reports", expectedName: "ReportsProcessor" },
+          data: { jobName: "Reports", expectedName: "ReportsProcessor" },
         },
       ],
     },
     {
-      code: 'import { Processor as Consume } from "@nest-boot/queue"; @Consume(EmailQueue) class OtherProcessor {}',
+      code: 'import { Processor as Consume } from "@nest-boot/queue"; @Consume(EmailJob) class OtherProcessor {}',
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },
     {
-      code: 'import * as boot from "@nest-boot/queue"; @boot.Processor(EmailQueue) class OtherProcessor {}',
+      code: 'import * as boot from "@nest-boot/queue"; @boot.Processor(EmailJob) class OtherProcessor {}',
       errors: [{ messageId: "processorName" }],
     },
     {
-      code: 'import { EmailQueue as SelectedQueue } from "./email.queue.js"; @Processor(SelectedQueue) class SelectedProcessor {}',
+      code: 'import { EmailJob as SelectedJob } from "./email.job.js"; @Processor(SelectedJob) class SelectedProcessor {}',
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },
     {
-      code: 'import * as queues from "./queues.js"; @Processor(queues.EmailQueue) class OtherProcessor {}',
+      code: 'import * as queues from "./queues.js"; @Processor(queues.EmailJob) class OtherProcessor {}',
       errors: [{ messageId: "processorName" }],
     },
     {
-      code: 'import * as boot from "@nest-boot/queue"; const { Processor: Consume } = boot; @Consume(EmailQueue) class OtherProcessor {}',
+      code: 'import * as boot from "@nest-boot/queue"; const { Processor: Consume } = boot; @Consume(EmailJob) class OtherProcessor {}',
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },
     {
-      code: 'import { Processor } from "@nest-boot/queue"; function scope() { type Processor = string; @Processor(EmailQueue) class OtherProcessor {} }',
+      code: 'import { Processor } from "@nest-boot/queue"; function scope() { type Processor = string; @Processor(EmailJob) class OtherProcessor {} }',
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },
     {
-      code: "@Processor(EmailQueue) export default class {}",
+      code: "@Processor(EmailJob) export default class {}",
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },
@@ -134,26 +134,26 @@ const typedRuleTester = new RuleTester({
 
 typedRuleTester.run("queue-processor-name", rule, {
   valid: [
-    "class EmailQueue {} const Selected = EmailQueue; @Processor(Selected) class EmailProcessor {}",
-    "class EmailQueue {} const queues = { selected: EmailQueue }; @Processor(queues.selected) class EmailProcessor {}",
-    'import EmailQueue from "./email.queue.js"; class LocalQueue {} @Processor(LocalQueue) class LocalProcessor {} void EmailQueue;',
+    "class EmailJob {} const Selected = EmailJob; @Processor(Selected) class EmailProcessor {}",
+    "class EmailJob {} const queues = { selected: EmailJob }; @Processor(queues.selected) class EmailProcessor {}",
+    'import EmailJob from "./email.job.js"; class LocalJob {} @Processor(LocalJob) class LocalProcessor {} void EmailJob;',
   ],
   invalid: [
     {
-      code: "class EmailQueue {} const Selected = EmailQueue; @Processor(Selected) class SelectedProcessor {}",
+      code: "class EmailJob {} const Selected = EmailJob; @Processor(Selected) class SelectedProcessor {}",
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },
     {
-      code: "class EmailQueue {} const queues = { selected: EmailQueue }; @Processor(queues.selected) class OtherProcessor {}",
+      code: "class EmailJob {} const queues = { selected: EmailJob }; @Processor(queues.selected) class OtherProcessor {}",
       errors: [
         {
           messageId: "processorName",
-          data: { queueName: "EmailQueue", expectedName: "EmailProcessor" },
+          data: { jobName: "EmailJob", expectedName: "EmailProcessor" },
         },
       ],
     },

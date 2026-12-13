@@ -29,7 +29,7 @@ Model Layer       entities/ · dtos/ · connections/ · enums/ · schemas/ · in
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Thin Entry classes**                       | Controllers, resolvers, processors, commands, and schedulers delegate to Services. Importing `*Repository`, `EntityManager`, or `ConnectionManager` in an Entry file is a lint error.                                            |
 | **Thin Repositories, Unit-of-Work Services** | Services call `this.issueRepository.find*` / `create` / `assign` (never `em.find(Issue)` when `IssueRepository` exists) and manage transactions via `this.em.transactional(...)`, `this.em.persist(...)`, and `this.em.flush()`. |
-| **Domain encapsulation**                     | Export the domain Services and Mastra tools that other modules inject. Export individual repositories when needed. Keep `DatabaseModule` private.                                                                                                           |
+| **Domain encapsulation**                     | Export the domain Services and Mastra tools that other modules inject. Export individual repositories when needed. Keep `DatabaseModule` private.                                                                                |
 | **Deterministic import paths**               | Same-domain files use relative `.js` imports (`../entities/issue.entity.js`); cross-domain imports use `@/app/<domain>/.../<file>.js`. Barrel `index.ts` files are disallowed inside `src/app/`.                                 |
 | **One primary declaration per file**         | Each implementation file exports at most one primary class or utility function matching its `<stem>.<role>.ts` filename (max `500` non-blank/non-comment lines; `1000` in tests).                                                |
 
@@ -67,10 +67,7 @@ import { InvoiceRepository } from "./repositories/invoice.repository.js";
 import { BillingService } from "./services/billing.service.js";
 
 @Module({
-  imports: [
-    CryptModule,
-    DatabaseModule,
-  ],
+  imports: [CryptModule, DatabaseModule],
   providers: [InvoiceRepository, BillingService],
   exports: [BillingService],
 })
@@ -81,12 +78,12 @@ export class BillingModule {}
 
 [`@nest-boot/request-context`](/docs/request-context) wraps every entry point in an `AsyncLocalStorage` context and executes registered context middlewares (such as `"database"` EntityManager forking and `"temporary-directory"` allocation) in topological dependency order:
 
-| Entry Point                  | `ctx.type`  | Created Automatically By                                               |
-| ---------------------------- | ----------- | ---------------------------------------------------------------------- |
-| HTTP & GraphQL requests      | `"http"`    | `RequestContextModule` HTTP middleware                                 |
-| Queue jobs & scheduled ticks | `"queue"`   | `@nest-boot/queue` `BaseProcessor` (also powers `@nest-boot/schedule`) |
-| CLI commands (`nb`)          | `"command"` | `@nest-boot/command` `CommandFactory.run()`                            |
-| Interactive REPL             | `"repl"`    | `@nest-boot/repl` `repl(AppModule)`                                    |
+| Entry Point                  | `ctx.type`  | Created Automatically By                                                      |
+| ---------------------------- | ----------- | ----------------------------------------------------------------------------- |
+| HTTP & GraphQL requests      | `"http"`    | `RequestContextModule` HTTP middleware                                        |
+| Queue jobs & scheduled ticks | `"queue"`   | `@nest-boot/queue` `@Processor(JobClass)` (also powers `@nest-boot/schedule`) |
+| CLI commands (`nb`)          | `"command"` | `@nest-boot/command` `CommandFactory.run()`                                   |
+| Interactive REPL             | `"repl"`    | `@nest-boot/repl` `repl(AppModule)`                                           |
 
 Only standalone custom scripts outside those entry points need an explicit `await RequestContext.run(fn, { type: "worker", parent: null })`.
 

@@ -104,7 +104,7 @@ await RequestContext.run(async (ctx) => {
 });
 ```
 
-> Note: Replacing `EntityManager` in a child `RequestContext` only changes PostgreSQL RLS visibility; it does **not** populate `User`, `Workspace`, `WorkspaceMember`, or `AuthAbility` tokens in `RequestContext`. Also note that `@nest-boot/queue-api`'s built-in `JobEntity` (`job` table) intentionally does not use PostgreSQL RLS—`JobService` enforces `@QueueVisible()` and user/workspace/admin ownership in application code.
+> Note: Replacing `EntityManager` in a child `RequestContext` only changes PostgreSQL RLS visibility; it does **not** populate `User`, `Workspace`, `WorkspaceMember`, or `AuthAbility` tokens in `RequestContext`. Also note that `@nest-boot/job-history`'s built-in `JobEntity` (`job` table) intentionally does not use PostgreSQL RLS—`JobService` enforces `JobHistoryModule.forFeature()` and user/workspace/admin ownership in application code.
 
 ## 4. Migration & E2E Verification Checklist
 

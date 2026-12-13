@@ -359,7 +359,7 @@ describe("eslint config consumer integration", () => {
 
       const graphqlDefiniteCode = `import { Field, ObjectType } from "@nestjs/graphql";\n\n@ObjectType()\nexport class Book {\n  @Field()\n  title: string;\n}\n`;
       const entityDefiniteCode = `import { Entity, Property } from "@mikro-orm/decorators/legacy";\n@Entity()\nexport class Book {\n  @Property()\n  title: string;\n}\n`;
-      const processorCode = `import { Processor as Consume } from "@nest-boot/queue";\nclass EmailQueue {}\n@Consume(EmailQueue)\nexport class EmailProcessor {}\n`;
+      const processorCode = `import { Processor as Consume } from "@nest-boot/queue";\nclass EmailJob {}\n@Consume(EmailJob)\nexport class EmailProcessor {}\n`;
 
       const files: Record<string, string> = {
         "tsconfig.json": JSON.stringify({
@@ -525,7 +525,7 @@ describe("eslint config consumer integration", () => {
       ).toEqual([
         expect.objectContaining({
           severity: 2,
-          message: 'Processor for "EmailQueue" must be named "EmailProcessor".',
+          message: 'Processor for "EmailJob" must be named "EmailProcessor".',
         }),
       ]);
 

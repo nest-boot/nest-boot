@@ -1,18 +1,12 @@
 import "reflect-metadata";
 
-import { ScheduleQueue } from "./schedule.queue.js";
-
-vi.mock("@nest-boot/queue", () => ({
-  Queue: vi.fn(() => vi.fn()),
-  BaseQueue: class BaseQueue {},
-}));
-
 import { Logger } from "@nestjs/common";
 import { DiscoveryService, MetadataScanner, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { Cron } from "./decorators/cron.decorator.js";
 import { Interval } from "./decorators/interval.decorator.js";
+import { RunScheduleJob } from "./jobs/run-schedule.job.js";
 import { ScheduleRegistry } from "./schedule.registry.js";
 
 describe("ScheduleRegistry", () => {
@@ -94,8 +88,8 @@ describe("ScheduleRegistry", () => {
       providers: [
         ScheduleRegistry,
         {
-          provide: ScheduleQueue,
-          useValue: queue,
+          provide: RunScheduleJob,
+          useValue: Object.assign(new RunScheduleJob(), { queue }),
         },
         {
           provide: Reflector,

@@ -14,7 +14,7 @@ import {
   WorkspaceFile,
   WorkspaceFileService,
 } from "../../src/index.js";
-import { FileQueue } from "../../src/queues/file.queue.js";
+import { ImportFileJob } from "../../src/jobs/import-file.job.js";
 import { FileRetentionScheduler } from "../../src/schedulers/file-retention.scheduler.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
@@ -82,7 +82,7 @@ it("isolates user files from other users and from workspace files even when both
       .spyOn(links, "createFileDownloadUrl")
       .mockResolvedValue("/signed-user");
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
-    const queue = Object.create(FileQueue.prototype) as FileQueue;
+    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const jobEm = orm.em.fork({ useContext: true });
     const imports = new FileLifecycleService(

@@ -1,6 +1,6 @@
 # nest-boot/queue-processor-name
 
-📝 Require a processor class name to match its declared queue class.
+📝 Require a processor class name to match its declared job class.
 
 💼 This rule is enabled in the ✅ `recommended` config.
 
@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-Requires queue consumer classes decorated with `@Processor(SomeQueue)` to be named `<Name>Processor` (stripping any trailing `Queue` suffix from the queue class name before appending `Processor`).
+Requires queue consumer classes decorated with `@Processor(SomeJob)` to be named `<Name>Processor` (stripping any trailing `Job` suffix from the job class name before appending `Processor`).
 
 ## Examples
 
@@ -17,9 +17,9 @@ Requires queue consumer classes decorated with `@Processor(SomeQueue)` to be nam
 ```ts
 import { Processor } from "@nest-boot/queue";
 
-class EmailQueue {}
+class EmailJob {}
 
-@Processor(EmailQueue)
+@Processor(EmailJob)
 export class SmsProcessor {}
 ```
 
@@ -28,8 +28,8 @@ export class SmsProcessor {}
 ```ts
 import { Processor } from "@nest-boot/queue";
 
-class EmailQueue {}
+class EmailJob {}
 
-@Processor(EmailQueue)
+@Processor(EmailJob)
 export class EmailProcessor {}
 ```

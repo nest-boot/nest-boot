@@ -4,9 +4,10 @@ import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
 import {
-  BaseProcessor,
+  BaseJob,
   BaseQueue,
-  type Job,
+  Job,
+  type JobExecution,
   Processor,
   Queue,
   QueueManager,
@@ -61,35 +62,45 @@ function createTestingModule(metadata: ModuleMetadata) {
 
 @Queue("email")
 class EmailQueue extends BaseQueue {
-  readonly jobSchemas = { send: { data: z.object({}) } };
-}
-
-@Queue("reports")
-class ReportsQueue extends BaseQueue {
-  readonly jobSchemas = { send: { data: z.object({}) } };
-}
-
-@Processor(EmailQueue)
-class EmailProcessor extends BaseProcessor {
   constructor() {
     super({ concurrency: 4 });
   }
-  async processSend(_job: Job<EmailQueue, "send">) {
+}
+
+@Job(EmailQueue, "send")
+class EmailSendJob extends BaseJob {
+  readonly dataSchema = z.object({});
+}
+
+@Queue("reports")
+class ReportsQueue extends BaseQueue {}
+
+@Job(ReportsQueue, "send")
+class ReportSendJob extends BaseJob {
+  readonly dataSchema = z.object({});
+}
+
+@Processor(EmailSendJob)
+class EmailSendProcessor {
+  async process(_job: JobExecution<typeof EmailSendJob>) {
     await Promise.resolve();
   }
 }
 
-@Processor(ReportsQueue)
-class ReportsProcessor extends EmailProcessor {}
+@Processor(ReportSendJob)
+class ReportSendProcessor extends EmailSendProcessor {}
 
 @Queue("job")
-class JobQueue extends BaseQueue {
-  readonly jobSchemas = { sync: { data: z.object({}) } };
+class JobQueue extends BaseQueue {}
+
+@Job(JobQueue, "sync")
+class SyncJob extends BaseJob {
+  readonly dataSchema = z.object({});
 }
 
-@Processor(JobQueue)
-class JobProcessor extends BaseProcessor {
-  async processSync(_job: Job<JobQueue, "sync">) {
+@Processor(SyncJob)
+class SyncProcessor {
+  async process(_job: JobExecution<typeof SyncJob>) {
     await Promise.resolve();
   }
 }
@@ -102,11 +113,13 @@ async function createApp(withSyncProcessor = false) {
   const app = await createTestingModule({
     imports: [QueueModule],
     providers: [
+      EmailSendJob,
       EmailQueue,
+      ReportSendJob,
       ReportsQueue,
-      EmailProcessor,
-      ReportsProcessor,
-      ...(withSyncProcessor ? [JobQueue, JobProcessor] : []),
+      EmailSendProcessor,
+      ReportSendProcessor,
+      ...(withSyncProcessor ? [SyncJob, JobQueue, SyncProcessor] : []),
     ],
   }).compile();
   await app.init();
@@ -122,7 +135,7 @@ it("does not create workers when an application starts", async () => {
   const app = await createApp();
   try {
     expect(workers).toEqual([]);
-    expect(() => app.get(EmailProcessor).worker).toThrow("not initialized");
+    expect(() => app.get(EmailQueue).worker).toThrow("not initialized");
   } finally {
     await app.close();
   }
@@ -137,8 +150,8 @@ it("starts only selected consumers", async () => {
     expect(workers.map((w) => w.name)).toEqual(["email"]);
     expect(workers[0].opts).toMatchObject({ autorun: false, concurrency: 4 });
     expect(workers[0].run).toHaveBeenCalledOnce();
-    expect(app.get(EmailProcessor).worker).toBe(workers[0]);
-    expect(() => app.get(ReportsProcessor).worker).toThrow("not initialized");
+    expect(app.get(EmailQueue).worker).toBe(workers[0]);
+    expect(() => app.get(ReportsQueue).worker).toThrow("not initialized");
     await expect(app.get(QueueManager).start()).rejects.toThrow(
       "already been started",
     );
@@ -174,11 +187,13 @@ it.each([
     const app = await createTestingModule({
       imports: [QueueModule],
       providers: [
+        EmailSendJob,
         EmailQueue,
-        EmailProcessor,
+        EmailSendProcessor,
         ProducerQueue,
+        SyncJob,
         JobQueue,
-        JobProcessor,
+        SyncProcessor,
       ],
     }).compile();
     try {
@@ -292,7 +307,7 @@ it("closes every Worker and reader even when a Worker close fails", async () => 
   for (const worker of workers) {
     expect(worker.close).toHaveBeenCalledOnce();
   }
-  expect(() => app.get(EmailProcessor).worker).toThrow("not initialized");
+  expect(() => app.get(EmailQueue).worker).toThrow("not initialized");
   expect(() => app.get(EmailQueue).queueEvents).toThrow("not initialized");
   await app.close().catch(() => undefined);
 });
@@ -305,7 +320,7 @@ it("drains only selected Workers and leaves other consumers and readers running"
     await manager.stop(["email"]);
     expect(workers[0].close).toHaveBeenCalledOnce();
     expect(workers[1].close).not.toHaveBeenCalled();
-    expect(() => app.get(EmailProcessor).worker).toThrow("not initialized");
+    expect(() => app.get(EmailQueue).worker).toThrow("not initialized");
     const closeEvents = vi.spyOn(app.get(EmailQueue).queueEvents, "close");
     expect(closeEvents).not.toHaveBeenCalled();
   } finally {
@@ -316,67 +331,48 @@ it("drains only selected Workers and leaves other consumers and readers running"
 });
 
 describe("Nest processor registration", () => {
-  @Queue("email")
-  class EmailQueue extends BaseQueue {
-    readonly jobSchemas = { send: { data: z.object({}) } };
-  }
-  @Queue("other")
-  class OtherQueue extends BaseQueue {}
-
-  it("rejects a missing declared queue before any workers start", async () => {
-    @Processor(EmailQueue)
-    class EmailProcessor extends BaseProcessor {
-      async processSend(_job: Job<EmailQueue, "send">) {
-        await Promise.resolve();
+  it.each(["useClass", "useExisting"] as const)(
+    "binds the processor to the registered job token with %s",
+    async (registration) => {
+      class CustomEmailSendJob extends EmailSendJob {}
+      const module = await createTestingModule({
+        imports: [QueueModule],
+        providers: [
+          EmailQueue,
+          EmailSendProcessor,
+          ...(registration === "useClass"
+            ? [{ provide: EmailSendJob, useClass: CustomEmailSendJob }]
+            : [
+                CustomEmailSendJob,
+                { provide: EmailSendJob, useExisting: CustomEmailSendJob },
+              ]),
+        ],
+      }).compile();
+      try {
+        await module.init();
+        expect(module.get(EmailSendJob)).toBeInstanceOf(CustomEmailSendJob);
+        expect(module.get(EmailSendJob).name).toBe("send");
+        expect(await module.get(QueueManager).start()).toEqual(["email"]);
+      } finally {
+        await module.close();
       }
-    }
+    },
+  );
+
+  it("rejects a missing declared job before any workers start", async () => {
     const module = await createTestingModule({
       imports: [QueueModule],
-      providers: [EmailProcessor],
+      providers: [EmailSendProcessor],
     }).compile();
     try {
       await expect(module.init()).rejects.toThrow(
-        /requires.*EmailQueue.*providers/,
+        /requires.*EmailSendJob.*providers/,
       );
       expect(workers.map((worker) => worker.name)).toEqual([]);
     } finally {
       await module.close().catch(() => undefined);
     }
   });
-
-  it.each(["factory", "value"] as const)(
-    "rejects an unregistered queue instance from a %s consumer",
-    async (registration) => {
-      @Processor(EmailQueue)
-      class EmailProcessor extends BaseProcessor {
-        async processSend(_job: Job<EmailQueue, "send">) {
-          await Promise.resolve();
-        }
-      }
-      const queue = new EmailQueue();
-      const module = await createTestingModule({
-        imports: [QueueModule],
-        providers: [
-          OtherQueue,
-          registration === "factory"
-            ? {
-                provide: EmailProcessor,
-                useFactory: () => new EmailProcessor(),
-              }
-            : { provide: EmailProcessor, useValue: new EmailProcessor() },
-        ],
-      }).compile();
-      try {
-        await expect(module.init()).rejects.toThrow(
-          /requires.*EmailQueue.*providers/,
-        );
-        expect(workers.map((worker) => worker.name)).toEqual([]);
-      } finally {
-        await module.close().catch(() => undefined);
-        await queue.close();
-      }
-    },
-  );
 
   it.each([
     { async: true, provider: "class" },
@@ -385,19 +381,12 @@ describe("Nest processor registration", () => {
   ] as const)(
     "starts a registered consumer once (async=$async, provider=$provider)",
     async ({ async, provider }) => {
-      @Processor(EmailQueue)
-      // eslint-disable-next-line nest-boot/queue-processor-name -- This parent fixture verifies inherited processor metadata.
-      class ParentWorker extends BaseProcessor {
-        async processSend(_job: Job<EmailQueue, "send">) {
-          await Promise.resolve();
-        }
-      }
-      @Processor(EmailQueue)
-      class EmailProcessor extends ParentWorker {}
+      class InheritedEmailSendProcessor extends EmailSendProcessor {}
       const queue = new EmailQueue();
       const module = await createTestingModule({
         imports: [QueueModule],
         providers: [
+          EmailSendJob,
           provider === "value"
             ? { provide: EmailQueue, useValue: queue }
             : async
@@ -410,12 +399,15 @@ describe("Nest processor registration", () => {
               : EmailQueue,
           provider === "factory"
             ? {
-                provide: EmailProcessor,
-                useFactory: () => new EmailProcessor(),
+                provide: InheritedEmailSendProcessor,
+                useFactory: () => new InheritedEmailSendProcessor(),
               }
             : provider === "value"
-              ? { provide: EmailProcessor, useValue: new EmailProcessor() }
-              : EmailProcessor,
+              ? {
+                  provide: InheritedEmailSendProcessor,
+                  useValue: new InheritedEmailSendProcessor(),
+                }
+              : InheritedEmailSendProcessor,
         ],
       }).compile();
       try {
@@ -433,25 +425,26 @@ it.each(["request", "transient", "bubbled", "factory"] as const)(
   "rejects non-singleton processors before creating transports: %s",
   async (mode) => {
     @Queue("invalid")
-    class TaskQueue extends BaseQueue {
-      readonly jobSchemas = {
-        task: { data: z.object({}), result: z.unknown() },
-      };
+    class TaskQueue extends BaseQueue {}
+
+    @Job(TaskQueue, "task")
+    class TaskJob extends BaseJob {
+      readonly dataSchema = z.object({});
+      readonly resultSchema = z.unknown();
     }
     @Injectable({ scope: mode === "bubbled" ? Scope.REQUEST : Scope.DEFAULT })
     class Dependency {}
-    @Processor(TaskQueue)
-    class TaskProcessor extends BaseProcessor {
-      constructor(readonly dependency: Dependency) {
-        super();
-      }
-      async processTask(_job: Job<TaskQueue, "task">) {
+    @Processor(TaskJob)
+    class TaskProcessor {
+      constructor(readonly dependency: Dependency) {}
+      async process(_job: JobExecution<typeof TaskJob>) {
         await Promise.resolve();
       }
     }
     const app = await createTestingModule({
       imports: [QueueModule],
       providers: [
+        TaskJob,
         TaskQueue,
         Dependency,
         mode === "factory"
@@ -473,7 +466,7 @@ it.each(["request", "transient", "bubbled", "factory"] as const)(
       ],
     }).compile();
     try {
-      await expect(app.init()).rejects.toThrow("singleton BaseProcessor");
+      await expect(app.init()).rejects.toThrow("singleton Processor");
       expect(workers).toHaveLength(0);
     } finally {
       await app.close().catch(() => undefined);
@@ -483,9 +476,8 @@ it.each(["request", "transient", "bubbled", "factory"] as const)(
 
 it("rejects request-scoped queues before starting workers", async () => {
   @Queue("invalid")
-  class TaskQueue extends BaseQueue {
-    readonly jobSchemas = { task: { data: z.object({}), result: z.unknown() } };
-  }
+  class TaskQueue extends BaseQueue {}
+
   const app = await createTestingModule({
     imports: [QueueModule],
     providers: [

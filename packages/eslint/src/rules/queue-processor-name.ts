@@ -16,14 +16,14 @@ export default createRule<[], "processorName">({
     type: "suggestion",
     docs: {
       description:
-        "require a processor class name to match its declared queue class",
+        "require a processor class name to match its declared job class",
       recommended: true,
       requiresTypeChecking: true,
     },
     schema: [],
     messages: {
       processorName:
-        'Processor for "{{queueName}}" must be named "{{expectedName}}".',
+        'Processor for "{{jobName}}" must be named "{{expectedName}}".',
     },
   },
   create(context) {
@@ -33,7 +33,7 @@ export default createRule<[], "processorName">({
       ? ESLintUtils.getParserServices(context, true)
       : null;
 
-    const queueClassName = (node: TSESTree.Node): string | null => {
+    const jobClassName = (node: TSESTree.Node): string | null => {
       if (parserServices?.program) {
         const symbol = parserServices.program
           .getTypeChecker()
@@ -106,15 +106,15 @@ export default createRule<[], "processorName">({
           ) {
             continue;
           }
-          const queue = call.arguments.at(0);
-          if (!queue) {
+          const job = call.arguments.at(0);
+          if (!job) {
             continue;
           }
-          const queueName = queueClassName(queue);
-          if (!queueName) {
+          const jobName = jobClassName(job);
+          if (!jobName) {
             continue;
           }
-          const expectedName = `${queueName.replace(/Queue$/, "")}Processor`;
+          const expectedName = `${jobName.replace(/Job$/, "")}Processor`;
           if (
             !/^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u.test(
               expectedName,
@@ -126,7 +126,7 @@ export default createRule<[], "processorName">({
             context.report({
               node: node.id ?? node,
               messageId: "processorName",
-              data: { queueName, expectedName },
+              data: { jobName, expectedName },
             });
           }
         }

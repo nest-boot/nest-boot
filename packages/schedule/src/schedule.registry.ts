@@ -6,8 +6,8 @@ import {
 import { DiscoveryService, MetadataScanner, Reflector } from "@nestjs/core";
 
 import type { ScheduleOptions } from "./interfaces/schedule-options.interface.js";
+import { RunScheduleJob } from "./jobs/run-schedule.job.js";
 import { SCHEDULE_METADATA_KEY } from "./schedule.constants.js";
-import { ScheduleQueue } from "./schedule.queue.js";
 
 /**
  * Registry that discovers and manages scheduled jobs during application startup.
@@ -41,13 +41,13 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
 
   /**
    * Creates a new ScheduleRegistry instance.
-   * @param scheduleQueue - BullMQ queue for managing scheduled jobs
+   * @param runScheduleJob - BullMQ queue for managing scheduled jobs
    * @param reflector - NestJS reflector for reading decorator metadata
    * @param discoveryService - NestJS discovery service for scanning providers
    * @param metadataScanner - Scanner for extracting method metadata
    */
   constructor(
-    private readonly scheduleQueue: ScheduleQueue,
+    private readonly runScheduleJob: RunScheduleJob,
     private readonly reflector: Reflector,
     private readonly discoveryService: DiscoveryService,
     private readonly metadataScanner: MetadataScanner,
@@ -107,11 +107,11 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
    * @internal
    */
   private async cleanUnregisteredSchedules(): Promise<void> {
-    const jobSchedulers = await this.scheduleQueue.getJobSchedulers();
+    const jobSchedulers = await this.runScheduleJob.queue.getJobSchedulers();
 
     for (const jobScheduler of jobSchedulers) {
       if (!this.schedules.has(jobScheduler.key)) {
-        await this.scheduleQueue.removeJobScheduler(jobScheduler.key);
+        await this.runScheduleJob.queue.removeJobScheduler(jobScheduler.key);
 
         this.logger.log(
           `Removed {${jobScheduler.key}, ${jobScheduler.pattern ? "cron" : "interval"}, ${String(jobScheduler.pattern ?? jobScheduler.every)}}`,
@@ -131,7 +131,7 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
         options: { type, value, timezone, ...jobOptions },
       },
     ] of this.schedules.entries()) {
-      await this.scheduleQueue.upsertJobScheduler(
+      await this.runScheduleJob.upsertJobScheduler(
         name,
         {
           tz: timezone ?? "UTC",
@@ -143,11 +143,8 @@ export class ScheduleRegistry implements OnApplicationBootstrap {
                 every: Number(value),
               }),
         },
-        {
-          name: "run",
-          data: { name },
-          opts: jobOptions,
-        },
+        { name },
+        jobOptions,
       );
 
       this.logger.log(`Registered {${name}, ${type}, ${String(value)}}`);
