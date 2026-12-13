@@ -15,21 +15,35 @@ Requires queue consumer classes decorated with `@Processor(SomeJob)` to be named
 ### Incorrect
 
 ```ts
-import { Processor } from "@nest-boot/queue";
+import { type JobExecution, Processor } from "@nest-boot/queue";
 
-class EmailJob {}
+import { SendEmailJob } from "../jobs/send-email.job.js";
+import { NotificationService } from "../services/notification.service.js";
 
-@Processor(EmailJob)
-export class SmsProcessor {}
+@Processor(SendEmailJob)
+export class SmsProcessor {
+  constructor(private readonly notificationService: NotificationService) {}
+
+  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.data.to);
+  }
+}
 ```
 
 ### Correct
 
 ```ts
-import { Processor } from "@nest-boot/queue";
+import { type JobExecution, Processor } from "@nest-boot/queue";
 
-class EmailJob {}
+import { SendEmailJob } from "../jobs/send-email.job.js";
+import { NotificationService } from "../services/notification.service.js";
 
-@Processor(EmailJob)
-export class EmailProcessor {}
+@Processor(SendEmailJob)
+export class SendEmailProcessor {
+  constructor(private readonly notificationService: NotificationService) {}
+
+  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.data.to);
+  }
+}
 ```

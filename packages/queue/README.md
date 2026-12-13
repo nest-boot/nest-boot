@@ -61,6 +61,39 @@ Set `concurrency`, `lockDuration` and other Worker options directly on the queue
 
 `EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. An explicit name must be a kebab-case string literal. Use an explicit name to keep the Redis identity stable when renaming a class.
 
+### Submitting jobs from a service
+
+Register `EmailSubmissionService` in the feature module’s `providers` and inject `SendEmailJob` through its constructor. The three methods submit one job, submit a batch of the same job type, and create or update a daily schedule at 09:00 UTC.
+
+```ts
+import { Injectable } from "@nestjs/common";
+
+import { SendEmailJob } from "../jobs/send-email.job.js";
+
+@Injectable()
+export class EmailSubmissionService {
+  constructor(private readonly sendEmailJob: SendEmailJob) {}
+
+  send(to: string) {
+    return this.sendEmailJob.add({ to });
+  }
+
+  sendBatch(recipients: string[]) {
+    return this.sendEmailJob.addBulk(
+      recipients.map((to) => ({ data: { to } })),
+    );
+  }
+
+  scheduleDaily(to: string) {
+    return this.sendEmailJob.upsertJobScheduler(
+      `daily-email-${to}`,
+      { pattern: "0 9 * * *", tz: "UTC" },
+      { to },
+    );
+  }
+}
+```
+
 For ordinary jobs, options passed to `add(data, opts)` or to each item in `addBulk([{ data, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
 
 For scheduled jobs, `upsertJobScheduler(id, repeat, data, opts?)` uses the same precedence for supported template options such as `attempts`, `backoff`, and `removeOnComplete`. BullMQ uses `repeat` to determine when each job is due and generates its job ID. For example, an hourly cron schedule is due on the hour even if the job has a default `delay` of 60 seconds. The template excludes `delay`, `jobId`, `deduplication`, and `repeat`. Reusing the scheduler `id` updates the existing schedule. [BullMQ Job Schedulers](https://docs.bullmq.io/guide/job-schedulers/)

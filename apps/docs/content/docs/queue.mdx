@@ -78,6 +78,7 @@ import { Module } from "@nestjs/common";
 import { SendEmailJob } from "./jobs/send-email.job.js";
 import { SendEmailProcessor } from "./processors/send-email.processor.js";
 import { EmailQueue } from "./queues/email.queue.js";
+import { EmailSubmissionService } from "./services/email-submission.service.js";
 import { NotificationService } from "./services/notification.service.js";
 
 @Module({
@@ -86,6 +87,7 @@ import { NotificationService } from "./services/notification.service.js";
     EmailQueue,
     SendEmailJob,
     SendEmailProcessor,
+    EmailSubmissionService,
     NotificationService,
   ],
   exports: [SendEmailJob, NotificationService],
@@ -144,6 +146,39 @@ Register the queue, its jobs and their processors as singleton Nest providers. Q
 Set `concurrency`, `lockDuration` and other Worker options directly on the queue. The producer and Worker share common options such as `prefix`, `skipVersionCheck` and `settings.repeatStrategy`. Options passed to `super(...)` override root defaults.
 
 `EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. An explicit name must be a kebab-case string literal. Use an explicit name to keep the Redis identity stable when renaming a class.
+
+### Submitting jobs from a service
+
+Register `EmailSubmissionService` in the feature module’s `providers` and inject `SendEmailJob` through its constructor. The three methods submit one job, submit a batch of the same job type, and create or update a daily schedule at 09:00 UTC.
+
+```ts title="src/app/notification/services/email-submission.service.ts"
+import { Injectable } from "@nestjs/common";
+
+import { SendEmailJob } from "../jobs/send-email.job.js";
+
+@Injectable()
+export class EmailSubmissionService {
+  constructor(private readonly sendEmailJob: SendEmailJob) {}
+
+  send(to: string) {
+    return this.sendEmailJob.add({ to });
+  }
+
+  sendBatch(recipients: string[]) {
+    return this.sendEmailJob.addBulk(
+      recipients.map((to) => ({ data: { to } })),
+    );
+  }
+
+  scheduleDaily(to: string) {
+    return this.sendEmailJob.upsertJobScheduler(
+      `daily-email-${to}`,
+      { pattern: "0 9 * * *", tz: "UTC" },
+      { to },
+    );
+  }
+}
+```
 
 For ordinary jobs, options passed to `add(data, opts)` or to each item in `addBulk([{ data, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
 

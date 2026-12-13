@@ -23,6 +23,7 @@ import { Module } from "@nestjs/common";
 import { SendEmailJob } from "./jobs/send-email.job.js";
 import { SendEmailProcessor } from "./processors/send-email.processor.js";
 import { EmailQueue } from "./queues/email.queue.js";
+import { EmailSubmissionService } from "./services/email-submission.service.js";
 import { NotificationService } from "./services/notification.service.js";
 
 @Module({
@@ -31,6 +32,7 @@ import { NotificationService } from "./services/notification.service.js";
     EmailQueue,
     SendEmailJob,
     SendEmailProcessor,
+    EmailSubmissionService,
     NotificationService,
   ],
   exports: [SendEmailJob],

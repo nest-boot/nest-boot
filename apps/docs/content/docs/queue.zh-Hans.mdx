@@ -76,6 +76,7 @@ import { Module } from "@nestjs/common";
 import { SendEmailJob } from "./jobs/send-email.job.js";
 import { SendEmailProcessor } from "./processors/send-email.processor.js";
 import { EmailQueue } from "./queues/email.queue.js";
+import { EmailSubmissionService } from "./services/email-submission.service.js";
 import { NotificationService } from "./services/notification.service.js";
 
 @Module({
@@ -84,6 +85,7 @@ import { NotificationService } from "./services/notification.service.js";
     EmailQueue,
     SendEmailJob,
     SendEmailProcessor,
+    EmailSubmissionService,
     NotificationService,
   ],
   exports: [SendEmailJob, NotificationService],
@@ -142,6 +144,39 @@ export class SendEmailProcessor {
 在队列上直接配置 `concurrency`、`lockDuration` 等 Worker 选项。生产端和 Worker 共用 `prefix`、`skipVersionCheck`、`settings.repeatStrategy` 等配置。传给 `super(...)` 的选项优先于根模块默认值。
 
 `EmailQueue` 默认命名为 `email`，`SendEmailJob` 默认为 `send-email`。显式名称必须是 kebab-case 字符串字面量。重命名类时，显式指定原名称可以继续消费 Redis 中已有的任务。
+
+### 在业务服务中投递任务
+
+将 `EmailSubmissionService` 注册到业务模块的 `providers`，通过构造函数注入 `SendEmailJob`。下面三个方法分别投递单条任务、批量投递同一种任务，以及创建或更新每天 09:00 UTC 执行的定时任务。
+
+```ts title="src/app/notification/services/email-submission.service.ts"
+import { Injectable } from "@nestjs/common";
+
+import { SendEmailJob } from "../jobs/send-email.job.js";
+
+@Injectable()
+export class EmailSubmissionService {
+  constructor(private readonly sendEmailJob: SendEmailJob) {}
+
+  send(to: string) {
+    return this.sendEmailJob.add({ to });
+  }
+
+  sendBatch(recipients: string[]) {
+    return this.sendEmailJob.addBulk(
+      recipients.map((to) => ({ data: { to } })),
+    );
+  }
+
+  scheduleDaily(to: string) {
+    return this.sendEmailJob.upsertJobScheduler(
+      `daily-email-${to}`,
+      { pattern: "0 9 * * *", tz: "UTC" },
+      { to },
+    );
+  }
+}
+```
 
 普通任务调用 `add(data, opts)` 时，本次传入的选项优先于 Job 构造函数 `super(...)` 的默认值，其次才使用队列的 `defaultJobOptions`。`addBulk([{ data, opts }])` 对每条任务分别应用这个顺序。例如，Job 默认最多尝试 3 次，调用 `sendEmailJob.add({ to }, { attempts: 4 })` 就把这条任务改为最多尝试 4 次。
 
