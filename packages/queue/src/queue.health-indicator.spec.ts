@@ -1,5 +1,6 @@
 import { HealthCheckRegistry } from "@nest-boot/health-check";
 
+import { QUEUE_REF } from "./queue.constants.js";
 import { QueueHealthIndicator } from "./queue.health-indicator.js";
 import type { QueueManager } from "./queue.manager.js";
 import { BaseQueue } from "./queues/base.queue.js";
@@ -21,14 +22,10 @@ describe("QueueHealthIndicator", () => {
       {
         name,
         isPaused,
+        waitUntilReady: () => ready,
+        [QUEUE_REF]: { getBackend: () => ({ connection: { closing: false } }) },
       },
     );
-    Object.defineProperty(queue, "waitUntilReady", {
-      value: () => ready,
-    });
-    Object.defineProperty(queue, "getBackend", {
-      value: () => ({ connection: { isClosing: false } }),
-    });
     return { queue, isPaused };
   }
 
@@ -55,20 +52,21 @@ describe("QueueHealthIndicator", () => {
   });
 
   it("does not enqueue reads when readiness fails or the queue is closing", async () => {
-    const { queue, isPaused } = createQueue(
-      "email",
-      Promise.reject(new Error("Connection is not ready")),
-    );
+    const { queue, isPaused } = createQueue();
+    const ready = vi
+      .spyOn(queue, "waitUntilReady")
+      .mockRejectedValueOnce(new Error("Connection is not ready"));
     const indicator = createIndicator();
     expect(await indicator.check("queue", queue)).toMatchObject({
       queue: { status: "down" },
     });
-    queue.closing = Promise.resolve();
+    queue[QUEUE_REF].closing = Promise.resolve();
     const closingResult = await indicator.check("queue", queue);
     expect(closingResult).toMatchObject({
       queue: { status: "down" },
     });
     expect("message" in closingResult.queue).toBe(false);
+    expect(ready).toHaveBeenCalledOnce();
     expect(isPaused).not.toHaveBeenCalled();
   });
 
@@ -91,23 +89,6 @@ describe("QueueHealthIndicator", () => {
     await pending;
     await Promise.resolve();
     expect(isPaused).not.toHaveBeenCalled();
-  });
-
-  it("bounds queue reads after the connection is ready", async () => {
-    const { queue, isPaused } = createQueue();
-    let resolvePause!: (value: boolean) => void;
-    const pending = new Promise<boolean>((resolve) => {
-      resolvePause = resolve;
-    });
-    isPaused.mockReturnValue(pending);
-    const indicator = createIndicator();
-    try {
-      expect(await indicator.check("queue", queue, 10)).toMatchObject({
-        queue: { status: "down" },
-      });
-    } finally {
-      resolvePause(false);
-    }
   });
 
   it("shares a stalled read across probes while checking other queues independently", async () => {

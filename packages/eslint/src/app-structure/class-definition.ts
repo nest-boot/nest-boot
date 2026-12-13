@@ -15,6 +15,7 @@ import {
 import {
   entryDirectories,
   mastraDirectories,
+  queueDirectories,
 } from "../structure/role-directories.js";
 
 // check-file validates the directory. This rule connects the filename to
@@ -34,7 +35,7 @@ const roles = new Map<
         },
       ] as const,
   ),
-  ...Object.entries(mastraDirectories).map(
+  ...Object.entries({ ...mastraDirectories, ...queueDirectories }).map(
     ([role, directory]) =>
       [role, { directory, suffix: upperFirst(role) }] as const,
   ),

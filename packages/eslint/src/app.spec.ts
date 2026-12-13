@@ -19,6 +19,40 @@ describe("@nest-boot/eslint/app", () => {
     ]);
   });
 
+  it("recognizes job and queue declarations in the domain layout", async () => {
+    const lint = new ESLint({
+      overrideConfigFile: true,
+      overrideConfig: [
+        {
+          files: ["**/*.ts"],
+          languageOptions: { parser: tsParser },
+          plugins: { "app-structure": appStructure },
+          rules: { "app-structure/class-definition": "error" },
+        },
+      ],
+    });
+    const job =
+      'import {Job as DefineJob} from "@nest-boot/queue"; @DefineJob(FileQueue) export class ImportFileJob {}';
+    for (const [file, source] of [
+      ["jobs/import-file.job.ts", job],
+      [
+        "queues/file.queue.ts",
+        'import { Queue } from "@nest-boot/queue"; @Queue() export class FileQueue {}',
+      ],
+    ]) {
+      const [result] = await lint.lintText(source, {
+        filePath: "src/app/file/" + file,
+      });
+      expect(result.messages).toEqual([]);
+    }
+    const [wrong] = await lint.lintText(job, {
+      filePath: "src/app/file/jobs/import-file-job.ts",
+    });
+    expect(wrong.messages).toContainEqual(
+      expect.objectContaining({ messageId: "file" }),
+    );
+  });
+
   it("ignores migration files while enforcing test-layout on app sources", async () => {
     const cwd = mkdtempSync(join(tmpdir(), "nest-boot-app-"));
     try {

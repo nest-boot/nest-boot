@@ -69,19 +69,22 @@ import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
 
 import { OrderController } from "./controllers/order.controller.js";
-import { OrderProcessor } from "./processors/order.processor.js";
+import { FulfillOrderJob } from "./jobs/fulfill-order.job.js";
+import { FulfillOrderProcessor } from "./processors/fulfill-order.processor.js";
 import { OrderQueue } from "./queues/order.queue.js";
 import { OrderRepository } from "./repositories/order.repository.js";
 import { OrderService } from "./services/order.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule,
-    LoggerModule,
-    QueueModule,
-  ],
+  imports: [DatabaseModule, LoggerModule, QueueModule],
   controllers: [OrderController],
-  providers: [OrderRepository, OrderQueue, OrderService, OrderProcessor],
+  providers: [
+    OrderRepository,
+    OrderQueue,
+    FulfillOrderJob,
+    OrderService,
+    FulfillOrderProcessor,
+  ],
   exports: [OrderService],
 })
 export class OrderModule {}
@@ -91,26 +94,24 @@ export class OrderModule {}
 
 `Logger` is decorated with `@Injectable({ scope: Scope.TRANSIENT })` and injects `@Inject(INQUIRER)` in its constructor, automatically binding `context` to the host class name (`parentClass.constructor.name`).
 
-This works uniformly across `@Injectable()` Services, `@Controller()` Controllers, `@Resolver()` GraphQL Resolvers, and `@Processor(QueueClass)` BullMQ Processors—**no manual `this.logger.setContext(...)` call is needed**, even inside queue processors:
+This works uniformly across `@Injectable()` Services, `@Controller()` Controllers, `@Resolver()` GraphQL Resolvers, and `@Processor(JobClass)` BullMQ Processors—**no manual `this.logger.setContext(...)` call is needed**, even inside queue processors:
 
-```ts title="src/app/order/processors/order.processor.ts"
+```ts title="src/app/order/processors/fulfill-order.processor.ts"
 import { Logger } from "@nest-boot/logger";
-import { BaseProcessor, type Job, Processor } from "@nest-boot/queue";
+import { type JobExecution, Processor } from "@nest-boot/queue";
 
-import { OrderQueue } from "../queues/order.queue.js";
+import { FulfillOrderJob } from "../jobs/fulfill-order.job.js";
 import { OrderService } from "../services/order.service.js";
 
-@Processor(OrderQueue)
-export class OrderProcessor extends BaseProcessor {
+@Processor(FulfillOrderJob)
+export class FulfillOrderProcessor {
   constructor(
     private readonly orderService: OrderService,
     private readonly logger: Logger,
-  ) {
-    super();
-  }
+  ) {}
 
-  async processFulfill(job: Job<OrderQueue, "fulfill">): Promise<void> {
-    // Automatically logs with "context": "OrderProcessor" and "ctx": { "type": "queue", ... }
+  async process(job: JobExecution<typeof FulfillOrderJob>): Promise<void> {
+    // Automatically logs with "context": "FulfillOrderProcessor" and "ctx": { "type": "queue", ... }
     this.logger.log("Fulfilling order job", { orderId: job.data.orderId });
     await this.orderService.fulfillOrder(job.data.orderId);
   }

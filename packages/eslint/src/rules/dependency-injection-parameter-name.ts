@@ -13,7 +13,6 @@ const providerModules = [
   "@nestjs/graphql",
   "@nest-boot/graphql",
   "@nestjs/bullmq",
-  "@nest-boot/queue",
   "@nest-boot/command",
 ];
 const providerDecorators = new Set([
@@ -25,6 +24,7 @@ const providerDecorators = new Set([
   "Processor",
   "Command",
 ]);
+const queueProviderDecorators = new Set(["Queue", "Job", "Processor"]);
 const ormInjectionModules = ["@mikro-orm/nestjs", "@nest-boot/database"];
 const injectionModules = ["@nestjs/common", ...ormInjectionModules];
 const injectionDecorators = new Set([
@@ -103,11 +103,13 @@ export default createRule<
       if (!constructor) {
         return;
       }
-      const provider = hasDecorator(
-        node.decorators,
-        providerModules,
-        providerDecorators,
-      );
+      const provider =
+        hasDecorator(node.decorators, providerModules, providerDecorators) ||
+        hasDecorator(
+          node.decorators,
+          ["@nest-boot/queue"],
+          queueProviderDecorators,
+        );
       for (const parameter of constructor.parameters) {
         if (!parameter.type || !ts.isIdentifier(parameter.name)) {
           continue;

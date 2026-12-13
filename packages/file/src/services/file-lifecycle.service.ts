@@ -13,7 +13,7 @@ import { UnrecoverableError } from "bullmq";
 import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
-import { FileQueue } from "../queues/file.queue.js";
+import { ImportFileJob } from "../jobs/import-file.job.js";
 import { FileRepository } from "../repositories/file.repository.js";
 import type { FileUploadSource } from "../types/file-upload-source.type.js";
 import { FileStorageService } from "./file-storage.service.js";
@@ -27,7 +27,7 @@ export class FileLifecycleService {
     private readonly em: EntityManager,
     private readonly fileRepository: FileRepository,
     private readonly fileStorageService: FileStorageService,
-    private readonly fileQueue: FileQueue,
+    private readonly importFileJob: ImportFileJob,
   ) {}
 
   /**
@@ -112,7 +112,7 @@ export class FileLifecycleService {
       clear: true,
     });
     // The row is the durable intent. Redis availability must not hold the request open.
-    void this.fileQueue.enqueue(file.id).catch(() => {
+    void this.importFileJob.enqueue(file.id).catch(() => {
       Logger.warn(
         "File dispatch deferred until reconciliation",
         FileLifecycleService.name,
@@ -224,7 +224,7 @@ export class FileLifecycleService {
         { fields: ["id"], filters, orderBy: { id: "asc" }, limit: 100 },
       );
       for (const { id } of files) {
-        const job = await this.fileQueue.enqueue(id);
+        const job = await this.importFileJob.enqueue(id);
         if ((await job.getState()) === "failed") {
           await this.fileRepository.nativeUpdate(
             { $and: [{ id }, importable] },

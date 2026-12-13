@@ -1,0 +1,27 @@
+{
+  "skill_name": "nest-boot-schedule",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "每天 UTC 09:00 向已有邮件队列投递一封摘要邮件，如何注册和启动？",
+      "expected_output": "An injectable scheduler calls the existing email job and identifies both consumers.",
+      "files": [],
+      "expectations": [
+        "Uses @Cron(\"0 9 * * *\") with UTC and injects the email job",
+        "Registers the scheduler as a feature provider and configures ScheduleModule at the root",
+        "Runs workers for the schedule and email queues"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "My Nest Boot app registered a cleanup interval in Redis. The API server is healthy but cleanup never runs. How can I run it every minute?",
+      "expected_output": "Shows a fixed interval and starts the schedule queue consumer against the same Redis instance.",
+      "files": [],
+      "expectations": [
+        "Uses @Interval(60_000) in an injectable scheduler",
+        "Checks the schedule provider and shared Redis connection and prefix",
+        "Starts nb queue start --queue schedule"
+      ]
+    }
+  ]
+}

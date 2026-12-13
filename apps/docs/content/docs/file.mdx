@@ -367,7 +367,7 @@ Run both the [`@nest-boot/queue`](/docs/queue) `file` worker and the [`@nest-boo
 pnpm exec nb queue start --queue file --queue schedule
 ```
 
-- **`file` queue (`FileProcessor`)**: Executes asynchronous S3 staging promotions and external URL imports queued by `createWorkspaceFile` and `createUserFile`.
+- **`file` queue (`ImportFileProcessor`)**: Executes asynchronous S3 staging promotions and external URL imports queued by `createWorkspaceFile` and `createUserFile`.
 - **`schedule` queue (`FileRetentionScheduler`)**:
   - Every minute (`* * * * *`): Re-dispatches stalled `PENDING` imports so transient Redis outages never strand uploads.
   - Every hour (`0 * * * *`): Deletes S3 objects and PostgreSQL rows for files marked `FileStatus.DELETING`, orphaned files whose owning `User` or `Workspace` was deleted (`user_id IS NULL AND workspace_id IS NULL`), and abandoned uploads older than 24 hours.

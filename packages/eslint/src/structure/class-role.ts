@@ -74,6 +74,12 @@ export function classRole(
   ) {
     return "processor";
   }
+  if (decorated("@nest-boot/queue", "Job")) {
+    return "job";
+  }
+  if (decorated("@nest-boot/queue", "Queue")) {
+    return "queue";
+  }
   // Schedules are registered by method decorators on otherwise ordinary providers.
   if (
     node.body.body.some(

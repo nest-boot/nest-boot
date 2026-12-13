@@ -8,12 +8,14 @@ import { createLayerDependencyRule } from "./structure/layer-dependencies.js";
 import {
   entryDirectories,
   mastraDirectories,
+  queueDirectories,
 } from "./structure/role-directories.js";
 import { sharedStructureRules } from "./structure/shared-rules.js";
 
 const directories = {
   ...entryDirectories,
   ...mastraDirectories,
+  ...queueDirectories,
   service: "services",
   repository: "repositories",
   entity: "entities",
@@ -33,9 +35,11 @@ const directories = {
 
 const modelDirectories = {
   ...Object.fromEntries(
-    Object.entries({ ...entryDirectories, ...mastraDirectories }).map(
-      ([role, directory]) => [directory, role],
-    ),
+    Object.entries({
+      ...entryDirectories,
+      ...mastraDirectories,
+      ...queueDirectories,
+    }).map(([role, directory]) => [directory, role]),
   ),
   services: "service",
   repositories: "repository",

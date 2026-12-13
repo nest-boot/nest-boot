@@ -15,9 +15,10 @@ import { type EntityManager, MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { AuthAbility, User, Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import {
-  BaseProcessor,
+  BaseJob,
   BaseQueue,
-  type Job,
+  Job,
+  type JobExecution,
   Processor,
   Queue,
   QueueManager,
@@ -67,20 +68,21 @@ function getS3Bucket(): string {
 
 @Queue("server-upload")
 class ServerUploadQueue extends BaseQueue {
-  readonly jobSchemas = {
-    upload: { data: z.object({ workspaceId: z.uuid() }), result: z.uuid() },
-  };
   constructor() {
     super({ prefix: testRoot });
   }
 }
 
-@Processor(ServerUploadQueue)
-class ServerUploadProcessor extends BaseProcessor {
-  constructor(private readonly workspaceFileService: WorkspaceFileService) {
-    super();
-  }
-  async processUpload(job: Job<ServerUploadQueue, "upload">): Promise<string> {
+@Job(ServerUploadQueue, "upload")
+class ServerUploadJob extends BaseJob {
+  readonly dataSchema = z.object({ workspaceId: z.uuid() });
+  readonly resultSchema = z.uuid();
+}
+
+@Processor(ServerUploadJob)
+class ServerUploadProcessor {
+  constructor(private readonly workspaceFileService: WorkspaceFileService) {}
+  async process(job: JobExecution<typeof ServerUploadJob>): Promise<string> {
     const saved = await this.workspaceFileService.uploadWorkspaceFile(
       job.data.workspaceId,
       {
@@ -96,7 +98,7 @@ class ServerUploadProcessor extends BaseProcessor {
 
 @Module({
   imports: [FileModule, WorkspaceFileModule, QueueModule],
-  providers: [ServerUploadQueue, ServerUploadProcessor],
+  providers: [ServerUploadJob, ServerUploadQueue, ServerUploadProcessor],
 })
 class FeatureModule {}
 
@@ -204,11 +206,12 @@ describeIfS3Configured("FileModule - e2e", () => {
 
   it("uploads from an application queue through WorkspaceFileService without an Auth request", async () => {
     const queue = app.get(ServerUploadQueue);
-    const job = await queue.add(
-      "upload",
-      { workspaceId: workspace.id },
-      { removeOnComplete: true, removeOnFail: true },
-    );
+    const job = await app
+      .get(ServerUploadJob)
+      .add(
+        { workspaceId: workspace.id },
+        { removeOnComplete: true, removeOnFail: true },
+      );
     const id = await job.waitUntilFinished(queue.queueEvents, 15_000);
     const file = await em.fork().findOneOrFail(File, id);
     const permanentKey = file.storageKey;

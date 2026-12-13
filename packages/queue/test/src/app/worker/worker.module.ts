@@ -1,19 +1,23 @@
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
 
-import { EmailsProcessor } from "./emails.processor.js";
+import { EmailProcessor } from "./emails.processor.js";
 import { EmailsQueue } from "./emails.queue.js";
 import { EnqueueReportCommand } from "./enqueue-report.command.js";
-import { ReportsProcessor } from "./reports.processor.js";
+import { EmailJob } from "./jobs/email.job.js";
+import { ReportJob } from "./jobs/report.job.js";
+import { ReportProcessor } from "./reports.processor.js";
 import { ReportsQueue } from "./reports.queue.js";
 
 @Module({
   imports: [QueueModule],
   providers: [
+    ReportJob,
     ReportsQueue,
+    EmailJob,
     EmailsQueue,
-    ReportsProcessor,
-    EmailsProcessor,
+    ReportProcessor,
+    EmailProcessor,
     EnqueueReportCommand,
   ],
   exports: [ReportsQueue, EmailsQueue],

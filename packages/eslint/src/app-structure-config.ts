@@ -12,6 +12,7 @@ import {
   entryFiles,
   mastraDirectories,
   mastraFiles,
+  queueDirectories,
 } from "./structure/role-directories.js";
 
 const appFiles = ["src/app/**/*.ts"];
@@ -29,9 +30,11 @@ const subscriberFiles = "**/*.subscriber.ts";
 // Each role directory accepts its implementation and colocated spec files.
 const roleSuffixes = {
   ...Object.fromEntries(
-    Object.entries({ ...entryDirectories, ...mastraDirectories }).map(
-      ([role, directory]) => [directory, role],
-    ),
+    Object.entries({
+      ...entryDirectories,
+      ...mastraDirectories,
+      ...queueDirectories,
+    }).map(([role, directory]) => [directory, role]),
   ),
   repositories: "repository",
   services: "service",

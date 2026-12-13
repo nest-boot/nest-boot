@@ -29,7 +29,7 @@ Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooli
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **薄入口层（Entry）**           | Controller、Resolver、Processor、Command 与 Scheduler 仅做协议适配并调用 Service；在入口层导入 `*Repository`、`EntityManager` 或 `ConnectionManager` 会直接触发 Lint 报错。                                                               |
 | **薄仓储层 + Service 工作单元** | 实体已定义 `IssueRepository` 时，Service 必须通过 `this.issueRepository.find*` / `create` / `assign` 访问数据（禁止直接 `em.find(Issue)`），并通过 `this.em.transactional(...)`、`this.em.persist(...)`、`this.em.flush()` 管理事务提交。 |
-| **领域模块封装**                | 领域模块按需导出供其他模块注入的业务 Service 和 Mastra 工具。可以按需导出单个仓储，`DatabaseModule` 保持模块私有。                                                                                                                                       |
+| **领域模块封装**                | 领域模块按需导出供其他模块注入的业务 Service 和 Mastra 工具。可以按需导出单个仓储，`DatabaseModule` 保持模块私有。                                                                                                                        |
 | **确定性导入路径**              | 同一业务域内使用带 `.js` 后缀的相对路径（`../entities/issue.entity.js`）；跨业务域导入统一使用 `@/app/<domain>/.../<file>.js`。`src/app/` 下禁止 `index.ts` 桶文件。                                                                      |
 | **单文件单主声明**              | 每个实现文件至多导出一个与 `<stem>.<role>.ts` 文件名匹配的主类或工具函数（源码上限 `500` 行，测试与 fixture 上限 `1000` 行，忽略空行与注释）。                                                                                            |
 
@@ -67,10 +67,7 @@ import { InvoiceRepository } from "./repositories/invoice.repository.js";
 import { BillingService } from "./services/billing.service.js";
 
 @Module({
-  imports: [
-    CryptModule,
-    DatabaseModule,
-  ],
+  imports: [CryptModule, DatabaseModule],
   providers: [InvoiceRepository, BillingService],
   exports: [BillingService],
 })
@@ -81,12 +78,12 @@ export class BillingModule {}
 
 [`@nest-boot/request-context`](/docs/request-context) 为所有运行入口自动建立基于 `AsyncLocalStorage` 的请求上下文，并按拓扑依赖顺序执行注册的上下文中间件（如 `"database"` 请求级 `EntityManager` fork 与 `"temporary-directory"` 临时目录挂载）：
 
-| 运行入口             | `ctx.type`  | 自动创建方                                                           |
-| -------------------- | ----------- | -------------------------------------------------------------------- |
-| HTTP 与 GraphQL 请求 | `"http"`    | `RequestContextModule` HTTP 中间件                                   |
-| 队列消费与定时调度   | `"queue"`   | `@nest-boot/queue` `BaseProcessor`（同时承载 `@nest-boot/schedule`） |
-| CLI 命令（`nb`）     | `"command"` | `@nest-boot/command` `CommandFactory.run()`                          |
-| 交互式 REPL          | `"repl"`    | `@nest-boot/repl` `repl(AppModule)`                                  |
+| 运行入口             | `ctx.type`  | 自动创建方                                                                  |
+| -------------------- | ----------- | --------------------------------------------------------------------------- |
+| HTTP 与 GraphQL 请求 | `"http"`    | `RequestContextModule` HTTP 中间件                                          |
+| 队列消费与定时调度   | `"queue"`   | `@nest-boot/queue` `@Processor(JobClass)`（同时承载 `@nest-boot/schedule`） |
+| CLI 命令（`nb`）     | `"command"` | `@nest-boot/command` `CommandFactory.run()`                                 |
+| 交互式 REPL          | `"repl"`    | `@nest-boot/repl` `repl(AppModule)`                                         |
 
 只有在上述四类入口之外自行编写独立脚本时，才需要手动包裹 `await RequestContext.run(fn, { type: "worker", parent: null })`。
 

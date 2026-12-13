@@ -12,7 +12,7 @@ import {
   WorkspaceFile,
   WorkspaceFileModule,
 } from "../../src/index.js";
-import { FileQueue } from "../../src/queues/file.queue.js";
+import { ImportFileJob } from "../../src/jobs/import-file.job.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 
@@ -30,7 +30,7 @@ it
         WorkspaceFileModule,
       ],
     })
-      .overrideProvider(FileQueue)
+      .overrideProvider(ImportFileJob)
       .useValue({ enqueue })
       .compile();
     const orm = app.get(MikroORM);

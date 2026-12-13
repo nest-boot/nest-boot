@@ -1,0 +1,43 @@
+import { AuthModule } from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
+import { QueueModule } from "@nest-boot/queue";
+import { RequestContextModule } from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
+import { DiscoveryModule } from "@nestjs/core";
+
+import { Job } from "./entities/job.entity.js";
+import { CleanupJob } from "./jobs/cleanup.job.js";
+import { SyncJob } from "./jobs/sync.job.js";
+import { CleanupProcessor } from "./processors/cleanup.processor.js";
+import { SyncProcessor } from "./processors/sync.processor.js";
+import { JobQueue } from "./queues/job.queue.js";
+import { JobRepository } from "./repositories/job.repository.js";
+import { JobService } from "./services/job.service.js";
+import { JobHistoryService } from "./services/job-history.service.js";
+import { JobVisibilityService } from "./services/job-visibility.service.js";
+
+/** Singleton core module hosting job queue, processor, and service. */
+@Module({
+  imports: [
+    DiscoveryModule,
+    QueueModule,
+    AuthModule,
+    GraphQLConnectionModule,
+    RequestContextModule,
+    DatabaseModule.forFeature({ entities: [Job] }),
+  ],
+  providers: [
+    JobRepository,
+    JobQueue,
+    CleanupJob,
+    SyncJob,
+    SyncProcessor,
+    CleanupProcessor,
+    JobHistoryService,
+    JobVisibilityService,
+    JobService,
+  ],
+  exports: [JobService],
+})
+export class JobHistoryCoreModule {}

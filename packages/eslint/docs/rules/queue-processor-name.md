@@ -1,6 +1,6 @@
 # nest-boot/queue-processor-name
 
-📝 Require a processor class name to match its declared queue class.
+📝 Require a processor class name to match its declared job class.
 
 💼 This rule is enabled in the ✅ `recommended` config.
 
@@ -8,28 +8,42 @@
 
 <!-- end auto-generated rule header -->
 
-Requires queue consumer classes decorated with `@Processor(SomeQueue)` to be named `<Name>Processor` (stripping any trailing `Queue` suffix from the queue class name before appending `Processor`).
+Requires queue consumer classes decorated with `@Processor(SomeJob)` to be named `<Name>Processor` (stripping any trailing `Job` suffix from the job class name before appending `Processor`).
 
 ## Examples
 
 ### Incorrect
 
 ```ts
-import { Processor } from "@nest-boot/queue";
+import { type JobExecution, Processor } from "@nest-boot/queue";
 
-class EmailQueue {}
+import { SendEmailJob } from "../jobs/send-email.job.js";
+import { NotificationService } from "../services/notification.service.js";
 
-@Processor(EmailQueue)
-export class SmsProcessor {}
+@Processor(SendEmailJob)
+export class SmsProcessor {
+  constructor(private readonly notificationService: NotificationService) {}
+
+  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.data.to);
+  }
+}
 ```
 
 ### Correct
 
 ```ts
-import { Processor } from "@nest-boot/queue";
+import { type JobExecution, Processor } from "@nest-boot/queue";
 
-class EmailQueue {}
+import { SendEmailJob } from "../jobs/send-email.job.js";
+import { NotificationService } from "../services/notification.service.js";
 
-@Processor(EmailQueue)
-export class EmailProcessor {}
+@Processor(SendEmailJob)
+export class SendEmailProcessor {
+  constructor(private readonly notificationService: NotificationService) {}
+
+  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.data.to);
+  }
+}
 ```

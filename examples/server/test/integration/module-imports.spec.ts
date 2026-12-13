@@ -105,6 +105,9 @@ describe('domain file locations', () => {
     ['controller', 'controllers'],
     ['resolver', 'resolvers'],
     ['processor', 'processors'],
+    ['job', 'jobs'],
+    ['job.spec', 'jobs'],
+    ['queue', 'queues'],
     ['command', 'commands'],
     ['scheduler', 'schedulers'],
     ['repository', 'repositories'],
@@ -166,6 +169,8 @@ describe('domain file locations', () => {
     'controllers',
     'resolvers',
     'processors',
+    'jobs',
+    'queues',
     'commands',
     'schedulers',
     'repositories',
@@ -408,14 +413,16 @@ describe('application layers', () => {
     ).toBe(false);
   });
 
-  it('requires QueueModule in @Module imports when registering queue or processor providers', async () => {
+  it('requires QueueModule in the module that provides the queue', async () => {
     const [missingResult] = await typedLint.lintText(
       [
-        "import { BaseProcessor, BaseQueue, Processor, Queue } from '@nest-boot/queue';",
+        "import { BaseJob, Job, BaseQueue, Processor, Queue } from '@nest-boot/queue';",
         "import { Module } from '@nestjs/common';",
+        'import { z } from "zod";',
         '@Queue() class SampleQueue extends BaseQueue {}',
-        '@Processor(SampleQueue) class SampleProcessor extends BaseProcessor {}',
-        '@Module({ providers: [SampleQueue, SampleProcessor] })',
+        '@Job(SampleQueue) class SampleJob extends BaseJob { readonly dataSchema = z.object({}); }',
+        '@Processor(SampleJob) class SampleProcessor { async process(): Promise<void> {} }',
+        '@Module({ providers: [SampleQueue, SampleJob, SampleProcessor] })',
         'export class IssueModule {}',
       ].join('\n'),
       { filePath: 'src/app/issue/issue.module.ts' },
@@ -428,11 +435,13 @@ describe('application layers', () => {
 
     const [validResult] = await typedLint.lintText(
       [
-        "import { BaseProcessor, BaseQueue, Processor, Queue, QueueModule } from '@nest-boot/queue';",
+        "import { BaseJob, Job, BaseQueue, Processor, Queue, QueueModule } from '@nest-boot/queue';",
         "import { Module } from '@nestjs/common';",
+        'import { z } from "zod";',
         '@Queue() class SampleQueue extends BaseQueue {}',
-        '@Processor(SampleQueue) class SampleProcessor extends BaseProcessor {}',
-        '@Module({ imports: [QueueModule], providers: [SampleQueue, SampleProcessor] })',
+        '@Job(SampleQueue) class SampleJob extends BaseJob { readonly dataSchema = z.object({}); }',
+        '@Processor(SampleJob) class SampleProcessor { async process(): Promise<void> {} }',
+        '@Module({ imports: [QueueModule], providers: [SampleQueue, SampleJob, SampleProcessor] })',
         'export class IssueModule {}',
       ].join('\n'),
       { filePath: 'src/app/issue/issue.module.ts' },

@@ -367,7 +367,7 @@ export class CommentResolver {
 pnpm exec nb queue start --queue file --queue schedule
 ```
 
-- **`file` 队列（`FileProcessor`）**：异步执行 `createWorkspaceFile` 与 `createUserFile` 提交的 S3 临时文件转正与外部 URL 流式拉取入库。
+- **`file` 队列（`ImportFileProcessor`）**：异步执行 `createWorkspaceFile` 与 `createUserFile` 提交的 S3 临时文件转正与外部 URL 流式拉取入库。
 - **`schedule` 队列（`FileRetentionScheduler`）**：
   - 每分钟（`* * * * *`）：巡检并重新派发因瞬时故障滞留的 `PENDING` 导入任务。
   - 每小时（`0 * * * *`）：从 S3 与 PostgreSQL 中物理删除状态为 `FileStatus.DELETING` 的文件、所属用户或工作区已被删除的孤儿文件（`user_id IS NULL AND workspace_id IS NULL`）以及超过 24 小时未完成入库的废弃记录。

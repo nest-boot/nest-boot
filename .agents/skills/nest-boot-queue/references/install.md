@@ -4,10 +4,8 @@
 
 ```bash
 pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/request-context bullmq zod
-# Optional distributed cron/interval scheduling:
-pnpm add @nest-boot/schedule
 # Optional database job history & GraphQL queries:
-pnpm add @nest-boot/queue-api
+pnpm add @nest-boot/job-history
 ```
 
 ## Module Registration
@@ -16,22 +14,29 @@ pnpm add @nest-boot/queue-api
 
 ```ts
 // src/app/notification/notification.module.ts
+import { ConfigModule } from "@nest-boot/config";
 import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
 
-import { EmailProcessor } from "./processors/email.processor.js";
+import { SendEmailJob } from "./jobs/send-email.job.js";
+import { SendEmailProcessor } from "./processors/send-email.processor.js";
 import { EmailQueue } from "./queues/email.queue.js";
+import { EmailSubmissionService } from "./services/email-submission.service.js";
 import { NotificationService } from "./services/notification.service.js";
 
 @Module({
-  imports: [QueueModule],
-  providers: [EmailQueue, EmailProcessor, NotificationService],
-  exports: [EmailQueue],
+  imports: [ConfigModule, QueueModule],
+  providers: [
+    EmailQueue,
+    SendEmailJob,
+    SendEmailProcessor,
+    EmailSubmissionService,
+    NotificationService,
+  ],
+  exports: [SendEmailJob],
 })
 export class NotificationModule {}
 ```
-
-Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRootAsync(...)`) once in `AppModule` when any domain module declares `@Cron`, `@Interval`, or `@Schedule` providers (`SCHEDULE_QUEUE_PREFIX` overrides `QUEUE_PREFIX` for the `schedule` queue if set).
 
 ## Process Topologies & `nb queue start`
 
@@ -43,11 +48,11 @@ Register `ScheduleModule.forRoot()` (or `ScheduleModule.forRootAsync(...)`) once
   ```
 - **Consume specific queues in dedicated worker pools**:
   ```bash
-  pnpm exec nb queue start --queue email --queue schedule
+  pnpm exec nb queue start --queue email
   ```
 - **Compiled deployment**:
   ```bash
-  node dist/cli.js queue start --queue email --queue file --queue schedule
+  node dist/cli.js queue start --queue email --queue file
   ```
 
 Passing an unknown `--queue` name or starting with zero matched `@Processor` providers throws immediately so misconfigured worker deployments fail fast. `SIGINT` and `SIGTERM` drain in-flight jobs gracefully.

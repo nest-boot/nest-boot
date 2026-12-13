@@ -69,19 +69,22 @@ import { QueueModule } from "@nest-boot/queue";
 import { Module } from "@nestjs/common";
 
 import { OrderController } from "./controllers/order.controller.js";
-import { OrderProcessor } from "./processors/order.processor.js";
+import { FulfillOrderJob } from "./jobs/fulfill-order.job.js";
+import { FulfillOrderProcessor } from "./processors/fulfill-order.processor.js";
 import { OrderQueue } from "./queues/order.queue.js";
 import { OrderRepository } from "./repositories/order.repository.js";
 import { OrderService } from "./services/order.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule,
-    LoggerModule,
-    QueueModule,
-  ],
+  imports: [DatabaseModule, LoggerModule, QueueModule],
   controllers: [OrderController],
-  providers: [OrderRepository, OrderQueue, OrderService, OrderProcessor],
+  providers: [
+    OrderRepository,
+    OrderQueue,
+    FulfillOrderJob,
+    OrderService,
+    FulfillOrderProcessor,
+  ],
   exports: [OrderService],
 })
 export class OrderModule {}
@@ -91,26 +94,24 @@ export class OrderModule {}
 
 `Logger` 使用 `@Injectable({ scope: Scope.TRANSIENT })` 声明，并在构造函数中通过 `@Inject(INQUIRER)` 自动将 `context` 绑定为宿主类名（`parentClass.constructor.name`）。
 
-这一机制在 `@Injectable()` Service、`@Controller()` Controller、`@Resolver()` GraphQL Resolver 以及 `@Processor(QueueClass)` BullMQ Processor 中完全一致——**包括队列处理器在内，无需手动调用 `this.logger.setContext(...)`**：
+这一机制在 `@Injectable()` Service、`@Controller()` Controller、`@Resolver()` GraphQL Resolver 以及 `@Processor(JobClass)` BullMQ Processor 中完全一致——**包括队列处理器在内，无需手动调用 `this.logger.setContext(...)`**：
 
-```ts title="src/app/order/processors/order.processor.ts"
+```ts title="src/app/order/processors/fulfill-order.processor.ts"
 import { Logger } from "@nest-boot/logger";
-import { BaseProcessor, type Job, Processor } from "@nest-boot/queue";
+import { type JobExecution, Processor } from "@nest-boot/queue";
 
-import { OrderQueue } from "../queues/order.queue.js";
+import { FulfillOrderJob } from "../jobs/fulfill-order.job.js";
 import { OrderService } from "../services/order.service.js";
 
-@Processor(OrderQueue)
-export class OrderProcessor extends BaseProcessor {
+@Processor(FulfillOrderJob)
+export class FulfillOrderProcessor {
   constructor(
     private readonly orderService: OrderService,
     private readonly logger: Logger,
-  ) {
-    super();
-  }
+  ) {}
 
-  async processFulfill(job: Job<OrderQueue, "fulfill">): Promise<void> {
-    // 自动附带 "context": "OrderProcessor" 与 "ctx": { "type": "queue", ... }
+  async process(job: JobExecution<typeof FulfillOrderJob>): Promise<void> {
+    // 自动附带 "context": "FulfillOrderProcessor" 与 "ctx": { "type": "queue", ... }
     this.logger.log("Fulfilling order job", { orderId: job.data.orderId });
     await this.orderService.fulfillOrder(job.data.orderId);
   }

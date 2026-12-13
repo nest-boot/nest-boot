@@ -9,7 +9,7 @@
 | Database schema & RLS     | Table name, FK column names, `@Unique` / `@Index` / `@Check` names, `@Entity({ policies })` policy names & SQL expressions, `UserFileModule.forFeature` / `WorkspaceFileModule.forFeature` & `CustomFieldModule.forFeature` owner type rows |
 | Authorization (CASL)      | Permission strings (`<new>:read`, `<new>:write`), `buildAbility` subject classes, `@PreAuthorize` / `@GuardAuthorize` / `authorize` calls                                                                                                   |
 | GraphQL & Connections     | `@ObjectType()`, `@InputType()`, `@ArgsType()`, `registerEnumType`, `connections/<new>.connection-definition.ts` (`snake_case` fields), `schema.gql`                                                                                        |
-| Mastra & Background Jobs  | `tools/*.tool.ts`, `agents/*.agent.ts`, `@Queue()` names & `jobSchemas` keys, `@Processor()` class names (`nest-boot/queue-processor-name`), `@Cron` scheduler IDs                                                                          |
+| Mastra & Background Jobs  | `tools/*.tool.ts`, `agents/*.agent.ts`, `@Queue()` and `@Job()` Redis names, `@Processor()` class names (`nest-boot/queue-processor-name`), `@Cron` scheduler IDs                                                                           |
 | Client & i18n             | Route directories, GraphQL documents + `codegen`, `public/locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                                                          |
 
 ## 2. Data-Preserving Migration Pattern

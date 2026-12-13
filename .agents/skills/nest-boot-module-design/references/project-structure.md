@@ -35,8 +35,10 @@ src/
         │   └── sync-issue.command.ts   # class SyncIssueCommand extends BaseCommand
         ├── queues/
         │   └── issue.queue.ts          # @Queue() class IssueQueue extends BaseQueue
+        ├── jobs/
+        │   └── import-issue.job.ts     # @Job(IssueQueue) class ImportIssueJob
         ├── processors/
-        │   └── issue.processor.ts      # @Processor(IssueQueue) class IssueProcessor extends BaseProcessor
+        │   └── import-issue.processor.ts # @Processor(ImportIssueJob) class ImportIssueProcessor
         ├── schedulers/
         │   └── issue-retention.scheduler.ts # class IssueRetentionScheduler (@Cron / @Interval / @Schedule)
         ├── agents/

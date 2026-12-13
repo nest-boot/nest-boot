@@ -105,6 +105,26 @@ tester.run("dependency-injection-parameter-name", rule, {
   invalid: [
     {
       code: `
+        import { Job as QueueJob, Queue } from "@nest-boot/queue";
+        class ConfigService {}
+        @Queue()
+        class ReportQueue { constructor(config: ConfigService) {} }
+        @QueueJob(ReportQueue)
+        class ReportJob { constructor(config: ConfigService) {} }
+      `,
+      errors: [
+        {
+          messageId: "parameterName",
+          data: { className: "ConfigService", expectedName: "configService" },
+        },
+        {
+          messageId: "parameterName",
+          data: { className: "ConfigService", expectedName: "configService" },
+        },
+      ],
+    },
+    {
+      code: `
         import { Injectable as Provider } from "@nestjs/common";
         import { EntityManager as DatabaseManager } from "@mikro-orm/core";
         class IssueService {}

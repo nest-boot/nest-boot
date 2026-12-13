@@ -1,103 +1,85 @@
-# Typed `BaseQueue`, `BaseProcessor` & `@Cron` Schedulers
-
-## 1. Declare the Queue (`queues/<stem>.queue.ts`)
-
-`@Queue()` strips a trailing `Queue` suffix and converts the class name to `kebab-case` (`EmailDeliveryQueue` -> `"email-delivery"`), or accepts an explicit `@Queue("email-delivery")` name:
+# Jobs and processors
 
 ```ts
+// queues/email.queue.ts
 import { BaseQueue, Queue } from "@nest-boot/queue";
-import { z } from "zod";
 
 @Queue()
-export class EmailDeliveryQueue extends BaseQueue {
-  readonly jobSchemas = {
-    "send-welcome": {
-      data: z.object({
-        workspaceId: z.uuid(),
-        recipientEmail: z.email(),
-      }),
-      result: z.object({
-        messageId: z.string().min(1),
-      }),
-    },
-    "purge-bounces": {
-      data: z.object({
-        cutoffIso: z.iso.datetime(),
-      }),
-    },
-  };
-}
-```
-
-- Keep `jobSchemas` as a concrete property literal so `Job<EmailDeliveryQueue, "send-welcome">` and `JobResult<EmailDeliveryQueue, "send-welcome">` infer exact types.
-- Because `@nest-boot/queue` validates with `parseAsync` and discards the transformed value (`z.input` typing), keep payload schemas plain JSON-serializable primitives rather than relying on `.default(...)`, `.transform(...)`, or `z.coerce.date()`.
-
-## 2. Declare the Processor (`processors/<stem>.processor.ts`)
-
-Name the processor `${QueuePrefix}Processor` (`nest-boot/queue-processor-name`) and delegate persistence to Services:
-
-```ts
-import { BaseProcessor, type Job, Processor } from "@nest-boot/queue";
-
-import { EmailDeliveryQueue } from "../queues/email-delivery.queue.js";
-import { NotificationService } from "../services/notification.service.js";
-
-@Processor(EmailDeliveryQueue)
-export class EmailDeliveryProcessor extends BaseProcessor {
-  constructor(private readonly notificationService: NotificationService) {
+export class EmailQueue extends BaseQueue {
+  constructor() {
     super({ concurrency: 5 });
   }
+}
+```
 
-  async processSendWelcome(
-    job: Job<EmailDeliveryQueue, "send-welcome">,
-    _token?: string,
-    signal?: AbortSignal,
-  ) {
-    const messageId = await this.notificationService.deliverWelcomeEmail(
-      job.data,
-      signal,
-    );
-    return { messageId };
-  }
+```ts
+// jobs/send-email.job.ts
+import { ConfigService } from "@nest-boot/config";
+import { BaseJob, Job } from "@nest-boot/queue";
+import { z } from "zod";
 
-  async processPurgeBounces(
-    job: Job<EmailDeliveryQueue, "purge-bounces">,
-  ): Promise<void> {
-    await this.notificationService.purgeBounces(new Date(job.data.cutoffIso));
+import { EmailQueue } from "../queues/email.queue.js";
+
+@Job(EmailQueue)
+export class SendEmailJob extends BaseJob {
+  readonly dataSchema = z.object({ to: z.email() });
+
+  constructor(configService: ConfigService) {
+    super({ attempts: configService.get<number>("email.attempts") ?? 3 });
   }
 }
 ```
 
-## 3. Enqueue Jobs from Services
-
-Inject `EmailDeliveryQueue` directly by class token:
-
 ```ts
-await this.emailDeliveryQueue.add("send-welcome", {
-  workspaceId: workspace.id,
-  recipientEmail: inviteeEmail,
-});
+// processors/send-email.processor.ts
+import { type JobExecution, Processor } from "@nest-boot/queue";
+
+import { SendEmailJob } from "../jobs/send-email.job.js";
+import { NotificationService } from "../services/notification.service.js";
+
+@Processor(SendEmailJob)
+export class SendEmailProcessor {
+  constructor(private readonly notificationService: NotificationService) {}
+
+  async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
+    await this.notificationService.deliverEmail(job.data.to);
+  }
+}
 ```
 
-## 4. Distributed Cron & Interval Schedulers (`schedulers/<stem>.scheduler.ts`)
+Register the queue, its jobs and their processors as singleton Nest providers. Queues with processors run one Worker each and dispatch by job name. Register a processor for every job on a queue you consume. Queues used only for submission need just the queue and job providers.
 
-`@nest-boot/schedule` builds on BullMQ Job Schedulers (`schedule` queue, default `timezone: "UTC"`, default `concurrency: 1`) so multi-replica deployments do not fire duplicate cron ticks. Keep scheduler methods lightweight (delegate to a Service or enqueue heavy per-tenant work onto a domain queue):
+Set `concurrency`, `lockDuration` and other Worker options directly on the queue. The producer and Worker share common options such as `prefix`, `skipVersionCheck` and `settings.repeatStrategy`. Options passed to `super(...)` override root defaults.
+
+`EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. An explicit name must be a kebab-case string literal. Use an explicit name to keep the Redis identity stable when renaming a class.
+
+### Submitting jobs from a service
+
+Register `EmailSubmissionService` in the feature module’s `providers` and inject `SendEmailJob` through its constructor. Use `add` for one job and `addBulk` for a batch of the same job type.
 
 ```ts
-import { Cron } from "@nest-boot/schedule";
 import { Injectable } from "@nestjs/common";
 
-import { IssueLifecycleService } from "../services/issue-lifecycle.service.js";
+import { SendEmailJob } from "../jobs/send-email.job.js";
 
 @Injectable()
-export class IssueRetentionScheduler {
-  constructor(private readonly issueLifecycleService: IssueLifecycleService) {}
+export class EmailSubmissionService {
+  constructor(private readonly sendEmailJob: SendEmailJob) {}
 
-  @Cron("0 * * * *")
-  async purgeDeletedIssues(): Promise<void> {
-    await this.issueLifecycleService.purgeDeletedIssues();
+  send(to: string) {
+    return this.sendEmailJob.add({ to });
+  }
+
+  sendBatch(recipients: string[]) {
+    return this.sendEmailJob.addBulk(
+      recipients.map((to) => ({ data: { to } })),
+    );
   }
 }
 ```
 
-Ensure a worker process consumes the `schedule` queue (`nb queue start` or `nb queue start --queue schedule`).
+For ordinary jobs, options passed to `add(data, opts)` or to each item in `addBulk([{ data, opts }])` override the job's `super(...)` defaults, which override the queue's `defaultJobOptions`. For example, `sendEmailJob.add({ to }, { attempts: 4 })` overrides a job default of three attempts for that submission.
+
+Declare recurring work with `@Cron` or `@Interval` from `@nest-boot/schedule`. A scheduler can call `job.add(data)` when it fires. See the `nest-boot-schedule` skill.
+
+Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Use the job provider for submissions and the queue for operations such as `getJob` and `getDelayed`.

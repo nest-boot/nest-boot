@@ -275,7 +275,7 @@ describe('entry decorators', () => {
     ],
     [
       'processors/issue.processor.ts',
-      "import * as queue from '@nest-boot/queue'; @queue.Processor(IssueQueue) export class IssueProcessor {}",
+      "import * as queue from '@nest-boot/queue'; @queue.Processor(IssueJob) export class IssueProcessor { async process(): Promise<void> {} }",
     ],
     [
       'commands/issue.command.ts',

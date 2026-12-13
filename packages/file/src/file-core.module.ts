@@ -14,7 +14,8 @@ import {
   FILE_REFERENCE_OWNERS,
   MODULE_OPTIONS_TOKEN,
 } from "./file.constants.js";
-import { FileProcessor } from "./processors/file.processor.js";
+import { ImportFileJob } from "./jobs/import-file.job.js";
+import { ImportFileProcessor } from "./processors/import-file.processor.js";
 import { FileQueue } from "./queues/file.queue.js";
 import { FileRepository } from "./repositories/file.repository.js";
 import { FileReferenceRepository } from "./repositories/file-reference.repository.js";
@@ -83,7 +84,8 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
     FileLinkService,
     FileRetentionScheduler,
     FileQueue,
-    FileProcessor,
+    ImportFileJob,
+    ImportFileProcessor,
     FileLifecycleService,
     FileService,
   ],

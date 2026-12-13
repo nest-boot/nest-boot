@@ -1,12 +1,13 @@
 import {
   type BeforeApplicationShutdown,
   Injectable,
+  type InjectionToken,
   Logger,
   type OnApplicationBootstrap,
   type OnModuleInit,
   type Type,
 } from "@nestjs/common";
-import { DiscoveryService, ModuleRef } from "@nestjs/core";
+import { DiscoveryService } from "@nestjs/core";
 import {
   type Job as BullmqJob,
   QueueEvents as BullmqQueueEvents,
@@ -14,21 +15,32 @@ import {
   Worker as BullmqWorker,
 } from "bullmq";
 
-import { BaseProcessor } from "./processors/base.processor.js";
+import { BaseJob } from "./jobs/base.job.js";
 import {
-  PROCESSOR_QUEUE,
+  JOB_NAME,
+  PROCESSOR_JOB,
   QUEUE_EVENTS_REF,
   QUEUE_NAME,
+  QUEUE_REF,
   WORKER_REF,
 } from "./queue.constants.js";
 import { BaseQueue } from "./queues/base.queue.js";
-import { getProcessMethodName } from "./utils/get-process-method-name.util.js";
-import { getQueueName } from "./utils/get-queue-name.util.js";
 import { runInQueueContext } from "./utils/run-in-queue-context.util.js";
 
+interface Handler {
+  process(
+    job: BullmqJob,
+    token?: string,
+    signal?: AbortSignal,
+  ): Promise<unknown>;
+}
+interface JobBinding {
+  definition: BaseJob;
+  handler?: Handler;
+}
 interface QueueBinding {
   queue: BaseQueue;
-  instance: BaseProcessor;
+  jobs: Map<string, JobBinding>;
 }
 
 /** Discovers singleton processors and manages their Worker lifecycle. */
@@ -49,10 +61,7 @@ export class QueueManager
   private started = false;
   private initialized = false;
 
-  constructor(
-    private readonly discoveryService: DiscoveryService,
-    private readonly moduleRef: ModuleRef,
-  ) {
+  constructor(private readonly discoveryService: DiscoveryService) {
     this.lifetime = new Promise<void>((resolve, reject) => {
       this.resolveStop = resolve;
       this.fail = reject;
@@ -90,94 +99,109 @@ export class QueueManager
     if (this.initialized) {
       return;
     }
-    const bindings: QueueBinding[] = [];
-    const seen = new Set<object>();
+    const jobs = new Map<InjectionToken, JobBinding>();
+    const bindings = new Map<BaseQueue, QueueBinding>();
+    const handlers: { token: Type<BaseJob>; handler: Handler }[] = [];
     for (const provider of this.discoveryService.getProviders()) {
-      if (provider.isAlias) {
+      if (provider.isAlias && !(provider.instance instanceof BaseJob)) {
         continue;
       }
       const target = (
         !provider.metatype || provider.inject
-          ? (provider.instance?.constructor ??
-            (typeof provider.token === "function" ? provider.token : undefined))
+          ? (provider.instance?.constructor ?? provider.token)
           : provider.metatype
       ) as Type | undefined;
-      if (!target) {
+      if (typeof target !== "function") {
         continue;
       }
       const instance = provider.instance as unknown;
-      const processorQueue = Reflect.getMetadata(PROCESSOR_QUEUE, target) as
-        | Type<BaseQueue>
+      const processorJob = Reflect.getMetadata(PROCESSOR_JOB, target) as
+        | Type<BaseJob>
         | undefined;
-      const isQueue =
-        Reflect.hasMetadata(QUEUE_NAME, target) ||
-        instance instanceof BaseQueue;
-      const isProcessor =
-        !!processorQueue ||
-        instance instanceof BaseProcessor ||
-        target.prototype instanceof BaseProcessor;
-      if (!isQueue && !isProcessor) {
+      const isQueue = Reflect.hasMetadata(QUEUE_NAME, target);
+      const isJob =
+        Reflect.hasMetadata(JOB_NAME, target) ||
+        target.prototype instanceof BaseJob;
+      if (!isQueue && !isJob && !processorJob) {
         continue;
       }
-      const expected = isQueue ? BaseQueue : BaseProcessor;
       if (
         !provider.isDependencyTreeStatic() ||
         provider.isTransient ||
-        !(instance instanceof expected)
+        !instance
       ) {
         throw new Error(
-          `${isQueue ? "Queue" : "Processor"} "${target.name}" must be a singleton ${expected.name} provider.`,
+          `"${target.name}" must be a singleton ${isQueue ? "BaseQueue" : isJob ? "BaseJob" : "Processor"} provider.`,
         );
       }
-      if (isQueue) {
-        const queue = instance as BaseQueue;
-        const previous = this.queues.get(queue.name);
-        if (previous && previous !== queue) {
+      if (instance instanceof BaseQueue) {
+        const previous = this.queues.get(instance.name);
+        if (previous && previous !== instance) {
+          throw new Error(`Queue "${instance.name}" has multiple providers.`);
+        }
+        this.queues.set(instance.name, instance);
+      } else if (instance instanceof BaseJob) {
+        const queue = instance.queue;
+        if (!queue) {
           throw new Error(
-            `Queue "${queue.name}" has multiple providers. Export and reuse a single queue provider.`,
+            `Job "${target.name}" requires its queue in module providers.`,
           );
         }
-        this.queues.set(queue.name, queue);
-        continue;
-      }
-      if (seen.has(instance)) {
-        continue;
-      }
-      seen.add(instance);
-      if (!processorQueue) {
-        throw new Error(
-          `Processor "${target.name}" requires @Processor(QueueClass).`,
-        );
-      }
-      const name = getQueueName(processorQueue);
-      let queue: BaseQueue | undefined;
-      try {
-        queue = this.moduleRef.get(processorQueue, { strict: false });
-      } catch {
-        /* Report the missing provider below. */
-      }
-      if (!(queue instanceof BaseQueue)) {
-        throw new Error(
-          `Processor "${target.name}" for queue "${name}" requires ${processorQueue.name} in module providers.`,
-        );
-      }
-      bindings.push({ instance, queue });
-    }
-    for (const { queue, instance } of bindings) {
-      if (
-        !(queue instanceof BaseQueue) ||
-        this.queues.get(queue.name) !== queue
-      ) {
-        throw new Error(
-          `Processor "${instance.constructor.name}" requires its singleton queue in module providers.`,
-        );
+        const binding = bindings.get(queue) ?? {
+          queue,
+          jobs: new Map<string, JobBinding>(),
+        };
+        const job = binding.jobs.get(instance.name) ?? { definition: instance };
+        if (job.definition !== instance) {
+          throw new Error(
+            `Duplicate job "${instance.name}" in queue "${queue.name}".`,
+          );
+        }
+        if (typeof provider.token === "function") {
+          if (jobs.has(provider.token) && jobs.get(provider.token) !== job) {
+            throw new Error(
+              `Job "${provider.token.name}" has multiple providers.`,
+            );
+          }
+          jobs.set(provider.token, job);
+        }
+        binding.jobs.set(instance.name, job);
+        bindings.set(queue, binding);
+      } else if (processorJob) {
+        handlers.push({ token: processorJob, handler: instance as Handler });
       }
     }
-    this.bindings = bindings;
+    for (const { token, handler } of handlers) {
+      const job = jobs.get(token);
+      if (!job) {
+        throw new Error(
+          `Processor requires ${token.name} in module providers.`,
+        );
+      }
+      if (job.handler && job.handler !== handler) {
+        throw new Error(`Job "${token.name}" has multiple processors.`);
+      }
+      job.handler = handler;
+    }
+    for (const queue of bindings.keys()) {
+      if (this.queues.get(queue.name) !== queue) {
+        throw new Error(
+          `Queue "${queue.name}" must be registered in module providers.`,
+        );
+      }
+    }
+    this.bindings = [...bindings.values()].filter(({ jobs }) =>
+      [...jobs.values()].some((job) => job.handler),
+    );
     for (const queue of this.queues.values()) {
+      queue[QUEUE_REF].on("error", (error) => {
+        this.logger.error(error);
+      });
       const events = new BullmqQueueEvents(queue.name, {
         connection: queue.opts.connection,
         prefix: queue.opts.prefix,
+        skipVersionCheck: queue.opts.skipVersionCheck,
+        skipWaitingForReady: queue.opts.skipWaitingForReady,
         autorun: false,
       });
       events.on("error", (error) => {
@@ -218,46 +242,49 @@ export class QueueManager
     if (!bindings.length) {
       return Promise.resolve([]);
     }
+    for (const { queue, jobs } of bindings) {
+      for (const [name, job] of jobs) {
+        if (!job.handler) {
+          return Promise.reject(
+            new Error(
+              `Missing processor for job "${name}" in queue "${queue.name}".`,
+            ),
+          );
+        }
+      }
+    }
     this.startup = this.startBindings(bindings);
     return this.startup;
   }
 
   private async startBindings(bindings: QueueBinding[]): Promise<string[]> {
     try {
-      for (const { instance, queue } of bindings) {
+      for (const { jobs, queue } of bindings) {
         const worker = new BullmqWorker(
           queue.name,
           async (job, token, signal) =>
             await runInQueueContext(job, async () => {
-              await queue.validateJobData(job.name, job.data);
-              const method = getProcessMethodName(job.name);
-              const handler = (instance as unknown as Record<string, unknown>)[
-                method
-              ];
-              if (method === "process" || typeof handler !== "function") {
+              const entry = jobs.get(job.name);
+              if (!entry?.handler) {
                 throw new UnrecoverableError(
-                  `No processor method "${method}" for job "${job.name}" in queue "${queue.name}".`,
+                  `Unknown job "${job.name}" in queue "${queue.name}".`,
                 );
               }
-              const result = await (
-                handler as (
-                  job: BullmqJob,
-                  token?: string,
-                  signal?: AbortSignal,
-                ) => Promise<unknown>
-              ).call(instance, job, token, signal);
-              await queue.validateJobResult(job.name, result);
+              const { definition, handler } = entry;
+              await definition.dataSchema.parseAsync(job.data);
+              const result = await handler.process(job, token, signal);
+              if (definition.resultSchema) {
+                await definition.resultSchema.parseAsync(result);
+              } else if (result !== undefined) {
+                throw new TypeError(
+                  `Job "${job.name}" does not declare a result schema.`,
+                );
+              }
               return result;
             }),
-          {
-            ...instance.workerOptions,
-            connection: queue.opts.connection,
-            prefix: queue.opts.prefix,
-            telemetry: queue.opts.telemetry,
-            autorun: false,
-          },
+          { ...queue.opts, autorun: false },
         );
-        instance[WORKER_REF] = worker;
+        queue[WORKER_REF] = worker;
         this.workers.add(worker);
         worker.on("error", (error) => {
           this.logger.error(error);
@@ -277,7 +304,7 @@ export class QueueManager
         });
       }
       this.started = true;
-      return [...new Set(bindings.map(({ queue }) => queue.name))];
+      return bindings.map(({ queue }) => queue.name);
     } catch (error) {
       this.shutdown ??= this.closeTransports();
       await this.shutdown;
@@ -300,10 +327,9 @@ export class QueueManager
           await worker.close(!this.started);
         } finally {
           this.workers.delete(worker);
-          for (const { instance } of this.bindings) {
-            if (instance[WORKER_REF] === worker) {
-              instance[WORKER_REF] = undefined;
-            }
+          const queue = this.queues.get(worker.name);
+          if (queue) {
+            queue[WORKER_REF] = undefined;
           }
         }
       }),

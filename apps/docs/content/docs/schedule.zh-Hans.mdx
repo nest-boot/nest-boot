@@ -17,17 +17,17 @@ pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/conf
 
 在 `AppModule` 中注册一次 `ScheduleModule.forRoot()`（或 `ScheduleModule.forRoot(options)` / `ScheduleModule.forRootAsync(options)`），由 `app-structure/module-registration` 强制约束：
 
-- **`concurrency`**：单个 `schedule` Worker 实例同时并发执行的定时任务数上限，默认值为 `1`。
+- **`concurrency`**：单个 `schedule` Worker 实例同时执行的定时任务数上限。省略时继承队列根配置的并发数。BullMQ 默认取 `1`。
 - **`prefix`**：内部 `schedule` 队列使用的 Redis 键前缀。未显式传入时，`ScheduleModule` 会优先读取 [`ConfigService`](/docs/config) 中的 `SCHEDULE_QUEUE_PREFIX`，若未设置则回退到 `QUEUE_PREFIX`。
 - **Redis 连接与健康检查**：`ScheduleModule` 内部自动导入 [`QueueModule`](/docs/queue)，默认继承 `REDIS_URL`（除非通过 `options.connection` 覆盖），并自动注册 `queue.schedule` 健康检查指标。
 
-在 `AppModule` 中挂载 `ScheduleDynamicModule`（或 `ScheduleModule.forRoot()`）：
+下面将默认并发数设为 4，并将调度 Worker 的并发数单独设为 2。
 
 ```ts title="src/app/app.module.ts"
-import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { ScheduleModule } from "@nest-boot/schedule";
+import { ConfigModule } from "@nest-boot/config";
 import { LoggerModule } from "@nest-boot/logger";
 import { QueueModule } from "@nest-boot/queue";
+import { ScheduleModule } from "@nest-boot/schedule";
 import { Module } from "@nestjs/common";
 import { BillingModule } from "@/app/billing/billing.module.js";
 
@@ -35,17 +35,8 @@ import { BillingModule } from "@/app/billing/billing.module.js";
   imports: [
     ConfigModule.forRoot(),
     LoggerModule.forRoot(),
-    QueueModule.forRoot(),
-    ScheduleModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        concurrency: 2,
-        prefix:
-          configService.get<string>("SCHEDULE_QUEUE_PREFIX") ??
-          configService.get<string>("QUEUE_PREFIX"),
-      }),
-    }),
+    QueueModule.forRoot({ concurrency: 4 }),
+    ScheduleModule.forRoot({ concurrency: 2 }),
     BillingModule,
   ],
 })
@@ -58,7 +49,7 @@ export class AppModule {}
 
 在 `@nest-boot/eslint/app` 架构规范下，定时调度器位于 `src/app/<domain>/schedulers/<stem>.scheduler.ts`，属于 Entry（入口）层提供者：
 
-- **委托给领域 Service**：保持调度器方法精简轻量。请注入领域 Service（或注入领域 [`BaseQueue`](/docs/queue) 子类将重负载按租户拆分为普通后台任务），不要在 `*Scheduler` 中直接注入 `*Repository` 或 `EntityManager`。
+- **委托给领域 Service**：保持调度器方法精简轻量。请注入领域 Service（或注入领域 [Job 类](/docs/queue)将重负载按租户拆分为普通后台任务），不要在 `*Scheduler` 中直接注入 `*Repository` 或 `EntityManager`。
 - **结构化日志**：在业务模块中导入 `LoggerModule`，并从 [`@nest-boot/logger`](/docs/logger) 注入 `Logger`——切勿使用 `@nestjs/common` 的 `new Logger()`。
 
 ### 装饰器：`@Cron`、`@Interval` 与 `@Schedule`
@@ -66,6 +57,8 @@ export class AppModule {}
 - **`@Cron(pattern, options?)`**：使用 Cron 表达式调度方法（例如 `"0 * * * *"` 或 `"*/15 * * * *"`）。`timezone` 默认值为 `"UTC"`，`options` 支持传入 `attempts`、`backoff`、`removeOnComplete` 等 BullMQ `JobSchedulerTemplateOptions`。
 - **`@Interval(ms, options?)`**：按固定毫秒间隔调度方法（支持 `number` 或纯数字毫秒 `string`，如 `60_000` 或 `"60000"`）。
 - **`@Schedule(options)`**：底层通用装饰器，直接接收 `{ type: "cron" | "interval", value, timezone?, ...jobOptions }`。
+
+定时任务的模板支持 `attempts`、`backoff` 和 `removeOnComplete` 等选项。BullMQ 根据调度规则决定触发时间并生成任务 ID，模板不接受 `delay`、`jobId`、`deduplication` 或 `repeat`。调度方法内部通过 `job.add(data, opts)` 投递的业务任务使用自己的投递选项。
 
 ```ts title="src/app/billing/schedulers/invoice-settlement.scheduler.ts"
 import { Logger } from "@nest-boot/logger";
@@ -131,11 +124,32 @@ import { InvoiceSettlementService } from "./services/invoice-settlement.service.
 export class BillingModule {}
 ```
 
+### 定时投递业务任务
+
+在业务模块的 `providers` 中注册 `DailyEmailScheduler`，并在同一模块提供或导入 `SendEmailJob`。以下任务每天 09:00 UTC 触发。调度 Worker 执行定时方法，email Worker 处理投递的邮件任务。用 `pnpm exec nb queue start --queue schedule --queue email` 同时消费两个队列。
+
+```ts title="src/app/notification/schedulers/daily-email.scheduler.ts"
+import { Cron } from "@nest-boot/schedule";
+import { Injectable } from "@nestjs/common";
+
+import { SendEmailJob } from "../jobs/send-email.job.js";
+
+@Injectable()
+export class DailyEmailScheduler {
+  constructor(private readonly sendEmailJob: SendEmailJob) {}
+
+  @Cron("0 9 * * *", { timezone: "UTC" })
+  async sendDigest(): Promise<void> {
+    await this.sendEmailJob.add({ to: "team@example.com" });
+  }
+}
+```
+
 ## 每次触发的独立 `"queue"` `RequestContext`
 
-由于 `ScheduleProcessor` 本质上是消费内部 `schedule` 队列的 `@nest-boot/queue` `BaseProcessor`，因此每次定时触发都会自动运行在各自独立的 [`RequestContext`](/docs/request-context) 中：
+由于 `RunScheduleProcessor` 本质上是消费内部 `schedule` 队列的 `@nest-boot/queue` `@Processor(JobClass)`，因此每次定时触发都会自动运行在各自独立的 [`RequestContext`](/docs/request-context) 中：
 
-- `RequestContext.current().type` 为 `"queue"`，`RequestContext.current().id` 为本次 BullMQ 任务 ID（`JOB_REF` 绑定至底层的 `Job<ScheduleQueue, "run">`）。
+- `RequestContext.current().type` 为 `"queue"`，`RequestContext.current().id` 为本次 BullMQ 任务 ID（`JOB_REF` 绑定至底层的 `JobExecution<typeof RunScheduleJob>`）。
 - 所有已注册的 `RequestContext` 中间件——例如 [`@nest-boot/database`](/docs/database) 的上下文级 `EntityManager` fork 以及 [`@nest-boot/logger`](/docs/logger) 的请求关联日志——都会在每次触发时全新初始化，并在执行结束时自动释放。
 - 调用 `this.logger.assign({ ... })` 绑定的结构化日志字段仅对当前这一次调度执行生效，绝不会跨并发任务或后续周期发生泄漏。
 
