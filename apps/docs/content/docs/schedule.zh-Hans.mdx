@@ -126,7 +126,7 @@ export class BillingModule {}
 
 由于 `RunScheduleProcessor` 本质上是消费内部 `schedule` 队列的 `@nest-boot/queue` `@Processor(JobClass)`，因此每次定时触发都会自动运行在各自独立的 [`RequestContext`](/docs/request-context) 中：
 
-- `RequestContext.current().type` 为 `"queue"`，`RequestContext.current().id` 为本次 BullMQ 任务 ID（`JOB_REF` 绑定至底层的 `Job<ScheduleQueue, "run">`）。
+- `RequestContext.current().type` 为 `"queue"`，`RequestContext.current().id` 为本次 BullMQ 任务 ID（`JOB_REF` 绑定至底层的 `JobExecution<typeof RunScheduleJob>`）。
 - 所有已注册的 `RequestContext` 中间件——例如 [`@nest-boot/database`](/docs/database) 的上下文级 `EntityManager` fork 以及 [`@nest-boot/logger`](/docs/logger) 的请求关联日志——都会在每次触发时全新初始化，并在执行结束时自动释放。
 - 调用 `this.logger.assign({ ... })` 绑定的结构化日志字段仅对当前这一次调度执行生效，绝不会跨并发任务或后续周期发生泄漏。
 

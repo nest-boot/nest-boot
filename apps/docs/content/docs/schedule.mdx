@@ -126,7 +126,7 @@ export class BillingModule {}
 
 Because `RunScheduleProcessor` is a `@nest-boot/queue` `@Processor(JobClass)` consuming the `schedule` queue, every scheduled tick automatically executes inside its own isolated [`RequestContext`](/docs/request-context):
 
-- `RequestContext.current().type` is `"queue"` and `RequestContext.current().id` matches the BullMQ job ID (`JOB_REF` is bound to the underlying `Job<ScheduleQueue, "run">`).
+- `RequestContext.current().type` is `"queue"` and `RequestContext.current().id` matches the BullMQ job ID (`JOB_REF` is bound to the underlying `JobExecution<typeof RunScheduleJob>`).
 - Registered `RequestContext` middlewares—such as [`@nest-boot/database`](/docs/database) contextual `EntityManager` forks and [`@nest-boot/logger`](/docs/logger) request correlation—run fresh on every tick and clean up when the handler resolves.
 - Calling `this.logger.assign({ ... })` scopes structured log fields strictly to that individual tick without leaking across concurrent or subsequent runs.
 

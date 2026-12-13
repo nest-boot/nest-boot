@@ -81,7 +81,7 @@ export abstract class BaseJob {
    * @param repeat - Repeat pattern or interval.
    * @param data - Original payload.
    * @param opts - Job options for scheduled executions.
-   * @returns The scheduled job.
+   * @returns The next scheduled job, or undefined when the schedule has no next execution.
    */
   async upsertJobScheduler<J extends BaseJob>(
     this: J,
@@ -89,7 +89,7 @@ export abstract class BaseJob {
     repeat: Omit<RepeatOptions, "key">,
     data: input<J["dataSchema"]>,
     opts?: JobSchedulerTemplateOptions,
-  ): Promise<JobExecution<Type<J>>> {
+  ): Promise<JobExecution<Type<J>> | undefined> {
     await this.dataSchema.parseAsync(data);
     return await this.queue.upsertJobScheduler(id, repeat, {
       name: this.name,

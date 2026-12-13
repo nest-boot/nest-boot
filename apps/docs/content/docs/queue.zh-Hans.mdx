@@ -137,11 +137,11 @@ export class SendEmailProcessor {
 }
 ```
 
-把队列、任务和处理器注册为 Nest 单例 provider。每个队列启动一个 Worker，按 Redis 中的任务名分发。只投递任务的应用可以只注册队列和任务。消费进程需要为所选队列上的每个已注册任务提供处理器。
+把队列、任务和处理器注册为 Nest 单例 provider。有处理器的队列各启动一个 Worker，按任务名分发。消费某个队列时，要为其中的每个任务注册处理器。只投递的队列注册队列和任务即可。
 
 在队列上直接配置 `concurrency`、`lockDuration` 等 Worker 选项。生产端和 Worker 共用 `prefix`、`skipVersionCheck`、`settings.repeatStrategy` 等配置。传给 `super(...)` 的选项优先于根模块默认值。
 
-`EmailQueue` 默认命名为 `email`，`SendEmailJob` 默认为 `send-email`。显式名称必须是 kebab-case 字符串字面量。重命名类时，显式指定原名称可以继续消费 Redis 中已有的任务。 如果旧任务名含大写字母或下划线，先停止按旧名投递和调度，让旧 Worker 处理完等待、延迟和重试任务，再以新名称启动消费者、生产者和定时任务。
+`EmailQueue` 默认命名为 `email`，`SendEmailJob` 默认为 `send-email`。显式名称必须是 kebab-case 字符串字面量。重命名类时，显式指定原名称可以继续消费 Redis 中已有的任务。
 
 注入 `SendEmailJob` 后调用 `sendEmailJob.add({ to }, { attempts: 4 })`。优先使用本次调用的选项，其次是传给 Job 构造函数 `super(...)` 的默认值，最后是队列默认值。`addBulk([{ data, opts }])` 和 `upsertJobScheduler(id, repeat, data, opts?)` 使用相同的优先顺序。
 

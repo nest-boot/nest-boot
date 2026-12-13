@@ -7,7 +7,6 @@ import {
   BaseJob,
   BaseQueue,
   Job,
-  type JobExecution,
   Processor,
   Queue,
   QueueManager,
@@ -82,7 +81,7 @@ class ReportSendJob extends BaseJob {
 
 @Processor(EmailSendJob)
 class EmailSendProcessor {
-  async process(_job: JobExecution<typeof EmailSendJob>) {
+  async process() {
     await Promise.resolve();
   }
 }
@@ -100,7 +99,7 @@ class SyncJob extends BaseJob {
 
 @Processor(SyncJob)
 class SyncProcessor {
-  async process(_job: JobExecution<typeof SyncJob>) {
+  async process() {
     await Promise.resolve();
   }
 }
@@ -184,6 +183,10 @@ it.each([
   async ({ selection, expected }) => {
     @Queue("producer")
     class ProducerQueue extends BaseQueue {}
+    @Job(ProducerQueue)
+    class OutboundJob extends BaseJob {
+      readonly dataSchema = z.object({});
+    }
     const app = await createTestingModule({
       imports: [QueueModule],
       providers: [
@@ -191,6 +194,7 @@ it.each([
         EmailQueue,
         EmailSendProcessor,
         ProducerQueue,
+        OutboundJob,
         SyncJob,
         JobQueue,
         SyncProcessor,
@@ -437,7 +441,7 @@ it.each(["request", "transient", "bubbled", "factory"] as const)(
     @Processor(TaskJob)
     class TaskProcessor {
       constructor(readonly dependency: Dependency) {}
-      async process(_job: JobExecution<typeof TaskJob>) {
+      async process() {
         await Promise.resolve();
       }
     }

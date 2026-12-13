@@ -189,7 +189,9 @@ export class QueueManager
         );
       }
     }
-    this.bindings = [...bindings.values()];
+    this.bindings = [...bindings.values()].filter(({ jobs }) =>
+      [...jobs.values()].some((job) => job.handler),
+    );
     for (const queue of this.queues.values()) {
       const events = new BullmqQueueEvents(queue.name, {
         connection: queue.opts.connection,

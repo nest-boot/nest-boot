@@ -118,4 +118,4 @@ When embedding uploaded workspace images in Markdown (`Issue.description`, `Comm
 
 - `deleteWorkspaceFile` / `deleteUserFile` marks the row `FileStatus.DELETING` (immediately hidden from file lists and `isUsed` / attachment connections by the default `activeFile` filter) and returns its ID.
 - Deleting a `User` or `Workspace` sets `file.user_id` or `file.workspace_id` to `NULL` (`ON DELETE SET NULL`).
-- Run `pnpm exec nb queue start --queue file --queue schedule` alongside the API so `FileProcessor` imports queued files and `FileRetentionScheduler` deletes `DELETING`, orphaned, and >24h abandoned objects from S3 before removing their database rows.
+- Run `pnpm exec nb queue start --queue file --queue schedule` alongside the API so `ImportFileProcessor` imports queued files and `FileRetentionScheduler` deletes `DELETING`, orphaned, and >24h abandoned objects from S3 before removing their database rows.

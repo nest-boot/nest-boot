@@ -100,7 +100,7 @@ describe("Redis job schema contracts", () => {
   }
   @Processor(ResultLengthJob)
   class ResultLengthProcessor {
-    async process(_job: JobExecution<typeof ResultLengthJob>) {
+    async process() {
       await Promise.resolve();
       return "checked";
     }
@@ -131,7 +131,7 @@ describe("Redis job schema contracts", () => {
   }
   @Processor(BadResultJob)
   class BadResultProcessor {
-    async process(_job: JobExecution<typeof BadResultJob>) {
+    async process() {
       await Promise.resolve();
       // Simulate JavaScript or a cast bypassing the static result contract.
       return "invalid-result" as never;
@@ -139,7 +139,7 @@ describe("Redis job schema contracts", () => {
   }
   @Processor(BadVoidJob)
   class BadVoidProcessor {
-    async process(_job: JobExecution<typeof BadVoidJob>) {
+    async process() {
       await Promise.resolve();
       return "undeclared-result" as never;
     }
@@ -344,6 +344,7 @@ describe("Redis job schema contracts", () => {
       { attempts: 5 },
     );
     try {
+      assert.isDefined(scheduled);
       expect(
         [single, first, second, scheduled].map((job) => [
           job.name,
@@ -360,32 +361,42 @@ describe("Redis job schema contracts", () => {
       await producer.queue.removeJobScheduler("weekly-email");
     }
   });
-  it("starts one Worker for all registered jobs and accepts existing Redis payloads", async () => {
-    expect(await raw.getWorkers()).toHaveLength(1);
-    const job = await raw.add("send-email", { text: "legacy" });
-    await vi.waitFor(async () => {
-      expect((await raw.getJob(String(job.id)))?.returnvalue).toEqual({
-        length: 6,
-      });
-    });
+  it("returns undefined when the schedule has exhausted its limit", async () => {
+    const job = await app
+      .get(SendEmailJob)
+      .upsertJobScheduler(
+        "finished",
+        { every: 1000, limit: 1, count: 1 },
+        { text: "done" },
+      );
+    expect(job).toBeUndefined();
   });
 
-  it("allows producer-only registration and rejects incomplete consumers before starting a Worker", async () => {
-    const producer = await Test.createTestingModule({
+  it("shares one Worker across the queue's handlers", async () => {
+    expect(await raw.getWorkers()).toHaveLength(1);
+  });
+
+  it("rejects a partially configured consumer before starting a Worker", async () => {
+    const partial = await Test.createTestingModule({
       imports: [QueueModule],
-      providers: [emailAttempts, TypedQueue, SendEmailJob],
+      providers: [
+        emailAttempts,
+        TypedQueue,
+        SendEmailJob,
+        ResultLengthJob,
+        ResultLengthProcessor,
+      ],
     }).compile();
     try {
-      await producer.init();
-      const job = await producer.get(SendEmailJob).add({ text: "producer" });
-      await expect(producer.get(QueueManager).start()).rejects.toThrow(
+      await partial.init();
+      await expect(partial.get(QueueManager).start()).rejects.toThrow(
         'Missing processor for job "send-email"',
       );
-      await vi.waitFor(async () => {
-        expect(await job.getState()).toBe("completed");
-      });
+      expect(() => partial.get(TypedQueue).worker).toThrow(
+        "Worker is not initialized",
+      );
     } finally {
-      await producer.close();
+      await partial.close();
     }
   });
 

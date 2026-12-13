@@ -47,11 +47,11 @@ export class SendEmailProcessor {
 }
 ```
 
-Register the queue, its jobs and their processors as singleton Nest providers. Each queue runs one Worker that dispatches by the job name stored in Redis. A producer-only application can register just the queue and jobs. A consumer needs a processor for every registered job on each selected queue.
+Register the queue, its jobs and their processors as singleton Nest providers. Queues with processors run one Worker each and dispatch by job name. Register a processor for every job on a queue you consume. Queues used only for submission need just the queue and job providers.
 
 Set `concurrency`, `lockDuration` and other Worker options directly on the queue. The producer and Worker share common options such as `prefix`, `skipVersionCheck` and `settings.repeatStrategy`. Options passed to `super(...)` override root defaults.
 
-`EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. An explicit name must be a kebab-case string literal. Use an explicit name to keep the Redis identity stable when renaming a class. For legacy names with uppercase letters or underscores, stop submissions and recurring schedules under the old name. Let the old Worker finish waiting, delayed and retrying jobs before starting consumers, producers and schedules with the new name.
+`EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. An explicit name must be a kebab-case string literal. Use an explicit name to keep the Redis identity stable when renaming a class.
 
 Inject `SendEmailJob` and call `sendEmailJob.add({ to }, { attempts: 4 })`. Call options override the defaults passed to the job's `super(...)`, which override the queue defaults. The same precedence applies to `addBulk([{ data, opts }])` and `upsertJobScheduler(id, repeat, data, opts?)`.
 

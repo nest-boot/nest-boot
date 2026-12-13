@@ -20,9 +20,11 @@ export function Processor<J extends Type<BaseJob>>(job: J) {
   ) => Promise<Execution["returnvalue"]>;
   return <F extends Process>(
     target: Type<{ process: F }> &
-      (Equal<Parameters<F>[0], Execution> extends true
+      (Parameters<F> extends []
         ? unknown
-        : { readonly "process requires the declared JobExecution": never }) &
+        : Equal<Parameters<F>[0], Execution> extends true
+          ? unknown
+          : { readonly "process requires the declared JobExecution": never }) &
       (IsAny<Awaited<ReturnType<F>>> extends true
         ? { readonly "process must not return any": never }
         : unknown),

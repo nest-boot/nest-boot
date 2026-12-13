@@ -2,7 +2,6 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { type JobExecution } from "@nest-boot/queue";
 
 import { JobEntity, JobStatus } from "../../src/index.js";
-import type { CleanupJob } from "../../src/jobs/cleanup.job.js";
 import type { SyncJob } from "../../src/jobs/sync.job.js";
 import { CleanupProcessor } from "../../src/processors/cleanup.processor.js";
 import { SyncProcessor } from "../../src/processors/sync.processor.js";
@@ -63,7 +62,7 @@ describe("Job history persistence in PostgreSQL", () => {
           data: snapshot("independent", "saved"),
         });
         expect(await role()).toEqual([{ role: "authenticated" }]);
-        await cleanup.process({ data: {} } as JobExecution<typeof CleanupJob>);
+        await cleanup.process();
         throw rollback;
       }),
     ).rejects.toBe(rollback);
@@ -218,13 +217,13 @@ describe("Job history persistence in PostgreSQL", () => {
       })),
     );
     vi.spyOn(Date, "now").mockReturnValue(now);
-    await cleanup.process({ data: {} } as JobExecution<typeof CleanupJob>);
+    await cleanup.process();
     expect(
       (await em.find(JobEntity, {}, { fields: ["jobId"] }))
         .map((row) => row.jobId)
         .sort(),
     ).toEqual(retained.map((row) => row.jobId).sort());
-    await cleanup.process({ data: {} } as JobExecution<typeof CleanupJob>);
+    await cleanup.process();
     expect(await em.count(JobEntity, {})).toBe(retained.length);
   });
 });

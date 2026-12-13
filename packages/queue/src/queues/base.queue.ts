@@ -13,7 +13,7 @@ import {
 import type { QueueOptions } from "../types/queue-options.type.js";
 import { getQueueName } from "../utils/get-queue-name.util.js";
 
-/** Redis queue with inferred job contracts, constructor options and managed shutdown. */
+/** Redis queue with shared producer and Worker options and managed shutdown. */
 export abstract class BaseQueue
   extends BullmqQueue
   implements OnApplicationShutdown
