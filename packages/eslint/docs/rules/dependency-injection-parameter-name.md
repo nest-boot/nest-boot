@@ -10,7 +10,7 @@
 
 Requires class-injected NestJS constructor parameters to use the `camelCase` name derived from their class name—for example, `IssueService` becomes `issueService`. The rule uses TypeScript type information to verify that a dependency is a class. For aliased class imports, the local import identifier in the current file is used (for example, `import { Mailer as NewMailer } from "@nest-boot/mailer"` becomes `newMailer`). Constructors on plain non-provider classes, as well as interface or primitive parameters without a class injection token, are unaffected.
 
-Both the `app` and `library` presets enable this rule. When a class is explicitly passed to `@Inject(Token)`, the parameter name follows the local name of `Token` in the current file. String tokens, Symbol tokens, repository tokens, and context-named ORM tokens may use custom parameter names.
+Both the `app` and `library` presets enable this rule. It covers constructors on `@Queue()`, `@Job()`, and `@Processor()` providers from `@nest-boot/queue`. When a class is explicitly passed to `@Inject(Token)`, the parameter name follows the local name of `Token` in the current file. String tokens, Symbol tokens, repository tokens, and context-named ORM tokens may use custom parameter names.
 
 ## Options
 

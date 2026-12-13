@@ -283,6 +283,8 @@ export class AppModule {}
 2. 订阅所有已注册源队列的 `QueueEvents`，并将去重后的状态快照转发至内部 `job` 队列（`JobQueue` + `SyncProcessor` / `CleanupProcessor`），利用 Redis Stream ID（`lastEventMs`、`lastEventSeq`）保证单调递增更新，防止乱序事件覆盖最新状态。
 3. 在内部 `job` 队列上自动注册每日 `00:00 UTC` 运行的 BullMQ 定时清理任务，自动删除超过 30 天无活动的历史记录。
 
+任务历史通过 Redis 事件实时更新。关停时会等待监听器已经收到的快照入队。如果任务完成或失败的事件仍在等待读取，历史记录可能停留在上一个状态，应用重启后也不会补录该事件。
+
 <Callout type="info" title="确保运行内部 job 队列消费者">
   部署时请确保至少有一个 Worker 进程消费 `job` 队列——可以直接运行 `pnpm exec nb
   queue start`（自动消费包含 `job`

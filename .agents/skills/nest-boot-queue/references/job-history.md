@@ -8,6 +8,8 @@ Call `JobHistoryModule.forRoot()` (or `JobHistoryModule.forRoot({ decorators })`
 - Do **not** create a `mikro-orm.config.ts` or manually pass `JobEntity` into `DatabaseModule.forRoot`; `nb database migration create` discovers `JobEntity` automatically through `AppModule`.
 - Ensure at least one worker process consumes the `job` queue (`nb queue start` or `nb queue start --queue job ...`) so `QueueEvents` snapshots sync to PostgreSQL and the built-in daily `00:00 UTC` 30-day retention cleanup runs.
 
+Job history follows live Redis events. During shutdown it waits for snapshots already received by its listeners to be queued. A completion or failure event still waiting to be read can be missed, and restarting the application does not replay it.
+
 ### Registering queryable job histories
 
 All registered business queues synchronize to the `job` table. Register each queryable job in its business module. Visibility matches the exact Redis queue and job name together. Include `userId` or `workspaceId` in the payload for the corresponding ownership scope.

@@ -83,7 +83,9 @@ Start all registered consumers with `nb queue start`, or use
 `nb queue start --queue job` for synchronization and cleanup alone. When filtering,
 select `job` explicitly in the process intended to persist history. Shutdown drains
 source Workers, detaches the history listeners, waits for pending submissions, and
-then stops the Job Worker. QueueManager closes the shared event readers.
+then stops the Job Worker. QueueManager closes the shared event readers. A
+completion or failure event still waiting to be read can leave history at the
+previous state after restart.
 
 The built-in JobQueue handles `sync` and `cleanup`. One shared BullMQ scheduler on
 the `job` queue runs cleanup daily at 00:00 UTC. Cleanup deletes records inactive

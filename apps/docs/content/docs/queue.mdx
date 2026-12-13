@@ -285,6 +285,8 @@ export class AppModule {}
 2. Subscribes to `QueueEvents` on every registered source queue and forwards deduplicated snapshots onto the internal `job` queue (`JobQueue` + `SyncProcessor` / `CleanupProcessor`), using Redis Stream IDs (`lastEventMs`, `lastEventSeq`) so out-of-order events never overwrite newer states.
 3. Registers a daily `00:00 UTC` BullMQ scheduler on the `job` queue that prunes job records inactive for more than 30 days.
 
+Job history follows live Redis events. During shutdown it waits for snapshots already received by its listeners to be queued. A completion or failure event still waiting to be read can be missed, and restarting the application does not replay it.
+
 <Callout type="info" title="Run a consumer for the internal job queue">
   Make sure at least one worker process consumes the `job` queue—either by
   running `pnpm exec nb queue start` (which starts all registered processors
