@@ -1,3 +1,46 @@
+## 8.4.0
+
+### Minor Changes
+
+- f486f9d: Add `LowercaseIdentifier`, `SnakeCaseIdentifier`, and `KebabCaseIdentifier` compile-time identifier validation types to `@nest-boot/common`, reuse `KebabCaseIdentifier` for `RoleName` and `PermissionName` in `@nest-boot/auth` (also rejecting trailing hyphens), enforce lowercase `snake_case` `field` names and required `replacement` mappings for non-entity aliases in `@nest-boot/graphql-connection`'s `ConnectionBuilder.addField()`, and rename `@nest-boot/file`'s `UserFileFilter` and `WorkspaceFileFilter` fields from `mimeType` and `createdAt` to `mime_type` and `created_at`.
+- fdb695c: Add user and workspace saved views for opt-in GraphQL connections. Apply saved definitions with `customViewId` on matching root and nested list and count fields, intersect request criteria with saved criteria, and allow per-request sort overrides. Infer user or workspace scope from the owner declared by the resource’s tenant mixin. Use `intersectConnectionFilters` to combine additional public criteria with a coerced connection filter and validate the combined predicate against the field’s active scalar. Batch concurrent saved-view reads within the same database session and visibility scope.
+- 8ce7fb7: Add a `calendarDate` option for calendar-date filters. Enable it on `date` connection fields backed by PostgreSQL `date` to preserve date-only operands in comparisons.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+
+### Patch Changes
+
+- b047351: Add the `nest-boot/graphql-require-description` ESLint rule to `@nest-boot/eslint` and add comprehensive GraphQL SDL descriptions across framework object types, interfaces, input types, enums (including enum values), connections, fields, queries, mutations, and arguments.
+- 2a4ca06: Report invalid list and count search expressions as GraphQL input errors.
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [af39c37]
+- Updated dependencies [6ed3012]
+- Updated dependencies [a12cbd2]
+- Updated dependencies [a2937fc]
+- Updated dependencies [3c9d9e2]
+- Updated dependencies [b44809d]
+- Updated dependencies [8ce7fb7]
+- Updated dependencies [2924dea]
+- Updated dependencies [b047351]
+- Updated dependencies [60b0183]
+- Updated dependencies [3f052af]
+- Updated dependencies [bc9a1c9]
+- Updated dependencies [445bc32]
+- Updated dependencies [0d798eb]
+- Updated dependencies [3f71adf]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [36e6a04]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+- Updated dependencies [2264791]
+- Updated dependencies [9f5919e]
+  - @nest-boot/common@8.2.0
+  - @nest-boot/graphql@8.2.0
+  - @nest-boot/database@8.6.0
+  - @nest-boot/request-context@8.2.0
+
 ## 8.3.0
 
 ### Minor Changes

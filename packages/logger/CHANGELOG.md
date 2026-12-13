@@ -1,3 +1,26 @@
+## 8.2.0
+
+### Minor Changes
+
+- eda8357: Upgrade `pino` to `^10.4.0` and `pino-http` to `^11.0.0`, strip query and hash segments from serialized `req.url` by default while expanding default `redact` paths to cover common sensitive headers and `req.query.*` parameters, and add a bounded `depth` option (default `5`, max `10`) to limit serialized JSON nesting depth.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+
+### Patch Changes
+
+- 64f41c8: Throw a fail-fast error when `MiddlewareManager` or `MiddlewareConfigurator` methods are invoked after NestJS has finalized HTTP middleware via `configure()`, and tighten `Logger` TypeScript call overloads (plus `{ err }` serialization when an `Error` instance is passed to non-error log levels) to reject reversed Pino `(bindings, message)` calls at compile time.
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [b44809d]
+- Updated dependencies [0d798eb]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+  - @nest-boot/common@8.2.0
+  - @nest-boot/request-context@8.2.0
+  - @nest-boot/config@8.2.0
+
 ## 8.1.0
 
 ### Minor Changes

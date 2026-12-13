@@ -1,3 +1,25 @@
+## 8.2.0
+
+### Minor Changes
+
+- 3f71adf: Allow calling `forRoot()` without options on the GraphQL, GraphQL logger, GraphQL rate limit, Mastra, and validator modules. Omitting the argument uses the same defaults as `forRoot({})`.
+- e69f217: Standardize root registration for configurable modules and remove redundant registration overrides. Register modules once with `forRoot()` or `forRootAsync(...)` in the application root and import static modules or `forFeature(...)` in feature modules. The app ESLint preset checks direct Nest Boot imports in the root module. ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
+
+### Patch Changes
+
+- Updated dependencies [211fa43]
+- Updated dependencies [f486f9d]
+- Updated dependencies [facfa9d]
+- Updated dependencies [b44809d]
+- Updated dependencies [eda8357]
+- Updated dependencies [64f41c8]
+- Updated dependencies [07b2bc2]
+- Updated dependencies [fbd73f0]
+- Updated dependencies [e69f217]
+- Updated dependencies [5045088]
+  - @nest-boot/common@8.2.0
+  - @nest-boot/logger@8.2.0
+
 ## 8.1.0
 
 ### Minor Changes
