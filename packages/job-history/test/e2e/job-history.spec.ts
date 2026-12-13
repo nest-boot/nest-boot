@@ -194,7 +194,7 @@ describe("Redis QueueEvents and Job history", () => {
     expect(row.finishedAt).toBeInstanceOf(Date);
     const client = await sync.getBackend().client;
     const sourceRead = (await client.xread([
-      { key: source.toKey("events"), id: "0-0" },
+      { key: `${source.qualifiedName}:events`, id: "0-0" },
     ])) as [string, [string, string[]][]][] | null;
     const sourceIds = new Set(
       (sourceRead?.[0]?.[1] ?? [])
@@ -350,8 +350,8 @@ describe("Redis QueueEvents and Job history", () => {
 
   it("preserves terminal event results when the original job is already removed", async () => {
     const source = producer.get(ReportsQueue);
-    const client = await source.getBackend().client;
-    await client.xadd(source.toKey("events"), "*", {
+    const client = await sync.getBackend().client;
+    await client.xadd(`${source.qualifiedName}:events`, "*", {
       event: "completed",
       jobId: "already-removed",
       returnvalue: JSON.stringify({ kept: true }),

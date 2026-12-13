@@ -1,4 +1,3 @@
-/* eslint-disable nest-boot/queue-prefer-job -- BaseJob validates submissions and forwards them to BullMQ. */
 import type { Type } from "@nestjs/common";
 import type {
   JobSchedulerTemplateOptions,
@@ -7,7 +6,7 @@ import type {
 } from "bullmq";
 import type { input, ZodObject, ZodType } from "zod";
 
-import { JOB_NAME } from "../queue.constants.js";
+import { JOB_NAME, QUEUE_REF } from "../queue.constants.js";
 import type { BaseQueue } from "../queues/base.queue.js";
 import type { JobExecution } from "../types/job-execution.type.js";
 
@@ -51,7 +50,7 @@ export abstract class BaseJob {
     opts?: JobsOptions,
   ): Promise<JobExecution<Type<J>>> {
     await this.dataSchema.parseAsync(data);
-    return await this.queue.add(this.name, data, {
+    return await this.queue[QUEUE_REF].add(this.name, data, {
       ...this.defaultJobOptions,
       ...opts,
     });
@@ -67,7 +66,7 @@ export abstract class BaseJob {
     jobs: readonly BulkItem<input<J["dataSchema"]>>[],
   ): Promise<JobExecution<Type<J>>[]> {
     await Promise.all(jobs.map(({ data }) => this.dataSchema.parseAsync(data)));
-    return await this.queue.addBulk(
+    return await this.queue[QUEUE_REF].addBulk(
       jobs.map(({ data, opts }) => ({
         name: this.name,
         data,
@@ -92,7 +91,7 @@ export abstract class BaseJob {
     opts?: JobSchedulerTemplateOptions,
   ): Promise<JobExecution<Type<J>> | undefined> {
     await this.dataSchema.parseAsync(data);
-    return await this.queue.upsertJobScheduler(id, repeat, {
+    return await this.queue[QUEUE_REF].upsertJobScheduler(id, repeat, {
       name: this.name,
       data,
       opts: { ...this.defaultJobOptions, ...opts },

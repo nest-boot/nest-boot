@@ -18,7 +18,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
-import { Job as BullmqJob, type JobProgress, type JobState } from "bullmq";
+import type { JobProgress, JobState } from "bullmq";
 
 import { JobConnection } from "../dtos/job.connection.js";
 import { Job as JobEntity } from "../entities/job.entity.js";
@@ -51,11 +51,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     @Inject(WorkspaceService)
     private readonly workspaceService: WorkspaceService | null,
     private readonly jobVisibilityService: JobVisibilityService,
-  ) {
-    this.syncJob.queue.on("error", (error) => {
-      this.logger.error(error);
-    });
-  }
+  ) {}
 
   /**
    * Reads one task belonging to the current user.
@@ -260,7 +256,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     },
     eventId: string,
   ): Promise<void> {
-    const job = await BullmqJob.fromId(source, args.jobId);
+    const job = await source.getJob(args.jobId);
     const stateValue =
       state === "progress"
         ? await job?.getState()

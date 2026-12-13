@@ -25,6 +25,12 @@ it("checks names, producer payloads and the processor signature", () => {
   // @ts-expect-error An arbitrary string cannot establish a stable identifier.
   Job(FileQueue, dynamicName);
   const job = new ImportFileJob();
+  type SubmissionMethod = "add" | "addBulk" | "upsertJobScheduler";
+  expectTypeOf<Extract<keyof FileQueue, SubmissionMethod>>().toBeNever();
+  expectTypeOf<Extract<keyof typeof job.queue, SubmissionMethod>>().toBeNever();
+  expectTypeOf<
+    Extract<keyof ImportFileJob, SubmissionMethod>
+  >().toEqualTypeOf<SubmissionMethod>();
   // @ts-expect-error id is required by the producer schema.
   void job.add({});
   expectTypeOf<

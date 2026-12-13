@@ -5,6 +5,7 @@ import {
 } from "@nest-boot/health-check";
 import { Injectable, type OnApplicationBootstrap } from "@nestjs/common";
 
+import { QUEUE_REF } from "./queue.constants.js";
 import { QueueManager } from "./queue.manager.js";
 import { BaseQueue } from "./queues/base.queue.js";
 
@@ -48,12 +49,15 @@ export class QueueHealthIndicator implements OnApplicationBootstrap {
     return await this.healthIndicator
       .check(key)
       .attempt(async ({ signal }) => {
-        if (queue.closing) {
+        if (queue[QUEUE_REF].closing) {
           throw new Error("Queue is closing");
         }
         await queue.waitUntilReady();
         signal.throwIfAborted();
-        if (queue.closing || queue.getBackend().connection.closing) {
+        if (
+          queue[QUEUE_REF].closing ||
+          queue[QUEUE_REF].getBackend().connection.closing
+        ) {
           throw new Error("Queue connection is closing");
         }
         // Share commands that outlive a timeout instead of queueing more reads.

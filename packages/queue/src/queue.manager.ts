@@ -21,6 +21,7 @@ import {
   PROCESSOR_JOB,
   QUEUE_EVENTS_REF,
   QUEUE_NAME,
+  QUEUE_REF,
   WORKER_REF,
 } from "./queue.constants.js";
 import { BaseQueue } from "./queues/base.queue.js";
@@ -193,6 +194,9 @@ export class QueueManager
       [...jobs.values()].some((job) => job.handler),
     );
     for (const queue of this.queues.values()) {
+      queue[QUEUE_REF].on("error", (error) => {
+        this.logger.error(error);
+      });
       const events = new BullmqQueueEvents(queue.name, {
         connection: queue.opts.connection,
         prefix: queue.opts.prefix,

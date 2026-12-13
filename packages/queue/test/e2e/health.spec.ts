@@ -183,8 +183,8 @@ describe("Queue health HTTP integration", () => {
       status: 200,
       body: { details: { "queue.email": { paused: false } } },
     });
-    expect(await email.getJobCountByTypes()).toBe(0);
-    expect(await upload.getJobCountByTypes()).toBe(0);
+    expect(await email.getJobs()).toHaveLength(0);
+    expect(await upload.getJobs()).toHaveLength(0);
   });
 
   it("returns 503 for a closed queue while retaining healthy queue results", async () => {

@@ -40,6 +40,9 @@ it("supports direct construction with empty default connection or explicit optio
     prefix: "custom-prefix",
   });
   try {
+    for (const method of ["add", "addBulk", "upsertJobScheduler"]) {
+      expect(defaultQueue).not.toHaveProperty(method);
+    }
     expect(defaultQueue.opts.connection).toEqual({});
     expect(customQueue.opts).toMatchObject({
       connection: { host: "localhost", port: 6381, db: 2 },

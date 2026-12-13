@@ -1,5 +1,6 @@
 import { HealthCheckRegistry } from "@nest-boot/health-check";
 
+import { QUEUE_REF } from "./queue.constants.js";
 import { QueueHealthIndicator } from "./queue.health-indicator.js";
 import type { QueueManager } from "./queue.manager.js";
 import { BaseQueue } from "./queues/base.queue.js";
@@ -21,14 +22,10 @@ describe("QueueHealthIndicator", () => {
       {
         name,
         isPaused,
+        waitUntilReady: () => ready,
+        [QUEUE_REF]: { getBackend: () => ({ connection: { closing: false } }) },
       },
     );
-    Object.defineProperty(queue, "waitUntilReady", {
-      value: () => ready,
-    });
-    Object.defineProperty(queue, "getBackend", {
-      value: () => ({ connection: { isClosing: false } }),
-    });
     return { queue, isPaused };
   }
 
@@ -63,7 +60,7 @@ describe("QueueHealthIndicator", () => {
     expect(await indicator.check("queue", queue)).toMatchObject({
       queue: { status: "down" },
     });
-    queue.closing = Promise.resolve();
+    queue[QUEUE_REF].closing = Promise.resolve();
     const closingResult = await indicator.check("queue", queue);
     expect(closingResult).toMatchObject({
       queue: { status: "down" },

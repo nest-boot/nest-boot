@@ -1,4 +1,3 @@
-/* eslint-disable nest-boot/queue-prefer-job -- An external producer drives the worker CLI in a separate process. */
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 
 import { Queue as BullmqQueue } from "bullmq";

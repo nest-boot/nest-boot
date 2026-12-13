@@ -28,7 +28,6 @@ it("forwards new events in producer-only applications without replaying retained
     readonly dataSchema = z.object({});
   }
   try {
-    // eslint-disable-next-line nest-boot/queue-prefer-job -- Seed an external event before the listener starts.
     const historical = await raw.add("send", {});
     app = await Test.createTestingModule({
       imports: [

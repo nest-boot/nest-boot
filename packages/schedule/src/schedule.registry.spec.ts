@@ -52,8 +52,8 @@ describe("ScheduleRegistry", () => {
     const queue = {
       getJobSchedulers: vi.fn().mockResolvedValue(schedulers),
       removeJobScheduler: vi.fn().mockResolvedValue(undefined),
-      upsertJobScheduler: vi.fn().mockResolvedValue(undefined),
     };
+    const upsertJobScheduler = vi.fn().mockResolvedValue(undefined);
     const reflector = {
       get: vi.fn((key: string, handler: (...args: never[]) => unknown) =>
         Reflect.getMetadata(key, handler),
@@ -89,7 +89,7 @@ describe("ScheduleRegistry", () => {
         ScheduleRegistry,
         {
           provide: RunScheduleJob,
-          useValue: Object.assign(new RunScheduleJob(), { queue }),
+          useValue: { queue, upsertJobScheduler },
         },
         {
           provide: Reflector,
@@ -115,6 +115,7 @@ describe("ScheduleRegistry", () => {
       discoveryService,
       metadataScanner,
       provider,
+      upsertJobScheduler,
       queue,
       reflector,
       registry,
@@ -130,10 +131,10 @@ describe("ScheduleRegistry", () => {
   });
 
   it("registers schedules when the Nest application initializes", async () => {
-    const { queue, moduleRef } = await createRegistry();
+    const { queue, upsertJobScheduler, moduleRef } = await createRegistry();
     await moduleRef.init();
     expect(queue.getJobSchedulers).toHaveBeenCalledOnce();
-    expect(queue.upsertJobScheduler).toHaveBeenCalledTimes(2);
+    expect(upsertJobScheduler).toHaveBeenCalledTimes(2);
     await moduleRef.close();
   });
 
@@ -144,10 +145,8 @@ describe("ScheduleRegistry", () => {
     await expect(registry.onApplicationBootstrap()).rejects.toBe(failure);
   });
   it("should discover decorated methods, clean stale schedulers, and register schedules", async () => {
-    const { controller, queue, registry } = await createRegistry(
-      undefined,
-      undefined,
-      [
+    const { controller, queue, upsertJobScheduler, registry } =
+      await createRegistry(undefined, undefined, [
         {
           key: "Old.cron",
           name: "run",
@@ -163,8 +162,7 @@ describe("ScheduleRegistry", () => {
           name: "run",
           pattern: "*/5 * * * *",
         },
-      ],
-    );
+      ]);
 
     await registry.register();
     await registry.get("ControllerSchedules.syncUsers")?.handler();
@@ -173,33 +171,23 @@ describe("ScheduleRegistry", () => {
     expect(queue.removeJobScheduler).toHaveBeenCalledTimes(2);
     expect(queue.removeJobScheduler).toHaveBeenCalledWith("Old.cron");
     expect(queue.removeJobScheduler).toHaveBeenCalledWith("Old.interval");
-    expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
+    expect(upsertJobScheduler).toHaveBeenCalledWith(
       "ControllerSchedules.syncUsers",
       {
         pattern: "*/5 * * * *",
         tz: "Asia/Shanghai",
       },
-      {
-        name: "run",
-        data: { name: "ControllerSchedules.syncUsers" },
-        opts: {
-          attempts: 2,
-        },
-      },
+      { name: "ControllerSchedules.syncUsers" },
+      { attempts: 2 },
     );
-    expect(queue.upsertJobScheduler).toHaveBeenCalledWith(
+    expect(upsertJobScheduler).toHaveBeenCalledWith(
       "ProviderSchedules.refreshCache",
       {
         every: 1000,
         tz: "UTC",
       },
-      {
-        name: "run",
-        data: { name: "ProviderSchedules.refreshCache" },
-        opts: {
-          removeOnComplete: true,
-        },
-      },
+      { name: "ProviderSchedules.refreshCache" },
+      { removeOnComplete: true },
     );
   });
 });

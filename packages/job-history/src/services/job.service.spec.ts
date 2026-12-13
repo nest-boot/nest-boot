@@ -1,4 +1,4 @@
-import { EventEmitter } from "node:events";
+import type { EventEmitter } from "node:events";
 
 import type { EntityManager } from "@mikro-orm/core";
 import { User } from "@nest-boot/auth";
@@ -34,7 +34,6 @@ vi.mock("bullmq", async (original) => {
   const { EventEmitter } = await import("node:events");
   return {
     ...actual,
-    Job: { fromId: findJob },
     QueueEvents: class extends EventEmitter {
       close = vi.fn().mockResolvedValue(undefined);
       run = vi.fn().mockResolvedValue(undefined);
@@ -64,6 +63,7 @@ function source(name: string): BaseQueue {
   const queue = Object.assign(Object.create(BaseQueue.prototype) as BaseQueue, {
     name,
     qualifiedName: `test:${name}`,
+    getJob: findJob,
     opts: { connection: { host: "127.0.0.1" }, prefix: "test" },
   });
   Object.defineProperty(queue, "queueEvents", {
@@ -82,11 +82,6 @@ function createService(sources: BaseQueue[], workspaceEnabled = true) {
     .fn<(...args: unknown[]) => Promise<void>>()
     .mockResolvedValue(undefined);
   const upsertJobScheduler = vi.fn().mockResolvedValue(undefined);
-  const queue = Object.assign(new EventEmitter(), {
-    name: "job",
-    add,
-    upsertJobScheduler,
-  });
   const manager = {
     getQueues: () => sources,
     stop: vi
@@ -97,8 +92,8 @@ function createService(sources: BaseQueue[], workspaceEnabled = true) {
   const service = new JobService(
     testRepositories({}).job,
     {} as EntityManager,
-    Object.assign(new SyncJob(), { queue }),
-    Object.assign(new CleanupJob(), { queue }),
+    Object.assign(new SyncJob(), { queue: { name: "job" }, add }),
+    Object.assign(new CleanupJob(), { upsertJobScheduler }),
     manager as unknown as QueueManager,
     auth.users,
     workspaceEnabled ? auth.workspaces : null,
@@ -127,7 +122,7 @@ it("subscribes to existing business readers and skips its own queue", async () =
   expect(upsertJobScheduler).toHaveBeenCalledExactlyOnceWith(
     "cleanup",
     { pattern: "0 0 * * *", tz: "UTC" },
-    { name: "cleanup", data: {}, opts: {} },
+    {},
   );
   expect(readers.map((reader) => reader.name)).toEqual(["email", "reports"]);
   expect(readers[0].listenerCount("waiting")).toBe(1);
@@ -161,7 +156,6 @@ it.each([
       readers[0].emit(event, { jobId: "42", ...args }, "2000-3");
       await vi.waitFor(() => {
         expect(add).toHaveBeenCalledExactlyOnceWith(
-          "sync",
           {
             eventId: "2000-3",
             data: { queue: "email", jobId: "42", ...expected },
@@ -201,7 +195,6 @@ it.each(["waiting", "progress"])(
       readers[0].emit(event, { jobId: "42", data: 80 }, "2000-3");
       await vi.waitFor(() => {
         expect(add).toHaveBeenCalledWith(
-          "sync",
           {
             eventId: "2000-3",
             data: {
@@ -243,7 +236,7 @@ it("logs a failed snapshot submission and continues forwarding later events", as
     await vi.waitFor(() => {
       expect(add).toHaveBeenCalledTimes(2);
     });
-    expect(add.mock.calls[1][1]).toMatchObject({
+    expect(add.mock.calls[1][0]).toMatchObject({
       eventId: "2000-2",
       data: { jobId: "2" },
     });

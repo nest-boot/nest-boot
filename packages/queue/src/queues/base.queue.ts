@@ -1,5 +1,6 @@
 import { Inject, type OnApplicationShutdown, Optional } from "@nestjs/common";
 import {
+  type JobType,
   Queue as BullmqQueue,
   type QueueEvents as BullmqQueueEvents,
   type Worker,
@@ -8,16 +9,14 @@ import {
 import {
   QUEUE_EVENTS_REF,
   QUEUE_OPTIONS_BINDER,
+  QUEUE_REF,
   WORKER_REF,
 } from "../queue.constants.js";
 import type { QueueOptions } from "../types/queue-options.type.js";
 import { getQueueName } from "../utils/get-queue-name.util.js";
 
 /** Redis queue with shared producer and Worker options and managed shutdown. */
-export abstract class BaseQueue
-  extends BullmqQueue
-  implements OnApplicationShutdown
-{
+export abstract class BaseQueue implements OnApplicationShutdown {
   private static readonly pendingModuleOptions = new WeakMap<
     abstract new (...args: never[]) => unknown,
     QueueOptions[]
@@ -41,7 +40,11 @@ export abstract class BaseQueue
     }
   }
 
-  declare opts: BullmqQueue["opts"] & QueueOptions;
+  /** @internal */
+  readonly [QUEUE_REF]: BullmqQueue;
+  readonly opts: BullmqQueue["opts"] & QueueOptions;
+  readonly name: string;
+  readonly qualifiedName: string;
   /** @internal */
   [WORKER_REF]?: Worker;
 
@@ -87,7 +90,82 @@ export abstract class BaseQueue
     if (defaults?.settings) {
       merged.settings = { ...defaults.settings, ...options.settings };
     }
-    super(name, merged);
+    const queue = new BullmqQueue(name, merged);
+    this[QUEUE_REF] = queue;
+    this.name = queue.name;
+    this.qualifiedName = queue.qualifiedName;
+    this.opts = queue.opts;
+  }
+
+  /** @returns A promise that resolves when the queue is ready. */
+  waitUntilReady() {
+    return this[QUEUE_REF].waitUntilReady();
+  }
+
+  /** @returns Whether processing is paused. */
+  isPaused() {
+    return this[QUEUE_REF].isPaused();
+  }
+
+  /** @returns A promise that resolves once processing is paused. */
+  pause() {
+    return this[QUEUE_REF].pause();
+  }
+
+  /** @returns A promise that resolves once processing resumes. */
+  resume() {
+    return this[QUEUE_REF].resume();
+  }
+
+  /**
+   * @param id - Job identifier within this queue.
+   * @returns The stored job, if present.
+   */
+  getJob(id: string) {
+    return this[QUEUE_REF].getJob(id);
+  }
+
+  /**
+   * @param types - Job states to include.
+   * @param start - First result index.
+   * @param end - Last result index.
+   * @param asc - Return jobs in ascending order.
+   * @returns Jobs matching the requested states and range.
+   */
+  getJobs(
+    types?: JobType | JobType[],
+    start?: number,
+    end?: number,
+    asc?: boolean,
+  ) {
+    return this[QUEUE_REF].getJobs(types, start, end, asc);
+  }
+
+  /**
+   * @param start - First result index.
+   * @param end - Last result index.
+   * @returns Delayed jobs within the range.
+   */
+  getDelayed(start?: number, end?: number) {
+    return this[QUEUE_REF].getDelayed(start, end);
+  }
+
+  /**
+   * @param start - First result index.
+   * @param end - Last result index.
+   * @param asc - Return schedulers in ascending order.
+   * @returns Registered schedulers within the range.
+   */
+  getJobSchedulers(start?: number, end?: number, asc?: boolean) {
+    return this[QUEUE_REF].getJobSchedulers(start, end, asc);
+  }
+
+  /**
+   * @param id - Scheduler identifier within this queue.
+   * @returns Whether a scheduler was removed.
+   */
+  removeJobScheduler(id: string) {
+    return this[QUEUE_REF].removeJobScheduler(id);
   }
 
   /** @returns The event reader after QueueManager initializes; reading starts at application bootstrap. */
@@ -106,12 +184,12 @@ export abstract class BaseQueue
   }
 
   /** Closes the event reader and queue connection. */
-  override async close(): Promise<void> {
+  async close(): Promise<void> {
     try {
       await this[QUEUE_EVENTS_REF]?.close();
     } finally {
       this[QUEUE_EVENTS_REF] = undefined;
-      await super.close();
+      await this[QUEUE_REF].close();
     }
   }
 }
