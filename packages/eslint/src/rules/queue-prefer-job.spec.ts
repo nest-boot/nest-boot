@@ -29,6 +29,10 @@ tester.run("queue-prefer-job", rule, {
     "class Queue { add() {} } new Queue().add(); new Set<number>().add(1);",
     setup +
       "class CustomQueue extends ReportQueue { static add() {} } CustomQueue.add();",
+    setup +
+      'import { expect } from "vitest"; expect(reports.add).not.toHaveBeenCalled();',
+    setup +
+      'const { add: enqueue } = reports; enqueue.call(reports, "report", {});',
   ],
   invalid: [
     {
@@ -57,11 +61,8 @@ tester.run("queue-prefer-job", rule, {
     {
       code:
         setup +
-        "const { add: enqueue } = reports; const submit = reports.addBulk.bind(reports);",
-      errors: [
-        { messageId: "preferJob", data: { method: "add" } },
-        { messageId: "preferJob", data: { method: "addBulk" } },
-      ],
+        'function submit(queue: Pick<RedisQueue, "add">) { return queue.add("report", {}); }',
+      errors: [{ messageId: "preferJob", data: { method: "add" } }],
     },
   ],
 });

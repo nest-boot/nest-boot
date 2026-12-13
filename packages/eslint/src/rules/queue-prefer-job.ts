@@ -1,38 +1,10 @@
-import {
-  AST_NODE_TYPES,
-  ASTUtils,
-  ESLintUtils,
-  type TSESTree,
-} from "@typescript-eslint/utils";
-import { isTypeReference } from "ts-api-utils";
-import type ts from "typescript";
+import { AST_NODE_TYPES, ESLintUtils } from "@typescript-eslint/utils";
+import ts from "typescript";
 
 import { createRule } from "../utils/createRule.js";
-import { getSymbolOriginName } from "../utils/imports.js";
+import { findEnclosingPackage } from "../utils/package-origin.js";
 
 const submissionMethods = new Set(["add", "addBulk", "upsertJobScheduler"]);
-
-/**
- * Checks instance types, including subclasses, constrained generics and nullable queues.
- * @param type - Type of the object providing the method.
- * @param checker - TypeScript type checker.
- * @returns Whether the object can be a BullMQ queue instance.
- */
-function isQueue(type: ts.Type, checker: ts.TypeChecker): boolean {
-  const apparent = checker.getApparentType(type);
-  if (apparent.isUnionOrIntersection()) {
-    return apparent.types.some((part) => isQueue(part, checker));
-  }
-  const instance = isTypeReference(apparent) ? apparent.target : apparent;
-  if (instance.getConstructSignatures().length) {
-    return false;
-  }
-  const symbol = instance.getSymbol();
-  return (
-    (!!symbol && getSymbolOriginName(symbol, "bullmq") === "Queue") ||
-    (instance.getBaseTypes()?.some((base) => isQueue(base, checker)) ?? false)
-  );
-}
 
 export default createRule({
   name: "queue-prefer-job",
@@ -53,41 +25,35 @@ export default createRule({
     const services = ESLintUtils.getParserServices(context);
     const checker = services.program.getTypeChecker();
 
-    /**
-     * Reports a submission method accessed on, or destructured from, a queue.
-     * @param node - Member access or destructuring property.
-     * @param receiver - Expression or pattern whose type identifies the queue.
-     */
-    function check(
-      node: TSESTree.MemberExpression | TSESTree.Property,
-      receiver: TSESTree.Node,
-    ) {
-      const method = ASTUtils.getPropertyName(
-        node,
-        node.computed ? context.sourceCode.getScope(node) : undefined,
-      );
-      if (
-        method &&
-        submissionMethods.has(method) &&
-        isQueue(services.getTypeAtLocation(receiver), checker)
-      ) {
-        context.report({
-          node:
-            node.type === AST_NODE_TYPES.MemberExpression
-              ? node.property
-              : node.key,
-          messageId: "preferJob",
-          data: { method },
-        });
-      }
-    }
-
     return {
-      MemberExpression(node) {
-        check(node, node.object);
-      },
-      "ObjectPattern > Property"(node: TSESTree.Property) {
-        check(node, node.parent);
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type !== AST_NODE_TYPES.MemberExpression ||
+          (!callee.computed && !submissionMethods.has(callee.property.name))
+        ) {
+          return;
+        }
+
+        const declaration = checker
+          .getResolvedSignature(services.esTreeNodeToTSNodeMap.get(node))
+          ?.getDeclaration();
+        if (
+          declaration &&
+          ts.isMethodDeclaration(declaration) &&
+          ts.isIdentifier(declaration.name) &&
+          submissionMethods.has(declaration.name.text) &&
+          ts.isClassDeclaration(declaration.parent) &&
+          declaration.parent.name?.text === "Queue" &&
+          findEnclosingPackage(declaration.getSourceFile().fileName)?.name ===
+            "bullmq"
+        ) {
+          context.report({
+            node: callee.property,
+            messageId: "preferJob",
+            data: { method: declaration.name.text },
+          });
+        }
       },
     };
   },

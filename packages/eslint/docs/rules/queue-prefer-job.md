@@ -8,7 +8,7 @@
 
 <!-- end auto-generated rule header -->
 
-Use the injected job provider for `add`, `addBulk`, and `upsertJobScheduler` so the job's payload schema and defaults apply. The rule checks BullMQ queue instances and their subclasses, including the queue exposed by a job provider. Queue management methods such as `getJob` and `getDelayed` remain available.
+Use the injected job provider for `add`, `addBulk`, and `upsertJobScheduler` so the job's payload schema and defaults apply. The rule checks direct method calls, including calls through a queue subclass, `job.queue`, or a narrowed type such as `Pick<Queue, "add">`. Reading a method in a test assertion is allowed. Queue management methods such as `getJob` and `getDelayed` remain available.
 
 ## Examples
 
