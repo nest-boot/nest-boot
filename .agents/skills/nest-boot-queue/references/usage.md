@@ -24,8 +24,8 @@ import { EmailQueue } from "../queues/email.queue.js";
 export class SendEmailJob extends BaseJob {
   readonly dataSchema = z.object({ to: z.email() });
 
-  constructor(config: ConfigService) {
-    super({ attempts: config.get<number>("email.attempts") ?? 3 });
+  constructor(configService: ConfigService) {
+    super({ attempts: configService.get<number>("email.attempts") ?? 3 });
   }
 }
 ```
@@ -39,10 +39,10 @@ import { NotificationService } from "../services/notification.service.js";
 
 @Processor(SendEmailJob)
 export class SendEmailProcessor {
-  constructor(private readonly notifications: NotificationService) {}
+  constructor(private readonly notificationService: NotificationService) {}
 
   async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
-    await this.notifications.deliverEmail(job.data.to);
+    await this.notificationService.deliverEmail(job.data.to);
   }
 }
 ```

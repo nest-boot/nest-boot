@@ -115,8 +115,8 @@ import { EmailQueue } from "../queues/email.queue.js";
 export class SendEmailJob extends BaseJob {
   readonly dataSchema = z.object({ to: z.email() });
 
-  constructor(config: ConfigService) {
-    super({ attempts: config.get<number>("email.attempts") ?? 3 });
+  constructor(configService: ConfigService) {
+    super({ attempts: configService.get<number>("email.attempts") ?? 3 });
   }
 }
 ```
@@ -129,10 +129,10 @@ import { NotificationService } from "../services/notification.service.js";
 
 @Processor(SendEmailJob)
 export class SendEmailProcessor {
-  constructor(private readonly notifications: NotificationService) {}
+  constructor(private readonly notificationService: NotificationService) {}
 
   async process(job: JobExecution<typeof SendEmailJob>): Promise<void> {
-    await this.notifications.deliverEmail(job.data.to);
+    await this.notificationService.deliverEmail(job.data.to);
   }
 }
 ```
@@ -238,7 +238,7 @@ export class ReportGenerationService {
 }
 ```
 
-## 持久化任务历史与 GraphQL (`@nest-boot/job-history`)
+## 持久化任务历史与 GraphQL (`@nest-boot/job-history`) [#persisted-job-history-and-graphql-queries]
 
 如果客户端需要通过 GraphQL 轮询或分页查询后台任务的执行状态与进度，请安装 `@nest-boot/job-history`：
 

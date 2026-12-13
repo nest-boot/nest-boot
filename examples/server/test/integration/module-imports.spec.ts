@@ -413,7 +413,7 @@ describe('application layers', () => {
     ).toBe(false);
   });
 
-  it('requires QueueModule in @Module imports when registering queue, job or processor providers', async () => {
+  it('requires QueueModule in the module that provides the queue', async () => {
     const [missingResult] = await typedLint.lintText(
       [
         "import { BaseJob, Job, BaseQueue, Processor, Queue } from '@nest-boot/queue';",
