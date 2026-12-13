@@ -143,7 +143,9 @@ export class SendEmailProcessor {
 
 `EmailQueue` 默认命名为 `email`，`SendEmailJob` 默认为 `send-email`。显式名称必须是 kebab-case 字符串字面量。重命名类时，显式指定原名称可以继续消费 Redis 中已有的任务。
 
-注入 `SendEmailJob` 后调用 `sendEmailJob.add({ to }, { attempts: 4 })`。优先使用本次调用的选项，其次是传给 Job 构造函数 `super(...)` 的默认值，最后是队列默认值。`addBulk([{ data, opts }])` 和 `upsertJobScheduler(id, repeat, data, opts?)` 使用相同的优先顺序。
+普通任务调用 `add(data, opts)` 时，本次传入的选项优先于 Job 构造函数 `super(...)` 的默认值，其次才使用队列的 `defaultJobOptions`。`addBulk([{ data, opts }])` 对每条任务分别应用这个顺序。例如，Job 默认最多尝试 3 次，调用 `sendEmailJob.add({ to }, { attempts: 4 })` 就把这条任务改为最多尝试 4 次。
+
+定时任务使用 `upsertJobScheduler(id, repeat, data, opts?)`。模板支持的 `attempts`、`backoff`、`removeOnComplete` 等选项沿用相同的优先顺序。BullMQ 根据 `repeat` 计算每次任务的到期时间，并生成任务 ID。例如，即使 Job 默认设置了 60 秒的 `delay`，每小时整点的 cron 仍在整点到期。模板不支持 `delay`、`jobId`、`deduplication` 和 `repeat`。再次传入同一个调度器 `id` 会更新已有的调度计划。[BullMQ 定时任务文档](https://docs.bullmq.io/guide/job-schedulers/)
 
 有返回值的任务声明 `resultSchema`。装饰器在编译期检查处理器签名。投递、消费和完成时使用 Zod 校验原始 JSON 值。处理器收到的是由 `z.input` 推导的原生 BullMQ Job，调用 `updateData()` 后重试也会重新校验。直接使用队列的 BullMQ 方法会跳过 Job 的投递校验和默认选项，Worker 在消费时仍会校验载荷。
 
