@@ -5,6 +5,8 @@ description: "在 Redis 和 BullMQ 上定义、投递和消费类型安全的后
 
 使用 `@nest-boot/queue` 定义 Job 和 Processor，在业务服务中注入 Job 进行投递，并通过 CLI 启动 Worker。
 
+查询任务进度和历史记录，见[任务历史](/docs/job-history)。
+
 ## 安装
 
 安装 `@nest-boot/queue` 及其运行时与 CLI 对等依赖：
@@ -267,7 +269,3 @@ export class ReportGenerationService {
   }
 }
 ```
-
-## 持久化任务历史与 GraphQL (`@nest-boot/job-history`) [#persisted-job-history-and-graphql-queries]
-
-需要让用户或工作区成员通过 GraphQL 查看后台任务进度时，见[任务历史](/docs/job-history)。

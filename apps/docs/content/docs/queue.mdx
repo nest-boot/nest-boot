@@ -5,6 +5,8 @@ description: "Define, submit, and consume typed background jobs with BullMQ and 
 
 Use `@nest-boot/queue` to define jobs and processors, inject jobs into services for submission, and start workers from the CLI.
 
+For job progress and history queries, see [Job History](/docs/job-history).
+
 ## Installation
 
 Install `@nest-boot/queue` together with its runtime and CLI peer dependencies:
@@ -269,7 +271,3 @@ export class ReportGenerationService {
   }
 }
 ```
-
-## Persisted Job History & GraphQL (`@nest-boot/job-history`) [#persisted-job-history-and-graphql-queries]
-
-To let users or workspace members read job progress over GraphQL, see [Job History](/docs/job-history).
