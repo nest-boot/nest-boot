@@ -413,15 +413,15 @@ describe('application layers', () => {
     ).toBe(false);
   });
 
-  it('requires QueueModule in @Module imports when registering queue or processor providers', async () => {
+  it('requires QueueModule in @Module imports when registering queue, job or processor providers', async () => {
     const [missingResult] = await typedLint.lintText(
       [
         "import { BaseJob, Job, BaseQueue, Processor, Queue } from '@nest-boot/queue';",
         "import { Module } from '@nestjs/common';",
-        '@Queue() class SampleQueue extends BaseQueue {}',
         'import { z } from "zod";',
+        '@Queue() class SampleQueue extends BaseQueue {}',
         '@Job(SampleQueue) class SampleJob extends BaseJob { readonly dataSchema = z.object({}); }',
-        '@Processor(SampleJob) class SampleProcessor { async process(_job: import("@nest-boot/queue").JobExecution<typeof SampleJob>): Promise<void> {} }',
+        '@Processor(SampleJob) class SampleProcessor { async process(): Promise<void> {} }',
         '@Module({ providers: [SampleQueue, SampleJob, SampleProcessor] })',
         'export class IssueModule {}',
       ].join('\n'),
@@ -437,10 +437,10 @@ describe('application layers', () => {
       [
         "import { BaseJob, Job, BaseQueue, Processor, Queue, QueueModule } from '@nest-boot/queue';",
         "import { Module } from '@nestjs/common';",
-        '@Queue() class SampleQueue extends BaseQueue {}',
         'import { z } from "zod";',
+        '@Queue() class SampleQueue extends BaseQueue {}',
         '@Job(SampleQueue) class SampleJob extends BaseJob { readonly dataSchema = z.object({}); }',
-        '@Processor(SampleJob) class SampleProcessor { async process(_job: import("@nest-boot/queue").JobExecution<typeof SampleJob>): Promise<void> {} }',
+        '@Processor(SampleJob) class SampleProcessor { async process(): Promise<void> {} }',
         '@Module({ imports: [QueueModule], providers: [SampleQueue, SampleJob, SampleProcessor] })',
         'export class IssueModule {}',
       ].join('\n'),

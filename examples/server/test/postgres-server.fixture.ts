@@ -286,7 +286,7 @@ export function createPostgresE2eContext() {
   }
 
   /**
-   * Runs jobs through the same queue worker for the duration of this test.
+   * Promotes the next registered executions so retention runs without waiting for the hour.
    * @param names - Registered retention schedule names.
    */
   async function runRetentionSchedules(names: string[]) {
@@ -305,9 +305,14 @@ export function createPostgresE2eContext() {
         ),
       ),
     );
+    const delayed = await queue.getDelayed();
     for (const name of names) {
-      const job = await queue.add('run', { name });
-      await job.waitUntilFinished(queue.queueEvents, 5_000);
+      const job = delayed.find((entry) => entry.repeatJobKey === name);
+      assert.isDefined(job, `Expected a scheduled execution for ${name}`);
+      await Promise.all([
+        job.waitUntilFinished(queue.queueEvents, 5_000),
+        job.promote(),
+      ]);
     }
   }
 
