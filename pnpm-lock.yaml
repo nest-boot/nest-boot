@@ -40,9 +40,6 @@ importers:
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/config':
-        specifier: ^12.1.1
-        version: 12.1.1
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
@@ -911,13 +908,6 @@ importers:
         version: 5.1.2
 
   packages/config:
-    dependencies:
-      '@nest-boot/common':
-        specifier: workspace:^
-        version: link:../common
-      '@nestjs/config':
-        specifier: ^12.1.1
-        version: 12.1.1
     devDependencies:
       '@nest-boot/eslint':
         specifier: workspace:^
@@ -958,9 +948,6 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2
-      zod:
-        specifier: ^4.3.6
-        version: 4.6.7
 
   packages/crypt:
     dependencies:
@@ -1289,9 +1276,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.1
         version: 5.1.1
-      dotenv:
-        specifier: ^17.2.3
-        version: 17.2.3
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -1876,9 +1860,6 @@ importers:
       '@nest-boot/common':
         specifier: workspace:^
         version: link:../common
-      '@nest-boot/config':
-        specifier: workspace:^
-        version: link:../config
       graphql-query-complexity:
         specifier: ^2.0.0
         version: 2.0.0
@@ -5026,9 +5007,6 @@ packages:
 
   '@nestjs/common@12.6.2':
     resolution: {integrity: sha512-pCJOaWNCTeRtd4B8V3/F95OOvO+1d1+VypTUqe1Mf+pBqKnPRjNWv7FUvNOe2k3D4xivi/1Kl0Nnl16bBCjJGA==}
-
-  '@nestjs/config@12.1.1':
-    resolution: {integrity: sha512-e9DrgYbF0NBM6TU9tl6Q645kgzwaJ1fC+M1YYu7KX61+q2nSYm31CqlZmRel5ouhcSa5gaoGO1tMqeelreIBpw==}
 
   '@nestjs/core@12.6.2':
     resolution: {integrity: sha512-WcY8hk9PI0JdgK5k9gZZ6khSCJOkraV/bLtCuK8UYbeGLLoM3xkAWm62aRB65ZaWMEgFqaoTsnmdQzh9V88J6A==}
@@ -8339,22 +8317,9 @@ packages:
     resolution: {integrity: sha512-tE7ztYzXHIeyvc7N+hR3oi7FIbf/NIjVP9hmAt3yMXzrQ072/fpjGLx2GxNxGxUl5V73MEqYzioOMoVhGMJ5cA==}
     engines: {node: '>=10'}
 
-  dotenv-expand@13.0.0:
-    resolution: {integrity: sha512-aBfBS8eYIeXmpHI9ThIlA7/WLq+SLt18iXUZhb52rW89QLKQFoIpPG1bPeewoPZsTyjSSO3T7234FBVUM1V2rA==}
-    engines: {node: '>=12'}
-
-  dotenv@17.2.3:
-    resolution: {integrity: sha512-JVUnt+DUIzu87TABbhPmNfVdBDt18BLOWjMUFJMSi/Qqg7NTYtabbvSNJGOJ7afbRuv9D/lngizHtP7QyLQ+9w==}
-    engines: {node: '>=12'}
-
   dotenv@17.4.2:
     resolution: {integrity: sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw==}
     engines: {node: '>=12'}
-
-  dotenv@18.0.3:
-    resolution: {integrity: sha512-/8CJTyL817qPnfbQrJgOEcrU3fDrJkRIoXBE566wHuvIXKOCHUZhPqGPbCPi9SogjdGnreF0TlvnTgK6J/8zpA==}
-    engines: {node: '>=12'}
-    hasBin: true
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -15111,13 +15076,6 @@ snapshots:
       tslib: 2.9.1
       uid: 2.0.2
 
-  '@nestjs/config@12.1.1':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-      dotenv: 18.0.3
-      dotenv-expand: 13.0.0
-      es-toolkit: 1.53.1
-
   '@nestjs/core@12.6.2':
     dependencies:
       fast-safe-stringify: 2.1.1
@@ -18680,15 +18638,7 @@ snapshots:
     dependencies:
       is-obj: 2.0.0
 
-  dotenv-expand@13.0.0:
-    dependencies:
-      dotenv: 17.4.2
-
-  dotenv@17.2.3: {}
-
   dotenv@17.4.2: {}
-
-  dotenv@18.0.3: {}
 
   dunder-proto@1.0.1:
     dependencies:

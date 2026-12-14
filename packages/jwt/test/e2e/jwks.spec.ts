@@ -31,6 +31,7 @@ import { Test } from "@nestjs/testing";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import { type Observable } from "rxjs";
 
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { Jwk } from "../../src/entities/jwk.entity.js";
 import type { JwtModuleExtrasOptions } from "../../src/interfaces/jwt-module-extras-options.interface.js";
 import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.interface.js";
@@ -603,8 +604,7 @@ describe("standalone JWT module", () => {
       expect(decodeJwt(await explicit.sign({}, claims)).iss).toBe(
         "https://explicit.example",
       );
-      const emptyConfig = new ConfigService({});
-      Reflect.set(emptyConfig, "skipProcessEnv", true);
+      const emptyConfig = createConfigStub({});
       expect(
         () =>
           new JwtService(

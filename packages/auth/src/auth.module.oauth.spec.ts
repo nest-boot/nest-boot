@@ -35,7 +35,7 @@ function getAuthProvider() {
       (createAuthInstance as (...params: unknown[]) => unknown)(
         resolveAuthModuleOptions(
           options as AuthModuleOptions,
-          new ConfigService(),
+          ConfigService.instance,
         ),
         ...rest,
       ),

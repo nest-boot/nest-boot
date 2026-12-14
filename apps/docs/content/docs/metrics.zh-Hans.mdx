@@ -33,7 +33,7 @@ import { OrderModule } from "./order/order.module.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     MetricsModule.forRootAsync({
       path: "/metrics",
       decorators: [Public()],

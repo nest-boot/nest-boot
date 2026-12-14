@@ -1,8 +1,9 @@
 import { S3Client } from "@aws-sdk/client-s3";
-import { ConfigModule } from "@nest-boot/config";
+import { ConfigService } from "@nest-boot/config";
 import { Injectable, Module } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { FileModule } from "../../src/file.module.js";
 import * as publicApi from "../../src/index.js";
 import { FileService } from "../../src/index.js";
@@ -225,22 +226,19 @@ describe("FileModule", () => {
     vi.stubEnv("S3_BUCKET", "ambient-bucket");
 
     const module = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({
-          ignoreEnvFile: true,
-          skipProcessEnv: true,
-          validate: () => ({
-            APP_SECRET:
-              "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
-            APP_URL: "https://config.example.com",
-            S3_BUCKET: "config-bucket",
-            S3_ROOT_PATH: "config-root",
-          }),
+      imports: [FileTestModule, FileModule],
+    })
+      .overrideProvider(ConfigService)
+      .useValue(
+        createConfigStub({
+          APP_SECRET:
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
+          APP_URL: "https://config.example.com",
+          S3_BUCKET: "config-bucket",
+          S3_ROOT_PATH: "config-root",
         }),
-        FileTestModule,
-        FileModule,
-      ],
-    }).compile();
+      )
+      .compile();
     modules.push(module);
     const storage = module.get(FileStorageService);
 

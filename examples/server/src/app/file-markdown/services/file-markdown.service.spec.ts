@@ -38,7 +38,7 @@ beforeAll(async () => {
   vi.stubEnv('APP_SECRET', randomBytes(32).toString('base64url'));
   moduleRef = await Test.createTestingModule({
     imports: [
-      ConfigModule.forRoot({ cache: false, ignoreEnvFile: true }),
+      ConfigModule,
       DatabaseModule.forRoot({
         driver: PgliteDriver,
         dbName: 'memory://',

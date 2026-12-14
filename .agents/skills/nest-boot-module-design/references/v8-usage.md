@@ -30,10 +30,9 @@ export default [...app];
 
 ## Environment Configuration (`@nest-boot/config`)
 
-`ConfigModule` loads `.testing.env` when `NODE_ENV === "testing"` and `.env` otherwise, with `expandVariables: true` and `cache: true`.
+Import the static `ConfigModule` directly in modules that inject `ConfigService`. Standalone scripts can call `ConfigService.get` and `ConfigService.getOrThrow` on the same singleton. The first access loads the working directory's optional `.env` using `process.loadEnvFile()` in every environment. Existing process variables take precedence. Values are strings and `${VAR}` is literal text.
 
-- Import `ConfigModule` directly in any feature module that injects `ConfigService`.
-- Use `ConfigModule.forRoot({ validationSchema })` in `AppModule` when validating startup variables with Zod, or `ConfigModule.forFeature(registerAs("billing", () => ({ ... })))` for typed namespaced slices.
+- Parse typed settings in the provider that owns them.
 - Decide optional module imports before Nest scans the application. When a flag comes from an injected provider, use it in the provider factory to configure behavior.
 
 ## Application startup

@@ -1,8 +1,3 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-import { ConfigModule } from "@nest-boot/config";
 import { Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
@@ -49,15 +44,9 @@ it("initializes Redis queue infrastructure without database, GraphQL, auth or sc
   }
 });
 
-it("awaits asynchronous ConfigModule loading before constructing queues and merges QueueModuleOptions", async () => {
-  const envDir = await mkdtemp(join(tmpdir(), "nest-boot-queue-env-"));
-  const envFile = join(envDir, ".custom.env");
-  await writeFile(
-    envFile,
-    "REDIS_URL=redis://env-host:6385/4\nQUEUE_PREFIX=env-prefix\n",
-  );
-  vi.stubEnv("REDIS_URL", undefined);
-  vi.stubEnv("QUEUE_PREFIX", undefined);
+it("reads environment values when constructing queues and merges QueueModuleOptions", async () => {
+  vi.stubEnv("REDIS_URL", "redis://env-host:6385/4");
+  vi.stubEnv("QUEUE_PREFIX", "env-prefix");
 
   @Queue("alpha")
   class AlphaQueue extends BaseQueue {}
@@ -79,32 +68,23 @@ it("awaits asynchronous ConfigModule loading before constructing queues and merg
   })
   class FeatureQueueModule {}
 
-  const fromAsyncConfig = await Test.createTestingModule({
-    imports: [
-      FeatureQueueModule,
-      ConfigModule.forRootAsync({
-        useFactory: async () => {
-          await new Promise((resolve) => setTimeout(resolve, 25));
-          return { envFilePath: envFile };
-        },
-      }),
-    ],
+  const fromEnvironment = await Test.createTestingModule({
+    imports: [FeatureQueueModule],
   }).compile();
 
   try {
-    await fromAsyncConfig.init();
-    expect(fromAsyncConfig.get(AlphaQueue).opts).toMatchObject({
+    await fromEnvironment.init();
+    expect(fromEnvironment.get(AlphaQueue).opts).toMatchObject({
       prefix: "env-prefix",
       connection: { host: "env-host", port: 6385, db: 4 },
     });
-    expect(fromAsyncConfig.get(BetaQueue).opts).toMatchObject({
+    expect(fromEnvironment.get(BetaQueue).opts).toMatchObject({
       prefix: "beta-override",
       connection: { host: "env-host", port: 6385, db: 4 },
       defaultJobOptions: { attempts: 5 },
     });
   } finally {
-    await fromAsyncConfig.close();
-    await rm(envDir, { recursive: true, force: true });
+    await fromEnvironment.close();
   }
 
   const fromRootOverride = await Test.createTestingModule({

@@ -1,6 +1,7 @@
 import { ConfigService } from "@nest-boot/config";
 import { Test } from "@nestjs/testing";
 
+import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 import { CryptModule, CryptService } from "./index.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
@@ -58,8 +59,7 @@ describe("CryptModule", () => {
     }
 
     vi.stubEnv("APP_SECRET", undefined);
-    const configService = new ConfigService({ CRYPT_SECRET: TEST_SECRET_ALT });
-    Reflect.set(configService, "skipProcessEnv", true);
+    const configService = createConfigStub({ CRYPT_SECRET: TEST_SECRET_ALT });
     const configOverrideRef = await Test.createTestingModule({
       imports: [CryptModule],
     })

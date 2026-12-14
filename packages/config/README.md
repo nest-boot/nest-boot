@@ -1,19 +1,22 @@
 # @nest-boot/config
 
-Environment configuration module for Nest Boot built on `@nestjs/config`.
-
-## Usage
-
-Register `ConfigModule.forRoot()` (or `ConfigModule.forRoot(options)` / `ConfigModule.forRootAsync(options)`) once in `AppModule`, and import static `ConfigModule` directly in any feature module that injects `ConfigService` to load `.env` (or `.testing.env` when `NODE_ENV=testing`) with variable expansion and caching enabled by default:
+Import the static `ConfigModule` in each Nest module that injects `ConfigService`.
 
 ```ts
 import { ConfigModule } from "@nest-boot/config";
 import { Module } from "@nestjs/common";
 
-@Module({
-  imports: [ConfigModule],
-})
+@Module({ imports: [ConfigModule] })
 export class FeatureModule {}
 ```
 
-Register namespaced factories per module via `ConfigModule.forFeature(factory)`.
+On first access through Nest or a static method, `process.loadEnvFile()` loads the working directory's optional `.env` file in every environment. Existing environment variables take precedence and `${VAR}` is literal text. `ConfigService.get("PORT", "3000")` reads the current value. Use `getOrThrow("DATABASE_URL")` for a required value.
+
+Standalone scripts can read the same singleton directly.
+
+```ts
+import { ConfigService } from "@nest-boot/config";
+
+const port = Number(ConfigService.get("PORT", "3000"));
+const databaseUrl = ConfigService.getOrThrow("DATABASE_URL");
+```

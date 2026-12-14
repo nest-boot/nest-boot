@@ -1,9 +1,7 @@
 ---
 title: "Configuration"
-description: "Non-global singleton environment configuration with .env / .testing.env presets, variable expansion, and typed registerAs namespaces."
+description: "Read environment variables with a static ConfigModule and Node.js native .env files."
 ---
-
-`@nest-boot/config` builds on `@nestjs/config` with Nest Boot's non-global singleton-core module architecture and zero-boilerplate environment presets. Every module that explicitly imports `ConfigModule` receives the same shared `ConfigService` instance without polluting the application with `@Global()` providers.
 
 ## Installation
 
@@ -11,19 +9,24 @@ description: "Non-global singleton environment configuration with .env / .testin
 pnpm add @nest-boot/config
 ```
 
-## Environment File Presets
+## Environment file
 
-Out of the box, `ConfigModule` applies three preset defaults whenever it is imported:
+On first access through Nest or a static method, the shared `ConfigService` calls `process.loadEnvFile()` to load the working directory's `.env` in every environment. Existing environment variables take precedence. If the file is absent, the process environment supplies the configuration. Node.js reads file values as strings and preserves `${VAR}` references literally.
 
-- **Environment-specific file selection**: Loads `.testing.env` when `process.env.NODE_ENV === "testing"`, and `.env` in all other environments.
-- **Variable expansion (`expandVariables: true`)**: Expands `${VAR}` placeholders inside environment files automatically.
-- **In-memory lookup cache (`cache: true`)**: Caches resolved `process.env` reads inside `ConfigService`.
-
-```bash title=".env"
-APP_HOST=localhost
-APP_PORT=3000
-APP_URL=http://${APP_HOST}:${APP_PORT}
+```dotenv title=".env"
+APP_URL=http://localhost:3000
 PAYMENT_WEBHOOK_SECRET=whsec_local_dev_secret
+```
+
+## Standalone scripts
+
+Read configuration through the static methods before bootstrapping Nest or in a standalone script. Nest injects the same object exposed by `ConfigService.instance`.
+
+```ts
+import { ConfigService } from "@nest-boot/config";
+
+const port = Number(ConfigService.get("PORT", "3000"));
+const databaseUrl = ConfigService.getOrThrow("DATABASE_URL");
 ```
 
 ## Injecting `ConfigService`
@@ -53,7 +56,7 @@ export class PaymentWebhookService {
   private readonly webhookSecret: string;
 
   constructor(private readonly configService: ConfigService) {
-    this.webhookSecret = this.configService.getOrThrow<string>(
+    this.webhookSecret = this.configService.getOrThrow(
       "PAYMENT_WEBHOOK_SECRET",
     );
   }
@@ -66,113 +69,4 @@ export class PaymentWebhookService {
     return `${appUrl}/webhooks/payment`;
   }
 }
-```
-
-## Root Options & Schema Validation (`forRoot` / `forRootAsync`)
-
-Register `ConfigModule.forRoot()` (or `ConfigModule.forRootAsync(...)`) once in `AppModule`—even when using environment defaults—and import the static `ConfigModule` class in feature modules that inject `ConfigService`. When you need to customize `envFilePath` or validate startup environment variables with a Zod v4 `validationSchema`, pass options to `ConfigModule.forRoot(options)`:
-
-```ts title="src/app/app.module.ts"
-import { ConfigModule } from "@nest-boot/config";
-import { z } from "zod";
-import { Module } from "@nestjs/common";
-import { PaymentModule } from "@/app/payment/payment.module.js";
-
-@Module({
-  imports: [
-    ConfigModule.forRoot({
-      validationSchema: z.object({
-        NODE_ENV: z
-          .enum(["development", "testing", "production"])
-          .default("development"),
-        APP_PORT: z.coerce.number().int().positive().default(3000),
-        DATABASE_URL: z.url(),
-        REDIS_URL: z.url().optional(),
-      }),
-    }),
-    PaymentModule,
-  ],
-})
-export class AppModule {}
-```
-
-<Callout type="warn" title="load is prohibited on ConfigModule.forRoot and forRootAsync">
-`ConfigModuleOptions` intentionally omits both `isGlobal` and `load`. Passing `load` to `ConfigModule.forRoot(...)` or `ConfigModule.forRootAsync(...)` throws an error at startup:
-
-`ConfigModule.forRoot() / forRootAsync() does not accept load; register configuration factories with ConfigModule.forFeature(factory) instead.`
-
-Always register custom or namespaced configuration factories in the modules that own them using `ConfigModule.forFeature(factory)`.
-
-</Callout>
-
-## Namespaced Configuration (`registerAs` & `.asProvider()`)
-
-Import `registerAs` and `type ConfigType` from `@nest-boot/config` (rather than `@nestjs/config`) to define strongly typed configuration slices and bind them to feature modules via `ConfigModule.forFeature(...)`.
-
-`@nest-boot/config`'s `registerAs` overrides `.asProvider()` so that it imports `@nest-boot/config`'s `ConfigModule.forFeature(factory)` under the hood—ensuring `.env` / `.testing.env` files and variable expansions are already loaded into `process.env` before your factory executes.
-
-```ts title="src/app/billing/configs/stripe.config.ts"
-import { registerAs } from "@nest-boot/config";
-
-export const stripeConfig = registerAs("stripe", () => ({
-  apiKey: process.env.STRIPE_API_KEY ?? "",
-  webhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
-  apiVersion: process.env.STRIPE_API_VERSION ?? "2026-02-25.acacia",
-}));
-```
-
-Inject the typed slice via `@Inject(stripeConfig.KEY)` alongside `ConfigType<typeof stripeConfig>`:
-
-```ts title="src/app/billing/services/stripe-client.service.ts"
-import { type ConfigType } from "@nest-boot/config";
-import { Inject, Injectable } from "@nestjs/common";
-
-import { stripeConfig } from "../configs/stripe.config.js";
-
-@Injectable()
-export class StripeClientService {
-  constructor(
-    @Inject(stripeConfig.KEY)
-    private readonly stripe: ConfigType<typeof stripeConfig>,
-  ) {}
-
-  getConfiguredVersion(): string {
-    return this.stripe.apiVersion;
-  }
-}
-```
-
-Register the namespace in the owning domain module with `ConfigModule.forFeature(stripeConfig)`, and forward `mailerConfig.asProvider()` into a root module's `.forRootAsync(...)` in `AppModule`:
-
-```ts title="src/app/billing/billing.module.ts"
-import { ConfigModule } from "@nest-boot/config";
-import { Module } from "@nestjs/common";
-
-import { stripeConfig } from "./configs/stripe.config.js";
-import { StripeClientService } from "./services/stripe-client.service.js";
-
-@Module({
-  imports: [ConfigModule.forFeature(stripeConfig)],
-  providers: [StripeClientService],
-  exports: [StripeClientService],
-})
-export class BillingModule {}
-```
-
-```ts title="src/app/app.module.ts"
-import { ConfigModule } from "@nest-boot/config";
-import { MailerModule } from "@nest-boot/mailer";
-import { Module } from "@nestjs/common";
-
-import { BillingModule } from "@/app/billing/billing.module.js";
-import { mailerConfig } from "@/app/billing/configs/mailer.config.js";
-
-@Module({
-  imports: [
-    ConfigModule.forRoot(),
-    MailerModule.forRootAsync(mailerConfig.asProvider()),
-    BillingModule,
-  ],
-})
-export class AppModule {}
 ```

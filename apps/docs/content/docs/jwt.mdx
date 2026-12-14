@@ -36,7 +36,7 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     DatabaseModule.forRoot(),
     JwtModule.forRoot(),
   ],

@@ -1,25 +1,13 @@
-import { ConfigService } from "@nest-boot/config";
-
+import { createConfigStub } from "../../../../config/test/fixtures/create-config-stub.mjs";
 import { createOidcConfig } from "./create-oidc-config.util.js";
-
-/**
- * Builds an isolated `ConfigService` instance for unit tests.
- * @param values - Configuration entries.
- * @returns Isolated `ConfigService` instance.
- */
-function createConfig(values: Record<string, unknown> = {}): ConfigService {
-  const configService = new ConfigService(values);
-  Reflect.set(configService, "skipProcessEnv", true);
-  return configService;
-}
 
 describe("createOidcConfig", () => {
   it("should return undefined when OIDC config is not set", () => {
-    expect(createOidcConfig(createConfig(), false)).toBeUndefined();
+    expect(createOidcConfig(createConfigStub(), false)).toBeUndefined();
   });
 
   it("should return undefined when OIDC credentials are configured but AUTH_OIDC_ENABLED is unset", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_OIDC_CLIENT_ID: "client-id",
       AUTH_OIDC_CLIENT_SECRET: "client-secret",
       AUTH_OIDC_DISCOVERY_URL:
@@ -30,7 +18,7 @@ describe("createOidcConfig", () => {
   });
 
   it("should return undefined when AUTH_OIDC_ENABLED is false", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_OIDC_ENABLED: "false",
       AUTH_OIDC_CLIENT_ID: "client-id",
       AUTH_OIDC_CLIENT_SECRET: "client-secret",
@@ -42,7 +30,7 @@ describe("createOidcConfig", () => {
   });
 
   it("should create OIDC config from ConfigService", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_OIDC_ENABLED: "true",
       AUTH_OIDC_CLIENT_ID: "client-id",
       AUTH_OIDC_CLIENT_SECRET: "client-secret",
@@ -68,7 +56,7 @@ describe("createOidcConfig", () => {
     "AUTH_OIDC_CLIENT_SECRET",
     "AUTH_OIDC_DISCOVERY_URL",
   ])("rejects missing %s when OIDC is enabled", (envName) => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_OIDC_ENABLED: "true",
       AUTH_OIDC_CLIENT_ID: "client-id",
       AUTH_OIDC_CLIENT_SECRET: "client-secret",
@@ -81,7 +69,7 @@ describe("createOidcConfig", () => {
   });
 
   it("should use default scopes and global signup disable", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_OIDC_ENABLED: "true",
       AUTH_OIDC_CLIENT_ID: "client-id",
       AUTH_OIDC_CLIENT_SECRET: "client-secret",
@@ -98,7 +86,7 @@ describe("createOidcConfig", () => {
   });
 
   it("should disable signup when AUTH_OIDC_DISABLE_SIGN_UP is true", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_OIDC_ENABLED: "true",
       AUTH_OIDC_CLIENT_ID: "client-id",
       AUTH_OIDC_CLIENT_SECRET: "client-secret",

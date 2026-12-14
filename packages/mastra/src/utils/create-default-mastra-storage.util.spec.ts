@@ -1,37 +1,28 @@
 import { ObservabilityStorageClickhouseVNext } from "@mastra/clickhouse";
 import { InMemoryStore, MastraCompositeStore } from "@mastra/core/storage";
 import { ObservabilityPG, PostgresStore } from "@mastra/pg";
-import { ConfigService } from "@nest-boot/config";
 
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { createDefaultMastraStorage } from "./create-default-mastra-storage.util.js";
 import { resolveClickhouseConfig } from "./resolve-clickhouse-config.util.js";
 import { resolvePostgresDatabaseUrl } from "./resolve-postgres-database-url.util.js";
 
-/**
- * Creates an isolated ConfigService backed only by the supplied values.
- * @param values - Configuration entries to expose.
- * @returns Isolated ConfigService instance.
- */
-function createConfig(values: Record<string, unknown> = {}): ConfigService {
-  const configService = new ConfigService(values);
-  Reflect.set(configService, "skipProcessEnv", true);
-  return configService;
-}
-
 describe("createDefaultMastraStorage", () => {
   it("resolves PostgreSQL URLs with MASTRA_DATABASE_URL precedence and ignores non-PostgreSQL or invalid URLs", () => {
-    expect(resolvePostgresDatabaseUrl(createConfig())).toBeUndefined();
-    expect(
-      resolvePostgresDatabaseUrl(createConfig({ DATABASE_URL: "memory://" })),
-    ).toBeUndefined();
+    expect(resolvePostgresDatabaseUrl(createConfigStub())).toBeUndefined();
     expect(
       resolvePostgresDatabaseUrl(
-        createConfig({ DATABASE_URL: "not-a-valid-url" }),
+        createConfigStub({ DATABASE_URL: "memory://" }),
       ),
     ).toBeUndefined();
     expect(
       resolvePostgresDatabaseUrl(
-        createConfig({
+        createConfigStub({ DATABASE_URL: "not-a-valid-url" }),
+      ),
+    ).toBeUndefined();
+    expect(
+      resolvePostgresDatabaseUrl(
+        createConfigStub({
           MASTRA_DATABASE_URL: "memory://",
           DATABASE_URL: "postgresql://postgres:secret@localhost:5432/postgres",
         }),
@@ -39,7 +30,7 @@ describe("createDefaultMastraStorage", () => {
     ).toBeUndefined();
     expect(
       resolvePostgresDatabaseUrl(
-        createConfig({
+        createConfigStub({
           MASTRA_DATABASE_URL: "   ",
           DATABASE_URL: "postgres://postgres:secret@localhost:5432/fallback_db",
         }),
@@ -47,7 +38,7 @@ describe("createDefaultMastraStorage", () => {
     ).toBe("postgres://postgres:secret@localhost:5432/fallback_db");
     expect(
       resolvePostgresDatabaseUrl(
-        createConfig({
+        createConfigStub({
           MASTRA_DATABASE_URL:
             "  postgresql://postgres:secret@localhost:5432/mastra_dedicated  ",
           DATABASE_URL: "memory://",
@@ -57,24 +48,26 @@ describe("createDefaultMastraStorage", () => {
   });
 
   it("normalizes ClickHouse HTTP/native URLs and rejects unsupported or malformed URLs", () => {
-    expect(resolveClickhouseConfig(createConfig())).toBeUndefined();
-    expect(
-      resolveClickhouseConfig(createConfig({ MASTRA_CLICKHOUSE_URL: "   " })),
-    ).toBeUndefined();
+    expect(resolveClickhouseConfig(createConfigStub())).toBeUndefined();
     expect(
       resolveClickhouseConfig(
-        createConfig({ MASTRA_CLICKHOUSE_URL: "ftp://localhost:8123" }),
+        createConfigStub({ MASTRA_CLICKHOUSE_URL: "   " }),
       ),
     ).toBeUndefined();
     expect(
       resolveClickhouseConfig(
-        createConfig({ MASTRA_CLICKHOUSE_URL: "not-a-valid-url" }),
+        createConfigStub({ MASTRA_CLICKHOUSE_URL: "ftp://localhost:8123" }),
+      ),
+    ).toBeUndefined();
+    expect(
+      resolveClickhouseConfig(
+        createConfigStub({ MASTRA_CLICKHOUSE_URL: "not-a-valid-url" }),
       ),
     ).toBeUndefined();
 
     expect(
       resolveClickhouseConfig(
-        createConfig({
+        createConfigStub({
           MASTRA_CLICKHOUSE_URL:
             "clickhouse://admin:p%40ss@localhost:8123/analytics",
         }),
@@ -86,7 +79,7 @@ describe("createDefaultMastraStorage", () => {
     });
     expect(
       resolveClickhouseConfig(
-        createConfig({
+        createConfigStub({
           MASTRA_CLICKHOUSE_URL: "clickhouses://localhost:8443/obs",
         }),
       ),
@@ -98,10 +91,10 @@ describe("createDefaultMastraStorage", () => {
   });
 
   it("builds undefined, PostgresStore, ClickHouse-backed composite, or combined storage from ConfigService", () => {
-    expect(createDefaultMastraStorage(createConfig())).toBeUndefined();
+    expect(createDefaultMastraStorage(createConfigStub())).toBeUndefined();
 
     const pgOnly = createDefaultMastraStorage(
-      createConfig({
+      createConfigStub({
         MASTRA_DATABASE_URL:
           "postgresql://postgres:secret@localhost:5432/mastra_dedicated",
       }),
@@ -113,7 +106,7 @@ describe("createDefaultMastraStorage", () => {
     );
 
     const pgAndCh = createDefaultMastraStorage(
-      createConfig({
+      createConfigStub({
         MASTRA_DATABASE_URL:
           "postgresql://postgres:secret@localhost:5432/mastra_dedicated",
         MASTRA_CLICKHOUSE_URL:
@@ -128,7 +121,7 @@ describe("createDefaultMastraStorage", () => {
     expect(pgAndCh?.stores?.memory).toBeDefined();
 
     const chOnly = createDefaultMastraStorage(
-      createConfig({
+      createConfigStub({
         DATABASE_URL: "memory://",
         MASTRA_CLICKHOUSE_URL:
           "http://default:secret@localhost:8123/mastra_obs",

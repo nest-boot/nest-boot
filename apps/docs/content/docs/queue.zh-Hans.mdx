@@ -34,7 +34,7 @@ import { NotificationModule } from "@/app/notification/notification.module.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     LoggerModule.forRoot(),
     QueueModule.forRootAsync({
       imports: [ConfigModule],
@@ -120,7 +120,7 @@ export class SendEmailJob extends BaseJob {
   readonly dataSchema = z.object({ to: z.email() });
 
   constructor(configService: ConfigService) {
-    super({ attempts: configService.get<number>("email.attempts") ?? 3 });
+    super({ attempts: Number(configService.get("EMAIL_ATTEMPTS", "3")) });
   }
 }
 ```
