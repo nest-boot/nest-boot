@@ -187,9 +187,32 @@ export class ConfigurableModuleBuilder<
   build(
     defaultOptions?: ModuleOptions & Partial<ExtraModuleDefinitionOptions>,
   ) {
-    class ConfigurableOptionsHostModule {}
-    Global()(ConfigurableOptionsHostModule);
-    Module({})(ConfigurableOptionsHostModule);
+    const optionsModules = new WeakMap<
+      DynamicModule["module"],
+      DynamicModule["module"]
+    >();
+
+    /**
+     * Reuses the named options module across registrations of the same class.
+     * @param target - Module class invoking the registration method.
+     * @returns The module hosting the target's root options.
+     */
+    function getOptionsModule(target: DynamicModule["module"]) {
+      const existing = optionsModules.get(target);
+      if (existing) {
+        return existing;
+      }
+
+      @Global()
+      @Module({})
+      class OptionsModule {}
+
+      Object.defineProperty(OptionsModule, "name", {
+        value: `${target.name.replace(/Module$/, "")}OptionsModule`,
+      });
+      optionsModules.set(target, OptionsModule);
+      return OptionsModule;
+    }
 
     const registrationGuardToken = Symbol(
       "CONFIGURABLE_MODULE_REGISTRATION_GUARD",
@@ -243,7 +266,9 @@ export class ConfigurableModuleBuilder<
 
         const optionsHost: DynamicModule = {
           ...(isTargetGlobal ? {} : { global: true }),
-          module: isTargetGlobal ? targetModule : ConfigurableOptionsHostModule,
+          module: isTargetGlobal
+            ? targetModule
+            : getOptionsModule(targetModule),
           ...(innerDefinition.imports
             ? { imports: innerDefinition.imports }
             : {}),

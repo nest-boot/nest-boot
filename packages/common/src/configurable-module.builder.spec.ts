@@ -12,6 +12,25 @@ describe("ConfigurableModuleBuilder", () => {
     ).toThrow("alwaysTransient is not supported");
   });
 
+  it("names options modules after the registering class for sync and async registration", () => {
+    const { ConfigurableModuleClass } = new ConfigurableModuleBuilder()
+      .setClassMethodName("forRoot")
+      .build({});
+
+    class LoggerModule extends ConfigurableModuleClass {}
+    class Redis extends ConfigurableModuleClass {}
+
+    const sync = LoggerModule.forRoot().imports?.[0] as DynamicModule;
+    const redis = Redis.forRoot().imports?.[0] as DynamicModule;
+    const asyncHost = LoggerModule.forRootAsync({
+      useFactory: () => ({}),
+    }).imports?.[0] as DynamicModule;
+
+    expect(sync.module.name).toBe("LoggerOptionsModule");
+    expect(redis.module.name).toBe("RedisOptionsModule");
+    expect(asyncHost.module).toBe(sync.module);
+  });
+
   it("supports custom factory method names, extras, transforms, and both global and scoped modules", () => {
     const { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } =
       new ConfigurableModuleBuilder<{ url: string }>({
