@@ -1,10 +1,11 @@
-import { ConfigModule } from "@nest-boot/config";
+import { ConfigService } from "@nest-boot/config";
 import { Injectable, Module } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
 import type JSONTransport from "nodemailer/lib/json-transport/index.js";
 import Mailer from "nodemailer/lib/mailer/index.js";
 import SMTPConnection from "nodemailer/lib/smtp-connection/index.js";
 
+import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 import { MailerModule } from "./mailer.module.js";
 
 @Injectable()
@@ -114,19 +115,17 @@ describe("MailerModule", () => {
     vi.stubEnv("SMTP_PORT", "invalid");
 
     const module = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({
-          ignoreEnvFile: true,
-          skipProcessEnv: true,
-          validate: () => ({
-            SMTP_HOST: "config.example.com",
-            SMTP_PORT: 2525,
-            SMTP_FROM: "Config <config@example.com>",
-          }),
+      imports: [MailerModule],
+    })
+      .overrideProvider(ConfigService)
+      .useValue(
+        createConfigStub({
+          SMTP_HOST: "config.example.com",
+          SMTP_PORT: 2525,
+          SMTP_FROM: "Config <config@example.com>",
         }),
-        MailerModule,
-      ],
-    }).compile();
+      )
+      .compile();
     modules.push(module);
     const mailer = module.get(Mailer);
 

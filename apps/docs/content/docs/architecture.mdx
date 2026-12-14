@@ -49,7 +49,7 @@ import { BillingModule } from "@/app/billing/billing.module.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     CryptModule.forRoot(),
     DatabaseModule.forRoot(),
     BillingModule,

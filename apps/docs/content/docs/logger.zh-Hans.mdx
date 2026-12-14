@@ -44,7 +44,7 @@ import { OrderModule } from "./order/order.module.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     LoggerModule.forRoot({
       redact: [
         "req.headers.authorization",

@@ -47,6 +47,18 @@
         "Keeps request and workspace authorization isolated without per-container enum copies or shutdown counters",
         "Runs HTTP and CLI bootstraps or different schema configurations in fresh processes, while allowing Nest testing modules for provider wiring"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "Our Nest Boot v8 service injects database settings, and a standalone script needs the same required DATABASE_URL before Nest starts. How should the two entry points read it? Our test runner also sets DATABASE_URL and starts in a directory with both .env and .testing.env.",
+      "expected_output": "Shows how to inject ConfigService through the static ConfigModule and how to read the same setting from a standalone script, with the correct file selection and precedence.",
+      "files": [],
+      "expectations": [
+        "Imports ConfigModule directly in the Nest module whose provider injects ConfigService",
+        "Uses ConfigService.getOrThrow(\"DATABASE_URL\") in the script without bootstrapping a Nest application",
+        "Explains that both entry points share ConfigService.instance in the same process and that first access loads the working directory's optional .env",
+        "Uses the test runner's existing DATABASE_URL and explains that .testing.env is ignored"
+      ]
     }
   ]
 }

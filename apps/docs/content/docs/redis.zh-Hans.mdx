@@ -29,7 +29,7 @@ import { Module } from "@nestjs/common";
 import { CacheModule } from "@/app/cache/cache.module.js";
 
 @Module({
-  imports: [ConfigModule.forRoot(), RedisModule.forRoot(), CacheModule],
+  imports: [ConfigModule, RedisModule.forRoot(), CacheModule],
 })
 export class AppModule {}
 ```

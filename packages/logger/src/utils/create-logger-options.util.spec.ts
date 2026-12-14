@@ -1,6 +1,6 @@
-import { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
 
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import type { LoggerModuleOptions } from "../types/logger-module-options.type.js";
 import {
   createLoggerOptions,
@@ -9,19 +9,6 @@ import {
   MAX_DEPTH,
 } from "./create-logger-options.util.js";
 import { serializeRequest } from "./serialize-request.util.js";
-
-/**
- * Creates an isolated ConfigService for the requested NODE_ENV value.
- * @param nodeEnv - Optional NODE_ENV value to configure.
- * @returns Isolated ConfigService instance.
- */
-function createConfig(nodeEnv?: string): ConfigService {
-  const configService = new ConfigService(
-    nodeEnv !== undefined ? { NODE_ENV: nodeEnv } : {},
-  );
-  Reflect.set(configService, "skipProcessEnv", true);
-  return configService;
-}
 
 describe("createLoggerOptions", () => {
   afterEach(() => {
@@ -67,7 +54,7 @@ describe("createLoggerOptions", () => {
         transport: { target: "pino-pretty" },
         useOnlyCustomLevels: true,
       } as unknown as LoggerModuleOptions,
-      createConfig("test"),
+      createConfigStub({ NODE_ENV: "test" }),
     );
 
     expect(DEFAULT_DEPTH).toBe(5);
@@ -102,7 +89,7 @@ describe("createLoggerOptions", () => {
         depth: 25,
         serializers: { req: customReqSerializer },
       },
-      createConfig("test"),
+      createConfigStub({ NODE_ENV: "test" }),
     );
     expect(cappedOptions.serializers?.req).toBe(customReqSerializer);
     expect(cappedOptions.depthLimit).toBe(MAX_DEPTH);
@@ -110,40 +97,43 @@ describe("createLoggerOptions", () => {
 
     const infiniteDepthOptions = createLoggerOptions(
       { depth: Number.POSITIVE_INFINITY },
-      createConfig("test"),
+      createConfigStub({ NODE_ENV: "test" }),
     );
     expect(infiniteDepthOptions.depthLimit).toBe(MAX_DEPTH);
     expect(infiniteDepthOptions.hooks?.streamWrite).toBeTypeOf("function");
 
     const nanDepthOptions = createLoggerOptions(
       { depth: Number.NaN },
-      createConfig("test"),
+      createConfigStub({ NODE_ENV: "test" }),
     );
     expect(nanDepthOptions.depthLimit).toBe(DEFAULT_DEPTH);
 
     const zeroDepthOptions = createLoggerOptions(
       { depth: 0 },
-      createConfig("test"),
+      createConfigStub({ NODE_ENV: "test" }),
     );
     expect(zeroDepthOptions.depthLimit).toBe(1);
     expect(zeroDepthOptions.hooks?.streamWrite).toBeTypeOf("function");
 
     const negativeDepthOptions = createLoggerOptions(
       { depth: -3 },
-      createConfig("test"),
+      createConfigStub({ NODE_ENV: "test" }),
     );
     expect(negativeDepthOptions.depthLimit).toBe(1);
 
     const deeperOptions = createLoggerOptions(
       { depth: 8 },
-      createConfig("test"),
+      createConfigStub({ NODE_ENV: "test" }),
     );
     expect(deeperOptions.depthLimit).toBe(8);
     expect(deeperOptions.hooks?.streamWrite).toBeTypeOf("function");
   });
 
   it("resolves default request id, bindings, and non-production x-logging autoLogging ignore", () => {
-    const options = createLoggerOptions(undefined, createConfig("test"));
+    const options = createLoggerOptions(
+      undefined,
+      createConfigStub({ NODE_ENV: "test" }),
+    );
     const autoLogging = options.autoLogging as {
       ignore: (req: { headers: Record<string, string | undefined> }) => boolean;
     };
@@ -155,7 +145,7 @@ describe("createLoggerOptions", () => {
 
     const prodAutoLogging = createLoggerOptions(
       undefined,
-      createConfig("production"),
+      createConfigStub({ NODE_ENV: "production" }),
     ).autoLogging as {
       ignore: (req: { headers: Record<string, string | undefined> }) => boolean;
     };
@@ -179,7 +169,7 @@ describe("createLoggerOptions", () => {
   it("falls back to random UUID and empty props when RequestContext is inactive", () => {
     const options = createLoggerOptions(
       { autoLogging: false },
-      createConfig("test"),
+      createConfigStub({ NODE_ENV: "test" }),
     );
 
     vi.spyOn(RequestContext, "isActive").mockReturnValue(false);

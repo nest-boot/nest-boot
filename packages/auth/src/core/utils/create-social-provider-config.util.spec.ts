@@ -1,29 +1,17 @@
-import { ConfigService } from "@nest-boot/config";
-
+import { createConfigStub } from "../../../../config/test/fixtures/create-config-stub.mjs";
 import { createSocialProviderConfig } from "./create-social-provider-config.util.js";
-
-/**
- * Builds an isolated `ConfigService` instance for unit tests.
- * @param values - Configuration entries.
- * @returns Isolated `ConfigService` instance.
- */
-function createConfig(values: Record<string, unknown> = {}): ConfigService {
-  const configService = new ConfigService(values);
-  Reflect.set(configService, "skipProcessEnv", true);
-  return configService;
-}
 
 describe("createSocialProviderConfig", () => {
   it("should return undefined when provider config and options are not configured", () => {
     expect(
-      createSocialProviderConfig(createConfig(), "google", false),
+      createSocialProviderConfig(createConfigStub(), "google", false),
     ).toBeUndefined();
   });
 
   it("should return undefined when only provider signup disable is configured", () => {
     expect(
       createSocialProviderConfig(
-        createConfig({ AUTH_GOOGLE_DISABLE_SIGN_UP: "true" }),
+        createConfigStub({ AUTH_GOOGLE_DISABLE_SIGN_UP: "true" }),
         "google",
         false,
       ),
@@ -31,7 +19,7 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should return undefined when provider credentials are configured but enabled is unset", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_GOOGLE_CLIENT_ID: "google-client-id",
       AUTH_GOOGLE_CLIENT_SECRET: "google-client-secret",
     });
@@ -42,7 +30,7 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should create Google config from ConfigService", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_GOOGLE_ENABLED: "true",
       AUTH_GOOGLE_CLIENT_ID: "google-client-id",
       AUTH_GOOGLE_CLIENT_SECRET: "google-client-secret",
@@ -57,7 +45,7 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should enable provider when provider enabled config is true", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_GOOGLE_CLIENT_ID: "google-client-id",
       AUTH_GOOGLE_CLIENT_SECRET: "google-client-secret",
       AUTH_GOOGLE_ENABLED: "true",
@@ -74,7 +62,7 @@ describe("createSocialProviderConfig", () => {
   it("should disable provider when provider enabled config is false", () => {
     expect(
       createSocialProviderConfig(
-        createConfig({ AUTH_GOOGLE_ENABLED: "false" }),
+        createConfigStub({ AUTH_GOOGLE_ENABLED: "false" }),
         "google",
         false,
         {
@@ -91,7 +79,7 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should not override option credentials when provider enabled config is unset", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_GOOGLE_CLIENT_ID: "env-client-id",
       AUTH_GOOGLE_CLIENT_SECRET: "env-client-secret",
     });
@@ -108,7 +96,7 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should not override option credentials when provider enabled config is false", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_GOOGLE_ENABLED: "false",
       AUTH_GOOGLE_CLIENT_ID: "env-client-id",
       AUTH_GOOGLE_CLIENT_SECRET: "env-client-secret",
@@ -129,7 +117,7 @@ describe("createSocialProviderConfig", () => {
   it("should reject enabled provider config without credentials or options", () => {
     expect(() =>
       createSocialProviderConfig(
-        createConfig({ AUTH_GOOGLE_ENABLED: "true" }),
+        createConfigStub({ AUTH_GOOGLE_ENABLED: "true" }),
         "google",
         false,
       ),
@@ -137,7 +125,7 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should create GitHub config from ConfigService", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_GITHUB_ENABLED: "true",
       AUTH_GITHUB_CLIENT_ID: "github-client-id",
       AUTH_GITHUB_CLIENT_SECRET: "github-client-secret",
@@ -154,7 +142,7 @@ describe("createSocialProviderConfig", () => {
 
   it("should merge options without dropping signup disable flags", () => {
     expect(
-      createSocialProviderConfig(createConfig(), "google", true, {
+      createSocialProviderConfig(createConfigStub(), "google", true, {
         clientId: "option-client-id",
         clientSecret: "option-client-secret",
         scope: ["email"],
@@ -170,7 +158,7 @@ describe("createSocialProviderConfig", () => {
   it("should apply provider signup disable config without requiring credentials when options are configured", () => {
     expect(
       createSocialProviderConfig(
-        createConfig({ AUTH_GOOGLE_DISABLE_SIGN_UP: "true" }),
+        createConfigStub({ AUTH_GOOGLE_DISABLE_SIGN_UP: "true" }),
         "google",
         false,
         {
@@ -186,7 +174,7 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should prefer provider ConfigService credentials over option credentials", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       AUTH_GOOGLE_ENABLED: "true",
       AUTH_GOOGLE_CLIENT_ID: "env-client-id",
       AUTH_GOOGLE_CLIENT_SECRET: "env-client-secret",
@@ -206,7 +194,9 @@ describe("createSocialProviderConfig", () => {
   });
 
   it("should preserve lazy provider configuration introduced by Better Auth 1.7", async () => {
-    const configService = createConfig({ AUTH_GOOGLE_DISABLE_SIGN_UP: "true" });
+    const configService = createConfigStub({
+      AUTH_GOOGLE_DISABLE_SIGN_UP: "true",
+    });
     const resolveOptions = vi.fn(() =>
       Promise.resolve({
         clientId: "option-client-id",

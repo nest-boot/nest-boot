@@ -26,7 +26,7 @@ import { InvoiceModule } from "./invoice/invoice.module.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     ViewModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

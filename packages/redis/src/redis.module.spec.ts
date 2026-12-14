@@ -1,7 +1,9 @@
-import { ConfigModule } from "@nest-boot/config";
+import { ConfigService } from "@nest-boot/config";
 import { HealthCheckRegistry } from "@nest-boot/health-check";
 import { Test } from "@nestjs/testing";
 import { Redis } from "ioredis";
+
+import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 
 const { mockRedis, mockRedisInstance } = vi.hoisted(() => {
   const mockRedisInstance = {
@@ -96,15 +98,11 @@ describe("RedisModule", () => {
     vi.stubEnv("REDIS_URL", "redis://ambient.redis:6379/0");
 
     const moduleRef = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({
-          ignoreEnvFile: true,
-          skipProcessEnv: true,
-          validate: () => ({ REDIS_URL: "redis://config.redis:6382/3" }),
-        }),
-        RedisModule,
-      ],
-    }).compile();
+      imports: [RedisModule],
+    })
+      .overrideProvider(ConfigService)
+      .useValue(createConfigStub({ REDIS_URL: "redis://config.redis:6382/3" }))
+      .compile();
 
     expect(moduleRef.get(Redis)).toBe(mockRedisInstance);
     expect(mockRedis).toHaveBeenCalledWith(

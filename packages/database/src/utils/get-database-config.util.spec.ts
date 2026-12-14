@@ -9,6 +9,7 @@ import { TsMorphMetadataProvider } from "@mikro-orm/reflection";
 import { ConfigService } from "@nest-boot/config";
 import { NotFoundException } from "@nestjs/common";
 
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { EntityRepository } from "../repositories/entity.repository.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
 
@@ -24,11 +25,9 @@ interface TlsFilePaths {
  * @returns Configured `ConfigService` instance.
  */
 function createConfigService(databaseUrl?: string): ConfigService {
-  const configService = new ConfigService(
+  return createConfigStub(
     databaseUrl === undefined ? {} : { DATABASE_URL: databaseUrl },
   );
-  Reflect.set(configService, "skipProcessEnv", true);
-  return configService;
 }
 
 /**

@@ -1,12 +1,11 @@
-import { ConfigService } from "@nest-boot/config";
 import { z } from "zod";
 
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { extractMastraCoreConfig } from "./extract-mastra-core-config.util.js";
 
 describe("extractMastraCoreConfig", () => {
   it("initializes default observability and UUIDv7 IDs", () => {
-    const configService = new ConfigService({});
-    Reflect.set(configService, "skipProcessEnv", true);
+    const configService = createConfigStub({});
 
     const coreConfig = extractMastraCoreConfig({}, configService);
 
@@ -25,8 +24,7 @@ describe("extractMastraCoreConfig", () => {
   });
 
   it("preserves an explicit idGenerator option over the default UUIDv7 generator", () => {
-    const configService = new ConfigService({});
-    Reflect.set(configService, "skipProcessEnv", true);
+    const configService = createConfigStub({});
     const customIdGenerator = vi.fn(() => "custom-id");
 
     const coreConfig = extractMastraCoreConfig(

@@ -596,13 +596,7 @@ describe("@nest-boot/eslint/app", () => {
       );
       writeFileSync(
         join(cwd, "node_modules/@nest-boot/config/index.d.ts"),
-        [
-          'import type { DynamicModule } from "@nestjs/common";',
-          "export class ConfigModule {",
-          "  static forRoot(_options?: Record<string, unknown>): DynamicModule { return { module: ConfigModule }; }",
-          "  static forRootAsync(_options: Record<string, unknown>): DynamicModule { return { module: ConfigModule }; }",
-          "}",
-        ].join("\n"),
+        "export declare class ConfigModule {}",
       );
       writeFileSync(
         join(cwd, "node_modules/@nest-boot/file/package.json"),
@@ -613,7 +607,8 @@ describe("@nest-boot/eslint/app", () => {
         [
           'import type { DynamicModule } from "@nestjs/common";',
           "export class FileModule {",
-          "  static forRoot(_options?: Record<string, unknown>): DynamicModule { return { module: FileModule }; }",
+          "  static forRoot(options?: Record<string, unknown>): DynamicModule;",
+          "  static forRootAsync(options: Record<string, unknown>): DynamicModule;",
           "}",
           "export class TenantModule { static forRoot(...args: [string]): DynamicModule; }",
           "export class RequiredModule { static forRoot(options: object): DynamicModule; }",
@@ -625,17 +620,17 @@ describe("@nest-boot/eslint/app", () => {
       );
 
       writeFileSync(
-        join(cwd, "src/config-registration.ts"),
+        join(cwd, "src/file-registration.ts"),
         [
-          'import { ConfigModule } from "@nest-boot/config";',
-          "export const ConfigDynamicModule = ConfigModule.forRootAsync({});",
+          'import { FileModule } from "@nest-boot/file";',
+          "export const FileDynamicModule = FileModule.forRootAsync({ useFactory: () => ({}) });",
         ].join("\n"),
       );
       writeFileSync(
         join(cwd, "src/app/project/project.module.ts"),
         [
           'import { ConfigModule } from "@nest-boot/config";',
-          'import { WorkspaceFileModule } from "@nest-boot/file";',
+          'import { FileModule, WorkspaceFileModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
           "class ExternalModule { static forRoot() { return ExternalModule; } }",
           "const tree = { forRoot() { return 1; } }; tree.forRoot();",
@@ -646,18 +641,17 @@ describe("@nest-boot/eslint/app", () => {
           "const catalog = { forRoot() { return { module: 'trees' }; } }; catalog.forRoot();",
           "const factory = { async forRootAsync() { return { module: ExternalModule }; } };",
           "factory.forRootAsync();",
-          "@Module({ imports: [ConfigModule, WorkspaceFileModule.forFeature([]), registered, ExternalModule.forRoot()] })",
+          "@Module({ imports: [ConfigModule, FileModule, WorkspaceFileModule.forFeature([]), registered, ExternalModule.forRoot()] })",
           "export class ProjectModule { static forRoot() { return ProjectModule; } }",
         ].join("\n"),
       );
       writeFileSync(
         join(cwd, "src/app/issue.module.ts"),
         [
-          'import { ConfigModule } from "@nest-boot/config";',
-          'import { FileModule } from "@nest-boot/file";',
+          'import { FileModule, RequiredModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
-          'import { ConfigDynamicModule } from "@/config-registration.js";',
-          "@Module({ imports: [ConfigModule.forRootAsync({}), FileModule.forRoot({}), ConfigDynamicModule] })",
+          'import { FileDynamicModule } from "@/file-registration.js";',
+          "@Module({ imports: [FileModule.forRootAsync({ useFactory: () => ({}) }), RequiredModule.forRoot({}), FileDynamicModule] })",
           "export class IssueModule {}",
         ].join("\n"),
       );
@@ -667,9 +661,9 @@ describe("@nest-boot/eslint/app", () => {
           'import { ConfigModule } from "@nest-boot/config";',
           'import { FileModule, WorkspaceFileModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
-          'import { ConfigDynamicModule } from "@/config-registration.js";',
+          'import { FileDynamicModule } from "@/file-registration.js";',
           'import { ProjectModule } from "@/app/project/project.module.js";',
-          "@Module({ imports: [ConfigModule, FileModule.forRoot(), WorkspaceFileModule, ConfigDynamicModule, ProjectModule] })",
+          "@Module({ imports: [ConfigModule, FileModule, WorkspaceFileModule, FileDynamicModule, ProjectModule] })",
           "export class AppModule {}",
         ].join("\n"),
       );
@@ -684,7 +678,7 @@ describe("@nest-boot/eslint/app", () => {
         "src/app/app.module.ts",
         "src/app/project/project.module.ts",
         "src/app/issue.module.ts",
-        "src/config-registration.ts",
+        "src/file-registration.ts",
       ]);
       const byRel = Object.fromEntries(
         results.map((res) => [
@@ -726,12 +720,12 @@ describe("@nest-boot/eslint/app", () => {
         "legacy.forRoot()",
         "ExternalModule.forRoot()",
       ]);
-      expect(
-        byRel["src/config-registration.ts"].map((m) => m.messageId),
-      ).toEqual(["disallowForRoot"]);
+      expect(byRel["src/file-registration.ts"].map((m) => m.messageId)).toEqual(
+        ["disallowForRoot"],
+      );
       const root = byRel["src/app/app.module.ts"];
       expect(root.map((m) => m.messageId)).toEqual(["requireForRoot"]);
-      // ConfigDynamicModule already configures ConfigModule.
+      // FileDynamicModule already configures FileModule.
       expect(root[0].fix).toBeUndefined();
       const violations = byRel["src/app/issue.module.ts"];
       expect(violations.map((message) => message.messageId)).toEqual([
@@ -761,6 +755,7 @@ describe("@nest-boot/eslint/app", () => {
           (m) => m.ruleId === "app-structure/module-registration",
         );
       };
+      expect(await checkImports("[ConfigModule]")).toEqual([]);
       expect(await checkImports("[PlainModule]")).toEqual([]);
       expect(
         await checkImports(
@@ -784,7 +779,7 @@ describe("@nest-boot/eslint/app", () => {
       ).toEqual([]);
       const sharedMetadata = await checkImports(
         "",
-        "const metadata = { imports: [ConfigModule] } as const;",
+        "const metadata = { imports: [FileModule] } as const;",
         "metadata",
       );
       expect(sharedMetadata.map((message) => message.messageId)).toEqual([
@@ -792,27 +787,27 @@ describe("@nest-boot/eslint/app", () => {
       ]);
       expect(sharedMetadata[0].fix).toBeUndefined();
       const direct = await checkImports(
-        "[ConfigModule, FileModule.forRoot({})]",
+        "[FileModule, RequiredModule.forRoot({})]",
       );
       expect(direct).toHaveLength(1);
       expect(direct[0].fix?.text).toBe(".forRoot()");
       for (const [imports, declaration] of [
-        ["[ConfigModule, ConfigModule.forRoot({})]", ""],
-        ["[ConfigModule, ConfigModule.forRootAsync({})]", ""],
+        ["[FileModule, FileModule.forRoot({})]", ""],
+        ["[FileModule, FileModule.forRootAsync({})]", ""],
         [
-          "[FileModule, ConfigModule.forRootAsync({ imports: [FileModule.forRoot({})] })]",
+          "[FileModule, RequiredModule.forRoot({ imports: [FileModule.forRoot({})] })]",
           "",
         ],
-        ["[ConfigModule, ,]", ""],
+        ["[FileModule, ,]", ""],
         ["[TenantModule]", ""],
         ["[RequiredModule]", ""],
         [
-          "[ConfigModule, SharedModule]",
-          "@Module({ imports: [ConfigModule.forRoot({})] }) class SharedModule {}",
+          "[FileModule, SharedModule]",
+          "@Module({ imports: [FileModule.forRoot({})] }) class SharedModule {}",
         ],
-        ["[...shared]", "const shared = [ConfigModule] as const;"],
-        ["shared", "const shared = [ConfigModule];"],
-        ["[ConfigModule, ...others]", "declare const others: unknown[];"],
+        ["[...shared]", "const shared = [FileModule] as const;"],
+        ["shared", "const shared = [FileModule];"],
+        ["[FileModule, ...others]", "declare const others: unknown[];"],
       ]) {
         const messages = await checkImports(imports, declaration);
         expect(messages).toHaveLength(1);

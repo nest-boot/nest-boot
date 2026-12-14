@@ -29,7 +29,7 @@ import { ReportModule } from "@/app/report/report.module.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     DatabaseModule.forRoot({ driver: PostgreSqlDriver }),
     GraphQLModule.forRoot(),
     AuthModule.forRoot({ features: { workspace: true } }),

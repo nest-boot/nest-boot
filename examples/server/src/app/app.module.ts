@@ -35,7 +35,7 @@ export const JWKS_PATH = '/.well-known/jwks.json';
 /** Root application composition module for the example server. */
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     RequestContextModule,
     LoggerModule.forRoot(),
     DatabaseModule.forRoot({

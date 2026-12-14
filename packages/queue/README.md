@@ -33,7 +33,7 @@ export class SendEmailJob extends BaseJob {
   readonly dataSchema = z.object({ to: z.email() });
 
   constructor(configService: ConfigService) {
-    super({ attempts: configService.get<number>("email.attempts") ?? 3 });
+    super({ attempts: Number(configService.get("EMAIL_ATTEMPTS", "3")) });
   }
 }
 ```

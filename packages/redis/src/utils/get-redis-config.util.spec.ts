@@ -1,21 +1,9 @@
-import { ConfigService } from "@nest-boot/config";
-
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { getRedisConfig } from "./get-redis-config.util.js";
-
-/**
- * Creates an isolated ConfigService backed only by the supplied values.
- * @param values - Configuration entries to expose.
- * @returns Isolated ConfigService instance.
- */
-function createConfig(values: Record<string, unknown> = {}): ConfigService {
-  const configService = new ConfigService(values);
-  Reflect.set(configService, "skipProcessEnv", true);
-  return configService;
-}
 
 describe("getRedisConfig", () => {
   it("should load Redis config from TLS URL", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       REDIS_URL: "rediss://user%40example.com:p%40ss%2Fword@redis.local:6380/2",
     });
 
@@ -30,7 +18,7 @@ describe("getRedisConfig", () => {
   });
 
   it("should omit optional URL values when not present", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       REDIS_URL: "redis://redis.local",
     });
 
@@ -44,7 +32,7 @@ describe("getRedisConfig", () => {
   });
 
   it("should strip brackets from an IPv6 URL hostname", () => {
-    const configService = createConfig({
+    const configService = createConfigStub({
       REDIS_URL: "redis://[2001:db8::1]:6379/0",
     });
 
@@ -55,7 +43,7 @@ describe("getRedisConfig", () => {
   });
 
   it("should return empty config when REDIS_URL is absent", () => {
-    const configService = createConfig({});
+    const configService = createConfigStub({});
 
     expect(getRedisConfig(configService)).toEqual({});
   });

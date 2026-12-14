@@ -8,6 +8,7 @@ import { type FactoryProvider, type OnModuleInit } from "@nestjs/common";
 import { MODULE_METADATA } from "@nestjs/common/constants";
 import { ApplicationConfig } from "@nestjs/core";
 
+import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../test/fixtures/enabled-auth-features.fixture.js";
 import { AdminUserService } from "./admin/services/admin-user.service.js";
@@ -61,7 +62,7 @@ function getAuthProvider(): FactoryProvider {
     useFactory: (...args: unknown[]) => {
       const resolvedOptions = optionsProvider.useFactory(
         args[0],
-        new ConfigService(),
+        ConfigService.instance,
       );
       return provider.useFactory(resolvedOptions, ...args.slice(1));
     },
@@ -347,12 +348,11 @@ describe("AuthModule", () => {
   it("resolves auth configuration through injected ConfigService instead of process.env directly", () => {
     process.env.APP_NAME = "Ambient app";
     process.env.AUTH_URL = "https://ambient.example.com";
-    const configService = new ConfigService({
+    const configService = createConfigStub({
       APP_NAME: "ConfigService app",
       AUTH_SECRET: secret,
       AUTH_URL: "https://config-service.example.com",
     });
-    Reflect.set(configService, "skipProcessEnv", true);
     const providers = Reflect.getMetadata(
       MODULE_METADATA.PROVIDERS,
       AuthCoreModule,

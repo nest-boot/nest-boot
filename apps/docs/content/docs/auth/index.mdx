@@ -96,7 +96,7 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     RequestContextModule,
     DatabaseModule.forRootAsync({
       driver: PostgreSqlDriver,

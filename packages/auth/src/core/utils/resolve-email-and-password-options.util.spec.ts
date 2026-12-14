@@ -1,21 +1,9 @@
-import { ConfigService } from "@nest-boot/config";
-
+import { createConfigStub } from "../../../../config/test/fixtures/create-config-stub.mjs";
 import { resolveEmailAndPasswordOptions } from "./resolve-email-and-password-options.util.js";
-
-/**
- * Builds an isolated `ConfigService` instance for unit tests.
- * @param values - Configuration entries.
- * @returns Isolated `ConfigService` instance.
- */
-function createConfig(values: Record<string, unknown> = {}): ConfigService {
-  const configService = new ConfigService(values);
-  Reflect.set(configService, "skipProcessEnv", true);
-  return configService;
-}
 
 describe("resolveEmailAndPasswordOptions", () => {
   it("enables email auth with default password length bounds when AUTH_EMAIL_ENABLED is unset", () => {
-    expect(resolveEmailAndPasswordOptions(createConfig(), false)).toEqual({
+    expect(resolveEmailAndPasswordOptions(createConfigStub(), false)).toEqual({
       disableSignUp: false,
       enabled: true,
       maxPasswordLength: 128,
@@ -27,7 +15,7 @@ describe("resolveEmailAndPasswordOptions", () => {
   it("enables email auth when AUTH_EMAIL_ENABLED is true and disables when false", () => {
     expect(
       resolveEmailAndPasswordOptions(
-        createConfig({ AUTH_EMAIL_ENABLED: "true" }),
+        createConfigStub({ AUTH_EMAIL_ENABLED: "true" }),
         false,
       ),
     ).toMatchObject({
@@ -38,7 +26,7 @@ describe("resolveEmailAndPasswordOptions", () => {
 
     expect(
       resolveEmailAndPasswordOptions(
-        createConfig({ AUTH_EMAIL_ENABLED: "false" }),
+        createConfigStub({ AUTH_EMAIL_ENABLED: "false" }),
         false,
       ),
     ).toMatchObject({
@@ -51,7 +39,7 @@ describe("resolveEmailAndPasswordOptions", () => {
   it("disables sign-up when global or email disable flags are true", () => {
     expect(
       resolveEmailAndPasswordOptions(
-        createConfig({ AUTH_EMAIL_DISABLE_SIGN_UP: "true" }),
+        createConfigStub({ AUTH_EMAIL_DISABLE_SIGN_UP: "true" }),
         false,
       ),
     ).toMatchObject({
@@ -59,7 +47,9 @@ describe("resolveEmailAndPasswordOptions", () => {
       enabled: true,
     });
 
-    expect(resolveEmailAndPasswordOptions(createConfig(), true)).toMatchObject({
+    expect(
+      resolveEmailAndPasswordOptions(createConfigStub(), true),
+    ).toMatchObject({
       disableSignUp: true,
       enabled: true,
     });
@@ -68,7 +58,7 @@ describe("resolveEmailAndPasswordOptions", () => {
   it("merges explicit email auth options and preserves explicit opt-outs", () => {
     expect(
       resolveEmailAndPasswordOptions(
-        createConfig({ AUTH_EMAIL_DISABLE_SIGN_UP: "true" }),
+        createConfigStub({ AUTH_EMAIL_DISABLE_SIGN_UP: "true" }),
         false,
         {
           enabled: true,
@@ -85,7 +75,7 @@ describe("resolveEmailAndPasswordOptions", () => {
     });
 
     expect(
-      resolveEmailAndPasswordOptions(createConfig(), false, {
+      resolveEmailAndPasswordOptions(createConfigStub(), false, {
         disableSignUp: true,
         enabled: false,
         requireEmailVerification: false,
@@ -105,7 +95,7 @@ describe("resolveEmailAndPasswordOptions", () => {
     (envValue, configuredValue, expectedValue) => {
       expect(
         resolveEmailAndPasswordOptions(
-          createConfig({ AUTH_EMAIL_REQUIRE_VERIFICATION: envValue }),
+          createConfigStub({ AUTH_EMAIL_REQUIRE_VERIFICATION: envValue }),
           false,
           {
             enabled: true,

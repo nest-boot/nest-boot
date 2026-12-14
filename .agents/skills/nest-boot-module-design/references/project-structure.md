@@ -88,7 +88,7 @@ import { IssueModule } from "@/app/issue/issue.module.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     LoggerModule.forRoot(),
     DatabaseModule.forRoot(),
     AuthModule.forRoot(),

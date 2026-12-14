@@ -52,7 +52,7 @@ import { OrderModule } from "./order/order.module.js";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     MailerModule.forRoot(),
     ViewModule.forRoot(),
     OrderModule,
@@ -72,7 +72,7 @@ import { Module } from "@nestjs/common";
 
 @Module({
   imports: [
-    ConfigModule.forRoot(),
+    ConfigModule,
     MailerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

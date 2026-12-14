@@ -1,6 +1,7 @@
 import { ConfigService } from "@nest-boot/config";
 import { Test } from "@nestjs/testing";
 
+import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 import { HashModule, HashService } from "./index.js";
 
 const TEST_SECRET = "myTestSecretThatIsAtLeast32Chars!";
@@ -65,7 +66,7 @@ describe("HashModule", () => {
       imports: [HashModule],
     })
       .overrideProvider(ConfigService)
-      .useValue(new ConfigService({ HASH_SECRET: TEST_SECRET_ALT }))
+      .useValue(createConfigStub({ HASH_SECRET: TEST_SECRET_ALT }))
       .compile();
     try {
       const hashService = configOverrideRef.get(HashService);

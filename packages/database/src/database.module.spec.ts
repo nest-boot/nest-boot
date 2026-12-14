@@ -1,11 +1,11 @@
 import { DataloaderType, EntityManager, MikroORM } from "@mikro-orm/core";
 import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
-import { ConfigService } from "@nest-boot/config";
 import { RequestContext } from "@nest-boot/request-context";
 import type { DynamicModule } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
+import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 import { TestEntity } from "../test/entities/test.entity.js";
 import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
@@ -21,7 +21,7 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
  */
 async function runResolveDatabaseOptions(
   options: DatabaseModuleOptions | undefined,
-  configService = new ConfigService({}),
+  configService = createConfigStub({}),
 ) {
   return await resolveDatabaseOptions(
     options,
@@ -39,7 +39,7 @@ describe("DatabaseModule", () => {
   });
 
   it("should not merge ambient database config into explicit connection options", async () => {
-    const configService = new ConfigService({
+    const configService = createConfigStub({
       DATABASE_URL: "mongodb://ambient.example/ambient",
     });
 
@@ -147,7 +147,7 @@ describe("DatabaseModule", () => {
   );
 
   it("should merge ambient database config with non-connection options", async () => {
-    const configService = new ConfigService({
+    const configService = createConfigStub({
       DATABASE_URL: "postgresql://user:pass@ambient.example:5432/ambient",
     });
 

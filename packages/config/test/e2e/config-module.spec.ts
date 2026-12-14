@@ -2,39 +2,24 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ConfigurableModuleBuilder } from "@nest-boot/common";
-import { Inject, Injectable, Module } from "@nestjs/common";
+import { Injectable, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { z } from "zod";
 
-import {
-  ConfigModule,
-  ConfigService,
-  type ConfigType,
-  registerAs,
-} from "../../src/index.js";
+import { ConfigModule, ConfigService } from "../../src/index.js";
 
 describe("ConfigModule (e2e)", () => {
+  const originalDir = process.cwd();
   let tempDir: string;
-  const touchedKeys = new Set<string>();
-
-  /**
-   * Records an environment variable key for post-test cleanup.
-   * @param key - Environment variable name.
-   */
-  function trackKey(key: string) {
-    touchedKeys.add(key);
-  }
 
   beforeEach(() => {
     tempDir = mkdtempSync(join(tmpdir(), "nest-boot-config-"));
+    process.chdir(tempDir);
   });
 
   afterEach(() => {
-    for (const key of touchedKeys) {
-      Reflect.deleteProperty(process.env, key);
-    }
-    touchedKeys.clear();
+    process.chdir(originalDir);
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -61,8 +46,7 @@ describe("ConfigModule (e2e)", () => {
     })
     class MissingImportModule {}
 
-    trackKey("NB_SCOPED_KEY");
-    process.env.NB_SCOPED_KEY = "scoped-ok";
+    vi.stubEnv("NB_SCOPED_KEY", "scoped-ok");
 
     const okRef = await Test.createTestingModule({
       imports: [ScopedFeatureModule],
@@ -83,123 +67,85 @@ describe("ConfigModule (e2e)", () => {
     ).rejects.toThrow(/UnscopedConsumer/);
   });
 
-  it("overrides preset options via forRoot with env expansion and schema validation", async () => {
-    const envPath = join(tempDir, "custom.env");
-    trackKey("NB_HOST");
-    trackKey("NB_PORT");
-    trackKey("NB_URL");
-    writeFileSync(
-      envPath,
-      [
-        "NB_HOST=api.internal",
-        "NB_PORT=8080",
-        "NB_URL=https://${NB_HOST}:${NB_PORT}",
-      ].join("\n"),
-    );
-
-    @Injectable()
-    class DomainConsumer {
-      constructor(readonly configService: ConfigService) {}
-    }
-
-    @Module({
-      imports: [ConfigModule],
-      providers: [DomainConsumer],
-      exports: [DomainConsumer],
-    })
-    class DomainModule {}
-
-    const moduleRef = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({
-          envFilePath: envPath,
-          validationSchema: z.object({
-            NB_HOST: z.string(),
-            NB_PORT: z.coerce.number(),
-            NB_URL: z.string(),
-          }),
-        }),
-        DomainModule,
-      ],
-    }).compile();
-
-    try {
-      const consumer = moduleRef.get(DomainConsumer);
-      expect(consumer.configService.get("NB_PORT")).toBe(8080);
-      expect(consumer.configService.get("NB_URL")).toBe(
-        "https://api.internal:8080",
+  it.each(["standalone", "Nest"])(
+    "loads only .env once when %s reads first",
+    async (first) => {
+      vi.resetModules();
+      const { ConfigService, ConfigModule } =
+        await import("../../src/index.js");
+      const loadEnvFile = vi.spyOn(process, "loadEnvFile");
+      vi.stubEnv("NODE_ENV", "testing");
+      vi.stubEnv("NB_EXISTING", "from-process");
+      vi.stubEnv("NB_LITERAL", undefined);
+      vi.stubEnv("NB_TEST_ONLY", undefined);
+      writeFileSync(".testing.env", "NB_TEST_ONLY=unused");
+      writeFileSync(
+        ".env",
+        [
+          "NB_EXISTING=from-file",
+          'NB_LITERAL="${NB_EXISTING} # literal" # comment',
+        ].join("\n"),
       );
-      expect(moduleRef.get(ConfigService)).toBe(consumer.configService);
-    } finally {
-      await moduleRef.close();
-    }
-  });
 
-  it("supports forFeature self-import, registerAs, and asProvider after loading env files", async () => {
-    const envPath = join(tempDir, "feature.env");
-    trackKey("NB_FEATURE_PREFIX");
-    writeFileSync(envPath, "NB_FEATURE_PREFIX=nb-prod\n");
-
-    const storageNamespace = registerAs("nbFeature", () => ({
-      prefix: process.env.NB_FEATURE_PREFIX ?? "fallback",
-    }));
-
-    const { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } =
-      new ConfigurableModuleBuilder<{ prefix: string }>()
-        .setClassMethodName("forRoot")
-        .build();
-
-    @Module({})
-    class ConsumerConfigurableModule extends ConfigurableModuleClass {}
-
-    @Injectable()
-    class FeatureService {
-      readonly snapshotPrefix: string;
-
-      constructor(
-        @Inject(storageNamespace.KEY)
-        readonly ns: ConfigType<typeof storageNamespace>,
-        @Inject(MODULE_OPTIONS_TOKEN)
-        readonly viaAsProvider: { prefix: string },
-        readonly configService: ConfigService,
-      ) {
-        this.snapshotPrefix =
-          this.configService.get<string>("nbFeature.prefix") ?? "";
+      if (first === "standalone") {
+        expect(ConfigService.getOrThrow("NB_LITERAL")).toBe(
+          "${NB_EXISTING} # literal",
+        );
       }
-    }
+      const moduleRef = await Test.createTestingModule({
+        imports: [ConfigModule],
+      }).compile();
+      try {
+        const config = moduleRef.get(ConfigService);
+        expect(config).toBe(ConfigService.instance);
+        expect(ConfigService.get("NB_EXISTING")).toBe("from-process");
+        expect(loadEnvFile).toHaveBeenCalledTimes(1);
+        expect(config.get("NB_EXISTING")).toBe("from-process");
+        expect(config.getOrThrow("NB_LITERAL")).toBe(
+          "${NB_EXISTING} # literal",
+        );
+        expect(config.get("NB_TEST_ONLY")).toBeUndefined();
+        vi.stubEnv("NB_LITERAL", "");
+        expect(config.get("NB_LITERAL", "default")).toBe("");
+      } finally {
+        await moduleRef.close();
+      }
+    },
+  );
 
-    @Module({
-      imports: [
-        ConfigModule.forFeature(storageNamespace),
-        ConsumerConfigurableModule.forRootAsync(storageNamespace.asProvider()),
-      ],
-      providers: [FeatureService],
-      exports: [FeatureService],
-    })
-    class FeatureModule {}
+  it("propagates file access errors and retries initialization on the next read", async () => {
+    vi.resetModules();
+    const { ConfigService } = await import("../../src/index.js");
+    const error = Object.assign(new Error("Permission denied"), {
+      code: "EACCES",
+    });
+    vi.spyOn(process, "loadEnvFile").mockImplementationOnce(() => {
+      throw error;
+    });
+    vi.stubEnv("NB_RETRY", undefined);
+    writeFileSync(".env", "NB_RETRY=loaded");
 
+    expect(() => ConfigService.get("NB_RETRY")).toThrow(error);
+    expect(ConfigService.getOrThrow("NB_RETRY")).toBe("loaded");
+  });
+
+  it("uses process configuration and defaults when .env is absent", async () => {
+    vi.resetModules();
+    const { ConfigService, ConfigModule } = await import("../../src/index.js");
+    vi.stubEnv("NB_MISSING", undefined);
     const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule.forRoot({ envFilePath: envPath }), FeatureModule],
+      imports: [ConfigModule],
     }).compile();
-
     try {
-      const svc = moduleRef.get(FeatureService);
-      expect(svc.ns.prefix).toBe("nb-prod");
-      expect(svc.viaAsProvider).toEqual({ prefix: "nb-prod" });
-      expect(svc.snapshotPrefix).toBe("nb-prod");
-      expect(moduleRef.get(ConfigService)).toBe(svc.configService);
+      const config = moduleRef.get(ConfigService);
+      expect(config.get("NB_MISSING", "default")).toBe("default");
+      expect(ConfigService.get("NB_MISSING", "default")).toBe("default");
+      expect(() => ConfigService.getOrThrow("NB_MISSING")).toThrow(
+        "NB_MISSING",
+      );
+      expect(() => config.getOrThrow("NB_MISSING")).toThrow("NB_MISSING");
     } finally {
       await moduleRef.close();
     }
-  });
-
-  it("rejects load on forRoot in favor of ConfigModule.forFeature", async () => {
-    const sampleNs = registerAs("sample", () => ({ ok: true }));
-
-    await expect(
-      Test.createTestingModule({
-        imports: [ConfigModule.forRoot({ load: [sampleNs] } as never)],
-      }).compile(),
-    ).rejects.toThrow("ConfigModule.forFeature");
   });
 });
