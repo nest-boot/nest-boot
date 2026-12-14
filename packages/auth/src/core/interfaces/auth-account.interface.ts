@@ -4,8 +4,6 @@ export interface AuthAccount {
   id: string;
   /** Identifier assigned by the authentication provider. */
   accountId: string;
-  /** Stable issuer namespace paired with the provider account identifier. */
-  issuer: string;
   /** Authentication provider identifier. */
   providerId: string;
   /** Identifier of the user that owns the account. */

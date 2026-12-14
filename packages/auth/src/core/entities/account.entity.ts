@@ -26,7 +26,7 @@ import { User } from "./user.entity.js";
   description:
     "An authentication credential or external identity provider account linked to a user.",
 })
-@Unique({ properties: ["issuer", "accountId"] })
+@Unique({ properties: ["providerId", "accountId"] })
 export class Account extends BaseEntity {
   /** Primary key (UUID v7, auto-generated). */
   @Field(() => ID, {
@@ -41,14 +41,6 @@ export class Account extends BaseEntity {
       "Subject or account identifier issued by the authentication provider.",
   })
   accountId!: string;
-
-  /** Stable issuer namespace used together with {@link accountId}. */
-  @Property({ type: t.text })
-  @Field(() => String, {
-    description:
-      "Stable issuer URI or namespace disambiguating `accountId` across providers.",
-  })
-  issuer!: string;
 
   /** Authentication provider identifier (e.g. `"google"`, `"credential"`). */
   @Property({ type: t.text })

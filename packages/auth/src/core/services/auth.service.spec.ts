@@ -698,7 +698,6 @@ describe("AuthService", () => {
         accountId: "provider-user",
         createdAt: new Date("2026-01-01"),
         id: "account-1",
-        issuer: "local:oauth:github",
         providerId: "github",
         scopes: ["user:email"],
         updatedAt: new Date("2026-01-02"),
@@ -830,7 +829,6 @@ describe("AuthService", () => {
       account: {
         accountId: "provider-user",
         id: "account-1",
-        issuer: "https://issuer.example.com",
         providerId: "oidc",
       },
       data: { tenant: "acme" },

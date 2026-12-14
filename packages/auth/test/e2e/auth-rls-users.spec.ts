@@ -84,7 +84,6 @@ describe("Auth services and native RLS user boundaries", () => {
     const account = admin.create(Account, {
       user: target,
       accountId: target.id,
-      issuer: "test",
       providerId: "credential",
       password: "fixture",
     });

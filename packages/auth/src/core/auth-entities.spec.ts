@@ -15,7 +15,7 @@ import { Verification } from "./entities/verification.entity.js";
 
 describe("built-in auth entity field ownership", () => {
   it.each([
-    [Account, ["issuer", "accountId", "user"]],
+    [Account, ["providerId", "accountId", "user"]],
     [ApiKey, ["name", "searchableName", "key", "lastModifiedAt", "ownerType"]],
     [SystemAccount, ["permissions", "createdBy", "enabled"]],
     [Session, ["user", "token", "expiresAt"]],

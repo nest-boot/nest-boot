@@ -102,7 +102,6 @@ const GET_ACCOUNTS_FROM_USER_SECURITY = graphql(`
           node {
             id
             accountId
-            issuer
             providerId
             scopes
             createdAt
@@ -677,7 +676,7 @@ function UserSecurityComponent() {
                             )?.name ?? account.providerId}
                           </p>
                           <p className="text-muted-foreground text-xs">
-                            {account.issuer} · {account.accountId}
+                            {account.accountId}
                           </p>
                         </div>
                         {!credential &&

@@ -26,7 +26,6 @@ import { normalizeAuthPermissions } from "../../core/utils/normalize-auth-permis
 import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.js";
 import type { CreateUserOptions } from "../interfaces/create-user-options.interface.js";
 
-const CREDENTIAL_ISSUER = "local:credential";
 const CREDENTIAL_PROVIDER_ID = "credential";
 
 /** Internal collaborator managing administrative credential user creation and password updates. */
@@ -98,7 +97,6 @@ export class AdminUserCredentialService {
           const userId = String(user.id);
           const account = this.accountRepository.create({
             accountId: userId,
-            issuer: CREDENTIAL_ISSUER,
             password,
             providerId: CREDENTIAL_PROVIDER_ID,
             user,
@@ -131,7 +129,6 @@ export class AdminUserCredentialService {
         async (tx) => {
           const account = await this.accountRepository.findOne(
             {
-              issuer: CREDENTIAL_ISSUER,
               accountId: String(user.id),
               providerId: CREDENTIAL_PROVIDER_ID,
               user: String(user.id),
@@ -145,7 +142,6 @@ export class AdminUserCredentialService {
             tx.persist(
               this.accountRepository.create({
                 accountId: String(user.id),
-                issuer: CREDENTIAL_ISSUER,
                 password,
                 providerId: CREDENTIAL_PROVIDER_ID,
                 user,
