@@ -10,6 +10,6 @@ import type { ConnectionOptions } from "bullmq";
 export function getRedisConfig(
   configService: ConfigService,
 ): ConnectionOptions {
-  const redisUrl = configService.get<string>("REDIS_URL");
+  const redisUrl = configService.get("REDIS_URL");
   return redisUrl ? parseRedisUrl(redisUrl) : {};
 }

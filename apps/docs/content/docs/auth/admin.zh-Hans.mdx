@@ -17,7 +17,7 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        baseURL: configService.get<string>("APP_URL", "http://localhost:3000"),
+        baseURL: configService.get("APP_URL", "http://localhost:3000"),
       }),
     }),
   ],

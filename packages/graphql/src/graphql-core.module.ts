@@ -36,9 +36,7 @@ const graphqlOptionsModule = {
         useGlobalPrefix: true,
         graphiql: true,
         ...options,
-        debug:
-          options?.debug ??
-          configService.get<string>("NODE_ENV") !== "production",
+        debug: options?.debug ?? configService.get("NODE_ENV") !== "production",
       }),
     },
   ],

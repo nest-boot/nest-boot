@@ -24,7 +24,7 @@ export function resolveJwtOptions(
     rotationInterval = thirtyDays,
     gracePeriod = thirtyDays,
   } = rawOptions;
-  const issuer = rawOptions.issuer ?? configService.get<string>("APP_URL");
+  const issuer = rawOptions.issuer ?? configService.get("APP_URL");
 
   if (!allowedAlgorithms.has(alg)) {
     throw new Error("JWKS alg must be Ed25519, ES256, or ES512");

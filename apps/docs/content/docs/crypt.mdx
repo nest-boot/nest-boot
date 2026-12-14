@@ -122,7 +122,7 @@ import { CryptModule } from "@nest-boot/crypt";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.getOrThrow<string>("CUSTOM_CRYPT_SECRET"),
+        secret: configService.getOrThrow("CUSTOM_CRYPT_SECRET"),
       }),
     }),
   ],

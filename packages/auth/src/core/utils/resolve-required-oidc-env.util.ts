@@ -12,7 +12,7 @@ export function resolveRequiredOidcEnv(
   configService: ConfigService,
   name: RequiredOidcEnvName,
 ): string {
-  const value = configService.get<string>(name);
+  const value = configService.get(name);
 
   if (!value) {
     throw new Error(

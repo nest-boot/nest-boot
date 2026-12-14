@@ -43,7 +43,7 @@ import { OrderModule } from "./order/order.module.js";
       useFactory: (configService: ConfigService) => ({
         prefix: "acme_",
         labels: {
-          env: configService.get<string>("NODE_ENV") ?? "development",
+          env: configService.get("NODE_ENV", "development"),
         },
       }),
     }),

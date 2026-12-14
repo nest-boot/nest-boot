@@ -15,30 +15,26 @@ export function resolveS3Options(
 ): FileS3Options {
   const rawOptions = options ?? {};
   const accessKeyId =
-    rawOptions.accessKeyId ?? configService.get<string>("S3_ACCESS_KEY_ID");
-  const bucket = rawOptions.bucket ?? configService.get<string>("S3_BUCKET");
+    rawOptions.accessKeyId ?? configService.get("S3_ACCESS_KEY_ID");
+  const bucket = rawOptions.bucket ?? configService.get("S3_BUCKET");
   const bucketEndpoint =
     rawOptions.bucketEndpoint ??
-    parseBoolean(configService.get<string | boolean>("S3_BUCKET_ENDPOINT"));
+    parseBoolean(configService.get("S3_BUCKET_ENDPOINT"));
   const endpointUrl =
-    rawOptions.endpointUrl ?? configService.get<string>("S3_ENDPOINT_URL");
+    rawOptions.endpointUrl ?? configService.get("S3_ENDPOINT_URL");
   const forcePathStyle =
     rawOptions.forcePathStyle ??
-    parseBoolean(configService.get<string | boolean>("S3_FORCE_PATH_STYLE"));
-  const region = rawOptions.region ?? configService.get<string>("S3_REGION");
+    parseBoolean(configService.get("S3_FORCE_PATH_STYLE"));
+  const region = rawOptions.region ?? configService.get("S3_REGION");
   const internalBucketEndpoint =
     rawOptions.internalBucketEndpoint ??
-    parseBoolean(
-      configService.get<string | boolean>("S3_INTERNAL_BUCKET_ENDPOINT"),
-    );
+    parseBoolean(configService.get("S3_INTERNAL_BUCKET_ENDPOINT"));
   const internalEndpointUrl =
     rawOptions.internalEndpointUrl ??
-    configService.get<string>("S3_INTERNAL_ENDPOINT_URL");
-  const rootPath =
-    rawOptions.rootPath ?? configService.get<string>("S3_ROOT_PATH");
+    configService.get("S3_INTERNAL_ENDPOINT_URL");
+  const rootPath = rawOptions.rootPath ?? configService.get("S3_ROOT_PATH");
   const secretAccessKey =
-    rawOptions.secretAccessKey ??
-    configService.get<string>("S3_SECRET_ACCESS_KEY");
+    rawOptions.secretAccessKey ?? configService.get("S3_SECRET_ACCESS_KEY");
 
   return {
     ...(accessKeyId ? { accessKeyId } : {}),

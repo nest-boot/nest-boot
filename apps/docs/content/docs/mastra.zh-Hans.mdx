@@ -268,7 +268,7 @@ export class WorkspaceAgent extends BaseAgent({
     super({
       instructions:
         "Help workspace members inspect, triage, and create issues accurately.",
-      model: configService.get<string>("AGENT_MODEL") ?? "openai/gpt-4.1-mini",
+      model: configService.get("AGENT_MODEL", "openai/gpt-4.1-mini"),
       tools: [createIssueTool],
       workflows: [issueTriageWorkflow],
     });
@@ -386,8 +386,8 @@ import { MikroOrmMemoryStorage } from "@/app/assistant-memory/services/mikro-orm
         mikroOrmMemoryStorage: MikroOrmMemoryStorage,
       ) => {
         const connectionString =
-          configService.get<string>("MASTRA_DATABASE_URL") ??
-          configService.getOrThrow<string>("DATABASE_URL");
+          configService.get("MASTRA_DATABASE_URL") ??
+          configService.getOrThrow("DATABASE_URL");
 
         return {
           storage: new MastraCompositeStore({

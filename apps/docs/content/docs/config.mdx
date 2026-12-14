@@ -22,6 +22,8 @@ PAYMENT_WEBHOOK_SECRET=whsec_local_dev_secret
 
 Read configuration through the static methods before bootstrapping Nest or in a standalone script. Nest injects the same object exposed by `ConfigService.instance`.
 
+Read values without a type argument. Convert numeric settings explicitly. Supply defaults as strings. A default applies only when the variable is missing.
+
 ```ts
 import { ConfigService } from "@nest-boot/config";
 
@@ -62,7 +64,7 @@ export class PaymentWebhookService {
   }
 
   getPublicEndpoint(): string {
-    const appUrl = this.configService.get<string>(
+    const appUrl = this.configService.get(
       "APP_URL",
       "http://localhost:3000",
     );

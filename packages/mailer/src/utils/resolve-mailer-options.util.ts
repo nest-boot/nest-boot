@@ -19,20 +19,17 @@ export function resolveMailerOptions(
     return options;
   }
 
-  const url = configService.get<string>("SMTP_URL")?.trim();
+  const url = configService.get("SMTP_URL")?.trim();
   if (url) {
     return { url };
   }
 
   const environmentOptions: SMTPTransport.Options = {};
-  const host = configService.get<string>("SMTP_HOST");
-  const port = parsePort(configService.get<string | number>("SMTP_PORT"));
-  const secure = parseBoolean(
-    configService.get<string | boolean>("SMTP_SECURE"),
-    "SMTP_SECURE",
-  );
-  const username = configService.get<string>("SMTP_USERNAME");
-  const password = configService.get<string>("SMTP_PASSWORD");
+  const host = configService.get("SMTP_HOST");
+  const port = parsePort(configService.get("SMTP_PORT"));
+  const secure = parseBoolean(configService.get("SMTP_SECURE"), "SMTP_SECURE");
+  const username = configService.get("SMTP_USERNAME");
+  const password = configService.get("SMTP_PASSWORD");
 
   if (host) {
     environmentOptions.host = host;

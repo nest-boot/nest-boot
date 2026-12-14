@@ -120,10 +120,7 @@ export class WorkspaceAgent extends BaseAgent({
   ) {
     super({
       memory: workspaceMemoryService,
-      model: configService.get<string>(
-        'AGENT_MODEL',
-        'google/gemini-4-hydrogen',
-      ),
+      model: configService.get('AGENT_MODEL', 'google/gemini-4-hydrogen'),
       instructions: [
         'Help the user manage issues, projects, comments, labels, and files in their current workspace. Reply in their language.',
         'Call write tools only when the user explicitly requests the change and the target is clear. For a draft, return text.',

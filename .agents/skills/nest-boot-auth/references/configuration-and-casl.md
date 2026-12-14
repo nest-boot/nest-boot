@@ -23,7 +23,7 @@ import { Project } from "@/app/project/entities/project.entity.js";
       imports: [ConfigModule, MailerModule],
       inject: [ConfigService, Mailer],
       useFactory: (config: ConfigService, mailer: Mailer) => {
-        const baseURL = config.getOrThrow<string>("APP_URL");
+        const baseURL = config.getOrThrow("APP_URL");
 
         return {
           baseURL,

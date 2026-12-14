@@ -44,39 +44,27 @@ describe("createSocialProviderConfig", () => {
     });
   });
 
-  it("should enable provider when provider enabled config is true", () => {
-    const configService = createConfigStub({
-      AUTH_GOOGLE_CLIENT_ID: "google-client-id",
-      AUTH_GOOGLE_CLIENT_SECRET: "google-client-secret",
-      AUTH_GOOGLE_ENABLED: "true",
-    });
-
-    expect(createSocialProviderConfig(configService, "google", false)).toEqual({
-      clientId: "google-client-id",
-      clientSecret: "google-client-secret",
-      disableSignUp: false,
-      enabled: true,
-    });
-  });
-
-  it("should disable provider when provider enabled config is false", () => {
-    expect(
-      createSocialProviderConfig(
-        createConfigStub({ AUTH_GOOGLE_ENABLED: "false" }),
-        "google",
-        false,
-        {
-          clientId: "option-client-id",
-          clientSecret: "option-client-secret",
-          enabled: true,
-        },
-      ),
-    ).toEqual({
-      clientId: "option-client-id",
-      clientSecret: "option-client-secret",
-      enabled: false,
-    });
-  });
+  it.each(["false", "1"])(
+    "disables the provider when the enabled setting is %s",
+    (value) => {
+      expect(
+        createSocialProviderConfig(
+          createConfigStub({ AUTH_GOOGLE_ENABLED: value }),
+          "google",
+          false,
+          {
+            clientId: "option-client-id",
+            clientSecret: "option-client-secret",
+            enabled: true,
+          },
+        ),
+      ).toEqual({
+        clientId: "option-client-id",
+        clientSecret: "option-client-secret",
+        enabled: false,
+      });
+    },
+  );
 
   it("should not override option credentials when provider enabled config is unset", () => {
     const configService = createConfigStub({

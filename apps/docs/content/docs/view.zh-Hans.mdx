@@ -31,7 +31,7 @@ import { InvoiceModule } from "./invoice/invoice.module.js";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        cache: configService.get<string>("NODE_ENV") === "production",
+        cache: configService.get("NODE_ENV") === "production",
       }),
     }),
     InvoiceModule,
@@ -69,7 +69,7 @@ export class AppModule {}
 | `partials`     | `["views/partials/"]` | `{% render %}` 局部片段模板查找目录。                                                                                                                       |
 | `extname`      | `".liquid"`           | 调用 `renderFile("invoices/receipt")` 时自动补全的默认扩展名。                                                                                              |
 | `outputEscape` | `"escape"`            | 默认对所有 `{{ expression }}` 插值输出执行 HTML 转义（`<`、`>`、`&`、`"`、`'`）以防止 XSS 注入；仅对已完成清洗的可信 HTML 使用 `{{ trustedHtml \| raw }}`。 |
-| `cache`        | `false`               | LiquidJS 模板编译缓存；生产环境建议设置 `cache: configService.get<string>("NODE_ENV") === "production"` 以获得最佳吞吐性能。                                |
+| `cache`        | `false`               | LiquidJS 模板编译缓存；生产环境建议设置 `cache: configService.get("NODE_ENV") === "production"` 以获得最佳吞吐性能。                                |
 
 ## 编写布局、局部片段与模板
 

@@ -12,7 +12,7 @@ import { HTTP_PROTOCOLS } from "../mastra.constants.js";
 export function resolveClickhouseConfig(
   configService: ConfigService,
 ): { url: string; username: string; password: string } | undefined {
-  const trimmed = configService.get<string>("MASTRA_CLICKHOUSE_URL")?.trim();
+  const trimmed = configService.get("MASTRA_CLICKHOUSE_URL")?.trim();
   if (!trimmed) {
     return undefined;
   }

@@ -33,7 +33,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   const configService = app.get(ConfigService);
-  await app.listen(configService.get<string | number>('PORT', 4000));
+  await app.listen(configService.get('PORT', '4000'));
 }
 
 void bootstrap();

@@ -20,47 +20,36 @@ export class ConfigService {
     return (ConfigService.sharedInstance ??= new ConfigService());
   }
 
-  /**
-   * Reads from the shared service without Nest injection.
-   * @param key - Environment variable name.
-   * @param defaultValue - Optional fallback when the key is missing.
-   * @returns The configured value or its fallback.
-   */
-  static readonly get: ConfigService["get"] = (key, defaultValue?) =>
-    ConfigService.instance.get(key, defaultValue);
+  /** Reads an environment string with a fallback, without Nest injection. */
+  static get(key: string, defaultValue: string): string;
+  /** Reads an optional environment string without Nest injection. */
+  static get(key: string, defaultValue?: string): string | undefined;
+  static get(key: string, defaultValue?: string): string | undefined {
+    return ConfigService.instance.get(key, defaultValue);
+  }
 
   /**
    * Reads a required value without Nest injection.
    * @param key - Environment variable name.
-   * @param defaultValue - Optional fallback when the key is missing.
-   * @returns The configured value or its fallback.
-   * @throws {TypeError} When the key and fallback are missing.
+   * @param defaultValue - String to use when the key is missing.
+   * @returns The environment string or its fallback.
+   * @throws {TypeError} When both the environment value and fallback are undefined.
    */
-  static readonly getOrThrow: ConfigService["getOrThrow"] = (
-    key,
-    defaultValue?,
-  ) => ConfigService.instance.getOrThrow(key, defaultValue);
+  static getOrThrow(key: string, defaultValue?: string): string {
+    return ConfigService.instance.getOrThrow(key, defaultValue);
+  }
 
+  /** Reads an environment string with a fallback for a missing key. */
+  get(key: string, defaultValue: string): string;
+  /** Reads an optional environment string. */
+  get(key: string, defaultValue?: string): string | undefined;
   /**
-   * Reads a value with a fallback for a missing key.
-   * @template T - Expected value type.
-   * @param key - Configuration key.
-   * @param defaultValue - Value to return when the key is missing.
-   * @returns The configured value or its fallback.
+   * Reads the current process environment.
+   * @param key - Environment variable name.
+   * @param defaultValue - String to use when the key is missing.
+   * @returns The environment string or its fallback.
    */
-  get<T>(key: string, defaultValue: T): string | T;
-  /**
-   * Reads a value from the configuration source.
-   * @template T - Expected value type. Node environment values are strings.
-   * @param key - Configuration key.
-   * @param defaultValue - Optional fallback when the key is missing.
-   * @returns The value, or undefined if the key is missing.
-   */
-  get<T = string | undefined>(
-    key: string,
-    defaultValue?: T,
-  ): string | T | undefined;
-  get<T>(key: string, defaultValue?: T): string | T | undefined {
+  get(key: string, defaultValue?: string): string | undefined {
     const value = Object.hasOwn(process.env, key)
       ? process.env[key]
       : undefined;
@@ -68,14 +57,13 @@ export class ConfigService {
   }
 
   /**
-   * Reads a required configuration value.
-   * @template T - Expected value type.
-   * @param key - Configuration key.
-   * @param defaultValue - Optional fallback when the key is missing.
-   * @returns The configured value.
-   * @throws {TypeError} When the key is missing.
+   * Reads a required environment variable.
+   * @param key - Environment variable name.
+   * @param defaultValue - String to use when the key is missing.
+   * @returns The environment string or its fallback.
+   * @throws {TypeError} When both the environment value and fallback are undefined.
    */
-  getOrThrow<T = string>(key: string, defaultValue?: T): string | T {
+  getOrThrow(key: string, defaultValue?: string): string {
     const value = this.get(key, defaultValue);
     if (value === undefined) {
       throw new TypeError(`Configuration key "${key}" does not exist`);

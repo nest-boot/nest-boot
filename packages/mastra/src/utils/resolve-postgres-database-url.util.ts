@@ -11,13 +11,11 @@ import { POSTGRES_PROTOCOLS } from "../mastra.constants.js";
 export function resolvePostgresDatabaseUrl(
   configService: ConfigService,
 ): string | undefined {
-  const trimmedMastraUrl = configService
-    .get<string>("MASTRA_DATABASE_URL")
-    ?.trim();
+  const trimmedMastraUrl = configService.get("MASTRA_DATABASE_URL")?.trim();
   const candidate =
     trimmedMastraUrl && trimmedMastraUrl.length > 0
       ? trimmedMastraUrl
-      : configService.get<string>("DATABASE_URL")?.trim();
+      : configService.get("DATABASE_URL")?.trim();
   if (!candidate) {
     return undefined;
   }

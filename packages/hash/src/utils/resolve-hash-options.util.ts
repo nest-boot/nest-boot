@@ -15,8 +15,8 @@ export function resolveHashOptions(
   const rawOptions = options ?? {};
   const secret =
     rawOptions.secret ??
-    configService.get<string>("HASH_SECRET") ??
-    configService.get<string>("APP_SECRET");
+    configService.get("HASH_SECRET") ??
+    configService.get("APP_SECRET");
 
   return {
     ...rawOptions,

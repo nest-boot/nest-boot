@@ -74,7 +74,7 @@ export class WorkspaceAgent extends BaseAgent({
   ) {
     super({
       instructions: "Help members inspect and manage workspace resources.",
-      model: config.get("AGENT_MODEL") ?? "google/gemini-4-hydrogen",
+      model: config.get("AGENT_MODEL", "google/gemini-4-hydrogen"),
       tools: [createIssueTool],
       skills: async () => {
         const visible = await agentSkillService.listForAgent();

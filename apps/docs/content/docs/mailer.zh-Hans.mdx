@@ -77,14 +77,14 @@ import { Module } from "@nestjs/common";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) =>
-        configService.get<string>("NODE_ENV") === "testing"
+        configService.get("NODE_ENV") === "testing"
           ? { jsonTransport: true }
           : {
-              host: configService.getOrThrow<string>("SMTP_HOST"),
+              host: configService.getOrThrow("SMTP_HOST"),
               maxConnections: 5,
               pool: true,
-              port: Number(configService.get<string>("SMTP_PORT") ?? "587"),
-              secure: configService.get<string>("SMTP_SECURE") === "true",
+              port: Number(configService.get("SMTP_PORT", "587")),
+              secure: configService.get("SMTP_SECURE") === "true",
             },
     }),
   ],

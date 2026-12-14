@@ -32,7 +32,7 @@ const projectManagementPermissions = [
 export function createAuthOptions(
   configService: ConfigService,
 ): AuthModuleOptions<string, (typeof projectManagementPermissions)[number]> {
-  const appUrl = configService.get<string>('APP_URL', 'http://localhost:3000');
+  const appUrl = configService.get('APP_URL', 'http://localhost:3000');
   return {
     buildAbility: ({ builder, workspace, permissions }) => {
       if (!workspace) {

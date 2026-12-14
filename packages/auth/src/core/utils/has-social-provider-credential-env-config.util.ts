@@ -16,7 +16,7 @@ export function hasSocialProviderCredentialEnvConfig(
   const config = SOCIAL_PROVIDER_ENV_CONFIGS[provider];
 
   return (
-    configService.get<string>(config.clientId) !== undefined ||
-    configService.get<string>(config.clientSecret) !== undefined
+    configService.get(config.clientId) !== undefined ||
+    configService.get(config.clientSecret) !== undefined
   );
 }

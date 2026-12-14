@@ -151,7 +151,7 @@ import { JwtModule } from "@nest-boot/jwt";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        issuer: configService.getOrThrow<string>("APP_URL"),
+        issuer: configService.getOrThrow("APP_URL"),
         alg: "Ed25519",
         rotationInterval: 60 * 60 * 24 * 30, // 30 天（秒）
         gracePeriod: 60 * 60 * 24 * 30, // 30 天（秒）

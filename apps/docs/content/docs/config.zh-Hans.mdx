@@ -22,6 +22,8 @@ PAYMENT_WEBHOOK_SECRET=whsec_local_dev_secret
 
 直接调用静态方法即可读取配置，无需启动 Nest 应用。Nest 注入的对象与 `ConfigService.instance` 是同一个实例。
 
+读取环境变量时无需传泛型参数。数值配置由调用方显式转换。默认值也必须是字符串，只有变量缺失时才会使用。
+
 ```ts
 import { ConfigService } from "@nest-boot/config";
 
@@ -62,7 +64,7 @@ export class PaymentWebhookService {
   }
 
   getPublicEndpoint(): string {
-    const appUrl = this.configService.get<string>(
+    const appUrl = this.configService.get(
       "APP_URL",
       "http://localhost:3000",
     );

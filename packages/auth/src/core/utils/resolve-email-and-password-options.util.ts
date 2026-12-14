@@ -5,7 +5,6 @@ import {
   DEFAULT_MIN_PASSWORD_LENGTH,
 } from "../constants/user.constants.js";
 import type { AuthModuleEmailAndPasswordOptions } from "../interfaces/auth-module-email-and-password-options.interface.js";
-import { isEnvTrue } from "./is-env-true.util.js";
 
 /**
  * Resolves email and password enablement, verification, sign-up, and password length defaults
@@ -20,20 +19,20 @@ export function resolveEmailAndPasswordOptions(
   disableSignUp: boolean,
   options?: AuthModuleEmailAndPasswordOptions,
 ): AuthModuleEmailAndPasswordOptions {
-  const rawEnabled = configService.get<string | boolean>("AUTH_EMAIL_ENABLED");
-  const rawRequireVerification = configService.get<string | boolean>(
+  const rawEnabled = configService.get("AUTH_EMAIL_ENABLED");
+  const rawRequireVerification = configService.get(
     "AUTH_EMAIL_REQUIRE_VERIFICATION",
   );
-  const hasEnabledEnv = rawEnabled !== undefined;
-  const hasRequireVerificationEnv = rawRequireVerification !== undefined;
   const shouldDisableSignUp =
-    disableSignUp || isEnvTrue(configService, "AUTH_EMAIL_DISABLE_SIGN_UP");
-  const enabled = hasEnabledEnv
-    ? rawEnabled !== false && rawEnabled !== "false"
-    : (options?.enabled ?? true);
-  const requireEmailVerification = hasRequireVerificationEnv
-    ? rawRequireVerification !== false && rawRequireVerification !== "false"
-    : (options?.requireEmailVerification ?? true);
+    disableSignUp || configService.get("AUTH_EMAIL_DISABLE_SIGN_UP") === "true";
+  const enabled =
+    rawEnabled !== undefined
+      ? rawEnabled !== "false"
+      : (options?.enabled ?? true);
+  const requireEmailVerification =
+    rawRequireVerification !== undefined
+      ? rawRequireVerification !== "false"
+      : (options?.requireEmailVerification ?? true);
 
   return {
     ...options,

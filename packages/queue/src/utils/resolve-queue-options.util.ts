@@ -16,7 +16,7 @@ export function resolveQueueOptions(
 ): QueueOptions {
   const queueOptions = { ...options };
   delete queueOptions.healthCheck;
-  const envPrefix = configService.get<string>("QUEUE_PREFIX")?.trim();
+  const envPrefix = configService.get("QUEUE_PREFIX")?.trim();
   const prefix =
     options?.prefix ??
     (envPrefix !== undefined && envPrefix !== "" ? envPrefix : undefined);

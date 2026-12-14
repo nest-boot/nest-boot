@@ -31,9 +31,9 @@ import { ScheduleRegistry } from "./schedule.registry.js";
       ): QueueOptions => {
         const rawOptions = options ?? {};
         const schedulePrefix = configService
-          .get<string>("SCHEDULE_QUEUE_PREFIX")
+          .get("SCHEDULE_QUEUE_PREFIX")
           ?.trim();
-        const queuePrefix = configService.get<string>("QUEUE_PREFIX")?.trim();
+        const queuePrefix = configService.get("QUEUE_PREFIX")?.trim();
         const prefix =
           rawOptions.prefix ??
           (schedulePrefix !== undefined && schedulePrefix !== ""

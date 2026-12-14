@@ -8,7 +8,6 @@ import type { AuthModuleSocialProviderId } from "../types/auth-module-social-pro
 import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js";
 import { createOidcConfig } from "./create-oidc-config.util.js";
 import { createSocialProvidersConfig } from "./create-social-providers-config.util.js";
-import { isEnvTrue } from "./is-env-true.util.js";
 import { resolveApiKeyOptions } from "./resolve-api-key-options.util.js";
 import { resolveEmailAndPasswordOptions } from "./resolve-email-and-password-options.util.js";
 import { splitAuthProviders } from "./split-auth-providers.util.js";
@@ -30,19 +29,19 @@ export function resolveAuthModuleOptions(
 
   const secret =
     rawOptions.secret ??
-    configService.get<string>("AUTH_SECRET") ??
-    configService.get<string>("APP_SECRET");
-  const disableSignUp = isEnvTrue(configService, "AUTH_DISABLE_SIGN_UP");
+    configService.get("AUTH_SECRET") ??
+    configService.get("APP_SECRET");
+  const disableSignUp = configService.get("AUTH_DISABLE_SIGN_UP") === "true";
   const emailAndPassword = resolveEmailAndPasswordOptions(
     configService,
     disableSignUp,
     rawOptions.emailAndPassword,
   );
-  const appName = rawOptions.appName ?? configService.get<string>("APP_NAME");
+  const appName = rawOptions.appName ?? configService.get("APP_NAME");
   const baseURL =
     rawOptions.baseURL ??
-    configService.get<string>("AUTH_URL") ??
-    configService.get<string>("APP_URL");
+    configService.get("AUTH_URL") ??
+    configService.get("APP_URL");
   const apiKey = resolveApiKeyOptions(rawOptions.apiKey);
 
   const split = splitAuthProviders(rawOptions.providers);

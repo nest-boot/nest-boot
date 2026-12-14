@@ -96,7 +96,7 @@ import { HashModule } from "@nest-boot/hash";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        secret: configService.getOrThrow<string>("CUSTOM_HASH_SECRET"),
+        secret: configService.getOrThrow("CUSTOM_HASH_SECRET"),
       }),
     }),
   ],

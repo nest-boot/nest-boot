@@ -15,8 +15,8 @@ export function resolveCryptOptions(
   const rawOptions = options ?? {};
   const secret =
     rawOptions.secret ??
-    configService.get<string>("CRYPT_SECRET") ??
-    configService.get<string>("APP_SECRET");
+    configService.get("CRYPT_SECRET") ??
+    configService.get("APP_SECRET");
 
   return {
     ...rawOptions,

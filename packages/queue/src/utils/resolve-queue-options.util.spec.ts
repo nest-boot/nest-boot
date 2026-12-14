@@ -1,5 +1,4 @@
-import type { ConfigService } from "@nest-boot/config";
-
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { resolveQueueOptions } from "./resolve-queue-options.util.js";
 
 describe("resolveQueueOptions", () => {
@@ -17,13 +16,9 @@ describe("resolveQueueOptions", () => {
       }
     }
 
-    const configService = {
-      get: vi.fn(() => "env-fallback"),
-    } as unknown as ConfigService;
-
     const resolved = resolveQueueOptions(
       new GetterQueueConfig(),
-      configService,
+      createConfigStub({ QUEUE_PREFIX: "env-fallback" }),
     );
 
     expect(resolved).toEqual({
