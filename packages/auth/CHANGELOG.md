@@ -1,3 +1,37 @@
+## 8.10.0
+
+### Minor Changes
+
+- 6e37f38: **Breaking change in v8.** Upgrade Better Auth to `^1.7.30`. Remove `Account.issuer` from client queries, types and writes. Coordinate the server, client and database upgrades because older clients still query the field and new account writes omit the required column on the old schema.
+  
+  Before dropping `issuer`, check existing accounts for duplicates under the new key.
+  
+  ```sql
+  SELECT provider_id, account_id, count(*)
+  FROM account
+  GROUP BY provider_id, account_id
+  HAVING count(*) > 1;
+  ```
+  
+  If the query returns rows, verify ownership using the original issuer and user IDs. Assign separate provider IDs to distinct identity providers in both the account records and provider configuration. Once the query returns no rows, replace the unique constraint with `(provider_id, account_id)` and drop `issuer` in your application migration.
+  
+  The example server uses a new baseline for empty databases. Recreate existing example databases before applying it.
+
+### Patch Changes
+
+- f79ac3f: **Breaking change in v8.** Calls such as `get<string>("APP_URL")` now fail to compile. Remove the type argument when reading environment variables. `ConfigService.get(key)` returns `string | undefined` and `ConfigService.getOrThrow(key)` returns `string`. Convert values such as ports in the caller. Pass defaults as strings, for example `Number(ConfigService.get("PORT", "4000"))`.
+- 9573a7d: Name generated options modules after the registering module in the Nest module graph, such as `LoggerOptionsModule`. Combine Auth runtime settings and feature flags in the generated `AuthOptionsModule`, saving one module per Auth root registration.
+- Updated dependencies [f79ac3f]
+- Updated dependencies [9573a7d]
+- Updated dependencies [0501dfe]
+- Updated dependencies [0501dfe]
+  - @nest-boot/config@8.3.0
+  - @nest-boot/database@8.6.1
+  - @nest-boot/graphql@8.2.1
+  - @nest-boot/hash@8.2.1
+  - @nest-boot/mailer@8.2.1
+  - @nest-boot/common@8.2.1
+
 ## 8.9.0
 
 ### Minor Changes

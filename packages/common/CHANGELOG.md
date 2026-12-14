@@ -1,5 +1,11 @@
 # @nest-boot/common
 
+## 8.2.1
+
+### Patch Changes
+
+- 9573a7d: Name generated options modules after the registering module in the Nest module graph, such as `LoggerOptionsModule`. Combine Auth runtime settings and feature flags in the generated `AuthOptionsModule`, saving one module per Auth root registration.
+
 ## 8.2.0
 
 ### Minor Changes
