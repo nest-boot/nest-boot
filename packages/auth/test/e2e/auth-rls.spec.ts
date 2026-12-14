@@ -613,7 +613,6 @@ describe("Auth services and native RLS boundaries", () => {
     await admin.persist(user).flush();
     const account = admin.create(Account, {
       user,
-      issuer: "adapter-test",
       accountId: user.id,
       providerId: "credential",
     });
@@ -671,7 +670,6 @@ describe("Auth services and native RLS boundaries", () => {
     const accounts = users.slice(0, 2).map((user) =>
       admin.create(Account, {
         user,
-        issuer: "rls-test",
         providerId: "credential",
         accountId: user.id,
         password: "not-a-real-password",

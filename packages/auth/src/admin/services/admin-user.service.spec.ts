@@ -492,7 +492,6 @@ describe("AdminUserService", () => {
       2,
       Account,
       expect.objectContaining({
-        issuer: "local:credential",
         password: "hashed-password",
         providerId: "credential",
       }),
@@ -719,7 +718,6 @@ describe("AdminUserService", () => {
     expect(em.create).toHaveBeenLastCalledWith(
       Account,
       expect.objectContaining({
-        issuer: "local:credential",
         password: "first-hash",
         providerId: "credential",
         user: expect.objectContaining({ id: "user-1" }),

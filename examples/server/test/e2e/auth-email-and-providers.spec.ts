@@ -5,6 +5,7 @@ import {
   collectSetCookies,
   createPostgresE2eContext,
   expectNoGraphQLErrors,
+  toCookieHeader,
   uniqueEmail,
   waitForEmailUrl,
 } from '../postgres-server.fixture.js';
@@ -98,11 +99,11 @@ describe('Authentication email and providers (e2e)', () => {
     const [credentialAccount] = await ctx.migrationOrm.em
       .getConnection()
       .execute<
-        { account_id: string; issuer: string }[]
-      >('select account_id, issuer from account where user_id = ?', [registered.body.user.id]);
+        { account_id: string; provider_id: string }[]
+      >('select account_id, provider_id from account where user_id = ?', [registered.body.user.id]);
     expect(credentialAccount).toEqual({
       account_id: String(registered.body.user.id),
-      issuer: 'local:credential',
+      provider_id: 'credential',
     });
 
     const rejectedLogin = await signInWithEmail({
@@ -554,9 +555,10 @@ describe('Authentication email and providers (e2e)', () => {
     const verificationUrl = new URL(
       await waitForEmailUrl(newEmail, 'Verify your email address'),
     );
-    const verified = await request(ctx.baseUrl).get(
-      `${verificationUrl.pathname}${verificationUrl.search}`,
-    );
+    // Better Auth refreshes the signed-in browser's session after the change.
+    const verified = await request(ctx.baseUrl)
+      .get(`${verificationUrl.pathname}${verificationUrl.search}`)
+      .set('Cookie', toCookieHeader(cookies));
     const verificationCookies = collectSetCookies(verified);
 
     expect(verified.status).toBe(302);

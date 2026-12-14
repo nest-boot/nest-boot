@@ -143,8 +143,8 @@ describe('Authentication sessions and impersonation (e2e)', () => {
     const connection = ctx.migrationOrm.em.getConnection();
     for (const provider of ['test-a', 'test-b']) {
       await connection.execute(
-        `insert into account (id, account_id, issuer, provider_id, user_id, access_token, refresh_token, id_token) values (gen_random_uuid(), ?, ?, ?, ?, 'private-access', 'private-refresh', 'private-id')`,
-        [provider, provider, provider, owner.user.id],
+        `insert into account (id, account_id, provider_id, user_id, access_token, refresh_token, id_token) values (gen_random_uuid(), ?, ?, ?, 'private-access', 'private-refresh', 'private-id')`,
+        [provider, provider, owner.user.id],
       );
     }
     const query = `query($after: String, $before: String, $first: Int, $last: Int, $filter: AccountFilter) {
@@ -179,7 +179,7 @@ describe('Authentication sessions and impersonation (e2e)', () => {
     expectNoGraphQLErrors(previous);
     expect(previous.body.data.currentUser.accounts.edges).toEqual(page.edges);
     await connection.execute(
-      `insert into account (id, account_id, issuer, provider_id, user_id) values (gen_random_uuid(), 'foreign-only', 'foreign-only', 'foreign-only', ?)`,
+      `insert into account (id, account_id, provider_id, user_id) values (gen_random_uuid(), 'foreign-only', 'foreign-only', ?)`,
       [other.user.id],
     );
     const filtered = await gql(query, {

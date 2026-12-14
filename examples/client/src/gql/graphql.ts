@@ -171,8 +171,6 @@ export type Account = {
   createdAt: Scalars["DateTime"]["output"];
   /** The linked account record's unique UUIDv7 identifier. */
   id: Scalars["ID"]["output"];
-  /** Stable issuer URI or namespace disambiguating `accountId` across providers. */
-  issuer: Scalars["String"]["output"];
   /** Identifier of the configured authentication provider (such as `credential` or `google`). */
   providerId: Scalars["ID"]["output"];
   /** OAuth or OpenID Connect scopes granted by the external provider. */
@@ -5382,7 +5380,6 @@ export type GetAccountsFromUserSecurityQuery = {
           __typename?: "Account";
           id: string;
           accountId: string;
-          issuer: string;
           providerId: string;
           scopes: Array<string>;
           createdAt: any;
@@ -11115,10 +11112,6 @@ export const GetAccountsFromUserSecurityDocument = {
                                   {
                                     kind: "Field",
                                     name: { kind: "Name", value: "accountId" },
-                                  },
-                                  {
-                                    kind: "Field",
-                                    name: { kind: "Name", value: "issuer" },
                                   },
                                   {
                                     kind: "Field",

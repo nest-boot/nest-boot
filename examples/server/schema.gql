@@ -30,11 +30,6 @@ type Account {
   id: ID!
 
   """
-  Stable issuer URI or namespace disambiguating `accountId` across providers.
-  """
-  issuer: String!
-
-  """
   Identifier of the configured authentication provider (such as `credential` or `google`).
   """
   providerId: ID!

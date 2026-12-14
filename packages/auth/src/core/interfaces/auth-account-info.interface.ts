@@ -7,7 +7,7 @@ export interface AuthAccountInfo<
   Data extends object = Record<string, unknown>,
 > {
   /** Linked account identity. */
-  account: Pick<AuthAccount, "id" | "providerId" | "issuer" | "accountId">;
+  account: Pick<AuthAccount, "id" | "providerId" | "accountId">;
   /** Provider user information. */
   user: UserInfo;
   /** Provider-specific account data. */
