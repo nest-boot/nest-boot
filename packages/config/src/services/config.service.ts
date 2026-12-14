@@ -56,7 +56,10 @@ export class ConfigService {
    * @param defaultValue - Optional fallback when the key is missing.
    * @returns The value, or undefined if the key is missing.
    */
-  get<T = string | undefined>(key: string, defaultValue?: T): T | undefined;
+  get<T = string | undefined>(
+    key: string,
+    defaultValue?: T,
+  ): string | T | undefined;
   get<T>(key: string, defaultValue?: T): string | T | undefined {
     const value = Object.hasOwn(process.env, key)
       ? process.env[key]
