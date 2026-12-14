@@ -1,5 +1,24 @@
 # @nest-boot/file
 
+## 8.3.1
+
+### Patch Changes
+
+- f79ac3f: **Breaking change in v8.** Calls such as `get<string>("APP_URL")` now fail to compile. Remove the type argument when reading environment variables. `ConfigService.get(key)` returns `string | undefined` and `ConfigService.getOrThrow(key)` returns `string`. Convert values such as ports in the caller. Pass defaults as strings, for example `Number(ConfigService.get("PORT", "4000"))`.
+- Updated dependencies [6e37f38]
+- Updated dependencies [f79ac3f]
+- Updated dependencies [9573a7d]
+- Updated dependencies [0501dfe]
+- Updated dependencies [0501dfe]
+  - @nest-boot/auth@8.10.0
+  - @nest-boot/config@8.3.0
+  - @nest-boot/database@8.6.1
+  - @nest-boot/graphql@8.2.1
+  - @nest-boot/jwt@8.2.1
+  - @nest-boot/queue@8.5.1
+  - @nest-boot/schedule@8.3.1
+  - @nest-boot/common@8.2.1
+
 ## 8.3.0
 
 ### Minor Changes

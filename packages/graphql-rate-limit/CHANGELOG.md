@@ -1,3 +1,13 @@
+## 8.2.1
+
+### Patch Changes
+
+- 0501dfe: Remove the unused direct dependency on `@nest-boot/config` from `@nest-boot/graphql-rate-limit`. Remove the unused `dotenv` development dependency and the duplicate development declaration for `dataloader` from `@nest-boot/database`.
+- Updated dependencies [f79ac3f]
+- Updated dependencies [9573a7d]
+  - @nest-boot/graphql@8.2.1
+  - @nest-boot/common@8.2.1
+
 ## 8.2.0
 
 ### Minor Changes
