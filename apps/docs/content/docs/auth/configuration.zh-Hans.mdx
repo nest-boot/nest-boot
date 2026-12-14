@@ -43,13 +43,13 @@ const managerPermissions = [
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        const appUrl = configService.get<string>(
+        const appUrl = configService.get(
           "APP_URL",
           "http://localhost:3000",
         );
 
         return {
-          appName: configService.get<string>("APP_NAME", "Acme"),
+          appName: configService.get("APP_NAME", "Acme"),
           baseURL: appUrl,
           basePath: "/auth",
           trustedOrigins: [appUrl],
@@ -208,14 +208,14 @@ export function createAuthProviders(
   return [
     {
       id: "github",
-      clientId: configService.getOrThrow<string>("GITHUB_CLIENT_ID"),
-      clientSecret: configService.getOrThrow<string>("GITHUB_CLIENT_SECRET"),
+      clientId: configService.getOrThrow("GITHUB_CLIENT_ID"),
+      clientSecret: configService.getOrThrow("GITHUB_CLIENT_SECRET"),
     },
     {
       id: "enterprise-sso",
-      clientId: configService.getOrThrow<string>("SSO_CLIENT_ID"),
-      clientSecret: configService.getOrThrow<string>("SSO_CLIENT_SECRET"),
-      discoveryUrl: configService.getOrThrow<string>("SSO_DISCOVERY_URL"),
+      clientId: configService.getOrThrow("SSO_CLIENT_ID"),
+      clientSecret: configService.getOrThrow("SSO_CLIENT_SECRET"),
+      discoveryUrl: configService.getOrThrow("SSO_DISCOVERY_URL"),
       scopes: ["openid", "profile", "email"],
     },
   ];

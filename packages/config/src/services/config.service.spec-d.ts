@@ -3,13 +3,19 @@ import { expectTypeOf } from "vitest";
 import { ConfigService } from "./config.service.js";
 
 describe("ConfigService environment value types", () => {
-  it("preserves the string result for typed lookups and numeric defaults", () => {
+  it("reads strings and accepts only string fallbacks", () => {
     expectTypeOf(ConfigService.get("PORT")).toEqualTypeOf<string | undefined>();
-    expectTypeOf(ConfigService.get<number>("PORT")).toEqualTypeOf<
-      string | number | undefined
-    >();
+    expectTypeOf(ConfigService.getOrThrow("PORT")).toEqualTypeOf<string>();
     expectTypeOf(
-      ConfigService.instance.get<number>("PORT", 3000),
-    ).toEqualTypeOf<string | number>();
+      ConfigService.instance.get("PORT", "3000"),
+    ).toEqualTypeOf<string>();
+    // @ts-expect-error Default values must be strings.
+    ConfigService.get("PORT", 3000);
+    // @ts-expect-error Required reads also accept only string defaults.
+    ConfigService.instance.getOrThrow("ENABLED", false);
+    // @ts-expect-error A type argument cannot convert an environment string.
+    ConfigService.get<number>("PORT");
+    // @ts-expect-error Required reads also return an environment string.
+    ConfigService.instance.getOrThrow<number>("PORT");
   });
 });

@@ -13,6 +13,6 @@ import { parseRedisUrl } from "./parse-redis-url.util.js";
  * @returns Redis connection options parsed from `REDIS_URL`.
  */
 export function getRedisConfig(configService: ConfigService): RedisOptions {
-  const redisUrl = configService.get<string>("REDIS_URL");
+  const redisUrl = configService.get("REDIS_URL");
   return redisUrl ? parseRedisUrl(redisUrl) : {};
 }

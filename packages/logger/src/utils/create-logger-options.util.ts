@@ -85,7 +85,7 @@ export function createLoggerOptions(
   return {
     autoLogging: autoLogging ?? {
       ignore: (req) =>
-        configService.get<string>("NODE_ENV") !== "production" &&
+        configService.get("NODE_ENV") !== "production" &&
         req.headers["x-logging"] === "false",
     },
     depthLimit: Math.max(1, resolvedDepth),

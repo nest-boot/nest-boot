@@ -9,6 +9,6 @@ import type { MailDefaults } from "nodemailer";
 export function resolveMailerDefaults(
   configService: ConfigService,
 ): MailDefaults | undefined {
-  const from = configService.get<string>("SMTP_FROM")?.trim();
+  const from = configService.get("SMTP_FROM")?.trim();
   return from ? { from } : undefined;
 }

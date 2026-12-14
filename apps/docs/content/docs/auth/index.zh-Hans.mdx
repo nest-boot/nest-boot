@@ -110,7 +110,7 @@ import { Module } from "@nestjs/common";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        const appUrl = configService.get<string>(
+        const appUrl = configService.get(
           "APP_URL",
           "http://localhost:3000",
         );

@@ -30,7 +30,7 @@ export async function getDatabaseConfig(
 ): Promise<DriverConfig & HostConfig & Partial<Options>> {
   const baseConfig = loadDefaultConfig();
 
-  const databaseUrl = configService.get<string>("DATABASE_URL");
+  const databaseUrl = configService.get("DATABASE_URL");
 
   if (databaseUrl) {
     const url = new URL(databaseUrl);

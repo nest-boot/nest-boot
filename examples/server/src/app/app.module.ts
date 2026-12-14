@@ -61,7 +61,7 @@ export const JWKS_PATH = '/.well-known/jwks.json';
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
-        config.get<string>('NODE_ENV') === 'testing'
+        config.get('NODE_ENV') === 'testing'
           ? { maximumAvailable: 100_000 }
           : {},
     }),

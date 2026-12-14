@@ -131,21 +131,13 @@ describe("ConfigModule (e2e)", () => {
 
   it("uses process configuration and defaults when .env is absent", async () => {
     vi.resetModules();
-    const { ConfigService, ConfigModule } = await import("../../src/index.js");
+    const { ConfigService } = await import("../../src/index.js");
     vi.stubEnv("NB_MISSING", undefined);
-    const moduleRef = await Test.createTestingModule({
-      imports: [ConfigModule],
-    }).compile();
-    try {
-      const config = moduleRef.get(ConfigService);
-      expect(config.get("NB_MISSING", "default")).toBe("default");
-      expect(ConfigService.get("NB_MISSING", "default")).toBe("default");
-      expect(() => ConfigService.getOrThrow("NB_MISSING")).toThrow(
-        "NB_MISSING",
-      );
-      expect(() => config.getOrThrow("NB_MISSING")).toThrow("NB_MISSING");
-    } finally {
-      await moduleRef.close();
-    }
+    vi.stubEnv("NB_PORT", "4000");
+
+    expect(ConfigService.get("NB_PORT", "3000")).toBe("4000");
+    expect(ConfigService.get("NB_MISSING", "")).toBe("");
+    expect(ConfigService.getOrThrow("NB_MISSING", "default")).toBe("default");
+    expect(() => ConfigService.getOrThrow("NB_MISSING")).toThrow("NB_MISSING");
   });
 });

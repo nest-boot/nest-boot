@@ -121,7 +121,7 @@ describe("MailerModule", () => {
       .useValue(
         createConfigStub({
           SMTP_HOST: "config.example.com",
-          SMTP_PORT: 2525,
+          SMTP_PORT: "2525",
           SMTP_FROM: "Config <config@example.com>",
         }),
       )

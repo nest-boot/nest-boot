@@ -150,7 +150,7 @@ import { BASE_MODULE_OPTIONS_TOKEN } from "./sms.module-definition.js";
       ): Required<SmsModuleOptions> => ({
         senderId:
           options?.senderId ??
-          configService.get<string>("SMS_SENDER_ID") ??
+          configService.get("SMS_SENDER_ID") ??
           "NestBoot",
       }),
     },

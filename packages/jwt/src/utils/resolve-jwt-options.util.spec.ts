@@ -1,16 +1,13 @@
-import type { ConfigService } from "@nest-boot/config";
-
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { resolveJwtOptions } from "./resolve-jwt-options.util.js";
 
 describe("resolveJwtOptions", () => {
-  const mockConfig = (appUrl?: string) =>
-    ({
-      get: vi.fn((key: string) => (key === "APP_URL" ? appUrl : undefined)),
-    }) as unknown as ConfigService;
-
   it("applies Ed25519 algorithm, 30-day windows, and APP_URL fallback by default", () => {
     expect(
-      resolveJwtOptions(undefined, mockConfig("http://app.example")),
+      resolveJwtOptions(
+        undefined,
+        createConfigStub({ APP_URL: "http://app.example" }),
+      ),
     ).toEqual({
       issuer: "http://app.example",
       alg: "Ed25519",
@@ -28,7 +25,7 @@ describe("resolveJwtOptions", () => {
           rotationInterval: 60,
           gracePeriod: 0,
         },
-        mockConfig("http://ignored.example"),
+        createConfigStub({ APP_URL: "http://ignored.example" }),
       ),
     ).toEqual({
       issuer: "http://custom.example",
@@ -39,7 +36,7 @@ describe("resolveJwtOptions", () => {
   });
 
   it("rejects invalid algorithms, rotation intervals, and grace periods", () => {
-    const config = mockConfig();
+    const config = createConfigStub();
     expect(() => resolveJwtOptions({ alg: "RS256" as never }, config)).toThrow(
       "JWKS alg must be Ed25519, ES256, or ES512",
     );

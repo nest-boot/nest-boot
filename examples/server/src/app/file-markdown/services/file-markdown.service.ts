@@ -136,10 +136,7 @@ export class FileMarkdownService {
       return true;
     }
     const canonical = this.fileService.getFileUrl(key);
-    const origin = this.configService.get<string>(
-      'APP_URL',
-      'http://localhost:3000',
-    );
+    const origin = this.configService.get('APP_URL', 'http://localhost:3000');
     return URL.parse(url)?.origin === URL.parse(canonical, origin)?.origin;
   }
 

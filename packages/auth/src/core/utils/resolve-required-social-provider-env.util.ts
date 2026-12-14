@@ -18,7 +18,7 @@ export function resolveRequiredSocialProviderEnv(
 ): string {
   const config = SOCIAL_PROVIDER_ENV_CONFIGS[provider];
   const name = config[key];
-  const value = configService.get<string>(name);
+  const value = configService.get(name);
 
   if (!value) {
     throw new Error(

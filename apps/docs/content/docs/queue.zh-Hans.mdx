@@ -40,7 +40,7 @@ import { NotificationModule } from "@/app/notification/notification.module.js";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        prefix: configService.get<string>("QUEUE_PREFIX"),
+        prefix: configService.get("QUEUE_PREFIX"),
         defaultJobOptions: {
           attempts: 3,
           backoff: {

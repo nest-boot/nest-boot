@@ -31,7 +31,7 @@ import { InvoiceModule } from "./invoice/invoice.module.js";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        cache: configService.get<string>("NODE_ENV") === "production",
+        cache: configService.get("NODE_ENV") === "production",
       }),
     }),
     InvoiceModule,
@@ -69,7 +69,7 @@ export class AppModule {}
 | `partials`     | `["views/partials/"]` | Lookup directories for `{% render %}` partial templates.                                                                                                           |
 | `extname`      | `".liquid"`           | Default file extension appended automatically when calling `renderFile("invoices/receipt")`.                                                                       |
 | `outputEscape` | `"escape"`            | Automatically HTML-escapes `{{ expression }}` interpolations (`<`, `>`, `&`, `"`, `'`) to prevent XSS. Use `{{ trustedHtml \| raw }}` only for pre-sanitized HTML. |
-| `cache`        | `false`               | LiquidJS parsed-template cache; set `cache: configService.get<string>("NODE_ENV") === "production"` in production for maximum throughput.                          |
+| `cache`        | `false`               | LiquidJS parsed-template cache; set `cache: configService.get("NODE_ENV") === "production"` in production for maximum throughput.                          |
 
 ## Authoring Layouts, Partials & Templates
 

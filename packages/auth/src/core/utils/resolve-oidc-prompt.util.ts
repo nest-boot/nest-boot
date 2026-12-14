@@ -12,7 +12,7 @@ import { OidcPrompt } from "../types/oidc-prompt.type.js";
 export function resolveOidcPrompt(
   configService: ConfigService,
 ): GenericOAuthProviderConfig["prompt"] {
-  const prompt = configService.get<string>("AUTH_OIDC_PROMPT");
+  const prompt = configService.get("AUTH_OIDC_PROMPT");
 
   if (!prompt) {
     return undefined;
