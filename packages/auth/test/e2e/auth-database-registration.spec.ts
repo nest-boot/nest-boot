@@ -3,17 +3,22 @@ import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
+import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import {
+  BASE_MODULE_OPTIONS_TOKEN,
+  RAW_OPTIONS_TOKEN,
+} from "../../src/auth.constants.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { entities } from "../../src/core/auth-entities.js";
 import { workspaceEntities } from "../../src/core/auth-entities.js";
 import { User } from "../../src/core/entities/user.entity.js";
 
-it.each([false, true])(
-  "registers every concrete auth entity without a CLI config (async: %s)",
-  async (asyncOptions) => {
+it.each(["forRoot", "forRootAsync"] as const)(
+  "%s merges settings and features in one AuthOptionsModule and registers all auth entities without a CLI config",
+  async (method) => {
     const features = {
       admin: true,
       workspace: true,
@@ -32,7 +37,7 @@ it.each([false, true])(
           dbName: "memory://",
           entities: [],
         }),
-        asyncOptions
+        method === "forRootAsync"
           ? AuthModule.forRootAsync({ features, useFactory: factory })
           : AuthModule.forRoot({ features, ...settings }),
       ],
@@ -43,6 +48,18 @@ it.each([false, true])(
       .useValue({ close: vi.fn(), sendMail: vi.fn() })
       .compile();
     try {
+      const optionsModules = [...app.get(ModulesContainer).values()].filter(
+        ({ providers }) =>
+          providers.has(RAW_OPTIONS_TOKEN) ||
+          providers.has(BASE_MODULE_OPTIONS_TOKEN),
+      );
+      expect(optionsModules.map(({ metatype }) => metatype.name)).toEqual([
+        "AuthOptionsModule",
+      ]);
+      expect(app.get(BASE_MODULE_OPTIONS_TOKEN)).toEqual({
+        ...settings,
+        features,
+      });
       const orm = app.get<PgliteORM>(MikroORM);
       for (const entity of [...entities, ...workspaceEntities]) {
         if (typeof entity !== "function" && entity.meta.abstract) {
@@ -54,7 +71,7 @@ it.each([false, true])(
             .has<object>(typeof entity === "function" ? entity : entity.class),
         ).toBe(true);
       }
-      expect(factory).toHaveBeenCalledTimes(asyncOptions ? 1 : 0);
+      expect(factory).toHaveBeenCalledTimes(method === "forRootAsync" ? 1 : 0);
       await orm.em.execute("create role authenticated nologin");
       await orm.em.execute("create role anonymous nologin");
       await orm.schema.create();
