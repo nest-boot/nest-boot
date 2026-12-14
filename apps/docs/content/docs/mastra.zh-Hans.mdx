@@ -268,7 +268,7 @@ export class WorkspaceAgent extends BaseAgent({
     super({
       instructions:
         "Help workspace members inspect, triage, and create issues accurately.",
-      model: configService.get("AGENT_MODEL") ?? "openai/gpt-4.1-mini",
+      model: configService.get("AGENT_MODEL", "openai/gpt-4.1-mini"),
       tools: [createIssueTool],
       workflows: [issueTriageWorkflow],
     });

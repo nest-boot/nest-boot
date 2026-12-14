@@ -4,7 +4,6 @@ import type { BetterAuthOptions } from "better-auth";
 import { SOCIAL_PROVIDER_ENV_CONFIGS } from "../constants/social-provider.constants.js";
 import { SocialProviderId } from "../types/social-provider-id.type.js";
 import { hasSocialProviderCredentialEnvConfig } from "./has-social-provider-credential-env-config.util.js";
-import { isEnvTrue } from "./is-env-true.util.js";
 import { resolveRequiredSocialProviderEnv } from "./resolve-required-social-provider-env.util.js";
 
 type SocialProvidersConfig = NonNullable<BetterAuthOptions["socialProviders"]>;
@@ -39,7 +38,7 @@ export function createSocialProviderConfig<T extends SocialProviderId>(
     provider,
   );
   const shouldDisableSignUp =
-    disableSignUp || isEnvTrue(configService, providerConfig.disableSignUp);
+    disableSignUp || configService.get(providerConfig.disableSignUp) === "true";
   const enabledSetting = configService.get(providerConfig.enabled);
   const enabled = enabledSetting === "true";
   const shouldUseCredentialEnv = enabled && hasCredentialEnvConfig;

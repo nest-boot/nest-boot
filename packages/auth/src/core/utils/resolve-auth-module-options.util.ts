@@ -8,7 +8,6 @@ import type { AuthModuleSocialProviderId } from "../types/auth-module-social-pro
 import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js";
 import { createOidcConfig } from "./create-oidc-config.util.js";
 import { createSocialProvidersConfig } from "./create-social-providers-config.util.js";
-import { isEnvTrue } from "./is-env-true.util.js";
 import { resolveApiKeyOptions } from "./resolve-api-key-options.util.js";
 import { resolveEmailAndPasswordOptions } from "./resolve-email-and-password-options.util.js";
 import { splitAuthProviders } from "./split-auth-providers.util.js";
@@ -32,7 +31,7 @@ export function resolveAuthModuleOptions(
     rawOptions.secret ??
     configService.get("AUTH_SECRET") ??
     configService.get("APP_SECRET");
-  const disableSignUp = isEnvTrue(configService, "AUTH_DISABLE_SIGN_UP");
+  const disableSignUp = configService.get("AUTH_DISABLE_SIGN_UP") === "true";
   const emailAndPassword = resolveEmailAndPasswordOptions(
     configService,
     disableSignUp,

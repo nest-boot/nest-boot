@@ -6,7 +6,8 @@ import type { ConfigService } from "@nest-boot/config";
  * @returns Nonempty OIDC scopes parsed from `ConfigService` or defaults.
  */
 export function resolveOidcScopes(configService: ConfigService): string[] {
-  return (configService.get("AUTH_OIDC_SCOPES") ?? "openid,profile,email")
+  return configService
+    .get("AUTH_OIDC_SCOPES", "openid,profile,email")
     .split(",")
     .map((scope) => scope.trim())
     .filter(Boolean);

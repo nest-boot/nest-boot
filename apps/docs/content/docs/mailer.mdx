@@ -83,7 +83,7 @@ import { Module } from "@nestjs/common";
               host: configService.getOrThrow("SMTP_HOST"),
               maxConnections: 5,
               pool: true,
-              port: Number(configService.get("SMTP_PORT") ?? "587"),
+              port: Number(configService.get("SMTP_PORT", "587")),
               secure: configService.get("SMTP_SECURE") === "true",
             },
     }),

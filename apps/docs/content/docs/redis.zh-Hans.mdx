@@ -49,7 +49,7 @@ import { RedisModule } from "@nest-boot/redis";
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        keyPrefix: configService.get("REDIS_KEY_PREFIX") ?? "app:",
+        keyPrefix: configService.get("REDIS_KEY_PREFIX", "app:"),
         connectTimeout: 5000,
         maxRetriesPerRequest: 3,
       }),
