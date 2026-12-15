@@ -97,6 +97,7 @@ export class ShareLinkTokenService {
 - **`sign(payload, options)`**:
   - Validates that `type`, `audience`, and `subject` are non-empty strings, and that `expiresIn` is a positive integer number of seconds not exceeding `gracePeriod`.
   - Writes protected header `{ alg, kid: key.id, typ: options.type }` and standard claims `iss`, `aud`, `sub`, `iat`, and `exp`.
+- Use `signPayload(payload, type)` for trusted protocol issuers. It preserves the supplied `iss`, `aud`, `sub`, `iat` and `exp`, rejecting expired tokens and lifetimes beyond the key grace period. Never pass untrusted client claims directly to it.
 - **`verify(token, options)`**:
   - Validates UUID `kid`, algorithm match (`key.publicKey.alg === alg`), `iss`, `aud`, `typ`, and required claims `exp` and `sub` against active and grace-period `Jwk` records.
   - Throws NestJS `UnauthorizedException("Invalid token")` (`HTTP 401`) whenever a token is malformed, expired, signed with an unknown or retired key, or mismatched in `type`, `audience`, or `issuer`.

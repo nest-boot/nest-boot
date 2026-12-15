@@ -97,6 +97,7 @@ export class ShareLinkTokenService {
 - **`sign(payload, options)`**：
   - 校验 `type`、`audience`、`subject` 均为非空字符串，且 `expiresIn` 为不超过 `gracePeriod` 的正整数秒。
   - 写入受保护头部 `{ alg, kid: key.id, typ: options.type }` 及标准声明 `iss`、`aud`、`sub`、`iat`、`exp`。
+- `signPayload(payload, type)` 供受信任的协议签发者使用。它保留已生成的 `iss`、`aud`、`sub`、`iat` 和 `exp`，拒绝过期或超过密钥宽限期的令牌。请勿直接传入客户端提交的声明。
 - **`verify(token, options)`**：
   - 对照活跃期与宽限期内的 `Jwk` 记录，严格校验 UUID 格式的 `kid`、算法一致性（`key.publicKey.alg === alg`）、`iss`、`aud`、`typ`，以及必填声明 `exp` 与 `sub`。
   - 当令牌格式错误、已过期、密钥未知或已退役，或 `type`、`audience`、`issuer` 不匹配时，统一抛出 NestJS `UnauthorizedException("Invalid token")`（`HTTP 401`）。
