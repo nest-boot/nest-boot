@@ -92,4 +92,4 @@ it("forwards new events in producer-only applications without replaying retained
     await raw.close();
     await fixture.close();
   }
-}, 20000);
+});
