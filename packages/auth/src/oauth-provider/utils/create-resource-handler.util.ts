@@ -3,9 +3,10 @@ import { oauthProviderResourceClient } from "@better-auth/oauth-provider/resourc
 import type { Auth } from "better-auth";
 
 import type { ResolvedOAuthProviderOptions } from "../types/resolved-oauth-provider-options.type.js";
+import { oauthResourcePermissions } from "./oauth-resource-permissions.util.js";
 
 /**
- * Serves RFC 9728 discovery for this resource alongside Better Auth's issuer routes.
+ * Serves RFC 9728 discovery for registered resources alongside Better Auth's issuer routes.
  * @param auth - OAuth authorization server.
  * @param options - Public resource identifier and delegated workspace permissions.
  * @param jwksPath - Site-relative path of the public JWKS controller.
@@ -20,10 +21,9 @@ export function createResourceHandler(
     oauthProviderResourceClient(auth).getActions();
   const discovery = "/.well-known/oauth-authorization-server";
   const root = "/.well-known/oauth-protected-resource";
-  const path = root + new URL(options.resource).pathname;
   return async (request) => {
     const pathname = new URL(request.url).pathname;
-    if (pathname !== root && pathname !== path) {
+    if (pathname !== root && !pathname.startsWith(root + "/")) {
       const response = await auth.handler(request);
       if (
         request.method !== "GET" ||
@@ -44,6 +44,13 @@ export function createResourceHandler(
         response.headers,
       );
     }
+    const resourcePath = pathname.slice(root.length) || "/";
+    const resource = options.resources.find(
+      ({ identifier }) => new URL(identifier).pathname === resourcePath,
+    );
+    if (!resource) {
+      return new Response(null, { status: 404 });
+    }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, {
         status: 405,
@@ -51,9 +58,13 @@ export function createResourceHandler(
       });
     }
     const metadata = await getProtectedResourceMetadata({
-      resource: options.resource,
+      resource: resource.identifier,
+      resource_name: resource.name,
       bearer_methods_supported: ["header"],
-      scopes_supported: [...options.allowedPermissions],
+      scopes_supported: oauthResourcePermissions(
+        options.allowedPermissions,
+        resource,
+      ),
     });
     const response = metadataResponse(metadata);
     return request.method === "HEAD"

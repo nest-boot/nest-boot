@@ -11,7 +11,7 @@ import type { Request, Response } from "express";
 
 import { AUTH_TOKEN } from "../../core/constants/auth.constants.js";
 import type { AuthContextPatch } from "../../core/interfaces/auth-context-patch.interface.js";
-import type { ResolvedOAuthProviderOptions } from "../types/resolved-oauth-provider-options.type.js";
+import type { OAuthResourceOptions } from "../interfaces/oauth-resource-options.interface.js";
 import { OAuthGrantService } from "./oauth-grant.service.js";
 
 /** Adapts Better Auth's Fetch challenge to a Nest request without consuming the request body. */
@@ -30,18 +30,20 @@ export class OAuthAuthenticationService {
    * Verifies an OAuth credential and returns its membership or sends the OAuth challenge.
    * @param req - Protected resource request.
    * @param res - Outgoing response.
-   * @param options - Trusted resource and permissions.
+   * @param resource - Resource selected by the request path.
+   * @param challengeScopes - Delegated permissions to request.
    * @param isChallengeEndpoint - Whether to return the configured resource’s JSON-RPC challenge.
    * @returns The validated identity when processing can continue.
    */
   async authenticate(
     req: Request,
     res: Response,
-    options: ResolvedOAuthProviderOptions,
+    resource: OAuthResourceOptions,
+    challengeScopes: string[],
     isChallengeEndpoint: boolean,
   ): Promise<AuthContextPatch | null> {
     // DPoP binds the proof to the actual request path, independently of the token audience.
-    const target = new URL(options.resource);
+    const target = new URL(resource.identifier);
     target.pathname = req.originalUrl.split("?")[0];
     const request = new globalThis.Request(target, {
       method: req.method,
@@ -51,20 +53,22 @@ export class OAuthAuthenticationService {
     try {
       claims = await this.resourceClient.verifyAccessTokenRequest(request, {
         verifyOptions: {
-          audience: options.resource,
+          audience: resource.identifier,
           typ: "at+jwt",
           requiredClaims: ["azp", "exp"],
         },
         dpop: { replayStore: createDpopReplayStore(await this.auth.$context) },
       });
     } catch (error) {
-      const challenge = createResourceServerChallenge(error, options.resource, {
-        request,
-        challengeScopes: [
-          ...(options.defaultPermissions ?? options.allowedPermissions),
-        ],
-        dpopSigningAlgorithms: DPOP_SIGNING_ALGORITHMS,
-      });
+      const challenge = createResourceServerChallenge(
+        error,
+        resource.identifier,
+        {
+          request,
+          challengeScopes,
+          dpopSigningAlgorithms: DPOP_SIGNING_ALGORITHMS,
+        },
+      );
       if (!challenge) {
         throw error;
       }
@@ -82,7 +86,7 @@ export class OAuthAuthenticationService {
       });
       return null;
     }
-    const identity = await this.oAuthGrantService.resolve(claims);
+    const identity = await this.oAuthGrantService.resolve(claims, resource);
     if (!identity) {
       res.status(403).end();
     }

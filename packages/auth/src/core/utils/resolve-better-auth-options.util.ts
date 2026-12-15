@@ -14,6 +14,7 @@ import { oauthProviderEntityMap } from "../../oauth-provider/constants/oauth-pro
 import type { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
 import { createOAuthAuthorizationHook } from "../../oauth-provider/utils/create-oauth-authorization-hook.util.js";
 import { createOAuthProviderPlugins } from "../../oauth-provider/utils/create-oauth-provider-plugins.util.js";
+import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
 import { mikroOrmAdapter } from "../adapters/utils/mikro-orm-adapter.util.js";
 import {
   authEntityMap,
@@ -108,9 +109,13 @@ export function resolveBetterAuthOptions(
     ...(socialProvidersConfig
       ? { socialProviders: socialProvidersConfig }
       : {}),
-    ...(options.features?.oauthProvider
+    ...(hasOAuthProvider(options)
       ? {
-          hooks: { before: createOAuthAuthorizationHook() },
+          hooks: {
+            before: createOAuthAuthorizationHook(
+              options.oauthProvider.resources,
+            ),
+          },
           disabledPaths: [
             "/oauth2/register",
             "/oauth2/create-client",
