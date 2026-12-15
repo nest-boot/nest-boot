@@ -51,6 +51,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  build: { outDir: "dist/web" },
   resolve: { tsconfigPaths: true },
   ssr: { external: ["@nest-boot/request-context"] },
   plugins: [tanstackStart({ srcDirectory: "web" }), react()],
@@ -59,7 +60,7 @@ export default defineConfig({
 
 Use `nest start --watch -- --dev` for local development. Vite shares the Nest server for assets, hot updates and SSR. Keep this mode on a trusted development machine.
 
-For production run `nest build`, then `vite build`, then `node dist/main.js`. The Nest CLI may clean `dist/`. The module serves files from `clientDirectory` (default `dist/client`) and sends other web requests to the default export of `serverEntry` (default `dist/server/server.js`). Paths resolve from the working directory. Set `clientDirectory: false` for an external asset host. The server entry can also be an object with a Fetch handler.
+For production run `nest build`, then `vite build`, then `node dist/main.js`. The Nest CLI may clean `dist/`. The module serves files from `clientDirectory` (default `dist/web/client`) and sends other web requests to the default export of `serverEntry` (default `dist/web/server/server.js`). Paths resolve from the working directory. Set `clientDirectory: false` for an external asset host. The server entry can also be an object with a Fetch handler.
 
 `maxRequestBodySize` defaults to 1 MiB for Start requests. Earlier Express parser limits still apply. The module streams responses and cancels rendering when the client disconnects.
 

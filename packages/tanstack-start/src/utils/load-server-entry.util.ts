@@ -10,7 +10,7 @@ import type { TanStackStartServerEntry } from "../interfaces/tan-stack-start-ser
  * @throws {TypeError} If the module does not provide a default Fetch handler.
  */
 export async function loadServerEntry(
-  entry: string | TanStackStartServerEntry = "dist/server/server.js",
+  entry: string | TanStackStartServerEntry = "dist/web/server/server.js",
 ): Promise<TanStackStartServerEntry> {
   const handler: TanStackStartServerEntry =
     typeof entry === "string"

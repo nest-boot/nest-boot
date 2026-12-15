@@ -51,6 +51,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  build: { outDir: "dist/web" },
   resolve: { tsconfigPaths: true },
   ssr: { external: ["@nest-boot/request-context"] },
   plugins: [tanstackStart({ srcDirectory: "web" }), react()],
@@ -59,7 +60,7 @@ export default defineConfig({
 
 本地开发运行 `nest start --watch -- --dev`。Vite 与 Nest 共享服务器，处理静态资源、热更新和 SSR。仅在可信的开发环境中启用此模式。
 
-生产环境依次运行 `nest build`、`vite build`、`node dist/main.js`。Nest CLI 构建时可能会清空 `dist/`。模块优先从 `clientDirectory`（默认 `dist/client`）提供静态文件，其余 Web 请求交给 `serverEntry`（默认 `dist/server/server.js`）的默认导出处理。相对路径从工作目录解析。外部托管静态资源时可设置 `clientDirectory: false`。也可以直接传入带有 Fetch 处理函数的对象作为服务端入口。
+生产环境依次运行 `nest build`、`vite build`、`node dist/main.js`。Nest CLI 构建时可能会清空 `dist/`。模块优先从 `clientDirectory`（默认 `dist/web/client`）提供静态文件，其余 Web 请求交给 `serverEntry`（默认 `dist/web/server/server.js`）的默认导出处理。相对路径从工作目录解析。外部托管静态资源时可设置 `clientDirectory: false`。也可以直接传入带有 Fetch 处理函数的对象作为服务端入口。
 
 Start 请求体的 `maxRequestBodySize` 默认为 1 MiB。先执行的 Express 解析器仍有自己的大小限制。模块以流式方式写入响应，客户端断开时会取消渲染流。
 

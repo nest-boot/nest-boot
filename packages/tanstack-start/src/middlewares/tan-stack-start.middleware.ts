@@ -99,7 +99,7 @@ export class TanStackStartMiddleware
     this.entry = await loadServerEntry(this.options.serverEntry);
     if (this.options.clientDirectory !== false) {
       this.assets = express.static(
-        resolve(this.options.clientDirectory ?? "dist/client"),
+        resolve(this.options.clientDirectory ?? "dist/web/client"),
         {
           index: false,
           redirect: false,
