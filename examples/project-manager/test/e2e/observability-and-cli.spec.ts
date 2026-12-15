@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { access } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import request from 'supertest';
@@ -40,19 +41,26 @@ describe('Observability and CLI (e2e)', () => {
     65_000,
   );
 
-  it('runs the REPL without removing either web build', async () => {
-    const repl = execFileAsync('pnpm', ['repl'], {
-      env: createServerEnv(),
-      timeout: 90_000,
-    });
-    repl.child.stdin?.end("'repl-' + 'ready'\n.exit\n");
-    expect((await repl).stdout).toContain('repl-ready');
-    await access('dist/web/server/server.js');
-    await request(ctx.baseUrl)
-      .get('/logo.svg')
-      .expect(200)
-      .expect('Content-Type', /image\/svg/);
-  }, 95_000);
+  it.each([
+    ['development', 'src/cli.ts'],
+    ['production', 'dist/cli.js'],
+  ])(
+    'opens the %s REPL through nb without touching the web build',
+    async (mode, entry) => {
+      const repl = execFileAsync('pnpm', ['repl'], {
+        env: { ...createServerEnv(), NODE_ENV: mode },
+        timeout: 60_000,
+      });
+      repl.child.stdin?.end('console.log(process.argv[1])\n.exit\n');
+      expect((await repl).stdout).toContain(resolve(entry));
+      await access('dist/web/server/server.js');
+      await request(ctx.baseUrl)
+        .get('/logo.svg')
+        .expect(200)
+        .expect('Content-Type', /image\/svg/);
+    },
+    65_000,
+  );
 
   it.each(['/', '/auth/login'])(
     'serves %s as a web page without an OAuth challenge',

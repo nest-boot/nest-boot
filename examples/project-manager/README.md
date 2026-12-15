@@ -242,8 +242,11 @@ when that membership is available to the caller.
 
 ## Commands
 
-`src/cli.ts` calls `CommandFactory.run(AppModule)`, sharing the same application
-module as `main.ts` and `repl.ts`. Use the CLI to apply and check database migrations:
+`src/cli.ts` shares `AppModule` with the HTTP server. The CLI opens an interactive
+session for `nb repl` and runs other commands through `CommandFactory.run(AppModule)`.
+Run `pnpm repl` or `pnpm exec nb repl` from the example directory. In development,
+`nb` loads `src/cli.ts` directly. With `NODE_ENV=production`, it prefers the built
+`dist/cli.js`. Enter `.exit` to close the session.
 
 ```bash
 pnpm --filter @nest-boot/example-project-manager command --help
@@ -251,18 +254,20 @@ pnpm --filter @nest-boot/example-project-manager command database migration up
 pnpm --filter @nest-boot/example-project-manager command database migration check
 ```
 
-For a compiled deployment:
+For a compiled deployment, use the same commands with `NODE_ENV=production`
+or run the compiled entry directly.
 
 ```bash
 pnpm --filter @nest-boot/example-project-manager build
 cd examples/project-manager
 node dist/cli.js database migration up
 node dist/cli.js database migration check
+node dist/cli.js repl
 ```
 
-Commands run in a RequestContext of type `command`. The factory handles exit
-codes and closes application resources. The CLI uses the same PostgreSQL
-configuration as the HTTP application.
+The REPL keeps a single `repl` request context for the session. Other commands
+run in a `command` request context. Both use the HTTP application's PostgreSQL
+configuration and close application resources on exit.
 
 ## Archive and trash
 

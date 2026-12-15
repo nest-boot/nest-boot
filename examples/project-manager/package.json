@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit && tsc -p web/tsconfig.json",
     "dev": "concurrently -k \"nest start --watch -- --dev | pino-pretty\" \"cd web && graphql-codegen --watch\"",
     "dev:debug": "nest start --debug --watch -- --dev",
-    "repl": "nest start --path tsconfig.repl.json --entryFile repl",
+    "repl": "nb repl",
     "command": "nb",
     "start": "node dist/main.js",
     "codegen": "cd web && graphql-codegen",
