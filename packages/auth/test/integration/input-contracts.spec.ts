@@ -321,6 +321,76 @@ describe("auth input contracts", () => {
     },
   );
 
+  it.each([
+    ["BanUserInput", "expiresIn", { expiresIn: 0 }],
+    ["BanUserInput", "expiresIn", { expiresIn: 1.5 }],
+    ["SetUserPermissionsInput", "permissions", { permissions: "user:read" }],
+    ["CreateUserApiKeyInput", "name", { name: "x".repeat(256) }],
+    ["CreateUserApiKeyInput", "prefix", { name: "Key", prefix: "" }],
+    [
+      "CreateUserApiKeyInput",
+      "expiresAt",
+      { name: "Key", expiresAt: "2030-01-01" },
+    ],
+    [
+      "CreateUserApiKeyInput",
+      "permissions",
+      { name: "Key", permissions: [null] },
+    ],
+    [
+      "AuthLinkSocialAccountInput",
+      "scopes",
+      { provider: "github", scopes: [1] },
+    ],
+    [
+      "AuthSignInSocialInput",
+      "scopes",
+      { provider: "github", scopes: "email" },
+    ],
+    ["AddWorkspaceMemberInput", "email", { email: "not-an-email" }],
+    [
+      "CreateWorkspaceInvitationInput",
+      "roles",
+      { email: "member@example.com", roles: [] },
+    ],
+    ["UpdateWorkspaceMemberInput", "status", { status: "invalid" }],
+    ["UpdateWorkspaceMemberInput", "name", { name: "" }],
+  ] as const)("%s rejects invalid %s (%#)", (name, field, values) => {
+    const result = toZodSchema(inputs[name]).safeParse(values);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({ path: expect.arrayContaining([field]) }),
+    );
+  });
+
+  const user = { name: "Alice", email: "alice@example.com" };
+  for (const [Input, field, values] of [
+    [auth.CreateUserInput, "password", user],
+    [auth.SetUserPasswordInput, "password", {}],
+    [
+      auth.AuthChangePasswordInput,
+      "newPassword",
+      { currentPassword: "current-password" },
+    ],
+    [auth.AuthResetPasswordInput, "newPassword", { token: "reset-token" }],
+    [auth.AuthSignUpInput, "password", user],
+  ] as const) {
+    const schema = toZodSchema<object>(Input);
+    it(`${Input.name} defers password length to the configured auth policy`, () => {
+      const input = Object.assign(new Input(), values, { [field]: "123456" });
+      expect(schema.safeParse(input).success).toBe(true);
+    });
+    it(`${Input.name} requires a string password`, () => {
+      const input = Object.assign(new Input(), values, { [field]: 123456 });
+      expect(schema.safeParse(input).error?.issues).toEqual([
+        expect.objectContaining({
+          path: [field],
+          code: "invalid_type",
+          expected: "string",
+        }),
+      ]);
+    });
+  }
+
   it("rejects blank and oversized display names consistently", () => {
     for (const { name, values } of contracts.filter(
       ({ values }) => "name" in values,

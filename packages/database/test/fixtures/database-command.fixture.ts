@@ -143,12 +143,22 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
   })
   class AppModule {}
 
+  // Consecutive assertions share the database until the next CLI app opens it.
+  let inspector: MikroORM | undefined;
+
+  /** Releases the PGlite directory before running a command or removing it. */
+  async function closeInspector() {
+    await inspector?.close();
+    inspector = undefined;
+  }
+
   /**
    * Executes the real command parser and captures its result.
    * @param args - Command path and CLI arguments.
    * @returns Exit status and captured output.
    */
   async function run(...args: string[]) {
+    await closeInspector();
     let output = "";
     const stream = new Writable({
       write(chunk, _encoding, callback) {
@@ -186,13 +196,9 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
     params: unknown[] = [],
     role?: string,
   ) {
-    const orm = await MikroORM.init({ dbName, entities: [record] });
-    try {
-      const em = role ? orm.em.fork({ session: { role } }) : orm.em;
-      return await em.execute<T[]>(sql, params);
-    } finally {
-      await orm.close();
-    }
+    inspector ??= await MikroORM.init({ dbName, entities: [record] });
+    const em = role ? inspector.em.fork({ session: { role } }) : inspector.em;
+    return await em.execute<T[]>(sql, params);
   }
 
   return {
@@ -227,9 +233,10 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
       expect(names).toHaveLength(1);
       return names[0].replace(/\.js$/, "");
     },
-    close: () => {
+    close: async () => {
       bootstrap.mockRestore();
-      return rm(directory, { recursive: true, force: true });
+      await closeInspector();
+      await rm(directory, { recursive: true, force: true });
     },
   };
 }
