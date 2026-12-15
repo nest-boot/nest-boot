@@ -39,16 +39,18 @@ export class AuthModule extends ConfigurableModuleClass {
    * @param options - Resource registrations for this feature.
    * @param options.oauthProvider - Additional OAuth resources.
    * @param options.oauthProvider.resources - Controller paths, public resource URLs or policies.
-   * @returns Resource registrations for the application’s active OAuth provider.
+   * @returns A feature module registering resources and re-exporting the shared auth services.
    */
   static forFeature(options: {
     oauthProvider: { resources: readonly (string | OAuthResourceOptions)[] };
   }): DynamicModule {
     return {
       module: AuthFeatureModule,
+      imports: [AuthModule],
       providers: [
         { provide: OAUTH_RESOURCES, useValue: options.oauthProvider.resources },
       ],
+      exports: [AuthModule],
     };
   }
 

@@ -3,9 +3,11 @@ import { randomBytes } from "node:crypto";
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
 import { JwtModule } from "@nest-boot/jwt";
+import { Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { AuthModule } from "../../src/auth.module.js";
+import { AuthService } from "../../src/core/services/auth.service.js";
 
 it("discovers the application, feature resources and issuer keys behind an API prefix", async () => {
   const secret = randomBytes(32).toString("hex");
@@ -13,22 +15,9 @@ it("discovers the application, feature resources and issuer keys behind an API p
   const path = "/.well-known/keys.json";
   vi.stubEnv("APP_SECRET", secret);
   const mcp = baseURL + "/api/mcp";
-  const module = await Test.createTestingModule({
+  const featureAuth = Symbol("featureAuth");
+  @Module({
     imports: [
-      DatabaseModule.forRoot({
-        driver: PgliteDriver,
-        dbName: "memory://",
-        entities: [],
-      }),
-      JwtModule.forRootAsync({ path, useFactory: () => ({ issuer: baseURL }) }),
-      AuthModule.forRoot({
-        baseURL,
-        secret,
-        features: { workspace: true, oauthProvider: true },
-        oauthProvider: {
-          allowedPermissions: ["workspace:read", "workspace:update"],
-        },
-      }),
       AuthModule.forFeature({
         oauthProvider: {
           resources: [
@@ -45,9 +34,32 @@ it("discovers the application, feature resources and issuer keys behind an API p
         },
       }),
     ],
+    providers: [{ provide: featureAuth, useExisting: AuthService }],
+  })
+  class ToolsModule {}
+
+  const module = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        entities: [],
+      }),
+      JwtModule.forRootAsync({ path, useFactory: () => ({ issuer: baseURL }) }),
+      AuthModule.forRoot({
+        baseURL,
+        secret,
+        features: { workspace: true, oauthProvider: true },
+        oauthProvider: {
+          allowedPermissions: ["workspace:read", "workspace:update"],
+        },
+      }),
+      ToolsModule,
+    ],
   }).compile();
   const app = module.createNestApplication();
   try {
+    expect(app.get(featureAuth)).toBe(app.get(AuthService));
     app.setGlobalPrefix("api", {
       exclude: ["/.well-known/{*path}", "/standalone"],
     });

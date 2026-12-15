@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
 
-/** Registers resource metadata without bootstrapping the authentication backend. */
+/** Holds the OAuth resource registrations of one feature module. */
 @Module({})
 export class AuthFeatureModule {}
