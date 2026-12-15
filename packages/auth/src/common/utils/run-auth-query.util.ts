@@ -1,11 +1,11 @@
 import { EntityManager } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import { RevokedAuthenticationException } from "../../core/revoked-authentication.exception.js";
 import { clearAuthenticationContext } from "../../core/utils/clear-authentication-context.util.js";
+import { getCurrentAccessCredential } from "./get-current-access-credential.util.js";
 
 /**
  * Runs service-authorized persistence without the application's database session.
@@ -42,7 +42,7 @@ export async function runAuthQuery<T>(
       Boolean(
         RequestContext.get(User) ??
         RequestContext.get(Session) ??
-        getCurrentApiKey(),
+        getCurrentAccessCredential(),
       );
     const authenticated = hasIdentity();
     const { result, revoked } = await RequestContext.run(async () => ({

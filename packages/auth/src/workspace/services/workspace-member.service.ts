@@ -16,7 +16,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
@@ -24,6 +23,7 @@ import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
+import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
 import { resolveRolePermissions } from "../../common/utils/resolve-role-permissions.util.js";
 import { resolveWorkspaceMemberPermissions } from "../../common/utils/resolve-workspace-member-permissions.util.js";
@@ -192,7 +192,7 @@ export class WorkspaceMemberService {
     const actor = RequestContext.isActive() ? RequestContext.get(User) : null;
     const actorId = actor?.id;
     const ownWorkspaceMember =
-      !getCurrentApiKey() &&
+      !getCurrentAccessCredential() &&
       actorId !== undefined &&
       member.user?.id === actorId;
     if (!ownWorkspaceMember) {

@@ -56,6 +56,12 @@ import { UserDeletionService } from "./core/services/user-deletion.service.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
+import { OAUTH_JWT } from "./oauth-provider/constants/oauth-provider.constants.js";
+import { oauthProviderEntityMap } from "./oauth-provider/constants/oauth-provider-entity-map.constants.js";
+import { OAuthClientRepository } from "./oauth-provider/repositories/oauth-client.repository.js";
+import { OAuthConsentRepository } from "./oauth-provider/repositories/oauth-consent.repository.js";
+import { OAuthAuthenticationService } from "./oauth-provider/services/oauth-authentication.service.js";
+import { OAuthGrantService } from "./oauth-provider/services/oauth-grant.service.js";
 import { Workspace } from "./workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "./workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "./workspace/entities/workspace-member.entity.js";
@@ -86,6 +92,9 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
             Account,
             Session,
             Verification,
+            ...(options.features?.oauthProvider
+              ? Object.values(oauthProviderEntityMap)
+              : []),
             ...(features.apiKey
               ? [
                   createBaseApiKeySchema({
@@ -106,6 +115,10 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     }),
   ],
   providers: [
+    OAuthAuthenticationService,
+    OAuthGrantService,
+    OAuthClientRepository,
+    OAuthConsentRepository,
     WorkspaceMemberRepository,
     WorkspaceInvitationRepository,
     WorkspaceRepository,
@@ -155,6 +168,8 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
         UserDeletionService,
         AuthContextService,
         ApplicationConfig,
+        OAuthGrantService,
+        { token: OAUTH_JWT, optional: true },
       ],
       useFactory: createAuthInstance,
     },
@@ -203,12 +218,20 @@ export class AuthCoreModule {
   ) {
     const basePath = this.options.basePath ?? "/auth";
 
-    this.middlewareManager.globalExclude(basePath);
+    const routes = [basePath];
+    if (options.features?.oauthProvider) {
+      routes.push(
+        "/.well-known/oauth-authorization-server/{*issuer}",
+        "/.well-known/oauth-protected-resource",
+        "/.well-known/oauth-protected-resource/{*resource}",
+      );
+    }
+    this.middlewareManager.globalExclude(...routes);
 
     this.middlewareManager
       .apply(this.authHandlerMiddleware)
       .disableGlobalExcludeRoutes()
-      .forRoutes(basePath);
+      .forRoutes(...routes);
 
     const proxy = this.middlewareManager
       .apply(this.authMiddleware)

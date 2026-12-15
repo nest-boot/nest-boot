@@ -37,6 +37,9 @@ description: Configure and use authentication, multi-workspace tenancy, three-ti
 6. **Compose `@nest-boot/auth` RLS mixins on domain entities.**
    Use `mixinWorkspace(BaseEntity)` + `@WorkspaceManyToOne(() => Target)` (or `mixinUser` / `mixinWorkspaceMember`) so PostgreSQL RLS policies and composite same-tenant foreign keys align automatically with `app.auth.{user,workspace,workspace_member}.id`. Call Auth services **before** opening `em.transactional(...)`.
 
+7. **Bind delegated OAuth credentials to one active member.**
+   Enable `features.oauthProvider` with `features.workspace` and configure `oauthProvider.resource`, `oauthProvider.consentPage` and `oauthProvider.allowedPermissions`. Preserve the signed OAuth query through login. The authenticated consent request selects a workspace by UUID. Auth middleware derives the workspace from the verified membership and populates `RequestContext` for REST, GraphQL and MCP. Apply the same `@PreAuthorize` and `authorize` checks across transports. OAuth grants carry only delegated workspace permissions and cannot substitute for a login session. Register the OAuth provider once. The internal `jwt()` plugin delegates signing to `@nest-boot/jwt` and reuses the `jwk` key store. Register `JwtModule.forRoot()` once in the root module and exclude `GET /.well-known/jwks.json` from the global prefix. Include `jwk` and the OAuth tables in migrations.
+
 ## References
 
 - [Module Configuration, Roles, Permissions & CASL `buildAbility`](references/configuration-and-casl.md) — Complete `AuthModule.forRootAsync` setup, permission catalog rules, `@PreAuthorize` / `@GuardAuthorize` / `authorize`, and RLS entity mixins.

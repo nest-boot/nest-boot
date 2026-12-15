@@ -28,6 +28,48 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
   const { roles: workspaceRoles, permissions: workspacePermissions } =
     resolveAuthCatalog(options, "workspace");
 
+  if (options.features?.oauthProvider) {
+    if (
+      !features.workspace ||
+      !options.oauthProvider?.allowedPermissions.length
+    ) {
+      throw new Error(
+        "OAuth provider requires features.workspace and oauthProvider.allowedPermissions",
+      );
+    }
+    const resource = new URL(options.oauthProvider.resource);
+    const loopback =
+      resource.hostname === "localhost" ||
+      resource.hostname === "[::1]" ||
+      /^127(?:\.\d+){3}$/.test(resource.hostname);
+    if (
+      options.oauthProvider.resource.includes("?") ||
+      options.oauthProvider.resource.includes("#") ||
+      resource.username ||
+      resource.password ||
+      resource.pathname.endsWith("/") ||
+      (resource.protocol !== "https:" &&
+        !(loopback && resource.protocol === "http:")) ||
+      !["http:", "https:"].includes(
+        new URL(options.oauthProvider.consentPage).protocol,
+      )
+    ) {
+      throw new Error(
+        "OAuth provider requires an HTTP(S) consent page and an HTTPS resource URL (HTTP on loopback only) without credentials, query, fragment or trailing slash",
+      );
+    }
+    assertAuthPermissionList(
+      options.oauthProvider.allowedPermissions,
+      workspacePermissions,
+      "oauthProvider.allowedPermissions",
+    );
+    assertAuthPermissionSubset(
+      options.oauthProvider.defaultPermissions ?? [],
+      options.oauthProvider.allowedPermissions,
+      "oauthProvider.defaultPermissions",
+      "oauthProvider.allowedPermissions",
+    );
+  }
   assertAuthRolePermissions(userRoles, userPermissions, "user");
   if (options.features?.workspace === true) {
     assertAuthRolePermissions(

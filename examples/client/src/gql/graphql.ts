@@ -5115,6 +5115,7 @@ export type GetCurrentUserFromAuthenticatedRouteQuery = {
   } | null;
   currentSession?: {
     __typename?: "Session";
+    createdAt: any;
     impersonatedById?: string | null;
   } | null;
   currentAbilityRules: Array<{
@@ -5135,6 +5136,34 @@ export type StopImpersonatingFromAuthenticatedRouteMutationVariables = Exact<{
 export type StopImpersonatingFromAuthenticatedRouteMutation = {
   __typename?: "Mutation";
   stopImpersonating?: { __typename?: "User"; id: string } | null;
+};
+
+export type OauthConsentWorkspacesQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type OauthConsentWorkspacesQuery = {
+  __typename?: "Query";
+  currentUser?: {
+    __typename?: "User";
+    workspaces: {
+      __typename?: "WorkspaceConnection";
+      edges: Array<{
+        __typename?: "WorkspaceEdge";
+        node: {
+          __typename?: "Workspace";
+          id: string;
+          name: string;
+          slug: string;
+        };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        hasNextPage: boolean;
+        endCursor?: string | null;
+      };
+    };
+  } | null;
 };
 
 export type GetUserApiKeyDetailsQueryVariables = Exact<{
@@ -9920,6 +9949,7 @@ export const GetCurrentUserFromAuthenticatedRouteDocument = {
             selectionSet: {
               kind: "SelectionSet",
               selections: [
+                { kind: "Field", name: { kind: "Name", value: "createdAt" } },
                 {
                   kind: "Field",
                   name: { kind: "Name", value: "impersonatedById" },
@@ -9977,6 +10007,114 @@ export const StopImpersonatingFromAuthenticatedRouteDocument = {
 } as unknown as DocumentNode<
   StopImpersonatingFromAuthenticatedRouteMutation,
   StopImpersonatingFromAuthenticatedRouteMutationVariables
+>;
+export const OauthConsentWorkspacesDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "oauthConsentWorkspaces" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "currentUser" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "workspaces" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "50" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "after" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "after" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "slug" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasNextPage" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "endCursor" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  OauthConsentWorkspacesQuery,
+  OauthConsentWorkspacesQueryVariables
 >;
 export const GetUserApiKeyDetailsDocument = {
   kind: "Document",

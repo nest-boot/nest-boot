@@ -32,6 +32,7 @@ import { Route as AuthenticatedAdminApiKeysPageRouteImport } from './app/_authen
 import { Route as AuthenticatedAdminSystemAccountsPageRouteImport } from './app/_authenticated/admin/system-accounts/page'
 import { Route as AuthenticatedAdminSystemAccountsSystemAccountIdLayoutRouteImport } from './app/_authenticated/admin/system-accounts/$systemAccountId/layout'
 import { Route as AuthenticatedAdminUsersPageRouteImport } from './app/_authenticated/admin/users/page'
+import { Route as AuthenticatedOauthConsentPageRouteImport } from './app/_authenticated/oauth/consent/page'
 import { Route as AuthenticatedUserApiKeysPageRouteImport } from './app/_authenticated/user/api-keys/page'
 import { Route as AuthenticatedUserProfilePageRouteImport } from './app/_authenticated/user/profile/page'
 import { Route as AuthenticatedUserSecurityPageRouteImport } from './app/_authenticated/user/security/page'
@@ -193,6 +194,12 @@ const AuthenticatedAdminUsersPageRoute =
     id: '/',
     path: '/',
     getParentRoute: () => AuthenticatedAdminUsersLayoutRoute,
+  } as any)
+const AuthenticatedOauthConsentPageRoute =
+  AuthenticatedOauthConsentPageRouteImport.update({
+    id: '/oauth/consent/',
+    path: '/oauth/consent/',
+    getParentRoute: () => AuthenticatedLayoutRoute,
   } as any)
 const AuthenticatedUserApiKeysPageRoute =
   AuthenticatedUserApiKeysPageRouteImport.update({
@@ -446,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/admin/api-keys/': typeof AuthenticatedAdminApiKeysPageRoute
   '/admin/system-accounts/': typeof AuthenticatedAdminSystemAccountsPageRoute
   '/admin/users/': typeof AuthenticatedAdminUsersPageRoute
+  '/oauth/consent/': typeof AuthenticatedOauthConsentPageRoute
   '/user/api-keys/': typeof AuthenticatedUserApiKeysPageRoute
   '/user/profile/': typeof AuthenticatedUserProfilePageRoute
   '/user/security/': typeof AuthenticatedUserSecurityPageRoute
@@ -496,6 +504,7 @@ export interface FileRoutesByTo {
   '/admin/api-keys': typeof AuthenticatedAdminApiKeysPageRoute
   '/admin/system-accounts': typeof AuthenticatedAdminSystemAccountsPageRoute
   '/admin/users': typeof AuthenticatedAdminUsersPageRoute
+  '/oauth/consent': typeof AuthenticatedOauthConsentPageRoute
   '/user/api-keys': typeof AuthenticatedUserApiKeysPageRoute
   '/user/profile': typeof AuthenticatedUserProfilePageRoute
   '/user/security': typeof AuthenticatedUserSecurityPageRoute
@@ -558,6 +567,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/api-keys/': typeof AuthenticatedAdminApiKeysPageRoute
   '/_authenticated/admin/system-accounts/': typeof AuthenticatedAdminSystemAccountsPageRoute
   '/_authenticated/admin/users/': typeof AuthenticatedAdminUsersPageRoute
+  '/_authenticated/oauth/consent/': typeof AuthenticatedOauthConsentPageRoute
   '/_authenticated/user/api-keys/': typeof AuthenticatedUserApiKeysPageRoute
   '/_authenticated/user/profile/': typeof AuthenticatedUserProfilePageRoute
   '/_authenticated/user/security/': typeof AuthenticatedUserSecurityPageRoute
@@ -620,6 +630,7 @@ export interface FileRouteTypes {
     | '/admin/api-keys/'
     | '/admin/system-accounts/'
     | '/admin/users/'
+    | '/oauth/consent/'
     | '/user/api-keys/'
     | '/user/profile/'
     | '/user/security/'
@@ -670,6 +681,7 @@ export interface FileRouteTypes {
     | '/admin/api-keys'
     | '/admin/system-accounts'
     | '/admin/users'
+    | '/oauth/consent'
     | '/user/api-keys'
     | '/user/profile'
     | '/user/security'
@@ -731,6 +743,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/api-keys/'
     | '/_authenticated/admin/system-accounts/'
     | '/_authenticated/admin/users/'
+    | '/_authenticated/oauth/consent/'
     | '/_authenticated/user/api-keys/'
     | '/_authenticated/user/profile/'
     | '/_authenticated/user/security/'
@@ -935,6 +948,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/users/'
       preLoaderRoute: typeof AuthenticatedAdminUsersPageRouteImport
       parentRoute: typeof AuthenticatedAdminUsersLayoutRoute
+    }
+    '/_authenticated/oauth/consent/': {
+      id: '/_authenticated/oauth/consent/'
+      path: '/oauth/consent'
+      fullPath: '/oauth/consent/'
+      preLoaderRoute: typeof AuthenticatedOauthConsentPageRouteImport
+      parentRoute: typeof AuthenticatedLayoutRoute
     }
     '/_authenticated/user/api-keys/': {
       id: '/_authenticated/user/api-keys/'
@@ -1447,6 +1467,7 @@ interface AuthenticatedLayoutRouteChildren {
   AuthenticatedPageRoute: typeof AuthenticatedPageRoute
   AuthenticatedWorkspacesWorkspaceSlugLayoutRoute: typeof AuthenticatedWorkspacesWorkspaceSlugLayoutRouteWithChildren
   AuthenticatedWorkspacesPageRoute: typeof AuthenticatedWorkspacesPageRoute
+  AuthenticatedOauthConsentPageRoute: typeof AuthenticatedOauthConsentPageRoute
 }
 
 const AuthenticatedLayoutRouteChildren: AuthenticatedLayoutRouteChildren = {
@@ -1456,6 +1477,7 @@ const AuthenticatedLayoutRouteChildren: AuthenticatedLayoutRouteChildren = {
   AuthenticatedWorkspacesWorkspaceSlugLayoutRoute:
     AuthenticatedWorkspacesWorkspaceSlugLayoutRouteWithChildren,
   AuthenticatedWorkspacesPageRoute: AuthenticatedWorkspacesPageRoute,
+  AuthenticatedOauthConsentPageRoute: AuthenticatedOauthConsentPageRoute,
 }
 
 const AuthenticatedLayoutRouteWithChildren =

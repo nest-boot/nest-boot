@@ -1,10 +1,19 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { Inject, Injectable, type NestMiddleware } from "@nestjs/common";
-import { type Auth } from "better-auth";
+import {
+  Inject,
+  Injectable,
+  type NestMiddleware,
+  Optional,
+} from "@nestjs/common";
+import type { Auth } from "better-auth";
 import { toNodeHandler } from "better-auth/node";
 
+import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
+import { consentWorkspace } from "../../oauth-provider/constants/oauth-provider.constants.js";
+import { createResourceHandler } from "../../oauth-provider/utils/create-resource-handler.util.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
+import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 
 /**
  * Mounts the internal Better Auth HTTP handler.
@@ -20,9 +29,18 @@ export class AuthHandlerMiddleware implements NestMiddleware<
   /**
    * Creates the HTTP handler from the dependency-injected auth instance.
    * @param auth - Configured Better Auth instance.
+   * @param options - Optional workspace OAuth configuration.
    */
-  constructor(@Inject(AUTH_TOKEN) auth: unknown) {
-    this.handler = toNodeHandler(auth as Auth);
+  constructor(
+    @Inject(AUTH_TOKEN) auth: unknown,
+    @Optional() @Inject(MODULE_OPTIONS_TOKEN) options?: AuthModuleOptions,
+  ) {
+    const instance = auth as Auth;
+    this.handler = toNodeHandler(
+      options?.features?.oauthProvider && options.oauthProvider
+        ? createResourceHandler(instance, options.oauthProvider)
+        : instance,
+    );
   }
 
   /**
@@ -32,6 +50,15 @@ export class AuthHandlerMiddleware implements NestMiddleware<
    * @returns Promise that resolves when the auth handler has completed.
    */
   use(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (
+      req.method === "POST" &&
+      req.url?.split("?")[0]?.endsWith("/oauth2/consent")
+    ) {
+      const workspace = req.headers["x-workspace"];
+      if (typeof workspace === "string") {
+        return consentWorkspace.run(workspace, () => this.handler(req, res));
+      }
+    }
     return this.handler(req, res);
   }
 }

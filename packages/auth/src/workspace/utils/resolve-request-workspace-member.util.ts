@@ -1,6 +1,6 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../entities/workspace.entity.js";
@@ -25,9 +25,11 @@ export function resolveRequestWorkspaceMember(): WorkspaceMember | null {
     return null;
   }
 
-  const apiKey = getCurrentApiKey();
-  if (apiKey?.ownerType === "workspace_member") {
-    return member.id === apiKey.member?.id ? member : null;
+  const credential = getCurrentAccessCredential();
+  if (credential?.ownerType === "workspace_member") {
+    const memberId =
+      "clientId" in credential ? credential.memberId : credential.member?.id;
+    return member.id === memberId ? member : null;
   }
 
   const user = RequestContext.get(User);

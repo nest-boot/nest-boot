@@ -30,8 +30,6 @@ import { IssueStatusModule } from '@/app/issue-status/issue-status.module.js';
 import { ProjectModule } from '@/app/project/project.module.js';
 import { ProjectLabelModule } from '@/app/project-label/project-label.module.js';
 
-export const JWKS_PATH = '/.well-known/jwks.json';
-
 /** Root application composition module for the example server. */
 @Module({
   imports: [
@@ -46,6 +44,7 @@ export const JWKS_PATH = '/.well-known/jwks.json';
     AuthModule.forRootAsync({
       features: {
         workspace: true,
+        oauthProvider: true,
         admin: true,
         apiKey: { enabled: true, user: true, workspace: true, system: true },
       },
@@ -66,7 +65,7 @@ export const JWKS_PATH = '/.well-known/jwks.json';
           : {},
     }),
     HealthCheckModule.forRoot(),
-    JwtModule.forRoot({ path: JWKS_PATH }),
+    JwtModule.forRoot(),
     MetricsModule.forRoot(),
     MastraModule.forRoot(),
     QueueModule.forRoot(),

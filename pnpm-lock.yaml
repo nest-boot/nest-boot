@@ -694,12 +694,21 @@ importers:
 
   packages/auth:
     dependencies:
+      '@better-auth/cimd':
+        specifier: 1.7.30
+        version: 1.7.30
+      '@better-auth/oauth-provider':
+        specifier: 1.7.30
+        version: 1.7.30
       '@nest-boot/common':
         specifier: workspace:^
         version: link:../common
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../config
+      '@nest-boot/jwt':
+        specifier: workspace:^
+        version: link:../jwt
       cookie:
         specifier: ^2.0.1
         version: 2.0.1
@@ -3656,6 +3665,9 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
+  '@better-auth/cimd@1.7.30':
+    resolution: {integrity: sha512-VMU3Xj3ODCHAedGtpM+2cKZYvTzNHIGbOhwoHrHgRBdXcg34Qx6hkjSoc2iMjOdfuUOrs0L+Mr+tbJuj+pKkJw==}
+
   '@better-auth/core@1.7.30':
     resolution: {integrity: sha512-Pt9k3Ovf23BTkBIJWmcC0DQtnE+5tkL6Tw5mIRCBQcd3qEos+Bfac23FYYlRM+vN3h8T3Fk6vuAuUGdInPNV/w==}
 
@@ -3670,6 +3682,9 @@ packages:
 
   '@better-auth/mongo-adapter@1.7.30':
     resolution: {integrity: sha512-ShSBIT0PtmjMql4HWtGB/QhwE16eF9fRb3bqXz7gCf5nHIh1Qd5Vq+NotMiHWP7m8Mdqy67ftUHcw2bi69MQ6w==}
+
+  '@better-auth/oauth-provider@1.7.30':
+    resolution: {integrity: sha512-7UaNCemMkVgLrg4aF++foLckrnh5vIOmxYC2pJOgNQYg2WG3Spt0zv58S6bNd5vbNHb7gNpvR6ZmK0EMXBo2KA==}
 
   '@better-auth/prisma-adapter@1.7.30':
     resolution: {integrity: sha512-PwdWdJrhe51dH5SX1h0LvLVMao9IXEfeXhGGCGmEk9cOTC9wCUT/N16xditxFDSnehkFIJoeyoy3dj3HFu2FwQ==}
@@ -13325,6 +13340,8 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
+  '@better-auth/cimd@1.7.30': {}
+
   '@better-auth/core@1.7.30':
     dependencies:
       '@standard-schema/spec': 1.1.0
@@ -13337,6 +13354,11 @@ snapshots:
   '@better-auth/memory-adapter@1.7.30': {}
 
   '@better-auth/mongo-adapter@1.7.30': {}
+
+  '@better-auth/oauth-provider@1.7.30':
+    dependencies:
+      jose: 6.2.12
+      zod: 4.6.7
 
   '@better-auth/prisma-adapter@1.7.30': {}
 

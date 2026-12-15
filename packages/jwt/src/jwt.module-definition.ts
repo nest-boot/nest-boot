@@ -8,6 +8,7 @@ import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 import { JwksController } from "./controllers/jwks.controller.js";
 import type { JwtModuleExtrasOptions } from "./interfaces/jwt-module-extras-options.interface.js";
 import type { JwtModuleOptions } from "./interfaces/jwt-module-options.interface.js";
+import { DEFAULT_JWKS_PATH } from "./jwt.constants.js";
 
 export const {
   ConfigurableModuleClass,
@@ -18,10 +19,7 @@ export const {
   .setClassMethodName("forRoot")
   .setExtras<JwtModuleExtrasOptions>(
     { path: undefined, decorators: undefined },
-    (
-      definition,
-      { path = "/.well-known/jwks.json", decorators = [Public()] },
-    ) => ({
+    (definition, { path = DEFAULT_JWKS_PATH, decorators = [Public()] }) => ({
       ...definition,
       controllers: [
         ...(definition.controllers ?? []),

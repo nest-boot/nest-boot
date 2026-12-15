@@ -122,15 +122,15 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 
 `AuthModule` automatically reads standard environment variables through `ConfigService` whenever the corresponding option is omitted:
 
-| Option           | Type                                                                                           | Fallback / Default            | Description                                                                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `appName`        | `string`                                                                                       | `APP_NAME`                    | Human-readable application name used in system emails and auth metadata.                                    |
-| `baseURL`        | `string`                                                                                       | `AUTH_URL` or `APP_URL`       | Public origin (or full base URL) used to build email verification, password reset, and OAuth callback URLs. |
-| `basePath`       | `string`                                                                                       | `"/auth"`                     | Relative HTTP mount path for Better Auth callback handlers (follows NestJS global prefix).                  |
-| `secret`         | `string`                                                                                       | `AUTH_SECRET` or `APP_SECRET` | High-entropy secret (`>= 32` chars) used to sign session cookies and encrypt OAuth state/tokens.            |
-| `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                   | Browser origins permitted to initiate authentication requests.                                              |
-| `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["/{*path}"] }`    | Controls which NestJS routes execute `AuthMiddleware`.                                                      |
-| `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                   | Synchronous callback registering custom CASL rules on the request `AuthAbility`.                            |
+| Option           | Type                                                                                           | Fallback / Default                | Description                                                                                                 |
+| ---------------- | ---------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `appName`        | `string`                                                                                       | `APP_NAME`                        | Human-readable application name used in system emails and auth metadata.                                    |
+| `baseURL`        | `string`                                                                                       | `AUTH_URL` or `APP_URL`           | Public origin (or full base URL) used to build email verification, password reset, and OAuth callback URLs. |
+| `basePath`       | `string`                                                                                       | `"/auth"`                         | Relative HTTP mount path for Better Auth callback handlers (follows NestJS global prefix).                  |
+| `secret`         | `string`                                                                                       | `AUTH_SECRET` or `APP_SECRET`     | High-entropy secret (`>= 32` chars) used to sign session cookies and encrypt OAuth state/tokens.            |
+| `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                       | Browser origins permitted to initiate authentication requests.                                              |
+| `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["/{*path}"] }` | Controls which NestJS routes execute `AuthMiddleware`.                                                      |
+| `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                       | Synchronous callback registering custom CASL rules on the request `AuthAbility`.                            |
 
 > **Global Sign-Up Kill Switch:** Setting `AUTH_DISABLE_SIGN_UP=true` in your environment disables new registrations across email/password, built-in social providers, and OIDC unless explicitly overridden in options.
 
@@ -142,10 +142,25 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 | ------------------------------------------------------- | --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | _(Core)_                                                | Always on | `User`, `Account`, `Session`, `Verification`          | `AuthResolver`, `UserResolver`, `SessionResolver`, `AuthService`, `UserService`, `SessionService`, `AccountService`.                                                                     |
 | `features.workspace`                                    | `false`   | `Workspace`, `WorkspaceMember`, `WorkspaceInvitation` | Multi-tenant workspace resolution, member & invitation GraphQL APIs, `WorkspaceService`, `WorkspaceMemberService`, `WorkspaceInvitationService`, and `workspace:*` platform permissions. |
+| `features.oauthProvider`                                | `false`   | `jwk`, `oauth_*`                                      | Requires `features.workspace`. Enables workspace OAuth authorization and CIMD.                                                                                                           |
 | `features.admin`                                        | `false`   | `SystemAccount`                                       | `AdminUserResolver`, `AdminSessionResolver`, `SystemAccountResolver`, `AdminUserService`, `SystemAccountService`, and user impersonation.                                                |
 | `features.apiKey.enabled` + `features.apiKey.user`      | `false`   | `ApiKey`                                              | Personal `user_` API key authentication, `UserApiKeyResolver`, and `UserApiKeyService`.                                                                                                  |
 | `features.apiKey.enabled` + `features.apiKey.workspace` | `false`   | `ApiKey` (requires `features.workspace: true`)        | Workspace `ws_` API key authentication, `WorkspaceApiKeyResolver`, `WorkspaceApiKeyConnectionResolver`, and `WorkspaceApiKeyService`.                                                    |
 | `features.apiKey.enabled` + `features.apiKey.system`    | `false`   | `ApiKey`, `SystemAccount`                             | Platform `sys_` API key authentication. Issuing and managing `SystemApiKey` records via `SystemApiKeyService` / `SystemApiKeyResolver` additionally requires `features.admin: true`.     |
+
+## Workspace OAuth authorization (`oauthProvider`)
+
+Enable `features.workspace` and `features.oauthProvider` to issue workspace access tokens for the application. The separate `providers` option configures sign-in through external identity providers.
+
+- Set `oauthProvider.resource` to the public HTTPS URL used for discovery, authentication challenges and the token audience. Include the global prefix. Loopback URLs also support HTTP.
+- Set `oauthProvider.consentPage` to the page where signed-in users select a workspace and approve access.
+- Use `oauthProvider.allowedPermissions` to limit the workspace permissions users can delegate. Optionally set `oauthProvider.defaultPermissions` to a subset for the initial authorization challenge.
+
+Register `JwtModule.forRoot()` once in the root module and exclude `GET /.well-known/jwks.json` from the global prefix. Generate and apply migrations for the `jwk` and `oauth_*` tables.
+
+REST, GraphQL and MCP endpoints in the same application can accept the access token. Auth middleware verifies the token and uses `member_id` to populate `RequestContext` with the current member, user and workspace. Neither `x-workspace` nor a cookie can switch the workspace bound to the token.
+
+Use the usual `@PreAuthorize` and `authorize` checks. Effective permissions are limited by the member’s current permissions, consent, token scopes and provider allowlist. Session-only operations still require a login session. See [Workspace MCP](/docs/mastra#workspace-mcp).
 
 ## Session, Credential & Account Lifecycle Options
 

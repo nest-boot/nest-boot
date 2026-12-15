@@ -89,6 +89,15 @@ export function createAuthOptions(
       }
     },
 
+    oauthProvider: {
+      resource: new URL(
+        '/api',
+        configService.get('AUTH_URL', 'http://localhost:4000'),
+      ).href,
+      consentPage: new URL('/oauth/consent', appUrl).href,
+      allowedPermissions: memberPermissions,
+      defaultPermissions: ['project-management:read'],
+    },
     trustedOrigins: [appUrl],
     user: {
       roles: {
