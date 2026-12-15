@@ -44,7 +44,9 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
     "/api/mcp",
     process.env.CLIENT_E2E_URL ?? "http://127.0.0.1:3100",
   );
-  const issuerOrigin = new URL(process.env.SERVER_E2E_URL ?? "http://127.0.0.1:4100").origin;
+  const issuerOrigin = new URL(
+    process.env.SERVER_E2E_URL ?? "http://127.0.0.1:4100",
+  ).origin;
   const redirectUrl = "http://127.0.0.1:9876/callback";
   const clientMetadataUrl = "https://client.example.org/mcp.json";
   const { createTransport, getAuthorizationUrl, state } = createMcpSession(

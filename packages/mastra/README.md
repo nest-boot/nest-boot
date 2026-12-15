@@ -51,7 +51,7 @@ Install [`@nest-boot/mastra-mcp`](https://github.com/nest-boot/nest-boot/tree/ma
 
 ## Agent Discovery Authorization (`@MastraAuthorize`)
 
-Singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers are automatically discovered by `MastraModule` and registered in `Mastra`. Studio can list and run a registered tool even when no agent declares it. To give an agent access to a tool from another domain module, export the tool from its owning module, import that module, and inject the tool into the agent. Pass it in `tools: [tool]`. To select tools dynamically, use a callback such as `tools: () => [tool]`. Agents can also use keyed records to assign aliases. MCP always uses the selected instance IDs.
+Singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers are automatically discovered by `MastraModule` and registered in `Mastra`. Studio can list and run a registered tool even when no agent declares it. To give an agent access to a tool from another domain module, export the tool from its owning module, import that module, and inject the tool into the agent. Pass it in `tools: [tool]`. To select tools dynamically, use a callback such as `tools: () => [tool]`. When upgrading from keyed objects, return arrays and update references to aliases to use the instance IDs.
 
 To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agents, or workflows on behalf of the current caller, decorate the `BaseTool`, `BaseAgent`, or `BaseWorkflow` class with `@MastraAuthorize(...)` from `@nest-boot/mastra`:
 

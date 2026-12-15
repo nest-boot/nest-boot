@@ -9,7 +9,7 @@ import { BaseAgent } from "./base.agent.js";
 class BillingLedger {}
 
 describe("BaseAgent", () => {
-  it("preserves static and dynamic tool aliases", async () => {
+  it("preserves keyed tools for already compiled v8 agents", async () => {
     class ReadTool extends BaseTool({ description: "Read" }) {
       execute() {
         return Promise.resolve({});
@@ -21,6 +21,7 @@ describe("BaseAgent", () => {
         super({
           instructions: "Read.",
           model: "openai/gpt-4o-mini",
+          // @ts-expect-error Existing builds can pass records, new code must pass arrays.
           tools: dynamic ? () => Promise.resolve(tools) : tools,
         });
       }

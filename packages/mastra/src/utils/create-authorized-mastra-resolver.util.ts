@@ -2,7 +2,7 @@ import type { RequestContext } from "@mastra/core/request-context";
 import type { DynamicArgument } from "@mastra/core/types";
 
 import { filterAuthorizedRecord } from "./filter-authorized-record.util.js";
-import { normalizeAgentCapabilities } from "./normalize-agent-capabilities.util.js";
+import { normalizeMastraCapabilities } from "./normalize-mastra-capabilities.util.js";
 
 /**
  * Prepares a resolver for external discovery. Static lists are indexed once,
@@ -16,7 +16,7 @@ export function createAuthorizedMastraResolver<T extends { id: string }>(
   input: DynamicArgument<readonly T[]>,
   kind: "tool" | "agent" | "workflow",
 ): (requestContext: RequestContext) => Promise<Record<string, T>> {
-  const source = normalizeAgentCapabilities<Record<string, T>, T>(input, kind);
+  const source = normalizeMastraCapabilities(input, kind);
   return async (requestContext) => {
     const options = { requestContext };
     const record =

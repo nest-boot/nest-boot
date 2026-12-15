@@ -7,4 +7,4 @@ Install `@nest-boot/mastra-mcp` to expose tools over Streamable HTTP. Pass `Mast
 
 MCP tools receive only the caller’s subject identifier in `authInfo.extra.sub`. Trusted tools can read the current OAuth access token from `authInfo.token`. API key secrets stay private and Mastra omits the token from persisted task context.
 
-Use instance arrays or callbacks returning arrays for `tools`, `agents` and `workflows` in `MastraMcpModule`. Existing `BaseAgent` configurations can continue using keyed records.
+Use instance arrays or callbacks returning arrays for `tools`, `agents` and `workflows` in `MastraMcpModule`.
