@@ -15,10 +15,7 @@ export function jwt(service: JwtService) {
         if (header?.typ !== "at+jwt") {
           throw new Error("Expected an OAuth access token");
         }
-        return service.sign(payload, {
-          type: header.typ,
-          preserveClaims: true,
-        });
+        return service.sign(payload, { type: header.typ });
       },
     },
   } satisfies JwtOptions;

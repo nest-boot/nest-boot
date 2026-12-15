@@ -51,7 +51,7 @@ pnpm exec nb database migration up
 
 ## Signing and Verifying Tokens
 
-Import static `JwtModule` in any feature module that injects `JwtService`. Every `sign()` and `verify()` call enforces explicit `type` (`typ` JWS header) and `audience` (`aud` claim) checks so tokens issued for one purpose can never be replayed against another endpoint:
+Import the static `JwtModule` in feature modules that inject `JwtService`. Signing requires `type` and accepts the audience from `options.audience` or `payload.aud`. Verification requires both `type` and `audience` in the options.
 
 ```ts title="src/app/share-link/services/share-link-token.service.ts"
 import { JwtService } from "@nest-boot/jwt";
@@ -94,10 +94,11 @@ export class ShareLinkTokenService {
 
 ### Enforced Claims & Failure Behavior
 
-- **`sign(payload, options)`**:
-  - By default, validates that `type`, `audience`, and `subject` are non-empty strings, and that `expiresIn` is a positive integer number of seconds not exceeding `gracePeriod`.
-  - Writes protected header `{ alg, kid: key.id, typ: options.type }` and standard claims `iss`, `aud`, `sub`, `iat`, and `exp`.
-- Use `sign(payload, { type: "at+jwt", preserveClaims: true })` for trusted protocol issuers. It preserves the supplied `iss`, `aud`, `sub`, `iat` and `exp`, rejecting expired tokens and lifetimes beyond the key grace period. Never pass untrusted client claims directly to it.
+- `sign(payload, options)` uses explicit options first, then payload claims, then defaults.
+  - `audience` and `subject` override `aud` and `sub`. `expiresIn` overrides `exp` and counts seconds from signing time.
+  - The signer keeps `iss` and `iat` from the payload. They default to the module issuer and current time respectively.
+  - The merged claims must contain a valid issuer, audience, subject and timestamps. Expiration must be later than both `iat` and the current time, and within `gracePeriod` of each.
+- For complete claims from a trusted issuer, call `sign(payload, { type: "at+jwt" })`. Never sign a client request body directly.
 - **`verify(token, options)`**:
   - Validates UUID `kid`, algorithm match (`key.publicKey.alg === alg`), `iss`, `aud`, `typ`, and required claims `exp` and `sub` against active and grace-period `Jwk` records.
   - Throws NestJS `UnauthorizedException("Invalid token")` (`HTTP 401`) whenever a token is malformed, expired, signed with an unknown or retired key, or mismatched in `type`, `audience`, or `issuer`.
@@ -169,7 +170,7 @@ export class AppModule {}
 
 | Option             | Type                              | Default                    | Description                                                                                                                                                       |
 | ------------------ | --------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issuer`           | `string`                          | `APP_URL`                  | Required JWT `iss` claim value. Startup throws if both `issuer` and `APP_URL` are unset.                                                                          |
+| `issuer`           | `string`                          | `APP_URL`                  | Default signing issuer and required issuer for verification. Startup throws if both `issuer` and `APP_URL` are unset.                                                                          |
 | `path`             | `string`                          | `"/.well-known/jwks.json"` | HTTP route path serving the public JSON Web Key Set (`VERSION_NEUTRAL`).                                                                         |
 | `decorators`       | `ClassDecorator[]`                | `[Public()]`               | Class decorators applied to `JwksController` (supports metadata decorators and Nest enhancers such as `@UseGuards`). Pass `[]` to require default authentication. |
 | `alg`              | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                | Asymmetric JWS algorithm used when generating new `Jwk` key pairs.                                                                                                |
@@ -178,19 +179,17 @@ export class AppModule {}
 
 ### `JwtSignOptions` & `JwtVerifyOptions`
 
-Trusted issuers can pass `JwtSignClaimsOptions` with only `type` and `preserveClaims: true`. In this mode, `sign()` reads the standard claims from the payload. The table below covers default signing and verification.
-
-| Option      | Type     | Required By      | Description                                                                   |
-| ----------- | -------- | ---------------- | ----------------------------------------------------------------------------- |
-| `type`      | `string` | `sign`, `verify` | Non-empty JWS `typ` protected header value enforced on verification.          |
-| `audience`  | `string` | `sign`, `verify` | Non-empty JWT `aud` claim value enforced on verification.                     |
-| `subject`   | `string` | `sign`           | Non-empty JWT `sub` claim value identifying the token subject.                |
-| `expiresIn` | `number` | `sign`           | Token lifetime in positive integer seconds (`1 <= expiresIn <= gracePeriod`). |
+| Option | Type | Required when |
+| --- | --- | --- |
+| `type` | `string` | Always. Sets or checks the protected JWS `typ` header. |
+| `audience` | `string` | Always for verification. Optional for signing if `aud` is a non-empty string or an array of non-empty audiences. |
+| `subject` | `string` | Signing without `sub`. |
+| `expiresIn` | `number` | Signing without `exp`. Must be a positive integer in seconds. |
 
 ### `JwtService`
 
 | Member     | Signature                                                           | Description                                                                                                       |
 | ---------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sign`     | `(payload: JWTPayload, options: JwtSignOptions \| JwtSignClaimsOptions) => Promise<string>` | Signs `payload` with an active database-backed `Jwk`, lazily creating or rotating keys as needed.                 |
+| `sign`     | `(payload: JWTPayload, options: JwtSignOptions) => Promise<string>` | Signs `payload` with an active database-backed `Jwk`, lazily creating or rotating keys as needed.                 |
 | `verify`   | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | Verifies `token` against active and grace-period `Jwk` public keys; throws `UnauthorizedException` on failure.    |
 | `getJwks`  | `() => Promise<JSONWebKeySet>`                                      | Returns the public `JSONWebKeySet` (`use: "sig"`, `kid`, `alg`) for all keys within their active or grace window. |

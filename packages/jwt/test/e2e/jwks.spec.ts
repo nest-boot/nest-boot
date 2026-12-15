@@ -699,6 +699,51 @@ describe("standalone JWT module", () => {
     }
   });
 
+  it("applies signing options before payload claims and defaults only missing values", async () => {
+    await createApp({ issuer: "https://app.example", gracePeriod: 120 });
+    const signer = app.get(JwtService);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const now = Math.floor(Date.now() / 1000);
+      const payload = {
+        iss: "https://auth.example",
+        aud: ["api", "files"],
+        sub: "original",
+        iat: now - 10,
+        exp: now - 1,
+        scope: "files:read",
+      };
+      const token = await signer.sign(payload, {
+        type: "test+jwt",
+        audience: "files",
+        subject: "replacement",
+        expiresIn: 60,
+      });
+      expect(decodeJwt(token)).toEqual({
+        ...payload,
+        aud: "files",
+        sub: "replacement",
+        exp: now + 60,
+      });
+
+      const mixed = await signer.sign(
+        { aud: payload.aud, exp: now + 30 },
+        { type: "test+jwt", subject: "owner" },
+      );
+      await expect(
+        signer.verify(mixed, { type: "test+jwt", audience: "api" }),
+      ).resolves.toEqual({
+        iss: "https://app.example",
+        aud: payload.aud,
+        sub: "owner",
+        iat: now,
+        exp: now + 30,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("preserves a protocol issuer's claims and enforces key retention", async () => {
     await createApp({ issuer: "https://app.example", gracePeriod: 120 });
     const signer = app.get(JwtService);
@@ -711,7 +756,7 @@ describe("standalone JWT module", () => {
       exp: now + 60,
       scope: "articles:read",
     };
-    const options = { type: "at+jwt", preserveClaims: true } as const;
+    const options = { type: "at+jwt" };
     const token = await signer.sign(claims, options);
     expect(decodeJwt(token)).toEqual(claims);
     const { kid, typ } = decodeProtectedHeader(token);
@@ -720,9 +765,24 @@ describe("standalone JWT module", () => {
     await expect(
       signer.verify(token, { type: "at+jwt", audience: claims.aud }),
     ).rejects.toThrow("Invalid token");
-    await expect(signer.sign({ ...claims, sub: "" }, options)).rejects.toThrow(
-      "complete JWT payload",
+    await expect(signer.sign(claims, { type: "" })).rejects.toThrow(
+      "JWT type is required",
     );
+    await expect(signer.sign({ ...claims, iss: "" }, options)).rejects.toThrow(
+      "JWT issuer is required",
+    );
+    await expect(signer.sign({ ...claims, aud: [] }, options)).rejects.toThrow(
+      "JWT audience is required",
+    );
+    await expect(
+      signer.sign(claims, { ...options, subject: "" }),
+    ).rejects.toThrow("JWT subject is required");
+    await expect(
+      signer.sign({ aud: claims.aud, sub: claims.sub }, options),
+    ).rejects.toThrow("expiry time");
+    await expect(
+      signer.sign({ ...claims, iat: now + 60, exp: now + 170 }, options),
+    ).rejects.toThrow("gracePeriod");
     await expect(
       signer.sign({ ...claims, exp: now - 1 }, options),
     ).rejects.toThrow("signing window");
