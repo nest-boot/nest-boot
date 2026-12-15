@@ -1,27 +1,21 @@
-import { MiddlewareConsumer, Module, NestModule } from "@nestjs/common";
+import { Module, type NestModule } from "@nestjs/common";
 
 import { MiddlewareManager } from "./middleware.manager.js";
 
-/**
- * Module that provides the {@link MiddlewareManager} for registering
- * and configuring middleware with dependency ordering support.
- */
+/** Mounts ordered middleware on the HTTP adapter before Nest registers routes. */
 @Module({
   providers: [MiddlewareManager],
   exports: [MiddlewareManager],
 })
 export class MiddlewareModule implements NestModule {
   /**
-   * Creates a new MiddlewareModule instance.
-   * @param middlewareManager - The middleware manager instance
+   * Creates the middleware module.
+   * @param middlewareManager - Application middleware registry.
    */
   constructor(private readonly middlewareManager: MiddlewareManager) {}
 
-  /**
-   * Configures all registered middlewares through the NestJS middleware consumer.
-   * @param consumer - Nest middleware consumer used to register handlers.
-   */
-  configure(consumer: MiddlewareConsumer) {
-    this.middlewareManager.configure(consumer);
+  /** Nest invokes this hook after creating modules and before registering controllers. */
+  configure(): void {
+    this.middlewareManager.configure();
   }
 }

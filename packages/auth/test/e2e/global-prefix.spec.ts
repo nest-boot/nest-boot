@@ -16,7 +16,7 @@ import { Verification } from "../../src/core/entities/verification.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
 import { AuthService } from "../../src/core/services/auth.service.js";
 
-describe("Auth global prefix", () => {
+describe("Auth HTTP mount", () => {
   let sharedOrm: PgliteORM;
   let sharedOrmProxy: MikroORM;
   let app: INestApplication;
@@ -63,96 +63,60 @@ describe("Auth global prefix", () => {
   });
 
   it.each([
-    { prefix: undefined, basePath: undefined, path: "/auth", async: false },
-    { prefix: "api", basePath: undefined, path: "/api/auth", async: false },
-    { prefix: "api", basePath: undefined, path: "/api/auth", async: true },
     {
       prefix: undefined,
-      basePath: "/identity",
-      path: "/identity",
+      basePath: undefined,
+      path: "/api/auth",
       async: false,
+      exclude: [],
+    },
+    {
+      prefix: "v1",
+      basePath: undefined,
+      path: "/api/auth",
+      async: true,
+      exclude: ["auth", "auth/{*path}"],
     },
     {
       prefix: "v2/nested",
-      basePath: "/identity",
-      path: "/v2/nested/identity",
-      async: true,
-    },
-    {
-      prefix: "/v2/",
       basePath: "/identity/",
-      path: "/v2/identity",
+      path: "/identity",
       async: false,
+      exclude: ["identity/{*path}"],
     },
   ])(
-    "mounts $path and configures Better Auth with the same path",
-    async ({ prefix, basePath, path, async }) => {
-      const url = await createApp({ basePath }, prefix, async);
+    "mounts $path once with Nest prefix $prefix",
+    async ({ prefix, basePath, path, async, exclude }) => {
+      const url = await createApp({ basePath }, prefix, async, exclude);
       const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
       expect(auth.options.basePath).toBe(path);
       expect((await auth.$context).baseURL).toBe(`http://localhost${path}`);
       expect((await fetch(`${url}${path}/ok`)).status).toBe(200);
-      expect((await fetch(`${url}${path}/get-session`)).status).toBe(200);
+      const other = basePath ? "/api/auth" : "/auth";
+      expect((await fetch(url + other + "/ok")).status).toBe(404);
       if (prefix) {
-        expect((await fetch(`${url}${basePath ?? "/auth"}/ok`)).status).toBe(
-          404,
-        );
-        const duplicatePath = `/${prefix.replace(/^\/+|\/+$/g, "")}${path}`;
-        expect((await fetch(`${url}${duplicatePath}/ok`)).status).toBe(404);
-      } else if (!basePath) {
-        expect((await fetch(`${url}/api/auth/ok`)).status).toBe(404);
+        expect((await fetch(`${url}/${prefix}${path}/ok`)).status).toBe(404);
+        expect((await fetch(`${url}/${prefix}/auth/ok`)).status).toBe(404);
       }
     },
   );
 
-  it("honors a global prefix exclusion for the auth subtree", async () => {
-    const url = await createApp({}, "api", false, ["auth", "auth/{*path}"]);
+  it("uses the full URL even when a service reads auth before setting the prefix", async () => {
+    const url = await createApp(
+      { baseURL: "http://localhost/api/auth/" },
+      "v1",
+      false,
+      [],
+      async (app) => {
+        expect(await app.get(AuthService).listSocialProviders()).toEqual([
+          expect.objectContaining({ id: "github" }),
+        ]);
+      },
+    );
     const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
-    expect(auth.options.basePath).toBe("/auth");
-    expect((await fetch(`${url}/auth/ok`)).status).toBe(200);
-    expect((await fetch(`${url}/api/auth/ok`)).status).toBe(404);
+    expect((await auth.$context).baseURL).toBe("http://localhost/api/auth");
+    expect((await fetch(`${url}/api/auth/ok`)).status).toBe(200);
   });
-
-  it("matches middleware exclusions before trimming the route's trailing slash", async () => {
-    const url = await createApp({ basePath: "/identity/" }, "api", false, [
-      "identity/{*path}",
-    ]);
-    const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
-    expect(auth.options.basePath).toBe("/identity");
-    expect((await fetch(`${url}/identity/ok`)).status).toBe(200);
-    expect((await fetch(`${url}/api/identity/ok`)).status).toBe(404);
-  });
-
-  it.each(["http://localhost/api/auth", "http://localhost/api/auth/"])(
-    "accepts a matching full public auth URL: %s",
-    async (baseURL) => {
-      const url = await createApp({ baseURL }, "api");
-      const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
-      expect((await auth.$context).baseURL).toBe("http://localhost/api/auth");
-      expect((await fetch(`${url}/api/auth/ok`)).status).toBe(200);
-    },
-  );
-
-  it.each(["http://localhost", "http://localhost/api/auth"])(
-    "keeps the final mount after an early public service read with baseURL %s",
-    async (baseURL) => {
-      const url = await createApp(
-        { baseURL },
-        "api",
-        false,
-        [],
-        async (app) => {
-          expect(await app.get(AuthService).listSocialProviders()).toEqual([
-            expect.objectContaining({ id: "github" }),
-          ]);
-        },
-      );
-      const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
-      expect((await auth.$context).baseURL).toBe("http://localhost/api/auth");
-      expect((await fetch(`${url}/api/auth/ok`)).status).toBe(200);
-      expect((await fetch(`${url}/auth/ok`)).status).toBe(404);
-    },
-  );
 
   it.each(["options", "AUTH_URL", "APP_URL"] as const)(
     "preserves request-derived URLs when %s is empty",
@@ -165,28 +129,6 @@ describe("Auth global prefix", () => {
         "api",
       );
       expect((await fetch(`${url}/api/auth/ok`)).status).toBe(200);
-      expect((await fetch(`${url}/api/auth/get-session`)).status).toBe(200);
-    },
-  );
-
-  it.each(upstreamURLVariables)(
-    "rejects an inherited %s pathname that conflicts with the mount",
-    async (name) => {
-      vi.stubEnv(name, "http://localhost/api/auth");
-      await expect(createApp({ baseURL: undefined })).rejects.toThrow(
-        /baseURL.*pathname.*basePath/i,
-      );
-    },
-  );
-
-  it.each(upstreamURLVariables)(
-    "uses the inherited %s origin with the global prefix",
-    async (name) => {
-      vi.stubEnv(name, "http://localhost");
-      const url = await createApp({ baseURL: undefined }, "api");
-      const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
-      expect(auth.options.baseURL).toBe("http://localhost");
-      expect((await auth.$context).baseURL).toBe("http://localhost/api/auth");
       expect((await fetch(`${url}/api/auth/get-session`)).status).toBe(200);
     },
   );
@@ -221,24 +163,24 @@ describe("Auth global prefix", () => {
   });
 
   it("rejects a conflicting AUTH_URL pathname during startup", async () => {
-    vi.stubEnv("AUTH_URL", "http://localhost/api/auth");
+    vi.stubEnv("AUTH_URL", "http://localhost/auth");
     await expect(createApp({ baseURL: undefined })).rejects.toThrow(
       /baseURL.*pathname.*basePath/i,
     );
   });
 
   it.each([
-    { basePath: "/auth", path: "/api/auth" },
-    { basePath: "/", path: "/api" },
+    { prefix: undefined, basePath: undefined, path: "/api/auth" },
+    { prefix: "api", basePath: "/auth", path: "/auth" },
   ])(
     "uses $path for sign-in, cookies, email, and OAuth callbacks",
-    async ({ basePath, path }) => {
+    async ({ prefix, basePath, path }) => {
       await sharedOrm.em
         .getConnection()
         .execute(
           'truncate table "user", "account", "session", "verification" cascade',
         );
-      const url = await createApp({ basePath }, "api");
+      const url = await createApp({ basePath }, prefix);
 
       const signup = await fetch(`${url}${path}/sign-up/email`, {
         method: "POST",

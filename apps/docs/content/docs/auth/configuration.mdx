@@ -48,7 +48,6 @@ const managerPermissions = [
         return {
           appName: configService.get("APP_NAME", "Acme"),
           baseURL: appUrl,
-          basePath: "/auth",
           trustedOrigins: [appUrl],
           user: {
             roles: {
@@ -123,11 +122,13 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 | ---------------- | ---------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `appName`        | `string`                                                                                       | `APP_NAME`                        | Human-readable application name used in system emails and auth metadata.                                    |
 | `baseURL`        | `string`                                                                                       | `AUTH_URL` or `APP_URL`           | Public origin (or full base URL) used to build email verification, password reset, and OAuth callback URLs. |
-| `basePath`       | `string`                                                                                       | `"/auth"`                         | Relative HTTP mount path for Better Auth callback handlers (follows NestJS global prefix).                  |
+| `basePath` | `string` | `"/api/auth"` | Absolute authentication path, independent of the Nest global prefix and its exclusions. |
 | `secret`         | `string`                                                                                       | `AUTH_SECRET` or `APP_SECRET`     | High-entropy secret (`>= 32` chars) used to sign session cookies and encrypt OAuth state/tokens.            |
 | `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                       | Browser origins permitted to initiate authentication requests.                                              |
-| `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["/{*path}"] }` | Controls which NestJS routes execute `AuthMiddleware`.                                                      |
+| `middleware` | `AuthModuleMiddlewareOptions` | `{}` | Use absolute paths or `{ path, method }` in `includeRoutes` and `excludeRoutes` to scope identity resolution. |
 | `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                       | Synchronous callback registering custom CASL rules on the request `AuthAbility`.                            |
+
+The default mount leaves `/auth/login` available to the UI. With `app.setGlobalPrefix("v1")`, Auth still serves `/api/auth`. To keep an existing mount, specify its full path, for example `basePath: "/v1/auth"`. When changing paths, update clients, provider callbacks and any `AUTH_URL` containing the old path.
 
 > **Global Sign-Up Kill Switch:** Setting `AUTH_DISABLE_SIGN_UP=true` in your environment disables new registrations across email/password, built-in social providers, and OIDC unless explicitly overridden in options.
 
@@ -158,7 +159,7 @@ Enable `features.workspace` and `features.oauthProvider` to issue workspace acce
 
 Register `JwtModule.forRoot()` once in the root module and apply migrations for the `jwk` and `oauth_*` tables. If a frontend server handles `APP_URL`, proxy `/api/` and `/.well-known/` to the backend.
 
-OAuth discovery builds `jwks_uri` from the issuer origin and the `path` configured on `JwtModule` (default `/.well-known/jwks.json`). It omits the Nest global prefix. Exclude `/.well-known/` from the prefix and include any custom JWKS path outside that directory in the exclusion list.
+Auth mounts discovery outside the global prefix. The `jwks_uri` uses the issuer origin and the `path` configured on `JwtModule` (default `/.well-known/jwks.json`). Exclude the JWKS controller path from any global prefix to keep the public key URL reachable.
 
 ```typescript title="src/main.ts"
 app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });

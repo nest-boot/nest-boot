@@ -3,7 +3,7 @@ title: "Authentication"
 description: "Email/password registration, email verification, password reset, self-service account lifecycle, OAuth2/OIDC social login, and Cookie sessions in @nest-boot/auth."
 ---
 
-`@nest-boot/auth` exposes complete authentication and self-service account workflows through built-in GraphQL resolvers (`AuthResolver`, `UserResolver`, `SessionResolver`), Better Auth HTTP callback endpoints (`basePath`, defaulting to `/auth`), and injectable NestJS services (`AuthService`, `SessionService`, `AccountService`).
+`@nest-boot/auth` exposes complete authentication and self-service account workflows through built-in GraphQL resolvers (`AuthResolver`, `UserResolver`, `SessionResolver`), Better Auth HTTP callback endpoints (`/api/auth` by default, independent of the Nest global prefix), and injectable NestJS services (`AuthService`, `SessionService`, `AccountService`).
 
 ## Email & Password Sign-Up and Sign-In
 
@@ -85,7 +85,7 @@ mutation SignInSocial($input: AuthSignInSocialInput!) {
 }
 ```
 
-In GraphQL, `AuthResolver` automatically passes `disableRedirect: true` so browser SPAs receive `{ redirect: true, url: "https://..." }` and navigate the browser to `url`. After the external provider redirects back to `/auth/callback/:provider`, `AuthHandlerMiddleware` exchanges the authorization code, sets the signed session cookies, and redirects the browser to your `callbackURL`. Direct ID-token exchanges (when supported by the provider) return `{ redirect: false, token, user }` directly.
+In GraphQL, `AuthResolver` automatically passes `disableRedirect: true` so browser SPAs receive `{ redirect: true, url: "https://..." }` and navigate the browser to `url`. After the external provider redirects back to `/api/auth/callback/:provider`, `AuthHandlerMiddleware` exchanges the authorization code, sets the signed session cookies, and redirects the browser to your `callbackURL`. Direct ID-token exchanges (when supported by the provider) return `{ redirect: false, token, user }` directly.
 
 ### Inspecting & Linking Provider Accounts
 

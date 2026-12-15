@@ -2,14 +2,14 @@ import { RequestMethod } from "@nestjs/common";
 import type { ApplicationConfig } from "@nestjs/core";
 
 /**
- * Resolves the auth route using the same prefix and exclusions as Nest middleware.
- * @param basePath - Relative authentication route, defaulting to `/auth`
+ * Resolves a protected controller path with the Nest prefix and exclusions.
+ * @param basePath - Controller route relative to the global prefix.
  * @param applicationConfig - Host application's route configuration
- * @returns Effective Better Auth base path
+ * @returns Public OAuth resource path
  * @internal
  */
-export function resolveAuthBasePath(
-  basePath = "/auth",
+export function resolveOAuthResourcePath(
+  basePath: string,
   applicationConfig?: ApplicationConfig,
 ): string {
   const routePath = basePath.startsWith("/") ? basePath : `/${basePath}`;

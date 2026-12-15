@@ -1,6 +1,6 @@
-import { NestMiddleware } from "@nestjs/common";
+import type { NestMiddleware } from "@nestjs/common";
 
-import { MiddlewareFunction } from "./middleware-function.type.js";
+import type { MiddlewareFunction } from "./middleware-function.type.js";
 
 /**
  * Middleware instance or function.

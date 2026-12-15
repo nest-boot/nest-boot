@@ -103,10 +103,8 @@ describe("I18nModule", () => {
   });
 
   it("registers i18n middleware after request context middleware and clears only the owned fallback instance on shutdown", async () => {
-    const forRoutes = vi.fn();
-    const dependencies = vi.fn(() => ({ forRoutes }));
-    const apply = vi.fn(() => ({ dependencies }));
-    const middlewareManager = { apply } as unknown as MiddlewareManager;
+    const use = vi.fn();
+    const middlewareManager = { use } as unknown as MiddlewareManager;
     const i18nMiddleware = {} as I18nMiddleware;
 
     const bareModule = new I18nCoreModule(
@@ -116,9 +114,9 @@ describe("I18nModule", () => {
     );
     bareModule.onApplicationShutdown();
 
-    expect(apply).toHaveBeenCalledWith(i18nMiddleware);
-    expect(dependencies).toHaveBeenCalledWith(RequestContextMiddleware);
-    expect(forRoutes).toHaveBeenCalledWith("/{*path}");
+    expect(use).toHaveBeenCalledWith(i18nMiddleware, {
+      dependencies: [RequestContextMiddleware],
+    });
 
     const optionsProvider = getProvider(MODULE_OPTIONS_TOKEN);
     const provider = getProvider(I18N);

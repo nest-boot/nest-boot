@@ -1,10 +1,9 @@
-import type { Type } from "@nestjs/common";
-import type { RouteInfo } from "@nestjs/common/interfaces/middleware/middleware-configuration.interface.js";
+import type { MiddlewareRoute } from "@nest-boot/middleware";
 
 /** Options for configuring auth middleware route matching. */
 export interface AuthModuleMiddlewareOptions {
   /** Routes to include in auth middleware processing. */
-  includeRoutes?: (string | RouteInfo | Type)[];
+  includeRoutes?: readonly MiddlewareRoute[];
   /** Routes to exclude from auth middleware processing. */
-  excludeRoutes?: (string | RouteInfo)[];
+  excludeRoutes?: readonly MiddlewareRoute[];
 }

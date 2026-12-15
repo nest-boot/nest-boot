@@ -2,11 +2,7 @@ import type { MikroORM } from "@mikro-orm/core";
 import type { HashService } from "@nest-boot/hash";
 import type { Mailer } from "@nest-boot/mailer";
 import { RequestContext } from "@nest-boot/request-context";
-import {
-  type BetterAuthOptions,
-  type BetterAuthPlugin,
-  getBaseURL,
-} from "better-auth";
+import { type BetterAuthOptions, type BetterAuthPlugin } from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
 
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
@@ -22,16 +18,16 @@ import {
 } from "../constants/auth-entity-map.constants.js";
 import { DEFAULT_USER_ROLE } from "../constants/user.constants.js";
 import { User } from "../entities/user.entity.js";
-import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { AuthContextService } from "../services/auth-context.service.js";
 import type { UserDeletionService } from "../services/user-deletion.service.js";
+import type { ResolvedAuthModuleOptions } from "../types/resolved-auth-module-options.type.js";
 import { assertAuthSecret } from "./assert-auth-secret.util.js";
 import { buildEmailAndPasswordConfig } from "./build-email-and-password-config.util.js";
 import { copyBetterAuthOptions } from "./copy-better-auth-options.util.js";
 import { createEmailVerificationConfig } from "./create-email-verification-config.util.js";
 import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js";
 import { createUserConfig } from "./create-user-config.util.js";
-import { resolveAuthBasePath } from "./resolve-auth-base-path.util.js";
+import { resolveAuthBaseURL } from "./resolve-auth-base-url.util.js";
 import { splitAuthProviders } from "./split-auth-providers.util.js";
 import { validateAuthOptions } from "./validate-auth-options.util.js";
 
@@ -49,7 +45,7 @@ import { validateAuthOptions } from "./validate-auth-options.util.js";
  * @internal
  */
 export function resolveBetterAuthOptions(
-  options: AuthModuleOptions,
+  options: ResolvedAuthModuleOptions,
   orm: MikroORM,
   mailer: Mailer,
   hashService: HashService,
@@ -94,13 +90,8 @@ export function resolveBetterAuthOptions(
 
   const betterAuthOptions: BetterAuthOptions = {
     appName: options.appName,
-    // Resolve upstream URL environment fallbacks before validating the mount.
-    // Use the root path here so the actual auth path is applied only at initialization.
-    baseURL: (getBaseURL(options.baseURL, "/") ?? options.baseURL)?.replace(
-      /\/+$/g,
-      "",
-    ),
-    basePath: resolveAuthBasePath(options.basePath),
+    baseURL: resolveAuthBaseURL(options.baseURL, options.basePath),
+    basePath: options.basePath,
     ...(options.account ? { account: options.account } : {}),
     secret,
     emailAndPassword: emailAndPasswordConfig,
