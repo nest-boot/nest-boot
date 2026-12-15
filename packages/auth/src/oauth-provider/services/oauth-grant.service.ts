@@ -15,7 +15,9 @@ import {
   consentWorkspace,
   OAUTH_OFFLINE_ACCESS,
 } from "../constants/oauth-provider.constants.js";
+import type { OAuthResourceOptions } from "../interfaces/oauth-resource-options.interface.js";
 import { OAuthConsentRepository } from "../repositories/oauth-consent.repository.js";
+import { oauthResourcePermissions } from "../utils/oauth-resource-permissions.util.js";
 
 /** Validates live workspace grants independently of the browser's workspace cookie. */
 @Injectable()
@@ -35,6 +37,7 @@ export class OAuthGrantService {
    * @param scopes - Requested delegated permissions.
    * @param grant - Verified client and membership reference for token issuance.
    * @param grant.memberId - Stored membership reference.
+   * @param grant.resource - Audience of the token being issued.
    * @param grant.clientId - Verified OAuth client identifier.
    * @param grant.refresh - Whether the client is rotating an offline credential.
    * @returns The stable membership reference.
@@ -42,7 +45,12 @@ export class OAuthGrantService {
   async authorize(
     userId: string | undefined,
     scopes: readonly string[],
-    grant?: { memberId: string; clientId: string; refresh: boolean },
+    grant?: {
+      resource: string;
+      memberId: string;
+      clientId: string;
+      refresh: boolean;
+    },
   ) {
     const target = grant?.memberId ?? consentWorkspace.getStore();
     if (!userId || !target || !z.uuid().safeParse(target).success) {
@@ -78,6 +86,7 @@ export class OAuthGrantService {
           userId,
           grant.clientId,
           identity.member.id,
+          grant.resource,
         );
         if (
           !consent ||
@@ -97,9 +106,13 @@ export class OAuthGrantService {
   /**
    * Checks a verified token against the live client, consent, account and membership.
    * @param claims - Signed OAuth access token payload.
+   * @param resource - Resource selected by the request path.
    * @returns A request identity or null for an invalidated grant.
    */
-  async resolve(claims: unknown): Promise<AuthContextPatch | null> {
+  async resolve(
+    claims: unknown,
+    resource: OAuthResourceOptions,
+  ): Promise<AuthContextPatch | null> {
     const oauthProvider = this.options.oauthProvider;
     if (!oauthProvider) {
       return null;
@@ -127,13 +140,18 @@ export class OAuthGrantService {
       if (!identity) {
         return null;
       }
-      const consent = await this.findConsent(sub, clientId, memberId);
+      const consent = await this.findConsent(
+        sub,
+        clientId,
+        memberId,
+        resource.identifier,
+      );
       if (!consent) {
         return null;
       }
       const permissions = intersectPermissions(
         intersectPermissions(scope.split(" "), consent.scopes),
-        oauthProvider.allowedPermissions,
+        oauthResourcePermissions(oauthProvider.allowedPermissions, resource),
       );
       if (!permissions.length) {
         return null;
@@ -176,19 +194,20 @@ export class OAuthGrantService {
    * @param userId - Account owning the grant.
    * @param clientId - Verified OAuth client.
    * @param referenceId - Workspace membership ID.
+   * @param resource - Required resource identifier.
    * @returns The consent when both the client and grant are active.
    */
   private async findConsent(
     userId: string,
     clientId: string,
     referenceId: string,
+    resource: string,
   ) {
     const consent = await this.oAuthConsentRepository?.findOne({
       user: userId,
       client: { clientId, $or: [{ disabled: false }, { disabled: null }] },
       referenceId,
     });
-    const resource = this.options.oauthProvider?.resource;
-    return resource && consent?.resources?.includes(resource) ? consent : null;
+    return consent?.resources?.includes(resource) ? consent : null;
   }
 }

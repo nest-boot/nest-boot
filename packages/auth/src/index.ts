@@ -247,6 +247,7 @@ export { mixinUser } from "./core/utils/mixin-user.util.js";
 export { OAuthScopeOption } from "./oauth-provider/dtos/oauth-scope-option.object.js";
 export { OAuthScope } from "./oauth-provider/enums/oauth-scope.enum.js";
 export type { OAuthGrant } from "./oauth-provider/interfaces/oauth-grant.interface.js";
+export type { OAuthResourceOptions } from "./oauth-provider/interfaces/oauth-resource-options.interface.js";
 export * from "./workspace/constants/workspace.constants.js";
 export * from "./workspace/decorators/auth-workspace.decorator.js";
 export * from "./workspace/decorators/auth-workspace-member.decorator.js";

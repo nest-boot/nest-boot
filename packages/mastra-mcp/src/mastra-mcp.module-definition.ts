@@ -1,3 +1,4 @@
+import { AuthModule } from "@nest-boot/auth";
 import {
   ConfigurableModuleBuilder,
   createDynamicController,
@@ -15,6 +16,14 @@ export const { ConfigurableModuleClass, MODULE_OPTIONS_TOKEN } =
       { path: undefined, decorators: undefined },
       (definition, { path = "/mcp", decorators = [] }) => ({
         ...definition,
+        imports: [
+          ...(definition.imports ?? []),
+          AuthModule.forFeature({
+            oauthProvider: {
+              resources: [path.startsWith("/") ? path : "/" + path],
+            },
+          }),
+        ],
         controllers: [
           ...(definition.controllers ?? []),
           createDynamicController(MastraMcpController, [

@@ -12,7 +12,7 @@ const read = "project-management:read";
 const all = read + " project-management:write offline_access";
 
 async function prepareConsent(page: Page, request: APIRequestContext) {
-  const challenge = await request.post("/api/mcp");
+  const challenge = await request.post("/api/");
   expect(challenge.status()).toBe(401);
   const metadataUrl = new URL(
     "/.well-known/oauth-protected-resource",

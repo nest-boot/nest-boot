@@ -75,7 +75,6 @@ export function createAuthOptions(
     },
 
     oauthProvider: {
-      challengePath: '/mcp',
       allowedPermissions: memberPermissions,
       defaultPermissions: ['project-management:read'],
     },

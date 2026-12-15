@@ -5,11 +5,16 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 
+import type { OAuthResourceOptions } from "../interfaces/oauth-resource-options.interface.js";
+
 /**
  * Prepares a workspace authorization request before Better Auth signs it.
+ * @param resources - Resources available for workspace grants.
  * @returns A hook that requires a resource and translates stale sessions into login prompts.
  */
-export function createOAuthAuthorizationHook() {
+export function createOAuthAuthorizationHook(
+  resources: readonly OAuthResourceOptions[],
+) {
   return createAuthMiddleware(async (ctx) => {
     // Better Auth dispatches authorize again when resuming a signed consent.
     if (ctx.path !== "/oauth2/authorize" || (await getOAuthProviderState())) {
@@ -18,13 +23,27 @@ export function createOAuthAuthorizationHook() {
     const source = ctx.method === "POST" ? "body" : "query";
     const params = ctx[source];
     // Without a resource Better Auth issues an opaque token instead of a workspace JWT.
-    if (!params?.resource) {
+    const resource = resources.find(
+      ({ identifier }) => identifier === params?.resource,
+    );
+    if (!resource) {
       throw new APIError("BAD_REQUEST", {
         error: "invalid_target",
-        error_description: "A workspace resource is required",
+        error_description: "A single registered workspace resource is required",
       });
     }
 
+    const allowed = resource.allowedScopes;
+    if (
+      allowed &&
+      typeof params.scope === "string" &&
+      params.scope.split(" ").some((scope: string) => !allowed.includes(scope))
+    ) {
+      throw new APIError("BAD_REQUEST", {
+        error: "invalid_scope",
+        error_description: "Requested scope is unavailable for this resource",
+      });
+    }
     const { max_age, prompt } = params;
     const prompts = typeof prompt === "string" ? prompt.split(" ") : [];
     if (

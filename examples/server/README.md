@@ -34,11 +34,11 @@ the example sends acceptance links with the globally configured Mailer.
 
 Run the example client at `APP_URL` with `/api/` and `/.well-known/` proxied to the server. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${APP_URL}` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
 
-OAuth access tokens expire after 15 minutes. Better Auth’s OAuth Provider supplies the claims. The internal `jwt()` plugin signs them with `@nest-boot/jwt`. OAuth discovery points to `/.well-known/jwks.json`. The server reads public keys directly from `JwtService` during verification. The server resolves the workspace from the token's live membership and ignores workspace headers and cookies for OAuth.
+OAuth access tokens for the application root expire after 15 minutes. Better Auth’s OAuth Provider supplies the claims. The internal `jwt()` plugin signs them with `@nest-boot/jwt`. OAuth discovery points to `/.well-known/jwks.json`. The server reads public keys directly from `JwtService` during verification. The server resolves the workspace from the token's live membership and ignores workspace headers and cookies for OAuth.
 
 ## Workspace MCP
 
-The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject 40 selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/api/mcp` through the frontend proxy. Use `APP_URL` as the OAuth resource. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
+The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject 40 selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/api/mcp` through the frontend proxy. Use that complete endpoint URL as the OAuth resource. The module registers the endpoint automatically and inherits the OAuth provider’s permissions and token lifetimes. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
 
 For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-slug>`. Browser session cookies alone cannot authorize MCP requests.
 

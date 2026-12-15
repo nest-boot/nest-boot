@@ -66,7 +66,7 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
     const authorize = getAuthorizationUrl();
     expect(authorize.origin).toBe(issuerOrigin);
     expect(authorize.searchParams.get("client_id")).toBe(clientMetadataUrl);
-    expect(authorize.searchParams.get("resource")).toBe(endpoint.origin);
+    expect(authorize.searchParams.get("resource")).toBe(endpoint.href);
     expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
 
     await page.route(redirectUrl + "?**", (route) =>

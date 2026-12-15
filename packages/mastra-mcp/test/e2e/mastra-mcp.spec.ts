@@ -27,6 +27,9 @@ class ServerConsumer {
 @Module({ imports: [MastraMcpModule], providers: [ServerConsumer] })
 class FeatureModule {}
 
+@Module({})
+class MockAuthModule {}
+
 class Article {}
 
 @MastraAuthorize("read", Article)
@@ -128,6 +131,9 @@ describe("Standalone workspace MCP", () => {
   }
 
   beforeEach(() => {
+    vi.spyOn(auth.AuthModule, "forFeature").mockReturnValue({
+      module: MockAuthModule,
+    });
     vi.stubEnv("DATABASE_URL", undefined);
     vi.stubEnv("MASTRA_DATABASE_URL", undefined);
     vi.stubEnv("MASTRA_CLICKHOUSE_URL", undefined);
@@ -168,7 +174,7 @@ describe("Standalone workspace MCP", () => {
           name: "Articles",
           version: "2.0.0",
           tools: selectTools,
-          path: "/workspace/tools",
+          path: "workspace/tools",
           decorators: [SetMetadata(marker, true)],
         }),
       ],
@@ -190,6 +196,9 @@ describe("Standalone workspace MCP", () => {
         .getControllers()
         .filter(({ instance }) => instance instanceof MastraMcpController);
       expect(controllers).toHaveLength(1);
+      expect(auth.AuthModule.forFeature).toHaveBeenCalledExactlyOnceWith({
+        oauthProvider: { resources: ["/workspace/tools"] },
+      });
       expect(
         Reflect.getMetadata(marker, controllers[0].instance.constructor),
       ).toBe(true);

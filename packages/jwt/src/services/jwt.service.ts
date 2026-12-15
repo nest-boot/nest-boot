@@ -44,58 +44,63 @@ export class JwtService {
     this.jwks = options;
   }
 
+  /**
+   * Signs trusted claims using explicit options, then payload values, then defaults.
+   * @param payload - Token claims supplied by the issuer.
+   * @param options - Token type and optional claim overrides.
+   * @returns The signed token.
+   * @throws {Error} If the resulting claims are invalid or exceed the signing window.
+   */
   async sign(payload: JWTPayload, options: JwtSignOptions): Promise<string> {
-    this.assertVerifyOptions(options);
-    if (typeof options.subject !== "string" || !options.subject.trim()) {
+    const { type, expiresIn } = options;
+    const iss = payload.iss ?? this.issuer;
+    const aud = options.audience ?? payload.aud;
+    const sub = options.subject ?? payload.sub;
+
+    if (typeof type !== "string" || !type.trim()) {
+      throw new Error("JWT type is required");
+    }
+    if (typeof iss !== "string" || !iss.trim()) {
+      throw new Error("JWT issuer is required");
+    }
+    const audiences = Array.isArray(aud) ? aud : [aud];
+    if (
+      !audiences.length ||
+      audiences.some((value) => typeof value !== "string" || !value.trim())
+    ) {
+      throw new Error("JWT audience is required");
+    }
+    if (typeof sub !== "string" || !sub.trim()) {
       throw new Error("JWT subject is required");
     }
-    if (!Number.isSafeInteger(options.expiresIn) || options.expiresIn < 1) {
+    if (
+      expiresIn !== undefined &&
+      (!Number.isSafeInteger(expiresIn) || expiresIn < 1)
+    ) {
       throw new Error("JWT expiry must be a positive number of seconds");
     }
-    if (options.expiresIn > this.jwks.gracePeriod) {
-      throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
-    }
 
-    return await this.signWithKey(options.type, (now) => ({
-      ...payload,
-      iss: this.issuer,
-      aud: options.audience,
-      sub: options.subject,
-      iat: now,
-      exp: now + options.expiresIn,
-    }));
-  }
-
-  /**
-   * Signs claims prepared by a trusted issuer, preserving its audience and timestamps.
-   * @param payload - Complete claims from the issuing protocol.
-   * @param type - Protected JOSE token type.
-   * @returns The signed token.
-   * @throws {Error} If required claims are missing or the token outlives key retention.
-   */
-  async signPayload(payload: JWTPayload, type: string): Promise<string> {
-    const { iss, aud, sub, iat, exp } = payload;
-    if (
-      !type.trim() ||
-      !iss?.trim() ||
-      !sub?.trim() ||
-      !aud?.length ||
-      typeof iat !== "number" ||
-      typeof exp !== "number" ||
-      !Number.isSafeInteger(iat) ||
-      !Number.isSafeInteger(exp) ||
-      exp <= iat
-    ) {
-      throw new Error("A complete JWT payload and type are required");
-    }
-    if (exp - iat > this.jwks.gracePeriod) {
-      throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
-    }
     return await this.signWithKey(type, (now) => {
-      if (exp <= now || exp > now + this.jwks.gracePeriod) {
+      const iat = payload.iat ?? now;
+      const exp = expiresIn === undefined ? payload.exp : now + expiresIn;
+      if (
+        !Number.isSafeInteger(iat) ||
+        typeof exp !== "number" ||
+        !Number.isSafeInteger(exp) ||
+        exp <= iat
+      ) {
+        throw new Error("Invalid JWT issuance or expiry time");
+      }
+      if (exp <= now) {
         throw new Error("JWT expiry is outside the signing window");
       }
-      return { ...payload, exp };
+      if (
+        exp - iat > this.jwks.gracePeriod ||
+        exp - now > this.jwks.gracePeriod
+      ) {
+        throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
+      }
+      return { ...payload, iss, aud, sub, iat, exp };
     });
   }
 

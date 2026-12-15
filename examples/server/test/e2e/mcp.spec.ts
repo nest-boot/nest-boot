@@ -1,3 +1,4 @@
+import { decodeJwt } from 'jose';
 import request from 'supertest';
 
 import {
@@ -29,7 +30,7 @@ describe('Workspace MCP', () => {
       .set('Cookie', toCookieHeader(owner.cookies))
       .expect(401);
     expect(challenge.headers['www-authenticate']).toContain(
-      '/.well-known/oauth-protected-resource',
+      '/.well-known/oauth-protected-resource/api/mcp',
     );
     expect(challenge.headers['www-authenticate']).toContain(`scope="${read}"`);
     expect(challenge.body).toMatchObject({
@@ -38,9 +39,9 @@ describe('Workspace MCP', () => {
       error: { code: -32000 },
     });
     const metadata = await request(ctx.baseUrl)
-      .get('/.well-known/oauth-protected-resource')
+      .get('/.well-known/oauth-protected-resource/api/mcp')
       .expect(200);
-    expect(metadata.body.resource).toBe('http://127.0.0.1');
+    expect(metadata.body.resource).toBe('http://127.0.0.1/api/mcp');
     await rpc().set('Origin', 'https://untrusted.example').expect(403);
     const { apiKey } = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'MCP',
@@ -52,6 +53,64 @@ describe('Workspace MCP', () => {
     expect(result.text).toContain('"name":"count_issues"');
     expect(result.text).not.toContain('"name":"tool_count_issues"');
     expect(result.text).not.toContain('create_issue');
+  });
+
+  it('binds access and refresh tokens to the selected OAuth resource', async () => {
+    const owner = await createAuthenticatedUser('MCP resource owner');
+    const workspace = await createWorkspace(owner, 'MCP resource');
+    const appGrant = await createWorkspaceOAuthGrant(ctx, owner, workspace);
+    await rpc()
+      .set('Authorization', 'Bearer ' + appGrant.accessToken)
+      .expect(401);
+    const { accessToken, client_id, resource, refreshToken } =
+      await createWorkspaceOAuthGrant(
+        ctx,
+        owner,
+        workspace,
+        read + ' offline_access',
+        '/api/mcp',
+      );
+    const bearer = 'Bearer ' + accessToken;
+    const claims = decodeJwt(accessToken);
+    expect(claims.aud).toBe('http://127.0.0.1/api/mcp');
+    expect(Number(claims.exp) - Number(claims.iat)).toBe(900);
+    await request(ctx.baseUrl)
+      .post('/api/graphql')
+      .set('Authorization', bearer)
+      .send({ query: '{ __typename }' })
+      .expect(401);
+    const refresh = await request(ctx.baseUrl)
+      .post('/api/auth/oauth2/token')
+      .type('form')
+      .send({
+        grant_type: 'refresh_token',
+        client_id,
+        resource,
+        refresh_token: refreshToken,
+      });
+    expect(refresh.body, refresh.text).toHaveProperty('access_token');
+    const refreshed = String(refresh.body.access_token);
+    expect(decodeJwt(refreshed).aud).toBe(resource);
+    await rpc()
+      .set('Authorization', 'Bearer ' + refreshed)
+      .expect(200);
+
+    // The same client may register both endpoints, but this grant covers only MCP.
+    await ctx.migrationOrm.em.execute(
+      'insert into oauth_client_resource (id,client_id,resource_id) values(gen_random_uuid(),?,?)',
+      [client_id, appGrant.resource],
+    );
+    const switched = await request(ctx.baseUrl)
+      .post('/api/auth/oauth2/token')
+      .type('form')
+      .send({
+        grant_type: 'refresh_token',
+        client_id,
+        resource: appGrant.resource,
+        refresh_token: refresh.body.refresh_token,
+      })
+      .expect(400);
+    expect(switched.body).toHaveProperty('error', 'invalid_target');
   });
 
   it('limits OAuth tool calls to the consented workspace and permissions', async () => {
@@ -67,6 +126,8 @@ describe('Workspace MCP', () => {
       ctx,
       owner,
       workspace,
+      read,
+      '/api/mcp',
     );
     const bearer = 'Bearer ' + accessToken;
     await rpc()

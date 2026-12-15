@@ -14,13 +14,17 @@ import type {
 /**
  * Registers a public PKCE client and prepares its authorization request.
  * @param ctx - Running example server and test database.
+ * @param resourcePath - Public path of the resource under test.
  * @returns Request parameters and the verifier used for token exchange.
  */
-export async function prepareWorkspaceOAuthClient(ctx: PostgresE2eContext) {
+export async function prepareWorkspaceOAuthClient(
+  ctx: PostgresE2eContext,
+  resourcePath = '',
+) {
   const {
     body: { resource },
   } = await request(ctx.baseUrl)
-    .get('/.well-known/oauth-protected-resource')
+    .get('/.well-known/oauth-protected-resource' + resourcePath)
     .expect(200);
   const client_id = crypto.randomUUID();
   const redirect_uri = 'http://127.0.0.1:9876/callback';
@@ -56,6 +60,7 @@ export async function prepareWorkspaceOAuthClient(ctx: PostgresE2eContext) {
  * @param owner - Signed-in user who approves the request.
  * @param workspace - Workspace selected for the grant.
  * @param scope - Scopes selected on the consent page.
+ * @param resourcePath - Public path of the resource under test.
  * @returns The issued tokens and client details for renewal and consent checks.
  */
 export async function createWorkspaceOAuthGrant(
@@ -63,9 +68,12 @@ export async function createWorkspaceOAuthGrant(
   owner: AuthenticatedUser,
   workspace: WorkspaceFixture,
   scope = 'project-management:read offline_access',
+  resourcePath = '',
 ) {
-  const { authorization, code_verifier } =
-    await prepareWorkspaceOAuthClient(ctx);
+  const { authorization, code_verifier } = await prepareWorkspaceOAuthClient(
+    ctx,
+    resourcePath,
+  );
   const { client_id, resource, redirect_uri } = authorization;
   const cookie = toCookieHeader(owner.cookies);
   const startAuthorization = async () => {

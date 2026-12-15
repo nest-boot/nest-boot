@@ -1,4 +1,5 @@
 import type { AuthModuleApiKeyOptions } from "../../api-key/interfaces/auth-module-api-key-options.interface.js";
+import type { OAuthResourceOptions } from "../../oauth-provider/interfaces/oauth-resource-options.interface.js";
 import type {
   DEFAULT_WORKSPACE_PERMISSIONS,
   DEFAULT_WORKSPACE_ROLES,
@@ -74,10 +75,8 @@ export interface AuthModuleOptions<
 
   /** Issue OAuth access tokens for a workspace resource. */
   oauthProvider?: {
-    /** Public resource URL. Defaults to APP_URL or the auth origin. */
-    resource?: string;
-    /** Nest route for the OAuth challenge, relative to the global prefix. */
-    challengePath?: string;
+    /** Protected resource URLs or policies. Defaults to APP_URL or the auth origin. */
+    resources?: readonly (string | OAuthResourceOptions)[];
     /** Consent page. Defaults to /oauth/consent on APP_URL or the auth origin. */
     consentPage?: string;
     /** Only these workspace permissions can be delegated. */

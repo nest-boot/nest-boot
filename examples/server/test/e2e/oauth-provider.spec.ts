@@ -36,7 +36,7 @@ describe('Workspace OAuth provider', () => {
   it('advertises CIMD and rejects dynamic registration', async () => {
     const owner = await createAuthenticatedUser('OAuth discovery');
     const metadataPath = '/.well-known/oauth-protected-resource';
-    const challenge = await request(ctx.baseUrl).post('/api/mcp').expect(401);
+    const challenge = await request(ctx.baseUrl).post('/api').expect(401);
     expect(challenge.headers['www-authenticate']).toContain(
       'resource_metadata="http://127.0.0.1' + metadataPath + '"',
     );
