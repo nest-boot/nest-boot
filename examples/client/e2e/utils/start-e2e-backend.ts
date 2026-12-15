@@ -509,11 +509,16 @@ async function start(): Promise<void> {
   });
 
   const serverReadyForExit = new Promise<never>((_, rejectServer) => {
-    const child = spawn(process.execPath, ["dist/main.js"], {
-      cwd: serverRoot,
-      env: serverEnv,
-      stdio: ["ignore", "inherit", "inherit"],
-    });
+    const preload = new URL("./mock-cimd.ts", import.meta.url);
+    const child = spawn(
+      process.execPath,
+      ["--import", preload.href, "dist/main.js"],
+      {
+        cwd: serverRoot,
+        env: serverEnv,
+        stdio: ["ignore", "inherit", "inherit"],
+      },
+    );
     serverProcess = child;
 
     child.once("error", (error) => {

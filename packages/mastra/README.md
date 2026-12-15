@@ -38,6 +38,10 @@ buildAbility: ({ builder, permissions }) => {
 };
 ```
 
+## Workspace MCP
+
+Install [`@nest-boot/mastra-mcp`](https://github.com/nest-boot/nest-boot/tree/main/packages/mastra-mcp) to expose workspace tools over Streamable HTTP. Pass `MastraMcpModuleOptions` to `MastraMcpModule.forRoot()` or use `forRootAsync()` to inject selected instances. Both the module and `BaseAgent` accept instance arrays or synchronous or asynchronous callbacks returning arrays for `tools`, `agents` and `workflows`. They share the same ID indexing and duplicate checks. The adapter uses `createAuthorizedMastraResolver` to require explicit authorization on every request.
+
 ## Base Classes
 
 - `BaseAgent(definition)` — injectable Mastra `Agent` class factory with static identity metadata (`id?`, `name`, `description?`), automatic kebab-case `id` derivation (stripping a trailing `Agent` suffix, validated via `KebabCaseIdentifier`), `tools` / `agents` / `workflows` array normalization keyed by `id`, and `@MastraAuthorize`-based discovery filtering across `listTools()`, `listAgents()`, and `listWorkflows()`.
@@ -47,7 +51,7 @@ buildAbility: ({ builder, permissions }) => {
 
 ## Agent Discovery Authorization (`@MastraAuthorize`)
 
-Singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers are automatically discovered by `MastraModule` and registered in `Mastra`. Studio can list and run a registered tool even when no agent declares it. To give an agent access to a tool from another domain module, export the tool from its owning module, import that module, and inject the tool into the agent. Pass it in `tools: [tool]` or return it from a runtime factory. Both forms use the agent discovery checks below.
+Singleton `BaseTool`, `BaseAgent`, and `BaseWorkflow` providers are automatically discovered by `MastraModule` and registered in `Mastra`. Studio can list and run a registered tool even when no agent declares it. To give an agent access to a tool from another domain module, export the tool from its owning module, import that module, and inject the tool into the agent. Pass it in `tools: [tool]`. To select tools dynamically, use a callback such as `tools: () => [tool]`. When upgrading from keyed objects, return arrays and update references to aliases to use the instance IDs.
 
 To prevent an `Agent` from discovering and invoking unauthorized tools, sub-agents, or workflows on behalf of the current caller, decorate the `BaseTool`, `BaseAgent`, or `BaseWorkflow` class with `@MastraAuthorize(...)` from `@nest-boot/mastra`:
 

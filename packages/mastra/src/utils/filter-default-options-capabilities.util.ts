@@ -39,7 +39,7 @@ export function filterDefaultOptionsCapabilities(
       copy.clientTools = await filterAuthorizedRecord(
         record.clientTools,
         discoveryOptions,
-        concealToolInstanceDependencies,
+        { onAuthorizedEntry: concealToolInstanceDependencies },
       );
     }
     return copy;

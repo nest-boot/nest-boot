@@ -11,21 +11,23 @@ import { isPermissionDenialError } from "./is-permission-denial-error.util.js";
  * `Promise<boolean>` only when a dynamic `@MastraAuthorize` predicate is asynchronous.
  * @param target - Candidate tool, sub-agent, or workflow
  * @param options - Discovery call options (e.g. `{ requestContext }`)
+ * @param requireAuthorization - Deny targets without explicit authorization rules.
  * @returns `boolean` or `Promise<boolean>`
  */
 export function evaluateMastraPrimitiveDiscovery(
   target: unknown,
   options?: unknown,
+  requireAuthorization = false,
 ): boolean | Promise<boolean> {
   if (typeof target !== "object" || target === null) {
-    return true;
+    return !requireAuthorization;
   }
 
   const effectiveTarget =
     (target as DiscoveryWrappedPrimitive)[SOURCE_PRIMITIVE] ?? target;
   const requirements = getMastraAuthorizeRequirements(effectiveTarget);
   if (requirements.length === 0) {
-    return true;
+    return !requireAuthorization;
   }
 
   let ability: AuthAbility;

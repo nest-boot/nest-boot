@@ -21,7 +21,7 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
    - `BaseTool`, `BaseStep`, and `BaseWorkflow` are **class factories** so static Zod schemas preserve full TypeScript inference on `execute(...)` while constructors receive normal Nest DI providers. Always call `this.commit()` at the end of a `BaseWorkflow` constructor (`BaseWorkflow.commit()` also neutralizes `.then` so Nest's async DI container never mistakes the workflow instance for a Promise `Thenable`).
 
 3. **Gate capabilities with `@MastraAuthorize` and delegate every tool to domain Services.**
-   - Register each tool once in its owning module. Export it when an agent in another module needs to inject it, and import the owning module there. Pass the injected instance in `tools: [createIssueTool]`. Use a factory when selection varies at runtime. Both forms apply the same per-request authorization filter.
+   - Register each tool once in its owning module. Export it when an agent in another module needs to inject it, and import the owning module there. Pass the injected instance in `tools: [createIssueTool]`. For `BaseAgent`, supply instance arrays or callbacks returning arrays for `tools`, `agents` and `workflows`. Each array is indexed by ID. Use `@MastraAuthorize` to filter access per request.
    - Studio uses the shared Mastra registry. With the API enabled, Studio can list and run a discovered tool even when no agent declares it. The API guard controls route access and the domain Service enforces permissions on the affected records.
    - Decorate tools, sub-agents, or workflows with `@MastraAuthorize("create", Issue)` (or a predicate; stackable with `AND` semantics). `BaseAgent` automatically filters `listTools`, `listAgents`, and `listWorkflows` per request against the caller's live `AuthAbility`—so read-only sessions or API keys never even see write tools in the model prompt!
    - Reuse GraphQL input schemas via `toZodSchema(CreateIssueInput).strict()` from `@nest-boot/validator`, and delegate all database reads/writes to domain Services (`IssueService`, `ProjectService`) so tools enforce identical CASL instance checks and PostgreSQL RLS policies as GraphQL mutations.
@@ -31,6 +31,9 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
 
 5. **Persist conversation history and working memory in RLS-protected MikroORM tables when multi-tenant.**
    Plug a MikroORM `MemoryStorage` subclass (`MastraCompositeStore({ domains: { memory } })`) backed by workspace-RLS entities (`AgentConversation`, `AgentMessage`, `AgentMemory` keyed by `(workspace, ownerKey)`) so thread recall and working memory obey the same tenant and user/API-key isolation as the rest of the application.
+
+6. **Publish only selected tools over MCP.**
+   Install `@nest-boot/mastra-mcp`. Pass `MastraMcpModuleOptions` to `MastraMcpModule.forRoot()` or use `forRootAsync({ imports, inject, useFactory })` to inject exported providers. Supply `name`, `version` and `tools`. The `tools`, `agents` and `workflows` fields take instance arrays or sync/async callbacks returning arrays. Set dynamic controller options `path` and `decorators` alongside `useFactory`. Import `MastraMcpModule` directly in feature modules to inject the singleton `MastraMcpServerFactory`. The controller resolves callbacks and creates one native `MCPServer` after authentication and workspace checks, then closes it in `finally`. Each published tool, agent, or workflow needs `@MastraAuthorize`. Services must still enforce authorization. See the example server for Auth configuration and OAuth discovery routes.
 
 ## References
 

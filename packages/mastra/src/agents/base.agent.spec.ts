@@ -9,6 +9,30 @@ import { BaseAgent } from "./base.agent.js";
 class BillingLedger {}
 
 describe("BaseAgent", () => {
+  it("preserves keyed tools for already compiled v8 agents", async () => {
+    class ReadTool extends BaseTool({ description: "Read" }) {
+      execute() {
+        return Promise.resolve({});
+      }
+    }
+    const tools = { legacy: new ReadTool() };
+    class LegacyAgent extends BaseAgent({ name: "Legacy" }) {
+      constructor(dynamic: boolean) {
+        super({
+          instructions: "Read.",
+          model: "openai/gpt-4o-mini",
+          // @ts-expect-error Existing builds can pass records, new code must pass arrays.
+          tools: dynamic ? () => Promise.resolve(tools) : tools,
+        });
+      }
+    }
+    for (const dynamic of [false, true]) {
+      expect((await new LegacyAgent(dynamic).listTools()).legacy).toBe(
+        tools.legacy,
+      );
+    }
+  });
+
   it("derives kebab-case id from the concrete subclass name unless explicitly overridden", () => {
     class ArticleReviewerAgent extends BaseAgent({
       name: "Article Reviewer",

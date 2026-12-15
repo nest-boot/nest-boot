@@ -137,6 +137,7 @@ await app.listen(Number(configService.get("PORT", "3000")));
 | `@nest-boot/schedule`    | [定时任务](/docs/schedule)                                        | 基于 BullMQ 的分布式 `@Cron`、`@Interval` 与 `@Schedule` 调度器                                   |
 | `@nest-boot/redis`       | [Redis 客户端](/docs/redis)                                       | 支持 `REDIS_URL` 解析、健康检查探针与优雅关闭的共享 `ioredis` 客户端                              |
 | `@nest-boot/mastra`      | [Mastra AI](/docs/mastra)                                         | 支持依赖注入的 `BaseAgent`、`BaseTool`、`BaseStep`、`BaseWorkflow`、`@MastraAuthorize` 与流式对话 |
+| `@nest-boot/mastra-mcp` | [工作区 MCP](/docs/mastra#工作区-mcp) | 通过带认证的 Streamable HTTP 接口开放指定的 Mastra 工具。 |
 
 ### CLI、可观测性与交付组件
 

@@ -32,9 +32,15 @@ the example sends acceptance links with the globally configured Mailer.
 
 ## Workspace OAuth
 
-Run the example client at `APP_URL` with its `/api` proxy targeting the server. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${AUTH_URL}/api` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
+Run the example client at `APP_URL` with its `/api` proxy targeting the server. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${AUTH_URL}/api/mcp` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
 
 OAuth access tokens expire after 15 minutes. Better Auth’s OAuth Provider supplies the claims. The internal `jwt()` plugin signs them with `@nest-boot/jwt`. OAuth discovery points to `/.well-known/jwks.json`. The server reads public keys directly from `JwtService` during verification. The server resolves the workspace from the token's live membership and ignores workspace headers and cookies for OAuth.
+
+## Workspace MCP
+
+The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject 40 selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `http://localhost:4000/api/mcp`. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
+
+For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-slug>`. Browser session cookies alone cannot authorize MCP requests.
 
 ## Files and Markdown images
 

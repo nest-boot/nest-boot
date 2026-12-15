@@ -91,7 +91,7 @@ export function createAuthOptions(
 
     oauthProvider: {
       resource: new URL(
-        '/api',
+        '/api/mcp',
         configService.get('AUTH_URL', 'http://localhost:4000'),
       ).href,
       consentPage: new URL('/oauth/consent', appUrl).href,

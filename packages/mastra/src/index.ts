@@ -50,5 +50,6 @@ export type {
   WorkflowState,
 } from "./types/index.js";
 export type { MastraServerModuleExtrasOptions } from "./types/mastra-server-module-extras-options.type.js";
+export { createAuthorizedMastraResolver } from "./utils/create-authorized-mastra-resolver.util.js";
 export { resolveMastraServerPrefix } from "./utils/resolve-mastra-server-prefix.util.js";
 export { BaseWorkflow } from "./workflows/base.workflow.js";
