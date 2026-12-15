@@ -39,7 +39,7 @@ Use `NestFactory.create(AppModule, { rawBody: true })` from `@nest-boot/common` 
 
 ## Routing priority
 
-Nest middleware and registered backend routes run first. The module uses `MiddlewareManager.applyFallback()` to serve static assets and then Start when a request falls through the backend router. No global API prefix or exclusion list is required. The fallback reuses the active request context and creates one when a global prefix puts the page outside the usual middleware scope.
+Nest middleware and registered backend routes run first. The module uses `MiddlewareManager.useFallback()` to serve static assets and then Start when a request falls through the backend router. No global API prefix or exclusion list is required. The request context middleware runs once before routing, including on pages outside a Nest global prefix.
 
 For example, a Nest controller handling `GET /health` takes precedence over a page or file at that path. A controller that throws `NotFoundException` keeps its Nest response. An unmatched URL such as `/api/missing` reaches Start, which can render its own 404. Scope catch-all Nest routes carefully because they also take precedence over Start.
 

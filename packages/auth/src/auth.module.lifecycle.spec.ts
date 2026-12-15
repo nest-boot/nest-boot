@@ -55,42 +55,6 @@ function getAuthProvider() {
 }
 
 /**
- * Returns middleware manager and proxies that record registrations.
- * @returns Middleware manager and proxies that record registrations.
- */
-function createMiddlewareManager() {
-  const authProxy = {
-    disableGlobalExcludeRoutes: vi.fn(),
-    forRoutes: vi.fn(),
-  };
-  const middlewareProxy = {
-    after: vi.fn(),
-    before: vi.fn(),
-    dependencies: vi.fn(),
-    exclude: vi.fn(),
-    forRoutes: vi.fn(),
-  };
-  authProxy.disableGlobalExcludeRoutes.mockReturnValue(authProxy);
-  authProxy.forRoutes.mockReturnValue(authProxy);
-  middlewareProxy.after.mockReturnValue(middlewareProxy);
-  middlewareProxy.before.mockReturnValue(middlewareProxy);
-  middlewareProxy.dependencies.mockReturnValue(middlewareProxy);
-  middlewareProxy.exclude.mockReturnValue(middlewareProxy);
-  middlewareProxy.forRoutes.mockReturnValue(middlewareProxy);
-  const middlewareManager = {
-    apply: vi.fn((middleware) =>
-      middleware instanceof AuthHandlerMiddleware ? authProxy : middlewareProxy,
-    ),
-    globalExclude: vi.fn(),
-  };
-  return {
-    authProxy,
-    middlewareManager,
-    middlewareProxy,
-  };
-}
-
-/**
  * Returns authentication module and middleware resolved from the test container.
  * @param auth - Configured Better Auth instance.
  * @param options - Configuration for this operation.
@@ -512,8 +476,7 @@ describe("AuthModule lifecycle", () => {
     };
     const authMiddleware = {} as AuthMiddleware;
     Object.setPrototypeOf(authMiddleware, AuthMiddleware.prototype);
-    const { authProxy, middlewareManager, middlewareProxy } =
-      createMiddlewareManager();
+    const middlewareManager = { use: vi.fn() };
     const { authHandlerMiddleware } = await createAuthModule(
       auth,
       {
@@ -526,19 +489,16 @@ describe("AuthModule lifecycle", () => {
       middlewareManager,
       authMiddleware,
     );
-    expect(middlewareManager.globalExclude).toHaveBeenCalledWith("/auth");
     expect(mockToNodeHandler).toHaveBeenCalledWith(auth);
-    expect(middlewareManager.apply).toHaveBeenCalledWith(authHandlerMiddleware);
-    expect(authProxy.disableGlobalExcludeRoutes).toHaveBeenCalledTimes(1);
-    expect(authProxy.forRoutes).toHaveBeenCalledWith("/auth");
-    expect(middlewareManager.apply).toHaveBeenCalledWith(authMiddleware);
-    expect(middlewareProxy.dependencies).toHaveBeenCalledWith(
-      RequestContextMiddleware,
-    );
-    expect(middlewareProxy.before).not.toHaveBeenCalled();
-    expect(middlewareProxy.after).not.toHaveBeenCalled();
-    expect(middlewareProxy.exclude).toHaveBeenCalledWith("/public");
-    expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("/private");
+    expect(middlewareManager.use).toHaveBeenCalledWith(authHandlerMiddleware, {
+      include: ["/auth"],
+      dependencies: [RequestContextMiddleware],
+    });
+    expect(middlewareManager.use).toHaveBeenCalledWith(authMiddleware, {
+      include: ["/private"],
+      exclude: ["/public"],
+      dependencies: [AuthHandlerMiddleware],
+    });
   });
   it("should use defaults and always register auth middleware on all routes", async () => {
     const auth = {
@@ -546,17 +506,19 @@ describe("AuthModule lifecycle", () => {
     };
     const authMiddleware = {} as AuthMiddleware;
     Object.setPrototypeOf(authMiddleware, AuthMiddleware.prototype);
-    const { authProxy, middlewareManager, middlewareProxy } =
-      createMiddlewareManager();
-    await createAuthModule(auth, {}, middlewareManager, authMiddleware);
-    const [route] = middlewareManager.globalExclude.mock.calls[0] as [
-      { resolvePath(): string },
-    ];
-    expect(route.resolvePath()).toBe("/api/auth");
-    expect(authProxy.forRoutes).toHaveBeenCalledWith(route);
-    expect(middlewareProxy.dependencies).toHaveBeenCalledWith(
-      RequestContextMiddleware,
+    const middlewareManager = { use: vi.fn() };
+    const { authHandlerMiddleware } = await createAuthModule(
+      auth,
+      {},
+      middlewareManager,
+      authMiddleware,
     );
-    expect(middlewareProxy.forRoutes).toHaveBeenCalledWith("/{*path}");
+    expect(middlewareManager.use).toHaveBeenCalledWith(authHandlerMiddleware, {
+      include: ["/api/auth"],
+      dependencies: [RequestContextMiddleware],
+    });
+    expect(middlewareManager.use).toHaveBeenCalledWith(authMiddleware, {
+      dependencies: [AuthHandlerMiddleware],
+    });
   });
 });

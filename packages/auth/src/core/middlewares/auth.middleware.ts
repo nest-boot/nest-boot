@@ -25,7 +25,7 @@ import type { AuthContextPatch } from "../interfaces/auth-context-patch.interfac
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { AuthContextService } from "../services/auth-context.service.js";
 import { SessionService } from "../services/session.service.js";
-import { resolveAuthBasePath } from "../utils/resolve-auth-base-path.util.js";
+import { resolveOAuthResourcePath } from "../utils/resolve-oauth-resource-path.util.js";
 
 /** Resolves and publishes the authentication context for an incoming HTTP request. */
 @Injectable()
@@ -65,7 +65,7 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
     const provider: ResolvedOAuthProviderOptions = this.options.oauthProvider;
     // Challenge the application resource at the API root, leaving / for the UI.
     const rootChallengePath = this.applicationConfig?.getGlobalPrefix()
-      ? resolveAuthBasePath("/", this.applicationConfig).toLowerCase()
+      ? resolveOAuthResourcePath("/", this.applicationConfig).toLowerCase()
       : "/api";
     return provider.resources
       .map((resource) => {

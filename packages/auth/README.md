@@ -8,13 +8,16 @@ The example's handwritten `Initial` migration creates roles and default
 privileges; generated migrations create and evolve tables and RLS policies.
 Apply the complete migration sequence to a fresh database.
 
-## HTTP prefix
+## HTTP paths
 
-Without a Nest global prefix, Auth mounts at `/api/auth`. With a prefix, Nest
-applies it to `/auth`. For example, `api` gives `/api/auth` and `v1` gives
-`/v1/auth`. An explicit `basePath` follows the prefix. Both `forRoot()` and
-`forRootAsync()` use the final mount for sign-in, sessions, provider callbacks
-and email links.
+Better Auth uses the absolute path `/api/auth` by default. Both `forRoot()`
+and `forRootAsync()` use the same path for sessions, provider callbacks and
+email links. Nest's global prefix and exclusions do not change this path.
+Set `basePath: "/v1/auth"` to expose that exact URL.
+
+Use absolute paths for `middleware.includeRoutes` and `middleware.excludeRoutes`.
+These filters apply to request identity resolution. A string matches a subtree,
+and `{ path, method }` matches the specified method and exact path pattern.
 
 Workspace OAuth starts with `oauthProvider.resources` set to `[]` by default.
 Declare resource URLs in the root module or add them through
@@ -28,18 +31,16 @@ For this resource, the challenge endpoint is the API root
 identifier stays at the site origin. This keeps the home page available at `/`.
 Resources with their own path, such as `/mcp`, use that path for challenges.
 
-To exclude the entire auth subtree, configure
-`app.setGlobalPrefix("api", { exclude: ["auth", "auth/{*path}"] })`.
 Use the public origin for `baseURL`, `AUTH_URL`, or its `APP_URL` fallback, such
 as `https://example.com`. A full URL with a pathname is accepted only when that
 pathname matches the effective auth path (for example,
-`https://example.com/api/auth` with the `api` global prefix). Conflicting paths
+`https://example.com/api/auth` with the default mount). Conflicting paths
 are rejected during startup instead of silently overriding the middleware mount. If the selected framework URL is unset or empty, Better Auth's own environment
 fallbacks, including `BETTER_AUTH_URL`, are resolved and checked against the same
 mount before the backend is created.
 
-Applications upgrading without a prefix can keep the old `/auth` mount by setting
-`basePath: "/auth"`. To adopt the new default, update client URLs, registered
+To keep an existing mount, set its full public path in `basePath`, including
+any prefix that was previously supplied by Nest. To adopt the new default, update client URLs, registered
 provider callbacks and any full authentication URL that includes the old path.
 
 ## Source organization

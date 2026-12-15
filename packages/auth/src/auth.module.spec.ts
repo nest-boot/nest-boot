@@ -263,7 +263,7 @@ describe("AuthModule", () => {
       { token: OAUTH_JWT, optional: true },
     ]);
   });
-  it("initializes one backend after the host configures its global prefix", async () => {
+  it("initializes one backend independently of the global prefix", async () => {
     const config = new ApplicationConfig();
     const options = { secret };
     const auth = getAuthProvider().useFactory(
@@ -275,18 +275,18 @@ describe("AuthModule", () => {
       createTestAuthContext({}, options),
       config,
     );
-    // Reading the handler during middleware construction must not freeze the path.
+    // Reading the handler during registration must preserve lazy initialization.
     expect(auth.handler).toEqual(expect.any(Function));
     expect(mockBetterAuth).not.toHaveBeenCalled();
     config.setGlobalPrefix("v2");
     await (auth as unknown as OnModuleInit).onModuleInit();
     await (auth as unknown as OnModuleInit).onModuleInit();
-    expect(auth.options.basePath).toBe("/v2/auth");
+    expect(auth.options.basePath).toBe("/api/auth");
     expect(auth.api).toEqual({});
     expect(mockBetterAuth).toHaveBeenCalledOnce();
   });
   it.each(["api", "options", "$context"])(
-    "does not freeze the HTTP path after an early %s read",
+    "keeps the same HTTP path after an early %s read",
     async (property) => {
       const config = new ApplicationConfig();
       const options = { secret };

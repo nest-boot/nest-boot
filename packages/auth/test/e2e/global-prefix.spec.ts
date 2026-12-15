@@ -66,7 +66,7 @@ describe("Auth global prefix", () => {
     { prefix: undefined, basePath: undefined, path: "/api/auth", async: false },
     { prefix: undefined, basePath: undefined, path: "/api/auth", async: true },
     { prefix: undefined, basePath: "/auth", path: "/auth", async: false },
-    { prefix: "v1", basePath: undefined, path: "/v1/auth", async: true },
+    { prefix: "v1", basePath: undefined, path: "/api/auth", async: true },
     { prefix: "api", basePath: undefined, path: "/api/auth", async: false },
     { prefix: "api", basePath: undefined, path: "/api/auth", async: true },
     {
@@ -78,13 +78,13 @@ describe("Auth global prefix", () => {
     {
       prefix: "v2/nested",
       basePath: "/identity",
-      path: "/v2/nested/identity",
+      path: "/identity",
       async: true,
     },
     {
       prefix: "/v2/",
       basePath: "/identity/",
-      path: "/v2/identity",
+      path: "/identity",
       async: false,
     },
   ])(
@@ -96,36 +96,34 @@ describe("Auth global prefix", () => {
       expect((await auth.$context).baseURL).toBe(`http://localhost${path}`);
       expect((await fetch(`${url}${path}/ok`)).status).toBe(200);
       expect((await fetch(`${url}${path}/get-session`)).status).toBe(200);
+      const other = basePath ? "/api/auth" : "/auth";
+      expect((await fetch(url + other + "/ok")).status).toBe(404);
       if (prefix) {
-        expect((await fetch(`${url}${basePath ?? "/auth"}/ok`)).status).toBe(
-          404,
-        );
-        const duplicatePath = `/${prefix.replace(/^\/+|\/+$/g, "")}${path}`;
-        expect((await fetch(`${url}${duplicatePath}/ok`)).status).toBe(404);
-      } else {
-        const other = basePath ? "/api/auth" : "/auth";
-        expect((await fetch(`${url}${other}/ok`)).status).toBe(404);
+        const root = "/" + prefix.replace(/^\/+|\/+$/g, "");
+        expect((await fetch(url + root + path + "/ok")).status).toBe(404);
+        if (root !== "/api") {
+          expect((await fetch(url + root + "/auth/ok")).status).toBe(404);
+        }
       }
     },
   );
 
   it.each([
-    { exclude: ["auth"], path: "/auth" },
-    { exclude: ["auth", "auth/{*path}"], path: "/auth" },
-    { exclude: ["auth/{*path}"], path: "/api/auth" },
+    { exclude: ["auth"] },
+    { exclude: ["auth", "auth/{*path}"] },
+    { exclude: ["auth/{*path}"] },
   ])(
-    "matches the original mount with exclusions $exclude",
-    async ({ exclude, path }) => {
+    "keeps the absolute mount with prefix exclusions $exclude",
+    async ({ exclude }) => {
       const url = await createApp({}, "api", false, exclude);
       const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
-      expect(auth.options.basePath).toBe(path);
-      expect((await fetch(url + path + "/ok")).status).toBe(200);
-      const other = path === "/auth" ? "/api/auth" : "/auth";
-      expect((await fetch(url + other + "/ok")).status).toBe(404);
+      expect(auth.options.basePath).toBe("/api/auth");
+      expect((await fetch(url + "/api/auth/ok")).status).toBe(200);
+      expect((await fetch(url + "/auth/ok")).status).toBe(404);
     },
   );
 
-  it("matches middleware exclusions before trimming the route's trailing slash", async () => {
+  it("normalizes trailing slashes independently of route exclusions", async () => {
     const url = await createApp({ basePath: "/identity/" }, "api", false, [
       "identity/{*path}",
     ]);
@@ -241,8 +239,8 @@ describe("Auth global prefix", () => {
 
   it.each([
     { prefix: undefined, basePath: undefined, path: "/api/auth" },
-    { prefix: "api", basePath: "/auth", path: "/api/auth" },
-    { prefix: "api", basePath: "/", path: "/api" },
+    { prefix: "api", basePath: "/auth", path: "/auth" },
+    { prefix: "v1", basePath: undefined, path: "/api/auth" },
   ])(
     "uses $path for sign-in, cookies, email, and OAuth callbacks",
     async ({ prefix, basePath, path }) => {

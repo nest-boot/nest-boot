@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, NestMiddleware } from "@nestjs/common";
+import { type NestMiddleware, RequestMethod } from "@nestjs/common";
 import type { HttpAdapterHost } from "@nestjs/core";
 
 import * as MiddlewareExports from "./index.js";
@@ -22,316 +22,188 @@ class FirstMiddleware extends RecordingMiddleware {}
 class SecondMiddleware extends RecordingMiddleware {}
 class MissingMiddleware extends RecordingMiddleware {}
 
-const createMiddlewareConsumer = () => {
-  const middlewares: MiddlewareFunction[] = [];
-  const proxy = {
-    exclude: vi.fn().mockReturnThis(),
-    forRoutes: vi.fn().mockReturnThis(),
+const createRegistry = (type = "express") => {
+  const handlers: MiddlewareFunction[] = [];
+  const adapter = {
+    getType: () => type,
+    use: (handler: MiddlewareFunction) => handlers.push(handler),
+    setNotFoundHandler: vi.fn((handler: MiddlewareFunction, _prefix: string) =>
+      handlers.push(handler),
+    ),
   };
-  const consumer = {
-    apply: vi.fn((middleware: MiddlewareFunction) => {
-      middlewares.push(middleware);
-      return proxy;
-    }),
-  } as unknown as MiddlewareConsumer;
-
-  return { consumer, middlewares, proxy };
-};
-
-const collectMiddlewares = (manager: MiddlewareManager) => {
-  const { consumer, middlewares } = createMiddlewareConsumer();
-
-  manager.configure(consumer);
-
-  return middlewares;
-};
-
-const runMiddlewares = (middlewares: MiddlewareFunction[]) => {
-  for (const middleware of middlewares) {
-    middleware({}, {}, vi.fn());
-  }
+  const manager = new MiddlewareManager({
+    httpAdapter: adapter,
+  } as unknown as HttpAdapterHost);
+  return { manager, adapter, handlers };
 };
 
 describe("MiddlewareManager", () => {
-  it("exports middleware APIs from the package entrypoint", () => {
+  it("exports the registry and module", () => {
     expect(MiddlewareExports.MiddlewareManager).toBe(MiddlewareManager);
     expect(MiddlewareExports.MiddlewareModule).toBe(MiddlewareModule);
   });
 
-  it("resolves a shared subtree only once when Nest consumes the routes", () => {
-    const manager = new MiddlewareManager();
-    const { consumer, proxy } = createMiddlewareConsumer();
-    const route = { resolvePath: vi.fn(() => "/auth") };
-    manager.globalExclude(route);
-    manager.apply(vi.fn<MiddlewareFunction>()).forRoutes("/");
+  it("mounts shared prerequisites once before their dependents", () => {
+    const { manager, handlers } = createRegistry();
+    const calls: string[] = [];
+    const first = new FirstMiddleware("first", calls);
+    const second = new SecondMiddleware("second", calls);
     manager
-      .apply(vi.fn<MiddlewareFunction>())
-      .disableGlobalExcludeRoutes()
-      .forRoutes(route);
-    expect(route.resolvePath).not.toHaveBeenCalled();
-
-    route.resolvePath.mockReturnValue("/api/auth");
-    manager.configure(consumer);
-
-    expect(route.resolvePath).toHaveBeenCalledTimes(1);
-    expect(proxy.exclude).toHaveBeenCalledWith("/api/auth");
-    expect(proxy.forRoutes).toHaveBeenCalledWith("/api/auth");
-  });
-
-  it("applies middleware after target middleware", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const second = new SecondMiddleware("second", calls);
-    const manager = new MiddlewareManager();
-
-    manager.apply(second).after(FirstMiddleware).forRoutes("*");
-    manager.apply(first).forRoutes("*");
-
-    runMiddlewares(collectMiddlewares(manager));
-
-    expect(calls).toEqual(["first", "second"]);
-  });
-
-  it("applies hard dependency middleware before current middleware", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const second = new SecondMiddleware("second", calls);
-    const manager = new MiddlewareManager();
-
-    manager.apply(second).dependencies(FirstMiddleware).forRoutes("*");
-    manager.apply(first).forRoutes("*");
-
-    runMiddlewares(collectMiddlewares(manager));
-
-    expect(calls).toEqual(["first", "second"]);
-  });
-
-  it("applies middleware before target middleware", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const second = new SecondMiddleware("second", calls);
-    const manager = new MiddlewareManager();
-
-    manager.apply(second).forRoutes("*");
-    manager.apply(first).before(SecondMiddleware).forRoutes("*");
-
-    runMiddlewares(collectMiddlewares(manager));
-
-    expect(calls).toEqual(["first", "second"]);
-  });
-
-  it("ignores after target middleware when it is not registered", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const manager = new MiddlewareManager();
-
-    manager.apply(first).after(MissingMiddleware).forRoutes("*");
-
-    runMiddlewares(collectMiddlewares(manager));
-
-    expect(calls).toEqual(["first"]);
-  });
-
-  it("ignores before target middleware when it is not registered", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const manager = new MiddlewareManager();
-
-    manager.apply(first).before(MissingMiddleware).forRoutes("*");
-
-    runMiddlewares(collectMiddlewares(manager));
-
-    expect(calls).toEqual(["first"]);
-  });
-
-  it("throws when dependencies reference an unregistered middleware", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const manager = new MiddlewareManager();
-
-    manager.apply(first).dependencies(MissingMiddleware).forRoutes("*");
-
-    expect(() => collectMiddlewares(manager)).toThrow(
-      "Dependency middleware MissingMiddleware is not registered",
-    );
-  });
-
-  it("throws when middleware ordering is circular", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const second = new SecondMiddleware("second", calls);
-    const manager = new MiddlewareManager();
-
-    manager.apply(first).before(SecondMiddleware).forRoutes("*");
-    manager.apply(second).before(FirstMiddleware).forRoutes("*");
-
-    expect(() => collectMiddlewares(manager)).toThrow(
-      "Circular dependency detected in middleware",
-    );
-  });
-
-  it("applies function middleware with route exclusions", () => {
-    const calls: string[] = [];
-    const manager = new MiddlewareManager();
-    const { consumer, middlewares, proxy } = createMiddlewareConsumer();
-
-    manager
-      .globalExclude("/global")
-      .apply((_req, _res, next) => {
-        calls.push("function");
-        next();
+      .use(() => calls.push("third"), {
+        dependencies: [SecondMiddleware, FirstMiddleware],
       })
-      .exclude("/local")
-      .forRoutes("/route");
-
-    manager.configure(consumer);
-    runMiddlewares(middlewares);
-
-    expect(proxy.exclude).toHaveBeenCalledWith("/global", "/local");
-    expect(proxy.forRoutes).toHaveBeenCalledWith("/route");
-    expect(calls).toEqual(["function"]);
-  });
-
-  it("preserves the promise returned by function middleware", () => {
-    const expected = Promise.resolve("done");
-    const manager = new MiddlewareManager();
-
-    manager.apply(() => expected).forRoutes("*");
-
-    const [middleware] = collectMiddlewares(manager);
-
-    expect(middleware({}, {}, vi.fn())).toBe(expected);
-  });
-
-  it("preserves the promise returned by class middleware", () => {
-    const expected = Promise.resolve("done");
-    class AsyncMiddleware implements NestMiddleware {
-      use() {
-        return expected;
-      }
+      .use(second, { dependencies: [FirstMiddleware] })
+      .use(first);
+    expect(handlers).toHaveLength(0);
+    new MiddlewareModule(manager).configure();
+    for (const handler of handlers) {
+      handler({}, {}, vi.fn());
     }
-    const manager = new MiddlewareManager();
-
-    manager.apply(new AsyncMiddleware()).forRoutes("*");
-
-    const [wrappedMiddleware] = collectMiddlewares(manager);
-
-    expect(wrappedMiddleware({}, {}, vi.fn())).toBe(expected);
+    expect(calls).toEqual(["first", "second", "third"]);
   });
 
-  it("can disable global exclude routes for a middleware", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const manager = new MiddlewareManager();
-    const { consumer, proxy } = createMiddlewareConsumer();
-
-    manager
-      .globalExclude("/global")
-      .apply(first)
-      .disableGlobalExcludeRoutes()
-      .exclude("/local")
-      .forRoutes("/route");
-
-    manager.configure(consumer);
-
-    expect(proxy.exclude).toHaveBeenCalledWith("/local");
-    expect(proxy.exclude).not.toHaveBeenCalledWith("/global");
+  it("rejects a missing dependency before mounting any middleware", () => {
+    const { manager, handlers } = createRegistry();
+    manager.use(new FirstMiddleware("first", []));
+    manager.use(() => undefined, { dependencies: [MissingMiddleware] });
+    expect(() => {
+      manager.configure();
+    }).toThrow("Dependency middleware MissingMiddleware is not registered");
+    expect(handlers).toHaveLength(0);
   });
 
-  it("returns manager without registering middleware when no routes are provided", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const manager = new MiddlewareManager();
-
-    expect(manager.apply(first).forRoutes()).toBe(manager);
-    expect(collectMiddlewares(manager)).toEqual([]);
+  it("rejects dependency cycles", () => {
+    const { manager } = createRegistry();
+    manager.use(new FirstMiddleware("first", []), {
+      dependencies: [SecondMiddleware],
+    });
+    manager.use(new SecondMiddleware("second", []), {
+      dependencies: [FirstMiddleware],
+    });
+    expect(() => {
+      manager.configure();
+    }).toThrow("Circular dependency");
   });
 
-  it("mounts fallbacks once, after routes and before the adapter 404", () => {
-    const calls: string[] = [];
-    const handlers: MiddlewareFunction[] = [];
-    const adapter = {
-      getType: () => "express",
-      use(handler: MiddlewareFunction) {
-        handlers.push(handler);
+  it("rejects late registrations and repeated configuration", () => {
+    const { manager } = createRegistry();
+    manager.configure();
+    expect(() => manager.use(() => undefined)).toThrow("module constructor");
+    expect(() => manager.useFallback(() => undefined)).toThrow(
+      "module constructor",
+    );
+    expect(() => {
+      manager.configure();
+    }).toThrow("module constructor");
+  });
+
+  it("preserves promises and instance receivers", () => {
+    const { manager, handlers } = createRegistry();
+    const result = Promise.resolve();
+    const instance = {
+      result,
+      use() {
+        return this.result;
       },
-      setNotFoundHandler: vi.fn(
-        (handler: MiddlewareFunction, _prefix: string) => {
-          handlers.push(handler);
-        },
-      ),
     };
-    const registered = adapter.setNotFoundHandler;
-    const host = { httpAdapter: adapter } as unknown as HttpAdapterHost;
-    const manager = new MiddlewareManager(host);
-    const first = new FirstMiddleware("fallback", calls);
-    const notFound = () => calls.push("404");
-    manager.applyFallback(first, () => calls.push("second"));
-    expect(collectMiddlewares(manager)).toEqual([]);
+    manager.use(() => result).use(instance);
+    manager.configure();
+    for (const handler of handlers) {
+      expect(handler({}, {}, vi.fn())).toBe(result);
+    }
+  });
+
+  it("uses the adapter for regular middleware without requiring Express", () => {
+    const { manager, handlers } = createRegistry("custom");
+    manager.use(() => undefined);
+    manager.configure();
+    expect(handlers).toHaveLength(1);
+  });
+
+  it("rejects fallbacks on unsupported adapters", () => {
+    const { manager } = createRegistry("fastify");
+    manager.useFallback(() => undefined);
+    expect(() => {
+      manager.configure();
+    }).toThrow("requires the Nest Express adapter");
+  });
+
+  it("restores the original adapter method and inserts fallbacks once", () => {
+    const { manager, handlers, adapter } = createRegistry();
+    const original = adapter.setNotFoundHandler;
+    const calls: string[] = [];
+    manager
+      .useFallback(new FirstMiddleware("first", calls))
+      .useFallback(() => calls.push("second"));
+    manager.configure();
     expect(handlers).toHaveLength(0);
     adapter.use(() => calls.push("controller"));
+    const notFound = () => calls.push("404");
+    const interceptor = adapter.setNotFoundHandler;
     adapter.setNotFoundHandler(notFound, "api");
-    adapter.setNotFoundHandler(notFound, "other");
-    expect(registered).toHaveBeenCalledWith(notFound, "api");
-    runMiddlewares(handlers);
-    expect(calls).toEqual(["controller", "fallback", "second", "404", "404"]);
+    expect(adapter.setNotFoundHandler).not.toBe(interceptor);
+    expect(original).toHaveBeenCalledWith(notFound, "api");
+    for (const handler of handlers) {
+      handler({}, {}, vi.fn());
+    }
+    expect(calls).toEqual(["controller", "first", "second", "404"]);
   });
 
-  it("only requires Express when a fallback was registered", () => {
-    const host = {
-      httpAdapter: { getType: () => "fastify" },
-    } as unknown as HttpAdapterHost;
-    const manager = new MiddlewareManager(host);
-    manager.applyFallback(() => undefined);
-    expect(() => collectMiddlewares(manager)).toThrow(
-      "requires the Nest Express adapter",
-    );
+  it.each(["*", "/*", "/", "/{*path}"])(
+    "matches the root and subpaths with %s",
+    (pattern) => {
+      const { manager, handlers } = createRegistry();
+      const handler = vi.fn<MiddlewareFunction>();
+      manager.use(handler, { include: [pattern] });
+      manager.configure();
+      for (const url of ["/", "/nested/route"]) {
+        handlers[0]({ url }, {}, vi.fn());
+      }
+      expect(handler).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it("matches a subtree with a trailing slash at segment boundaries", () => {
+    const { manager, handlers } = createRegistry();
+    const handler = vi.fn<MiddlewareFunction>();
+    manager.use(handler, { include: ["/api/"] });
+    manager.configure();
+    for (const url of ["/api", "/api/items", "/apiary"]) {
+      handlers[0]({ url }, {}, vi.fn());
+    }
+    expect(handler).toHaveBeenCalledTimes(2);
   });
 
-  it("delegates module configuration to the middleware manager", () => {
-    const configure = vi.fn();
-    const manager = {
-      configure,
-    } as unknown as MiddlewareManager;
-    const consumer = {} as MiddlewareConsumer;
-    const module = new MiddlewareModule(manager);
-
-    module.configure(consumer);
-
-    expect(configure).toHaveBeenCalledWith(consumer);
+  it("rejects unsupported version selectors instead of widening the match", () => {
+    const { manager } = createRegistry();
+    const route = { path: "/items", method: RequestMethod.GET, version: "1" };
+    // @ts-expect-error Version constraints cannot be used on adapter routes.
+    manager.use(() => undefined, { include: [route] });
+    expect(() => {
+      manager.configure();
+    }).toThrow("cannot specify a version");
   });
 
-  it("throws when apply, globalExclude, or configurator methods are called after configure()", () => {
-    const calls: string[] = [];
-    const first = new FirstMiddleware("first", calls);
-    const second = new SecondMiddleware("second", calls);
-    const manager = new MiddlewareManager();
-    const pendingConfigurator = manager.apply(second);
+  it("treats an empty include list as no matches", () => {
+    const { manager, handlers } = createRegistry();
+    const handler = vi.fn<MiddlewareFunction>();
+    const next = vi.fn();
+    manager.use(handler, { include: [] });
+    manager.configure();
+    handlers[0]({ url: "/" }, {}, next);
+    expect(handler).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledOnce();
+  });
 
-    manager.apply(first).forRoutes("*");
-    collectMiddlewares(manager);
-
-    const expectedMessage =
-      "Cannot register or modify middleware after NestJS has configured HTTP middleware; call MiddlewareManager methods in the module constructor instead of onModuleInit() or later lifecycle hooks.";
-
-    expect(() => manager.apply(second)).toThrow(expectedMessage);
-    expect(() => manager.applyFallback(second)).toThrow(expectedMessage);
-    expect(() => manager.globalExclude("/health")).toThrow(expectedMessage);
-    expect(() => pendingConfigurator.disableGlobalExcludeRoutes()).toThrow(
-      expectedMessage,
-    );
-    expect(() => pendingConfigurator.exclude("/health")).toThrow(
-      expectedMessage,
-    );
-    expect(() => pendingConfigurator.before(FirstMiddleware)).toThrow(
-      expectedMessage,
-    );
-    expect(() => pendingConfigurator.after(FirstMiddleware)).toThrow(
-      expectedMessage,
-    );
-    expect(() => pendingConfigurator.dependencies(FirstMiddleware)).toThrow(
-      expectedMessage,
-    );
-    expect(() => pendingConfigurator.forRoutes("*")).toThrow(expectedMessage);
+  it("matches only the exact path for a method object, including ALL", () => {
+    const { manager, handlers } = createRegistry();
+    const handler = vi.fn<MiddlewareFunction>();
+    manager.use(handler, {
+      include: [{ path: "users/:id", method: RequestMethod.ALL }],
+    });
+    manager.configure();
+    handlers[0]({ url: "/users/1", method: "PATCH" }, {}, vi.fn());
+    handlers[0]({ url: "/users/1/files", method: "PATCH" }, {}, vi.fn());
+    expect(handler).toHaveBeenCalledOnce();
   });
 });

@@ -6,20 +6,16 @@ import { RequestContextMiddleware } from "./request-context.middleware.js";
 import { RequestContextModule } from "./request-context.module.js";
 
 describe("RequestContextModule and RequestContextMiddleware", () => {
-  it("registers RequestContextMiddleware across all routes without global exclusions", () => {
-    const forRoutes = vi.fn();
-    const disableGlobalExcludeRoutes = vi.fn(() => ({ forRoutes }));
-    const apply = vi.fn(() => ({ disableGlobalExcludeRoutes }));
+  it("registers RequestContextMiddleware across all routes", () => {
+    const use = vi.fn();
     const middleware = new RequestContextMiddleware();
 
     new RequestContextModule(
-      { apply } as unknown as MiddlewareManager,
+      { use } as unknown as MiddlewareManager,
       middleware,
     );
 
-    expect(apply).toHaveBeenCalledExactlyOnceWith(middleware);
-    expect(disableGlobalExcludeRoutes).toHaveBeenCalledOnce();
-    expect(forRoutes).toHaveBeenCalledExactlyOnceWith("/{*path}");
+    expect(use).toHaveBeenCalledExactlyOnceWith(middleware);
   });
 
   it("reuses an already-active RequestContext without creating a nested HTTP context", async () => {

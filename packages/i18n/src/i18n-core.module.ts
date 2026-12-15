@@ -65,10 +65,9 @@ export class I18nCoreModule implements OnApplicationShutdown {
     @Inject(I18N)
     private readonly i18nInstance: i18n,
   ) {
-    middlewareManager
-      .apply(i18nMiddleware)
-      .dependencies(RequestContextMiddleware)
-      .forRoutes("/{*path}");
+    middlewareManager.use(i18nMiddleware, {
+      dependencies: [RequestContextMiddleware],
+    });
   }
 
   /** Clears the module-level fallback reference when the owning application shuts down. */

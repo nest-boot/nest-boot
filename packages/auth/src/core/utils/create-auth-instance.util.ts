@@ -41,17 +41,12 @@ export function createAuthInstance(
   grants?: OAuthGrantService,
   jwtPlugin?: BetterAuthPlugin,
 ): ReturnType<typeof betterAuth> {
-  // NestFactory.create() resolves providers before callers can setGlobalPrefix().
-  // Reconcile early service reads with the final mount at app.init(). Afterwards
-  // the mount is fixed, just like Nest's registered middleware routes.
+  // OAuth feature resources may refer to controllers whose prefix is set after
+  // NestFactory.create(). Resolve them at initialization, even after an early read.
+  const basePath = resolveAuthBasePath(options.basePath);
   let instance: ReturnType<typeof betterAuth> | undefined;
-  let instanceBasePath: string | undefined;
-  let initializedBasePath: string | undefined;
   const getInstance = () => {
-    const basePath =
-      initializedBasePath ??
-      resolveAuthBasePath(options.basePath, applicationConfig);
-    if (!instance || instanceBasePath !== basePath) {
+    if (!instance) {
       const config = resolveBetterAuthOptions(
         options,
         orm,
@@ -62,11 +57,8 @@ export function createAuthInstance(
         grants,
         jwtPlugin,
       );
-      if (!applicationConfig) {
-        assertAuthBaseURL(config.baseURL, basePath);
-      }
-      instance = betterAuth<BetterAuthOptions>({ ...config, basePath });
-      instanceBasePath = basePath;
+      assertAuthBaseURL(config.baseURL, basePath);
+      instance = betterAuth<BetterAuthOptions>(config);
     }
     return instance;
   };
@@ -94,13 +86,10 @@ export function createAuthInstance(
       return getInstance().$Infer;
     },
     async onModuleInit() {
-      initializedBasePath ??= resolveAuthBasePath(
-        options.basePath,
-        applicationConfig,
-      );
-      const auth = getInstance();
-      assertAuthBaseURL(auth.options.baseURL, initializedBasePath);
-      await auth.$context;
+      if (options.features?.oauthProvider) {
+        instance = undefined;
+      }
+      await getInstance().$context;
     },
   };
   return deferred;

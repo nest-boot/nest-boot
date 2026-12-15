@@ -1,9 +1,9 @@
 ---
 title: "Middleware"
-description: "Topological middleware ordering, cross-module dependency constraints, and global route exclusions for NestJS."
+description: "Order middleware across Nest modules, match absolute HTTP paths and handle requests after routing."
 ---
 
-`@nest-boot/middleware` extends NestJS HTTP middleware registration with deterministic topological ordering (`dependencies`, `after`, `before`) and centralized global route exclusions (`globalExclude`, `disableGlobalExcludeRoutes`). Multiple independent modules can register middlewares without fragile import-order coupling.
+`@nest-boot/middleware` installs functions and injected middleware instances through Nest's HTTP adapter. Register them in the module constructor. Nest calls `MiddlewareModule.configure()` before controllers and before `onModuleInit()`. Late registration throws an error.
 
 ## Installation
 
@@ -11,22 +11,9 @@ description: "Topological middleware ordering, cross-module dependency constrain
 pnpm add @nest-boot/middleware
 ```
 
-## Registering Middleware in Module `constructor()`
+## Register middleware with use()
 
-Import `MiddlewareModule` in any module that registers HTTP middleware, inject `MiddlewareManager` alongside your `NestMiddleware` provider instance, and configure routes inside the module's **`constructor(...)`**.
-
-<Callout
-  type="error"
-  title="Always register middleware in constructor(), never in onModuleInit()"
->
-  NestJS executes `NestModule.configure(consumer)` (where `MiddlewareModule`
-  flushes all registered middlewares into Express) **before**
-  `OnModuleInit.onModuleInit()` runs. Calling `MiddlewareManager` or
-  `MiddlewareConfigurator` methods inside `onModuleInit()` (or any later
-  lifecycle hook) fails fast by throwing an `Error` because HTTP middleware
-  routing has already been finalized. Always call
-  `this.middlewareManager.apply(...)` inside the module `constructor(...)`.
-</Callout>
+This example adds a response header under `/api` and `/graphql`, skipping the health probe. Import `RequestContextModule` to register the required middleware.
 
 ```ts title="src/app/audit/middlewares/correlation-header.middleware.ts"
 import { RequestContext } from "@nest-boot/request-context";
@@ -63,122 +50,31 @@ export class AuditModule {
     private readonly middlewareManager: MiddlewareManager,
     private readonly correlationHeaderMiddleware: CorrelationHeaderMiddleware,
   ) {
-    this.middlewareManager
-      .apply(this.correlationHeaderMiddleware)
-      .dependencies(RequestContextMiddleware)
-      .forRoutes("/{*path}");
+    this.middlewareManager.use(this.correlationHeaderMiddleware, {
+      dependencies: [RequestContextMiddleware],
+      include: ["/api", "/graphql"],
+      exclude: ["/api/health"],
+    });
   }
 }
 ```
 
-## Instances vs Class Tokens & Topological Ordering
+## Ordering and path matching
 
-Notice the deliberate distinction between `.apply(...)` and the ordering methods on `MiddlewareConfigurator`:
+- `dependencies` takes classes of registered middleware. The manager visits each prerequisite before its dependent and rejects missing or circular dependencies at startup. Each handler still checks its own route filters.
+- Omit `include` to run on every request. An empty list matches nothing. A matching `exclude` takes precedence.
+- Strings match an absolute path and its descendants. For example, `/api` matches `/api/users` and skips `/apiary`. Use a named wildcard such as `/files/{*path}` for a path pattern.
+- An object such as `{ path: "/users/:id", method: RequestMethod.GET }` matches the specified method and exact path pattern. Import `RequestMethod` from `@nestjs/common`.
+- Path patterns are compiled at startup. The matcher ignores query strings and passes the complete URL to the handler. Overlapping patterns in a registration invoke it once.
 
-- **`.apply(...middlewares)`** accepts **instantiated `NestMiddleware` objects** (injected via DI) or **plain middleware functions** `(req, res, next) => void`.
-- **`.dependencies(...)`, `.after(...)`, and `.before(...)`** accept **`NestMiddleware` class constructors (`Type<NestMiddleware>`)**, matched against the `.constructor` of registered middleware instances.
-
-| Method                             | Constraint Type     | Behavior                                                                                                                          |
-| ---------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `.dependencies(...MiddlewareType)` | **Hard dependency** | Specified middleware classes **must** be registered and run **before** this middleware. Throws if any dependency is unregistered. |
-| `.after(...MiddlewareType)`        | **Soft ordering**   | Runs **after** the specified middleware classes when they are registered; silently ignored when unregistered.                     |
-| `.before(...MiddlewareType)`       | **Soft ordering**   | Runs **before** the specified middleware classes when they are registered; silently ignored when unregistered.                    |
-
-`MiddlewareManager` topologically sorts all registered middlewares when `MiddlewareModule.configure(consumer)` runs and throws `"Circular dependency detected in middleware"` if `.dependencies()`, `.after()`, and `.before()` form a cycle.
-
-```ts title="src/app/security/security.module.ts"
-import { AuthMiddleware, AuthModule } from "@nest-boot/auth";
-import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
-import {
-  RequestContextMiddleware,
-  RequestContextModule,
-} from "@nest-boot/request-context";
-import { Module } from "@nestjs/common";
-
-import { IpAllowlistMiddleware } from "./middlewares/ip-allowlist.middleware.js";
-import { TenantRateLimitMiddleware } from "./middlewares/tenant-rate-limit.middleware.js";
-
-@Module({
-  imports: [MiddlewareModule, RequestContextModule, AuthModule],
-  providers: [IpAllowlistMiddleware, TenantRateLimitMiddleware],
-})
-export class SecurityModule {
-  constructor(
-    private readonly middlewareManager: MiddlewareManager,
-    private readonly ipAllowlistMiddleware: IpAllowlistMiddleware,
-    private readonly tenantRateLimitMiddleware: TenantRateLimitMiddleware,
-  ) {
-    this.middlewareManager
-      // Runs after RequestContextMiddleware (required), and before AuthMiddleware if present
-      .apply(this.ipAllowlistMiddleware)
-      .dependencies(RequestContextMiddleware)
-      .before(AuthMiddleware)
-      .forRoutes("/{*path}");
-
-    this.middlewareManager
-      // Runs after AuthMiddleware when AuthModule is mounted
-      .apply(this.tenantRateLimitMiddleware)
-      .after(AuthMiddleware)
-      .forRoutes("api/{*path}");
-  }
-}
-```
-
-## Route Scoping & Exclusions
-
-`MiddlewareConfigurator` and `MiddlewareManager` provide fine-grained route inclusion and exclusion controls:
-
-- **`.forRoutes(...routes)`**: Commits the middleware configuration for one or more route pattern strings (`"*"`, `"webhooks/{*path}"`), controller classes (`WebhookController`), or NestJS `RouteInfo` objects (`{ path: "orders", method: RequestMethod.POST }`), returning `MiddlewareManager` for further chaining. Passing zero arguments to `.forRoutes()` is a no-op.
-- **`.exclude(...routes)`**: Excludes specific route pattern strings or `RouteInfo` objects from the current middleware registration.
-- **`middlewareManager.globalExclude(...routes)`**: Appends route patterns or `RouteInfo` objects to a global exclusion list automatically skipped by middleware registered through `apply()`.
-- **`.disableGlobalExcludeRoutes()`**: Opts a middleware out of `globalExclude` so foundational infrastructure middlewares (such as `RequestContextMiddleware`) still run on globally excluded endpoints like `/health` or `/metrics`, while continuing to respect any local `.exclude(...)` entries on that configurator.
-
-When a mount depends on a global prefix set after `NestFactory.create()`, pass a `DeferredMiddlewarePath` object implementing `resolvePath(): string` to `.forRoutes()`, `.exclude()` or `.globalExclude()`. Register the object in the module constructor. Nest resolves the path during middleware configuration. Reuse the same object to share one resolved relative path across mounts and exclusions.
-
-```ts title="src/app/webhook/webhook.module.ts"
-import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
-import { Module, RequestMethod } from "@nestjs/common";
-import type { NextFunction, Request, Response } from "express";
-
-import { WebhookController } from "./controllers/webhook.controller.js";
-import { WebhookSignatureMiddleware } from "./middlewares/webhook-signature.middleware.js";
-
-@Module({
-  imports: [MiddlewareModule],
-  controllers: [WebhookController],
-  providers: [WebhookSignatureMiddleware],
-})
-export class WebhookModule {
-  constructor(
-    private readonly middlewareManager: MiddlewareManager,
-    private readonly webhookSignatureMiddleware: WebhookSignatureMiddleware,
-  ) {
-    // Skip health and metrics probes across normal application middlewares
-    this.middlewareManager.globalExclude(
-      { path: "health", method: RequestMethod.GET },
-      { path: "metrics", method: RequestMethod.GET },
-    );
-
-    // Scope signature verification to WebhookController except the public ping check
-    this.middlewareManager
-      .apply(this.webhookSignatureMiddleware)
-      .exclude({ path: "webhooks/ping", method: RequestMethod.GET })
-      .forRoutes(WebhookController);
-
-    // Plain functional middleware that still runs on globally excluded routes
-    this.middlewareManager
-      .apply((_req: Request, res: Response, next: NextFunction) => {
-        res.setHeader("X-Content-Type-Options", "nosniff");
-        next();
-      })
-      .disableGlobalExcludeRoutes()
-      .forRoutes("/{*path}");
-  }
-}
-```
+Use the public path, including any API prefix or URI version. Changing `app.setGlobalPrefix()` affects Nest controllers independently of these filters.
 
 ## Express fallbacks
 
-Call `middlewareManager.applyFallback(...handlers)` in the module constructor to handle requests left over after controllers and adapter routes. For example, TanStack Start uses this stage to serve web pages. Handlers run in registration order at the root, including outside the global prefix. Calling `next()` continues to the next fallback and eventually to Nest's default 404 handler. A controller's own error response stays with Nest.
+Use `middlewareManager.useFallback(handler)` in the module constructor. Express runs fallbacks in registration order after controllers and adapter routes such as GraphQL. TanStack Start uses this stage for static assets and SSR. Calling `next()` continues to the next fallback or Nest's default 404. A controller that returns or throws a 404 keeps its own response.
 
-Route filters, `globalExclude` and dependency ordering apply to the regular `apply()` stage. The fallback stage requires Express and runs only when explicitly registered.
+The manager temporarily wraps the adapter's `setNotFoundHandler()` during initialization. When Nest installs its 404 handler, the manager restores the method, mounts the fallbacks, and forwards Nest's original arguments. Applications without fallbacks skip this step.
+
+## Migration
+
+Replace `apply(handler).forRoutes(...paths)` with `use(handler, { include: paths })`. Move exclusions to each handler's `exclude` list. Express ordering requirements with `dependencies` on the dependent handler. Replace controller classes and version selectors with public path patterns.

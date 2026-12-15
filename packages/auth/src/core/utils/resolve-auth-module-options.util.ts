@@ -11,8 +11,8 @@ import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js"
 import { createOidcConfig } from "./create-oidc-config.util.js";
 import { createSocialProvidersConfig } from "./create-social-providers-config.util.js";
 import { resolveApiKeyOptions } from "./resolve-api-key-options.util.js";
-import { resolveAuthBasePath } from "./resolve-auth-base-path.util.js";
 import { resolveEmailAndPasswordOptions } from "./resolve-email-and-password-options.util.js";
+import { resolveOAuthResourcePath } from "./resolve-oauth-resource-path.util.js";
 import { splitAuthProviders } from "./split-auth-providers.util.js";
 import { validateAuthOptions } from "./validate-auth-options.util.js";
 
@@ -57,8 +57,10 @@ export function resolveAuthModuleOptions(
       get resources() {
         const features = featureResources.map((entry) =>
           typeof entry === "string" && entry.startsWith("/")
-            ? new URL(resolveAuthBasePath(entry, applicationConfig), publicURL)
-                .href
+            ? new URL(
+                resolveOAuthResourcePath(entry, applicationConfig),
+                publicURL,
+              ).href
             : entry,
         );
         return [...roots, ...features].map((entry) =>

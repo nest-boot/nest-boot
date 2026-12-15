@@ -3,7 +3,7 @@ title: "身份认证"
 description: "@nest-boot/auth 中的邮箱密码注册登录、邮箱验证、密码重置、自助资料与注销管理、OAuth2/OIDC 社交登录及 Cookie 会话管理。"
 ---
 
-`@nest-boot/auth` 通过内置的 GraphQL Resolver（`AuthResolver`、`UserResolver`、`SessionResolver`）、Better Auth HTTP 回调端点（无 Nest 全局前缀时默认为 `/api/auth`）以及可注入服务（`AuthService`、`SessionService`、`AccountService`）提供完整的用户认证与账号自助生命周期能力。
+`@nest-boot/auth` 通过内置的 GraphQL Resolver（`AuthResolver`、`UserResolver`、`SessionResolver`）、Better Auth HTTP 回调端点（默认为 `/api/auth`，独立于 Nest 全局前缀）以及可注入服务（`AuthService`、`SessionService`、`AccountService`）提供完整的用户认证与账号自助生命周期能力。
 
 ## 邮箱密码注册与登录
 
