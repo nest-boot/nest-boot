@@ -23,28 +23,30 @@ it("verifies OAuth access tokens with the local key store without fetching JWKS"
         dbName: "memory://",
         entities: [],
       }),
-      JwtModule.forRoot({ issuer }),
+      JwtModule.forRoot({ issuer: "https://app.example" }),
     ],
   }).compile();
   try {
     await module.init();
     await module.get(MikroORM).schema.create();
     const signer = module.get(JwtService);
+    const plugin = jwt(signer);
     const auth = betterAuth({
       secret,
       baseURL: issuer,
       database: memoryAdapter({}),
-      plugins: [jwt(signer)],
+      plugins: [plugin],
     });
-    const token = await signer.sign(
-      { azp: "client" },
-      {
-        type: "at+jwt",
-        audience,
-        subject: "owner",
-        expiresIn: 60,
-      },
-    );
+    const iat = Math.floor(Date.now() / 1000);
+    const payload = {
+      iss: issuer,
+      aud: audience,
+      sub: "owner",
+      azp: "client",
+      iat,
+      exp: iat + 60,
+    };
+    const token = await plugin.options.jwt.sign(payload, { typ: "at+jwt" });
     const readKeys = vi.spyOn(signer, "getJwks");
     const fetch = vi.fn().mockRejectedValue(new Error("Unexpected JWKS fetch"));
     vi.stubGlobal("fetch", fetch);
@@ -53,7 +55,7 @@ it("verifies OAuth access tokens with the local key store without fetching JWKS"
       new Request(audience, { headers: { authorization: `Bearer ${token}` } }),
       { verifyOptions: { audience, typ: "at+jwt" } },
     );
-    expect(claims.sub).toBe("owner");
+    expect(claims).toMatchObject(payload);
     expect(readKeys).toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   } finally {

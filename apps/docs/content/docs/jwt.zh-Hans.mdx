@@ -51,7 +51,7 @@ pnpm exec nb database migration up
 
 ## 签发与校验令牌
 
-在需要注入 `JwtService` 的业务模块中直接导入静态 `JwtModule`。每次调用 `sign()` 与 `verify()` 时都必须显式传入 `type`（JWS `typ` 头部）和 `audience`（`aud` 声明），从根源上防止不同业务场景的 JWT 被跨接口重放：
+在需要注入 `JwtService` 的业务模块中导入静态 `JwtModule`。签发时必须指定 `type`，可通过 `options.audience` 或 `payload.aud` 提供受众。验签时必须显式指定 `type` 和 `audience`。
 
 ```ts title="src/app/share-link/services/share-link-token.service.ts"
 import { JwtService } from "@nest-boot/jwt";
@@ -94,10 +94,11 @@ export class ShareLinkTokenService {
 
 ### 强制声明与异常处理
 
-- **`sign(payload, options)`**：
-  - 校验 `type`、`audience`、`subject` 均为非空字符串，且 `expiresIn` 为不超过 `gracePeriod` 的正整数秒。
-  - 写入受保护头部 `{ alg, kid: key.id, typ: options.type }` 及标准声明 `iss`、`aud`、`sub`、`iat`、`exp`。
-- `signPayload(payload, type)` 供受信任的协议签发者使用。它保留已生成的 `iss`、`aud`、`sub`、`iat` 和 `exp`，拒绝过期或超过密钥宽限期的令牌。请勿直接传入客户端提交的声明。
+- `sign(payload, options)` 优先使用显式选项，其次读取载荷中的声明，最后使用默认值。
+  - `audience` 和 `subject` 分别覆盖 `aud` 和 `sub`。`expiresIn` 从实际签发时间起算，覆盖 `exp`。
+  - 签发时保留载荷中的 `iss` 和 `iat`。省略时分别使用模块配置的签发者和当前时间。
+  - 合并后的声明必须包含有效的签发者、受众、主体和时间戳。`exp` 必须晚于 `iat` 和当前时间，且与两者的时间差均不得超过 `gracePeriod`。
+- 受信任的签发者已提供完整声明时，可直接调用 `sign(payload, { type: "at+jwt" })`。请勿直接签发客户端提交的请求体。
 - **`verify(token, options)`**：
   - 对照活跃期与宽限期内的 `Jwk` 记录，严格校验 UUID 格式的 `kid`、算法一致性（`key.publicKey.alg === alg`）、`iss`、`aud`、`typ`，以及必填声明 `exp` 与 `sub`。
   - 当令牌格式错误、已过期、密钥未知或已退役，或 `type`、`audience`、`issuer` 不匹配时，统一抛出 NestJS `UnauthorizedException("Invalid token")`（`HTTP 401`）。
@@ -169,7 +170,7 @@ export class AppModule {}
 
 | 选项               | 类型                              | 默认值                     | 说明                                                                                                             |
 | ------------------ | --------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `issuer`           | `string`                          | `APP_URL`                  | 必填的 JWT `iss` 声明值。若 `issuer` 与 `APP_URL` 均未配置，启动时将抛出错误。                                   |
+| `issuer`           | `string`                          | `APP_URL`                  | 签发时默认使用的签发者，验签时必须匹配。若 `issuer` 与 `APP_URL` 均未配置，启动时将抛出错误。                                   |
 | `path`             | `string`                          | `"/.well-known/jwks.json"` | 暴露公开 JSON Web Key Set 的HTTP 路径（`VERSION_NEUTRAL`）。                                          |
 | `decorators`       | `ClassDecorator[]`                | `[Public()]`               | 应用于 `JwksController` 的类装饰器数组（支持元数据装饰器与 `@UseGuards` 等增强器）；传 `[]` 则遵循全局认证守卫。 |
 | `alg`              | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                | 生成新 `Jwk` 密钥对时使用的非对称 JWS 签名算法。                                                                 |
@@ -178,12 +179,12 @@ export class AppModule {}
 
 ### `JwtSignOptions` 与 `JwtVerifyOptions`
 
-| 选项        | 类型     | 适用方法         | 说明                                                           |
-| ----------- | -------- | ---------------- | -------------------------------------------------------------- |
-| `type`      | `string` | `sign`、`verify` | 非空 JWS `typ` 受保护头部，验签时强制匹配。                    |
-| `audience`  | `string` | `sign`、`verify` | 非空 JWT `aud` 受众声明，验签时强制匹配。                      |
-| `subject`   | `string` | `sign`           | 非空 JWT `sub` 主体声明，标识令牌所属主体。                    |
-| `expiresIn` | `number` | `sign`           | 令牌有效期（正整数秒，满足 `1 <= expiresIn <= gracePeriod`）。 |
+| 选项 | 类型 | 必填条件 |
+| --- | --- | --- |
+| `type` | `string` | 签发和验签时均必填，作为受保护的 JWS `typ` 头部。 |
+| `audience` | `string` | 验签时必填。签发时可省略，前提是 `aud` 为非空字符串或非空字符串数组。 |
+| `subject` | `string` | 签发时未提供 `sub` 则必填。 |
+| `expiresIn` | `number` | 签发时未提供 `exp` 则必填，单位为秒，取正整数。 |
 
 ### `JwtService`
 
