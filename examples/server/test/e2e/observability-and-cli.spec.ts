@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import request from 'supertest';
@@ -35,6 +36,22 @@ describe('Observability and CLI (e2e)', () => {
         },
       );
       expect(result.stdout).toContain('Schema is up-to-date.');
+    },
+    65_000,
+  );
+
+  it.each([
+    ['development', 'src/cli.ts'],
+    ['production', 'dist/cli.js'],
+  ])(
+    'opens the %s REPL through nb using the shared CLI entry',
+    async (mode, entry) => {
+      const repl = execFileAsync('pnpm', ['repl'], {
+        env: { ...createServerEnv(), NODE_ENV: mode },
+        timeout: 60_000,
+      });
+      repl.child.stdin?.end('console.log(process.argv[1])\n.exit\n');
+      expect((await repl).stdout).toContain(resolve(entry));
     },
     65_000,
   );

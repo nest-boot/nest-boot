@@ -56,6 +56,8 @@ await CommandFactory.run(AppModule, {
 - **开发环境（`NODE_ENV !== "production"`）**：优先解析 `src/cli.ts`（不存在时回退至 `dist/cli.js`），通过内置 `ts-node` ESM 加载器（`transpileOnly: true`、`experimentalResolver: true`、`preferTsExts: true`）直接运行 TypeScript，并原生支持 `tsconfig.json` 中的 `compilerOptions.paths` 路径别名（如 `@/*`）。
 - **生产环境（`NODE_ENV === "production"`）**：优先解析编译产物 `dist/cli.js`（也可以直接运行 `node dist/cli.js`）。
 
+命令可通过 `this.context.host.app` 访问已启动的 Nest 应用。请求上下文中间件执行完毕后，CLI 统一关闭应用。处理终止信号的命令可设置 `this.context.host.shutdownSignal`，将信号传给 Nest 关闭钩子。交互式命令示例见 [REPL](/docs/repl)。
+
 ## 定义命令
 
 在 `@nest-boot/eslint/app` 规范下，CLI 命令属于 **Entry（入口层）** 类，存放在 `src/app/<domain>/commands/<stem>.command.ts`。命令类需继承 `BaseCommand`，通过 `@Command(...)` 声明子命令路径 `paths` 与帮助信息 `usage`，并将业务逻辑与数据持久化委托给领域 `*Service`。

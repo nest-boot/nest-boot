@@ -90,7 +90,7 @@ export class RequestContext {
    *
    * Contexts created by the built-in HTTP request middleware and interceptor
    * use `"http"`. Other integrations may use lifecycle categories such as
-   * `"queue"` or `"repl"`, and callers may define their own categories. This
+   * `"queue"` or `"command"`, and callers may define their own categories. This
    * value is independent from the NestJS execution context type.
    */
   readonly type: string;

@@ -3,6 +3,7 @@ export * from "./command.module.js";
 export * from "./commands/base.command.js";
 export * from "./decorators/command.decorator.js";
 export type { CommandFactoryOptions } from "./interfaces/command-factory-options.interface.js";
+export type { CommandHost } from "./interfaces/command-host.interface.js";
 export * from "./interfaces/command-options.interface.js";
 export type { RunCliOptions } from "./interfaces/run-cli-options.interface.js";
 export { runCli } from "./utils/run-cli.util.js";

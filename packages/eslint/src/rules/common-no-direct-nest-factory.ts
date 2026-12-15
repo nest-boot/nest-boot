@@ -15,7 +15,7 @@ export default createRule<[], "useNestBootFactory">({
     schema: [],
     messages: {
       useNestBootFactory:
-        'Use NestFactory from "@nest-boot/common" or repl from "@nest-boot/repl" to enforce one Nest application per process.',
+        'Use NestFactory from "@nest-boot/common" to bootstrap once per process. For interactive sessions, register ReplCommand from "@nest-boot/repl" and run nb repl.',
     },
   },
   create(context) {
