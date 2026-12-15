@@ -35,9 +35,13 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-Use `NestFactory.create(AppModule, { rawBody: true })` from `@nest-boot/common` so JSON and form bodies remain available after Express parsing. The module registers through `MiddlewareManager` after `RequestContextMiddleware`. CLI application contexts skip the web build.
+Use `NestFactory.create(AppModule, { rawBody: true })` from `@nest-boot/common` so JSON and form bodies remain available after Express parsing. CLI application contexts skip the web build.
 
-Give controllers explicit paths such as `@Controller("api/trace")`. The default `exclude` list reserves `/api`, `/.well-known` and their descendants for Nest, including 404s. Set the full list when adding paths such as `/graphql` or `/health`. If migrating an app with a global prefix, include `"/"` in its prefix exclusions to allow the root middleware mount.
+## Routing priority
+
+Nest middleware and registered backend routes run first. The module uses `MiddlewareManager.applyFallback()` to serve static assets and then Start when a request falls through the backend router. No global API prefix or exclusion list is required. The fallback reuses the active request context and creates one when a global prefix puts the page outside the usual middleware scope.
+
+For example, a Nest controller handling `GET /health` takes precedence over a page or file at that path. A controller that throws `NotFoundException` keeps its Nest response. An unmatched URL such as `/api/missing` reaches Start, which can render its own 404. Scope catch-all Nest routes carefully because they also take precedence over Start.
 
 ## Build and run
 

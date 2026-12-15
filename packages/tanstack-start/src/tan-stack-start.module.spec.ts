@@ -1,21 +1,19 @@
-import { MiddlewareManager } from "@nest-boot/middleware";
 import { Test } from "@nestjs/testing";
 
-import { TanStackStartMiddleware } from "./middlewares/tan-stack-start.middleware.js";
 import { TanStackStartModule } from "./tan-stack-start.module.js";
 
 it("keeps static imports passive", async () => {
   const ref = await Test.createTestingModule({
     imports: [TanStackStartModule],
   }).compile();
+  const app = ref.createNestApplication();
   try {
-    expect(
-      ref
-        .get(MiddlewareManager)
-        .middlewareConfigMap.has(ref.get(TanStackStartMiddleware)),
-    ).toBe(false);
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch(await app.getUrl());
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ message: "Cannot GET /" });
   } finally {
-    await ref.close();
+    await app.close();
   }
 });
 
@@ -30,7 +28,7 @@ it("allows CLI initialization without the web build", async () => {
   }
 });
 
-it.each([{ maxRequestBodySize: 0 }, { exclude: ["api/*"] }])(
+it.each([{ maxRequestBodySize: 0 }, { maxRequestBodySize: 1.5 }])(
   "rejects invalid configuration %o",
   async (options) => {
     await expect(

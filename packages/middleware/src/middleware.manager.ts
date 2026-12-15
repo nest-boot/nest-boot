@@ -5,10 +5,14 @@ import {
   Type,
 } from "@nestjs/common";
 import type { RouteInfo } from "@nestjs/common/interfaces/middleware/middleware-configuration.interface.js";
+import { HttpAdapterHost } from "@nestjs/core";
 
 import { MiddlewareConfig } from "./interfaces/index.js";
 import { MiddlewareConfigurator } from "./middleware.configurator.js";
-import { MiddlewareInstanceOrFunction } from "./types/index.js";
+import {
+  type MiddlewareFunction,
+  MiddlewareInstanceOrFunction,
+} from "./types/index.js";
 
 /**
  * Service that manages middleware registration and topological ordering.
@@ -18,6 +22,14 @@ import { MiddlewareInstanceOrFunction } from "./types/index.js";
  */
 @Injectable()
 export class MiddlewareManager {
+  private readonly fallbacks: MiddlewareInstanceOrFunction[] = [];
+
+  /**
+   * Creates the registry before Nest attaches its HTTP adapter.
+   * @param httpAdapterHost - Required only when mounting Express fallback handlers.
+   */
+  constructor(private readonly httpAdapterHost?: HttpAdapterHost) {}
+
   /**
    * Whether NestJS has already flushed middleware registrations via `configure()`.
    * @internal
@@ -25,7 +37,7 @@ export class MiddlewareManager {
   private configured = false;
 
   /**
-   * Global routes excluded from all middleware processing.
+   * Routes excluded from regular middleware processing.
    * @internal
    */
   private globalExcludeRoutes: (string | RouteInfo)[] = [];
@@ -158,7 +170,20 @@ export class MiddlewareManager {
   }
 
   /**
-   * Adds routes to the global exclusion list (applies to all middlewares).
+   * Registers root-level Express fallbacks in order, after all Nest routes
+   * and before the default 404. Calling next() continues the fallback chain.
+   * @param middlewares - Handlers for requests that fell through the router.
+   * @returns This manager for chaining.
+   * @throws {Error} If Nest already configured middleware.
+   */
+  applyFallback(...middlewares: MiddlewareInstanceOrFunction[]): this {
+    this.assertNotConfigured();
+    this.fallbacks.push(...middlewares);
+    return this;
+  }
+
+  /**
+   * Adds routes to the global exclusion list for regular middleware.
    * @param routes - Route patterns or RouteInfo objects to exclude globally
    * @returns This manager for chaining
    * @throws {Error} When called after NestJS has already configured HTTP middleware.
@@ -176,6 +201,9 @@ export class MiddlewareManager {
   configure(consumer: MiddlewareConsumer) {
     const configs = this.middlewareConfigs;
     this.configured = true;
+    if (this.fallbacks.length) {
+      this.installFallbacks();
+    }
 
     for (const config of configs) {
       const proxy = consumer.apply(config.middleware);
@@ -190,5 +218,33 @@ export class MiddlewareManager {
 
       proxy.forRoutes(...config.routes);
     }
+  }
+
+  /**
+   * Nest calls setNotFoundHandler after controllers and all module init hooks.
+   * Intercept that registration once on this adapter and keep Nest's original
+   * not-found and error handlers downstream.
+   * @throws {Error} If fallback handlers are configured without Express.
+   */
+  private installFallbacks(): void {
+    const adapter = this.httpAdapterHost?.httpAdapter;
+    if (adapter?.getType() !== "express") {
+      throw new Error(
+        "MiddlewareManager.applyFallback() requires the Nest Express adapter.",
+      );
+    }
+
+    const setNotFoundHandler = adapter.setNotFoundHandler.bind(adapter);
+    adapter.setNotFoundHandler = (...args) => {
+      adapter.setNotFoundHandler = setNotFoundHandler;
+      for (const middleware of this.fallbacks) {
+        const handler: MiddlewareFunction = (req, res, next) =>
+          "use" in middleware
+            ? middleware.use(req, res, next)
+            : middleware(req, res, next);
+        adapter.use(handler);
+      }
+      return setNotFoundHandler(...args);
+    };
   }
 }

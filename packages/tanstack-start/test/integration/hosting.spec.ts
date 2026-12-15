@@ -5,7 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { RequestContext } from "@nest-boot/request-context";
-import { Controller, Get, type INestApplication } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  type INestApplication,
+  NotFoundException,
+  type OnModuleInit,
+} from "@nestjs/common";
+import { HttpAdapterHost } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { RequestHandler } from "express";
 
@@ -13,9 +20,20 @@ import { TanStackStartModule } from "../../src/index.js";
 
 @Controller()
 class ApiController {
-  @Get(["api", "api/users", ".well-known/jwks.json"])
+  @Get([
+    "api",
+    "api/users",
+    ".well-known/jwks.json",
+    "health",
+    "asset-collision.txt",
+  ])
   api() {
     return "nest";
+  }
+
+  @Get("projects/:id/details")
+  missing() {
+    throw new NotFoundException("Project does not exist");
   }
 }
 
@@ -30,6 +48,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), "tanstack-start-"));
     await writeFile(join(directory, "asset.txt"), "client");
+    await writeFile(join(directory, "asset-collision.txt"), "static");
     const moduleRef = await Test.createTestingModule({
       imports: [
         TanStackStartModule,
@@ -94,9 +113,27 @@ describe("TanStack Start on the Nest Express adapter", () => {
         }),
       ],
       controllers: [ApiController],
+      providers: [
+        {
+          provide: "late-route",
+          inject: [HttpAdapterHost],
+          useFactory: (host: HttpAdapterHost): OnModuleInit => ({
+            onModuleInit() {
+              // Adapter routes such as GraphQL can be mounted after controllers.
+              host.httpAdapter.post("/graphql", (_req, res) =>
+                res.send("graphql"),
+              );
+            },
+          }),
+        },
+      ],
     }).compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     app.use(((req, res, next) => {
+      if (req.path === "/auth/session") {
+        res.send("session");
+        return;
+      }
       res.setHeader("Set-Cookie", "nest=1");
       next();
     }) satisfies RequestHandler);
@@ -110,14 +147,36 @@ describe("TanStack Start on the Nest Express adapter", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("leaves API and discovery routes, including their 404s, with Nest", async () => {
-    for (const path of ["/api", "/api/users", "/.well-known/jwks.json"]) {
+  it("runs controllers and late adapter routes before assets and Start", async () => {
+    for (const path of [
+      "/api",
+      "/api/users",
+      "/.well-known/jwks.json",
+      "/health",
+      "/asset-collision.txt",
+    ]) {
       expect(await (await fetch(url + path)).text()).toBe("nest");
     }
-    expect((await fetch(url + "/api/missing")).status).toBe(404);
-    expect(await (await fetch(url + "/apiary")).json()).toMatchObject({
-      pathname: "/apiary",
+    expect(await (await fetch(url + "/auth/session")).text()).toBe("session");
+    expect(
+      await (await fetch(url + "/graphql", { method: "POST" })).text(),
+    ).toBe("graphql");
+  });
+
+  it("preserves a matched controller's own 404", async () => {
+    const response = await fetch(url + "/projects/123/details");
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({
+      message: "Project does not exist",
     });
+  });
+
+  it("passes unmatched paths and methods to Start without reserving namespaces", async () => {
+    for (const path of ["/api/missing", "/.well-known/missing", "/graphql"]) {
+      expect(await (await fetch(url + path)).json()).toMatchObject({
+        pathname: path,
+      });
+    }
   });
 
   it("serves client files, preserves request URLs and isolates concurrent contexts", async () => {
@@ -196,7 +255,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
   }, 5000);
 });
 
-it("can share a server with a global prefix when the root mount is excluded", async () => {
+it("provides request context outside a global prefix without prefix exclusions", async () => {
   @Controller("items")
   class ItemsController {
     @Get()
@@ -214,7 +273,7 @@ it("can share a server with a global prefix when the root mount is excluded", as
     ],
   }).compile();
   const app = ref.createNestApplication();
-  app.setGlobalPrefix("api", { exclude: ["/"] });
+  app.setGlobalPrefix("api");
   try {
     await app.listen(0, "127.0.0.1");
     const url = await app.getUrl();

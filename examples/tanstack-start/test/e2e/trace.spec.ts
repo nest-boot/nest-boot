@@ -24,3 +24,13 @@ test("renders with Nest, hydrates and resolves the same service for a new reques
   expect(await api.json()).toEqual({ requestId: "rest-request" });
   expect(errors).toEqual([]);
 });
+
+test("renders the Start 404 for an unmatched URL under /api", async ({
+  page,
+}) => {
+  const response = await page.goto("/api/missing");
+  expect(response?.status()).toBe(404);
+  await expect(
+    page.getByRole("heading", { name: "Page not found" }),
+  ).toBeVisible();
+});

@@ -35,9 +35,13 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-从 `@nest-boot/common` 导入 `NestFactory`，调用 `NestFactory.create(AppModule, { rawBody: true })`，让 Express 解析 JSON 和表单后仍保留原始请求体。模块通过 `MiddlewareManager` 注册，在 `RequestContextMiddleware` 建立请求上下文后处理请求。CLI 应用上下文会跳过 Web 构建产物的加载。
+从 `@nest-boot/common` 导入 `NestFactory`，调用 `NestFactory.create(AppModule, { rawBody: true })`，让 Express 解析 JSON 和表单后仍保留原始请求体。CLI 应用上下文会跳过 Web 构建产物的加载。
 
-直接在控制器上声明路径，例如 `@Controller("api/trace")`。默认的 `exclude` 列表会把 `/api`、`/.well-known` 及其子路径交给 Nest 处理，包括 404 响应。添加 `/graphql` 或 `/health` 等路径时请传入完整列表。如果已有项目设置了全局前缀，在前缀的排除列表中加上 `"/"`，让中间件可以挂载到根路径。
+## 路由优先级
+
+Nest 中间件和已注册的后端路由优先处理请求。模块通过 `MiddlewareManager.applyFallback()` 接收后端未处理的请求，先查找静态资源，再交给 Start。无需配置全局 API 前缀或排除列表。兜底处理器会复用当前请求上下文。若全局前缀让页面落在常规中间件的作用范围之外，兜底处理器会为它建立请求上下文。
+
+例如，Nest 控制器注册了 `GET /health` 后，会优先于同路径的页面或文件处理请求。控制器主动抛出 `NotFoundException` 时，客户端仍会收到 Nest 的响应。没有匹配任何后端路由的请求（如 `/api/missing`）会交给 Start，可由它渲染 404 页面。Nest 的通配路由也会优先匹配，请将其限定在后端负责的路径下。
 
 ## 构建与启动
 

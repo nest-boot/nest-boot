@@ -130,7 +130,7 @@ export class SecurityModule {
 
 - **`.forRoutes(...routes)`**: Commits the middleware configuration for one or more route pattern strings (`"*"`, `"webhooks/{*path}"`), controller classes (`WebhookController`), or NestJS `RouteInfo` objects (`{ path: "orders", method: RequestMethod.POST }`), returning `MiddlewareManager` for further chaining. Passing zero arguments to `.forRoutes()` is a no-op.
 - **`.exclude(...routes)`**: Excludes specific route pattern strings or `RouteInfo` objects from the current middleware registration.
-- **`middlewareManager.globalExclude(...routes)`**: Appends route patterns or `RouteInfo` objects to a global exclusion list automatically skipped by **all** middlewares managed by `MiddlewareManager`.
+- **`middlewareManager.globalExclude(...routes)`**: Appends route patterns or `RouteInfo` objects to a global exclusion list automatically skipped by middleware registered through `apply()`.
 - **`.disableGlobalExcludeRoutes()`**: Opts a middleware out of `globalExclude` so foundational infrastructure middlewares (such as `RequestContextMiddleware`) still run on globally excluded endpoints like `/health` or `/metrics`, while continuing to respect any local `.exclude(...)` entries on that configurator.
 
 ```ts title="src/app/webhook/webhook.module.ts"
@@ -174,3 +174,9 @@ export class WebhookModule {
   }
 }
 ```
+
+## Express fallbacks
+
+Call `middlewareManager.applyFallback(...handlers)` in the module constructor to handle requests left over after controllers and adapter routes. For example, TanStack Start uses this stage to serve web pages. Handlers run in registration order at the root, including outside the global prefix. Calling `next()` continues to the next fallback and eventually to Nest's default 404 handler. A controller's own error response stays with Nest.
+
+Route filters, `globalExclude` and dependency ordering apply to the regular `apply()` stage. The fallback stage requires Express and runs only when explicitly registered.

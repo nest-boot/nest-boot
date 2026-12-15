@@ -16,17 +16,19 @@ export class TanStackStartCoreModule {
   /**
    * Registers middleware before Nest configures the application router.
    * @param middlewareManager - Shared middleware registry.
+   * @param requestContextMiddleware - Ensures a context outside the Nest global prefix.
    * @param tanStackStartMiddleware - Handler shared by static and configured imports.
    */
   constructor(
     middlewareManager: MiddlewareManager,
+    requestContextMiddleware: RequestContextMiddleware,
     tanStackStartMiddleware: TanStackStartMiddleware,
   ) {
     if (tanStackStartMiddleware.enabled) {
-      middlewareManager
-        .apply(tanStackStartMiddleware)
-        .dependencies(RequestContextMiddleware)
-        .forRoutes("/");
+      middlewareManager.applyFallback(
+        requestContextMiddleware,
+        tanStackStartMiddleware,
+      );
     }
   }
 }

@@ -6,8 +6,6 @@ export interface TanStackStartModuleOptions {
   serverEntry?: string | TanStackStartServerEntry;
   /** Public build directory (dist/client), or false for external hosting. */
   clientDirectory?: string | false;
-  /** Path prefixes reserved for Nest, matched on segment boundaries. Defaults to /api and /.well-known. */
-  exclude?: readonly string[];
   /** Enable Vite middleware and its live SSR entry instead of loading the production build. */
   dev?: boolean;
   /** Maximum size in bytes for Start request bodies. Defaults to 1 MiB. */

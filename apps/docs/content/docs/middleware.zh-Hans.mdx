@@ -129,7 +129,7 @@ export class SecurityModule {
 
 - **`.forRoutes(...routes)`**：将当前中间件应用到一个或多个路由模式字符串（`"*"`、`"webhooks/{*path}"`）、控制器类（`WebhookController`）或 NestJS `RouteInfo` 对象（`{ path: "orders", method: RequestMethod.POST }`），并返回父级 `MiddlewareManager` 以支持继续链式调用。向 `.forRoutes()` 传入空参数不会注册任何规则。
 - **`.exclude(...routes)`**：仅在当前这一次中间件注册中排除指定的路由字符串或 `RouteInfo` 对象。
-- **`middlewareManager.globalExclude(...routes)`**：将路由字符串或 `RouteInfo` 对象加入全局排除列表，默认对 `MiddlewareManager` 托管的**所有**中间件生效。
+- **`middlewareManager.globalExclude(...routes)`**：将路由字符串或 `RouteInfo` 对象加入全局排除列表，默认对通过 `apply()` 注册的中间件生效。
 - **`.disableGlobalExcludeRoutes()`**：为特定中间件关闭 `globalExclude` 全局排除列表，确保诸如 `RequestContextMiddleware` 等底层基础设施中间件在 `/health`、`/metrics` 等全局排除路由上依然正常执行（当前配置器自身的 `.exclude(...)` 局部排除规则仍会保留生效）。
 
 ```ts title="src/app/webhook/webhook.module.ts"
@@ -173,3 +173,9 @@ export class WebhookModule {
   }
 }
 ```
+
+## Express 兜底处理器
+
+在模块构造函数中调用 `middlewareManager.applyFallback(...handlers)`，接收控制器和适配器路由处理后剩余的请求。TanStack Start 就在这个阶段提供页面。处理器按注册顺序在根路径执行，覆盖全局前缀之外的请求。调用 `next()` 会继续进入下一个兜底处理器，最后到达 Nest 默认的 404 处理器。控制器主动返回的错误响应仍由 Nest 处理。
+
+路由过滤、`globalExclude` 和依赖排序适用于常规的 `apply()` 阶段。兜底阶段仅在显式注册后启用，需要 Express 适配器。

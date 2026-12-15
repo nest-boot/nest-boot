@@ -29,7 +29,6 @@ import { sendResponse } from "../utils/send-response.util.js";
 export class TanStackStartMiddleware
   implements NestMiddleware, OnApplicationBootstrap, OnModuleDestroy
 {
-  private readonly prefixes: string[];
   private readonly limit: number;
   private assets?: RequestHandler;
   private entry?: TanStackStartServerEntry;
@@ -39,7 +38,7 @@ export class TanStackStartMiddleware
    * Validates configuration without loading web assets in CLI processes.
    * @param httpAdapterHost - Nest HTTP adapter.
    * @param options - Present only for root registration.
-   * @throws {TypeError} For invalid route prefixes or request limits.
+   * @throws {TypeError} For an invalid request limit.
    */
   constructor(
     @Inject(HttpAdapterHost) private readonly httpAdapterHost: HttpAdapterHost,
@@ -53,16 +52,6 @@ export class TanStackStartMiddleware
         "maxRequestBodySize must be a positive safe integer.",
       );
     }
-    this.prefixes = (options?.exclude ?? ["/api", "/.well-known"]).map(
-      (prefix) => {
-        if (!prefix.startsWith("/") || prefix === "/" || /[?#*]/.test(prefix)) {
-          throw new TypeError(
-            "Use literal path prefixes such as /api in exclude.",
-          );
-        }
-        return prefix.replace(/\/+$/, "").toLowerCase();
-      },
-    );
   }
 
   /** @returns Whether the root application registered web hosting. */
@@ -72,15 +61,12 @@ export class TanStackStartMiddleware
 
   /**
    * Loads the HTTP runtime only when Nest has an HTTP adapter.
-   * @throws {Error} For incompatible adapters or a missing Vite SSR runner.
+   * @throws {Error} For a missing Vite SSR runner.
    */
   async onApplicationBootstrap(): Promise<void> {
     const adapter = this.httpAdapterHost.httpAdapter;
     if (!adapter || !this.options) {
       return;
-    }
-    if (adapter.getType() !== "express") {
-      throw new Error("TanStackStartModule requires the Nest Express adapter.");
     }
     if (this.options.dev) {
       const { createServer, isRunnableDevEnvironment } = await import("vite");
@@ -128,21 +114,12 @@ export class TanStackStartMiddleware
   }
 
   /**
-   * Leaves reserved namespaces with Nest and tries static files before Start.
+   * Tries static files before Start for requests that fell through Nest routing.
    * @param req - Original request.
    * @param res - Express response.
-   * @param next - Continue Nest routing or report a failure.
+   * @param next - Forward errors to the Nest exception handler.
    */
   use(req: Request, res: Response, next: NextFunction): void {
-    const path = req.path.toLowerCase();
-    if (
-      this.prefixes.some(
-        (prefix) => path === prefix || path.startsWith(prefix + "/"),
-      )
-    ) {
-      next();
-      return;
-    }
     const render = (error?: unknown) => {
       if (error) {
         next(error);

@@ -1,4 +1,5 @@
 import { MiddlewareConsumer, NestMiddleware } from "@nestjs/common";
+import type { HttpAdapterHost } from "@nestjs/core";
 
 import * as MiddlewareExports from "./index.js";
 import { MiddlewareManager } from "./middleware.manager.js";
@@ -226,6 +227,47 @@ describe("MiddlewareManager", () => {
     expect(collectMiddlewares(manager)).toEqual([]);
   });
 
+  it("mounts fallbacks once, after routes and before the adapter 404", () => {
+    const calls: string[] = [];
+    const handlers: MiddlewareFunction[] = [];
+    const adapter = {
+      getType: () => "express",
+      use(handler: MiddlewareFunction) {
+        handlers.push(handler);
+      },
+      setNotFoundHandler: vi.fn(
+        (handler: MiddlewareFunction, _prefix: string) => {
+          handlers.push(handler);
+        },
+      ),
+    };
+    const registered = adapter.setNotFoundHandler;
+    const host = { httpAdapter: adapter } as unknown as HttpAdapterHost;
+    const manager = new MiddlewareManager(host);
+    const first = new FirstMiddleware("fallback", calls);
+    const notFound = () => calls.push("404");
+    manager.applyFallback(first, () => calls.push("second"));
+    expect(collectMiddlewares(manager)).toEqual([]);
+    expect(handlers).toHaveLength(0);
+    adapter.use(() => calls.push("controller"));
+    adapter.setNotFoundHandler(notFound, "api");
+    adapter.setNotFoundHandler(notFound, "other");
+    expect(registered).toHaveBeenCalledWith(notFound, "api");
+    runMiddlewares(handlers);
+    expect(calls).toEqual(["controller", "fallback", "second", "404", "404"]);
+  });
+
+  it("only requires Express when a fallback was registered", () => {
+    const host = {
+      httpAdapter: { getType: () => "fastify" },
+    } as unknown as HttpAdapterHost;
+    const manager = new MiddlewareManager(host);
+    manager.applyFallback(() => undefined);
+    expect(() => collectMiddlewares(manager)).toThrow(
+      "requires the Nest Express adapter",
+    );
+  });
+
   it("delegates module configuration to the middleware manager", () => {
     const configure = vi.fn();
     const manager = {
@@ -253,6 +295,7 @@ describe("MiddlewareManager", () => {
       "Cannot register or modify middleware after NestJS has configured HTTP middleware; call MiddlewareManager methods in the module constructor instead of onModuleInit() or later lifecycle hooks.";
 
     expect(() => manager.apply(second)).toThrow(expectedMessage);
+    expect(() => manager.applyFallback(second)).toThrow(expectedMessage);
     expect(() => manager.globalExclude("/health")).toThrow(expectedMessage);
     expect(() => pendingConfigurator.disableGlobalExcludeRoutes()).toThrow(
       expectedMessage,
