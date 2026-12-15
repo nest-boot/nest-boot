@@ -2,9 +2,10 @@ import type { ConfigService } from "@nest-boot/config";
 
 import type { JwtModuleOptions } from "../interfaces/jwt-module-options.interface.js";
 import type { ResolvedJwtOptions } from "../interfaces/resolved-jwt-options.interface.js";
-import { JWT_ALGORITHMS } from "../types/jwt-algorithm.type.js";
+import type { JwtAlgorithm } from "../types/jwt-algorithm.type.js";
 
 const thirtyDays = 60 * 60 * 24 * 30;
+const allowedAlgorithms = new Set<JwtAlgorithm>(["Ed25519", "ES256", "ES512"]);
 
 /**
  * Resolves JWT runtime options from explicit options and `ConfigService`.
@@ -25,8 +26,8 @@ export function resolveJwtOptions(
   } = rawOptions;
   const issuer = rawOptions.issuer ?? configService.get("APP_URL");
 
-  if (!JWT_ALGORITHMS.includes(alg)) {
-    throw new Error(`JWKS alg must be one of ${JWT_ALGORITHMS.join(", ")}`);
+  if (!allowedAlgorithms.has(alg)) {
+    throw new Error("JWKS alg must be Ed25519, ES256, or ES512");
   }
   if (!Number.isSafeInteger(rotationInterval) || rotationInterval < 1) {
     throw new Error(

@@ -28,12 +28,7 @@ import {
 } from "@nestjs/common";
 import { APP_GUARD, HttpAdapterHost, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import {
-  createLocalJWKSet,
-  decodeJwt,
-  decodeProtectedHeader,
-  jwtVerify,
-} from "jose";
+import { decodeJwt, decodeProtectedHeader } from "jose";
 import { type Observable } from "rxjs";
 
 import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
@@ -524,10 +519,19 @@ describe("standalone JWT module", () => {
       ),
     );
     const firstSigner = app.get(JwtService);
+    const nextAlgOptions: JwtModuleOptions = {
+      ...rotatedOptions,
+      alg: "ES512",
+    };
     const secondSigner = new JwtService(
       testRepositories(sharedOrm.em).jwk,
       sharedOrm.em,
-      resolveJwtOptions(rotatedOptions, configService),
+      resolveJwtOptions(nextAlgOptions, configService),
+    );
+    const thirdSigner = new JwtService(
+      testRepositories(sharedOrm.em).jwk,
+      sharedOrm.em,
+      resolveJwtOptions(nextAlgOptions, configService),
     );
     const scope = { type: "test+jwt", audience: "test" };
     const claims = { ...scope, subject: "user:1", expiresIn: 20 };
@@ -610,16 +614,38 @@ describe("standalone JWT module", () => {
           ),
       ).toThrow("JWT issuer is required. Set issuer or APP_URL.");
 
-      // The selected key expires while the database is returning it.
+      // Simulate clock advancing past key expiry while loading the selected key so sign() re-acquires a fresh ES512 key.
       vi.setSystemTime(start + 9_000);
-      const signing = secondSigner.sign({}, claims);
-      vi.setSystemTime(start + 11_000);
-      const rotatedToken = await signing;
+      const originalFindOrCreate = (
+        Reflect.get(
+          secondSigner,
+          "findOrCreateSigningKey",
+        ) as () => Promise<Jwk>
+      ).bind(secondSigner);
+      let advancedDuringLoad = false;
+      const loadSpy = vi
+        .spyOn(
+          secondSigner as unknown as {
+            findOrCreateSigningKey: () => Promise<Jwk>;
+          },
+          "findOrCreateSigningKey",
+        )
+        .mockImplementation(async () => {
+          const key = await originalFindOrCreate();
+          if (!advancedDuringLoad) {
+            advancedDuringLoad = true;
+            vi.setSystemTime(start + 11_000);
+          }
+          return key;
+        });
+      let rotatedToken: string;
+      try {
+        rotatedToken = await secondSigner.sign({}, claims);
+      } finally {
+        loadSpy.mockRestore();
+      }
       const rotatedHeader = decodeProtectedHeader(rotatedToken);
-      expect(rotatedHeader.alg).toBe("ES256");
-      await expect(
-        secondSigner.sign({}, { ...claims, signingKeyId: oldHeader.kid }),
-      ).rejects.toThrow("missing or expired");
+      expect(rotatedHeader.alg).toBe("ES512");
       expect(rotatedHeader.kid).not.toBe(oldHeader.kid);
       expect(decodeJwt(rotatedToken).iat).toBe(
         Math.floor((start + 11_000) / 1000),
@@ -638,10 +664,10 @@ describe("standalone JWT module", () => {
         rotatedHeader.kid,
         oldHeader.kid,
       ]);
-      expect(expiredJwksBody.keys[0]?.crv).toBe("P-256");
+      expect(expiredJwksBody.keys[0]?.crv).toBe("P-521");
       expect(await sharedOrm.em.fork().count(Jwk)).toBe(2);
 
-      const concurrent = await firstSigner.sign({}, claims);
+      const concurrent = await thirdSigner.sign({}, claims);
       expect(decodeProtectedHeader(concurrent).kid).toBe(rotatedHeader.kid);
       await expect(firstSigner.verify(longToken, scope)).resolves.toMatchObject(
         { sub: "user:1" },
@@ -673,78 +699,6 @@ describe("standalone JWT module", () => {
     }
   });
 
-  it("selects keys by algorithm and publishes verifiable signatures for each one", async () => {
-    await createApp({ issuer: "https://app.example" });
-    const signer = app.get(JwtService);
-    const scope = { type: "test+jwt", audience: "test" };
-    const options = { ...scope, subject: "user:1", expiresIn: 60 };
-    const algorithms = [
-      "Ed25519",
-      "EdDSA",
-      "ES256",
-      "ES512",
-      "PS256",
-      "RS256",
-    ] as const;
-    const tokens = await Promise.all(
-      algorithms.map((signingAlgorithm) =>
-        signer.sign({}, { ...options, signingAlgorithm }),
-      ),
-    );
-    const jwks = await signer.getJwks();
-    expect(jwks.keys).toHaveLength(algorithms.length);
-    const publicKeys = createLocalJWKSet(jwks);
-    for (const [index, token] of tokens.entries()) {
-      const alg = algorithms[index];
-      const { protectedHeader } = await jwtVerify(token, publicKeys);
-      expect(protectedHeader.alg).toBe(alg);
-      await expect(signer.verify(token, scope)).resolves.toMatchObject({
-        sub: options.subject,
-      });
-      const reused = await signer.sign(
-        {},
-        { ...options, signingAlgorithm: alg },
-      );
-      expect(decodeProtectedHeader(reused).kid).toBe(protectedHeader.kid);
-    }
-    const defaultToken = await signer.sign({}, options);
-    expect(decodeProtectedHeader(defaultToken)).toEqual(
-      decodeProtectedHeader(tokens[0]),
-    );
-  });
-
-  it("uses only the requested active signing key and rejects mismatches", async () => {
-    await createApp({ issuer: "https://app.example" });
-    const signer = app.get(JwtService);
-    const options = {
-      type: "test+jwt",
-      audience: "test",
-      subject: "user:1",
-      expiresIn: 60,
-    };
-    const token = await signer.sign(
-      {},
-      { ...options, signingAlgorithm: "ES256" },
-    );
-    const { kid } = decodeProtectedHeader(token);
-    const pinned = { ...options, signingKeyId: kid };
-    const byId = await signer.sign({}, pinned);
-    expect(decodeProtectedHeader(byId)).toMatchObject({ kid, alg: "ES256" });
-    await expect(
-      signer.sign({}, { ...pinned, signingAlgorithm: "RS256" }),
-    ).rejects.toThrow("does not match");
-    await expect(
-      signer.sign({}, { ...options, signingKeyId: crypto.randomUUID() }),
-    ).rejects.toThrow("missing or expired");
-    await expect(
-      signer.sign({}, { ...options, signingKeyId: "invalid" }),
-    ).rejects.toThrow("Invalid JWT signing key ID");
-    await expect(
-      signer.sign({}, { ...options, signingAlgorithm: "HS256" as never }),
-    ).rejects.toThrow("Unsupported JWT signing algorithm");
-    expect((await signer.getJwks()).keys).toHaveLength(1);
-  });
-
   it("preserves a protocol issuer's claims and enforces key retention", async () => {
     await createApp({ issuer: "https://app.example", gracePeriod: 120 });
     const signer = app.get(JwtService);
@@ -757,20 +711,12 @@ describe("standalone JWT module", () => {
       exp: now + 60,
       scope: "articles:read",
     };
-    const options = {
-      type: "at+jwt",
-      preserveClaims: true,
-      signingAlgorithm: "ES256",
-    } as const;
+    const options = { type: "at+jwt", preserveClaims: true } as const;
     const token = await signer.sign(claims, options);
-    expect(decodeProtectedHeader(token).alg).toBe("ES256");
     expect(decodeJwt(token)).toEqual(claims);
     const { kid, typ } = decodeProtectedHeader(token);
     expect(typ).toBe("at+jwt");
     expect((await signer.getJwks()).keys[0].kid).toBe(kid);
-    expect(decodeJwt(await signer.signPayload(claims, "at+jwt"))).toEqual(
-      claims,
-    );
     await expect(
       signer.verify(token, { type: "at+jwt", audience: claims.aud }),
     ).rejects.toThrow("Invalid token");

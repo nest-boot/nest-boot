@@ -3,7 +3,7 @@ title: "JWT & JWKS (@nest-boot/jwt)"
 description: "Asymmetric JWT signing, verification, automatic database-backed key rotation, and public JWKS discovery for Nest Boot."
 ---
 
-`@nest-boot/jwt` signs and verifies asymmetric application JWTs (`Ed25519`, `EdDSA`, `ES256`, `ES512`, `PS256`, or `RS256`) backed by database-persisted signing keys, transparent private-key encryption at rest, automatic zero-downtime key rotation, and a public `/.well-known/jwks.json` endpoint.
+`@nest-boot/jwt` signs and verifies asymmetric application JWTs (`Ed25519`, `ES256`, or `ES512`) backed by database-persisted signing keys, transparent private-key encryption at rest, automatic zero-downtime key rotation, and a public `/.well-known/jwks.json` endpoint.
 
 ## Installation
 
@@ -129,14 +129,14 @@ By default, the controller is decorated with `[Public()]` from `@nest-boot/commo
 
 Keys are persisted in the `jwk` table (`Jwk` entity) and managed lazily without background cron jobs:
 
-1. **Initial & rotated signing keys (`rotationInterval`, default `30` days)**: When `sign()` runs, `JwtService` selects the newest `Jwk` for the requested algorithm where `expiresAt > now` (coalescing concurrent key creation per algorithm outside active transactions). If no active key exists, it generates an asymmetric key pair (`Ed25519` by default), encrypts the PKCS#8 private key under `CryptModule` (`context: "jwt"`), and persists it with `expiresAt = createdAt + rotationInterval`.
-2. **Grace-period rollover (`gracePeriod`, default `30` days)**: If a key expires while loading, `JwtService` repeats the lookup before signing. A pinned key cannot be replaced. Once `expiresAt` passes, the key stops signing new tokens, but remains published in `getJwks()` and accepted by `verify()` until `expiresAt + gracePeriod` elapses.
+1. **Initial & rotated signing keys (`rotationInterval`, default `30` days)**: When `sign()` runs, `JwtService` queries the newest `Jwk` where `expiresAt > now` (deduplicating concurrent in-flight key creation outside active transactions). If no active key exists, it generates an asymmetric key pair (`Ed25519` by default), encrypts the PKCS#8 private key under `CryptModule` (`context: "jwt"`), and persists it with `expiresAt = createdAt + rotationInterval`.
+2. **Grace-period rollover (`gracePeriod`, default `30` days)**: If the current signing key's `expiresAt + gracePeriod` would end before a new token's `exp`, `JwtService` rotates early before signing. Once `expiresAt` passes, the key stops signing new tokens, but remains published in `getJwks()` and accepted by `verify()` until `expiresAt + gracePeriod` elapses.
 
 > **Important:** Because a key is retired completely after `expiresAt + gracePeriod`, `sign()` rejects any `expiresIn` greater than `gracePeriod`. Increase `gracePeriod` if you issue long-lived tokens.
 
 ## Custom Configuration
 
-Configure `JwtModule.forRoot(...)` or `JwtModule.forRootAsync(...)` at most once in `AppModule` to customize the `issuer`, JWKS route path, controller decorators, signing algorithm (`JwtAlgorithm`), or rotation timings:
+Configure `JwtModule.forRoot(...)` or `JwtModule.forRootAsync(...)` at most once in `AppModule` to customize the `issuer`, JWKS route path, controller decorators, signing algorithm (`"Ed25519" | "ES256" | "ES512"`), or rotation timings:
 
 ```ts title="src/app/app.module.ts"
 import { Module } from "@nestjs/common";
@@ -167,31 +167,30 @@ export class AppModule {}
 
 ### `JwtModuleOptions` & `JwtModuleExtrasOptions`
 
-| Option             | Type               | Default                    | Description                                                                                                                                                       |
-| ------------------ | ------------------ | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `issuer`           | `string`           | `APP_URL`                  | Required JWT `iss` claim value. Startup throws if both `issuer` and `APP_URL` are unset.                                                                          |
-| `path`             | `string`           | `"/.well-known/jwks.json"` | HTTP route path serving the public JSON Web Key Set (`VERSION_NEUTRAL`).                                                                                          |
-| `decorators`       | `ClassDecorator[]` | `[Public()]`               | Class decorators applied to `JwksController` (supports metadata decorators and Nest enhancers such as `@UseGuards`). Pass `[]` to require default authentication. |
-| `alg`              | `JwtAlgorithm`     | `"Ed25519"`                | Default signing algorithm for selecting or creating keys.                                                                                                         |
-| `rotationInterval` | `number`           | `2592000` (30 days)        | Positive integer seconds a signing key actively signs new tokens before rotating.                                                                                 |
-| `gracePeriod`      | `number`           | `2592000` (30 days)        | Non-negative integer seconds an expired signing key remains valid for `verify()` and published in `getJwks()`.                                                    |
+| Option             | Type                              | Default                    | Description                                                                                                                                                       |
+| ------------------ | --------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `issuer`           | `string`                          | `APP_URL`                  | Required JWT `iss` claim value. Startup throws if both `issuer` and `APP_URL` are unset.                                                                          |
+| `path`             | `string`                          | `"/.well-known/jwks.json"` | HTTP route path serving the public JSON Web Key Set (`VERSION_NEUTRAL`).                                                                         |
+| `decorators`       | `ClassDecorator[]`                | `[Public()]`               | Class decorators applied to `JwksController` (supports metadata decorators and Nest enhancers such as `@UseGuards`). Pass `[]` to require default authentication. |
+| `alg`              | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                | Asymmetric JWS algorithm used when generating new `Jwk` key pairs.                                                                                                |
+| `rotationInterval` | `number`                          | `2592000` (30 days)        | Positive integer seconds a signing key actively signs new tokens before rotating.                                                                                 |
+| `gracePeriod`      | `number`                          | `2592000` (30 days)        | Non-negative integer seconds an expired signing key remains valid for `verify()` and published in `getJwks()`.                                                    |
 
-### `JwtSignOptions`, `JwtSignClaimsOptions` & `JwtVerifyOptions`
+### `JwtSignOptions` & `JwtVerifyOptions`
 
-| Option             | Type           | Used by                   | Description                                                                                                                   |
-| ------------------ | -------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `type`             | `string`       | `sign`, `verify`          | Non-empty JWS `typ` protected header value enforced on verification.                                                          |
-| `audience`         | `string`       | Default signing, `verify` | Non-empty JWT `aud` claim value enforced on verification.                                                                     |
-| `subject`          | `string`       | Default signing           | Non-empty JWT `sub` claim value identifying the token subject.                                                                |
-| `expiresIn`        | `number`       | Default signing           | Token lifetime in positive integer seconds (`1 <= expiresIn <= gracePeriod`).                                                 |
-| `preserveClaims`   | `boolean`      | `sign`, optional          | Set to `true` for complete claims from a trusted issuer. Omit `audience`, `subject` and `expiresIn`.                          |
-| `signingAlgorithm` | `JwtAlgorithm` | `sign`, optional          | Select the algorithm for this token. Without an algorithm or key ID, the module's `alg` applies.                              |
-| `signingKeyId`     | `string`       | `sign`, optional          | Use only this key and its algorithm. Signing fails if the key is missing, expired or incompatible with an explicit algorithm. |
+Trusted issuers can pass `JwtSignClaimsOptions` with only `type` and `preserveClaims: true`. In this mode, `sign()` reads the standard claims from the payload. The table below covers default signing and verification.
+
+| Option      | Type     | Required By      | Description                                                                   |
+| ----------- | -------- | ---------------- | ----------------------------------------------------------------------------- |
+| `type`      | `string` | `sign`, `verify` | Non-empty JWS `typ` protected header value enforced on verification.          |
+| `audience`  | `string` | `sign`, `verify` | Non-empty JWT `aud` claim value enforced on verification.                     |
+| `subject`   | `string` | `sign`           | Non-empty JWT `sub` claim value identifying the token subject.                |
+| `expiresIn` | `number` | `sign`           | Token lifetime in positive integer seconds (`1 <= expiresIn <= gracePeriod`). |
 
 ### `JwtService`
 
-| Member    | Signature                                                           | Description                                                                                                       |
-| --------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `sign`    | `(payload: JWTPayload, options: JwtSignOptions \| JwtSignClaimsOptions) => Promise<string>` | Signs `payload` with an active database-backed `Jwk`, lazily creating or rotating keys as needed.                 |
-| `verify`  | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | Verifies `token` against active and grace-period `Jwk` public keys; throws `UnauthorizedException` on failure.    |
-| `getJwks` | `() => Promise<JSONWebKeySet>`                                      | Returns the public `JSONWebKeySet` (`use: "sig"`, `kid`, `alg`) for all keys within their active or grace window. |
+| Member     | Signature                                                           | Description                                                                                                       |
+| ---------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `sign`     | `(payload: JWTPayload, options: JwtSignOptions \| JwtSignClaimsOptions) => Promise<string>` | Signs `payload` with an active database-backed `Jwk`, lazily creating or rotating keys as needed.                 |
+| `verify`   | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | Verifies `token` against active and grace-period `Jwk` public keys; throws `UnauthorizedException` on failure.    |
+| `getJwks`  | `() => Promise<JSONWebKeySet>`                                      | Returns the public `JSONWebKeySet` (`use: "sig"`, `kid`, `alg`) for all keys within their active or grace window. |

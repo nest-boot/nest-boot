@@ -9,16 +9,19 @@ import type { JwtOptions } from "better-auth/plugins";
  * @returns The JWT contract consumed by Better Auth's OAuth provider.
  */
 export function jwt(service: JwtService) {
-  const options: JwtOptions = {
+  const options = {
     jwt: {
       sign(payload, header) {
         if (header?.typ !== "at+jwt") {
           throw new Error("Expected an OAuth access token");
         }
-        return service.signPayload(payload, header.typ);
+        return service.sign(payload, {
+          type: header.typ,
+          preserveClaims: true,
+        });
       },
     },
-  };
+  } satisfies JwtOptions;
   return {
     id: "jwt",
     options,

@@ -38,15 +38,9 @@ The issuer defaults to `APP_URL`. Set `issuer` to override this value. Signing p
 `CryptModule` secret.
 
 Inject `JwtService` to sign and verify tokens. A signing request creates a key
-when no active key exists for the selected algorithm. JWKS reads publish public keys within their signing
+when no active key exists. JWKS reads publish public keys within their signing
 or grace period. An empty key table returns an empty key set. Signing defaults
 to Ed25519, with 30 days each for the rotation interval and the grace period.
-
-Set `alg` on the module or `signingAlgorithm` on a single `sign()` call to select
-`Ed25519`, `EdDSA`, `ES256`, `ES512`, `PS256` or `RS256`. A `signingKeyId` pins
-an active key. Signing fails if that key is missing, expired or incompatible with
-an explicit algorithm. For complete claims from a trusted issuer, call
-`sign(payload, { type: "at+jwt", preserveClaims: true })`.
 
 Keep the JWKS route outside the global prefix when using the default well-known
 path. Reuse the same path in `JwtModule.forRoot({ path })` and the global prefix exclusions.

@@ -17,17 +17,10 @@ import {
 import { Jwk } from "../entities/jwk.entity.js";
 import type { JwtSignClaimsOptions } from "../interfaces/jwt-sign-claims-options.interface.js";
 import type { JwtSignOptions } from "../interfaces/jwt-sign-options.interface.js";
-import type { JwtSigningKeyOptions } from "../interfaces/jwt-signing-key-options.interface.js";
 import type { JwtVerifyOptions } from "../interfaces/jwt-verify-options.interface.js";
 import type { ResolvedJwtOptions } from "../interfaces/resolved-jwt-options.interface.js";
 import { MODULE_OPTIONS_TOKEN } from "../jwt.constants.js";
 import { JwkRepository } from "../repositories/jwk.repository.js";
-import {
-  JWT_ALGORITHMS,
-  type JwtAlgorithm,
-} from "../types/jwt-algorithm.type.js";
-
-type SignOptions = JwtSignOptions | JwtSignClaimsOptions;
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,7 +30,7 @@ const uuidPattern =
 export class JwtService {
   private readonly issuer: string;
   private readonly jwks: ResolvedJwtOptions;
-  private readonly inflightKeyCreation = new Map<JwtAlgorithm, Promise<Jwk>>();
+  private inflightKeyCreation?: Promise<Jwk>;
 
   constructor(
     private readonly jwkRepository: JwkRepository,
@@ -53,15 +46,18 @@ export class JwtService {
   }
 
   /**
-   * Signs application claims or preserves complete claims from a trusted issuer.
+   * Signs application tokens or complete claims from a trusted protocol issuer.
    * @param payload - Token claims.
-   * @param options - Token type, claim handling and signing key selection.
+   * @param options - Token type and claim handling.
    * @returns The signed token.
-   * @throws {Error} If claims are invalid or the requested key cannot sign.
+   * @throws {Error} If the claims are incomplete or exceed the signing window.
    */
-  async sign(payload: JWTPayload, options: SignOptions): Promise<string> {
+  async sign(
+    payload: JWTPayload,
+    options: JwtSignOptions | JwtSignClaimsOptions,
+  ): Promise<string> {
     if (options?.preserveClaims === true) {
-      return await this.signProtocolClaims(payload, options);
+      return await this.signProtocolClaims(payload, options.type);
     }
     this.assertVerifyOptions(options);
     if (typeof options.subject !== "string" || !options.subject.trim()) {
@@ -74,7 +70,7 @@ export class JwtService {
       throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
     }
 
-    return await this.signWithKey(options, (now) => ({
+    return await this.signWithKey(options.type, (now) => ({
       ...payload,
       iss: this.issuer,
       aud: options.audience,
@@ -84,14 +80,33 @@ export class JwtService {
     }));
   }
 
-  /**
-   * Signs complete claims supplied by a trusted protocol issuer.
-   * @param payload - Complete claims from the issuing protocol.
-   * @param type - Protected JOSE token type.
-   * @returns The signed token.
-   */
-  async signPayload(payload: JWTPayload, type: string): Promise<string> {
-    return await this.sign(payload, { type, preserveClaims: true });
+  private async signProtocolClaims(
+    payload: JWTPayload,
+    type: string,
+  ): Promise<string> {
+    const { iss, aud, sub, iat, exp } = payload;
+    if (
+      !type.trim() ||
+      !iss?.trim() ||
+      !sub?.trim() ||
+      !aud?.length ||
+      typeof iat !== "number" ||
+      typeof exp !== "number" ||
+      !Number.isSafeInteger(iat) ||
+      !Number.isSafeInteger(exp) ||
+      exp <= iat
+    ) {
+      throw new Error("A complete JWT payload and type are required");
+    }
+    if (exp - iat > this.jwks.gracePeriod) {
+      throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
+    }
+    return await this.signWithKey(type, (now) => {
+      if (exp <= now || exp > now + this.jwks.gracePeriod) {
+        throw new Error("JWT expiry is outside the signing window");
+      }
+      return { ...payload, exp };
+    });
   }
 
   async verify(token: string, options: JwtVerifyOptions): Promise<JWTPayload> {
@@ -169,80 +184,40 @@ export class JwtService {
     return new Date(Date.now() - this.jwks.gracePeriod * 1000);
   }
 
-  private async signProtocolClaims(
-    payload: JWTPayload,
-    options: JwtSignClaimsOptions,
-  ): Promise<string> {
-    const { iss, aud, sub, iat, exp } = payload;
-    if (
-      !options.type.trim() ||
-      !iss?.trim() ||
-      !sub?.trim() ||
-      !aud?.length ||
-      typeof iat !== "number" ||
-      typeof exp !== "number" ||
-      !Number.isSafeInteger(iat) ||
-      !Number.isSafeInteger(exp) ||
-      exp <= iat
-    ) {
-      throw new Error("A complete JWT payload and type are required");
-    }
-    if (exp - iat > this.jwks.gracePeriod) {
-      throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
-    }
-    return await this.signWithKey(options, (now) => {
-      if (exp <= now || exp > now + this.jwks.gracePeriod) {
-        throw new Error("JWT expiry is outside the signing window");
-      }
-      return payload;
-    });
-  }
-
   private async signWithKey(
-    options: SignOptions,
-    claims: (now: number) => JWTPayload,
+    type: string,
+    claims: (now: number) => JWTPayload & { exp: number },
   ): Promise<string> {
-    let prepared = await this.prepareSigningKey(options);
-    if (prepared.key.expiresAt.getTime() <= Date.now()) {
-      prepared = await this.prepareSigningKey(options);
+    let prepared = await this.prepareSigningKey();
+    let payload = claims(Math.floor(Date.now() / 1000));
+    if (
+      prepared.key.expiresAt.getTime() + this.jwks.gracePeriod * 1000 <
+      payload.exp * 1000
+    ) {
+      prepared = await this.prepareSigningKey();
+      payload = claims(Math.floor(Date.now() / 1000));
     }
-    const payload = claims(Math.floor(Date.now() / 1000));
     return await new SignJWT(payload)
       .setProtectedHeader({
         alg: prepared.key.publicKey.alg,
         kid: prepared.key.id,
-        typ: options.type,
+        typ: type,
       })
       .sign(prepared.privateKey);
   }
 
-  private async prepareSigningKey(options: JwtSigningKeyOptions): Promise<{
+  private async prepareSigningKey(): Promise<{
     key: Jwk;
     privateKey: CryptoKey;
   }> {
-    const key = await this.findOrCreateSigningKey(options);
+    const key = await this.findOrCreateSigningKey();
     const privateKey = await importPKCS8(key.privateKey, key.publicKey.alg);
     return { key, privateKey };
   }
 
-  private async findOrCreateSigningKey({
-    signingKeyId,
-    signingAlgorithm,
-  }: JwtSigningKeyOptions): Promise<Jwk> {
-    const alg = signingAlgorithm ?? this.jwks.alg;
-    if (!JWT_ALGORITHMS.includes(alg)) {
-      throw new Error("Unsupported JWT signing algorithm");
-    }
-    if (signingKeyId !== undefined && !uuidPattern.test(signingKeyId)) {
-      throw new Error("Invalid JWT signing key ID");
-    }
+  private async findOrCreateSigningKey(): Promise<Jwk> {
     const existing = await this.jwkRepository.findOne(
-      {
-        expiresAt: { $gt: new Date() },
-        ...(signingKeyId === undefined
-          ? { publicKey: { alg } }
-          : { id: signingKeyId }),
-      },
+      { expiresAt: { $gt: new Date() } },
       {
         populate: ["privateKey"],
         orderBy: { createdAt: "desc" },
@@ -252,40 +227,27 @@ export class JwtService {
       },
     );
     if (existing) {
-      if (
-        signingAlgorithm !== undefined &&
-        existing.publicKey.alg !== signingAlgorithm
-      ) {
-        throw new Error(
-          "JWT signing key does not match the requested algorithm",
-        );
-      }
       return existing;
     }
-    if (signingKeyId !== undefined) {
-      throw new Error("JWT signing key is missing or expired");
-    }
+
     if (this.em.isInTransaction()) {
-      return await this.createAndPersistKey(alg);
+      return await this.createAndPersistKey();
     }
 
-    let pending = this.inflightKeyCreation.get(alg);
-    if (!pending) {
-      pending = this.createAndPersistKey(alg).finally(() => {
-        this.inflightKeyCreation.delete(alg);
-      });
-      this.inflightKeyCreation.set(alg, pending);
-    }
-    return await pending;
+    return await (this.inflightKeyCreation ??=
+      this.createAndPersistKey().finally(() => {
+        this.inflightKeyCreation = undefined;
+      }));
   }
 
-  private async createAndPersistKey(alg: JwtAlgorithm): Promise<Jwk> {
-    const key = Object.assign(new Jwk(), await this.createKey(alg));
+  private async createAndPersistKey(): Promise<Jwk> {
+    const key = Object.assign(new Jwk(), await this.createKey());
     await this.jwkRepository.insert(key);
     return key;
   }
 
-  private async createKey(alg: JwtAlgorithm): Promise<RequiredEntityData<Jwk>> {
+  private async createKey(): Promise<RequiredEntityData<Jwk>> {
+    const { alg } = this.jwks;
     const { publicKey, privateKey } = await generateKeyPair(alg, {
       extractable: true,
     });

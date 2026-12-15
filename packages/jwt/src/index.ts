@@ -7,4 +7,4 @@ export type { JwtVerifyOptions } from "./interfaces/jwt-verify-options.interface
 export { DEFAULT_JWKS_PATH, JWKS_PATH } from "./jwt.constants.js";
 export * from "./jwt.module.js";
 export * from "./services/jwt.service.js";
-export type { JwtAlgorithm } from "./types/jwt-algorithm.type.js";
+export * from "./types/jwt-algorithm.type.js";

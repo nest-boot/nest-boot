@@ -3,7 +3,7 @@ title: "JWT 与 JWKS (@nest-boot/jwt)"
 description: "基于数据库持久化密钥对、私钥落盘加密、自动无感轮换与公开 JWKS 端点的非对称 JWT 签发与验签模块。"
 ---
 
-`@nest-boot/jwt` 提供基于非对称签名算法（`Ed25519`、`EdDSA`、`ES256`、`ES512`、`PS256`、`RS256`）的应用级 JWT 签发与验签能力，内置数据库密钥持久化、私钥落盘透明加密、零停机自动密钥轮换，以及公开的 `/.well-known/jwks.json` 发现端点。
+`@nest-boot/jwt` 提供基于非对称签名算法（`Ed25519`、`ES256`、`ES512`）的应用级 JWT 签发与验签能力，内置数据库密钥持久化、私钥落盘透明加密、零停机自动密钥轮换，以及公开的 `/.well-known/jwks.json` 发现端点。
 
 ## 安装
 
@@ -129,14 +129,14 @@ export class ShareLinkTokenService {
 
 签名密钥保存在数据库的 `jwk` 表（`Jwk` 实体）中，采用惰性按需轮换机制，无需额外部署定时任务：
 
-1. **签发期密钥创建与复用（`rotationInterval`，默认 `30` 天）**：调用 `sign()` 时，`JwtService` 按指定算法查询最新的未过期密钥（`expiresAt > now`，并在非事务上下文中合并同一算法的并发创建请求）。若不存在可用签名密钥，则自动生成非对称密钥对（默认 `Ed25519`），通过 `CryptModule`（`context: "jwt"`）加密 PKCS#8 私钥后写入数据库，且设置 `expiresAt = createdAt + rotationInterval`。
-2. **宽限期平滑过渡（`gracePeriod`，默认 `30` 天）**：如果密钥在加载时过期，`JwtService` 会在签发前重新查询。指定 `signingKeyId` 时不会改用其他密钥。旧密钥到达 `expiresAt` 后不再用于签发新令牌，但在 `expiresAt + gracePeriod` 结束前仍会继续包含在 `getJwks()` 中并被 `verify()` 正常接受。
+1. **签发期密钥创建与复用（`rotationInterval`，默认 `30` 天）**：调用 `sign()` 时，`JwtService` 查询最新的未过期密钥（`expiresAt > now`，并在非事务上下文中自动合并并发创建请求）。若不存在可用签名密钥，则自动生成非对称密钥对（默认 `Ed25519`），通过 `CryptModule`（`context: "jwt"`）加密 PKCS#8 私钥后写入数据库，且设置 `expiresAt = createdAt + rotationInterval`。
+2. **宽限期平滑过渡（`gracePeriod`，默认 `30` 天）**：若当前签名密钥的 `expiresAt + gracePeriod` 早于待签发令牌的 `exp`，`JwtService` 会在签发前提前轮换新密钥。旧密钥到达 `expiresAt` 后不再用于签发新令牌，但在 `expiresAt + gracePeriod` 结束前仍会继续包含在 `getJwks()` 中并被 `verify()` 正常接受。
 
 > **重要提示：** 由于密钥在 `expiresAt + gracePeriod` 后彻底退役，`sign()` 会拒绝任何大于 `gracePeriod` 的 `expiresIn`。如需签发更长有效期的令牌，请相应调大 `gracePeriod`。
 
 ## 自定义模块配置
 
-如需自定义 `issuer`、JWKS 路由路径、控制器装饰器、签名算法（`JwtAlgorithm`）或轮换周期，可在 `AppModule`中调用一次 `JwtModule.forRoot(...)` 或 `JwtModule.forRootAsync(...)`：
+如需自定义 `issuer`、JWKS 路由路径、控制器装饰器、签名算法（`"Ed25519" | "ES256" | "ES512"`）或轮换周期，可在 `AppModule`中调用一次 `JwtModule.forRoot(...)` 或 `JwtModule.forRootAsync(...)`：
 
 ```ts title="src/app/app.module.ts"
 import { Module } from "@nestjs/common";
@@ -167,31 +167,30 @@ export class AppModule {}
 
 ### `JwtModuleOptions` 与 `JwtModuleExtrasOptions`
 
-| 选项               | 类型               | 默认值                     | 说明                                                                                                             |
-| ------------------ | ------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `issuer`           | `string`           | `APP_URL`                  | 必填的 JWT `iss` 声明值。若 `issuer` 与 `APP_URL` 均未配置，启动时将抛出错误。                                   |
-| `path`             | `string`           | `"/.well-known/jwks.json"` | 暴露公开 JSON Web Key Set 的HTTP 路径（`VERSION_NEUTRAL`）。                                                     |
-| `decorators`       | `ClassDecorator[]` | `[Public()]`               | 应用于 `JwksController` 的类装饰器数组（支持元数据装饰器与 `@UseGuards` 等增强器）；传 `[]` 则遵循全局认证守卫。 |
-| `alg`              | `JwtAlgorithm`     | `"Ed25519"`                | 选择或创建签名密钥时使用的默认算法。                                                                             |
-| `rotationInterval` | `number`           | `2592000`（30 天）         | 单个签名密钥用于签发新令牌的活跃时长（正整数秒）。                                                               |
-| `gracePeriod`      | `number`           | `2592000`（30 天）         | 签名密钥过期后继续用于 `verify()` 验签并保留在 `getJwks()` 中的宽限时长（非负整数秒）。                          |
+| 选项               | 类型                              | 默认值                     | 说明                                                                                                             |
+| ------------------ | --------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `issuer`           | `string`                          | `APP_URL`                  | 必填的 JWT `iss` 声明值。若 `issuer` 与 `APP_URL` 均未配置，启动时将抛出错误。                                   |
+| `path`             | `string`                          | `"/.well-known/jwks.json"` | 暴露公开 JSON Web Key Set 的HTTP 路径（`VERSION_NEUTRAL`）。                                          |
+| `decorators`       | `ClassDecorator[]`                | `[Public()]`               | 应用于 `JwksController` 的类装饰器数组（支持元数据装饰器与 `@UseGuards` 等增强器）；传 `[]` 则遵循全局认证守卫。 |
+| `alg`              | `"Ed25519" \| "ES256" \| "ES512"` | `"Ed25519"`                | 生成新 `Jwk` 密钥对时使用的非对称 JWS 签名算法。                                                                 |
+| `rotationInterval` | `number`                          | `2592000`（30 天）         | 单个签名密钥用于签发新令牌的活跃时长（正整数秒）。                                                               |
+| `gracePeriod`      | `number`                          | `2592000`（30 天）         | 签名密钥过期后继续用于 `verify()` 验签并保留在 `getJwks()` 中的宽限时长（非负整数秒）。                          |
 
-### `JwtSignOptions`、`JwtSignClaimsOptions` 与 `JwtVerifyOptions`
+### `JwtSignOptions` 与 `JwtVerifyOptions`
 
-| 选项               | 类型           | 适用方法           | 说明                                                                                    |
-| ------------------ | -------------- | ------------------ | --------------------------------------------------------------------------------------- |
-| `type`             | `string`       | `sign`、`verify`   | 非空 JWS `typ` 受保护头部，验签时强制匹配。                                             |
-| `audience`         | `string`       | 默认签发、`verify` | 非空 JWT `aud` 受众声明，验签时强制匹配。                                               |
-| `subject`          | `string`       | 默认签发           | 非空 JWT `sub` 主体声明，标识令牌所属主体。                                             |
-| `expiresIn`        | `number`       | 默认签发           | 令牌有效期（正整数秒，满足 `1 <= expiresIn <= gracePeriod`）。                          |
-| `preserveClaims`   | `boolean`      | `sign`，可选       | 设为 `true` 时由受信任的签发者提供完整声明，省略 `audience`、`subject` 和 `expiresIn`。 |
-| `signingAlgorithm` | `JwtAlgorithm` | `sign`，可选       | 指定本次签发的算法。未指定算法和密钥时使用模块的 `alg`。                                |
-| `signingKeyId`     | `string`       | `sign`，可选       | 仅使用此密钥及其算法。密钥不存在、已过期或与显式指定的算法不匹配时，签发失败。          |
+受信任的签发者可传入 `JwtSignClaimsOptions`，只指定 `type` 和 `preserveClaims: true`。此时 `sign()` 从载荷读取标准声明。下表列出默认签发和验签选项。
+
+| 选项        | 类型     | 适用方法         | 说明                                                           |
+| ----------- | -------- | ---------------- | -------------------------------------------------------------- |
+| `type`      | `string` | `sign`、`verify` | 非空 JWS `typ` 受保护头部，验签时强制匹配。                    |
+| `audience`  | `string` | `sign`、`verify` | 非空 JWT `aud` 受众声明，验签时强制匹配。                      |
+| `subject`   | `string` | `sign`           | 非空 JWT `sub` 主体声明，标识令牌所属主体。                    |
+| `expiresIn` | `number` | `sign`           | 令牌有效期（正整数秒，满足 `1 <= expiresIn <= gracePeriod`）。 |
 
 ### `JwtService`
 
-| 成员      | 签名                                                                | 说明                                                                                      |
-| --------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `sign`    | `(payload: JWTPayload, options: JwtSignOptions \| JwtSignClaimsOptions) => Promise<string>` | 使用活跃的数据库 `Jwk` 签发 JWT，必要时自动惰性创建或轮换密钥。                           |
-| `verify`  | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | 对照活跃期与宽限期内的 `Jwk` 公钥校验令牌；失败时抛出 `UnauthorizedException`。           |
-| `getJwks` | `() => Promise<JSONWebKeySet>`                                      | 返回所有处于活跃期或宽限期内密钥的公开 `JSONWebKeySet`（含 `use: "sig"`、`kid`、`alg`）。 |
+| 成员       | 签名                                                                | 说明                                                                                      |
+| ---------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `sign`     | `(payload: JWTPayload, options: JwtSignOptions \| JwtSignClaimsOptions) => Promise<string>` | 使用活跃的数据库 `Jwk` 签发 JWT，必要时自动惰性创建或轮换密钥。                           |
+| `verify`   | `(token: string, options: JwtVerifyOptions) => Promise<JWTPayload>` | 对照活跃期与宽限期内的 `Jwk` 公钥校验令牌；失败时抛出 `UnauthorizedException`。           |
+| `getJwks`  | `() => Promise<JSONWebKeySet>`                                      | 返回所有处于活跃期或宽限期内密钥的公开 `JSONWebKeySet`（含 `use: "sig"`、`kid`、`alg`）。 |
