@@ -209,13 +209,21 @@ jobs:
       - name: Test packages (${{ matrix.shard }})
         shell: bash
         run: |
-          mapfile -t pkgs < <(find packages -mindepth 1 -maxdepth 1 -type d | sort)
-          shard_index=$(( ${{ strategy.job-index }} ))
+          # Auth fills a runner on its own. Keep the other slow suites apart
+          # and distribute new packages across the remaining runners.
           filters=()
-          for i in "${!pkgs[@]}"; do
-            slot=$(( (i / 4) % 2 == 0 ? i % 4 : 3 - (i % 4) ))
-            if (( slot == shard_index )); then
-              filters+=(--filter "./${pkgs[$i]}")
+          other=0
+          for manifest in packages/*/package.json; do
+            package=${manifest%/package.json}
+            case "$package" in
+              packages/auth) slot=0 ;;
+              packages/database) slot=1 ;;
+              packages/file) slot=2 ;;
+              packages/eslint|packages/job-history) slot=3 ;;
+              *) slot=$(( 1 + other++ % 3 )) ;;
+            esac
+            if (( slot == ${{ strategy.job-index }} )); then
+              filters+=(--filter "./$package")
             fi
           done
           pnpm -r "${filters[@]}" --if-present test:cov

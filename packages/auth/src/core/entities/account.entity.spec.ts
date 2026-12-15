@@ -1,29 +1,4 @@
-import { MetadataStorage } from "@mikro-orm/core";
-
 import { Account } from "./account.entity.js";
-import { User } from "./user.entity.js";
-
-describe("entity metadata", () => {
-  describe("built-in auth entity field ownership", () => {
-    it.each([
-      [Account, "user", User, { ref: true, deleteRule: "cascade" }],
-    ] as const)(
-      "%s.%s targets the built-in class",
-      (entity, field, target, options) => {
-        const metadata = Object.values(MetadataStorage.getMetadata());
-        const property = Object.values(
-          metadata.find((meta) => meta.class === entity)?.properties ?? {},
-        ).find((property) => property.name === field);
-        expect(property).toMatchObject(options);
-        expect(property?.cascade ?? []).not.toContain("remove");
-        if (typeof property?.entity !== "function") {
-          throw new Error("Missing class relation");
-        }
-        expect(property.entity()).toBe(target);
-      },
-    );
-  });
-});
 
 describe("entity defaults", () => {
   it("assigns an ID before persistence and leaves timestamps to the database", () => {

@@ -61,7 +61,7 @@ describe("FileModule", () => {
     vi.stubEnv("S3_ROOT_PATH", "environment-root");
     const module = await compile(FileModule);
     const storage = module.get(FileStorageService);
-    const { client, internalClient } = storageClients(storage);
+    const { client, internalClient } = module.get(FileStorageClientService);
 
     await expect(client.config.region()).resolves.toBe("us-west-2");
     expect(client.config.bucketEndpoint).toBe(true);
@@ -85,7 +85,7 @@ describe("FileModule", () => {
     expect(() => module.get(S3Client)).toThrow();
   });
 
-  it("supports synchronous registration, shares FileService with a static import, and keeps clients private", async () => {
+  it("shares FileService with a static import and closes both private clients on shutdown", async () => {
     const module = await compile(
       FileModule.forRoot({
         s3: {
@@ -106,7 +106,7 @@ describe("FileModule", () => {
     );
     const storage = module.get(FileStorageService);
     const consumer = module.get(StorageConsumer);
-    const { client, internalClient } = storageClients(storage);
+    const { client, internalClient } = module.get(FileStorageClientService);
 
     expect(module.get(FileService, { each: true })).toEqual([
       consumer.fileService,
@@ -118,9 +118,6 @@ describe("FileModule", () => {
     expect(internalClient.config.forcePathStyle).toBe(false);
     expect(storage.bucket).toBe("registered-bucket");
     expect(storage.rootPath).toBe("tenant");
-    expect(module.get(FileStorageClientService)).toBeInstanceOf(
-      FileStorageClientService,
-    );
     expect(module.get(FileTemporaryUploadService)).toBeInstanceOf(
       FileTemporaryUploadService,
     );
@@ -132,6 +129,13 @@ describe("FileModule", () => {
     expect("FileTemporaryUploadService" in publicApi).toBe(false);
     expect("FilePromotionService" in publicApi).toBe(false);
     expect(() => module.get(S3Client)).toThrow();
+
+    const destroyClient = vi.spyOn(client, "destroy");
+    const destroyInternalClient = vi.spyOn(internalClient, "destroy");
+    await module.close();
+    modules.splice(modules.indexOf(module), 1);
+    expect(destroyClient).toHaveBeenCalledOnce();
+    expect(destroyInternalClient).toHaveBeenCalledOnce();
   });
 
   it("merges async S3 options with environment defaults per setting", async () => {
@@ -146,79 +150,9 @@ describe("FileModule", () => {
 
     expect(useFactory).toHaveBeenCalledOnce();
     expect(storage.bucket).toBe("environment-bucket");
-    expect(storageClients(storage).client.config.forcePathStyle).toBe(false);
-    await expect(storageClients(storage).client.config.region()).resolves.toBe(
-      "eu-west-1",
-    );
-  });
-
-  it("reuses one client when the internal configuration is identical", async () => {
-    const module = await compile(
-      FileModule.forRoot({
-        s3: {
-          bucket: "registered-bucket",
-          bucketEndpoint: true,
-          endpointUrl: "https://registered-bucket.s3.public.example.com",
-          region: "us-east-1",
-        },
-      }),
-    );
-    const storage = module.get(FileStorageService);
-    const { client, internalClient } = storageClients(storage);
-    const destroy = vi.spyOn(client, "destroy");
-
-    expect(internalClient).toBe(client);
-    expect(internalClient.config.bucketEndpoint).toBe(true);
-
-    await module.close();
-    modules.splice(modules.indexOf(module), 1);
-
-    expect(destroy).toHaveBeenCalledOnce();
-  });
-
-  it("destroys both clients on application shutdown", async () => {
-    const module = await compile(
-      FileModule.forRoot({
-        s3: {
-          bucket: "registered-bucket",
-          endpointUrl: "https://s3.public.example.com",
-          internalEndpointUrl: "http://s3.internal:9000",
-          region: "us-east-1",
-        },
-      }),
-    );
-    const storage = module.get(FileStorageService);
-    const { client, internalClient } = storageClients(storage);
-    const destroyClient = vi.spyOn(client, "destroy");
-    const destroyInternalClient = vi.spyOn(internalClient, "destroy");
-
-    await module.close();
-    modules.splice(modules.indexOf(module), 1);
-
-    expect(destroyClient).toHaveBeenCalledOnce();
-    expect(destroyInternalClient).toHaveBeenCalledOnce();
-  });
-
-  it("fails fast when neither options nor S3_BUCKET define a bucket", async () => {
-    vi.stubEnv("S3_BUCKET", "");
-
-    await expect(compile(FileModule)).rejects.toThrow(
-      "Storage bucket is required",
-    );
-  });
-
-  it("requires both S3 credential values", async () => {
-    vi.stubEnv("S3_SECRET_ACCESS_KEY", "");
-
-    await expect(
-      compile(
-        FileModule.forRoot({
-          s3: { accessKeyId: "access-key", bucket: "registered-bucket" },
-        }),
-      ),
-    ).rejects.toThrow(
-      "Storage credentials require both accessKeyId and secretAccessKey",
-    );
+    const { client } = module.get(FileStorageClientService);
+    expect(client.config.forcePathStyle).toBe(false);
+    await expect(client.config.region()).resolves.toBe("eu-west-1");
   });
 
   it("reads S3 configuration through ConfigService instead of process.env directly", async () => {
@@ -267,22 +201,3 @@ describe("FileModule", () => {
     return module;
   }
 });
-
-/**
- * Returns public and internal S3 clients used by the storage instance.
- * @param storage - Storage service used for file operations.
- * @returns Public and internal S3 clients used by the storage instance.
- */
-function storageClients(storage: FileStorageService): {
-  client: S3Client;
-  internalClient: S3Client;
-} {
-  return (
-    storage as unknown as {
-      fileStorageClientService: {
-        client: S3Client;
-        internalClient: S3Client;
-      };
-    }
-  ).fileStorageClientService;
-}

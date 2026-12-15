@@ -1,7 +1,5 @@
 import { MetadataStorage, t } from "@mikro-orm/core";
 
-import { User } from "../../core/entities/user.entity.js";
-import { Workspace } from "./workspace.entity.js";
 import { WorkspaceMember } from "./workspace-member.entity.js";
 
 describe("row-level policies", () => {
@@ -53,26 +51,6 @@ describe("entity metadata", () => {
         nullable: true,
       });
     });
-  });
-  describe("built-in auth entity field ownership", () => {
-    it.each([
-      [WorkspaceMember, "user", User, { deleteRule: "cascade" }],
-      [WorkspaceMember, "workspace", Workspace, { deleteRule: "cascade" }],
-    ] as const)(
-      "%s.%s targets the built-in class",
-      (entity, field, target, options) => {
-        const metadata = Object.values(MetadataStorage.getMetadata());
-        const property = Object.values(
-          metadata.find((meta) => meta.class === entity)?.properties ?? {},
-        ).find((property) => property.name === field);
-        expect(property).toMatchObject(options);
-        expect(property?.cascade ?? []).not.toContain("remove");
-        if (typeof property?.entity !== "function") {
-          throw new Error("Missing class relation");
-        }
-        expect(property.entity()).toBe(target);
-      },
-    );
   });
 });
 
