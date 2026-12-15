@@ -61,7 +61,7 @@ export class AuditModule {
 
 ## 执行顺序与路径匹配
 
-- `dependencies` 接收已注册的中间件类。管理器先挂载依赖项，再挂载依赖它的中间件。依赖缺失或循环会导致启动失败。每个中间件仍按自己的规则匹配请求。
+- `dependencies` 接收已注册的中间件类。管理器先挂载依赖类的所有实例，再挂载依赖它们的中间件。依赖缺失或循环会导致启动失败。每个中间件仍按自己的规则匹配请求。
 - 省略 `include` 时匹配所有请求，空数组不匹配任何请求。`exclude` 优先。
 - 字符串匹配绝对路径及其子路径。例如 `/api` 匹配 `/api/users`，不会匹配 `/apiary`。路径模式可以使用命名通配符，如 `/files/{*path}`。
 - 对象形式的 `{ path: "/users/:id", method: RequestMethod.GET }` 精确匹配指定方法和路径模式。从 `@nestjs/common` 导入 `RequestMethod`。

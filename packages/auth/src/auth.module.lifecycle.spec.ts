@@ -55,16 +55,16 @@ function getAuthProvider() {
 }
 
 /**
- * Returns authentication module and middleware resolved from the test container.
+ * Resolves the auth handler in a test container.
  * @param auth - Configured Better Auth instance.
  * @param options - Configuration for this operation.
  * @param middlewareManager - Manager that registers request middleware.
  * @param authMiddleware - Middleware that populates the request identity.
- * @returns Authentication module and middleware resolved from the test container.
+ * @returns The handler registered by the core module.
  */
 async function createAuthModule(
   auth: unknown,
-  options: unknown,
+  options: AuthModuleOptions,
   middlewareManager: unknown,
   authMiddleware: AuthMiddleware,
 ) {
@@ -77,7 +77,7 @@ async function createAuthModule(
       },
       {
         provide: MODULE_OPTIONS_TOKEN,
-        useValue: options,
+        useValue: resolveAuthModuleOptions(options, ConfigService.instance),
       },
       {
         provide: MiddlewareManager,
@@ -90,10 +90,7 @@ async function createAuthModule(
       AuthHandlerMiddleware,
     ],
   }).compile();
-  return {
-    authModule: moduleRef.get(AuthCoreModule),
-    authHandlerMiddleware: moduleRef.get(AuthHandlerMiddleware),
-  };
+  return moduleRef.get(AuthHandlerMiddleware);
 }
 
 const {
@@ -475,9 +472,8 @@ describe("AuthModule lifecycle", () => {
       api: {},
     };
     const authMiddleware = {} as AuthMiddleware;
-    Object.setPrototypeOf(authMiddleware, AuthMiddleware.prototype);
     const middlewareManager = { use: vi.fn() };
-    const { authHandlerMiddleware } = await createAuthModule(
+    const authHandlerMiddleware = await createAuthModule(
       auth,
       {
         basePath: "/auth",
@@ -505,9 +501,8 @@ describe("AuthModule lifecycle", () => {
       api: {},
     };
     const authMiddleware = {} as AuthMiddleware;
-    Object.setPrototypeOf(authMiddleware, AuthMiddleware.prototype);
     const middlewareManager = { use: vi.fn() };
-    const { authHandlerMiddleware } = await createAuthModule(
+    const authHandlerMiddleware = await createAuthModule(
       auth,
       {},
       middlewareManager,

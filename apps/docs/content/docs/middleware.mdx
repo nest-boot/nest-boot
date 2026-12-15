@@ -61,7 +61,7 @@ export class AuditModule {
 
 ## Ordering and path matching
 
-- `dependencies` takes classes of registered middleware. The manager visits each prerequisite before its dependent and rejects missing or circular dependencies at startup. Each handler still checks its own route filters.
+- `dependencies` takes classes of registered middleware. All instances of each required class are mounted before their dependent. Missing or circular dependencies prevent startup. Each handler still checks its own route filters.
 - Omit `include` to run on every request. An empty list matches nothing. A matching `exclude` takes precedence.
 - Strings match an absolute path and its descendants. For example, `/api` matches `/api/users` and skips `/apiary`. Use a named wildcard such as `/files/{*path}` for a path pattern.
 - An object such as `{ path: "/users/:id", method: RequestMethod.GET }` matches the specified method and exact path pattern. Import `RequestMethod` from `@nestjs/common`.

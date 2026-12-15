@@ -9,11 +9,9 @@ import {
 } from "better-auth";
 
 import type { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
-import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { AuthContextService } from "../services/auth-context.service.js";
 import type { UserDeletionService } from "../services/user-deletion.service.js";
-import { assertAuthBaseURL } from "./assert-auth-base-url.util.js";
-import { resolveAuthBasePath } from "./resolve-auth-base-path.util.js";
+import type { ResolvedAuthModuleOptions } from "../types/resolved-auth-module-options.type.js";
 import { resolveBetterAuthOptions } from "./resolve-better-auth-options.util.js";
 
 /**
@@ -31,7 +29,7 @@ import { resolveBetterAuthOptions } from "./resolve-better-auth-options.util.js"
  * @internal
  */
 export function createAuthInstance(
-  options: AuthModuleOptions = {},
+  options: ResolvedAuthModuleOptions,
   orm: MikroORM,
   mailer: Mailer,
   hashService: HashService,
@@ -43,7 +41,6 @@ export function createAuthInstance(
 ): ReturnType<typeof betterAuth> {
   // OAuth feature resources may refer to controllers whose prefix is set after
   // NestFactory.create(). Resolve them at initialization, even after an early read.
-  const basePath = resolveAuthBasePath(options.basePath);
   let instance: ReturnType<typeof betterAuth> | undefined;
   const getInstance = () => {
     if (!instance) {
@@ -57,7 +54,6 @@ export function createAuthInstance(
         grants,
         jwtPlugin,
       );
-      assertAuthBaseURL(config.baseURL, basePath);
       instance = betterAuth<BetterAuthOptions>(config);
     }
     return instance;

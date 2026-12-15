@@ -4,15 +4,15 @@ import { randomUUID } from "node:crypto";
 import { EntityManager } from "@mikro-orm/core";
 import type { MikroORM } from "@mikro-orm/pglite";
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
-import { type FactoryProvider, ForbiddenException } from "@nestjs/common";
+import { ForbiddenException } from "@nestjs/common";
 import type { Request } from "express";
 
+import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import { AuthCoreModule } from "../../src/auth-core.module.js";
 import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
-import { AUTH_TOKEN } from "../../src/core/constants/auth.constants.js";
 import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
 import { createAuthInstance } from "../../src/core/utils/create-auth-instance.util.js";
+import { resolveAuthModuleOptions } from "../../src/core/utils/resolve-auth-module-options.util.js";
 import {
   Account,
   AuthMiddleware,
@@ -61,7 +61,7 @@ describe("Auth services and native RLS boundaries", () => {
     });
     const admin = orm.em.fork();
     const backend = createAuthInstance(
-      options,
+      resolveAuthModuleOptions(options, createConfigStub({})),
       orm,
       { sendMail: vi.fn() } as never,
       {} as never,
@@ -219,35 +219,6 @@ describe("Auth services and native RLS boundaries", () => {
   it.each([false, true])(
     "revalidates request identity after a real password reset (revoke=%s)",
     async (revoke) => {
-      interface ResetBackend {
-        api: {
-          signUpEmail(options: {
-            body: {
-              name: string;
-              email: string;
-              password: string;
-            };
-          }): Promise<{
-            user: {
-              id: string;
-            };
-            token: string | null;
-          }>;
-          requestPasswordReset(options: {
-            body: {
-              email: string;
-            };
-          }): Promise<unknown>;
-          resetPassword(options: {
-            body: {
-              token: string;
-              newPassword: string;
-            };
-          }): Promise<{
-            status: boolean;
-          }>;
-        };
-      }
       let resetToken = "";
       const options: AuthModuleOptions = {
         features: { workspace: true },
@@ -268,23 +239,15 @@ describe("Auth services and native RLS boundaries", () => {
           },
         },
       };
-      const providers = Reflect.getMetadata(
-        "providers",
-        AuthCoreModule,
-      ) as FactoryProvider<ResetBackend>[];
-      const factory = providers.find(
-        (provider) => provider.provide === AUTH_TOKEN,
-      );
       const admin = orm.em.fork();
-      assert(factory);
-      const backend = factory.useFactory(
-        options,
+      const backend = createAuthInstance(
+        resolveAuthModuleOptions(options, createConfigStub({})),
         orm,
-        { sendMail: vi.fn() },
-        {},
+        { sendMail: vi.fn() } as never,
+        {} as never,
         new UserDeletionService(testRepositories(admin).user, admin),
-        createTestAuthContext(orm?.em, options),
-      ) as ResetBackend;
+        createTestAuthContext(orm.em, options),
+      );
       const email = `${randomUUID()}@example.test`;
       const signedUp = await backend.api.signUpEmail({
         body: { name: "Reset actor", email, password: "old-password" },
@@ -394,37 +357,14 @@ describe("Auth services and native RLS boundaries", () => {
       };
       const admin = orm.em.fork();
       const em = orm.em.fork({ session: { role: "anonymous" } });
-      const factory = (
-        Reflect.getMetadata("providers", AuthCoreModule) as FactoryProvider[]
-      ).find((provider) => provider.provide === AUTH_TOKEN);
-      assert(factory);
-      const backend = factory.useFactory(
-        options,
-        { em },
-        { sendMail: vi.fn() },
-        {},
+      const backend = createAuthInstance(
+        resolveAuthModuleOptions(options, createConfigStub({})),
+        { em } as MikroORM,
+        { sendMail: vi.fn() } as never,
+        {} as never,
         new UserDeletionService(testRepositories(admin).user, admin),
-        createTestAuthContext({ em }?.em, options),
-      ) as {
-        api: {
-          signUpEmail(input: {
-            body: {
-              email: string;
-              name: string;
-              password: string;
-            };
-            returnHeaders: true;
-          }): Promise<{
-            headers: Headers;
-            response: {
-              user: {
-                id: string;
-              };
-              token: string;
-            };
-          }>;
-        };
-      };
+        createTestAuthContext(em, options),
+      );
       const registered = await backend.api.signUpEmail({
         body: {
           email: `${randomUUID()}@example.test`,

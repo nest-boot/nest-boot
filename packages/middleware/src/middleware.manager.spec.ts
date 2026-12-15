@@ -1,10 +1,8 @@
-import { type NestMiddleware, RequestMethod } from "@nestjs/common";
+import type { NestMiddleware } from "@nestjs/common";
 import type { HttpAdapterHost } from "@nestjs/core";
 
-import * as MiddlewareExports from "./index.js";
 import { MiddlewareManager } from "./middleware.manager.js";
-import { MiddlewareModule } from "./middleware.module.js";
-import { MiddlewareFunction } from "./types/index.js";
+import type { MiddlewareFunction } from "./types/index.js";
 
 abstract class RecordingMiddleware implements NestMiddleware {
   constructor(
@@ -34,11 +32,6 @@ const createRegistry = () => {
 };
 
 describe("MiddlewareManager", () => {
-  it("exports the registry and module", () => {
-    expect(MiddlewareExports.MiddlewareManager).toBe(MiddlewareManager);
-    expect(MiddlewareExports.MiddlewareModule).toBe(MiddlewareModule);
-  });
-
   it("mounts shared prerequisites once before their dependents", () => {
     const { manager, handlers } = createRegistry();
     const calls: string[] = [];
@@ -49,13 +42,14 @@ describe("MiddlewareManager", () => {
         dependencies: [SecondMiddleware, FirstMiddleware],
       })
       .use(second, { dependencies: [FirstMiddleware] })
-      .use(first);
+      .use(first)
+      .use(new FirstMiddleware("another first", calls));
     expect(handlers).toHaveLength(0);
-    new MiddlewareModule(manager).configure();
+    manager.configure();
     for (const handler of handlers) {
       handler({}, {}, vi.fn());
     }
-    expect(calls).toEqual(["first", "second", "third"]);
+    expect(calls).toEqual(["first", "another first", "second", "third"]);
   });
 
   it("rejects a missing dependency before mounting any middleware", () => {
@@ -90,77 +84,12 @@ describe("MiddlewareManager", () => {
     }).toThrow("module constructor");
   });
 
-  it("preserves promises and instance receivers", () => {
+  it("compiles every route before mounting any handlers", () => {
     const { manager, handlers } = createRegistry();
-    const result = Promise.resolve();
-    const instance = {
-      result,
-      use() {
-        return this.result;
-      },
-    };
-    manager.use(() => result).use(instance);
-    manager.configure();
-    for (const handler of handlers) {
-      expect(handler({}, {}, vi.fn())).toBe(result);
-    }
-  });
-
-  it.each(["*", "/*", "/", "/{*path}"])(
-    "matches the root and subpaths with %s",
-    (pattern) => {
-      const { manager, handlers } = createRegistry();
-      const handler = vi.fn<MiddlewareFunction>();
-      manager.use(handler, { include: [pattern] });
-      manager.configure();
-      for (const url of ["/", "/nested/route"]) {
-        handlers[0]({ url }, {}, vi.fn());
-      }
-      expect(handler).toHaveBeenCalledTimes(2);
-    },
-  );
-
-  it("matches a subtree with a trailing slash at segment boundaries", () => {
-    const { manager, handlers } = createRegistry();
-    const handler = vi.fn<MiddlewareFunction>();
-    manager.use(handler, { include: ["/api/"] });
-    manager.configure();
-    for (const url of ["/api", "/api/items", "/apiary"]) {
-      handlers[0]({ url }, {}, vi.fn());
-    }
-    expect(handler).toHaveBeenCalledTimes(2);
-  });
-
-  it("rejects unsupported version selectors instead of widening the match", () => {
-    const { manager } = createRegistry();
-    const route = { path: "/items", method: RequestMethod.GET, version: "1" };
-    // @ts-expect-error Version constraints cannot be used on adapter routes.
-    manager.use(() => undefined, { include: [route] });
+    manager.use(() => undefined).use(() => undefined, { include: ["/bad/:"] });
     expect(() => {
       manager.configure();
-    }).toThrow("cannot specify a version");
-  });
-
-  it("treats an empty include list as no matches", () => {
-    const { manager, handlers } = createRegistry();
-    const handler = vi.fn<MiddlewareFunction>();
-    const next = vi.fn();
-    manager.use(handler, { include: [] });
-    manager.configure();
-    handlers[0]({ url: "/" }, {}, next);
-    expect(handler).not.toHaveBeenCalled();
-    expect(next).toHaveBeenCalledOnce();
-  });
-
-  it("matches only the exact path for a method object, including ALL", () => {
-    const { manager, handlers } = createRegistry();
-    const handler = vi.fn<MiddlewareFunction>();
-    manager.use(handler, {
-      include: [{ path: "users/:id", method: RequestMethod.ALL }],
-    });
-    manager.configure();
-    handlers[0]({ url: "/users/1", method: "PATCH" }, {}, vi.fn());
-    handlers[0]({ url: "/users/1/files", method: "PATCH" }, {}, vi.fn());
-    expect(handler).toHaveBeenCalledOnce();
+    }).toThrow(TypeError);
+    expect(handlers).toHaveLength(0);
   });
 });

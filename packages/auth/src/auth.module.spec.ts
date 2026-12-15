@@ -285,27 +285,6 @@ describe("AuthModule", () => {
     expect(auth.api).toEqual({});
     expect(mockBetterAuth).toHaveBeenCalledOnce();
   });
-  it.each(["api", "options", "$context"])(
-    "keeps the same HTTP path after an early %s read",
-    async (property) => {
-      const config = new ApplicationConfig();
-      const options = { secret };
-      const auth = getAuthProvider().useFactory(
-        options,
-        { em: {} },
-        undefined,
-        undefined,
-        undefined,
-        createTestAuthContext({}, options),
-        config,
-      );
-      Reflect.get(auth, property);
-      config.setGlobalPrefix("api");
-      await (auth as unknown as OnModuleInit).onModuleInit();
-      expect(auth.options.basePath).toBe("/api/auth");
-      expect(mockBetterAuth.mock.calls.at(-1)?.[0].basePath).toBe("/api/auth");
-    },
-  );
   it("preserves an empty public URL for standalone backend creation", () => {
     const options = { secret, baseURL: "" };
     const auth = getAuthProvider().useFactory(

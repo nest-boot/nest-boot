@@ -22,7 +22,10 @@ function compileRoute(route: MiddlewareRoute) {
       "Middleware routes use absolute paths and cannot specify a version.",
     );
   }
-  const method = subtree ? RequestMethod.ALL : route.method;
+  const method =
+    subtree || route.method === RequestMethod.ALL
+      ? null
+      : RequestMethod[route.method];
   const path = subtree ? route : route.path;
   const absolute = path.startsWith("/") ? path : "/" + path;
   const pattern = subtree ? absolute.replace(/\/+$/, "") || "/" : absolute;
@@ -30,7 +33,7 @@ function compileRoute(route: MiddlewareRoute) {
     end: !subtree,
   });
   return (pathname: string, verb: string | undefined) =>
-    (method === RequestMethod.ALL || RequestMethod[method] === verb) &&
+    (method === null || method === verb) &&
     ((subtree && pattern === "/") || regexp.test(pathname));
 }
 
@@ -45,20 +48,23 @@ export function createMiddlewareHandler(
   middleware: MiddlewareInstanceOrFunction,
   options: MiddlewareOptions = {},
 ): MiddlewareFunction<IncomingMessage & { originalUrl?: string }> {
+  const handler =
+    typeof middleware === "function"
+      ? middleware
+      : middleware.use.bind(middleware);
   const include = options.include?.map(compileRoute);
   const exclude = options.exclude?.map(compileRoute);
+  if (!include && !exclude?.length) {
+    return handler;
+  }
   return (req, res, next) => {
-    if (include || exclude) {
-      const pathname = (req.originalUrl ?? req.url ?? "/").split("?", 1)[0];
-      const matches = (test: ReturnType<typeof compileRoute>) =>
-        test(pathname, req.method);
-      if ((include && !include.some(matches)) || exclude?.some(matches)) {
-        next();
-        return;
-      }
+    const pathname = (req.originalUrl ?? req.url ?? "/").split("?", 1)[0];
+    const matches = (test: ReturnType<typeof compileRoute>) =>
+      test(pathname, req.method);
+    if ((include && !include.some(matches)) || exclude?.some(matches)) {
+      next();
+      return;
     }
-    return "use" in middleware
-      ? middleware.use(req, res, next)
-      : middleware(req, res, next);
+    return handler(req, res, next);
   };
 }

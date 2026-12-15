@@ -1,4 +1,6 @@
-import { Injectable, type NestMiddleware, type Type } from "@nestjs/common";
+/// <reference lib="es2024.collection" />
+
+import { Injectable } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 
 import type { MiddlewareOptions } from "./interfaces/index.js";
@@ -68,13 +70,10 @@ export class MiddlewareManager {
    * @throws {Error} If a dependency is missing or circular.
    */
   private orderedMiddleware(): MiddlewareInstanceOrFunction[] {
-    const byType = new Map<Type<NestMiddleware>, NestMiddleware>();
-    for (const middleware of this.registrations.keys()) {
-      if (typeof middleware === "object") {
-        byType.set(middleware.constructor as Type<NestMiddleware>, middleware);
-      }
-    }
-
+    const byType = Map.groupBy(
+      this.registrations.keys(),
+      (middleware) => middleware.constructor,
+    );
     const ordered = new Set<MiddlewareInstanceOrFunction>();
     const visiting = new Set<MiddlewareInstanceOrFunction>();
     const visit = (middleware: MiddlewareInstanceOrFunction) => {
@@ -87,13 +86,15 @@ export class MiddlewareManager {
       visiting.add(middleware);
       for (const type of this.registrations.get(middleware)?.dependencies ??
         []) {
-        const dependency = byType.get(type);
-        if (!dependency) {
+        const dependencies = byType.get(type);
+        if (!dependencies) {
           throw new Error(
             `Dependency middleware ${type.name} is not registered`,
           );
         }
-        visit(dependency);
+        for (const dependency of dependencies) {
+          visit(dependency);
+        }
       }
       visiting.delete(middleware);
       ordered.add(middleware);

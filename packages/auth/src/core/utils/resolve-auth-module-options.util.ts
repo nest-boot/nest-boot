@@ -7,6 +7,7 @@ import type { AuthModuleOptions } from "../interfaces/auth-module-options.interf
 import type { AuthModuleSocialProvider } from "../interfaces/auth-module-social-provider.interface.js";
 import type { AuthModuleProvider } from "../types/auth-module-provider.type.js";
 import type { AuthModuleSocialProviderId } from "../types/auth-module-social-provider-id.type.js";
+import type { ResolvedAuthModuleOptions } from "../types/resolved-auth-module-options.type.js";
 import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js";
 import { createOidcConfig } from "./create-oidc-config.util.js";
 import { createSocialProvidersConfig } from "./create-social-providers-config.util.js";
@@ -30,7 +31,7 @@ export function resolveAuthModuleOptions(
   configService: ConfigService,
   featureResources: readonly (string | OAuthResourceOptions)[] = [],
   applicationConfig?: ApplicationConfig,
-): AuthModuleOptions {
+): ResolvedAuthModuleOptions {
   const rawOptions = options ?? {};
 
   const secret =
@@ -111,6 +112,7 @@ export function resolveAuthModuleOptions(
 
   return {
     ...resolved,
+    basePath: `/${(rawOptions.basePath ?? "/api/auth").replace(/^\/+|\/+$/g, "")}`,
     ...(appName !== undefined ? { appName } : {}),
     ...(baseURL !== undefined ? { baseURL } : {}),
     ...(apiKey !== undefined ? { apiKey } : {}),
