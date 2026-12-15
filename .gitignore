@@ -293,7 +293,7 @@ dist
 
 # graphql
 schema.gql
-!examples/server/schema.gql
+!examples/project-manager/schema.gql
 
 # Local Git worktrees
 .worktrees/

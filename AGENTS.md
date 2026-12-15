@@ -5,8 +5,7 @@
 ## Workspace Topology
 
 - `packages/*` — 36 publishable `@nest-boot/*` framework packages, governed by `@nest-boot/eslint/library`.
-- `examples/server` — Reference Nest Boot v8 backend (MikroORM 7.2, PostgreSQL RLS, GraphQL, BullMQ, Mastra), governed by `@nest-boot/eslint/app`.
-- `examples/client` — Reference React + Vite + TanStack Router + GraphQL Codegen + Playwright frontend.
+- `examples/project-manager` — Full-stack project manager with Nest Boot, GraphQL, PostgreSQL RLS and Mastra in `src/` and TanStack Start, Apollo and Playwright in `web/`.
 - `examples/tanstack-start` — Single-process Nest Express + TanStack Start example with `src/app/`, `web/`, and server functions backed by RequestContext.
 - `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs Next.js documentation site (`/llms.txt`, `/llms-full.txt`).
 - `.agents/skills/*` — Official AI Agent Skills (single upstream source of truth; validated together with docs snippets by `pnpm skills:check`).
