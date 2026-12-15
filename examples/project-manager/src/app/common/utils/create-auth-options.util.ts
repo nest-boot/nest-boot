@@ -75,7 +75,6 @@ export function createAuthOptions(
     },
 
     oauthProvider: {
-      resources: [new URL(appUrl).origin],
       allowedPermissions: memberPermissions,
       defaultPermissions: ['project-management:read'],
     },

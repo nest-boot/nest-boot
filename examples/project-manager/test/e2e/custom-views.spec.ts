@@ -11,8 +11,49 @@ import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 describe('Workspace custom views (e2e)', () => {
   const ctx = createPostgresE2eContext();
   const { gql } = ctx;
-  const { createAuthenticatedUser, createWorkspace, workspaceIssueStatuses } =
-    createWorkspaceAuthHelpers(ctx);
+  const {
+    createAuthenticatedUser,
+    createUserApiKey,
+    createWorkspace,
+    workspaceIssueStatuses,
+  } = createWorkspaceAuthHelpers(ctx);
+
+  it('lets readers manage their private views without granting sharing rights', async () => {
+    const owner = await createAuthenticatedUser('View owner');
+    const workspace = await createWorkspace(owner, 'Saved views');
+    const { apiKey } = await createUserApiKey(owner, {
+      name: 'View reader',
+      permissions: ['PROJECT_MANAGEMENT__READ'],
+    });
+    const scope = { bearerToken: apiKey, workspaceId: workspace.id };
+    const created = await gql(
+      'mutation { createWorkspaceCustomView(input: { resourceType: PROJECT, name: "Mine", definition: {} }) { id shared } }',
+      scope,
+    );
+    expect(
+      created.body.data?.createWorkspaceCustomView.shared,
+      created.text,
+    ).toBe(false);
+    const id = created.body.data.createWorkspaceCustomView.id;
+    const reader = { ...scope, variables: { id } };
+    const updated = await gql(
+      'mutation($id: ID!) { updateWorkspaceCustomView(input: { id: $id, name: "Updated" }) { name } }',
+      reader,
+    );
+    expect(updated.body.data?.updateWorkspaceCustomView.name).toBe('Updated');
+    const denied = await gql(
+      'mutation($id: ID!) { updateWorkspaceCustomView(input: { id: $id, shared: true }) { shared } }',
+      reader,
+    );
+    expect(denied.body.errors?.[0]?.extensions.code, denied.text).toBe(
+      'FORBIDDEN',
+    );
+    const deleted = await gql(
+      'mutation($id: ID!) { deleteWorkspaceCustomView(id: $id) }',
+      reader,
+    );
+    expect(deleted.body.data?.deleteWorkspaceCustomView).toBe(id);
+  });
 
   it('applies an Issue view to root lists, counts and project issues, preserving project scope and filter costs', async () => {
     const owner = await createAuthenticatedUser('Issue views');

@@ -418,7 +418,7 @@ async function seedAuthFixtures(): Promise<void> {
       `);
       await client.query(
         "insert into oauth_client_resource (id, client_id, resource_id) values (gen_random_uuid(), 'e2e-client', $1)",
-        [appUrl.replace(/\/$/, "")],
+        [new URL("/mcp", appUrl).href],
       );
       await client.query(
         `update "user" set roles = array['admin'], email_verified = true where email = $1`,

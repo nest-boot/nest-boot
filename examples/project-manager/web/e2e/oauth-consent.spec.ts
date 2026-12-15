@@ -12,10 +12,10 @@ const read = "project-management:read";
 const all = read + " project-management:write offline_access";
 
 async function prepareConsent(page: Page, request: APIRequestContext) {
-  const challenge = await request.post("/api/");
+  const challenge = await request.post("/mcp");
   expect(challenge.status()).toBe(401);
   const metadataUrl = new URL(
-    "/.well-known/oauth-protected-resource",
+    "/.well-known/oauth-protected-resource/mcp",
     challenge.url(),
   );
   expect(challenge.headers()["www-authenticate"]).toContain(
@@ -23,7 +23,7 @@ async function prepareConsent(page: Page, request: APIRequestContext) {
   );
   const metadata = await request.get(metadataUrl.href);
   const { resource } = await metadata.json();
-  expect(resource).toBe(new URL(metadata.url()).origin);
+  expect(resource).toBe(new URL("/mcp", metadata.url()).href);
   const email = uniqueSeed("oauth") + "@example.com";
   await registerUserByApi(page.request, { name: "OAuth user", email });
   const workspace = await createWorkspaceByApi(page, "Example workspace");

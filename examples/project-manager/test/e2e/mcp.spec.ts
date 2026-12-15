@@ -58,27 +58,20 @@ describe('Workspace MCP', () => {
   it('binds access and refresh tokens to the selected OAuth resource', async () => {
     const owner = await createAuthenticatedUser('MCP resource owner');
     const workspace = await createWorkspace(owner, 'MCP resource');
-    const appGrant = await createWorkspaceOAuthGrant(ctx, owner, workspace);
-    await rpc()
-      .set('Authorization', 'Bearer ' + appGrant.accessToken)
-      .expect(401);
     const { accessToken, client_id, resource, refreshToken } =
-      await createWorkspaceOAuthGrant(
-        ctx,
-        owner,
-        workspace,
-        read + ' offline_access',
-        '/mcp',
-      );
+      await createWorkspaceOAuthGrant(ctx, owner, workspace);
     const bearer = 'Bearer ' + accessToken;
     const claims = decodeJwt(accessToken);
     expect(claims.aud).toBe('http://127.0.0.1/mcp');
     expect(Number(claims.exp) - Number(claims.iat)).toBe(900);
-    await request(ctx.baseUrl)
-      .post('/graphql')
-      .set('Authorization', bearer)
-      .send({ query: '{ __typename }' })
-      .expect(401);
+    for (const path of ['/graphql', '/agent/chat']) {
+      await request(ctx.baseUrl)
+        .post(path)
+        .set('Authorization', bearer)
+        .set('Cookie', toCookieHeader(owner.cookies))
+        .send({})
+        .expect(401);
+    }
     const refresh = await request(ctx.baseUrl)
       .post('/api/auth/oauth2/token')
       .type('form')
@@ -95,18 +88,13 @@ describe('Workspace MCP', () => {
       .set('Authorization', 'Bearer ' + refreshed)
       .expect(200);
 
-    // The same client may register both endpoints, but this grant covers only MCP.
-    await ctx.migrationOrm.em.execute(
-      'insert into oauth_client_resource (id,client_id,resource_id) values(gen_random_uuid(),?,?)',
-      [client_id, appGrant.resource],
-    );
     const switched = await request(ctx.baseUrl)
       .post('/api/auth/oauth2/token')
       .type('form')
       .send({
         grant_type: 'refresh_token',
         client_id,
-        resource: appGrant.resource,
+        resource: new URL(resource).origin,
         refresh_token: refresh.body.refresh_token,
       })
       .expect(400);
@@ -127,7 +115,6 @@ describe('Workspace MCP', () => {
       owner,
       workspace,
       read,
-      '/mcp',
     );
     const bearer = 'Bearer ' + accessToken;
     await rpc()

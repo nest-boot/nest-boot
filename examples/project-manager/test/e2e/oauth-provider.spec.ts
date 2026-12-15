@@ -16,10 +16,11 @@ describe('Workspace OAuth provider', () => {
   const { createAuthenticatedUser, createWorkspace } =
     createWorkspaceAuthHelpers(ctx);
   const read = 'project-management:read';
-  const query = () =>
+  const listTools = () =>
     request(ctx.baseUrl)
-      .post('/graphql')
-      .send({ query: 'query { __typename }' });
+      .post('/mcp')
+      .set('Accept', 'application/json, text/event-stream')
+      .send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
 
   it('pairs the configured GraphQL scopes with their OAuth values', async () => {
     const user = await createAuthenticatedUser('OAuth scopes');
@@ -35,13 +36,12 @@ describe('Workspace OAuth provider', () => {
 
   it('advertises CIMD and rejects dynamic registration', async () => {
     const owner = await createAuthenticatedUser('OAuth discovery');
-    const metadataPath = '/.well-known/oauth-protected-resource';
-    const challenge = await request(ctx.baseUrl).post('/api').expect(401);
-    expect(challenge.headers['www-authenticate']).toContain(
-      'resource_metadata="http://127.0.0.1' + metadataPath + '"',
-    );
+    await request(ctx.baseUrl)
+      .get('/.well-known/oauth-protected-resource')
+      .expect(404);
+    const metadataPath = '/.well-known/oauth-protected-resource/mcp';
     const metadata = await request(ctx.baseUrl).get(metadataPath).expect(200);
-    expect(metadata.body.resource).toBe('http://127.0.0.1');
+    expect(metadata.body.resource).toBe('http://127.0.0.1/mcp');
     await request(ctx.baseUrl).head(metadataPath).expect(200);
     const issuer = await request(ctx.baseUrl)
       .get('/.well-known/oauth-authorization-server/api/auth')
@@ -99,48 +99,9 @@ describe('Workspace OAuth provider', () => {
     );
   });
 
-  it('lets readers manage their private views without granting sharing rights', async () => {
-    const owner = await createAuthenticatedUser('View owner');
-    const workspace = await createWorkspace(owner, 'Saved views');
-    const { accessToken } = await createWorkspaceOAuthGrant(
-      ctx,
-      owner,
-      workspace,
-      read,
-    );
-    const created = await ctx.gql(
-      'mutation { createWorkspaceCustomView(input: { resourceType: PROJECT, name: "Mine", definition: {} }) { id shared } }',
-      { bearerToken: accessToken },
-    );
-    expect(
-      created.body.data?.createWorkspaceCustomView.shared,
-      created.text,
-    ).toBe(false);
-    const id = created.body.data.createWorkspaceCustomView.id;
-    const reader = { bearerToken: accessToken, variables: { id } };
-    const updated = await ctx.gql(
-      'mutation($id: ID!) { updateWorkspaceCustomView(input: { id: $id, name: "Updated" }) { name } }',
-      reader,
-    );
-    expect(updated.body.data?.updateWorkspaceCustomView.name).toBe('Updated');
-    const denied = await ctx.gql(
-      'mutation($id: ID!) { updateWorkspaceCustomView(input: { id: $id, shared: true }) { shared } }',
-      reader,
-    );
-    expect(denied.body.errors?.[0]?.extensions.code, denied.text).toBe(
-      'FORBIDDEN',
-    );
-    const deleted = await ctx.gql(
-      'mutation($id: ID!) { deleteWorkspaceCustomView(id: $id) }',
-      reader,
-    );
-    expect(deleted.body.data?.deleteWorkspaceCustomView).toBe(id);
-  });
-
   it('binds PKCE, consent and refresh to one live membership', async () => {
     const owner = await createAuthenticatedUser('OAuth owner');
     const workspace = await createWorkspace(owner, 'OAuth');
-    const foreign = await createWorkspace(owner, 'Foreign workspace');
     const cookie = toCookieHeader(owner.cookies);
 
     const em = ctx.migrationOrm.em;
@@ -186,42 +147,16 @@ describe('Workspace OAuth provider', () => {
       azp: client_id,
     });
     const bearer = 'Bearer ' + accessToken;
-    const createProject =
-      'mutation { createProject(input: { name: "OAuth project" }) { id } }';
-    const created = await ctx.gql(createProject, {
-      cookies: owner.cookies,
-      workspaceId: workspace.id,
-    });
-    const id = created.body.data.createProject.id;
-    const delegated = { bearerToken: accessToken, workspaceId: foreign.id };
-    const project = await ctx.gql(
-      'query($id: ID!) { project(id: $id) { id } }',
-      {
-        ...delegated,
-        variables: { id },
-      },
-    );
-    expect(project.body.data?.project, project.text).toEqual({ id });
-    // A simultaneous owner session must not widen the delegated permissions.
-    const write = await ctx.gql(createProject, {
-      ...delegated,
-      cookies: owner.cookies,
-    });
-    expect(write.body.errors?.[0]?.extensions.code, write.text).toBe(
-      'FORBIDDEN',
-    );
-    const sessions = await ctx.gql(
-      'query { currentUser { sessions { edges { node { id } } } } }',
-      delegated,
-    );
-    expect(sessions.body.errors?.[0]?.extensions.code, sessions.text).toBe(
-      'FORBIDDEN',
-    );
-    await request(ctx.baseUrl)
-      .post('/graphql')
+    // An owner session must not widen the read-only MCP grant.
+    const list = await listTools()
+      .set('Cookie', cookie)
+      .set('Authorization', bearer)
+      .expect(200);
+    expect(list.text).toContain('"name":"count_issues"');
+    expect(list.text).not.toContain('create_issue');
+    await listTools()
       .set('Cookie', cookie)
       .set('Authorization', bearer + 'invalid')
-      .send({ query: createProject })
       .expect(401);
     const refresh = await request(ctx.baseUrl)
       .post('/api/auth/oauth2/token')
@@ -236,7 +171,7 @@ describe('Workspace OAuth provider', () => {
     const refreshedToken = String(refresh.body.access_token);
     const rotated = await jwtVerify(refreshedToken, keys, verification);
     expect(rotated.payload.member_id).toBe(member.id);
-    await query()
+    await listTools()
       .set('Authorization', 'Bearer ' + refreshedToken)
       .expect(200);
     // Reconnect with the same client and workspace but withdraw offline access.
@@ -273,28 +208,28 @@ describe('Workspace OAuth provider', () => {
     expect(revoked.body).not.toHaveProperty('access_token');
     expect(revoked.body).not.toHaveProperty('refresh_token');
     expect(revoked.status).toBe(400);
-    await query().set('Authorization', bearer).expect(200);
+    await listTools().set('Authorization', bearer).expect(200);
     await em.execute(
       'update oauth_client set disabled=true where client_id=?',
       [client_id],
     );
-    await query().set('Authorization', bearer).expect(403);
+    await listTools().set('Authorization', bearer).expect(403);
     await em.execute(
       'update oauth_client set disabled=false where client_id=?',
       [client_id],
     );
-    await query().set('Authorization', bearer).expect(200);
+    await listTools().set('Authorization', bearer).expect(200);
     await em.execute(
       "update workspace_member set status='DISABLED' where id=?",
       [member.id],
     );
-    await query().set('Authorization', bearer).expect(403);
+    await listTools().set('Authorization', bearer).expect(403);
     await em.execute("update workspace_member set status='ACTIVE' where id=?", [
       member.id,
     ]);
     await em.execute('delete from oauth_consent where client_id=?', [
       client_id,
     ]);
-    await query().set('Authorization', bearer).expect(403);
+    await listTools().set('Authorization', bearer).expect(403);
   });
 });

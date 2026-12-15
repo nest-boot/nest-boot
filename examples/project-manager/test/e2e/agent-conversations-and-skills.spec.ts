@@ -15,7 +15,6 @@ import {
   waitForServer,
 } from '../postgres-server.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
-import { createWorkspaceOAuthGrant } from '../workspace-oauth.fixture.js';
 
 const agentConversationHistory = `
   query AgentConversationHistory($id: ID!, $last: Int = 40, $before: String) {
@@ -284,15 +283,11 @@ describe('Agent conversations and skills (e2e)', () => {
       JSON.stringify(secondContext.filter(({ role }) => role === 'user')),
     ).not.toContain(firstScript.scriptId);
 
-    const { accessToken } = await createWorkspaceOAuthGrant(
-      ctx,
-      owner,
-      workspace,
-    );
     const followUp = { scriptId: randomUUID(), calls: [] };
     await request(ctx.baseUrl)
       .post('/agent/chat')
-      .set('Authorization', `Bearer ${accessToken}`)
+      .set('Authorization', `Bearer ${personal.apiKey}`)
+      .set('x-workspace', workspace.id)
       .send(agentChatBody(JSON.stringify(followUp), firstId))
       .expect(200);
     const firstContext =

@@ -25,12 +25,6 @@ Declare resource URLs in the root module or add them through
 and authorization requests return `invalid_target`. The MCP module registers
 its own endpoint automatically.
 
-To register the site origin, set `resources: [new URL(appUrl).origin]`.
-For this resource, the challenge endpoint is the API root
-(`/api` by default, or the configured Nest prefix). The public resource
-identifier stays at the site origin. This keeps the home page available at `/`.
-Resources with their own path, such as `/mcp`, use that path for challenges.
-
 Use the public origin for `baseURL`, `AUTH_URL`, or its `APP_URL` fallback, such
 as `https://example.com`. A full URL with a pathname is accepted only when that
 pathname matches the effective auth path (for example,

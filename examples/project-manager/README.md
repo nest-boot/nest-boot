@@ -35,8 +35,7 @@ The configured `AuthModule` provides
 all authentication, session, user, workspace, member, invitation and API-key
 operations, with cookie sessions and Service authorization preserved.
 Nest and the web UI share an origin without a global prefix. Better Auth uses
-`/api/auth`. The OAuth challenge for the application resource stays at `/api`,
-leaving `/` and `/auth/login` available to the web router. Discovery, JWKS and
+`/api/auth`. The web router handles `/` and `/auth/login`. Discovery, JWKS and
 file links use `/.well-known/` and `/files/`.
 Entities, connections, enums and resolvers live in `packages/auth/src` and use
 concrete class references. Both the runtime ORM configuration and the migration
@@ -48,9 +47,9 @@ the example sends acceptance links with the globally configured Mailer.
 
 ## Workspace OAuth
 
-Set `APP_URL` and `AUTH_URL` to the same origin. The example explicitly registers the site origin in `oauthProvider.resources` for GraphQL and Agent requests. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${APP_URL}` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
+Set `APP_URL` and `AUTH_URL` to the same origin. The only OAuth resource is `${APP_URL}/mcp`, registered automatically by `MastraMcpModule`. Use a session or an appropriate API key for GraphQL and Agent requests. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${APP_URL}/mcp` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
 
-OAuth access tokens for the application root expire after 15 minutes. Better Auth’s OAuth Provider supplies the claims. The internal `jwt()` plugin signs them with `@nest-boot/jwt`. OAuth discovery points to `/.well-known/jwks.json`. The server reads public keys directly from `JwtService` during verification. The server resolves the workspace from the token's live membership and ignores workspace headers and cookies for OAuth.
+OAuth access tokens for MCP expire after 15 minutes. Better Auth’s OAuth Provider supplies the claims. The internal `jwt()` plugin signs them with `@nest-boot/jwt`. OAuth discovery points to `/.well-known/jwks.json`. The server reads public keys directly from `JwtService` during verification. The server resolves the workspace from the token's live membership and ignores workspace headers and cookies for OAuth.
 
 ## Workspace MCP
 
@@ -183,8 +182,8 @@ role needs permission to create tables in the `mastra` schema.
 The workspace agent persists conversations, messages, and working memory
 through MikroORM in `agent_conversation`, `agent_message`, and `agent_memory`
 in the application database. Conversation, message, and memory resource IDs use
-UUIDv7. Each user has one memory resource per workspace. Sessions, user API keys
-and OAuth grants for that user share conversation history and working memory.
+UUIDv7. Each user has one memory resource per workspace. Sessions and user API keys
+for that user share conversation history and working memory.
 Workspace and system API keys cannot access chat or conversations.
 
 ```bash
