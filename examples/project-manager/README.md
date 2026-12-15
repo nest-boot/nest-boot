@@ -48,7 +48,7 @@ the example sends acceptance links with the globally configured Mailer.
 
 ## Workspace OAuth
 
-Set `APP_URL` and `AUTH_URL` to the same origin. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${APP_URL}` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
+Set `APP_URL` and `AUTH_URL` to the same origin. The example explicitly registers the site origin in `oauthProvider.resources` for GraphQL and Agent requests. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${APP_URL}` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
 
 OAuth access tokens for the application root expire after 15 minutes. Better Auth’s OAuth Provider supplies the claims. The internal `jwt()` plugin signs them with `@nest-boot/jwt`. OAuth discovery points to `/.well-known/jwks.json`. The server reads public keys directly from `JwtService` during verification. The server resolves the workspace from the token's live membership and ignores workspace headers and cookies for OAuth.
 

@@ -16,7 +16,14 @@ applies it to `/auth`. For example, `api` gives `/api/auth` and `v1` gives
 `forRootAsync()` use the final mount for sign-in, sessions, provider callbacks
 and email links.
 
-For a site-root OAuth resource, the challenge endpoint is the API root
+Workspace OAuth starts with `oauthProvider.resources` set to `[]` by default.
+Declare resource URLs in the root module or add them through
+`AuthModule.forFeature()`. With no resources the issuer still serves discovery,
+and authorization requests return `invalid_target`. The MCP module registers
+its own endpoint automatically.
+
+To register the site origin, set `resources: [new URL(appUrl).origin]`.
+For this resource, the challenge endpoint is the API root
 (`/api` by default, or the configured Nest prefix). The public resource
 identifier stays at the site origin. This keeps the home page available at `/`.
 Resources with their own path, such as `/mcp`, use that path for challenges.

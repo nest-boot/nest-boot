@@ -42,7 +42,7 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
     }
     if (!hasOAuthProvider(options)) {
       throw new Error(
-        "Set AUTH_URL or APP_URL to resolve the OAuth resource and consent page, or configure both URLs explicitly",
+        "Set APP_URL, AUTH_URL or oauthProvider.consentPage to resolve the OAuth consent page",
       );
     }
     const provider: ResolvedOAuthProviderOptions = options.oauthProvider;

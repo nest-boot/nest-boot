@@ -3,17 +3,76 @@ import { randomBytes } from "node:crypto";
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { DatabaseModule } from "@nest-boot/database";
 import { JwtModule } from "@nest-boot/jwt";
-import { Module } from "@nestjs/common";
+import { Module, type Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
 import { AuthModule } from "../../src/auth.module.js";
 import { AuthService } from "../../src/core/services/auth.service.js";
 
-it("discovers the application, feature resources and issuer keys behind an API prefix", async () => {
+const baseURL = "https://auth.example";
+const path = "/.well-known/keys.json";
+const root = "/.well-known/oauth-protected-resource";
+
+/**
+ * Creates an OAuth issuer without any root resource registrations.
+ * @param features - Modules that contribute protected resources.
+ * @returns A Nest application ready to configure and start.
+ */
+async function createApp(...features: Type[]) {
   const secret = randomBytes(32).toString("hex");
-  const baseURL = "https://auth.example";
-  const path = "/.well-known/keys.json";
   vi.stubEnv("APP_SECRET", secret);
+  const module = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        entities: [],
+      }),
+      JwtModule.forRootAsync({ path, useFactory: () => ({ issuer: baseURL }) }),
+      AuthModule.forRoot({
+        baseURL,
+        secret,
+        features: { workspace: true, oauthProvider: true },
+        oauthProvider: {
+          allowedPermissions: ["workspace:read", "workspace:update"],
+        },
+      }),
+      ...features,
+    ],
+  }).compile();
+  return module.createNestApplication();
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+it("starts an issuer with no resources and rejects unregistered targets", async () => {
+  const app = await createApp();
+  try {
+    await app.listen(0, "127.0.0.1");
+    const origin = await app.getUrl();
+    const issuer = await fetch(
+      origin + "/.well-known/oauth-authorization-server/api/auth",
+    );
+    expect(await issuer.json()).toMatchObject({
+      issuer: baseURL + "/api/auth",
+    });
+    expect((await fetch(origin + root)).status).toBe(404);
+    expect((await fetch(origin + "/api")).status).toBe(404);
+    const denied = await fetch(
+      origin +
+        "/api/auth/oauth2/authorize?" +
+        new URLSearchParams({ resource: baseURL }).toString(),
+    );
+    expect(denied.status).toBe(400);
+    expect(await denied.json()).toMatchObject({ error: "invalid_target" });
+  } finally {
+    await app.close();
+  }
+});
+
+it("discovers only registered feature resources behind an API prefix", async () => {
   const mcp = baseURL + "/api/mcp";
   const featureAuth = Symbol("featureAuth");
   @Module({
@@ -38,26 +97,7 @@ it("discovers the application, feature resources and issuer keys behind an API p
   })
   class ToolsModule {}
 
-  const module = await Test.createTestingModule({
-    imports: [
-      DatabaseModule.forRoot({
-        driver: PgliteDriver,
-        dbName: "memory://",
-        entities: [],
-      }),
-      JwtModule.forRootAsync({ path, useFactory: () => ({ issuer: baseURL }) }),
-      AuthModule.forRoot({
-        baseURL,
-        secret,
-        features: { workspace: true, oauthProvider: true },
-        oauthProvider: {
-          allowedPermissions: ["workspace:read", "workspace:update"],
-        },
-      }),
-      ToolsModule,
-    ],
-  }).compile();
-  const app = module.createNestApplication();
+  const app = await createApp(ToolsModule);
   try {
     expect(app.get(featureAuth)).toBe(app.get(AuthService));
     app.setGlobalPrefix("api", {
@@ -77,12 +117,7 @@ it("discovers the application, feature resources and issuer keys behind an API p
       issuer: baseURL + "/api/auth",
       jwks_uri: baseURL + path,
     });
-    const root = "/.well-known/oauth-protected-resource";
-    const metadata = await fetch(origin + root);
-    expect(await metadata.json()).toMatchObject({
-      resource: baseURL,
-      scopes_supported: ["workspace:read", "workspace:update"],
-    });
+    expect((await fetch(origin + root)).status).toBe(404);
     for (const route of ["/api/workspace/tools", "/standalone"]) {
       const metadata = await fetch(origin + root + route);
       expect(await metadata.json()).toMatchObject({
@@ -121,7 +156,6 @@ it("discovers the application, feature resources and issuer keys behind an API p
     const keys = await fetch(origin + path);
     expect(await keys.json()).toEqual({ keys: expect.any(Array) });
   } finally {
-    vi.unstubAllEnvs();
     await app.close();
   }
 });

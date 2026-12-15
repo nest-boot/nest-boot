@@ -50,8 +50,7 @@ export function resolveAuthModuleOptions(
   const resolved: AuthModuleOptions = { ...rawOptions };
   if (rawOptions.features?.oauthProvider && provider) {
     const publicURL = appURL ?? (baseURL && new URL(baseURL).origin);
-    const roots =
-      provider.resources ?? (publicURL ? [publicURL.replace(/\/$/, "")] : []);
+    const roots = provider.resources ?? [];
     resolved.oauthProvider = {
       ...provider,
       // Nest sets its global prefix after constructing the options provider.

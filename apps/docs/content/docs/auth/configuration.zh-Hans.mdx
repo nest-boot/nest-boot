@@ -150,9 +150,9 @@ export class AppModule {}
 
 开启 `features.workspace` 和 `features.oauthProvider` 后，应用可签发工作区访问令牌。`providers` 仍用于通过外部身份提供商登录。
 
-站点根资源的 OAuth 认证入口位于 `/api`，设置 Nest 全局前缀时使用该前缀。资源标识仍为站点源地址，首页 `/` 可由前端处理。带路径的资源（如 `/mcp`）在各自路径返回认证质询。
+显式注册站点源地址为资源后，OAuth 认证入口位于 `/api`，设置 Nest 全局前缀时使用该前缀。资源标识仍为站点源地址，首页 `/` 可由前端处理。带路径的资源（如 `/mcp`）在各自路径返回认证质询。
 
-- `oauthProvider.resources` 默认包含 `APP_URL`，不追加全局前缀。未设置 `APP_URL` 时使用认证服务的源地址。根模块显式配置的列表会替换默认值，功能模块通过 `AuthModule.forFeature({ oauthProvider: { resources } })` 追加资源。导入该功能模块后即可注入共享的认证服务。功能模块也可以传入 `/tools` 这样的控制器路径。Auth 会应用 Nest 全局前缀和排除规则，再结合应用源地址生成公开地址。
+- `oauthProvider.resources` 默认为 `[]`。资源列表为空时服务仍能启动，授权请求会返回 `invalid_target`。要注册站点根资源，可设置 `resources: [new URL(appUrl).origin]`。功能模块通过 `AuthModule.forFeature({ oauthProvider: { resources } })` 追加资源。导入该功能模块后即可注入共享的认证服务。功能模块也可以传入 `/tools` 这样的控制器路径。Auth 会应用 Nest 全局前缀和排除规则，再结合应用源地址生成公开地址。
 - 每项可以是完整 URL 或 `OAuthResourceOptions` 对象。对象必须提供 `identifier`，可选 `name`、`accessTokenTtl`、`refreshTokenTtl` 和 `allowedScopes`。有效期以秒为单位，只能缩短全局上限。资源范围只能取自可委托权限和 `offline_access`。显式限制范围时，若需刷新令牌，请包含 `offline_access`。
 - 每个资源使用独立路径。除本机回环地址外，请使用 HTTPS。请求按最长匹配的路径段选择资源，每次授权仅请求一个资源。例如，注册 `https://app.example/api/mcp` 后，客户端通过 `/.well-known/oauth-protected-resource/api/mcp` 获取元数据。应用根资源的令牌不能访问该路径。
 - 客户端必须在授权请求中传入匹配的 `resource` 参数。缺失时服务端返回 `invalid_target`。如需用户重新登录，可传入 `prompt=login` 或 `max_age=0`。
