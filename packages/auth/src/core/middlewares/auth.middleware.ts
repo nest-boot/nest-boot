@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   type NestMiddleware,
+  type OnModuleInit,
   Optional,
   UnauthorizedException,
 } from "@nestjs/common";
@@ -28,8 +29,8 @@ import { resolveAuthBasePath } from "../utils/resolve-auth-base-path.util.js";
 
 /** Resolves and publishes the authentication context for an incoming HTTP request. */
 @Injectable()
-export class AuthMiddleware implements NestMiddleware {
-  private readonly oauthResources;
+export class AuthMiddleware implements NestMiddleware, OnModuleInit {
+  private oauthResources?: ReturnType<AuthMiddleware["resolveResources"]>;
 
   /**
    * Creates the authentication-context middleware.
@@ -50,13 +51,19 @@ export class AuthMiddleware implements NestMiddleware {
     @Optional()
     private readonly oAuthAuthenticationService?: OAuthAuthenticationService,
     private readonly applicationConfig?: ApplicationConfig,
-  ) {
-    const provider: ResolvedOAuthProviderOptions | undefined = hasOAuthProvider(
-      options,
-    )
-      ? options.oauthProvider
-      : undefined;
-    this.oauthResources = provider?.resources
+  ) {}
+
+  /** Bind public resource paths after the application configures its global prefix. */
+  onModuleInit(): void {
+    this.oauthResources = this.resolveResources();
+  }
+
+  private resolveResources() {
+    if (!hasOAuthProvider(this.options)) {
+      return;
+    }
+    const provider: ResolvedOAuthProviderOptions = this.options.oauthProvider;
+    return provider.resources
       .map((resource) => {
         const url = new URL(resource.identifier);
         const permissions = oauthResourcePermissions(

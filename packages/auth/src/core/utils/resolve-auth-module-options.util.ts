@@ -1,4 +1,5 @@
 import type { ConfigService } from "@nest-boot/config";
+import type { ApplicationConfig } from "@nestjs/core";
 
 import type { OAuthResourceOptions } from "../../oauth-provider/interfaces/oauth-resource-options.interface.js";
 import type { AuthModuleOAuthProvider } from "../interfaces/auth-module-oauth-provider.interface.js";
@@ -10,6 +11,7 @@ import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js"
 import { createOidcConfig } from "./create-oidc-config.util.js";
 import { createSocialProvidersConfig } from "./create-social-providers-config.util.js";
 import { resolveApiKeyOptions } from "./resolve-api-key-options.util.js";
+import { resolveAuthBasePath } from "./resolve-auth-base-path.util.js";
 import { resolveEmailAndPasswordOptions } from "./resolve-email-and-password-options.util.js";
 import { splitAuthProviders } from "./split-auth-providers.util.js";
 import { validateAuthOptions } from "./validate-auth-options.util.js";
@@ -19,6 +21,7 @@ import { validateAuthOptions } from "./validate-auth-options.util.js";
  * @param options - Explicit authentication module options, if provided.
  * @param configService - Nest Boot ConfigService instance.
  * @param featureResources - Resources added by feature modules.
+ * @param applicationConfig - Nest prefix and exclusions for feature controller paths.
  * @returns Validated authentication options with defaults and OAuth providers normalized.
  * @internal
  */
@@ -26,6 +29,7 @@ export function resolveAuthModuleOptions(
   options: AuthModuleOptions | undefined,
   configService: ConfigService,
   featureResources: readonly (string | OAuthResourceOptions)[] = [],
+  applicationConfig?: ApplicationConfig,
 ): AuthModuleOptions {
   const rawOptions = options ?? {};
 
@@ -50,9 +54,18 @@ export function resolveAuthModuleOptions(
       provider.resources ?? (publicURL ? [publicURL.replace(/\/$/, "")] : []);
     resolved.oauthProvider = {
       ...provider,
-      resources: [...roots, ...featureResources].map((entry) =>
-        typeof entry === "string" ? { identifier: entry } : entry,
-      ),
+      // Nest sets its global prefix after constructing the options provider.
+      get resources() {
+        const features = featureResources.map((entry) =>
+          typeof entry === "string" && entry.startsWith("/")
+            ? new URL(resolveAuthBasePath(entry, applicationConfig), publicURL)
+                .href
+            : entry,
+        );
+        return [...roots, ...features].map((entry) =>
+          typeof entry === "string" ? { identifier: entry } : entry,
+        );
+      },
       consentPage:
         provider.consentPage ??
         (publicURL && new URL("/oauth/consent", publicURL).href),

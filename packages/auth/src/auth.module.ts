@@ -9,6 +9,7 @@ import {
   ConfigurableModuleClass,
 } from "./auth.module-definition.js";
 import { AuthCoreModule } from "./auth-core.module.js";
+import { AuthFeatureModule } from "./auth-feature.module.js";
 import {
   DEFAULT_USER_PERMISSIONS,
   DEFAULT_USER_ROLES,
@@ -37,14 +38,14 @@ export class AuthModule extends ConfigurableModuleClass {
    * Adds protected resources to the application's OAuth provider.
    * @param options - Resource registrations for this feature.
    * @param options.oauthProvider - Additional OAuth resources.
-   * @param options.oauthProvider.resources - Public resource URLs or policies.
-   * @returns The feature module with access to the shared auth services.
+   * @param options.oauthProvider.resources - Controller paths, public resource URLs or policies.
+   * @returns Resource registrations for the application’s active OAuth provider.
    */
   static forFeature(options: {
     oauthProvider: { resources: readonly (string | OAuthResourceOptions)[] };
   }): DynamicModule {
     return {
-      module: AuthModule,
+      module: AuthFeatureModule,
       providers: [
         { provide: OAUTH_RESOURCES, useValue: options.oauthProvider.resources },
       ],

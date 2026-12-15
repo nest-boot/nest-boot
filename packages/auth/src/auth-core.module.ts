@@ -141,11 +141,13 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
         { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
         ConfigService,
         DiscoveryService,
+        ApplicationConfig,
       ],
       useFactory: (
         options: AuthModuleOptions | undefined,
         config: ConfigService,
         discovery: DiscoveryService,
+        applicationConfig: ApplicationConfig,
       ) =>
         resolveAuthModuleOptions(
           options,
@@ -159,6 +161,7 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
                     instance as readonly (string | OAuthResourceOptions)[],
                 )
             : [],
+          applicationConfig,
         ),
     },
     {

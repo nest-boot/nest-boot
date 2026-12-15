@@ -41,16 +41,6 @@ export function createAuthInstance(
   grants?: OAuthGrantService,
   jwtPlugin?: BetterAuthPlugin,
 ): ReturnType<typeof betterAuth> {
-  const config = resolveBetterAuthOptions(
-    options,
-    orm,
-    mailer,
-    hashService,
-    userDeletionService,
-    authContext,
-    grants,
-    jwtPlugin,
-  );
   // NestFactory.create() resolves providers before callers can setGlobalPrefix().
   // Reconcile early service reads with the final mount at app.init(). Afterwards
   // the mount is fixed, just like Nest's registered middleware routes.
@@ -62,13 +52,25 @@ export function createAuthInstance(
       initializedBasePath ??
       resolveAuthBasePath(options.basePath, applicationConfig);
     if (!instance || instanceBasePath !== basePath) {
+      const config = resolveBetterAuthOptions(
+        options,
+        orm,
+        mailer,
+        hashService,
+        userDeletionService,
+        authContext,
+        grants,
+        jwtPlugin,
+      );
+      if (!applicationConfig) {
+        assertAuthBaseURL(config.baseURL, basePath);
+      }
       instance = betterAuth<BetterAuthOptions>({ ...config, basePath });
       instanceBasePath = basePath;
     }
     return instance;
   };
   if (!applicationConfig) {
-    assertAuthBaseURL(config.baseURL, resolveAuthBasePath(options.basePath));
     return getInstance();
   }
   const handler: ReturnType<typeof betterAuth>["handler"] = (request) =>
@@ -96,8 +98,9 @@ export function createAuthInstance(
         options.basePath,
         applicationConfig,
       );
-      assertAuthBaseURL(config.baseURL, initializedBasePath);
-      await getInstance().$context;
+      const auth = getInstance();
+      assertAuthBaseURL(auth.options.baseURL, initializedBasePath);
+      await auth.$context;
     },
   };
   return deferred;

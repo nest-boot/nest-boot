@@ -32,6 +32,8 @@ it("discovers the application, feature resources and issuer keys behind an API p
       AuthModule.forFeature({
         oauthProvider: {
           resources: [
+            "/workspace/tools",
+            "/standalone",
             {
               identifier: mcp,
               name: "Workspace MCP",
@@ -46,7 +48,9 @@ it("discovers the application, feature resources and issuer keys behind an API p
   }).compile();
   const app = module.createNestApplication();
   try {
-    app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });
+    app.setGlobalPrefix("api", {
+      exclude: ["/.well-known/{*path}", "/standalone"],
+    });
     await app.listen(0, "127.0.0.1");
     const orm = app.get(MikroORM);
     await orm.em.execute("create role anonymous");
@@ -67,6 +71,14 @@ it("discovers the application, feature resources and issuer keys behind an API p
       resource: baseURL,
       scopes_supported: ["workspace:read", "workspace:update"],
     });
+    for (const route of ["/api/workspace/tools", "/standalone"]) {
+      const metadata = await fetch(origin + root + route);
+      expect(await metadata.json()).toMatchObject({
+        resource: baseURL + route,
+        scopes_supported: ["workspace:read", "workspace:update"],
+      });
+    }
+    expect((await fetch(origin + root + "/workspace/tools")).status).toBe(404);
     const mcpMetadata = await fetch(origin + root + "/api/mcp");
     expect(await mcpMetadata.json()).toMatchObject({
       resource: mcp,

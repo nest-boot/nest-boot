@@ -21,19 +21,9 @@ export function createResourceHandler(
     oauthProviderResourceClient(auth).getActions();
   const discovery = "/.well-known/oauth-authorization-server";
   const root = "/.well-known/oauth-protected-resource";
-  const resources = new Map(
-    options.resources.map((resource) => {
-      const path = new URL(resource.identifier).pathname;
-      return [path === "/" ? root : root + path, resource];
-    }),
-  );
   return async (request) => {
     const pathname = new URL(request.url).pathname;
-    const resource = resources.get(pathname);
-    if (!resource && (pathname === root || pathname.startsWith(root + "/"))) {
-      return new Response(null, { status: 404 });
-    }
-    if (!resource) {
+    if (pathname !== root && !pathname.startsWith(root + "/")) {
       const response = await auth.handler(request);
       if (
         request.method !== "GET" ||
@@ -53,6 +43,13 @@ export function createResourceHandler(
         },
         response.headers,
       );
+    }
+    const resourcePath = pathname.slice(root.length) || "/";
+    const resource = options.resources.find(
+      ({ identifier }) => new URL(identifier).pathname === resourcePath,
+    );
+    if (!resource) {
+      return new Response(null, { status: 404 });
     }
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response(null, {
