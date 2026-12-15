@@ -34,6 +34,68 @@ export class AppModule {}
 
 `path`、`decorators` 和 `studio` 放在 `forRoot` 或 `forRootAsync` 顶层；异步工厂可提供 `bodyLimitOptions` 等适配器配置。仅需运行时服务时，导入 `MastraModule` 即可。
 
+## 工作区 MCP
+
+在应用中安装 `@nest-boot/mastra-mcp`。该包已包含 `@mastra/mcp`，并提供单例 `MastraMcpServerFactory`，为每个通过认证和工作区检查的请求创建原生 [MCPServer](https://mastra.ai/reference/tools/mcp-server)。
+
+```bash
+pnpm add @nest-boot/mastra-mcp
+```
+
+```ts title="src/app/app.module.ts"
+import { MastraModule } from "@nest-boot/mastra";
+import { MastraMcpModule } from "@nest-boot/mastra-mcp";
+import { Module } from "@nestjs/common";
+
+import { IssueModule } from "@/app/issue/issue.module.js";
+import { ListIssuesTool } from "@/app/issue/tools/list-issues.tool.js";
+
+@Module({
+  imports: [
+    MastraModule.forRoot(),
+    MastraMcpModule.forRootAsync({
+      imports: [IssueModule],
+      inject: [ListIssuesTool],
+      useFactory: (listIssues: ListIssuesTool) => ({
+        name: "Workspace",
+        version: "1.0.0",
+        legacy: "stateless",
+        tools: [listIssues],
+      }),
+    }),
+  ],
+})
+export class AppModule {}
+```
+
+将 `MastraMcpModuleOptions` 传给 `forRoot`，或由 `forRootAsync` 的工厂返回。其中 `tools`、`agents` 和 `workflows` 与 `BaseAgent` 一样，接受实例数组或返回实例数组的同步、异步函数。其他选项沿用 SDK 配置。必填项为 `name`、`version` 和 `tools`。如果只开放 Agent 或 Workflow，传入 `tools: []`。示例设置 `legacy: "stateless"` 以兼容使用旧版初始化握手的客户端。
+
+`IssueModule` 导出 `ListIssuesTool`，Nest 注入已有实例。MCP 直接使用工具 ID `list_issues` 作为名称，Agent 和 Workflow 的名称分别为 `ask_<id>` 和 `run_<id>`。只有数组中列出的实例才会开放，每个数组内的 ID 必须唯一。
+
+根模块注册会创建动态控制器。默认路由为 `POST /mcp`，全局前缀为 `api` 时，客户端连接 `/api/mcp`。可以通过 `path` 和 `decorators` 配置路径和类装饰器。使用 `forRootAsync` 时，这两项与 `useFactory` 同级。
+
+Nest 在启动时执行 `useFactory`。每次请求通过守卫和工作区检查后，控制器调用 `MastraMcpServerFactory`，执行 `tools: () => [listIssues]` 等回调并检查权限。各回调共享本次请求的 Mastra `requestContext`。控制器在 `finally` 中关闭服务器。功能模块可直接导入 `MastraMcpModule` 以注入同一个工厂，不会重复挂载路由。
+
+如果需要跨副本或重启后恢复挂起的请求，请配置共享的 `requestState.key`。默认生成的密钥仅在工厂实例的生命周期内有效。
+
+工具可以从 `context.mcp?.extra.authInfo` 读取认证信息。`authInfo.extra` 仅包含 `sub`，其值为工作区成员 ID。系统密钥使用工作区 ID。
+
+当前请求中的受信任工具可通过 `authInfo.token` 读取 OAuth 访问令牌。API Key 请求的该字段为空字符串。Mastra 保存任务上下文时会移除令牌。请勿记录令牌、将其传给模型或其他服务，或在工具结果中返回令牌。
+
+MCP 将任务和多轮请求绑定到 OAuth 客户端 ID 与工作区成员 ID。刷新令牌后，同一客户端和成员可继续操作。API Key 按密钥 ID 和成员 ID 隔离，系统密钥使用工作区 ID。需要按当前权限进一步限制任务的读取、更新或取消时，可配置 `tasks.authorize`。
+
+启用 `tasks` 后，默认内存存储由工厂持有，供同一进程内的请求共享，应用关闭时清理。要跨副本或重启后查询任务，请提供共享的持久化 `tasks.store`，并由应用管理其生命周期。
+
+每次请求独立筛选工具。`tools/list` 和 `tools/call` 都要求工具显式声明 `@MastraAuthorize` 且调用者通过权限检查。对于由 `agents` 或 `workflows` 生成的工具，适配器检查原始 Agent 或 Workflow 实例上的授权规则。服务层、资源和提示词处理函数仍需自行校验权限。
+
+在 `AuthModule` 开启 `features.workspace` 和 `features.oauthProvider`。`MastraMcpModule.forRoot()` 和 `forRootAsync()` 会自动注册 MCP 资源。Auth 根据 `APP_URL`、Nest 全局前缀和控制器的 `path` 生成公开地址。该资源沿用 OAuth 提供方的权限和令牌有效期。示例客户端连接 `${APP_URL}/api/mcp`，授权时使用同一地址作为资源标识。授权页默认为 `/oauth/consent`。通过 `oauthProvider.allowedPermissions` 指定可委托的工作区权限，通过 `oauthProvider.defaultPermissions` 将初始授权请求限制为只读。开启后生成并执行数据库迁移。
+
+使用 Nest 全局前缀时，为支持服务发现，请排除 `/.well-known/{*path}`。参见 `examples/server/src/main.ts` 和示例客户端的 `/oauth/consent` 路由。登录跳转时保留完整的签名查询字符串及重复键。向 `POST /api/auth/oauth2/consent` 提交原始查询字符串 `oauth_query`、`accept` 和以空格分隔的 `scope`，并通过 `x-workspace` 请求头传入所选工作区 UUID。
+
+在 `AppModule` 中注册一次 `JwtModule.forRoot()`，并将 JWKS 路径排除在全局前缀之外。OAuth 发现文档的 `jwks_uri` 使用此路径，默认为 `/.well-known/jwks.json`。内部 `jwt()` 插件通过 `@nest-boot/jwt` 签发 `at+jwt` 访问令牌，验签时直接在进程内读取公钥。请配置 `APP_URL` 或 JWT 签发者，以及用于加密私钥的 `CRYPT_SECRET` 或 `APP_SECRET`。
+
+[Better Auth OAuth Provider](https://better-auth.com/docs/plugins/oauth-provider) 支持 CIMD 或预注册客户端，关闭动态注册。JWT 的 `sub` 标识用户，`member_id` 标识工作区成员。服务端每次请求都检查客户端、授权记录和成员状态，按当前成员权限与委托范围的交集构建 CASL 权限。启用对应 API Key 功能后，客户端也可发送 Bearer 密钥，并用 `x-workspace` 指定工作区 UUID 或 slug。
+
 ## 工具定义、DTO Schema 复用与 `@MastraAuthorize`
 
 在 `@nest-boot/eslint/app` 规范下，工具类位于 `src/app/<domain>/tools/<stem>.tool.ts`，并继承自 `BaseTool(definition)` 类工厂：

@@ -30,6 +30,7 @@ import { BaseAgent } from "../agents/base.agent.js";
 import { MastraAuthorize } from "../decorators/mastra-authorize.decorator.js";
 import { BaseTool } from "../tools/base.tool.js";
 import { BaseWorkflow } from "../workflows/base.workflow.js";
+import { createAuthorizedMastraResolver } from "./create-authorized-mastra-resolver.util.js";
 import { evaluateMastraPrimitiveDiscovery } from "./evaluate-mastra-primitive-discovery.util.js";
 import { wrapAgentDiscovery } from "./wrap-agent-discovery.util.js";
 
@@ -55,6 +56,32 @@ describe("agent discovery authorization", () => {
 
   const mockAbility = (): AuthAbility =>
     ({ can: authMocks.can }) as unknown as AuthAbility;
+
+  it("requires explicit tool authorization for external discovery without restricting ordinary agents", async () => {
+    class PlainTool extends BaseTool({ description: "No discovery rules" }) {
+      execute() {
+        return Promise.resolve({});
+      }
+    }
+    @MastraAuthorize(
+      async (_, options) => options?.requestContext?.get("tenant") === "acme",
+    )
+    class ScopedTool extends BaseTool({ description: "Scoped tool" }) {
+      execute() {
+        return Promise.resolve({});
+      }
+    }
+    const plain = new PlainTool();
+    const scoped = new ScopedTool();
+    const requestContext = new MastraRequestContext();
+    requestContext.set("tenant", "acme");
+    const resolve = createAuthorizedMastraResolver([plain, scoped], "tool");
+    expect(evaluateMastraPrimitiveDiscovery(plain)).toBe(true);
+    expect(await resolve(requestContext)).toEqual({});
+    authMocks.getAuthAbility.mockReturnValue(mockAbility());
+    expect(await resolve(new MastraRequestContext())).toEqual({});
+    expect(await resolve(requestContext)).toEqual({ scoped });
+  });
 
   it("evaluates static, stacked, null-prototype, and sync/async predicate @MastraAuthorize requirements", async () => {
     expect(evaluateMastraPrimitiveDiscovery(null)).toBe(true);

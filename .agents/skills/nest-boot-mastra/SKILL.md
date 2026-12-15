@@ -32,6 +32,9 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
 5. **Persist conversation history and working memory in RLS-protected MikroORM tables when multi-tenant.**
    Plug a MikroORM `MemoryStorage` subclass (`MastraCompositeStore({ domains: { memory } })`) backed by workspace-RLS entities (`AgentConversation`, `AgentMessage`, `AgentMemory` keyed by `(workspace, ownerKey)`). The example shares `user:<userId>` memory across sessions, user API keys and OAuth grants in the same workspace. It rejects workspace and system API keys before opening or querying conversations.
 
+6. **Publish only selected tools over MCP.**
+   Install `@nest-boot/mastra-mcp`. Pass `MastraMcpModuleOptions` to `MastraMcpModule.forRoot()` or use `forRootAsync({ imports, inject, useFactory })` to inject exported providers. Supply `name`, `version` and `tools`. The `tools`, `agents` and `workflows` fields take instance arrays or sync/async callbacks returning arrays. Set dynamic controller options `path` and `decorators` alongside `useFactory`. Import `MastraMcpModule` directly in feature modules to inject the singleton `MastraMcpServerFactory`. The controller resolves callbacks and creates one native `MCPServer` after authentication and workspace checks, then closes it in `finally`. Each published tool, agent, or workflow needs `@MastraAuthorize`. Services must still enforce authorization. With OAuth enabled, root registration adds the MCP controller path to Auth automatically. The public resource URL follows `APP_URL`, the Nest global prefix and `path`. Register each MCP endpoint only once.
+
 ## References
 
 - [Agents, `@MastraAuthorize` Tools, Streaming Chat & MikroORM Memory](references/agents-tools-and-memory.md) — Complete examples for `BaseTool`, `BaseAgent`, `BaseWorkflow`, `AgentController` streaming, single-turn creation caps, and dynamic workspace `AgentSkill`s.

@@ -38,6 +38,10 @@ buildAbility: ({ builder, permissions }) => {
 };
 ```
 
+## Workspace MCP
+
+Install [`@nest-boot/mastra-mcp`](https://github.com/nest-boot/nest-boot/tree/main/packages/mastra-mcp) to expose workspace tools over Streamable HTTP. Pass `MastraMcpModuleOptions` to `MastraMcpModule.forRoot()` or use `forRootAsync()` to inject selected instances. Both the module and `BaseAgent` accept instance arrays or synchronous or asynchronous callbacks returning arrays for `tools`, `agents` and `workflows`. They share the same ID indexing and duplicate checks. The adapter uses `createAuthorizedMastraResolver` to require explicit authorization on every request.
+
 ## Base Classes
 
 - `BaseAgent(definition)` — injectable Mastra `Agent` class factory with static identity metadata (`id?`, `name`, `description?`), automatic kebab-case `id` derivation (stripping a trailing `Agent` suffix, validated via `KebabCaseIdentifier`), `tools` / `agents` / `workflows` array normalization keyed by `id`, and `@MastraAuthorize`-based discovery filtering across `listTools()`, `listAgents()`, and `listWorkflows()`.
