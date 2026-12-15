@@ -1,12 +1,13 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { isOAuthGrant } from "../../oauth-provider/utils/is-oauth-grant.util.js";
 import { resolveRequestWorkspaceMember } from "../../workspace/utils/resolve-request-workspace-member.util.js";
 import { REQUEST_PERMISSIONS } from "../constants/resolve-request-permissions.constants.js";
 import type { RequestPermissions } from "../interfaces/request-permissions.interface.js";
+import { getCurrentAccessCredential } from "./get-current-access-credential.util.js";
 import { intersectPermissions } from "./intersect-permissions.util.js";
 import { resolveUserPermissions } from "./resolve-user-permissions.util.js";
 import { resolveWorkspaceMemberPermissions } from "./resolve-workspace-member-permissions.util.js";
@@ -14,7 +15,7 @@ import { resolveWorkspaceMemberPermissions } from "./resolve-workspace-member-pe
 /**
  * Resolves one credential-limited permission snapshot per request identity.
  * @param options - Authentication module configuration.
- * @returns Effective user and workspace permissions, restricted by the active API key.
+ * @returns Effective user and workspace permissions, restricted by the active credential.
  * @internal
  */
 export function resolveRequestPermissions(
@@ -35,39 +36,44 @@ export function resolveRequestPermissions(
     options.features?.workspace === true
       ? resolveRequestWorkspaceMember()
       : null;
-  const apiKey = getCurrentApiKey();
-  const keyPermissions = Array.isArray(apiKey?.permissions)
-    ? apiKey.permissions
+  const credential = getCurrentAccessCredential();
+  const credentialPermissions = Array.isArray(credential?.permissions)
+    ? credential.permissions
     : [];
-  if (apiKey?.ownerType === "system_account") {
-    const account = apiKey.systemAccount?.unwrap();
+  if (credential?.ownerType === "system_account") {
+    const account = credential.systemAccount?.unwrap();
     const allowed = resolveApiKeyPermissionCatalog(
       options,
       "systemAccount",
     ).allowed;
     const grants = account?.enabled
       ? intersectPermissions(
-          intersectPermissions(account.permissions, keyPermissions),
+          intersectPermissions(account.permissions, credentialPermissions),
           allowed,
         )
       : [];
     const permissions = Object.freeze({
       user: Object.freeze(grants),
       workspace: Object.freeze([] as string[]),
-      apiKey: Object.freeze([...keyPermissions]),
+      apiKey: Object.freeze([...credentialPermissions]),
     });
     RequestContext.set(REQUEST_PERMISSIONS, { options, permissions });
     return permissions;
   }
-  const memberKey = apiKey?.ownerType === "workspace_member";
+  const memberKey = credential?.ownerType === "workspace_member";
   const unrestricted =
-    !apiKey || (Array.isArray(apiKey.permissions) && !keyPermissions.length);
+    !credential ||
+    (!isOAuthGrant(credential) &&
+      Array.isArray(credential.permissions) &&
+      !credentialPermissions.length);
   const limit = (permissions: readonly string[]) =>
     unrestricted
       ? permissions
-      : intersectPermissions(permissions, keyPermissions);
+      : intersectPermissions(permissions, credentialPermissions);
   const permissions = Object.freeze({
-    apiKey: unrestricted ? null : Object.freeze([...new Set(keyPermissions)]),
+    apiKey: unrestricted
+      ? null
+      : Object.freeze([...new Set(credentialPermissions)]),
     user: Object.freeze(
       user && !memberKey ? limit(resolveUserPermissions(options, user)) : [],
     ),

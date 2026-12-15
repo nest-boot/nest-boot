@@ -10,7 +10,7 @@ import {
   ServerError,
   UnconventionalError,
 } from "@apollo/client";
-import { createRouter } from "@tanstack/react-router";
+import { createRouter, defaultParseSearch } from "@tanstack/react-router";
 import { ErrorLink } from "@apollo/client/link/error";
 
 import i18next from "@/lib/i18n";
@@ -79,6 +79,18 @@ export const getRouter = () => {
 
   const router = createRouter({
     routeTree,
+    // Keep the signed Better Auth query intact across SSR, login and client navigation.
+    parseSearch(search) {
+      const params = new URLSearchParams(search);
+      if (
+        params.has("sig") &&
+        params.has("ba_param") &&
+        params.has("client_id")
+      ) {
+        return { oauth_query: search.replace(/^\?/, "") };
+      }
+      return defaultParseSearch(search);
+    },
     scrollRestoration: true,
     scrollToTopSelectors: ['[data-slot="layout-content-viewport"]'],
     defaultPreloadStaleTime: 0,

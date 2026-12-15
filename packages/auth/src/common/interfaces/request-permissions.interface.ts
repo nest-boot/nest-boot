@@ -5,6 +5,6 @@
 export interface RequestPermissions {
   readonly user: readonly string[];
   readonly workspace: readonly string[];
-  /** Null means no credential ceiling: a session or an API key inheriting owner permissions. */
+  /** Ceiling for API key delegation, or null for sessions and unrestricted keys. */
   readonly apiKey: readonly string[] | null;
 }

@@ -44,6 +44,7 @@ import { ProjectLabelModule } from '@/app/project-label/project-label.module.js'
     AuthModule.forRootAsync({
       features: {
         workspace: true,
+        oauthProvider: true,
         admin: true,
         apiKey: { enabled: true, user: true, workspace: true, system: true },
       },

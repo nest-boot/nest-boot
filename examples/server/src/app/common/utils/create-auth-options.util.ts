@@ -59,36 +59,25 @@ export function createAuthOptions(
         ]);
       }
       if (permissions.includes('project-management:write')) {
-        builder.can('create', [
-          Issue,
-          Project,
-          AgentSkill,
-          IssueLabel,
-          ProjectLabel,
-          Comment,
-          WorkspaceFile,
-        ]);
-        builder.can('update', [
-          Issue,
-          Project,
-          AgentSkill,
-          IssueLabel,
-          ProjectLabel,
-          Comment,
-          WorkspaceFile,
-        ]);
-        builder.can('delete', [
-          Issue,
-          Project,
-          AgentSkill,
-          IssueLabel,
-          ProjectLabel,
-          Comment,
-          WorkspaceFile,
-        ]);
+        builder.can(
+          ['create', 'update', 'delete'],
+          [
+            Issue,
+            Project,
+            AgentSkill,
+            IssueLabel,
+            ProjectLabel,
+            Comment,
+            WorkspaceFile,
+          ],
+        );
       }
     },
 
+    oauthProvider: {
+      allowedPermissions: memberPermissions,
+      defaultPermissions: ['project-management:read'],
+    },
     trustedOrigins: [appUrl],
     user: {
       roles: {

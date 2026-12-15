@@ -22,6 +22,7 @@ const GET_CURRENT_USER_FROM_AUTHENTICATED_ROUTE = graphql(`
       permissions
     }
     currentSession {
+      createdAt
       impersonatedById
     }
     currentAbilityRules {

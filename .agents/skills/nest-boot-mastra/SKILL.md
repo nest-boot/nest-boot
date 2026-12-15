@@ -30,7 +30,7 @@ description: Build NestJS-native AI agents, tools, workflows, streaming chat end
    Use `handleChatStream({ mastra, agentId, version: "v7", params: { messages, abortSignal, maxSteps, memory } })` from `@mastra/ai-sdk` piped through `createUIMessageStream` + `pipeUIMessageStreamToResponse` (`ai`), wiring `res.once("close")` to an `AbortController` combined with `AbortSignal.timeout(...)` and setting `X-Accel-Buffering: no`.
 
 5. **Persist conversation history and working memory in RLS-protected MikroORM tables when multi-tenant.**
-   Plug a MikroORM `MemoryStorage` subclass (`MastraCompositeStore({ domains: { memory } })`) backed by workspace-RLS entities (`AgentConversation`, `AgentMessage`, `AgentMemory` keyed by `(workspace, ownerKey)`) so thread recall and working memory obey the same tenant and user/API-key isolation as the rest of the application.
+   Plug a MikroORM `MemoryStorage` subclass (`MastraCompositeStore({ domains: { memory } })`) backed by workspace-RLS entities (`AgentConversation`, `AgentMessage`, `AgentMemory` keyed by `(workspace, ownerKey)`). The example shares `user:<userId>` memory across sessions, user API keys and OAuth grants in the same workspace. It rejects workspace and system API keys before opening or querying conversations.
 
 ## References
 

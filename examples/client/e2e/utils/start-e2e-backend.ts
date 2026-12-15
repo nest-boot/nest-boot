@@ -387,7 +387,7 @@ async function waitForServer(): Promise<void> {
   throw new Error(`Server did not become ready: ${String(lastError)}`);
 }
 
-async function seedAdministrator(): Promise<void> {
+async function seedAuthFixtures(): Promise<void> {
   assertServerAlive();
   const response = await fetch(`${authUrl}/api/auth/sign-up/email`, {
     method: "POST",
@@ -412,6 +412,14 @@ async function seedAdministrator(): Promise<void> {
   await withPgClient(
     databaseUrl,
     async (client) => {
+      await client.query(`
+        insert into oauth_client (id, client_id, redirect_uris, token_endpoint_auth_method, application_type, grant_types, response_types, require_pkce)
+        values (gen_random_uuid(), 'e2e-client', array['http://127.0.0.1:9876/callback'], 'none', 'native', array['authorization_code','refresh_token'], array['code'], true)
+      `);
+      await client.query(
+        "insert into oauth_client_resource (id, client_id, resource_id) values (gen_random_uuid(), 'e2e-client', $1)",
+        [appUrl.replace(/\/$/, "")],
+      );
       await client.query(
         `update "user" set roles = array['admin'], email_verified = true where email = $1`,
         [administratorEmail],
@@ -540,7 +548,7 @@ async function start(): Promise<void> {
     return;
   }
 
-  await Promise.race([seedAdministrator(), serverReadyForExit]);
+  await Promise.race([seedAuthFixtures(), serverReadyForExit]);
   if (shuttingDown) {
     return;
   }

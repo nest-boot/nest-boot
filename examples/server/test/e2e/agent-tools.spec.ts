@@ -44,7 +44,7 @@ describe('Agent tools (e2e)', () => {
     createAuthenticatedUser,
     createWorkspace,
     workspaceIssueStatuses,
-    createWorkspaceApiKey,
+    createUserApiKey,
   } = createWorkspaceAuthHelpers(ctx);
 
   it.each(['issue', 'project'] as const)(
@@ -96,7 +96,7 @@ describe('Agent tools (e2e)', () => {
         })
         .expect(400);
 
-      const unrelatedKey = await createWorkspaceApiKey(owner, workspace.id, {
+      const unrelatedKey = await createUserApiKey(owner, {
         name: 'Workspace overview key',
         permissions: ['WORKSPACE__READ'],
       });
@@ -107,8 +107,8 @@ describe('Agent tools (e2e)', () => {
         .send(agentChatBody(JSON.stringify(scenario)))
         .expect(403);
 
-      const writeKey = await createWorkspaceApiKey(owner, workspace.id, {
-        name: 'Workspace agent key',
+      const writeKey = await createUserApiKey(owner, {
+        name: 'Personal agent key',
         permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
       });
       const home = await request(ctx.baseUrl)
@@ -249,11 +249,11 @@ describe('Agent tools (e2e)', () => {
     }
     const home = await seed(workspace.id, 'Workspace release');
     const other = await seed(foreign.id, 'Foreign release');
-    const reader = await createWorkspaceApiKey(owner, workspace.id, {
+    const reader = await createUserApiKey(owner, {
       name: 'Agent query key',
       permissions: ['PROJECT_MANAGEMENT__READ'],
     });
-    const writer = await createWorkspaceApiKey(owner, workspace.id, {
+    const writer = await createUserApiKey(owner, {
       name: 'Agent mutation key',
       permissions: ['PROJECT_MANAGEMENT__READ', 'PROJECT_MANAGEMENT__WRITE'],
     });
@@ -264,7 +264,7 @@ describe('Agent tools (e2e)', () => {
     /**
      * Drives the agent through a prescribed sequence of tool calls.
      * @param calls - Tool names and arguments the model should return.
-     * @param apiKey - Workspace key, or omit it to use the owner session.
+     * @param apiKey - User key, or omit it to use the owner session.
      * @returns The tools offered to the model and their results.
      */
     async function runTools(calls: ScriptCall[], apiKey?: string) {

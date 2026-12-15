@@ -72,6 +72,18 @@ export interface AuthModuleOptions<
     WorkspaceRole | keyof typeof DEFAULT_WORKSPACE_ROLES
   >;
 
+  /** Issue OAuth access tokens for a workspace resource. */
+  oauthProvider?: {
+    /** Public resource URL. Defaults to APP_URL or the auth origin. */
+    resource?: string;
+    /** Consent page. Defaults to /oauth/consent on APP_URL or the auth origin. */
+    consentPage?: string;
+    /** Only these workspace permissions can be delegated. */
+    allowedPermissions: readonly NoInfer<WorkspacePermission>[];
+    /** Permissions advertised in the initial challenge. */
+    defaultPermissions?: readonly NoInfer<WorkspacePermission>[];
+  };
+
   /** API-key prefix and permission defaults and grant limits. */
   apiKey?: AuthModuleApiKeyOptions<
     NoInfer<UserPermission | (typeof DEFAULT_USER_PERMISSIONS)[number]>,

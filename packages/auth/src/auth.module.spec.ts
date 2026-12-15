@@ -22,6 +22,8 @@ import {
 import { AuthContextService } from "./core/services/auth-context.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
 import * as authExports from "./index.js";
+import { OAUTH_JWT } from "./oauth-provider/constants/oauth-provider.constants.js";
+import { OAuthGrantService } from "./oauth-provider/services/oauth-grant.service.js";
 
 const secret =
   "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_abcdefghijklmnopqrstuvwxyz";
@@ -257,6 +259,8 @@ describe("AuthModule", () => {
       UserDeletionService,
       AuthContextService,
       ApplicationConfig,
+      OAuthGrantService,
+      { token: OAUTH_JWT, optional: true },
     ]);
   });
   it("initializes one backend after the host configures its global prefix", async () => {

@@ -11,12 +11,13 @@ import { z } from "zod";
 
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
+import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { invalidateRequestPermissions } from "../../common/utils/invalidate-request-permissions.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
+import { OAUTH_GRANT } from "../../oauth-provider/constants/oauth-provider.constants.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceRepository } from "../../workspace/repositories/workspace.repository.js";
@@ -170,7 +171,7 @@ export class AuthContextService {
 
   /** Revokes active workspace membership without changing the independently selected target. */
   clearMember(): void {
-    if (getCurrentApiKey()?.ownerType === "workspace_member") {
+    if (getCurrentAccessCredential()?.ownerType === "workspace_member") {
       this.clear();
     } else {
       this.update({ member: null });
@@ -310,6 +311,17 @@ export class AuthContextService {
     if (!RequestContext.isActive()) {
       return;
     }
+    if (patch.oauthGrant) {
+      RequestContext.set(
+        OAUTH_GRANT,
+        Object.freeze({
+          ...patch.oauthGrant,
+          permissions: Object.freeze([...patch.oauthGrant.permissions]),
+        }),
+      );
+    } else if ("apiKey" in patch || "session" in patch) {
+      RequestContext.delete(OAUTH_GRANT);
+    }
     if ("user" in patch) {
       if (patch.user) {
         RequestContext.set(User, patch.user);
@@ -378,11 +390,10 @@ export class AuthContextService {
     const user = RequestContext.isActive()
       ? (RequestContext.get(User) ?? null)
       : null;
-    const apiKey = getCurrentApiKey();
     const selectedWorkspace = RequestContext.isActive()
       ? (RequestContext.get<Workspace>(SELECTED_WORKSPACE) ?? null)
       : null;
-    const authenticated = Boolean(user ?? apiKey);
+    const authenticated = Boolean(user ?? getCurrentAccessCredential());
     return {
       role: authenticated ? "authenticated" : "anonymous",
       variables: {

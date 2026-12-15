@@ -2,6 +2,8 @@
 export interface AuthFeatureOptions {
   admin?: boolean;
   workspace?: boolean;
+  /** Enable the workspace OAuth provider and its persistence models. */
+  oauthProvider?: boolean;
   apiKey?: {
     enabled?: boolean;
     user?: boolean;

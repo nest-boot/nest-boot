@@ -43,10 +43,7 @@ const managerPermissions = [
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        const appUrl = configService.get(
-          "APP_URL",
-          "http://localhost:3000",
-        );
+        const appUrl = configService.get("APP_URL", "http://localhost:3000");
 
         return {
           appName: configService.get("APP_NAME", "Acme"),
@@ -122,15 +119,15 @@ export class AppModule {}
 
 当以下核心选项未显式传入时，`AuthModule` 会自动通过 `ConfigService` 读取标准环境变量：
 
-| 选项             | 类型                                                                                           | 环境变量回退 / 默认值         | 说明                                                                              |
-| ---------------- | ---------------------------------------------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------- |
-| `appName`        | `string`                                                                                       | `APP_NAME`                    | 应用显示名称，用于系统邮件及认证元数据。                                          |
-| `baseURL`        | `string`                                                                                       | `AUTH_URL` 或 `APP_URL`       | 公开访问源站地址（或完整基础 URL），用于拼接邮箱验证、密码重置与 OAuth 回调地址。 |
-| `basePath`       | `string`                                                                                       | `"/auth"`                     | Better Auth HTTP 回调处理器的相对挂载路径（自动遵循 NestJS 全局路由前缀）。       |
-| `secret`         | `string`                                                                                       | `AUTH_SECRET` 或 `APP_SECRET` | 高熵主密钥（`>= 32` 个字符），用于签名会话 Cookie 与加密 OAuth 状态/令牌。        |
-| `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                   | 允许发起浏览器端认证请求的可信源列表。                                            |
-| `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["/{*path}"] }`    | 控制需要执行 `AuthMiddleware` 的 NestJS 路由范围。                                |
-| `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                   | 同步回调函数，用于向请求级 `AuthAbility` 注册应用自定义的 CASL 规则。             |
+| 选项             | 类型                                                                                           | 环境变量回退 / 默认值             | 说明                                                                              |
+| ---------------- | ---------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------- |
+| `appName`        | `string`                                                                                       | `APP_NAME`                        | 应用显示名称，用于系统邮件及认证元数据。                                          |
+| `baseURL`        | `string`                                                                                       | `AUTH_URL` 或 `APP_URL`           | 公开访问源站地址（或完整基础 URL），用于拼接邮箱验证、密码重置与 OAuth 回调地址。 |
+| `basePath`       | `string`                                                                                       | `"/auth"`                         | Better Auth HTTP 回调处理器的相对挂载路径（自动遵循 NestJS 全局路由前缀）。       |
+| `secret`         | `string`                                                                                       | `AUTH_SECRET` 或 `APP_SECRET`     | 高熵主密钥（`>= 32` 个字符），用于签名会话 Cookie 与加密 OAuth 状态/令牌。        |
+| `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                       | 允许发起浏览器端认证请求的可信源列表。                                            |
+| `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["/{*path}"] }` | 控制需要执行 `AuthMiddleware` 的 NestJS 路由范围。                                |
+| `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                       | 同步回调函数，用于向请求级 `AuthAbility` 注册应用自定义的 CASL 规则。             |
 
 > **全局禁止注册开关：** 在环境变量中设置 `AUTH_DISABLE_SIGN_UP=true`，可一键关闭邮箱密码、内置社交登录与 OIDC 的新用户注册（除非在代码选项中显式覆盖）。
 
@@ -142,10 +139,32 @@ export class AppModule {}
 | ------------------------------------------------------- | -------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | _（核心模块）_                                          | 始终开启 | `User`、`Account`、`Session`、`Verification`          | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                              |
 | `features.workspace`                                    | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation` | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。 |
+| `features.oauthProvider`                                | `false`  | `jwk`, `oauth_*`                                      | 依赖 `features.workspace`，启用工作区 OAuth 授权和 CIMD。                                                                                          |
 | `features.admin`                                        | `false`  | `SystemAccount`                                       | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                  |
 | `features.apiKey.enabled` + `features.apiKey.user`      | `false`  | `ApiKey`                                              | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                           |
 | `features.apiKey.enabled` + `features.apiKey.workspace` | `false`  | `ApiKey`（要求同时开启 `features.workspace: true`）   | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                            |
 | `features.apiKey.enabled` + `features.apiKey.system`    | `false`  | `ApiKey`、`SystemAccount`                             | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin: true`。  |
+
+## 工作区 OAuth 授权（`oauthProvider`）
+
+开启 `features.workspace` 和 `features.oauthProvider` 后，应用可签发工作区访问令牌。`providers` 仍用于通过外部身份提供商登录。
+
+- `oauthProvider.resource` 默认使用 `APP_URL`，不追加 Nest 全局前缀。未设置 `APP_URL` 时使用认证服务的源地址。若对外地址不同，可显式设置完整资源 URL。除本机回环地址外，必须使用 HTTPS。
+- 客户端必须在授权请求中传入匹配的 `resource` 参数。缺失时服务端返回 `invalid_target`。如需用户重新登录，可传入 `prompt=login` 或 `max_age=0`。
+- `oauthProvider.consentPage` 默认指向 `APP_URL` 下的 `/oauth/consent`。未设置 `APP_URL` 时使用认证服务的源地址。也可以显式指定工作区授权页的完整 URL。
+- 用 `oauthProvider.allowedPermissions` 限定可委托的工作区权限。`oauthProvider.defaultPermissions` 可指定首次请求授权时建议的权限子集。
+
+在根模块注册一次 `JwtModule.forRoot()`，并为 `jwk` 和 `oauth_*` 表生成并应用迁移。如果 `APP_URL` 指向前端服务，请将 `/api/` 和 `/.well-known/` 代理到后端。
+
+OAuth 发现文档使用签发服务的源地址和 `JwtModule` 配置的 `path`（默认 `/.well-known/jwks.json`）生成 `jwks_uri`，不追加 Nest 全局前缀。请将 `/.well-known/` 排除在全局前缀之外。如果自定义的 JWKS 路径不在该目录下，也要将其加入排除列表。
+
+```typescript title="src/main.ts"
+app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });
+```
+
+同一应用中的 REST、GraphQL 和 MCP 接口都可以接受该访问令牌。Auth 中间件校验令牌后，根据 `member_id` 解析当前成员、用户和工作区，写入 `RequestContext`。请求头 `x-workspace` 和 Cookie 无法切换令牌绑定的工作区。
+
+照常使用 `@PreAuthorize` 和 `authorize`。有效权限受成员当前权限、用户授权、令牌范围和服务端允许的权限共同限制。需要登录会话的操作仍须提供会话。参见[工作区 MCP](/docs/mastra#工作区-mcp)。
 
 ## 会话、凭证与账号生命周期选项
 

@@ -2,8 +2,13 @@ import type { MikroORM } from "@mikro-orm/core";
 import type { HashService } from "@nest-boot/hash";
 import type { Mailer } from "@nest-boot/mailer";
 import type { ApplicationConfig } from "@nestjs/core";
-import { betterAuth, type BetterAuthOptions } from "better-auth";
+import {
+  betterAuth,
+  type BetterAuthOptions,
+  type BetterAuthPlugin,
+} from "better-auth";
 
+import type { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { AuthContextService } from "../services/auth-context.service.js";
 import type { UserDeletionService } from "../services/user-deletion.service.js";
@@ -20,6 +25,8 @@ import { resolveBetterAuthOptions } from "./resolve-better-auth-options.util.js"
  * @param userDeletionService - Service that deletes users and their related records.
  * @param authContext - Current request authentication context.
  * @param applicationConfig - Host application's prefix, configured before initialization.
+ * @param grants - Workspace OAuth grant resolver.
+ * @param jwtPlugin - Signing plugin for the OAuth provider.
  * @returns Configured Better Auth instance.
  * @internal
  */
@@ -31,6 +38,8 @@ export function createAuthInstance(
   userDeletionService: UserDeletionService,
   authContext: AuthContextService,
   applicationConfig?: ApplicationConfig,
+  grants?: OAuthGrantService,
+  jwtPlugin?: BetterAuthPlugin,
 ): ReturnType<typeof betterAuth> {
   const config = resolveBetterAuthOptions(
     options,
@@ -39,6 +48,8 @@ export function createAuthInstance(
     hashService,
     userDeletionService,
     authContext,
+    grants,
+    jwtPlugin,
   );
   // NestFactory.create() resolves providers before callers can setGlobalPrefix().
   // Reconcile early service reads with the final mount at app.init(). Afterwards

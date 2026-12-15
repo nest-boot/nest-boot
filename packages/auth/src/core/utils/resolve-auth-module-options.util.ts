@@ -25,7 +25,6 @@ export function resolveAuthModuleOptions(
   configService: ConfigService,
 ): AuthModuleOptions {
   const rawOptions = options ?? {};
-  validateAuthOptions(rawOptions);
 
   const secret =
     rawOptions.secret ??
@@ -38,10 +37,21 @@ export function resolveAuthModuleOptions(
     rawOptions.emailAndPassword,
   );
   const appName = rawOptions.appName ?? configService.get("APP_NAME");
-  const baseURL =
-    rawOptions.baseURL ??
-    configService.get("AUTH_URL") ??
-    configService.get("APP_URL");
+  const appURL = configService.get("APP_URL");
+  const baseURL = rawOptions.baseURL ?? configService.get("AUTH_URL") ?? appURL;
+  const provider = rawOptions.oauthProvider;
+  const resolved: AuthModuleOptions = { ...rawOptions };
+  if (rawOptions.features?.oauthProvider && provider) {
+    const publicURL = appURL ?? (baseURL && new URL(baseURL).origin);
+    resolved.oauthProvider = {
+      ...provider,
+      resource: provider.resource ?? publicURL?.replace(/\/$/, ""),
+      consentPage:
+        provider.consentPage ??
+        (publicURL && new URL("/oauth/consent", publicURL).href),
+    };
+  }
+  validateAuthOptions(resolved);
   const apiKey = resolveApiKeyOptions(rawOptions.apiKey);
 
   const split = splitAuthProviders(rawOptions.providers);
@@ -79,7 +89,7 @@ export function resolveAuthModuleOptions(
       : undefined;
 
   return {
-    ...rawOptions,
+    ...resolved,
     ...(appName !== undefined ? { appName } : {}),
     ...(baseURL !== undefined ? { baseURL } : {}),
     ...(apiKey !== undefined ? { apiKey } : {}),

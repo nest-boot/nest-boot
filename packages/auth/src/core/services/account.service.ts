@@ -7,7 +7,7 @@ import {
 } from "@nest-boot/graphql-connection";
 import { ForbiddenException, Injectable } from "@nestjs/common";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
+import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { AccountConnection } from "../dtos/account.connection.js";
 import type { Account } from "../entities/account.entity.js";
@@ -38,7 +38,7 @@ export class AccountService {
     >
   > {
     assertCurrentUser(user);
-    if (getCurrentApiKey()) {
+    if (getCurrentAccessCredential()) {
       throw new ForbiddenException(
         "Account inspection requires a user session",
       );
