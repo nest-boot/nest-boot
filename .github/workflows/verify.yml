@@ -95,8 +95,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build client workspace dependencies
-        run: pnpm turbo run build --filter=@nest-boot/example-client^...
+      - name: Build client dependencies and the full-stack example
+        run: pnpm turbo run build --filter=@nest-boot/example-client^... --filter=@nest-boot/example-tanstack-start
 
       - name: Cache Playwright headless shell
         id: playwright-cache
@@ -112,6 +112,9 @@ jobs:
           else
             pnpm --filter @nest-boot/example-client exec playwright install --with-deps --only-shell chromium
           fi
+
+      - name: Test TanStack Start in development and production
+        run: pnpm --filter @nest-boot/example-tanstack-start test:e2e
 
       - name: Test example client with coverage
         run: pnpm --filter @nest-boot/example-client test:cov

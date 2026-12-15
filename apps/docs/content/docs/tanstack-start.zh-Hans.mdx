@@ -1,0 +1,79 @@
+---
+title: "TanStack Start"
+description: "在同一台 Express 服务器上运行 React SSR、Server Functions 和 Nest 控制器。"
+---
+
+`@nest-boot/tanstack-start` 由 Nest 统一监听 HTTP 端口。保留现有的 `src/app/` 模块和 `src/main.ts` 入口，为 TanStack Start 添加 `web/routes/`、`web/router.tsx` 和 `web/tsconfig.json`。前后端共用一个 `package.json`。
+
+## 运行示例
+
+在仓库根目录运行[全栈示例](https://github.com/nest-boot/nest-boot/tree/main/examples/tanstack-start)。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm turbo run build --filter=@nest-boot/example-tanstack-start^...
+pnpm --filter @nest-boot/example-tanstack-start dev
+```
+
+打开 `http://127.0.0.1:3101`。点击 **Send request**，Server Function 会调用首屏渲染使用的 Nest 服务。点击 **Open Nest API**，REST 控制器也会调用同一服务。每次请求都有独立的 ID。示例将 shadcn/ui 组件放在 `web/components/ui/`，将 `components.json` 放在项目根目录。
+
+## 注册模块
+
+在已有的 Nest Boot Express 项目中配置好 TanStack Start 和 Vite 8 后，安装托管模块及其中间件依赖。
+
+```bash
+pnpm add @nest-boot/tanstack-start @nest-boot/middleware @nest-boot/request-context
+```
+
+```ts title="src/app/app.module.ts"
+import { TanStackStartModule } from "@nest-boot/tanstack-start";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [TanStackStartModule.forRoot({ dev: process.argv.includes("--dev") })],
+})
+export class AppModule {}
+```
+
+从 `@nest-boot/common` 导入 `NestFactory`，调用 `NestFactory.create(AppModule, { rawBody: true })`，让 Express 解析 JSON 和表单后仍保留原始请求体。模块通过 `MiddlewareManager` 注册，在 `RequestContextMiddleware` 建立请求上下文后处理请求。CLI 应用上下文会跳过 Web 构建产物的加载。
+
+直接在控制器上声明路径，例如 `@Controller("api/trace")`。默认的 `exclude` 列表会把 `/api`、`/.well-known` 及其子路径交给 Nest 处理，包括 404 响应。添加 `/graphql` 或 `/health` 等路径时请传入完整列表。如果已有项目设置了全局前缀，在前缀的排除列表中加上 `"/"`，让中间件可以挂载到根路径。
+
+## 构建与启动
+
+```ts title="vite.config.ts"
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  resolve: { tsconfigPaths: true },
+  ssr: { external: ["@nest-boot/request-context"] },
+  plugins: [tanstackStart({ srcDirectory: "web" }), react()],
+});
+```
+
+本地开发运行 `nest start --watch -- --dev`。Vite 与 Nest 共享服务器，处理静态资源、热更新和 SSR。仅在可信的开发环境中启用此模式。
+
+生产环境依次运行 `nest build`、`vite build`、`node dist/main.js`。Nest CLI 构建时可能会清空 `dist/`。模块优先从 `clientDirectory`（默认 `dist/client`）提供静态文件，其余 Web 请求交给 `serverEntry`（默认 `dist/server/server.js`）的默认导出处理。相对路径从工作目录解析。外部托管静态资源时可设置 `clientDirectory: false`。也可以直接传入带有 Fetch 处理函数的对象作为服务端入口。
+
+Start 请求体的 `maxRequestBodySize` 默认为 1 MiB。先执行的 Express 解析器仍有自己的大小限制。模块以流式方式写入响应，客户端断开时会取消渲染流。
+
+## 解析 Nest 服务
+
+在 Vite SSR 中将 `@nest-boot/request-context` 设为外部依赖，让 Nest 和 Start 共享同一份异步上下文。示例通过 `{ provide: TRACE_SERVICE, useExisting: TraceService }` 为单例服务注册别名。两端各自编译后，`Symbol.for("example.trace.service")` 仍会返回同一个令牌。
+
+```ts title="web/functions/trace.server.ts"
+import { RequestContext } from "@nest-boot/request-context";
+
+import type { TraceService } from "@/app/trace/services/trace.service.js";
+import { TRACE_SERVICE } from "@/app/trace/trace.constants.js";
+
+export function currentTrace() {
+  return RequestContext.getOrThrow<TraceService>(TRACE_SERVICE).current();
+}
+```
+
+在 `createServerFn` 的处理函数中调用此辅助函数。将 Nest 相关导入放在仅供服务端使用的文件中。可选的 `createContext(request)` 工厂通过 `fetch` 的第二个参数向 Start 传递额外数据。需要注入依赖时使用 `forRootAsync`。
+
+将 Server Functions 视为 HTTP 入口。校验输入、保留 Start 的 CSRF 检查，并在服务层执行授权。直接调用服务不会触发控制器上的守卫和管道。只返回允许浏览器读取的数据。

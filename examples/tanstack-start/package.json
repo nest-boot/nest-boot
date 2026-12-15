@@ -1,0 +1,54 @@
+{
+  "name": "@nest-boot/example-tanstack-start",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.21.0"
+  },
+  "scripts": {
+    "build": "nest build && vite build && pnpm typecheck",
+    "dev": "nest start --watch -- --dev",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit && tsc -p web/tsconfig.json",
+    "lint": "eslint .",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.8.0",
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/middleware": "workspace:^",
+    "@nest-boot/request-context": "workspace:^",
+    "@nest-boot/tanstack-start": "workspace:^",
+    "@nestjs/common": "^12.6.2",
+    "@nestjs/core": "^12.6.2",
+    "@nestjs/platform-express": "^12.6.2",
+    "@tanstack/react-router": "^1.170.46",
+    "@tanstack/react-start": "^1.169.7",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "express": "^5.3.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "tailwind-merge": "^3.4.0"
+  },
+  "devDependencies": {
+    "@nest-boot/eslint": "workspace:^",
+    "@nest-boot/tsconfig": "workspace:^",
+    "@nestjs/cli": "^12.0.15",
+    "@playwright/test": "^1.60.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "eslint": "^9.39.3",
+    "shadcn": "^4.21.4",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
+  }
+}

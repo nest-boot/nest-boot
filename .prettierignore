@@ -2,5 +2,6 @@ wrangler.jsonc
 pnpm-lock.yaml
 apps/docs/.source
 examples/client/src/routeTree.gen.ts
+examples/tanstack-start/web/routeTree.gen.ts
 # Generated release history.
 packages/*/CHANGELOG.md

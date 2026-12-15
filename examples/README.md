@@ -1,5 +1,29 @@
 # Examples
 
+## Nest Boot and TanStack Start in one process
+
+The [TanStack Start example](tanstack-start/) runs Nest Express and React on one port. It needs no database or external services.
+From the workspace root, install dependencies and start the example with Vite.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm turbo run build --filter=@nest-boot/example-tanstack-start^...
+pnpm --filter @nest-boot/example-tanstack-start dev
+```
+
+Open `http://127.0.0.1:3101` and select **Send request**. The initial render, the server function and the **Open Nest API** link all call the same service. Each request has its own ID.
+
+Stop the development server before building. To exercise both development and production in Chromium, run the following commands.
+
+```bash
+pnpm turbo run build --filter=@nest-boot/example-tanstack-start
+pnpm --filter @nest-boot/example-tanstack-start exec playwright install --only-shell chromium
+pnpm --filter @nest-boot/example-tanstack-start test:e2e
+pnpm --filter @nest-boot/example-tanstack-start start
+```
+
+## Project management example
+
 The workspace project management example has two applications:
 
 - `client`: TanStack Start, Apollo Client, Better Auth, and shadcn UI.
