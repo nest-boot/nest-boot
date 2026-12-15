@@ -69,8 +69,15 @@ vi.mock("bullmq", async (original) => {
   };
 });
 
-it("provides job services without registering a resolver on static import", async () => {
-  const ref = await Test.createTestingModule({ imports: [JobHistoryModule] })
+it("shares job services across static and feature imports without mounting a resolver", async () => {
+  @Module({ imports: [JobHistoryModule.forFeature([])] })
+  class ReportsModule {
+    constructor(readonly jobService: JobService) {}
+  }
+
+  const ref = await Test.createTestingModule({
+    imports: [JobHistoryModule, ReportsModule],
+  })
     .overrideProvider(MikroORM)
     .useValue(mockOrm)
     .overrideModule(AuthModule)
@@ -78,7 +85,8 @@ it("provides job services without registering a resolver on static import", asyn
     .useMocker(mockAuthService)
     .compile();
   try {
-    expect(ref.get(JobService)).toBeInstanceOf(JobService);
+    expect(ref.get(JobHistoryModule, { each: true })).toHaveLength(1);
+    expect(ref.get(ReportsModule).jobService).toBe(ref.get(JobService));
     expect(() => ref.get(JobResolver)).toThrow();
   } finally {
     await ref.close();
