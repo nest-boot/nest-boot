@@ -16,8 +16,8 @@ import { defineDefaultCommandsOnRepl } from "@nestjs/core/repl/repl-native-comma
 export class ReplCommand extends BaseCommand {
   /** Opens the terminal against the command's existing application. */
   async execute(): Promise<void> {
-    const { host, stdin, stdout } = this.context;
-    const { globalScope } = new ReplContext(host.app);
+    const { app, shutdown, stdin, stdout } = this.context;
+    const { globalScope } = new ReplContext(app);
     const runInContext = AsyncLocalStorage.snapshot();
     const input = new Transform({
       transform(chunk, _encoding, callback) {
@@ -74,7 +74,7 @@ export class ReplCommand extends BaseCommand {
     );
     server.on("error", onError);
     const onSigterm = () => {
-      host.shutdownSignal = "SIGTERM";
+      shutdown.signal = "SIGTERM";
       close();
     };
     process.on("SIGTERM", onSigterm);

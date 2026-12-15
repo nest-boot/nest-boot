@@ -6,8 +6,8 @@ import { Builtins, Cli } from "clipanion";
 
 import { CommandModule } from "./command.module.js";
 import { CommandRegistry } from "./command.registry.js";
+import type { CommandContext } from "./interfaces/command-context.interface.js";
 import type { CommandFactoryOptions } from "./interfaces/command-factory-options.interface.js";
-import type { CommandHost } from "./interfaces/command-host.interface.js";
 
 /** Boots a standalone Nest context, runs one command, then closes its resources. */
 export class CommandFactory {
@@ -30,7 +30,7 @@ export class CommandFactory {
         },
         { logger: false, ...options.contextOptions, abortOnError: false },
       );
-      const host: CommandHost = { app };
+      const shutdown: CommandContext["shutdown"] = {};
       let exitCode: number;
       try {
         const cli = new Cli({ binaryName: "nb", ...options });
@@ -49,7 +49,7 @@ export class CommandFactory {
             matches.every((path) => path.length > args.length))
             ? [...args, "--help"]
             : args;
-        const context = { ...options.context, host };
+        const context = { ...options.context, app, shutdown };
         exitCode = await RequestContext.run(
           () => cli.run(commandArgs, context),
           {
@@ -60,7 +60,7 @@ export class CommandFactory {
         );
       } finally {
         const application: Pick<NestApplicationContext, "close"> = app;
-        await application.close(host.shutdownSignal);
+        await application.close(shutdown.signal);
       }
       process.exitCode = exitCode;
       return exitCode;

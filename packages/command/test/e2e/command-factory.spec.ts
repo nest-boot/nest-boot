@@ -325,6 +325,8 @@ it("runs initialization, command execution inside a command RequestContext, and 
       await Promise.resolve();
       expect(RequestContext.current()).toBe(context);
       expect(context.type).toBe("command");
+      expect(this.context.app.get(GreetingService)).toBe(this.greetingService);
+      expect(this.context.shutdown.signal).toBeUndefined();
       expect(RequestContext.get(GreetingService)).toBe(this.greetingService);
       lifecycle.push("execute");
     }
