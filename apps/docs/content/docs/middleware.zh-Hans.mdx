@@ -1,6 +1,6 @@
 ---
 title: "中间件 (Middleware)"
-description: "控制跨模块中间件顺序，按绝对路径匹配请求，并在 Nest 路由之后处理未命中的请求。"
+description: "控制跨模块中间件的顺序，在 Nest 路由匹配前按绝对路径筛选请求。"
 ---
 
 `@nest-boot/middleware` 通过 Nest 的 HTTP 适配器挂载函数和已注入的中间件实例。请在模块构造函数中注册。Nest 在注册控制器和执行 `onModuleInit()` 之前调用 `MiddlewareModule.configure()`，此后注册会抛出错误。
@@ -68,12 +68,6 @@ export class AuditModule {
 - 路径规则在启动时编译。匹配时忽略查询参数，处理器仍能读取完整 URL。一次注册中的多个规则同时命中时，处理器只执行一次。
 
 请填写实际公开路径，包括所需的 API 前缀和 URI 版本号。`app.setGlobalPrefix()` 会影响 Nest 控制器，不会改变这里的匹配规则。
-
-## Express 兜底处理器
-
-在模块构造函数中调用 `middlewareManager.useFallback(handler)`。控制器和 GraphQL 等适配器路由处理完毕后，Express 才按注册顺序执行兜底处理器。TanStack Start 在此阶段提供静态资源和服务端渲染。调用 `next()` 可继续交给下一个兜底处理器或 Nest 默认的 404 处理器。控制器主动返回或抛出的 404 会保留原响应。
-
-初始化时，管理器会临时包装适配器的 `setNotFoundHandler()`。当 Nest 注册默认 404 处理器时，管理器先恢复该方法，再挂载兜底处理器，最后原样转发 Nest 的调用参数。没有兜底处理器的应用会跳过这一步。
 
 ## 迁移
 

@@ -3098,9 +3098,6 @@ importers:
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint
-      '@nest-boot/middleware':
-        specifier: workspace:^
-        version: link:../middleware
       '@nest-boot/request-context':
         specifier: workspace:^
         version: link:../request-context

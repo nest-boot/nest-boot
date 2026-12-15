@@ -19,7 +19,7 @@ Open `http://127.0.0.1:3101`. **Send request** calls the same Nest service as th
 
 ## Register the module
 
-In an existing Nest Boot Express application with TanStack Start and Vite 8, install the host and its middleware peers.
+In an existing Nest Boot Express application with TanStack Start and Vite 8, install the host and request context packages. Request context depends on `@nest-boot/middleware`.
 
 ```bash
 pnpm add @nest-boot/tanstack-start @nest-boot/middleware @nest-boot/request-context
@@ -39,7 +39,9 @@ Use `NestFactory.create(AppModule, { rawBody: true })` from `@nest-boot/common` 
 
 ## Routing priority
 
-Nest middleware and registered backend routes run first. The module uses `MiddlewareManager.useFallback()` to serve static assets and then Start when a request falls through the backend router. No global API prefix or exclusion list is required. The request context middleware runs once before routing, including on pages outside a Nest global prefix.
+Nest middleware and registered backend routes run first. TanStack Start serves static assets and then renders pages for requests that fall through the backend router. No global API prefix or exclusion list is required. The request context middleware runs once before routing, including on pages outside a Nest global prefix.
+
+During initialization, the web host temporarily wraps the Express adapter's `setNotFoundHandler()`. Nest calls it after registering controllers and running module initialization hooks, including GraphQL setup. The host restores the original method, mounts Start with `adapter.use()`, then forwards the 404 handler, prefix and excluded routes to Nest's original method. A static import without root configuration leaves the adapter unchanged.
 
 For example, a Nest controller handling `GET /health` takes precedence over a page or file at that path. A controller that throws `NotFoundException` keeps its Nest response. An unmatched URL such as `/api/missing` reaches Start, which can render its own 404. Scope catch-all Nest routes carefully because they also take precedence over Start.
 

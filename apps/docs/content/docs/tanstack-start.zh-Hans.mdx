@@ -19,7 +19,7 @@ pnpm --filter @nest-boot/example-tanstack-start dev
 
 ## 注册模块
 
-在已有的 Nest Boot Express 项目中配置好 TanStack Start 和 Vite 8 后，安装托管模块及其中间件依赖。
+在已有的 Nest Boot Express 项目中配置好 TanStack Start 和 Vite 8 后，安装托管模块、请求上下文模块和请求上下文依赖的 `@nest-boot/middleware`。
 
 ```bash
 pnpm add @nest-boot/tanstack-start @nest-boot/middleware @nest-boot/request-context
@@ -39,7 +39,9 @@ export class AppModule {}
 
 ## 路由优先级
 
-Nest 中间件和已注册的后端路由优先处理请求。模块通过 `MiddlewareManager.useFallback()` 接收后端未处理的请求，先查找静态资源，再交给 Start。无需配置全局 API 前缀或排除列表。请求上下文中间件在路由匹配前运行一次，也会覆盖 Nest 全局前缀以外的页面。
+Nest 中间件和已注册的后端路由优先处理请求。未命中后端路由时，模块先查找静态资源，再交给 Start 处理。无需配置全局 API 前缀或排除列表。请求上下文中间件在路由匹配前运行一次，也会覆盖 Nest 全局前缀以外的页面。
+
+初始化时，托管模块临时包装 Express 适配器的 `setNotFoundHandler()`。Nest 注册完控制器并执行完包括 GraphQL 在内的模块初始化钩子后，才会调用该方法。托管模块先恢复原方法，通过 `adapter.use()` 挂载 Start，再将 404 处理器、全局前缀和排除路由传给原方法。仅静态导入且未配置根模块时，适配器保持不变。
 
 例如，Nest 控制器注册了 `GET /health` 后，会优先于同路径的页面或文件处理请求。控制器主动抛出 `NotFoundException` 时，客户端仍会收到 Nest 的响应。没有匹配任何后端路由的请求（如 `/api/missing`）会交给 Start，可由它渲染 404 页面。Nest 的通配路由也会优先匹配，请将其限定在后端负责的路径下。
 

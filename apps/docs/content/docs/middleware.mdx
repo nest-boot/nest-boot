@@ -1,6 +1,6 @@
 ---
 title: "Middleware"
-description: "Order middleware across Nest modules, match absolute HTTP paths and handle requests after routing."
+description: "Order middleware across Nest modules and match absolute HTTP paths before routing."
 ---
 
 `@nest-boot/middleware` installs functions and injected middleware instances through Nest's HTTP adapter. Register them in the module constructor. Nest calls `MiddlewareModule.configure()` before controllers and before `onModuleInit()`. Late registration throws an error.
@@ -68,12 +68,6 @@ export class AuditModule {
 - Path patterns are compiled at startup. The matcher ignores query strings and passes the complete URL to the handler. Overlapping patterns in a registration invoke it once.
 
 Use the public path, including any API prefix or URI version. Changing `app.setGlobalPrefix()` affects Nest controllers independently of these filters.
-
-## Express fallbacks
-
-Use `middlewareManager.useFallback(handler)` in the module constructor. Express runs fallbacks in registration order after controllers and adapter routes such as GraphQL. TanStack Start uses this stage for static assets and SSR. Calling `next()` continues to the next fallback or Nest's default 404. A controller that returns or throws a 404 keeps its own response.
-
-The manager temporarily wraps the adapter's `setNotFoundHandler()` during initialization. When Nest installs its 404 handler, the manager restores the method, mounts the fallbacks, and forwards Nest's original arguments. Applications without fallbacks skip this step.
 
 ## Migration
 

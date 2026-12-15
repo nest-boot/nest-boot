@@ -39,15 +39,6 @@ class AppModule {
         include: ["/reject"],
       },
     );
-    middlewareManager.useFallback(
-      (req: IncomingMessage, res: ServerResponse, next) => {
-        if (req.url === "/v1/missing") {
-          next();
-          return;
-        }
-        res.end("fallback");
-      },
-    );
   }
 }
 
@@ -71,12 +62,12 @@ it("preserves absolute paths, Nest routing, exception handling and the final 404
       const response = await fetch(origin + path);
       expect(response.headers.get("x-route")).toBe(path);
       expect(response.headers.get("x-count")).toBe("1");
-      expect(await response.text()).toBe("fallback");
+      expect(response.status).toBe(404);
     }
     for (const path of ["/api/auth/logout", "/api/author", "/v1/api/auth"]) {
       const response = await fetch(origin + path, { method: "POST" });
       expect(response.headers.has("x-route")).toBe(false);
-      expect(await response.text()).toBe("fallback");
+      expect(response.status).toBe(404);
     }
     expect((await fetch(origin + "/reject")).status).toBe(400);
     expect((await fetch(origin + "/v1/missing")).status).toBe(404);

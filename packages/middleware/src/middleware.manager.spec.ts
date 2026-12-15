@@ -22,19 +22,15 @@ class FirstMiddleware extends RecordingMiddleware {}
 class SecondMiddleware extends RecordingMiddleware {}
 class MissingMiddleware extends RecordingMiddleware {}
 
-const createRegistry = (type = "express") => {
+const createRegistry = () => {
   const handlers: MiddlewareFunction[] = [];
   const adapter = {
-    getType: () => type,
     use: (handler: MiddlewareFunction) => handlers.push(handler),
-    setNotFoundHandler: vi.fn((handler: MiddlewareFunction, _prefix: string) =>
-      handlers.push(handler),
-    ),
   };
   const manager = new MiddlewareManager({
     httpAdapter: adapter,
   } as unknown as HttpAdapterHost);
-  return { manager, adapter, handlers };
+  return { manager, handlers };
 };
 
 describe("MiddlewareManager", () => {
@@ -89,9 +85,6 @@ describe("MiddlewareManager", () => {
     const { manager } = createRegistry();
     manager.configure();
     expect(() => manager.use(() => undefined)).toThrow("module constructor");
-    expect(() => manager.useFallback(() => undefined)).toThrow(
-      "module constructor",
-    );
     expect(() => {
       manager.configure();
     }).toThrow("module constructor");
@@ -111,42 +104,6 @@ describe("MiddlewareManager", () => {
     for (const handler of handlers) {
       expect(handler({}, {}, vi.fn())).toBe(result);
     }
-  });
-
-  it("uses the adapter for regular middleware without requiring Express", () => {
-    const { manager, handlers } = createRegistry("custom");
-    manager.use(() => undefined);
-    manager.configure();
-    expect(handlers).toHaveLength(1);
-  });
-
-  it("rejects fallbacks on unsupported adapters", () => {
-    const { manager } = createRegistry("fastify");
-    manager.useFallback(() => undefined);
-    expect(() => {
-      manager.configure();
-    }).toThrow("requires the Nest Express adapter");
-  });
-
-  it("restores the original adapter method and inserts fallbacks once", () => {
-    const { manager, handlers, adapter } = createRegistry();
-    const original = adapter.setNotFoundHandler;
-    const calls: string[] = [];
-    manager
-      .useFallback(new FirstMiddleware("first", calls))
-      .useFallback(() => calls.push("second"));
-    manager.configure();
-    expect(handlers).toHaveLength(0);
-    adapter.use(() => calls.push("controller"));
-    const notFound = () => calls.push("404");
-    const interceptor = adapter.setNotFoundHandler;
-    adapter.setNotFoundHandler(notFound, "api");
-    expect(adapter.setNotFoundHandler).not.toBe(interceptor);
-    expect(original).toHaveBeenCalledWith(notFound, "api");
-    for (const handler of handlers) {
-      handler({}, {}, vi.fn());
-    }
-    expect(calls).toEqual(["controller", "first", "second", "404"]);
   });
 
   it.each(["*", "/*", "/", "/{*path}"])(

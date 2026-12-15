@@ -1,26 +1,47 @@
-import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
 import { RequestContextModule } from "@nest-boot/request-context";
-import { Module } from "@nestjs/common";
+import { Module, type NestModule } from "@nestjs/common";
+import { HttpAdapterHost } from "@nestjs/core";
 
 import { TanStackStartMiddleware } from "./middlewares/tan-stack-start.middleware.js";
 
-/** Registers one web handler after Nest Boot establishes the HTTP request context. */
+/** Hosts Start after backend routes and before Nest's default 404 handler. */
 @Module({
-  imports: [MiddlewareModule, RequestContextModule],
+  imports: [RequestContextModule],
   providers: [TanStackStartMiddleware],
 })
-export class TanStackStartCoreModule {
+export class TanStackStartCoreModule implements NestModule {
   /**
-   * Registers middleware before Nest configures the application router.
-   * @param middlewareManager - Shared middleware registry.
-   * @param tanStackStartMiddleware - Handler shared by static and configured imports.
+   * Creates the singleton web host.
+   * @param httpAdapterHost - The application's HTTP adapter host.
+   * @param tanStackStartMiddleware - Handler for assets, SSR and server functions.
    */
   constructor(
-    middlewareManager: MiddlewareManager,
-    tanStackStartMiddleware: TanStackStartMiddleware,
-  ) {
-    if (tanStackStartMiddleware.enabled) {
-      middlewareManager.useFallback(tanStackStartMiddleware);
+    private readonly httpAdapterHost: HttpAdapterHost,
+    private readonly tanStackStartMiddleware: TanStackStartMiddleware,
+  ) {}
+
+  /**
+   * Defers mounting until controllers and late adapter routes such as GraphQL are ready.
+   * @throws {Error} If an application enables Start without the Express adapter.
+   */
+  configure(): void {
+    if (!this.tanStackStartMiddleware.enabled) {
+      return;
     }
+    const adapter = this.httpAdapterHost.httpAdapter;
+    if (adapter.getType() !== "express") {
+      throw new Error("TanStack Start requires the Nest Express adapter.");
+    }
+
+    // Nest installs its 404 after all onModuleInit hooks. Intercept only that call.
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- Restore the exact method and invoke it with the original receiver.
+    const { setNotFoundHandler } = adapter;
+    adapter.setNotFoundHandler = (...args) => {
+      adapter.setNotFoundHandler = setNotFoundHandler;
+      adapter.use(
+        this.tanStackStartMiddleware.use.bind(this.tanStackStartMiddleware),
+      );
+      return setNotFoundHandler.call(adapter, ...args);
+    };
   }
 }

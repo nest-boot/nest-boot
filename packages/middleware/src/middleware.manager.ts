@@ -12,7 +12,6 @@ export class MiddlewareManager {
     MiddlewareInstanceOrFunction,
     MiddlewareOptions
   >();
-  private readonly fallbacks: MiddlewareInstanceOrFunction[] = [];
   private configured = false;
 
   /**
@@ -38,20 +37,8 @@ export class MiddlewareManager {
   }
 
   /**
-   * Appends an Express handler after application routes and before Nest's default 404.
-   * @param middleware - Handler for requests that fell through the router.
-   * @returns This manager for chaining.
-   * @throws {Error} If HTTP middleware has already been configured.
-   */
-  useFallback(middleware: MiddlewareInstanceOrFunction): this {
-    this.assertNotConfigured();
-    this.fallbacks.push(middleware);
-    return this;
-  }
-
-  /**
-   * Mounts all handlers at the root so Express preserves the complete request URL.
-   * @throws {Error} If configuration is repeated, dependencies are invalid or fallbacks require Express.
+   * Mounts ordered handlers at the adapter root to preserve the complete request URL.
+   * @throws {Error} If configuration is repeated or dependencies are invalid.
    * @internal
    */
   configure(): void {
@@ -61,26 +48,6 @@ export class MiddlewareManager {
     const handlers = this.orderedMiddleware().map((middleware) =>
       createMiddlewareHandler(middleware, this.registrations.get(middleware)),
     );
-    if (this.fallbacks.length) {
-      if (adapter.getType() !== "express") {
-        throw new Error(
-          "MiddlewareManager.useFallback() requires the Nest Express adapter.",
-        );
-      }
-      // Nest installs its 404 after controllers and all onModuleInit hooks,
-      // including late adapter routes such as GraphQL. Intercept only that call.
-      const setNotFoundHandler = adapter.setNotFoundHandler.bind(adapter);
-      const fallbacks = this.fallbacks.map((middleware) =>
-        createMiddlewareHandler(middleware),
-      );
-      adapter.setNotFoundHandler = (...args) => {
-        adapter.setNotFoundHandler = setNotFoundHandler;
-        for (const handler of fallbacks) {
-          adapter.use(handler);
-        }
-        return setNotFoundHandler(...args);
-      };
-    }
     for (const handler of handlers) {
       adapter.use(handler);
     }
