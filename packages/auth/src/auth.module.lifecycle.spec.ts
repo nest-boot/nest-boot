@@ -549,8 +549,11 @@ describe("AuthModule lifecycle", () => {
     const { authProxy, middlewareManager, middlewareProxy } =
       createMiddlewareManager();
     await createAuthModule(auth, {}, middlewareManager, authMiddleware);
-    expect(middlewareManager.globalExclude).toHaveBeenCalledWith("/auth");
-    expect(authProxy.forRoutes).toHaveBeenCalledWith("/auth");
+    const [route] = middlewareManager.globalExclude.mock.calls[0] as [
+      { resolvePath(): string },
+    ];
+    expect(route.resolvePath()).toBe("/api/auth");
+    expect(authProxy.forRoutes).toHaveBeenCalledWith(route);
     expect(middlewareProxy.dependencies).toHaveBeenCalledWith(
       RequestContextMiddleware,
     );

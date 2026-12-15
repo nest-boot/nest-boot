@@ -70,7 +70,7 @@ describe('Agent tools (e2e)', () => {
         lookup: true,
       };
 
-      const endpoint = '/api/agent/chat';
+      const endpoint = '/agent/chat';
       const cookie = toCookieHeader(owner.cookies);
       await request(ctx.baseUrl)
         .post(endpoint)
@@ -270,7 +270,7 @@ describe('Agent tools (e2e)', () => {
     async function runTools(calls: ScriptCall[], apiKey?: string) {
       const scriptId = randomUUID();
       await request(ctx.baseUrl)
-        .post('/api/agent/chat')
+        .post('/agent/chat')
         .set(
           apiKey
             ? { Authorization: `Bearer ${apiKey}` }

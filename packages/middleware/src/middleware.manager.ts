@@ -7,7 +7,10 @@ import {
 import type { RouteInfo } from "@nestjs/common/interfaces/middleware/middleware-configuration.interface.js";
 import { HttpAdapterHost } from "@nestjs/core";
 
-import { MiddlewareConfig } from "./interfaces/index.js";
+import type {
+  DeferredMiddlewarePath,
+  MiddlewareConfig,
+} from "./interfaces/index.js";
 import { MiddlewareConfigurator } from "./middleware.configurator.js";
 import {
   type MiddlewareFunction,
@@ -40,7 +43,8 @@ export class MiddlewareManager {
    * Routes excluded from regular middleware processing.
    * @internal
    */
-  private globalExcludeRoutes: (string | RouteInfo)[] = [];
+  private globalExcludeRoutes: (string | RouteInfo | DeferredMiddlewarePath)[] =
+    [];
 
   /**
    * Map of middleware instances to their configurations.
@@ -184,11 +188,13 @@ export class MiddlewareManager {
 
   /**
    * Adds routes to the global exclusion list for regular middleware.
-   * @param routes - Route patterns or RouteInfo objects to exclude globally
+   * @param routes - Paths, deferred paths or RouteInfo objects to exclude globally
    * @returns This manager for chaining
    * @throws {Error} When called after NestJS has already configured HTTP middleware.
    */
-  globalExclude(...routes: (string | RouteInfo)[]): this {
+  globalExclude(
+    ...routes: (string | RouteInfo | DeferredMiddlewarePath)[]
+  ): this {
     this.assertNotConfigured();
     this.globalExcludeRoutes.push(...routes);
     return this;
@@ -205,6 +211,20 @@ export class MiddlewareManager {
       this.installFallbacks();
     }
 
+    // Reuse the same string for a mount and all its exclusions. Nest handles
+    // strings as subtrees and RouteInfo objects as exact route patterns.
+    const paths = new Map<DeferredMiddlewarePath, string>();
+    const resolve = <T extends string | RouteInfo | Type>(
+      route: T | DeferredMiddlewarePath,
+    ): T | string => {
+      if (typeof route !== "object" || !("resolvePath" in route)) {
+        return route;
+      }
+      const path = paths.get(route) ?? route.resolvePath();
+      paths.set(route, path);
+      return path;
+    };
+
     for (const config of configs) {
       const proxy = consumer.apply(config.middleware);
 
@@ -213,10 +233,10 @@ export class MiddlewareManager {
         : [...this.globalExcludeRoutes, ...config.excludeRoutes];
 
       if (excludeRoutes.length > 0) {
-        proxy.exclude(...excludeRoutes);
+        proxy.exclude(...excludeRoutes.map(resolve));
       }
 
-      proxy.forRoutes(...config.routes);
+      proxy.forRoutes(...config.routes.map(resolve));
     }
   }
 

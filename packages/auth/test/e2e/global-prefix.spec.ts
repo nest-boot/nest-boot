@@ -63,7 +63,10 @@ describe("Auth global prefix", () => {
   });
 
   it.each([
-    { prefix: undefined, basePath: undefined, path: "/auth", async: false },
+    { prefix: undefined, basePath: undefined, path: "/api/auth", async: false },
+    { prefix: undefined, basePath: undefined, path: "/api/auth", async: true },
+    { prefix: undefined, basePath: "/auth", path: "/auth", async: false },
+    { prefix: "v1", basePath: undefined, path: "/v1/auth", async: true },
     { prefix: "api", basePath: undefined, path: "/api/auth", async: false },
     { prefix: "api", basePath: undefined, path: "/api/auth", async: true },
     {
@@ -99,19 +102,28 @@ describe("Auth global prefix", () => {
         );
         const duplicatePath = `/${prefix.replace(/^\/+|\/+$/g, "")}${path}`;
         expect((await fetch(`${url}${duplicatePath}/ok`)).status).toBe(404);
-      } else if (!basePath) {
-        expect((await fetch(`${url}/api/auth/ok`)).status).toBe(404);
+      } else {
+        const other = basePath ? "/api/auth" : "/auth";
+        expect((await fetch(`${url}${other}/ok`)).status).toBe(404);
       }
     },
   );
 
-  it("honors a global prefix exclusion for the auth subtree", async () => {
-    const url = await createApp({}, "api", false, ["auth", "auth/{*path}"]);
-    const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
-    expect(auth.options.basePath).toBe("/auth");
-    expect((await fetch(`${url}/auth/ok`)).status).toBe(200);
-    expect((await fetch(`${url}/api/auth/ok`)).status).toBe(404);
-  });
+  it.each([
+    { exclude: ["auth"], path: "/auth" },
+    { exclude: ["auth", "auth/{*path}"], path: "/auth" },
+    { exclude: ["auth/{*path}"], path: "/api/auth" },
+  ])(
+    "matches the original mount with exclusions $exclude",
+    async ({ exclude, path }) => {
+      const url = await createApp({}, "api", false, exclude);
+      const auth = app.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
+      expect(auth.options.basePath).toBe(path);
+      expect((await fetch(url + path + "/ok")).status).toBe(200);
+      const other = path === "/auth" ? "/api/auth" : "/auth";
+      expect((await fetch(url + other + "/ok")).status).toBe(404);
+    },
+  );
 
   it("matches middleware exclusions before trimming the route's trailing slash", async () => {
     const url = await createApp({ basePath: "/identity/" }, "api", false, [
@@ -172,7 +184,7 @@ describe("Auth global prefix", () => {
   it.each(upstreamURLVariables)(
     "rejects an inherited %s pathname that conflicts with the mount",
     async (name) => {
-      vi.stubEnv(name, "http://localhost/api/auth");
+      vi.stubEnv(name, "http://localhost/auth");
       await expect(createApp({ baseURL: undefined })).rejects.toThrow(
         /baseURL.*pathname.*basePath/i,
       );
@@ -221,24 +233,25 @@ describe("Auth global prefix", () => {
   });
 
   it("rejects a conflicting AUTH_URL pathname during startup", async () => {
-    vi.stubEnv("AUTH_URL", "http://localhost/api/auth");
+    vi.stubEnv("AUTH_URL", "http://localhost/auth");
     await expect(createApp({ baseURL: undefined })).rejects.toThrow(
       /baseURL.*pathname.*basePath/i,
     );
   });
 
   it.each([
-    { basePath: "/auth", path: "/api/auth" },
-    { basePath: "/", path: "/api" },
+    { prefix: undefined, basePath: undefined, path: "/api/auth" },
+    { prefix: "api", basePath: "/auth", path: "/api/auth" },
+    { prefix: "api", basePath: "/", path: "/api" },
   ])(
     "uses $path for sign-in, cookies, email, and OAuth callbacks",
-    async ({ basePath, path }) => {
+    async ({ prefix, basePath, path }) => {
       await sharedOrm.em
         .getConnection()
         .execute(
           'truncate table "user", "account", "session", "verification" cascade',
         );
-      const url = await createApp({ basePath }, "api");
+      const url = await createApp({ basePath }, prefix);
 
       const signup = await fetch(`${url}${path}/sign-up/email`, {
         method: "POST",

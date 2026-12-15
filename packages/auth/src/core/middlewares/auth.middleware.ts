@@ -63,9 +63,14 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
       return;
     }
     const provider: ResolvedOAuthProviderOptions = this.options.oauthProvider;
+    // Challenge the application resource at the API root, leaving / for the UI.
+    const rootChallengePath = this.applicationConfig?.getGlobalPrefix()
+      ? resolveAuthBasePath("/", this.applicationConfig).toLowerCase()
+      : "/api";
     return provider.resources
       .map((resource) => {
         const url = new URL(resource.identifier);
+        const path = url.pathname.toLowerCase();
         const permissions = oauthResourcePermissions(
           provider.allowedPermissions,
           resource,
@@ -76,7 +81,8 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
         );
         return {
           resource,
-          path: url.pathname.toLowerCase(),
+          path,
+          challengePath: path === "/" ? rootChallengePath : path,
           origin: url.origin,
           consentOrigin: new URL(provider.consentPage).origin,
           challengeScopes: defaults.length ? defaults : permissions,
@@ -103,12 +109,7 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
           entry.path === path ||
           path?.startsWith(entry.path + "/"),
       );
-      const isChallengeEndpoint =
-        !!match &&
-        path ===
-          (match.path === "/"
-            ? resolveAuthBasePath("/", this.applicationConfig).toLowerCase()
-            : match.path);
+      const isChallengeEndpoint = !!match && path === match.challengePath;
       const origin = req.headers.origin;
       if (
         isChallengeEndpoint &&

@@ -13,11 +13,6 @@ async function bootstrap() {
     rawBody: true,
   });
 
-  // Keep the OAuth challenge and Better Auth off the web routes / and /auth/login.
-  app.setGlobalPrefix('api', {
-    exclude: ['/.well-known/{*path}', '/files/{*path}'],
-  });
-
   const logger = await app.resolve(Logger);
 
   process.on('unhandledRejection', (err, promise) => {

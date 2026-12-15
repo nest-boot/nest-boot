@@ -7,7 +7,7 @@ description: "统一封装身份认证、多租户工作区、三级 API Key、C
 
 ## 核心能力
 
-- **会话与第三方登录认证** —— 支持邮箱密码注册、邮箱验证、密码重置、Cookie 会话、OAuth2 与 OpenID Connect 登录，同时暴露 Better Auth HTTP 回调路由（`/auth/*`）与完整的内置 GraphQL 查询和变更。
+- **会话与第三方登录认证** —— 支持邮箱密码注册、邮箱验证、密码重置、Cookie 会话、OAuth2 与 OpenID Connect 登录，同时暴露 Better Auth HTTP 回调路由（`/api/auth/*`）与完整的内置 GraphQL 查询和变更。
 - **多租户工作区（Workspaces）** —— 按需启用 `Workspace`、`WorkspaceMember`（支持 `USER` 与 `SERVICE_ACCOUNT`）及 `WorkspaceInvitation` 邀请流程，原生解析 `X-Workspace` 请求头与 `workspace` Cookie。
 - **三级 API Key 体系** —— 支持个人（`user_`）、工作区成员/服务账号（`ws_`）与平台系统账号（`sys_`）三类 Bearer 令牌，采用 SHA-256 哈希落盘、权限上限（Ceiling）交集收敛与不可逆吊销审计模型。
 - **纵深防御授权（CASL + PostgreSQL RLS）** —— 请求级 CASL `AuthAbility`（`@GuardAuthorize`、`@PreAuthorize`、`authorize`、`can`）与 PostgreSQL RLS 会话角色（`anonymous` / `authenticated`）及 `app.auth.*` 会话变量实时同步。

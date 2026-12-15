@@ -55,7 +55,7 @@ for (const kind of ["profile", "workspace"] as const) {
     const intercepted = new Promise<void>((resolve) => {
       started = resolve;
     });
-    await page.route("**/api/graphql", async (route) => {
+    await page.route("**/graphql", async (route) => {
       if (!route.request().postData()?.includes(operation))
         return route.continue();
       const response = await route.fetch();
@@ -77,7 +77,7 @@ for (const kind of ["profile", "workspace"] as const) {
       ).toBeVisible();
       await expect(draftField).toHaveValue(draft);
       await expect(button).toBeEnabled();
-      await page.unroute("**/api/graphql");
+      await page.unroute("**/graphql");
       expect(await submitInput(page, operation, () => button.click())).toEqual(
         workspace ? { slug: draft } : { name: draft },
       );

@@ -18,7 +18,7 @@ describe('Workspace OAuth provider', () => {
   const read = 'project-management:read';
   const query = () =>
     request(ctx.baseUrl)
-      .post('/api/graphql')
+      .post('/graphql')
       .send({ query: 'query { __typename }' });
 
   it('pairs the configured GraphQL scopes with their OAuth values', async () => {
@@ -218,7 +218,7 @@ describe('Workspace OAuth provider', () => {
       'FORBIDDEN',
     );
     await request(ctx.baseUrl)
-      .post('/api/graphql')
+      .post('/graphql')
       .set('Cookie', cookie)
       .set('Authorization', bearer + 'invalid')
       .send({ query: createProject })

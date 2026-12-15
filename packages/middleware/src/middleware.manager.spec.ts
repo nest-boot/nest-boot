@@ -58,6 +58,26 @@ describe("MiddlewareManager", () => {
     expect(MiddlewareExports.MiddlewareModule).toBe(MiddlewareModule);
   });
 
+  it("resolves a shared subtree only once when Nest consumes the routes", () => {
+    const manager = new MiddlewareManager();
+    const { consumer, proxy } = createMiddlewareConsumer();
+    const route = { resolvePath: vi.fn(() => "/auth") };
+    manager.globalExclude(route);
+    manager.apply(vi.fn<MiddlewareFunction>()).forRoutes("/");
+    manager
+      .apply(vi.fn<MiddlewareFunction>())
+      .disableGlobalExcludeRoutes()
+      .forRoutes(route);
+    expect(route.resolvePath).not.toHaveBeenCalled();
+
+    route.resolvePath.mockReturnValue("/api/auth");
+    manager.configure(consumer);
+
+    expect(route.resolvePath).toHaveBeenCalledTimes(1);
+    expect(proxy.exclude).toHaveBeenCalledWith("/api/auth");
+    expect(proxy.forRoutes).toHaveBeenCalledWith("/api/auth");
+  });
+
   it("applies middleware after target middleware", () => {
     const calls: string[] = [];
     const first = new FirstMiddleware("first", calls);

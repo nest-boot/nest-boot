@@ -140,7 +140,7 @@ test("manages system identities and credentials under admin, with one-time secre
   });
   try {
     const read = (credential = secret) =>
-      machine.post("/api/graphql", {
+      machine.post("/graphql", {
         headers: { authorization: `Bearer ${credential}` },
         data: { query: "{ users(first: 1) { edges { node { id } } } }" },
       });
@@ -332,7 +332,7 @@ test("respects permission-field restrictions and sends only edited account field
     await page.getByLabel("Name", { exact: true }).fill("Updated name only");
     const request = page.waitForRequest(
       (request) =>
-        request.url().endsWith("/api/graphql") &&
+        request.url().endsWith("/graphql") &&
         request.postData()?.includes("updateManagedSystemAccount") === true,
     );
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -385,7 +385,7 @@ test("selects an existing system account and refreshes its key permission ceilin
     let createdAccounts = 0;
     page.on("request", (request) => {
       if (
-        request.url().endsWith("/api/graphql") &&
+        request.url().endsWith("/graphql") &&
         request
           .postData()
           ?.includes('"operationName":"createManagedSystemAccount"')

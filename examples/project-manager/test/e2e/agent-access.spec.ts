@@ -47,7 +47,7 @@ describe('Agent access (e2e)', () => {
       system.body.data.createSystemApiKey.apiKey as string,
     ]) {
       await request(ctx.baseUrl)
-        .post('/api/agent/chat')
+        .post('/agent/chat')
         .set('Authorization', `Bearer ${bearerToken}`)
         .set('x-workspace', workspace.id)
         .send({

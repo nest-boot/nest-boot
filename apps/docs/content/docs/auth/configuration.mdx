@@ -48,7 +48,6 @@ const managerPermissions = [
         return {
           appName: configService.get("APP_NAME", "Acme"),
           baseURL: appUrl,
-          basePath: "/auth",
           trustedOrigins: [appUrl],
           user: {
             roles: {
@@ -123,11 +122,13 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 | ---------------- | ---------------------------------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `appName`        | `string`                                                                                       | `APP_NAME`                        | Human-readable application name used in system emails and auth metadata.                                    |
 | `baseURL`        | `string`                                                                                       | `AUTH_URL` or `APP_URL`           | Public origin (or full base URL) used to build email verification, password reset, and OAuth callback URLs. |
-| `basePath`       | `string`                                                                                       | `"/auth"`                         | Relative HTTP mount path for Better Auth callback handlers (follows NestJS global prefix).                  |
+| `basePath`       | `string`                                                                                       | `"/api/auth"`                      | Defaults to `/api/auth` without a global prefix and `/auth` relative to a configured prefix. |
 | `secret`         | `string`                                                                                       | `AUTH_SECRET` or `APP_SECRET`     | High-entropy secret (`>= 32` chars) used to sign session cookies and encrypt OAuth state/tokens.            |
 | `trustedOrigins` | `string[] \| ((req?: Request) => AuthMaybePromise<(string \| null \| undefined)[]>)`           | `[baseURL]`                       | Browser origins permitted to initiate authentication requests.                                              |
 | `middleware`     | `{ includeRoutes?: (string \| RouteInfo \| Type)[]; excludeRoutes?: (string \| RouteInfo)[] }` | `{ includeRoutes: ["/{*path}"] }` | Controls which NestJS routes execute `AuthMiddleware`.                                                      |
 | `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                       | Synchronous callback registering custom CASL rules on the request `AuthAbility`.                            |
+
+With the default mount, the UI can serve `/auth/login`. Calling `app.setGlobalPrefix("api")` keeps Auth at `/api/auth`. Setting `v1` moves it to `/v1/auth`. Nest applies the prefix to any explicit `basePath`. Applications upgrading without a prefix can keep `/auth` by setting `basePath: "/auth"`, or update clients, provider callbacks and any `AUTH_URL` containing the old path.
 
 > **Global Sign-Up Kill Switch:** Setting `AUTH_DISABLE_SIGN_UP=true` in your environment disables new registrations across email/password, built-in social providers, and OIDC unless explicitly overridden in options.
 
@@ -149,6 +150,8 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 
 Enable `features.workspace` and `features.oauthProvider` to issue workspace access tokens for the application. The separate `providers` option configures sign-in through external identity providers.
 
+For a site-root resource, OAuth issues challenges at `/api` or the configured Nest global prefix. The resource identifier stays at the site origin and the UI can serve `/`. Resources with their own path, such as `/mcp`, issue challenges at that path.
+
 - `oauthProvider.resources` defaults to a list containing `APP_URL` without the Nest global prefix. If unset, the auth origin is used. An explicit root list replaces the default. Feature modules can append resources with `AuthModule.forFeature({ oauthProvider: { resources } })`. The feature import also exposes the shared auth services. A feature can supply a controller path such as `/tools`. Auth applies the Nest global prefix and its exclusions to that path and resolves it against the app origin.
 - Each entry accepts a full URL or an `OAuthResourceOptions` object with a required `identifier` and optional `name`, `accessTokenTtl`, `refreshTokenTtl` and `allowedScopes`. Lifetimes in seconds can shorten the global limits. Resource scopes are limited to delegable permissions and `offline_access`. Include `offline_access` when restricting scopes if clients need refresh tokens.
 - Use a distinct path for each resource and HTTPS except on loopback. Requests use the longest matching path at a segment boundary. Request one resource per grant. For example, registering `https://app.example/api/mcp` publishes metadata at `/.well-known/oauth-protected-resource/api/mcp`. A token for the site root cannot access that endpoint.
@@ -156,9 +159,9 @@ Enable `features.workspace` and `features.oauthProvider` to issue workspace acce
 - `oauthProvider.consentPage` defaults to `/oauth/consent` on `APP_URL`, falling back to the auth origin. Override it with the full URL of your workspace consent page.
 - Use `oauthProvider.allowedPermissions` to limit the workspace permissions users can delegate. Optionally set `oauthProvider.defaultPermissions` to a subset for the initial authorization challenge.
 
-Register `JwtModule.forRoot()` once in the root module and apply migrations for the `jwk` and `oauth_*` tables. If a frontend server handles `APP_URL`, proxy `/api/` and `/.well-known/` to the backend.
+Register `JwtModule.forRoot()` once in the root module and apply migrations for the `jwk` and `oauth_*` tables. If a frontend server handles `APP_URL`, proxy `/api`, `/api/auth/*`, `/.well-known/*` and any enabled endpoints such as `/graphql` and `/mcp` to the backend. Adjust these paths to match your global prefix and auth base path.
 
-OAuth discovery builds `jwks_uri` from the issuer origin and the `path` configured on `JwtModule` (default `/.well-known/jwks.json`). It omits the Nest global prefix. Exclude `/.well-known/` from the prefix and include any custom JWKS path outside that directory in the exclusion list.
+OAuth discovery builds `jwks_uri` from the issuer origin and the `path` configured on `JwtModule` (default `/.well-known/jwks.json`). It omits the Nest global prefix. If you use a global prefix, exclude `/.well-known/` from it and include any custom JWKS path outside that directory in the exclusion list.
 
 ```typescript title="src/main.ts"
 app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });

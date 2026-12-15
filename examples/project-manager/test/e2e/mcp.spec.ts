@@ -19,7 +19,7 @@ describe('Workspace MCP', () => {
   const read = 'project-management:read';
   const rpc = (method = 'tools/list', params = {}) =>
     request(ctx.baseUrl)
-      .post('/api/mcp')
+      .post('/mcp')
       .set('Accept', 'application/json, text/event-stream')
       .send({ jsonrpc: '2.0', id: 1, method, params });
 
@@ -30,7 +30,7 @@ describe('Workspace MCP', () => {
       .set('Cookie', toCookieHeader(owner.cookies))
       .expect(401);
     expect(challenge.headers['www-authenticate']).toContain(
-      '/.well-known/oauth-protected-resource/api/mcp',
+      '/.well-known/oauth-protected-resource/mcp',
     );
     expect(challenge.headers['www-authenticate']).toContain(`scope="${read}"`);
     expect(challenge.body).toMatchObject({
@@ -39,9 +39,9 @@ describe('Workspace MCP', () => {
       error: { code: -32000 },
     });
     const metadata = await request(ctx.baseUrl)
-      .get('/.well-known/oauth-protected-resource/api/mcp')
+      .get('/.well-known/oauth-protected-resource/mcp')
       .expect(200);
-    expect(metadata.body.resource).toBe('http://127.0.0.1/api/mcp');
+    expect(metadata.body.resource).toBe('http://127.0.0.1/mcp');
     await rpc().set('Origin', 'https://untrusted.example').expect(403);
     const { apiKey } = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'MCP',
@@ -68,14 +68,14 @@ describe('Workspace MCP', () => {
         owner,
         workspace,
         read + ' offline_access',
-        '/api/mcp',
+        '/mcp',
       );
     const bearer = 'Bearer ' + accessToken;
     const claims = decodeJwt(accessToken);
-    expect(claims.aud).toBe('http://127.0.0.1/api/mcp');
+    expect(claims.aud).toBe('http://127.0.0.1/mcp');
     expect(Number(claims.exp) - Number(claims.iat)).toBe(900);
     await request(ctx.baseUrl)
-      .post('/api/graphql')
+      .post('/graphql')
       .set('Authorization', bearer)
       .send({ query: '{ __typename }' })
       .expect(401);
@@ -127,7 +127,7 @@ describe('Workspace MCP', () => {
       owner,
       workspace,
       read,
-      '/api/mcp',
+      '/mcp',
     );
     const bearer = 'Bearer ' + accessToken;
     await rpc()

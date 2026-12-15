@@ -1,6 +1,7 @@
 import { NestMiddleware, Type } from "@nestjs/common";
 import type { RouteInfo } from "@nestjs/common/interfaces/middleware/middleware-configuration.interface.js";
 
+import type { DeferredMiddlewarePath } from "./interfaces/index.js";
 import type { MiddlewareManager } from "./middleware.manager.js";
 import { MiddlewareInstanceOrFunction } from "./types/index.js";
 
@@ -21,7 +22,11 @@ export class MiddlewareConfigurator {
    * Routes excluded from middleware processing.
    * @internal
    */
-  private readonly excludeRoutes: (string | RouteInfo)[] = [];
+  private readonly excludeRoutes: (
+    | string
+    | RouteInfo
+    | DeferredMiddlewarePath
+  )[] = [];
 
   /**
    * Middleware types that must run before this middleware.
@@ -64,11 +69,13 @@ export class MiddlewareConfigurator {
 
   /**
    * Excludes specific routes from middleware processing.
-   * @param routes - Route patterns or RouteInfo objects to exclude
+   * @param routes - Paths, deferred paths or RouteInfo objects to exclude
    * @returns This configurator for chaining
    * @throws {Error} When called after NestJS has already configured HTTP middleware.
    */
-  public exclude(...routes: (string | RouteInfo)[]): this {
+  public exclude(
+    ...routes: (string | RouteInfo | DeferredMiddlewarePath)[]
+  ): this {
     this.manager.assertNotConfigured();
     this.excludeRoutes.push(...routes);
     return this;
@@ -120,12 +127,12 @@ export class MiddlewareConfigurator {
 
   /**
    * Applies the configured middlewares to the specified routes.
-   * @param routes - Route patterns, controller types, or RouteInfo objects
+   * @param routes - Paths, deferred paths, controller types or RouteInfo objects
    * @returns The parent {@link MiddlewareManager} for further configuration
    * @throws {Error} When called after NestJS has already configured HTTP middleware.
    */
   public forRoutes(
-    ...routes: (string | Type | RouteInfo)[]
+    ...routes: (string | Type | RouteInfo | DeferredMiddlewarePath)[]
   ): MiddlewareManager {
     this.manager.assertNotConfigured();
     if (routes.length === 0) {

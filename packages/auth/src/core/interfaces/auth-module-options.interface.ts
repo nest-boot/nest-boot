@@ -31,7 +31,7 @@ export interface AuthModuleOptions<
   appName?: string;
   /** Public origin, or full URL matching the effective auth path, used to construct callbacks. */
   baseURL?: string;
-  /** Relative auth API path (default: `/auth`), following the NestJS global prefix. */
+  /** Relative auth API path. Defaults to `/auth` under a Nest prefix and `/api/auth` without one. */
   basePath?: string;
   /** Secret used for authentication signing and encryption. */
   secret?: string;

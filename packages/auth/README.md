@@ -10,13 +10,16 @@ Apply the complete migration sequence to a fresh database.
 
 ## HTTP prefix
 
-Auth endpoints default to `/auth` and follow the NestJS global prefix. Configure
-`app.setGlobalPrefix("api")` before initialization to expose `/api/auth`.
-`basePath` is relative to that prefix; for example, `/identity` becomes
-`/api/identity`. Synchronous and asynchronous registration share this behavior.
-Better Auth initializes after the host configures its prefix, so HTTP handlers,
-session endpoints, OAuth callbacks, and authentication email links use the same
-path. The default example needs no prefix exclusions.
+Without a Nest global prefix, Auth mounts at `/api/auth`. With a prefix, Nest
+applies it to `/auth`. For example, `api` gives `/api/auth` and `v1` gives
+`/v1/auth`. An explicit `basePath` follows the prefix. Both `forRoot()` and
+`forRootAsync()` use the final mount for sign-in, sessions, provider callbacks
+and email links.
+
+For a site-root OAuth resource, the challenge endpoint is the API root
+(`/api` by default, or the configured Nest prefix). The public resource
+identifier stays at the site origin. This keeps the home page available at `/`.
+Resources with their own path, such as `/mcp`, use that path for challenges.
 
 To exclude the entire auth subtree, configure
 `app.setGlobalPrefix("api", { exclude: ["auth", "auth/{*path}"] })`.
@@ -28,8 +31,9 @@ are rejected during startup instead of silently overriding the middleware mount.
 fallbacks, including `BETTER_AUTH_URL`, are resolved and checked against the same
 mount before the backend is created.
 
-Applications without a prefix must update clients and provider callback URLs from
-`/api/auth` to `/auth`, or explicitly configure `basePath: "/api/auth"`.
+Applications upgrading without a prefix can keep the old `/auth` mount by setting
+`basePath: "/auth"`. To adopt the new default, update client URLs, registered
+provider callbacks and any full authentication URL that includes the old path.
 
 ## Source organization
 

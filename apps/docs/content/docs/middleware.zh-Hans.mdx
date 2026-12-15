@@ -132,6 +132,8 @@ export class SecurityModule {
 - **`middlewareManager.globalExclude(...routes)`**：将路由字符串或 `RouteInfo` 对象加入全局排除列表，默认对通过 `apply()` 注册的中间件生效。
 - **`.disableGlobalExcludeRoutes()`**：为特定中间件关闭 `globalExclude` 全局排除列表，确保诸如 `RequestContextMiddleware` 等底层基础设施中间件在 `/health`、`/metrics` 等全局排除路由上依然正常执行（当前配置器自身的 `.exclude(...)` 局部排除规则仍会保留生效）。
 
+如果挂载路径依赖应用在 `NestFactory.create()` 后设置的全局前缀，可将实现 `resolvePath(): string` 的 `DeferredMiddlewarePath` 对象传给 `.forRoutes()`、`.exclude()` 或 `.globalExclude()`。在模块构造函数中注册该对象。Nest 配置中间件时会解析一次路径。复用同一个对象，可确保挂载和排除使用相同的相对路径。
+
 ```ts title="src/app/webhook/webhook.module.ts"
 import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
 import { Module, RequestMethod } from "@nestjs/common";

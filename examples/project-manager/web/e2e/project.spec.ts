@@ -180,7 +180,7 @@ test("issue and project pagination only requests the list", async ({
     );
   }
   const operations: Array<{ name: string; after?: string }> = [];
-  await page.route("**/api/graphql", async (route) => {
+  await page.route("**/graphql", async (route) => {
     const request = route.request().postDataJSON();
     operations.push({
       name: request.operationName,

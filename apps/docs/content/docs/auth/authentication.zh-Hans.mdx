@@ -3,7 +3,7 @@ title: "身份认证"
 description: "@nest-boot/auth 中的邮箱密码注册登录、邮箱验证、密码重置、自助资料与注销管理、OAuth2/OIDC 社交登录及 Cookie 会话管理。"
 ---
 
-`@nest-boot/auth` 通过内置的 GraphQL Resolver（`AuthResolver`、`UserResolver`、`SessionResolver`）、Better Auth HTTP 回调端点（`basePath`，默认为 `/auth`）以及可注入服务（`AuthService`、`SessionService`、`AccountService`）提供完整的用户认证与账号自助生命周期能力。
+`@nest-boot/auth` 通过内置的 GraphQL Resolver（`AuthResolver`、`UserResolver`、`SessionResolver`）、Better Auth HTTP 回调端点（无 Nest 全局前缀时默认为 `/api/auth`）以及可注入服务（`AuthService`、`SessionService`、`AccountService`）提供完整的用户认证与账号自助生命周期能力。
 
 ## 邮箱密码注册与登录
 
@@ -85,7 +85,7 @@ mutation SignInSocial($input: AuthSignInSocialInput!) {
 }
 ```
 
-在 GraphQL 中，`AuthResolver` 会自动注入 `disableRedirect: true`，使前端 SPA 获得 `{ redirect: true, url: "https://..." }` 并主动跳转至提供商授权页。用户在外部提供商完成授权并回调 `/auth/callback/:provider` 后，`AuthHandlerMiddleware` 自动完成授权码换取、写入签名会话 Cookie，并重定向回前端指定的 `callbackURL`。对于支持客户端直接提交 ID Token 的提供商，则会直接返回 `{ redirect: false, token, user }`。
+在 GraphQL 中，`AuthResolver` 会自动注入 `disableRedirect: true`，使前端 SPA 获得 `{ redirect: true, url: "https://..." }` 并主动跳转至提供商授权页。用户在外部提供商完成授权并回调 `/api/auth/callback/:provider` 后，`AuthHandlerMiddleware` 自动完成授权码换取、写入签名会话 Cookie，并重定向回前端指定的 `callbackURL`。对于支持客户端直接提交 ID Token 的提供商，则会直接返回 `{ redirect: false, token, user }`。
 
 ### 查看与管理已绑定第三方账号
 

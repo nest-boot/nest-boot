@@ -171,7 +171,7 @@ describe('Agent conversations and skills (e2e)', () => {
         calls: [{ name: 'skill', arguments: { name: input.name } }],
       };
       const chat = await request(ctx.baseUrl)
-        .post('/api/agent/chat')
+        .post('/agent/chat')
         .set({
           Cookie: toCookieHeader(scope.cookies),
           'x-workspace': scope.workspaceId,
@@ -254,7 +254,7 @@ describe('Agent conversations and skills (e2e)', () => {
       ],
     };
     await request(ctx.baseUrl)
-      .post('/api/agent/chat')
+      .post('/agent/chat')
       .set(ownerHeaders)
       .send(agentChatBody(JSON.stringify(firstScript), firstId))
       .expect('x-agent-thread-id', firstId)
@@ -269,7 +269,7 @@ describe('Agent conversations and skills (e2e)', () => {
     });
     const secondScript = { scriptId: randomUUID(), calls: [] };
     await request(ctx.baseUrl)
-      .post('/api/agent/chat')
+      .post('/agent/chat')
       .set('Authorization', `Bearer ${personal.apiKey}`)
       .set('x-workspace', workspace.id)
       .send(agentChatBody(JSON.stringify(secondScript), secondId))
@@ -291,7 +291,7 @@ describe('Agent conversations and skills (e2e)', () => {
     );
     const followUp = { scriptId: randomUUID(), calls: [] };
     await request(ctx.baseUrl)
-      .post('/api/agent/chat')
+      .post('/agent/chat')
       .set('Authorization', `Bearer ${accessToken}`)
       .send(agentChatBody(JSON.stringify(followUp), firstId))
       .expect(200);
@@ -456,14 +456,14 @@ describe('Agent conversations and skills (e2e)', () => {
       expectNoGraphQLErrors(unavailable);
       expect(unavailable.body.data.agentConversation).toBeNull();
       await request(ctx.baseUrl)
-        .post('/api/agent/chat')
+        .post('/agent/chat')
         .set('Cookie', toCookieHeader(scope.cookies))
         .set('x-workspace', scope.workspaceId)
         .send(agentChatBody(JSON.stringify(secondScript), firstId))
         .expect(404);
     }
     await request(ctx.baseUrl)
-      .post('/api/agent/chat')
+      .post('/agent/chat')
       .set(ownerHeaders)
       .send({
         ...agentChatBody(JSON.stringify(secondScript), firstId),
@@ -471,7 +471,7 @@ describe('Agent conversations and skills (e2e)', () => {
       })
       .expect(400);
     await request(ctx.baseUrl)
-      .get('/api/agent/threads')
+      .get('/agent/threads')
       .set(ownerHeaders)
       .expect(404);
 
@@ -491,7 +491,7 @@ describe('Agent conversations and skills (e2e)', () => {
     try {
       await waitForServer(peerUrl, peer, () => peerOutput);
       const persisted = await request(peerUrl)
-        .post('/api/graphql')
+        .post('/graphql')
         .set(ownerHeaders)
         .send({ query: agentConversationHistory, variables: { id: firstId } })
         .expect(200);

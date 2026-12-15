@@ -324,7 +324,7 @@ export function createPostgresE2eContext() {
    */
   function gql(query: string, options: GraphQLRequestOptions = {}) {
     const req = request(sharedState.baseUrl)
-      .post('/api/graphql')
+      .post('/graphql')
       .agent(graphqlAgent)
       .send({
         query,

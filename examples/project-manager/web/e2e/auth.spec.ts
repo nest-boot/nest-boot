@@ -318,7 +318,7 @@ test.describe("email authentication", () => {
     page,
     baseURL,
   }) => {
-    await page.route("**/api/graphql", async (route) => {
+    await page.route("**/graphql", async (route) => {
       const request = route.request();
       const body = request.postDataJSON() as {
         operationName?: string;

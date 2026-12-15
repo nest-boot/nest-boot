@@ -72,7 +72,7 @@ export const getRouter = () => {
 
         return forward(operation);
       }),
-      new HttpLink({ uri: "/api/graphql", credentials: "include" }),
+      new HttpLink({ uri: "/graphql", credentials: "include" }),
     ]),
     dataMasking: true,
   });

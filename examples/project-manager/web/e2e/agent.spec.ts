@@ -34,7 +34,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
       messages: Array<StoredMessage>;
     }
   >();
-  await page.route("**/api/graphql", async (route) => {
+  await page.route("**/graphql", async (route) => {
     const request = route.request();
     const workspace = request.headers()["x-workspace"];
     const { operationName, variables } = request.postDataJSON() as {
@@ -104,7 +104,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
     await route.fallback();
   });
 
-  await page.route("**/api/agent/chat", async (route) => {
+  await page.route("**/agent/chat", async (route) => {
     const request = route.request();
     const workspace = request.headers()["x-workspace"];
     const { memory, messages } = request.postDataJSON() as {
@@ -166,7 +166,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
   const firstThreadId = new URL(page.url()).searchParams.get("thread");
   expect(firstThreadId).toMatch(uuidV7);
   const [request] = await Promise.all([
-    page.waitForRequest("**/api/agent/chat"),
+    page.waitForRequest("**/agent/chat"),
     page.getByRole("button", { name: "Send", exact: true }).click(),
   ]);
   expect(request.headers()["x-workspace"]).toBe(first.slug);
@@ -235,7 +235,7 @@ test("keeps conversations across reloads and separates workspaces", async ({
   const secondThreadId = new URL(page.url()).searchParams.get("thread");
   expect(secondThreadId).toMatch(uuidV7);
   const [switchedRequest] = await Promise.all([
-    page.waitForRequest("**/api/agent/chat"),
+    page.waitForRequest("**/agent/chat"),
     page.getByRole("button", { name: "发送", exact: true }).click(),
   ]);
   expect(switchedRequest.headers()["x-workspace"]).toBe(second.slug);

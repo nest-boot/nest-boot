@@ -51,7 +51,7 @@ describe('Observability and CLI (e2e)', () => {
   );
 
   it('exposes database and schedule queue health without authentication', async () => {
-    const response = await request(ctx.baseUrl).get('/api/health').expect(200);
+    const response = await request(ctx.baseUrl).get('/health').expect(200);
     expect(response.body).toMatchObject({
       status: 'ok',
       details: {
@@ -62,10 +62,10 @@ describe('Observability and CLI (e2e)', () => {
   });
 
   it('serves Prometheus metrics to authenticated callers', async () => {
-    await request(ctx.baseUrl).get('/api/metrics').expect(401);
+    await request(ctx.baseUrl).get('/metrics').expect(401);
     const user = await createAuthenticatedUser('Metrics reader');
     const metrics = await request(ctx.baseUrl)
-      .get('/api/metrics')
+      .get('/metrics')
       .set('Cookie', toCookieHeader(user.cookies))
       .expect(200)
       .expect('Content-Type', /^text\/plain;.*\bversion=0\.0\.4/);

@@ -17,13 +17,27 @@ pnpm --filter @nest-boot/example-project-manager command database migration up
 pnpm --filter @nest-boot/example-project-manager dev
 ```
 
-Open `http://localhost:3000` for the UI. Nest serves the web build from `dist/web` in production and runs Vite middleware during development. Better Auth is mounted at
-`/api/auth` and GraphQL at `/api/graphql`. The configured `AuthModule` provides
+Open `http://localhost:3000` for the UI. Nest serves the web build from `dist/web`
+in production and runs Vite middleware during development.
+
+| Service            | Path                     |
+| ------------------ | ------------------------ |
+| Better Auth        | `/api/auth`              |
+| GraphQL            | `/graphql`               |
+| Workspace MCP      | `/mcp`                   |
+| Agent chat         | `/agent/chat`            |
+| Health check       | `/health`                |
+| Prometheus metrics | `/metrics`               |
+| File links         | `/files/*`               |
+| JWKS               | `/.well-known/jwks.json` |
+
+The configured `AuthModule` provides
 all authentication, session, user, workspace, member, invitation and API-key
 operations, with cookie sessions and Service authorization preserved.
-`main.ts` sets the NestJS global prefix to `api`, so GraphQL uses its default
-`/graphql` path at `/api/graphql`. Auth uses its default `/auth` path at `/api/auth` through the same global prefix.
-The `/api` prefix also keeps the OAuth challenge at `/api` and leaves `/` and `/auth/login` available to the web router. Nest serves `/.well-known/` and `/files/` outside that prefix.
+Nest and the web UI share an origin without a global prefix. Better Auth uses
+`/api/auth`. The OAuth challenge for the application resource stays at `/api`,
+leaving `/` and `/auth/login` available to the web router. Discovery, JWKS and
+file links use `/.well-known/` and `/files/`.
 Entities, connections, enums and resolvers live in `packages/auth/src` and use
 concrete class references. Both the runtime ORM configuration and the migration
 CLI register `entities` imported from `@nest-boot/auth`. The example configures
@@ -40,7 +54,7 @@ OAuth access tokens for the application root expire after 15 minutes. Better Aut
 
 ## Workspace MCP
 
-The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject 40 selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/api/mcp`. Use that complete endpoint URL as the OAuth resource. The module registers the endpoint automatically and inherits the OAuth provider’s permissions and token lifetimes. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
+The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject 40 selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/mcp`. Use that complete endpoint URL as the OAuth resource. The module registers the endpoint automatically and inherits the OAuth provider’s permissions and token lifetimes. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
 
 For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-slug>`. Browser session cookies alone cannot authorize MCP requests.
 
@@ -174,7 +188,7 @@ and OAuth grants for that user share conversation history and working memory.
 Workspace and system API keys cannot access chat or conversations.
 
 ```bash
-curl -Ni http://localhost:3000/api/agent/chat \
+curl -Ni http://localhost:3000/agent/chat \
   -H "Authorization: Bearer $USER_API_KEY" \
   -H "X-Workspace: $WORKSPACE_SLUG" \
   -H 'Content-Type: application/json' \
@@ -316,7 +330,7 @@ recovery period are omitted from lists while they await cleanup.
 ## Health checks
 
 `DatabaseModule` and `ScheduleModule` (via `QueueModule`) automatically mount
-`HealthCheckModule` and expose `GET /api/health` without requiring a manual
+`HealthCheckModule` and expose `GET /health` without requiring a manual
 `HealthCheckModule` import in `AppModule`. `DatabaseModule` registers the
 existing ORM connection as `database` and initializes MikroORM's lazy
 connection during startup. Runtime probes report a closed connection as unhealthy
@@ -338,7 +352,7 @@ HTTP 429 with GraphQL error code `TOO_MANY_REQUESTS`. Connection lists require
 exactly one of `first` or `last`. The example client explicitly requests pages
 of 30 for issues, projects, and issue statuses.
 
-`GET /api/metrics` exposes the default process metrics in Prometheus format. It
+`GET /metrics` exposes the default process metrics in Prometheus format. It
 requires authentication through the same guard as other protected routes.
 
 ## WorkspaceMember profiles and User privacy

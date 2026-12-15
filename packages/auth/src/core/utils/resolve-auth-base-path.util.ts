@@ -1,17 +1,20 @@
 import { RequestMethod } from "@nestjs/common";
 import type { ApplicationConfig } from "@nestjs/core";
 
+import { defaultAuthRoute } from "./default-auth-route.util.js";
+
 /**
  * Resolves the auth route using the same prefix and exclusions as Nest middleware.
- * @param basePath - Relative authentication route, defaulting to `/auth`
+ * @param basePath - Optional route relative to the global prefix.
  * @param applicationConfig - Host application's route configuration
  * @returns Effective Better Auth base path
  * @internal
  */
 export function resolveAuthBasePath(
-  basePath = "/auth",
+  basePath?: string,
   applicationConfig?: ApplicationConfig,
 ): string {
+  basePath ??= defaultAuthRoute(applicationConfig);
   const routePath = basePath.startsWith("/") ? basePath : `/${basePath}`;
   const path = `/${basePath.replace(/^\/+|\/+$/g, "")}`;
   const prefix = applicationConfig?.getGlobalPrefix().replace(/^\/+|\/+$/g, "");

@@ -46,7 +46,7 @@ export function WorkspaceChat({
   const [transport] = useState(
     () =>
       new DefaultChatTransport<AgentMessage>({
-        api: "/api/agent/chat",
+        api: "/agent/chat",
         credentials: "include",
         headers: { "x-workspace": workspaceSlug },
         prepareSendMessagesRequest: ({ id, messages, trigger }) => {

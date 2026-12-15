@@ -95,7 +95,7 @@ test("filters workspaces, preserves pagination state, and opens rows without an 
   );
   const dateResponse = page.waitForResponse(
     (response) =>
-      response.url().endsWith("/api/graphql") &&
+      response.url().endsWith("/graphql") &&
       response.request().postDataJSON()?.operationName ===
         "getWorkspacesFromUserWorkspacesRoute",
   );

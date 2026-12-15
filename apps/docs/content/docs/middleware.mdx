@@ -133,6 +133,8 @@ export class SecurityModule {
 - **`middlewareManager.globalExclude(...routes)`**: Appends route patterns or `RouteInfo` objects to a global exclusion list automatically skipped by middleware registered through `apply()`.
 - **`.disableGlobalExcludeRoutes()`**: Opts a middleware out of `globalExclude` so foundational infrastructure middlewares (such as `RequestContextMiddleware`) still run on globally excluded endpoints like `/health` or `/metrics`, while continuing to respect any local `.exclude(...)` entries on that configurator.
 
+When a mount depends on a global prefix set after `NestFactory.create()`, pass a `DeferredMiddlewarePath` object implementing `resolvePath(): string` to `.forRoutes()`, `.exclude()` or `.globalExclude()`. Register the object in the module constructor. Nest resolves the path during middleware configuration. Reuse the same object to share one resolved relative path across mounts and exclusions.
+
 ```ts title="src/app/webhook/webhook.module.ts"
 import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
 import { Module, RequestMethod } from "@nestjs/common";

@@ -41,7 +41,7 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
   await page.context().clearCookies();
 
   const endpoint = new URL(
-    "/api/mcp",
+    "/mcp",
     process.env.CLIENT_E2E_URL ?? "http://127.0.0.1:3100",
   );
   const issuerOrigin = endpoint.origin;

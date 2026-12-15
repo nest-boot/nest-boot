@@ -215,10 +215,7 @@ test.describe("API keys", () => {
     );
     const creationOperations: Array<string> = [];
     page.on("request", (request) => {
-      if (
-        request.method() !== "POST" ||
-        !request.url().endsWith("/api/graphql")
-      )
+      if (request.method() !== "POST" || !request.url().endsWith("/graphql"))
         return;
       const payload = request.postDataJSON() as { operationName?: string };
       const operation = payload?.operationName;
@@ -621,7 +618,7 @@ async function exerciseApiKeyLifecycle(
   }
   await page.getByLabel("Name", { exact: true }).fill(names.renamedName);
   const metadataUpdate = page.waitForRequest((request) => {
-    if (request.method() !== "POST" || !request.url().endsWith("/api/graphql"))
+    if (request.method() !== "POST" || !request.url().endsWith("/graphql"))
       return false;
     const payload = request.postDataJSON() as { operationName?: string };
     return (
