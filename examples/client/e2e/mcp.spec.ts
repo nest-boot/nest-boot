@@ -40,14 +40,16 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
   const otherStatusId = await createWorkspaceWithStatus("Other workspace");
   await page.context().clearCookies();
 
-  const resource = new URL(
+  const endpoint = new URL(
     "/api/mcp",
-    process.env.SERVER_E2E_URL ?? "http://127.0.0.1:4100",
+    process.env.CLIENT_E2E_URL ?? "http://127.0.0.1:3100",
   );
+  const issuerOrigin = new URL(process.env.SERVER_E2E_URL ?? "http://127.0.0.1:4100").origin;
   const redirectUrl = "http://127.0.0.1:9876/callback";
   const clientMetadataUrl = "https://client.example.org/mcp.json";
   const { createTransport, getAuthorizationUrl, state } = createMcpSession(
-    resource,
+    endpoint,
+    issuerOrigin,
     clientMetadataUrl,
     redirectUrl,
   );
@@ -60,9 +62,9 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
       await unauthenticated.listTools();
     }).rejects.toBeInstanceOf(UnauthorizedError);
     const authorize = getAuthorizationUrl();
-    expect(authorize.origin).toBe(resource.origin);
+    expect(authorize.origin).toBe(issuerOrigin);
     expect(authorize.searchParams.get("client_id")).toBe(clientMetadataUrl);
-    expect(authorize.searchParams.get("resource")).toBe(resource.href);
+    expect(authorize.searchParams.get("resource")).toBe(endpoint.origin);
     expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
 
     await page.route(redirectUrl + "?**", (route) =>
@@ -107,7 +109,8 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
 });
 
 function createMcpSession(
-  resource: URL,
+  endpoint: URL,
+  issuerOrigin: string,
   clientMetadataUrl: string,
   redirectUrl: string,
 ) {
@@ -147,16 +150,16 @@ function createMcpSession(
   };
 
   const createTransport = () =>
-    new StreamableHTTPClientTransport(resource, {
+    new StreamableHTTPClientTransport(endpoint, {
       authProvider,
       async fetch(input, init) {
         const url = new URL(
           input instanceof Request ? input.url : String(input),
         );
-        expect(url.origin).toBe(resource.origin);
+        expect([endpoint.origin, issuerOrigin]).toContain(url.origin);
         expect(url.pathname).not.toMatch(/\/register$/);
         const response = await fetch(input, init);
-        if (url.pathname === resource.pathname && !tokens) {
+        if (url.pathname === endpoint.pathname && !tokens) {
           expect(response.status).toBe(401);
         }
         return response;

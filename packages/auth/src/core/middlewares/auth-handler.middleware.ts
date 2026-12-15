@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { DEFAULT_JWKS_PATH, JWKS_PATH } from "@nest-boot/jwt";
 import {
   Inject,
   Injectable,
@@ -12,6 +13,7 @@ import { toNodeHandler } from "better-auth/node";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { consentWorkspace } from "../../oauth-provider/constants/oauth-provider.constants.js";
 import { createResourceHandler } from "../../oauth-provider/utils/create-resource-handler.util.js";
+import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 
@@ -30,15 +32,17 @@ export class AuthHandlerMiddleware implements NestMiddleware<
    * Creates the HTTP handler from the dependency-injected auth instance.
    * @param auth - Configured Better Auth instance.
    * @param options - Optional workspace OAuth configuration.
+   * @param jwksPath - Public key path registered by JwtModule.
    */
   constructor(
     @Inject(AUTH_TOKEN) auth: unknown,
     @Optional() @Inject(MODULE_OPTIONS_TOKEN) options?: AuthModuleOptions,
+    @Optional() @Inject(JWKS_PATH) jwksPath = DEFAULT_JWKS_PATH,
   ) {
     const instance = auth as Auth;
     this.handler = toNodeHandler(
-      options?.features?.oauthProvider && options.oauthProvider
-        ? createResourceHandler(instance, options.oauthProvider)
+      options && hasOAuthProvider(options)
+        ? createResourceHandler(instance, options.oauthProvider, jwksPath)
         : instance,
     );
   }

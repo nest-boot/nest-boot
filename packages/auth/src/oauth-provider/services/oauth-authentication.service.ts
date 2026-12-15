@@ -11,7 +11,7 @@ import type { Request, Response } from "express";
 
 import { AUTH_TOKEN } from "../../core/constants/auth.constants.js";
 import type { AuthContextPatch } from "../../core/interfaces/auth-context-patch.interface.js";
-import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import type { ResolvedOAuthProviderOptions } from "../types/resolved-oauth-provider-options.type.js";
 import { OAuthGrantService } from "./oauth-grant.service.js";
 
 /** Adapts Better Auth's Fetch challenge to a Nest request without consuming the request body. */
@@ -37,7 +37,7 @@ export class OAuthAuthenticationService {
   async authenticate(
     req: Request,
     res: Response,
-    options: NonNullable<AuthModuleOptions["oauthProvider"]>,
+    options: ResolvedOAuthProviderOptions,
     isChallengeEndpoint: boolean,
   ): Promise<AuthContextPatch | null> {
     // DPoP binds the proof to the actual request path, independently of the token audience.

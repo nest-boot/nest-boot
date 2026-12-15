@@ -3,6 +3,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import { isOAuthGrant } from "../../oauth-provider/utils/is-oauth-grant.util.js";
 import { resolveRequestWorkspaceMember } from "../../workspace/utils/resolve-request-workspace-member.util.js";
 import { REQUEST_PERMISSIONS } from "../constants/resolve-request-permissions.constants.js";
 import type { RequestPermissions } from "../interfaces/request-permissions.interface.js";
@@ -62,7 +63,7 @@ export function resolveRequestPermissions(
   const memberKey = credential?.ownerType === "workspace_member";
   const unrestricted =
     !credential ||
-    (!("clientId" in credential) &&
+    (!isOAuthGrant(credential) &&
       Array.isArray(credential.permissions) &&
       !credentialPermissions.length);
   const limit = (permissions: readonly string[]) =>

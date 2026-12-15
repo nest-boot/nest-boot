@@ -1,9 +1,16 @@
-import { Agent as MastraAgent } from "@mastra/core/agent";
+import {
+  Agent as MastraAgent,
+  type AgentConfig,
+  type SubAgent,
+  type ToolsInput,
+} from "@mastra/core/agent";
+import type { AnyWorkflow } from "@mastra/core/workflows";
 
 import type { BaseAgentDefinition } from "../interfaces/base-agent-definition.interface.js";
+import type { AnyMastraTool } from "../types/any-mastra-tool.type.js";
 import type { BaseAgentConfig } from "../types/base-agent-config.type.js";
 import type { BaseAgentConstructor } from "../types/base-agent-constructor.type.js";
-import { normalizeMastraCapabilities } from "../utils/normalize-mastra-capabilities.util.js";
+import { normalizeAgentCapabilities } from "../utils/normalize-agent-capabilities.util.js";
 import { resolveMastraId } from "../utils/resolve-mastra-id.util.js";
 import { wrapAgentDiscovery } from "../utils/wrap-agent-discovery.util.js";
 
@@ -38,11 +45,30 @@ export function BaseAgent<TId extends string = never>(
         ...(definition.description !== undefined
           ? { description: definition.description }
           : {}),
-        ...(tools && { tools: normalizeMastraCapabilities(tools, "tool") }),
-        ...(agents && { agents: normalizeMastraCapabilities(agents, "agent") }),
-        ...(workflows && {
-          workflows: normalizeMastraCapabilities(workflows, "workflow"),
-        }),
+        ...(tools !== undefined
+          ? {
+              tools: normalizeAgentCapabilities<ToolsInput, AnyMastraTool>(
+                tools,
+                "tool",
+              ),
+            }
+          : {}),
+        ...(agents !== undefined
+          ? {
+              agents: normalizeAgentCapabilities<
+                Record<string, SubAgent<string, unknown>>,
+                SubAgent
+              >(agents, "agent"),
+            }
+          : {}),
+        ...(workflows !== undefined
+          ? {
+              workflows: normalizeAgentCapabilities<
+                Record<string, AnyWorkflow>,
+                AnyWorkflow
+              >(workflows, "workflow") as AgentConfig["workflows"],
+            }
+          : {}),
       });
       wrapAgentDiscovery(this);
     }

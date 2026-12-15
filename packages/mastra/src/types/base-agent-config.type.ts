@@ -1,4 +1,4 @@
-import type { AgentConfig, SubAgent } from "@mastra/core/agent";
+import type { AgentConfig, SubAgent, ToolsInput } from "@mastra/core/agent";
 import type { DynamicArgument } from "@mastra/core/types";
 import type { AnyWorkflow } from "@mastra/core/workflows";
 
@@ -9,7 +9,11 @@ export type BaseAgentConfig = Omit<
   AgentConfig,
   "id" | "name" | "description" | "tools" | "agents" | "workflows"
 > & {
-  tools?: DynamicArgument<readonly AnyMastraTool[]>;
-  agents?: DynamicArgument<readonly SubAgent[]>;
-  workflows?: DynamicArgument<readonly AnyWorkflow[]>;
+  tools?: DynamicArgument<ToolsInput | readonly AnyMastraTool[]>;
+  agents?: DynamicArgument<
+    Record<string, SubAgent<string, unknown>> | readonly SubAgent[]
+  >;
+  workflows?: DynamicArgument<
+    Record<string, AnyWorkflow> | readonly AnyWorkflow[]
+  >;
 };

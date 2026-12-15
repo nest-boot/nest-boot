@@ -43,10 +43,7 @@ const managerPermissions = [
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
-        const appUrl = configService.get(
-          "APP_URL",
-          "http://localhost:3000",
-        );
+        const appUrl = configService.get("APP_URL", "http://localhost:3000");
 
         return {
           appName: configService.get("APP_NAME", "Acme"),
@@ -152,11 +149,19 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 
 Enable `features.workspace` and `features.oauthProvider` to issue workspace access tokens for the application. The separate `providers` option configures sign-in through external identity providers.
 
-- Set `oauthProvider.resource` to the public HTTPS URL used for discovery, authentication challenges and the token audience. Include the global prefix. Loopback URLs also support HTTP.
-- Set `oauthProvider.consentPage` to the page where signed-in users select a workspace and approve access.
+- `oauthProvider.resource` defaults to `APP_URL` without the Nest global prefix. If `APP_URL` is unset, it falls back to the auth origin. Set the full resource URL explicitly if the public address differs. Use HTTPS except for loopback addresses.
+- Clients must send the matching `resource` in the authorization request. Omitting it returns `invalid_target`. Use `prompt=login` or `max_age=0` to require a new sign-in.
+- `oauthProvider.challengePath` selects the Nest route that returns a Bearer challenge and requires an access credential. For example, `/mcp` with global prefix `api` serves the challenge at `/api/mcp` and leaves the token audience unchanged. By default the challenge uses the resource path, or the API root for a site-wide resource.
+- `oauthProvider.consentPage` defaults to `/oauth/consent` on `APP_URL`, falling back to the auth origin. Override it with the full URL of your workspace consent page.
 - Use `oauthProvider.allowedPermissions` to limit the workspace permissions users can delegate. Optionally set `oauthProvider.defaultPermissions` to a subset for the initial authorization challenge.
 
-Register `JwtModule.forRoot()` once in the root module and exclude `GET /.well-known/jwks.json` from the global prefix. Generate and apply migrations for the `jwk` and `oauth_*` tables.
+Register `JwtModule.forRoot()` once in the root module and apply migrations for the `jwk` and `oauth_*` tables. If a frontend server handles `APP_URL`, proxy `/api/` and `/.well-known/` to the backend.
+
+OAuth discovery builds `jwks_uri` from the issuer origin and the `path` configured on `JwtModule` (default `/.well-known/jwks.json`). It omits the Nest global prefix. Exclude `/.well-known/` from the prefix and include any custom JWKS path outside that directory in the exclusion list.
+
+```typescript title="src/main.ts"
+app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });
+```
 
 REST, GraphQL and MCP endpoints in the same application can accept the access token. Auth middleware verifies the token and uses `member_id` to populate `RequestContext` with the current member, user and workspace. Neither `x-workspace` nor a cookie can switch the workspace bound to the token.
 

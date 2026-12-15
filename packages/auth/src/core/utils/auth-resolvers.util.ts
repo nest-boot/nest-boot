@@ -8,6 +8,7 @@ import { UserApiKeyRelationResolver } from "../../api-key/resolvers/user-api-key
 import { WorkspaceApiKeyResolver } from "../../api-key/resolvers/workspace-api-key.resolver.js";
 import { WorkspaceApiKeyConnectionResolver } from "../../api-key/resolvers/workspace-api-key-connection.resolver.js";
 import { WorkspaceApiKeyRelationResolver } from "../../api-key/resolvers/workspace-api-key-relation.resolver.js";
+import { OAuthScopeResolver } from "../../oauth-provider/resolvers/oauth-scope.resolver.js";
 import { UserWorkspaceResolver } from "../../workspace/resolvers/user-workspace.resolver.js";
 import { WorkspaceResolver } from "../../workspace/resolvers/workspace.resolver.js";
 import { WorkspaceInvitationResolver } from "../../workspace/resolvers/workspace-invitation.resolver.js";
@@ -23,6 +24,7 @@ import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
 export function authResolvers(options?: AuthFeatureOptions) {
   const features = resolveAuthFeatures(options);
   return [
+    ...(options?.oauthProvider ? [OAuthScopeResolver] : []),
     ...(features.admin
       ? [SystemAccountResolver, AdminUserResolver, AdminSessionResolver]
       : []),

@@ -80,8 +80,8 @@ When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resol
 
 | Option                        | Location            | Purpose and defaults                                                                                          |
 | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `fileRedirectController`      | Top-level           | Mounts the public download route at `/files/*key`.           |
-| `temporaryFileUploadResolver` | Top-level           | Enables `createTemporaryFileUploads` with optional class decorators.            |
+| `fileRedirectController`      | Top-level           | Mounts the public download route at `/files/*key`.                                                            |
+| `temporaryFileUploadResolver` | Top-level           | Enables `createTemporaryFileUploads` with optional class decorators.                                          |
 | `s3`                          | `useFactory` result | S3 settings. Defaults to environment variables.                                                               |
 | `upload`                      | `useFactory` result | Upload limits, timeout and SSRF protection. Defaults to a 1-day expiry, a 30-second timeout and a 1 GB limit. |
 | `redirect`                    | `useFactory` result | Public URL and token lifetime. Defaults to root-relative URLs and a 1-day expiry.                             |
@@ -286,21 +286,21 @@ export class CommentService {
 
 ## Markdown Embedded Images Pattern
 
-Signed file URLs returned by `WorkspaceFile.url` have the form:
+The example server excludes `/files/{*path}` from the Nest global prefix. Vite proxies `/files/` to the backend. The first `files` segment is the download route and the second belongs to the storage key. A signed `WorkspaceFile.url` looks like this.
 
 ```text
-/api/files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
+/files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
 ```
 
 Never store expiring `?token=...` query parameters inside database Markdown columns (`Issue.description`, `Comment.body`). Instead, strip tokens on write and re-sign dynamically on read:
 
 1. **On write (inside `em.transactional`)**:
    - Reject unpromoted staging URLs where `await this.fileService.isTemporaryFile(imageUrl)` is `true`.
-   - Extract the storage key with `this.fileService.parseFileUrl(imageUrl)` (which strips origin, `/api/files/` prefix, `?token=...`, and `#file=...`).
-   - Verify the matching `WorkspaceFile` in the current workspace: rewrite active files to canonical unsigned `${this.fileService.getFileUrl(storageKey)}#file=${fileId}` (or rewrite concurrently deleted files to `this.fileService.missingFileUrl`, which serves `/api/files/404`), and pass collected `fileIds` to `await replaceFileReferences(em, owner, fileIds)`.
+   - Extract the storage key with `this.fileService.parseFileUrl(imageUrl)` (which strips origin, `/files/` prefix, `?token=...`, and `#file=...`).
+   - Verify the matching `WorkspaceFile` in the current workspace: rewrite active files to canonical unsigned `${this.fileService.getFileUrl(storageKey)}#file=${fileId}` (or rewrite concurrently deleted files to `this.fileService.missingFileUrl`, which serves `/files/404`), and pass collected `fileIds` to `await replaceFileReferences(em, owner, fileIds)`.
 2. **On read (`@ResolveField` + `FileRedirectController`)**:
-   - In `@ResolveField(() => String, { nullable: true })`, check `can("read", WorkspaceFile)` and replace each canonical `/api/files/<key>#file=<id>` image link with `await this.workspaceFileService.signWorkspaceFileUrl(fileId)`.
-   - When the browser loads `<img src="/api/files/files/...?token=..." />`, `FileRedirectController` (`GET /files/*key`, `@Public()`) responds with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, verifies the 24-hour JWT against `APP_SECRET` / `APP_URL`, and issues a `302 Found` redirect to a matching-TTL presigned S3 `GetObject` URL (forcing `Content-Disposition: attachment` automatically for non-previewable MIME types such as HTML or SVG).
+   - In `@ResolveField(() => String, { nullable: true })`, check `can("read", WorkspaceFile)` and replace each canonical `/files/<key>#file=<id>` image link with `await this.workspaceFileService.signWorkspaceFileUrl(fileId)`.
+   - When the browser loads `<img src="/files/files/...?token=..." />`, `FileRedirectController` (`GET /files/*key`, `@Public()`) responds with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, verifies the 24-hour JWT against `APP_SECRET` / `APP_URL`, and issues a `302 Found` redirect to a matching-TTL presigned S3 `GetObject` URL (forcing `Content-Disposition: attachment` automatically for non-previewable MIME types such as HTML or SVG).
 
 ```typescript title="src/app/comment/resolvers/comment.resolver.ts"
 import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
@@ -314,7 +314,7 @@ import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import { Comment } from "../entities/comment.entity.js";
 
 const FILE_FRAGMENT_URL_PATTERN =
-  /(\/api\/files\/[^\s)"#?]+)(?:\?[^\s)"#]*)?#file=([0-9a-f-]{36})/gi;
+  /(\/files\/[^\s)"#?]+)(?:\?[^\s)"#]*)?#file=([0-9a-f-]{36})/gi;
 
 @Resolver(() => Comment)
 export class CommentResolver {

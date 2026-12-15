@@ -2409,6 +2409,26 @@ export type MutationUpdateWorkspaceMemberArgs = {
   input: UpdateWorkspaceMemberInput;
 };
 
+/** Scopes supported by the workspace OAuth provider. */
+export const OAuthScope = {
+  /** Allows refreshing OAuth tokens without an active browser session. */
+  OFFLINE_ACCESS: "OFFLINE_ACCESS",
+  /** Grants the `project-management:read` permission. */
+  PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
+  /** Grants the `project-management:write` permission. */
+  PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
+} as const;
+
+export type OAuthScope = (typeof OAuthScope)[keyof typeof OAuthScope];
+/** An OAuth scope available for workspace consent. */
+export type OAuthScopeOption = {
+  __typename?: "OAuthScopeOption";
+  /** GraphQL identifier for the scope. */
+  scope: OAuthScope;
+  /** Exact value used in the OAuth scope parameter. */
+  value: Scalars["String"]["output"];
+};
+
 /** Whether connection results sort in ascending or descending order. */
 export const OrderDirection = {
   /** Ascending order (smallest to largest, A to Z, or earliest to latest for timestamps). */
@@ -2735,6 +2755,8 @@ export type Query = {
   label?: Maybe<IssueLabel>;
   /** Lists issue labels in the current workspace, ordered by `name` ascending by default. */
   labels: IssueLabelConnection;
+  /** Lists supported workspace OAuth scopes and their protocol values. */
+  oauthScopes: Array<OAuthScopeOption>;
   /** Returns the configured minimum and maximum password length policy without requiring authentication. */
   passwordPolicy: PasswordPolicy;
   /** Finds any workspace across the platform by UUID, or returns null if not found. Requires platform `workspace:read-any` permission. */
@@ -5144,6 +5166,11 @@ export type OauthConsentWorkspacesQueryVariables = Exact<{
 
 export type OauthConsentWorkspacesQuery = {
   __typename?: "Query";
+  oauthScopes: Array<{
+    __typename?: "OAuthScopeOption";
+    scope: OAuthScope;
+    value: string;
+  }>;
   currentUser?: {
     __typename?: "User";
     workspaces: {
@@ -10028,6 +10055,17 @@ export const OauthConsentWorkspacesDocument = {
       selectionSet: {
         kind: "SelectionSet",
         selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "oauthScopes" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "scope" } },
+                { kind: "Field", name: { kind: "Name", value: "value" } },
+              ],
+            },
+          },
           {
             kind: "Field",
             name: { kind: "Name", value: "currentUser" },

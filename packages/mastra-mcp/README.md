@@ -62,6 +62,6 @@ Each request gets a separate tool list. Both `tools/list` and `tools/call` requi
 
 ## Authentication
 
-Enable workspaces in `AuthModule`. For OAuth, register `JwtModule.forRoot()` from `@nest-boot/jwt` once in `AppModule` and serve `GET /.well-known/jwks.json` outside the Nest global prefix. Enable `features.oauthProvider`, configure `oauthProvider.resource`, `oauthProvider.consentPage` and `oauthProvider.allowedPermissions`, expose discovery routes outside the global prefix, then generate and apply migrations. API-key clients can send a Bearer key and `x-workspace` when the appropriate API-key feature is enabled. Browser session cookies alone cannot authorize tool calls.
+Enable workspaces in `AuthModule`. For OAuth, register `JwtModule.forRoot()` once in `AppModule`, enable `features.oauthProvider` and configure `oauthProvider.allowedPermissions`. Set `oauthProvider.challengePath` to the controller path (`/mcp` by default) before the Nest global prefix. With the `api` prefix, connect to `${APP_URL}/api/mcp` and request the default resource `APP_URL`. Exclude `/.well-known/{*path}` from the prefix for discovery and JWKS. Generate and apply the migrations. API-key clients can send a Bearer key and `x-workspace` when the appropriate API-key feature is enabled. Browser session cookies alone cannot authorize tool calls.
 
 See the [workspace MCP guide](https://github.com/nest-boot/nest-boot/blob/main/apps/docs/content/docs/mastra.mdx#workspace-mcp) and the [example server](https://github.com/nest-boot/nest-boot/tree/main/examples/server).

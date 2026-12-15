@@ -13,7 +13,7 @@
       "scenario": "Workspace OAuth consent after login or reauthentication",
       "status": "covered",
       "specs": ["oauth-consent.spec.ts"],
-      "notes": "Preserves the signed OAuth query and submits only the selected workspace and permissions to the simulated consent endpoint."
+      "notes": "Checks login, prompt=login and max_age=0 with the workspace OAuth provider. Verifies workspace selection, callback state, PKCE code exchange, granted scopes and refresh token issuance."
     },
     {
       "domain": "Auth",

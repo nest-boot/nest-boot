@@ -1,19 +1,20 @@
 import { metadataResponse } from "@better-auth/oauth-provider";
 import { oauthProviderResourceClient } from "@better-auth/oauth-provider/resource-client";
-import { DEFAULT_JWKS_PATH } from "@nest-boot/jwt";
 import type { Auth } from "better-auth";
 
-import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import type { ResolvedOAuthProviderOptions } from "../types/resolved-oauth-provider-options.type.js";
 
 /**
  * Serves RFC 9728 discovery for this resource alongside Better Auth's issuer routes.
  * @param auth - OAuth authorization server.
  * @param options - Public resource identifier and delegated workspace permissions.
+ * @param jwksPath - Site-relative path of the public JWKS controller.
  * @returns A Fetch handler for discovery and Better Auth requests.
  */
 export function createResourceHandler(
   auth: Auth,
-  options: NonNullable<AuthModuleOptions["oauthProvider"]>,
+  options: ResolvedOAuthProviderOptions,
+  jwksPath: string,
 ): Auth["handler"] {
   const { getProtectedResourceMetadata } =
     oauthProviderResourceClient(auth).getActions();
@@ -33,10 +34,12 @@ export function createResourceHandler(
       }
       // A remoteUrl would also switch the provider's in-process verifier to HTTP.
       const document = (await response.json()) as { issuer: string };
+      const jwksUrl = new URL(document.issuer);
+      jwksUrl.pathname = jwksPath;
       return metadataResponse(
         {
           ...document,
-          jwks_uri: new URL(DEFAULT_JWKS_PATH, document.issuer).href,
+          jwks_uri: jwksUrl.href,
         },
         response.headers,
       );

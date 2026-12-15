@@ -158,6 +158,12 @@ export async function verifyAuthFeatures(
     expect(!!mutations.impersonateUser).toBe(expected.admin);
     expect(!!mutations.createSystemAccount).toBe(expected.admin);
     expect(!!queries.selectedWorkspace).toBe(expected.workspace);
+    expect(!!queries.oauthScopes).toBe(
+      options.features?.oauthProvider === true,
+    );
+    expect(!!schema.getType("OAuthScope")).toBe(
+      options.features?.oauthProvider === true,
+    );
     expect(!!queries.workspaceApiKeys).toBe(
       expected.owners.includes("WorkspaceMember"),
     );

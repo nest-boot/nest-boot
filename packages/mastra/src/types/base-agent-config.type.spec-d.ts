@@ -112,13 +112,11 @@ export function verifyAgentTypeConstraints(dynamicId: string): void {
   expectTypeOf<() => Promise<DerivedIdAgent[]>>().toExtend<
     BaseAgentConfig["agents"]
   >();
-  expectTypeOf<{ sample: SampleTool }>().not.toExtend<
-    BaseAgentConfig["tools"]
-  >();
-  expectTypeOf<() => { derived: DerivedIdAgent }>().not.toExtend<
+  expectTypeOf<{ sample: SampleTool }>().toExtend<BaseAgentConfig["tools"]>();
+  expectTypeOf<() => { derived: DerivedIdAgent }>().toExtend<
     BaseAgentConfig["agents"]
   >();
-  expectTypeOf<() => Promise<Record<string, never>>>().not.toExtend<
+  expectTypeOf<() => Promise<Record<string, never>>>().toExtend<
     BaseAgentConfig["workflows"]
   >();
   expectTypeOf<BaseAgentConfig>().not.toHaveProperty("id");

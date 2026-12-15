@@ -12,6 +12,7 @@ import { genericOAuth } from "better-auth/plugins";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { oauthProviderEntityMap } from "../../oauth-provider/constants/oauth-provider-entity-map.constants.js";
 import type { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
+import { createOAuthAuthorizationHook } from "../../oauth-provider/utils/create-oauth-authorization-hook.util.js";
 import { createOAuthProviderPlugins } from "../../oauth-provider/utils/create-oauth-provider-plugins.util.js";
 import { mikroOrmAdapter } from "../adapters/utils/mikro-orm-adapter.util.js";
 import {
@@ -109,6 +110,7 @@ export function resolveBetterAuthOptions(
       : {}),
     ...(options.features?.oauthProvider
       ? {
+          hooks: { before: createOAuthAuthorizationHook() },
           disabledPaths: [
             "/oauth2/register",
             "/oauth2/create-client",

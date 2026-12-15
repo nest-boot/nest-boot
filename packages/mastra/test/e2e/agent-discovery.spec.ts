@@ -210,7 +210,10 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
         super({
           instructions: "Handles billing tasks.",
           model: createRecordingMockModel(recordedSubAgentTools),
-          tools: [publicEchoTool, publishArticleTool],
+          tools: {
+            publicEcho: publicEchoTool,
+            publishArticle: publishArticleTool,
+          },
         });
       }
     }
@@ -270,14 +273,20 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
         super({
           instructions: "Coordinate tools, sub-agents, and workflows.",
           model: createRecordingMockModel(recordedSupervisorTools),
-          tools: [
-            publicEchoTool,
-            publishArticleTool,
-            tenantScopedArticleTool,
-            plainFunctionalTool,
-          ],
-          agents: [generalHelperAgent, billingSpecialistAgent],
-          workflows: [summaryWorkflow, refundWorkflow],
+          tools: {
+            publicEcho: publicEchoTool,
+            publishArticle: publishArticleTool,
+            tenantArticle: tenantScopedArticleTool,
+            plainCalc: plainFunctionalTool,
+          },
+          agents: {
+            generalHelper: generalHelperAgent,
+            billingSpecialist: billingSpecialistAgent,
+          },
+          workflows: {
+            summaryWorkflow,
+            refundWorkflow,
+          },
         });
       }
     }
@@ -321,13 +330,13 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
       // Outside RequestContext: unannotated visible, @MastraAuthorize hidden, direct programmatic calls succeed
       const syncAgents = supervisor.listAgents();
       expect(syncAgents).not.toBeInstanceOf(Promise);
-      expect(Object.keys(syncAgents)).toEqual(["general-helper"]);
+      expect(Object.keys(syncAgents)).toEqual(["generalHelper"]);
       expect(Object.keys(await supervisor.listTools())).toEqual([
-        "public_echo",
-        "plain-calc",
+        "publicEcho",
+        "plainCalc",
       ]);
       expect(Object.keys(await supervisor.listWorkflows())).toEqual([
-        "summary",
+        "summaryWorkflow",
       ]);
       expect(dynamicCallbackSpy).not.toHaveBeenCalled();
 
@@ -355,24 +364,24 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
         });
         expect(recordedSupervisorTools[0]).toEqual(
           expect.arrayContaining([
-            "public_echo",
-            "plain-calc",
+            "publicEcho",
+            "plainCalc",
             "extraPublic",
             "clientPublic",
-            "agent-general-helper",
-            "workflow-summary",
+            "agent-generalHelper",
+            "workflow-summaryWorkflow",
           ]),
         );
-        expect(recordedSupervisorTools[0]).not.toContain("publish_article");
+        expect(recordedSupervisorTools[0]).not.toContain("publishArticle");
         expect(recordedSupervisorTools[0]).not.toContain("extraProtected");
         expect(recordedSupervisorTools[0]).not.toContain("clientProtected");
+        expect(recordedSupervisorTools[0]).not.toContain("tenantArticle");
         expect(recordedSupervisorTools[0]).not.toContain(
-          "tenant_scoped_article",
+          "agent-billingSpecialist",
         );
         expect(recordedSupervisorTools[0]).not.toContain(
-          "agent-billing-specialist",
+          "workflow-refundWorkflow",
         );
-        expect(recordedSupervisorTools[0]).not.toContain("workflow-refund");
         expect(dynamicCallbackSpy).not.toHaveBeenCalled();
       });
 
@@ -386,7 +395,7 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
             Object.keys(
               await supervisor.listTools({ requestContext: acmeCtx }),
             ),
-          ).toEqual(["public_echo", "tenant_scoped_article", "plain-calc"]);
+          ).toEqual(["publicEcho", "tenantArticle", "plainCalc"]);
           expect(dynamicCallbackSpy).toHaveBeenCalledWith("acme");
 
           const wrongTenantCtx = new MastraRequestContext();
@@ -395,8 +404,8 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
             requestContext: wrongTenantCtx,
           });
           expect(Object.keys(filteredTools)).toEqual([
-            "public_echo",
-            "plain-calc",
+            "publicEcho",
+            "plainCalc",
           ]);
           expect(Object.getPrototypeOf(filteredTools)).toBeNull();
           expect("toString" in filteredTools).toBe(false);
@@ -430,16 +439,16 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
           });
           expect(recordedSupervisorTools[0]).toEqual(
             expect.arrayContaining([
-              "public_echo",
-              "publish_article",
-              "tenant_scoped_article",
-              "plain-calc",
+              "publicEcho",
+              "publishArticle",
+              "tenantArticle",
+              "plainCalc",
               "extraProtected",
               "clientProtected",
-              "agent-general-helper",
-              "agent-billing-specialist",
-              "workflow-summary",
-              "workflow-refund",
+              "agent-generalHelper",
+              "agent-billingSpecialist",
+              "workflow-summaryWorkflow",
+              "workflow-refundWorkflow",
             ]),
           );
 
@@ -448,7 +457,7 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
           ).__fork();
           expect(
             Object.keys(await forked.listAgents({ requestContext: acmeCtx })),
-          ).toEqual(["general-helper", "billing-specialist"]);
+          ).toEqual(["generalHelper", "billingSpecialist"]);
         },
       );
 
@@ -458,8 +467,8 @@ describe("Agent @MastraAuthorize discovery filtering (e2e)", () => {
         async () => {
           recordedSubAgentTools.length = 0;
           await billingAgent.generate("Process invoice");
-          expect(recordedSubAgentTools[0]).toEqual(["public_echo"]);
-          expect(recordedSubAgentTools[0]).not.toContain("publish_article");
+          expect(recordedSubAgentTools[0]).toEqual(["publicEcho"]);
+          expect(recordedSubAgentTools[0]).not.toContain("publishArticle");
         },
       );
     } finally {

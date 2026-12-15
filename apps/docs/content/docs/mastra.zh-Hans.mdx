@@ -88,11 +88,11 @@ MCP 将任务和多轮请求绑定到 OAuth 客户端 ID 与工作区成员 ID�
 
 每次请求独立筛选工具。`tools/list` 和 `tools/call` 都要求工具显式声明 `@MastraAuthorize` 且调用者通过权限检查。对于由 `agents` 或 `workflows` 生成的工具，适配器检查原始 Agent 或 Workflow 实例上的授权规则。服务层、资源和提示词处理函数仍需自行校验权限。
 
-在 `AuthModule` 开启 `features.workspace` 和 `features.oauthProvider`。将 `oauthProvider.resource` 设为对外访问地址（例如 `https://api.example.com/api/mcp`），将 `oauthProvider.consentPage` 设为登录后选择工作区的页面。通过 `oauthProvider.allowedPermissions` 指定可委托的工作区权限，通过 `oauthProvider.defaultPermissions` 将初始授权请求限制为只读。开启后生成并执行数据库迁移。
+在 `AuthModule` 开启 `features.workspace` 和 `features.oauthProvider`，将 `oauthProvider.challengePath` 设为 MCP 控制器路径（默认为 `/mcp`）。示例客户端连接 `${APP_URL}/api/mcp`，授权时使用 `APP_URL` 作为资源地址。授权页默认为 `/oauth/consent`。通过 `oauthProvider.allowedPermissions` 指定可委托的工作区权限，通过 `oauthProvider.defaultPermissions` 将初始授权请求限制为只读。开启后生成并执行数据库迁移。
 
-使用 Nest 全局前缀时，为支持服务发现，请排除 `/.well-known/oauth-authorization-server/{*issuer}`、`/.well-known/oauth-protected-resource` 和 `/.well-known/oauth-protected-resource/{*resource}`。参见 `examples/server/src/main.ts` 和示例客户端的 `/oauth/consent` 路由。登录跳转时保留完整的签名查询字符串及重复键。向 `POST /api/auth/oauth2/consent` 提交原始查询字符串 `oauth_query`、`accept` 和以空格分隔的 `scope`，并通过 `x-workspace` 请求头传入所选工作区 UUID。
+使用 Nest 全局前缀时，为支持服务发现，请排除 `/.well-known/{*path}`。参见 `examples/server/src/main.ts` 和示例客户端的 `/oauth/consent` 路由。登录跳转时保留完整的签名查询字符串及重复键。向 `POST /api/auth/oauth2/consent` 提交原始查询字符串 `oauth_query`、`accept` 和以空格分隔的 `scope`，并通过 `x-workspace` 请求头传入所选工作区 UUID。
 
-在 `AppModule` 中注册一次 `JwtModule.forRoot()`，使用默认路径 `/.well-known/jwks.json`。若设置了全局前缀，请将 `GET /.well-known/jwks.json` 排除在前缀之外。OAuth 发现文档的 `jwks_uri` 指向此地址。内部 `jwt()` 插件通过 `@nest-boot/jwt` 签发 `at+jwt` 访问令牌，验签时直接在进程内读取公钥。请配置 `APP_URL` 或 JWT 签发者，以及用于加密私钥的 `CRYPT_SECRET` 或 `APP_SECRET`。
+在 `AppModule` 中注册一次 `JwtModule.forRoot()`，并将 JWKS 路径排除在全局前缀之外。OAuth 发现文档的 `jwks_uri` 使用此路径，默认为 `/.well-known/jwks.json`。内部 `jwt()` 插件通过 `@nest-boot/jwt` 签发 `at+jwt` 访问令牌，验签时直接在进程内读取公钥。请配置 `APP_URL` 或 JWT 签发者，以及用于加密私钥的 `CRYPT_SECRET` 或 `APP_SECRET`。
 
 [Better Auth OAuth Provider](https://better-auth.com/docs/plugins/oauth-provider) 支持 CIMD 或预注册客户端，关闭动态注册。JWT 的 `sub` 标识用户，`member_id` 标识工作区成员。服务端每次请求都检查客户端、授权记录和成员状态，按当前成员权限与委托范围的交集构建 CASL 权限。启用对应 API Key 功能后，客户端也可发送 Bearer 密钥，并用 `x-workspace` 指定工作区 UUID 或 slug。
 

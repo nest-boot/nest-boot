@@ -29,7 +29,7 @@ describe('Workspace MCP', () => {
       .set('Cookie', toCookieHeader(owner.cookies))
       .expect(401);
     expect(challenge.headers['www-authenticate']).toContain(
-      '/.well-known/oauth-protected-resource/api/mcp',
+      '/.well-known/oauth-protected-resource',
     );
     expect(challenge.headers['www-authenticate']).toContain(`scope="${read}"`);
     expect(challenge.body).toMatchObject({
@@ -38,9 +38,9 @@ describe('Workspace MCP', () => {
       error: { code: -32000 },
     });
     const metadata = await request(ctx.baseUrl)
-      .get('/.well-known/oauth-protected-resource/api/mcp')
+      .get('/.well-known/oauth-protected-resource')
       .expect(200);
-    expect(metadata.body.resource).toBe(ctx.baseUrl + '/api/mcp');
+    expect(metadata.body.resource).toBe('http://127.0.0.1');
     await rpc().set('Origin', 'https://untrusted.example').expect(403);
     const { apiKey } = await createWorkspaceApiKey(owner, workspace.id, {
       name: 'MCP',

@@ -1,5 +1,6 @@
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
+import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
 import {
   DEFAULT_WORKSPACE_CREATOR_ROLE,
   DEFAULT_WORKSPACE_ROLE,
@@ -37,6 +38,11 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
         "OAuth provider requires features.workspace and oauthProvider.allowedPermissions",
       );
     }
+    if (!hasOAuthProvider(options)) {
+      throw new Error(
+        "Set AUTH_URL or APP_URL to resolve the OAuth resource and consent page, or configure both URLs explicitly",
+      );
+    }
     const resource = new URL(options.oauthProvider.resource);
     const loopback =
       resource.hostname === "localhost" ||
@@ -47,7 +53,7 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
       options.oauthProvider.resource.includes("#") ||
       resource.username ||
       resource.password ||
-      resource.pathname.endsWith("/") ||
+      options.oauthProvider.resource.endsWith("/") ||
       (resource.protocol !== "https:" &&
         !(loopback && resource.protocol === "http:")) ||
       !["http:", "https:"].includes(

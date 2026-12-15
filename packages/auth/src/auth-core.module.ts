@@ -58,7 +58,6 @@ import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js"
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
 import { OAUTH_JWT } from "./oauth-provider/constants/oauth-provider.constants.js";
 import { oauthProviderEntityMap } from "./oauth-provider/constants/oauth-provider-entity-map.constants.js";
-import { OAuthClientRepository } from "./oauth-provider/repositories/oauth-client.repository.js";
 import { OAuthConsentRepository } from "./oauth-provider/repositories/oauth-consent.repository.js";
 import { OAuthAuthenticationService } from "./oauth-provider/services/oauth-authentication.service.js";
 import { OAuthGrantService } from "./oauth-provider/services/oauth-grant.service.js";
@@ -117,7 +116,6 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
   providers: [
     OAuthAuthenticationService,
     OAuthGrantService,
-    OAuthClientRepository,
     OAuthConsentRepository,
     WorkspaceMemberRepository,
     WorkspaceInvitationRepository,

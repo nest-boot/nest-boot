@@ -4,13 +4,19 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AuthPageShell } from "@/app/auth/components/auth-page-shell";
 import { LoginForm } from "@/app/auth/components/login-form";
+import { QueryLoading } from "@/components/query-feedback";
 import { Button } from "@/components/thread-ui/button";
 import { CheckboxGroup } from "@/components/thread-ui/checkbox-group";
 import { Select } from "@/components/thread-ui/select";
 import { graphql } from "@/gql";
+import { OAuthScope } from "@/gql/graphql";
 
 const workspaces = graphql(`
   query oauthConsentWorkspaces($after: String) {
+    oauthScopes {
+      scope
+      value
+    }
     currentUser {
       workspaces(first: 50, after: $after) {
         edges {
@@ -43,20 +49,23 @@ function ConsentPage() {
   const { oauth_query } = Route.useSearch();
   const query = new URLSearchParams(oauth_query);
   const requested = query.get("scope")?.split(" ") ?? [];
-  const permissions = [
-    ["project-management:read", t("auth:oauthProvider.read")],
-    ["project-management:write", t("auth:oauthProvider.write")],
-    ["offline_access", t("auth:oauthProvider.offline")],
-  ].filter(([scope]) => requested.includes(scope));
+  const labels: Record<OAuthScope, string> = {
+    [OAuthScope.PROJECT_MANAGEMENT__READ]: t("auth:oauthProvider.read"),
+    [OAuthScope.PROJECT_MANAGEMENT__WRITE]: t("auth:oauthProvider.write"),
+    [OAuthScope.OFFLINE_ACCESS]: t("auth:oauthProvider.offline"),
+  };
   const [workspace, setWorkspace] = useState("");
-  const [selected, setSelected] = useState(["project-management:read"]);
+  const [selected, setSelected] = useState<Array<OAuthScope>>();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const { data, loading, error, fetchMore } = useQuery(workspaces);
   const connection = data?.currentUser?.workspaces;
-  const allowed = permissions
-    .map(([scope]) => scope)
-    .filter((scope) => selected.includes(scope));
+  const permissions = (data?.oauthScopes ?? []).filter(
+    ({ scope, value }) => labels[scope] && requested.includes(value),
+  );
+  const allowed = permissions.filter(
+    ({ scope }) => !selected || selected.includes(scope),
+  );
 
   async function submit(accept: boolean) {
     setPending(true);
@@ -72,7 +81,7 @@ function ConsentPage() {
         body: JSON.stringify({
           oauth_query,
           accept,
-          ...(accept && { scope: allowed.join(" ") }),
+          ...(accept && { scope: allowed.map(({ value }) => value).join(" ") }),
         }),
       });
       if (!response.ok) throw new Error();
@@ -96,6 +105,8 @@ function ConsentPage() {
       setPending(false);
     }
   }
+
+  if (loading && !data) return <QueryLoading />;
 
   if (window.top !== window.self || !query.has("sig") || !permissions.length) {
     return (
@@ -180,10 +191,16 @@ function ConsentPage() {
         )}
         <CheckboxGroup
           disabled={pending}
-          value={allowed}
+          value={allowed.map(({ scope }) => scope)}
           onValueChange={setSelected}
-          items={permissions.map(([value, label]) => ({ value, label }))}
+          items={permissions.map(({ scope }) => ({
+            value: scope,
+            label: labels[scope],
+          }))}
         />
+        <p className="text-muted-foreground text-sm">
+          {t("auth:oauthProvider.includedAccess")}
+        </p>
         {(failed || error) && (
           <p role="alert" className="text-destructive text-sm">
             {t("auth:oauthProvider.invalid")}
@@ -201,7 +218,7 @@ function ConsentPage() {
             disabled={
               pending ||
               !workspace ||
-              !allowed.some((scope) => scope !== "offline_access")
+              !allowed.some(({ scope }) => scope !== OAuthScope.OFFLINE_ACCESS)
             }
             onClick={() => submit(true)}
           >
