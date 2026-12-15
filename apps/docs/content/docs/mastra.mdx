@@ -243,7 +243,7 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 
 ## Agents & AI SDK v7 Streaming Chat
 
-Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent(definition)`. Pass static identity metadata (`id?`, `name`, `description?`) to `BaseAgent(...)` and runtime DI options to `super(config)`. Unless `definition.id` is specified, `BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`WorkspaceAgent` becomes `"workspace"`). `config.tools`, `config.agents`, and `config.workflows` each accept either an `id`-keyed record or a static/dynamic array (automatically keyed by `id`, rejecting duplicate IDs).
+Define agents in `src/app/<domain>/agents/<stem>.agent.ts` extending `BaseAgent(definition)`. Pass static identity metadata (`id?`, `name`, `description?`) to `BaseAgent(...)` and runtime DI options to `super(config)`. Unless `definition.id` is specified, `BaseAgent` strips a trailing `Agent` suffix and derives its Mastra `id` in `kebab-case` (`WorkspaceAgent` becomes `"workspace"`). `config.tools`, `config.agents` and `config.workflows` accept instance arrays or callbacks returning arrays, synchronously or asynchronously. Nest Boot indexes each array by ID and rejects duplicates.
 
 Register each tool once in its domain module. To use it in an agent in another module, export the tool and import its owning module there. Pass the injected instance in `tools: [createIssueTool]`. When selection depends on runtime context, use a factory that returns the selected tools, such as `tools: () => [createIssueTool]`. Both forms apply the same per-request `@MastraAuthorize` checks.
 
