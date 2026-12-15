@@ -151,6 +151,7 @@ Enable `features.workspace` and `features.oauthProvider` to issue workspace acce
 
 - `oauthProvider.resource` defaults to `APP_URL` without the Nest global prefix. If `APP_URL` is unset, it falls back to the auth origin. Set the full resource URL explicitly if the public address differs. Use HTTPS except for loopback addresses.
 - Clients must send the matching `resource` in the authorization request. Omitting it returns `invalid_target`. Use `prompt=login` or `max_age=0` to require a new sign-in.
+- `oauthProvider.challengePath` selects the Nest route that returns a Bearer challenge and requires an access credential. For example, `/mcp` with global prefix `api` serves the challenge at `/api/mcp` and leaves the token audience unchanged. By default the challenge uses the resource path, or the API root for a site-wide resource.
 - `oauthProvider.consentPage` defaults to `/oauth/consent` on `APP_URL`, falling back to the auth origin. Override it with the full URL of your workspace consent page.
 - Use `oauthProvider.allowedPermissions` to limit the workspace permissions users can delegate. Optionally set `oauthProvider.defaultPermissions` to a subset for the initial authorization challenge.
 

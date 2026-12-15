@@ -7,7 +7,7 @@ import { Test } from "@nestjs/testing";
 
 import { AuthModule } from "../../src/auth.module.js";
 
-it("advertises the configured JWKS path at the issuer origin without the API prefix", async () => {
+it("serves the prefixed challenge with site-wide metadata and unprefixed JWKS", async () => {
   const secret = randomBytes(32).toString("hex");
   const baseURL = "https://auth.example";
   const path = "/.well-known/keys.json";
@@ -24,7 +24,11 @@ it("advertises the configured JWKS path at the issuer origin without the API pre
         baseURL,
         secret,
         features: { workspace: true, oauthProvider: true },
-        oauthProvider: { allowedPermissions: ["workspace:read"] },
+        oauthProvider: {
+          resource: "https://app.example",
+          challengePath: "/mcp",
+          allowedPermissions: ["workspace:read"],
+        },
       }),
     ],
   }).compile();
@@ -38,6 +42,16 @@ it("advertises the configured JWKS path at the issuer origin without the API pre
     await orm.schema.create();
     await orm.em.execute("grant select on jwk to anonymous");
     const origin = await app.getUrl();
+    const challenge = await fetch(origin + "/api/mcp", { method: "POST" });
+    expect(challenge.status).toBe(401);
+    const metadataPath = "/.well-known/oauth-protected-resource";
+    expect(challenge.headers.get("www-authenticate")).toContain(
+      `resource_metadata="https://app.example${metadataPath}"`,
+    );
+    const metadata = await fetch(origin + metadataPath);
+    expect(await metadata.json()).toMatchObject({
+      resource: "https://app.example",
+    });
     const response = await fetch(
       origin + "/.well-known/oauth-authorization-server/api/auth",
     );

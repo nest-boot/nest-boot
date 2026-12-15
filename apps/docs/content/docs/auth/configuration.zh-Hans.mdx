@@ -151,6 +151,7 @@ export class AppModule {}
 
 - `oauthProvider.resource` 默认使用 `APP_URL`，不追加 Nest 全局前缀。未设置 `APP_URL` 时使用认证服务的源地址。若对外地址不同，可显式设置完整资源 URL。除本机回环地址外，必须使用 HTTPS。
 - 客户端必须在授权请求中传入匹配的 `resource` 参数。缺失时服务端返回 `invalid_target`。如需用户重新登录，可传入 `prompt=login` 或 `max_age=0`。
+- `oauthProvider.challengePath` 指定要求访问凭证并返回 Bearer 认证提示的 Nest 路由。例如，全局前缀为 `api` 时，配置 `/mcp` 会在 `/api/mcp` 返回提示，令牌受众保持不变。默认使用资源地址的路径，资源为站点根地址时使用 API 根路径。
 - `oauthProvider.consentPage` 默认指向 `APP_URL` 下的 `/oauth/consent`。未设置 `APP_URL` 时使用认证服务的源地址。也可以显式指定工作区授权页的完整 URL。
 - 用 `oauthProvider.allowedPermissions` 限定可委托的工作区权限。`oauthProvider.defaultPermissions` 可指定首次请求授权时建议的权限子集。
 

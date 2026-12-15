@@ -76,6 +76,8 @@ export interface AuthModuleOptions<
   oauthProvider?: {
     /** Public resource URL. Defaults to APP_URL or the auth origin. */
     resource?: string;
+    /** Nest route for the OAuth challenge, relative to the global prefix. */
+    challengePath?: string;
     /** Consent page. Defaults to /oauth/consent on APP_URL or the auth origin. */
     consentPage?: string;
     /** Only these workspace permissions can be delegated. */

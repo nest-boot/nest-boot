@@ -60,10 +60,10 @@ export class AuthMiddleware implements NestMiddleware {
       let isChallengeEndpoint = false;
       if (oauthProvider) {
         const resource = new URL(oauthProvider.resource);
-        // A site-wide audience still challenges requests at the Nest API root.
+        const { challengePath } = oauthProvider;
         const path =
-          resource.pathname === "/"
-            ? resolveAuthBasePath("/", this.applicationConfig)
+          challengePath || resource.pathname === "/"
+            ? resolveAuthBasePath(challengePath ?? "/", this.applicationConfig)
             : resource.pathname;
         isChallengeEndpoint =
           req.originalUrl.split("?")[0]?.replace(/\/$/, "") ===
