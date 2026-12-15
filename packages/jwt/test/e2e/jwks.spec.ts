@@ -699,6 +699,37 @@ describe("standalone JWT module", () => {
     }
   });
 
+  it("preserves a protocol issuer's claims and enforces key retention", async () => {
+    await createApp({ issuer: "https://app.example", gracePeriod: 120 });
+    const signer = app.get(JwtService);
+    const now = Math.floor(Date.now() / 1000);
+    const claims = {
+      iss: "https://auth.example/api/auth",
+      sub: "user:1",
+      aud: "https://api.example/api/articles",
+      iat: now - 10,
+      exp: now + 60,
+      scope: "articles:read",
+    };
+    const token = await signer.signPayload(claims, "at+jwt");
+    expect(decodeJwt(token)).toEqual(claims);
+    const { kid, typ } = decodeProtectedHeader(token);
+    expect(typ).toBe("at+jwt");
+    expect((await signer.getJwks()).keys[0].kid).toBe(kid);
+    await expect(
+      signer.verify(token, { type: "at+jwt", audience: claims.aud }),
+    ).rejects.toThrow("Invalid token");
+    await expect(
+      signer.signPayload({ ...claims, sub: "" }, "at+jwt"),
+    ).rejects.toThrow("complete JWT payload");
+    await expect(
+      signer.signPayload({ ...claims, exp: now - 1 }, "at+jwt"),
+    ).rejects.toThrow("signing window");
+    await expect(
+      signer.signPayload({ ...claims, exp: now + 120 }, "at+jwt"),
+    ).rejects.toThrow("gracePeriod");
+  });
+
   it("validates untrusted headers, runtime scopes, and active RLS transactions", async () => {
     await createApp({ issuer: "http://auth.example" });
     const jwt = app.get(JwtService);

@@ -56,30 +56,47 @@ export class JwtService {
       throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
     }
 
-    let prepared = await this.prepareSigningKey();
-    let now = Math.floor(Date.now() / 1000);
-    let exp = now + options.expiresIn;
-    if (
-      prepared.key.expiresAt.getTime() + this.jwks.gracePeriod * 1000 <
-      exp * 1000
-    ) {
-      prepared = await this.prepareSigningKey();
-      now = Math.floor(Date.now() / 1000);
-      exp = now + options.expiresIn;
-    }
+    return await this.signWithKey(options.type, (now) => ({
+      ...payload,
+      iss: this.issuer,
+      aud: options.audience,
+      sub: options.subject,
+      iat: now,
+      exp: now + options.expiresIn,
+    }));
+  }
 
-    return await new SignJWT(payload)
-      .setProtectedHeader({
-        alg: prepared.key.publicKey.alg,
-        kid: prepared.key.id,
-        typ: options.type,
-      })
-      .setIssuer(this.issuer)
-      .setAudience(options.audience)
-      .setSubject(options.subject)
-      .setIssuedAt(now)
-      .setExpirationTime(exp)
-      .sign(prepared.privateKey);
+  /**
+   * Signs claims prepared by a trusted issuer, preserving its audience and timestamps.
+   * @param payload - Complete claims from the issuing protocol.
+   * @param type - Protected JOSE token type.
+   * @returns The signed token.
+   * @throws {Error} If required claims are missing or the token outlives key retention.
+   */
+  async signPayload(payload: JWTPayload, type: string): Promise<string> {
+    const { iss, aud, sub, iat, exp } = payload;
+    if (
+      !type.trim() ||
+      !iss?.trim() ||
+      !sub?.trim() ||
+      !aud?.length ||
+      typeof iat !== "number" ||
+      typeof exp !== "number" ||
+      !Number.isSafeInteger(iat) ||
+      !Number.isSafeInteger(exp) ||
+      exp <= iat
+    ) {
+      throw new Error("A complete JWT payload and type are required");
+    }
+    if (exp - iat > this.jwks.gracePeriod) {
+      throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
+    }
+    return await this.signWithKey(type, (now) => {
+      if (exp <= now || exp > now + this.jwks.gracePeriod) {
+        throw new Error("JWT expiry is outside the signing window");
+      }
+      return { ...payload, exp };
+    });
   }
 
   async verify(token: string, options: JwtVerifyOptions): Promise<JWTPayload> {
@@ -155,6 +172,28 @@ export class JwtService {
 
   private verificationCutoff(): Date {
     return new Date(Date.now() - this.jwks.gracePeriod * 1000);
+  }
+
+  private async signWithKey(
+    type: string,
+    claims: (now: number) => JWTPayload & { exp: number },
+  ): Promise<string> {
+    let prepared = await this.prepareSigningKey();
+    let payload = claims(Math.floor(Date.now() / 1000));
+    if (
+      prepared.key.expiresAt.getTime() + this.jwks.gracePeriod * 1000 <
+      payload.exp * 1000
+    ) {
+      prepared = await this.prepareSigningKey();
+      payload = claims(Math.floor(Date.now() / 1000));
+    }
+    return await new SignJWT(payload)
+      .setProtectedHeader({
+        alg: prepared.key.publicKey.alg,
+        kid: prepared.key.id,
+        typ: type,
+      })
+      .sign(prepared.privateKey);
   }
 
   private async prepareSigningKey(): Promise<{
