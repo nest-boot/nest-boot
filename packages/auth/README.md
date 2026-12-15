@@ -19,11 +19,6 @@ Use absolute paths for `middleware.includeRoutes` and `middleware.excludeRoutes`
 These filters apply to request identity resolution. A string matches a subtree,
 and `{ path, method }` matches the specified method and exact path pattern.
 
-For the site origin, the OAuth challenge endpoint is the API root
-(`/api` by default, or the configured Nest prefix). The public resource
-identifier stays at the site origin. This keeps the home page available at `/`.
-Resources with their own path, such as `/mcp`, use that path for challenges.
-
 Use the public origin for `baseURL`, `AUTH_URL`, or its `APP_URL` fallback, such
 as `https://example.com`. A full URL with a pathname is accepted only when that
 pathname matches the effective auth path (for example,
