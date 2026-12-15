@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
+/** Scope for refreshing tokens without an active browser session. */
+export const OAUTH_OFFLINE_ACCESS = "offline_access";
+
 /** Selection belongs to one signed OAuth consent submission, never to a browser session. */
 export const consentWorkspace = new AsyncLocalStorage<string>();
 

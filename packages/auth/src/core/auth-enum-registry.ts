@@ -8,6 +8,8 @@ import { resolveApiKeyPermissionCatalog } from "../api-key/utils/resolve-api-key
 import { createPermissionEnum } from "../common/utils/create-permission-enum.util.js";
 import { resolveAuthCatalog } from "../common/utils/resolve-auth-catalog.util.js";
 import { syncAuthEnumValuesMap } from "../common/utils/sync-auth-enum-values-map.util.js";
+import { OAUTH_OFFLINE_ACCESS } from "../oauth-provider/constants/oauth-provider.constants.js";
+import { OAuthScope } from "../oauth-provider/enums/oauth-scope.enum.js";
 import { WorkspacePermission } from "../workspace/enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../workspace/enums/workspace-role.enum.js";
 import { UserPermission } from "./enums/user-permission.enum.js";
@@ -62,6 +64,14 @@ export class AuthEnumRegistry implements OnModuleDestroy {
       ],
       [UserPermission, createPermissionEnum(users), "permission"],
       [WorkspacePermission, createPermissionEnum(workspaces), "permission"],
+      [
+        OAuthScope,
+        createPermissionEnum([
+          ...(options.oauthProvider?.allowedPermissions ?? []),
+          OAUTH_OFFLINE_ACCESS,
+        ]),
+        "permission",
+      ],
       // Output enums must also serialize stored grants removed from the allowlist.
       // Services enforce the current allowlist when creating or updating a key.
       [

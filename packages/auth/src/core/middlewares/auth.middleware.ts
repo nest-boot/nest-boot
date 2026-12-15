@@ -8,17 +8,20 @@ import {
   Optional,
   UnauthorizedException,
 } from "@nestjs/common";
+import { ApplicationConfig } from "@nestjs/core";
 import type { NextFunction, Request, Response } from "express";
 
 import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
 import { extractApiKey } from "../../api-key/utils/extract-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { OAuthAuthenticationService } from "../../oauth-provider/services/oauth-authentication.service.js";
+import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import type { AuthContextPatch } from "../interfaces/auth-context-patch.interface.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { AuthContextService } from "../services/auth-context.service.js";
 import { SessionService } from "../services/session.service.js";
+import { resolveAuthBasePath } from "../utils/resolve-auth-base-path.util.js";
 
 /** Resolves and publishes the authentication context for an incoming HTTP request. */
 @Injectable()
@@ -30,6 +33,7 @@ export class AuthMiddleware implements NestMiddleware {
    * @param apiKeyAuthenticationService - Service for validating or managing API keys.
    * @param authContextService - Internal authentication context coordinator.
    * @param oAuthAuthenticationService - OAuth access token verifier.
+   * @param applicationConfig - Nest routing configuration for the API root.
    */
   constructor(
     @Optional()
@@ -40,6 +44,7 @@ export class AuthMiddleware implements NestMiddleware {
     private readonly authContextService: AuthContextService,
     @Optional()
     private readonly oAuthAuthenticationService?: OAuthAuthenticationService,
+    private readonly applicationConfig?: ApplicationConfig,
   ) {}
 
   /**
@@ -51,20 +56,27 @@ export class AuthMiddleware implements NestMiddleware {
   async use(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
       const oauthProvider =
-        this.options.features?.oauthProvider && this.options.oauthProvider;
-      const isChallengeEndpoint =
-        !!oauthProvider &&
-        req.originalUrl.split("?")[0]?.replace(/\/$/, "") ===
-          new URL(oauthProvider.resource).pathname;
-      const origin = req.headers?.origin;
-      if (
-        isChallengeEndpoint &&
-        oauthProvider &&
-        origin &&
-        origin !== new URL(oauthProvider.resource).origin &&
-        origin !== new URL(oauthProvider.consentPage).origin
-      ) {
-        throw new ForbiddenException("Untrusted resource origin");
+        hasOAuthProvider(this.options) && this.options.oauthProvider;
+      let isChallengeEndpoint = false;
+      if (oauthProvider) {
+        const resource = new URL(oauthProvider.resource);
+        // A site-wide audience still challenges requests at the Nest API root.
+        const path =
+          resource.pathname === "/"
+            ? resolveAuthBasePath("/", this.applicationConfig)
+            : resource.pathname;
+        isChallengeEndpoint =
+          req.originalUrl.split("?")[0]?.replace(/\/$/, "") ===
+          path.replace(/\/$/, "");
+        const origin = req.headers.origin;
+        if (
+          isChallengeEndpoint &&
+          origin &&
+          origin !== resource.origin &&
+          origin !== new URL(oauthProvider.consentPage).origin
+        ) {
+          throw new ForbiddenException("Untrusted resource origin");
+        }
       }
       const bearer = extractApiKey(req);
       // Generated API keys never contain dots. Check explicit OAuth credentials before cookies.

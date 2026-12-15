@@ -1,61 +1,120 @@
+import { createHash, randomBytes } from "node:crypto";
+
 import { expect, test } from "@playwright/test";
 
 import { registerUserByApi, testPassword } from "./utils/auth";
 import { uniqueSeed } from "./utils/unique";
 import { createWorkspaceByApi } from "./utils/workspace";
+import type { APIRequestContext, Page } from "@playwright/test";
 
-for (const flow of ["login", "reauthentication"]) {
-  test(`keeps signed OAuth parameters across ${flow} and delegates only selected access`, async ({
-    page,
-  }) => {
-    const email = uniqueSeed("oauth") + "@example.com";
-    await registerUserByApi(page.request, { name: "OAuth user", email });
-    const workspace = await createWorkspaceByApi(page, "Example workspace");
-    if (flow === "login") await page.context().clearCookies();
+const callback = "http://127.0.0.1:9876/callback";
+const read = "project-management:read";
+const all = read + " project-management:write offline_access";
 
-    const callback = "http://127.0.0.1:9876/callback";
+async function prepareConsent(page: Page, request: APIRequestContext) {
+  const challenge = await request.post("/api/");
+  expect(challenge.status()).toBe(401);
+  const metadataUrl = new URL(
+    "/.well-known/oauth-protected-resource",
+    challenge.url(),
+  );
+  expect(challenge.headers()["www-authenticate"]).toContain(
+    `resource_metadata="${metadataUrl.href}"`,
+  );
+  const metadata = await request.get(metadataUrl.href);
+  const { resource } = await metadata.json();
+  expect(resource).toBe(new URL(metadata.url()).origin);
+  const email = uniqueSeed("oauth") + "@example.com";
+  await registerUserByApi(page.request, { name: "OAuth user", email });
+  const workspace = await createWorkspaceByApi(page, "Example workspace");
+  const verifier = randomBytes(48).toString("base64url");
+  const allow = page.getByRole("button", { name: "Allow", exact: true });
+  async function signIn(params: Record<string, string>) {
     const query = new URLSearchParams({
-      client_id: "https://client.example.org/client.json",
+      ...params,
+      client_id: "e2e-client",
       redirect_uri: callback,
-      scope: "project-management:read project-management:write offline_access",
+      resource,
       state: "state+value",
+      response_type: "code",
+      code_challenge_method: "S256",
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     });
-    if (flow === "reauthentication") {
-      query.set("prompt", "login consent");
-      query.set("ba_iat", String(Date.now()));
-    }
-    query.append("ba_param", "state");
-    query.append("ba_param", "scope");
-    query.append("sig", "signature+/=");
-    await page.route("**/api/auth/oauth2/consent", (route) =>
-      route.fulfill({
-        json: { redirect: true, url: callback + "?code=approved" },
-      }),
-    );
     await page.route(callback + "**", (route) =>
       route.fulfill({ body: "Connected" }),
     );
-
-    await page.goto("/oauth/consent?" + query.toString());
+    await page.goto("/api/auth/oauth2/authorize?" + query);
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(testPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Authorize workspace access" }),
-    ).toBeVisible();
-    const allow = page.getByRole("button", { name: "Allow", exact: true });
+
     await expect(allow).toBeDisabled();
     await page.getByRole("combobox").click();
     await page.getByRole("option", { name: /Example workspace/ }).click();
+  }
+  async function approve() {
     const submission = page.waitForRequest("**/api/auth/oauth2/consent");
     await allow.click();
     const sent = await submission;
     expect(sent.headers()["x-workspace"]).toBe(workspace.id);
-    expect(sent.postDataJSON()).toEqual({
-      oauth_query: query.toString(),
-      scope: "project-management:read",
-      accept: true,
+    await expect(page).toHaveURL((url) => url.href.startsWith(callback + "?"));
+    const returned = new URL(page.url()).searchParams;
+    expect(returned.get("state")).toBe("state+value");
+    const token = await request.post("/api/auth/oauth2/token", {
+      form: {
+        grant_type: "authorization_code",
+        client_id: "e2e-client",
+        redirect_uri: callback,
+        resource,
+        code: returned.get("code") ?? "",
+        code_verifier: verifier,
+      },
     });
-    await expect(page).toHaveURL(callback + "?code=approved");
-  });
+    await expect(token).toBeOK();
+    return token.json();
+  }
+  return { signIn, approve, allow };
 }
+
+test("login preselects the requested scopes and requires more than offline access", async ({
+  page,
+  request,
+}) => {
+  const { signIn, approve, allow } = await prepareConsent(page, request);
+  await page.context().clearCookies();
+  const scope = read + " offline_access";
+  await signIn({ scope });
+  await expect(page.getByRole("checkbox")).toHaveCount(2);
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(2);
+  const view = page.getByRole("checkbox", { name: /^View/ });
+  await view.uncheck();
+  await expect(allow).toBeDisabled();
+  await view.check();
+  const grant = await approve();
+  expect(grant.scope).toBe(scope);
+  expect(grant.refresh_token).toBeTruthy();
+});
+
+test("prompt=login grants only the scopes selected after reauthentication", async ({
+  page,
+  request,
+}) => {
+  const { signIn, approve } = await prepareConsent(page, request);
+  await signIn({ scope: all, prompt: "login consent" });
+  await page.getByRole("checkbox", { name: /^Create/ }).uncheck();
+  await page.getByRole("checkbox", { name: /offline/ }).uncheck();
+  const grant = await approve();
+  expect(grant.scope).toBe(read);
+  expect(grant.refresh_token).toBeUndefined();
+});
+
+test("max_age=0 requires a new sign-in before consent", async ({
+  page,
+  request,
+}) => {
+  const { signIn, approve } = await prepareConsent(page, request);
+  await signIn({ scope: all, max_age: "0" });
+  const grant = await approve();
+  expect(grant.scope).toBe(all);
+  expect(grant.refresh_token).toBeTruthy();
+});

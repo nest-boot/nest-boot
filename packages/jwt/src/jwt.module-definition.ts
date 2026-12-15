@@ -8,7 +8,7 @@ import { Controller, VERSION_NEUTRAL } from "@nestjs/common";
 import { JwksController } from "./controllers/jwks.controller.js";
 import type { JwtModuleExtrasOptions } from "./interfaces/jwt-module-extras-options.interface.js";
 import type { JwtModuleOptions } from "./interfaces/jwt-module-options.interface.js";
-import { DEFAULT_JWKS_PATH } from "./jwt.constants.js";
+import { DEFAULT_JWKS_PATH, JWKS_PATH } from "./jwt.constants.js";
 
 export const {
   ConfigurableModuleClass,
@@ -19,15 +19,26 @@ export const {
   .setClassMethodName("forRoot")
   .setExtras<JwtModuleExtrasOptions>(
     { path: undefined, decorators: undefined },
-    (definition, { path = DEFAULT_JWKS_PATH, decorators = [Public()] }) => ({
-      ...definition,
-      controllers: [
-        ...(definition.controllers ?? []),
-        createDynamicController(JwksController, [
-          ...decorators,
-          Controller({ path, version: VERSION_NEUTRAL }),
-        ]),
-      ],
-    }),
+    (
+      definition,
+      { path = DEFAULT_JWKS_PATH, decorators = [Public()] },
+      optionsHost,
+    ) => {
+      optionsHost.providers = [
+        ...(optionsHost.providers ?? []),
+        { provide: JWKS_PATH, useValue: path },
+      ];
+      optionsHost.exports = [...(optionsHost.exports ?? []), JWKS_PATH];
+      return {
+        ...definition,
+        controllers: [
+          ...(definition.controllers ?? []),
+          createDynamicController(JwksController, [
+            ...decorators,
+            Controller({ path, version: VERSION_NEUTRAL }),
+          ]),
+        ],
+      };
+    },
   )
   .build({});

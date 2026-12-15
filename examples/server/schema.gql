@@ -3587,6 +3587,27 @@ type Mutation {
   ): UpdateWorkspaceMemberPayload
 }
 
+"""Scopes supported by the workspace OAuth provider."""
+enum OAuthScope {
+  """Allows refreshing OAuth tokens without an active browser session."""
+  OFFLINE_ACCESS
+
+  """Grants the `project-management:read` permission."""
+  PROJECT_MANAGEMENT__READ
+
+  """Grants the `project-management:write` permission."""
+  PROJECT_MANAGEMENT__WRITE
+}
+
+"""An OAuth scope available for workspace consent."""
+type OAuthScopeOption {
+  """GraphQL identifier for the scope."""
+  scope: OAuthScope!
+
+  """Exact value used in the OAuth scope parameter."""
+  value: String!
+}
+
 """Whether connection results sort in ascending or descending order."""
 enum OrderDirection {
   """
@@ -4340,6 +4361,9 @@ type Query {
     """
     query: String
   ): IssueLabelConnection!
+
+  """Lists supported workspace OAuth scopes and their protocol values."""
+  oauthScopes: [OAuthScopeOption!]!
 
   """
   Returns the configured minimum and maximum password length policy without requiring authentication.

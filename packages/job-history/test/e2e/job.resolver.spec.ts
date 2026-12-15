@@ -165,7 +165,6 @@ describe("scoped Job GraphQL API", () => {
       context.set(EntityManager, orm.em.fork());
       let ability = new AuthAbility([]);
       if (req.header("x-test-authenticated") === "true") {
-        context.set(Session, new Session());
         const userId = req.header("x-test-user") ?? "101";
         const workspaceId = req.header("x-test-workspace") ?? "201";
         const user = Object.assign(new User(), {
@@ -209,6 +208,8 @@ describe("scoped Job GraphQL API", () => {
               permissions: [],
             }),
           );
+        } else {
+          context.set(Session, new Session());
         }
       }
       context.set(AuthAbility, ability);
@@ -229,7 +230,7 @@ describe("scoped Job GraphQL API", () => {
    * Executes an HTTP query through the real AuthGuard and request EntityManager.
    * @param source - GraphQL query.
    * @param variables - GraphQL variables.
-   * @param authenticated - Whether a session identity is present.
+   * @param authenticated - Whether the request has an authenticated identity.
    * @returns Pending HTTP request, optionally extended with identity headers.
    */
   function query(

@@ -1,4 +1,6 @@
 const BUILTIN_PERMISSION_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  offline_access:
+    "Allows refreshing OAuth tokens without an active browser session.",
   "user:create": "Allows creating new platform user accounts.",
   "user:read": "Allows reading platform user accounts and profiles.",
   "user:set-roles":

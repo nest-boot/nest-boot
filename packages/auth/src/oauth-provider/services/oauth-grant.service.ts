@@ -11,8 +11,10 @@ import type { AuthContextPatch } from "../../core/interfaces/auth-context-patch.
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
-import { consentWorkspace } from "../constants/oauth-provider.constants.js";
-import { OAuthClientRepository } from "../repositories/oauth-client.repository.js";
+import {
+  consentWorkspace,
+  OAUTH_OFFLINE_ACCESS,
+} from "../constants/oauth-provider.constants.js";
 import { OAuthConsentRepository } from "../repositories/oauth-consent.repository.js";
 
 /** Validates live workspace grants independently of the browser's workspace cookie. */
@@ -25,8 +27,6 @@ export class OAuthGrantService {
     private readonly workspaceMemberRepository: WorkspaceMemberRepository | null,
     @Inject(OAuthConsentRepository)
     private readonly oAuthConsentRepository: OAuthConsentRepository | null,
-    @Inject(OAuthClientRepository)
-    private readonly oAuthClientRepository: OAuthClientRepository | null,
   ) {}
 
   /**
@@ -50,53 +50,48 @@ export class OAuthGrantService {
         message: "Workspace membership required",
       });
     }
-    const member = await runAuthQuery(
-      this.em,
-      async () =>
-        await this.workspaceMemberRepository?.findOne(
-          {
-            user: userId,
-            status: "ACTIVE",
-            ...(grant ? { id: target } : { workspace: target }),
-          },
-          { populate: ["user"] },
-        ),
-    );
-    const user = member?.user?.unwrap();
-    const permissions = member
-      ? resolveWorkspaceMemberPermissions(this.options, member)
-      : [];
-    const requested = scopes.filter((scope) => scope !== "offline_access");
-    const allowed = this.options.oauthProvider?.allowedPermissions ?? [];
-    if (
-      !member ||
-      !user ||
-      isUserBanned(user) ||
-      !requested.length ||
-      !requested.every(
-        (scope) => allowed.includes(scope) && permissions.includes(scope),
-      )
-    ) {
-      throw new APIError("FORBIDDEN", {
-        message: "Workspace permission unavailable",
-      });
-    }
-    if (grant) {
-      const consent = await runAuthQuery(this.em, () =>
-        this.findConsent(userId, grant.clientId, member.id),
+    return await runAuthQuery(this.em, async () => {
+      const identity = await this.findActiveMember(
+        userId,
+        grant ? { id: target } : { workspace: target },
       );
+      const permissions = identity
+        ? resolveWorkspaceMemberPermissions(this.options, identity.member)
+        : [];
+      const requested = scopes.filter(
+        (scope) => scope !== OAUTH_OFFLINE_ACCESS,
+      );
+      const allowed = this.options.oauthProvider?.allowedPermissions ?? [];
       if (
-        !consent ||
-        (grant.refresh && !consent.scopes.includes("offline_access")) ||
-        !scopes.every((scope) => consent.scopes.includes(scope))
+        !identity ||
+        !requested.length ||
+        !requested.every(
+          (scope) => allowed.includes(scope) && permissions.includes(scope),
+        )
       ) {
-        throw new APIError("BAD_REQUEST", {
-          error: "invalid_grant",
-          error_description: "Workspace consent is no longer valid",
+        throw new APIError("FORBIDDEN", {
+          message: "Workspace permission unavailable",
         });
       }
-    }
-    return member.id;
+      if (grant) {
+        const consent = await this.findConsent(
+          userId,
+          grant.clientId,
+          identity.member.id,
+        );
+        if (
+          !consent ||
+          (grant.refresh && !consent.scopes.includes(OAUTH_OFFLINE_ACCESS)) ||
+          !scopes.every((scope) => consent.scopes.includes(scope))
+        ) {
+          throw new APIError("BAD_REQUEST", {
+            error: "invalid_grant",
+            error_description: "Workspace consent is no longer valid",
+          });
+        }
+      }
+      return identity.member.id;
+    });
   }
 
   /**
@@ -128,12 +123,8 @@ export class OAuthGrantService {
       scope,
     } = parsed.data;
     return await runAuthQuery(this.em, async () => {
-      const member = await this.workspaceMemberRepository?.findOne(
-        { id: memberId, user: sub, status: "ACTIVE" },
-        { populate: ["user", "workspace"] },
-      );
-      const user = member?.user?.unwrap();
-      if (!member || !user || isUserBanned(user)) {
+      const identity = await this.findActiveMember(sub, { id: memberId });
+      if (!identity) {
         return null;
       }
       const consent = await this.findConsent(sub, clientId, memberId);
@@ -148,9 +139,8 @@ export class OAuthGrantService {
         return null;
       }
       return {
-        user,
-        member,
-        selectedWorkspace: member.workspace.unwrap(),
+        ...identity,
+        selectedWorkspace: identity.member.workspace.unwrap(),
         session: null,
         apiKey: null,
         oauthGrant: {
@@ -161,6 +151,24 @@ export class OAuthGrantService {
         },
       };
     });
+  }
+
+  /**
+   * Resolves the selected workspace at consent or the bound member afterwards.
+   * @param userId - Authenticated user.
+   * @param target - Workspace or membership identifier.
+   * @returns The active member and user when the account is available.
+   */
+  private async findActiveMember(
+    userId: string,
+    target: { workspace: string } | { id: string },
+  ) {
+    const member = await this.workspaceMemberRepository?.findOne(
+      { user: userId, status: "ACTIVE", ...target },
+      { populate: ["user", "workspace"] },
+    );
+    const user = member?.user?.unwrap();
+    return member && user && !isUserBanned(user) ? { member, user } : null;
   }
 
   /**
@@ -175,16 +183,12 @@ export class OAuthGrantService {
     clientId: string,
     referenceId: string,
   ) {
-    const client = await this.oAuthClientRepository?.findOne({ clientId });
-    const resource = this.options.oauthProvider?.resource;
-    if (!resource || !client || client.disabled) {
-      return null;
-    }
     const consent = await this.oAuthConsentRepository?.findOne({
       user: userId,
-      client: clientId,
+      client: { clientId, $or: [{ disabled: false }, { disabled: null }] },
       referenceId,
     });
-    return consent?.resources?.includes(resource) ? consent : null;
+    const resource = this.options.oauthProvider?.resource;
+    return resource && consent?.resources?.includes(resource) ? consent : null;
   }
 }

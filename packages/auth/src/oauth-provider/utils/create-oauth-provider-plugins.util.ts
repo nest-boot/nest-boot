@@ -5,8 +5,12 @@ import type { BetterAuthPlugin } from "better-auth";
 import { APIError } from "better-auth/api";
 
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { consentWorkspace } from "../constants/oauth-provider.constants.js";
+import {
+  consentWorkspace,
+  OAUTH_OFFLINE_ACCESS,
+} from "../constants/oauth-provider.constants.js";
 import type { OAuthGrantService } from "../services/oauth-grant.service.js";
+import { hasOAuthProvider } from "./has-oauth-provider.util.js";
 
 /**
  * Configures Better Auth as the sole OAuth issuer for this resource.
@@ -20,13 +24,13 @@ export function createOAuthProviderPlugins(
   grants?: OAuthGrantService,
   jwtPlugin?: BetterAuthPlugin,
 ): BetterAuthPlugin[] {
-  if (!options.oauthProvider || !grants || !jwtPlugin) {
+  if (!hasOAuthProvider(options) || !grants || !jwtPlugin) {
     throw new Error(
       "Missing OAuth provider configuration, grant service or JWT plugin",
     );
   }
   const { resource, consentPage, allowedPermissions } = options.oauthProvider;
-  const scopes = [...allowedPermissions, "offline_access"];
+  const scopes = [...allowedPermissions, OAUTH_OFFLINE_ACCESS];
   return [
     jwtPlugin,
     oauthProvider({
@@ -36,10 +40,7 @@ export function createOAuthProviderPlugins(
       consentPage,
       scopes,
       grantTypes: ["authorization_code", "refresh_token"],
-      refreshTokenReuseInterval: 0,
       accessTokenExpiresIn: 900,
-      allowDynamicClientRegistration: false,
-      allowUnauthenticatedClientRegistration: false,
       postLogin: {
         page: consentPage,
         shouldRedirect: () => !consentWorkspace.getStore(),

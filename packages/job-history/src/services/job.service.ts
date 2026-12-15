@@ -1,6 +1,6 @@
 import { EntityManager, type FilterQuery, raw } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
-import { ApiKey, User, UserService, WorkspaceService } from "@nest-boot/auth";
+import { Session, User, UserService, WorkspaceService } from "@nest-boot/auth";
 import {
   type ConnectionArgsInterface,
   ConnectionManager,
@@ -142,8 +142,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   private systemFilter(): FilterQuery<JobEntity> {
     const user = this.currentUser();
-    // API credentials must not inherit their owner's administrator role.
-    if (RequestContext.get(ApiKey) || !this.userService.isAdmin(user)) {
+    if (!RequestContext.get(Session) || !this.userService.isAdmin(user)) {
       throw new ForbiddenException("An administrator session is required.");
     }
     return {

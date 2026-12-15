@@ -74,10 +74,10 @@ export interface AuthModuleOptions<
 
   /** Issue OAuth access tokens for a workspace resource. */
   oauthProvider?: {
-    /** Public absolute resource URL, including the Nest global prefix. */
-    resource: string;
-    /** Browser page for login, workspace selection and consent. */
-    consentPage: string;
+    /** Public resource URL. Defaults to APP_URL or the auth origin. */
+    resource?: string;
+    /** Consent page. Defaults to /oauth/consent on APP_URL or the auth origin. */
+    consentPage?: string;
     /** Only these workspace permissions can be delegated. */
     allowedPermissions: readonly NoInfer<WorkspacePermission>[];
     /** Permissions advertised in the initial challenge. */

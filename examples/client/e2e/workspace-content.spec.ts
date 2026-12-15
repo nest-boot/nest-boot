@@ -104,15 +104,12 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await page.getByLabel("Title", { exact: true }).fill("Image checklist");
   await page.getByLabel("Insert image").setInputFiles(png);
   await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
-    /!\[checklist\.png\]\(<\/api\/files\/.+\?token=.+>\)/,
+    /!\[checklist\.png\]\(<\/files\/.+\?token=.+>\)/,
   );
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("link", { name: "Image checklist" }).click();
   const embedded = page.getByRole("img", { name: png.name });
-  await expect(embedded).toHaveAttribute(
-    "src",
-    /^\/api\/files\/.*\?token=.*#file=/,
-  );
+  await expect(embedded).toHaveAttribute("src", /^\/files\/.*\?token=.*#file=/);
   await expect
     .poll(() => embedded.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1);
@@ -146,11 +143,11 @@ test("deletes used and unused workspace files", async ({ page }) => {
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(used).toHaveCount(0);
   const missing = page.waitForResponse(
-    (res) => new URL(res.url()).pathname === "/api/files/404",
+    (res) => new URL(res.url()).pathname === "/files/404",
   );
   await page.goto(issueUrl);
   expect((await missing).status()).toBe(404);
-  await expect(embedded).toHaveAttribute("src", "/api/files/404");
+  await expect(embedded).toHaveAttribute("src", "/files/404");
 });
 
 test("submits a workspace file with the staged upload URL", async ({
