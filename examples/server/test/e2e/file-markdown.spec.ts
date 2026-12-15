@@ -132,16 +132,12 @@ describe('File Markdown (e2e)', () => {
     const issueId = creation.body.data.createIssue.id as string;
     const managedDescription = creation.body.data.createIssue
       .description as string;
-    const link =
-      /\]\((\/api\/files\/[^\s)]+)\)/.exec(managedDescription)?.[1] ?? '';
+    const link = /\]\((\/files\/[^\s)]+)\)/.exec(managedDescription)?.[1] ?? '';
     const downloadPath = new URL(link, ctx.baseUrl).pathname;
     expect(downloadPath).toMatch(
-      /^\/api\/files\/files\/\d{4}\/\d{2}\/\d{2}\/.+\.PNG$/,
+      /^\/files\/files\/\d{4}\/\d{2}\/\d{2}\/.+\.PNG$/,
     );
-    const storagePath = downloadPath.replace(
-      '/api/files/',
-      '/example-uploads/',
-    );
+    const storagePath = downloadPath.replace('/files/', '/example-uploads/');
     const [{ description }] = await ctx.migrationOrm.em.execute<
       { description: string }[]
     >('select description from issue where id = ?', [issueId]);
@@ -257,7 +253,7 @@ describe('File Markdown (e2e)', () => {
       ),
     ).toBe('attachment');
     const notesStoragePath = notesUrl.pathname.replace(
-      '/api/files/',
+      '/files/',
       '/example-uploads/',
     );
     blockedFileDeletes.add(notesStoragePath);
@@ -547,7 +543,7 @@ describe('File Markdown (e2e)', () => {
     expectNoGraphQLErrors(otherAttachment);
     const otherDownload = otherAttachment.body.data.createIssue
       .description as string;
-    expect(otherDownload).toContain('/api/files/files/');
+    expect(otherDownload).toContain('/files/files/');
     expect(otherDownload).not.toContain(downloadPath);
     const otherIssueId = otherAttachment.body.data.createIssue.id as string;
     const otherFileId = /#file=([0-9a-f-]+)/.exec(otherDownload)?.[1] ?? '';
@@ -601,7 +597,7 @@ describe('File Markdown (e2e)', () => {
         variables: { id: otherFileId },
       }),
     );
-    const placeholder = '![Screenshot](/api/files/404)\n';
+    const placeholder = '![Screenshot](/files/404)\n';
     for (const foreignImage of [signedBody, description]) {
       const copied = await gql(createIssueMutation, {
         ...otherScope,
@@ -711,7 +707,7 @@ describe('File Markdown (e2e)', () => {
         )
       ).url,
       ctx.baseUrl,
-    ).pathname.replace('/api/files/', '/example-uploads/');
+    ).pathname.replace('/files/', '/example-uploads/');
     const workspaceFileKey = workspaceFilePath.replace('/example-uploads/', '');
     expect(
       await scopedEm.execute(
