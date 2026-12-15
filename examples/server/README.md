@@ -41,7 +41,7 @@ Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` to 
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `currentWorkspace { files(first: ...) file(id: ...) }` to browse the workspace file library.
 Select `isUsed` on `WorkspaceFile` to check for references, or pass `used: false` to list unused files.
-`updateWorkspaceFile` changes the filename or alternative text. `deleteWorkspaceFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/api/files/404`.
+`updateWorkspaceFile` changes the filename or alternative text. `deleteWorkspaceFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/files/404`.
 Request roles can only update active files. Deleting a workspace sets its files’ `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
 Wait for `currentWorkspace { file(id) { status url } }` to return `READY`, then insert its signed URL into the Issue description or Comment body.
 Saving Markdown verifies the workspace file and records its unsigned download address and file reference in the same transaction.
@@ -53,8 +53,8 @@ the workspace files referenced by that resource's Markdown.
 The file ID is the UUIDv7 in the permanent Storage key
 `files/YYYY/MM/DD/<id>.<ext>`. Markdown stores the download address without its query or fragment. GraphQL resolves
 `WorkspaceFile.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
-`/api/files/*?token=…` for authorized images.
-The links are relative to the frontend origin. Vite proxies `/api` to NestJS
+`/files/*?token=…` for authorized images.
+The links are relative to the frontend origin. Vite proxies `/files/` to NestJS
 for development and preview. The production frontend needs the same forwarding
 rule at its public entry point.
 `FileModule` verifies the JWT and redirects to a presigned S3 URL that expires with
