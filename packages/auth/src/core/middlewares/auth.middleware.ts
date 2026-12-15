@@ -14,8 +14,11 @@ import type { NextFunction, Request, Response } from "express";
 import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
 import { extractApiKey } from "../../api-key/utils/extract-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
+import { intersectPermissions } from "../../common/utils/intersect-permissions.util.js";
 import { OAuthAuthenticationService } from "../../oauth-provider/services/oauth-authentication.service.js";
+import type { ResolvedOAuthProviderOptions } from "../../oauth-provider/types/resolved-oauth-provider-options.type.js";
 import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
+import { oauthResourcePermissions } from "../../oauth-provider/utils/oauth-resource-permissions.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import type { AuthContextPatch } from "../interfaces/auth-context-patch.interface.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
@@ -26,6 +29,8 @@ import { resolveAuthBasePath } from "../utils/resolve-auth-base-path.util.js";
 /** Resolves and publishes the authentication context for an incoming HTTP request. */
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
+  private readonly oauthResources;
+
   /**
    * Creates the authentication-context middleware.
    * @param options - Authentication module configuration.
@@ -45,7 +50,33 @@ export class AuthMiddleware implements NestMiddleware {
     @Optional()
     private readonly oAuthAuthenticationService?: OAuthAuthenticationService,
     private readonly applicationConfig?: ApplicationConfig,
-  ) {}
+  ) {
+    const provider: ResolvedOAuthProviderOptions | undefined = hasOAuthProvider(
+      options,
+    )
+      ? options.oauthProvider
+      : undefined;
+    this.oauthResources = provider?.resources
+      .map((resource) => {
+        const url = new URL(resource.identifier);
+        const permissions = oauthResourcePermissions(
+          provider.allowedPermissions,
+          resource,
+        );
+        const defaults = intersectPermissions(
+          provider.defaultPermissions ?? [],
+          permissions,
+        );
+        return {
+          resource,
+          path: url.pathname.toLowerCase(),
+          origin: url.origin,
+          consentOrigin: new URL(provider.consentPage).origin,
+          challengeScopes: defaults.length ? defaults : permissions,
+        };
+      })
+      .sort((a, b) => b.path.length - a.path.length);
+  }
 
   /**
    * Resolves workspace, credentials, and membership in their required order.
@@ -55,28 +86,30 @@ export class AuthMiddleware implements NestMiddleware {
    */
   async use(req: Request, res: Response, next: NextFunction): Promise<void> {
     try {
-      const oauthProvider =
-        hasOAuthProvider(this.options) && this.options.oauthProvider;
-      let isChallengeEndpoint = false;
-      if (oauthProvider) {
-        const resource = new URL(oauthProvider.resource);
-        // A site-wide audience still challenges requests at the Nest API root.
-        const path =
-          resource.pathname === "/"
-            ? resolveAuthBasePath("/", this.applicationConfig)
-            : resource.pathname;
-        isChallengeEndpoint =
-          req.originalUrl.split("?")[0]?.replace(/\/$/, "") ===
-          path.replace(/\/$/, "");
-        const origin = req.headers.origin;
-        if (
-          isChallengeEndpoint &&
-          origin &&
-          origin !== resource.origin &&
-          origin !== new URL(oauthProvider.consentPage).origin
-        ) {
-          throw new ForbiddenException("Untrusted resource origin");
-        }
+      const path =
+        this.oauthResources &&
+        (req.originalUrl.split("?")[0].replace(/\/$/, "") || "/").toLowerCase();
+      // Prefer the most specific path so a site token cannot be used at an MCP endpoint.
+      const match = this.oauthResources?.find(
+        (entry) =>
+          entry.path === "/" ||
+          entry.path === path ||
+          path?.startsWith(entry.path + "/"),
+      );
+      const isChallengeEndpoint =
+        !!match &&
+        path ===
+          (match.path === "/"
+            ? resolveAuthBasePath("/", this.applicationConfig).toLowerCase()
+            : match.path);
+      const origin = req.headers.origin;
+      if (
+        isChallengeEndpoint &&
+        origin &&
+        origin !== match.origin &&
+        origin !== match.consentOrigin
+      ) {
+        throw new ForbiddenException("Untrusted resource origin");
       }
       const bearer = extractApiKey(req);
       // Generated API keys never contain dots. Check explicit OAuth credentials before cookies.
@@ -84,16 +117,17 @@ export class AuthMiddleware implements NestMiddleware {
         bearer?.includes(".") === true ||
         /^DPoP\s/i.test(req.headers.authorization ?? "");
       if (
-        oauthProvider &&
+        this.oauthResources &&
         (hasOAuthToken || (isChallengeEndpoint && !bearer))
       ) {
-        if (!this.oAuthAuthenticationService) {
+        if (!match || !this.oAuthAuthenticationService) {
           throw new UnauthorizedException();
         }
         const identity = await this.oAuthAuthenticationService.authenticate(
           req,
           res,
-          oauthProvider,
+          match.resource,
+          match.challengeScopes,
           isChallengeEndpoint,
         );
         if (!identity) {

@@ -11,7 +11,12 @@ import {
 } from "@nest-boot/request-context";
 import { ValidatorModule } from "@nest-boot/validator";
 import { Inject, Module, type NestMiddleware } from "@nestjs/common";
-import { APP_GUARD, ApplicationConfig } from "@nestjs/core";
+import {
+  APP_GUARD,
+  ApplicationConfig,
+  DiscoveryModule,
+  DiscoveryService,
+} from "@nestjs/core";
 
 import { adminProviders } from "./admin/admin.providers.js";
 import { AdminUserService } from "./admin/services/admin-user.service.js";
@@ -56,8 +61,12 @@ import { UserDeletionService } from "./core/services/user-deletion.service.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
-import { OAUTH_JWT } from "./oauth-provider/constants/oauth-provider.constants.js";
+import {
+  OAUTH_JWT,
+  OAUTH_RESOURCES,
+} from "./oauth-provider/constants/oauth-provider.constants.js";
 import { oauthProviderEntityMap } from "./oauth-provider/constants/oauth-provider-entity-map.constants.js";
+import type { OAuthResourceOptions } from "./oauth-provider/interfaces/oauth-resource-options.interface.js";
 import { OAuthConsentRepository } from "./oauth-provider/repositories/oauth-consent.repository.js";
 import { OAuthAuthenticationService } from "./oauth-provider/services/oauth-authentication.service.js";
 import { OAuthGrantService } from "./oauth-provider/services/oauth-grant.service.js";
@@ -75,6 +84,7 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
 @Module({
   imports: [
     ConfigModule,
+    DiscoveryModule,
     RequestContextModule,
     MiddlewareModule,
     HashModule,
@@ -130,8 +140,26 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
       inject: [
         { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
         ConfigService,
+        DiscoveryService,
       ],
-      useFactory: resolveAuthModuleOptions,
+      useFactory: (
+        options: AuthModuleOptions | undefined,
+        config: ConfigService,
+        discovery: DiscoveryService,
+      ) =>
+        resolveAuthModuleOptions(
+          options,
+          config,
+          options?.features?.oauthProvider
+            ? discovery
+                .getProviders()
+                .filter(({ token }) => token === OAUTH_RESOURCES)
+                .flatMap(
+                  ({ instance }) =>
+                    instance as readonly (string | OAuthResourceOptions)[],
+                )
+            : [],
+        ),
     },
     {
       provide: AuthEnumRegistry,

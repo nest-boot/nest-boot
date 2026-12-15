@@ -1,5 +1,6 @@
 import type { ConfigService } from "@nest-boot/config";
 
+import type { OAuthResourceOptions } from "../../oauth-provider/interfaces/oauth-resource-options.interface.js";
 import type { AuthModuleOAuthProvider } from "../interfaces/auth-module-oauth-provider.interface.js";
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { AuthModuleSocialProvider } from "../interfaces/auth-module-social-provider.interface.js";
@@ -17,12 +18,14 @@ import { validateAuthOptions } from "./validate-auth-options.util.js";
  * Validates and resolves all `ConfigService`-backed defaults onto `AuthModuleOptions` once.
  * @param options - Explicit authentication module options, if provided.
  * @param configService - Nest Boot ConfigService instance.
+ * @param featureResources - Resources added by feature modules.
  * @returns Validated authentication options with defaults and OAuth providers normalized.
  * @internal
  */
 export function resolveAuthModuleOptions(
   options: AuthModuleOptions | undefined,
   configService: ConfigService,
+  featureResources: readonly (string | OAuthResourceOptions)[] = [],
 ): AuthModuleOptions {
   const rawOptions = options ?? {};
 
@@ -43,9 +46,13 @@ export function resolveAuthModuleOptions(
   const resolved: AuthModuleOptions = { ...rawOptions };
   if (rawOptions.features?.oauthProvider && provider) {
     const publicURL = appURL ?? (baseURL && new URL(baseURL).origin);
+    const roots =
+      provider.resources ?? (publicURL ? [publicURL.replace(/\/$/, "")] : []);
     resolved.oauthProvider = {
       ...provider,
-      resource: provider.resource ?? publicURL?.replace(/\/$/, ""),
+      resources: [...roots, ...featureResources].map((entry) =>
+        typeof entry === "string" ? { identifier: entry } : entry,
+      ),
       consentPage:
         provider.consentPage ??
         (publicURL && new URL("/oauth/consent", publicURL).href),

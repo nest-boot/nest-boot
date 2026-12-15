@@ -5,7 +5,7 @@ describe("workspace OAuth resource validation", () => {
     validateAuthOptions({
       features: { workspace: true, oauthProvider: true },
       oauthProvider: {
-        resource,
+        resources: [{ identifier: resource }],
         consentPage: "https://app.example/consent",
         allowedPermissions: ["workspace:read"],
       },

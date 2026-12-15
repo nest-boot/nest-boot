@@ -15,7 +15,9 @@ describe("workspace OAuth URL defaults", () => {
         APP_URL: "https://app.example",
       }),
     );
-    expect(oauthProvider?.resource).toBe("https://app.example");
+    expect(oauthProvider?.resources).toEqual([
+      { identifier: "https://app.example" },
+    ]);
     expect(oauthProvider?.consentPage).toBe(
       "https://app.example/oauth/consent",
     );
@@ -28,7 +30,9 @@ describe("workspace OAuth URL defaults", () => {
         options,
         createConfigStub({ [key]: "https://example.com/" }),
       );
-      expect(oauthProvider?.resource).toBe("https://example.com");
+      expect(oauthProvider?.resources).toEqual([
+        { identifier: "https://example.com" },
+      ]);
       expect(oauthProvider?.consentPage).toBe(
         "https://example.com/oauth/consent",
       );
@@ -38,7 +42,7 @@ describe("workspace OAuth URL defaults", () => {
   it("preserves explicit endpoints", () => {
     const provider = {
       ...options.oauthProvider,
-      resource: "https://resource.example/mcp",
+      resources: [{ identifier: "https://resource.example/mcp" }],
       consentPage: "https://client.example/consent",
     };
     const resolved = resolveAuthModuleOptions(
@@ -49,5 +53,48 @@ describe("workspace OAuth URL defaults", () => {
       }),
     );
     expect(resolved.oauthProvider).toEqual(provider);
+  });
+
+  it("adds feature resources to explicit string registrations", () => {
+    const config = createConfigStub({ APP_URL: "https://app.example" });
+    const mcp = {
+      identifier: "https://app.example/api/mcp",
+      accessTokenTtl: 300,
+    };
+    const resolved = resolveAuthModuleOptions(
+      {
+        ...options,
+        oauthProvider: {
+          ...options.oauthProvider,
+          resources: ["https://app.example/v1"],
+        },
+      },
+      config,
+      [mcp],
+    );
+    expect(resolved.oauthProvider?.resources).toEqual([
+      { identifier: "https://app.example/v1" },
+      mcp,
+    ]);
+  });
+
+  it.each([
+    [{ identifier: "https://app.example" }, "Duplicate OAuth resource path"],
+    [
+      {
+        identifier: "https://app.example/mcp",
+        allowedScopes: ["workspace:update"],
+      },
+      "outside OAuth scopes",
+    ],
+    [
+      { identifier: "https://app.example/mcp", refreshTokenTtl: 0 },
+      "positive integer",
+    ],
+  ])("rejects an invalid resource policy %o", (policy, message) => {
+    const config = createConfigStub({ APP_URL: "https://app.example" });
+    expect(() => resolveAuthModuleOptions(options, config, [policy])).toThrow(
+      message,
+    );
   });
 });

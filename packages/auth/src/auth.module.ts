@@ -15,6 +15,8 @@ import {
 } from "./core/constants/user.constants.js";
 import type { AuthFeatureOptions } from "./core/interfaces/auth-feature-options.interface.js";
 import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
+import { OAUTH_RESOURCES } from "./oauth-provider/constants/oauth-provider.constants.js";
+import type { OAuthResourceOptions } from "./oauth-provider/interfaces/oauth-resource-options.interface.js";
 import {
   DEFAULT_WORKSPACE_PERMISSIONS,
   DEFAULT_WORKSPACE_ROLES,
@@ -31,6 +33,24 @@ import {
   exports: [AuthCoreModule],
 })
 export class AuthModule extends ConfigurableModuleClass {
+  /**
+   * Adds protected resources to the application's OAuth provider.
+   * @param options - Resource registrations for this feature.
+   * @param options.oauthProvider - Additional OAuth resources.
+   * @param options.oauthProvider.resources - Public resource URLs or policies.
+   * @returns The feature module with access to the shared auth services.
+   */
+  static forFeature(options: {
+    oauthProvider: { resources: readonly (string | OAuthResourceOptions)[] };
+  }): DynamicModule {
+    return {
+      module: AuthModule,
+      providers: [
+        { provide: OAUTH_RESOURCES, useValue: options.oauthProvider.resources },
+      ],
+    };
+  }
+
   /**
    * Registers the AuthModule with the given options.
    * @param options - Configuration options including secret and middleware settings

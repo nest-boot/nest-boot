@@ -11,3 +11,6 @@ export const OAUTH_GRANT = Symbol("OAUTH_GRANT");
 
 /** JWT signing plugin provided only when the OAuth provider is enabled. */
 export const OAUTH_JWT = Symbol("OAUTH_JWT");
+
+/** Resource policies contributed by feature modules. */
+export const OAUTH_RESOURCES = Symbol("OAUTH_RESOURCES");
