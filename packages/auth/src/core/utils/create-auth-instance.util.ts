@@ -9,11 +9,9 @@ import {
 } from "better-auth";
 
 import type { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
-import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import type { AuthContextService } from "../services/auth-context.service.js";
 import type { UserDeletionService } from "../services/user-deletion.service.js";
-import { assertAuthBaseURL } from "./assert-auth-base-url.util.js";
-import { resolveAuthBasePath } from "./resolve-auth-base-path.util.js";
+import type { ResolvedAuthModuleOptions } from "../types/resolved-auth-module-options.type.js";
 import { resolveBetterAuthOptions } from "./resolve-better-auth-options.util.js";
 
 /**
@@ -31,7 +29,7 @@ import { resolveBetterAuthOptions } from "./resolve-better-auth-options.util.js"
  * @internal
  */
 export function createAuthInstance(
-  options: AuthModuleOptions = {},
+  options: ResolvedAuthModuleOptions,
   orm: MikroORM,
   mailer: Mailer,
   hashService: HashService,
@@ -41,17 +39,11 @@ export function createAuthInstance(
   grants?: OAuthGrantService,
   jwtPlugin?: BetterAuthPlugin,
 ): ReturnType<typeof betterAuth> {
-  // NestFactory.create() resolves providers before callers can setGlobalPrefix().
-  // Reconcile early service reads with the final mount at app.init(). Afterwards
-  // the mount is fixed, just like Nest's registered middleware routes.
+  // OAuth feature resources may refer to controllers whose prefix is set after
+  // NestFactory.create(). Resolve them at initialization, even after an early read.
   let instance: ReturnType<typeof betterAuth> | undefined;
-  let instanceBasePath: string | undefined;
-  let initializedBasePath: string | undefined;
   const getInstance = () => {
-    const basePath =
-      initializedBasePath ??
-      resolveAuthBasePath(options.basePath, applicationConfig);
-    if (!instance || instanceBasePath !== basePath) {
+    if (!instance) {
       const config = resolveBetterAuthOptions(
         options,
         orm,
@@ -62,11 +54,7 @@ export function createAuthInstance(
         grants,
         jwtPlugin,
       );
-      if (!applicationConfig) {
-        assertAuthBaseURL(config.baseURL, basePath);
-      }
-      instance = betterAuth<BetterAuthOptions>({ ...config, basePath });
-      instanceBasePath = basePath;
+      instance = betterAuth<BetterAuthOptions>(config);
     }
     return instance;
   };
@@ -94,13 +82,10 @@ export function createAuthInstance(
       return getInstance().$Infer;
     },
     async onModuleInit() {
-      initializedBasePath ??= resolveAuthBasePath(
-        options.basePath,
-        applicationConfig,
-      );
-      const auth = getInstance();
-      assertAuthBaseURL(auth.options.baseURL, initializedBasePath);
-      await auth.$context;
+      if (options.features?.oauthProvider) {
+        instance = undefined;
+      }
+      await getInstance().$context;
     },
   };
   return deferred;

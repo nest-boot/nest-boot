@@ -74,7 +74,7 @@ export class AppModule {}
 
 ## 请求语言自动检测
 
-`I18nModule` 初始化时，`I18nCoreModule` 会通过 `@nest-boot/middleware` 的 `MiddlewareManager` 在全局路由（`"*"`）上将 `I18nMiddleware` 注册在 `RequestContextMiddleware` 之后：
+`I18nModule` 初始化时，`I18nCoreModule` 会通过 `@nest-boot/middleware` 的 `MiddlewareManager` 在所有 HTTP 路径（包括全局前缀以外的路径）上将 `I18nMiddleware` 注册在 `RequestContextMiddleware` 之后：
 
 1. `i18next-http-middleware` 的 `LanguageDetector` 自动解析当前 HTTP 请求的 `Accept-Language` 请求头（以及在 `detection` 选项中配置的可选查询参数或 Cookie）。
 2. 绑定了协商后语言环境的请求级克隆实例 `req.i18n` 会以 `I18N` Symbol 令牌存入当前活跃的 `RequestContext`。

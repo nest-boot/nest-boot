@@ -7,7 +7,7 @@ description: "Unified authentication, multi-tenant workspaces, three-tier API ke
 
 ## Key Capabilities
 
-- **Session & Social Authentication** — Email/password registration, email verification, password reset, Cookie sessions, OAuth2, and OpenID Connect providers exposed through both Better Auth HTTP callbacks (`/auth/*`) and GraphQL queries/mutations.
+- **Session & Social Authentication** — Email/password registration, email verification, password reset, Cookie sessions, OAuth2, and OpenID Connect providers exposed through both Better Auth HTTP callbacks (`/api/auth/*`) and GraphQL queries/mutations.
 - **Multi-Tenant Workspaces** — Opt-in `Workspace`, `WorkspaceMember` (`USER` and `SERVICE_ACCOUNT`), and `WorkspaceInvitation` workflows with `X-Workspace` header and `workspace` cookie resolution.
 - **Three-Tier API Keys** — Personal (`user_`), workspace member/service-account (`ws_`), and platform system-account (`sys_`) Bearer tokens stored as SHA-256 hashes with permission ceilings and terminal revocation audit trails.
 - **Defense-in-Depth Authorization** — Request-scoped CASL `AuthAbility` (`@GuardAuthorize`, `@PreAuthorize`, `authorize`, `can`) synchronized automatically with PostgreSQL RLS session roles (`anonymous` / `authenticated`) and `app.auth.*` variables.

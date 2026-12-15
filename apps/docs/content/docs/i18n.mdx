@@ -74,7 +74,7 @@ Place JSON dictionaries under `locales/<lng>/<ns>.json` (the default `i18next` n
 
 ## Request Language Detection
 
-When `I18nModule` initializes, `I18nCoreModule` registers `I18nMiddleware` on all HTTP routes (`"*"`) ordered after `RequestContextMiddleware` through `@nest-boot/middleware`'s `MiddlewareManager`:
+When `I18nModule` initializes, `I18nCoreModule` registers `I18nMiddleware` on all HTTP paths, including paths outside the Nest global prefix, ordered after `RequestContextMiddleware` through `@nest-boot/middleware`'s `MiddlewareManager`:
 
 1. `i18next-http-middleware`'s `LanguageDetector` inspects the incoming HTTP `Accept-Language` header (plus any optional query or cookie detectors configured in `detection` options).
 2. A request-scoped `i18n` clone (`req.i18n`) bound to the negotiated locale is stored in the active `RequestContext` under the `I18N` symbol token.

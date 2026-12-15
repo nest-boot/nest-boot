@@ -8,28 +8,33 @@ The example's handwritten `Initial` migration creates roles and default
 privileges; generated migrations create and evolve tables and RLS policies.
 Apply the complete migration sequence to a fresh database.
 
-## HTTP prefix
+## HTTP paths
 
-Auth endpoints default to `/auth` and follow the NestJS global prefix. Configure
-`app.setGlobalPrefix("api")` before initialization to expose `/api/auth`.
-`basePath` is relative to that prefix; for example, `/identity` becomes
-`/api/identity`. Synchronous and asynchronous registration share this behavior.
-Better Auth initializes after the host configures its prefix, so HTTP handlers,
-session endpoints, OAuth callbacks, and authentication email links use the same
-path. The default example needs no prefix exclusions.
+Better Auth uses the absolute path `/api/auth` by default. Both `forRoot()`
+and `forRootAsync()` use the same path for sessions, provider callbacks and
+email links. Nest's global prefix and exclusions do not change this path.
+Set `basePath: "/v1/auth"` to expose that exact URL.
 
-To exclude the entire auth subtree, configure
-`app.setGlobalPrefix("api", { exclude: ["auth", "auth/{*path}"] })`.
+Use absolute paths for `middleware.includeRoutes` and `middleware.excludeRoutes`.
+These filters apply to request identity resolution. A string matches a subtree,
+and `{ path, method }` matches the specified method and exact path pattern.
+
+For the site origin, the OAuth challenge endpoint is the API root
+(`/api` by default, or the configured Nest prefix). The public resource
+identifier stays at the site origin. This keeps the home page available at `/`.
+Resources with their own path, such as `/mcp`, use that path for challenges.
+
 Use the public origin for `baseURL`, `AUTH_URL`, or its `APP_URL` fallback, such
 as `https://example.com`. A full URL with a pathname is accepted only when that
 pathname matches the effective auth path (for example,
-`https://example.com/api/auth` with the `api` global prefix). Conflicting paths
+`https://example.com/api/auth` with the default mount). Conflicting paths
 are rejected during startup instead of silently overriding the middleware mount. If the selected framework URL is unset or empty, Better Auth's own environment
 fallbacks, including `BETTER_AUTH_URL`, are resolved and checked against the same
 mount before the backend is created.
 
-Applications without a prefix must update clients and provider callback URLs from
-`/api/auth` to `/auth`, or explicitly configure `basePath: "/api/auth"`.
+To keep an existing mount, set its full public path in `basePath`, including
+any prefix that was previously supplied by Nest. To adopt the new default, update client URLs, registered
+provider callbacks and any full authentication URL that includes the old path.
 
 ## Source organization
 

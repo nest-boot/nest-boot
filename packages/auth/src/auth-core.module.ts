@@ -10,7 +10,7 @@ import {
   RequestContextModule,
 } from "@nest-boot/request-context";
 import { ValidatorModule } from "@nest-boot/validator";
-import { Inject, Module, type NestMiddleware } from "@nestjs/common";
+import { Inject, Module } from "@nestjs/common";
 import {
   APP_GUARD,
   ApplicationConfig,
@@ -58,6 +58,7 @@ import { AuthContextService } from "./core/services/auth-context.service.js";
 import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
+import type { ResolvedAuthModuleOptions } from "./core/types/resolved-auth-module-options.type.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
@@ -239,39 +240,26 @@ export class AuthCoreModule {
    */
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: AuthModuleOptions = {},
-    private readonly middlewareManager: MiddlewareManager,
-    @Inject(AuthHandlerMiddleware)
-    private readonly authHandlerMiddleware: NestMiddleware,
-    private readonly authMiddleware: AuthMiddleware,
+    options: ResolvedAuthModuleOptions,
+    middlewareManager: MiddlewareManager,
+    authHandlerMiddleware: AuthHandlerMiddleware,
+    authMiddleware: AuthMiddleware,
   ) {
-    const basePath = this.options.basePath ?? "/auth";
-
-    const routes = [basePath];
+    const routes = [options.basePath];
     if (options.features?.oauthProvider) {
       routes.push(
         "/.well-known/oauth-authorization-server/{*issuer}",
         "/.well-known/oauth-protected-resource",
-        "/.well-known/oauth-protected-resource/{*resource}",
       );
     }
-    this.middlewareManager.globalExclude(...routes);
-
-    this.middlewareManager
-      .apply(this.authHandlerMiddleware)
-      .disableGlobalExcludeRoutes()
-      .forRoutes(...routes);
-
-    const proxy = this.middlewareManager
-      .apply(this.authMiddleware)
-      .dependencies(RequestContextMiddleware);
-
-    if (this.options.middleware?.excludeRoutes) {
-      proxy.exclude(...this.options.middleware.excludeRoutes);
-    }
-
-    proxy.forRoutes(
-      ...(this.options.middleware?.includeRoutes ?? ["/{*path}"]),
-    );
+    middlewareManager.use(authHandlerMiddleware, {
+      include: routes,
+      dependencies: [RequestContextMiddleware],
+    });
+    middlewareManager.use(authMiddleware, {
+      include: options.middleware?.includeRoutes,
+      exclude: options.middleware?.excludeRoutes,
+      dependencies: [AuthHandlerMiddleware],
+    });
   }
 }

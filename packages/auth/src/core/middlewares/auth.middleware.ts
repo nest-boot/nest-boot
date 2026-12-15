@@ -25,7 +25,7 @@ import type { AuthContextPatch } from "../interfaces/auth-context-patch.interfac
 import type { AuthModuleOptions } from "../interfaces/auth-module-options.interface.js";
 import { AuthContextService } from "../services/auth-context.service.js";
 import { SessionService } from "../services/session.service.js";
-import { resolveAuthBasePath } from "../utils/resolve-auth-base-path.util.js";
+import { resolveOAuthResourcePath } from "../utils/resolve-oauth-resource-path.util.js";
 
 /** Resolves and publishes the authentication context for an incoming HTTP request. */
 @Injectable()
@@ -63,9 +63,14 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
       return;
     }
     const provider: ResolvedOAuthProviderOptions = this.options.oauthProvider;
+    // Challenge the application resource at the API root, leaving / for the UI.
+    const rootChallengePath = this.applicationConfig?.getGlobalPrefix()
+      ? resolveOAuthResourcePath("/", this.applicationConfig).toLowerCase()
+      : "/api";
     return provider.resources
       .map((resource) => {
         const url = new URL(resource.identifier);
+        const path = url.pathname.toLowerCase();
         const permissions = oauthResourcePermissions(
           provider.allowedPermissions,
           resource,
@@ -76,7 +81,8 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
         );
         return {
           resource,
-          path: url.pathname.toLowerCase(),
+          path,
+          challengePath: path === "/" ? rootChallengePath : path,
           origin: url.origin,
           consentOrigin: new URL(provider.consentPage).origin,
           challengeScopes: defaults.length ? defaults : permissions,
@@ -103,12 +109,7 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
           entry.path === path ||
           path?.startsWith(entry.path + "/"),
       );
-      const isChallengeEndpoint =
-        !!match &&
-        path ===
-          (match.path === "/"
-            ? resolveAuthBasePath("/", this.applicationConfig).toLowerCase()
-            : match.path);
+      const isChallengeEndpoint = !!match && path === match.challengePath;
       const origin = req.headers.origin;
       if (
         isChallengeEndpoint &&

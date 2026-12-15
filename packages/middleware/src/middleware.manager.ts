@@ -1,194 +1,107 @@
-import {
-  Injectable,
-  MiddlewareConsumer,
-  NestMiddleware,
-  Type,
-} from "@nestjs/common";
-import type { RouteInfo } from "@nestjs/common/interfaces/middleware/middleware-configuration.interface.js";
+/// <reference lib="es2024.collection" />
 
-import { MiddlewareConfig } from "./interfaces/index.js";
-import { MiddlewareConfigurator } from "./middleware.configurator.js";
-import { MiddlewareInstanceOrFunction } from "./types/index.js";
+import { Injectable } from "@nestjs/common";
+import { HttpAdapterHost } from "@nestjs/core";
 
-/**
- * Service that manages middleware registration and topological ordering.
- *
- * Provides an API similar to NestJS `MiddlewareConsumer` but adds support
- * for dependency-based ordering and global route exclusions.
- */
+import type { MiddlewareOptions } from "./interfaces/index.js";
+import type { MiddlewareInstanceOrFunction } from "./types/index.js";
+import { createMiddlewareHandler } from "./utils/create-middleware-handler.util.js";
+
+/** Orders middleware by dependency and mounts it on the application's HTTP adapter. */
 @Injectable()
 export class MiddlewareManager {
-  /**
-   * Whether NestJS has already flushed middleware registrations via `configure()`.
-   * @internal
-   */
+  private readonly registrations = new Map<
+    MiddlewareInstanceOrFunction,
+    MiddlewareOptions
+  >();
   private configured = false;
 
   /**
-   * Global routes excluded from all middleware processing.
-   * @internal
+   * Creates the registry before Nest attaches its HTTP adapter.
+   * @param httpAdapterHost - The current application's HTTP adapter host.
    */
-  private globalExcludeRoutes: (string | RouteInfo)[] = [];
+  constructor(private readonly httpAdapterHost: HttpAdapterHost) {}
 
   /**
-   * Map of middleware instances to their configurations.
-   * @internal
+   * Registers middleware before controllers. Paths are independent of the Nest global prefix.
+   * @param middleware - A function or injected middleware instance.
+   * @param options - Absolute route filters and required predecessors.
+   * @returns This manager for chaining.
+   * @throws {Error} If HTTP middleware has already been configured.
    */
-  public readonly middlewareConfigMap = new Map<
-    MiddlewareInstanceOrFunction,
-    MiddlewareConfig
-  >();
-
-  /**
-   * Asserts that HTTP middlewares have not already been flushed to NestJS.
-   * @throws {Error} When middleware registration or mutation occurs after `configure()` has run.
-   * @internal
-   */
-  public assertNotConfigured(): void {
-    if (this.configured) {
-      throw new Error(
-        "Cannot register or modify middleware after NestJS has configured HTTP middleware; call MiddlewareManager methods in the module constructor instead of onModuleInit() or later lifecycle hooks.",
-      );
-    }
-  }
-
-  /**
-   * Returns middleware configs sorted by dependency order.
-   * @returns Middleware configurations sorted by their configured order.
-   * @internal
-   */
-  private get middlewareConfigs(): MiddlewareConfig[] {
-    const sorted: MiddlewareInstanceOrFunction[] = [];
-    const visited = new Set<MiddlewareInstanceOrFunction>();
-    const visiting = new Set<MiddlewareInstanceOrFunction>();
-
-    const typeToMiddleware = new Map<Type<NestMiddleware>, NestMiddleware>();
-    for (const middleware of this.middlewareConfigMap.keys()) {
-      if (typeof middleware === "object" && middleware.constructor) {
-        typeToMiddleware.set(
-          middleware.constructor as Type<NestMiddleware>,
-          middleware,
-        );
-      }
-    }
-
-    const resolveDependencyMiddleware = (
-      middlewareType: Type<NestMiddleware>,
-    ) => {
-      const middleware = typeToMiddleware.get(middlewareType);
-      if (!middleware) {
-        throw new Error(
-          `Dependency middleware ${middlewareType.name} is not registered`,
-        );
-      }
-      return middleware;
-    };
-
-    const dependencyMap = new Map<
-      MiddlewareInstanceOrFunction,
-      MiddlewareInstanceOrFunction[]
-    >();
-
-    for (const [middleware, config] of this.middlewareConfigMap) {
-      dependencyMap.set(
-        middleware,
-        config.dependencyMiddlewares.map((dependencyMiddleware) =>
-          resolveDependencyMiddleware(dependencyMiddleware),
-        ),
-      );
-    }
-
-    for (const [middleware, config] of this.middlewareConfigMap) {
-      for (const afterMiddleware of config.afterMiddlewares) {
-        const dependency = typeToMiddleware.get(afterMiddleware);
-        if (dependency) {
-          dependencyMap.get(middleware)?.push(dependency);
-        }
-      }
-
-      for (const beforeMiddleware of config.beforeMiddlewares) {
-        const dependent = typeToMiddleware.get(beforeMiddleware);
-        if (dependent) {
-          dependencyMap.get(dependent)?.push(middleware);
-        }
-      }
-    }
-
-    const visit = (middleware: MiddlewareInstanceOrFunction) => {
-      if (visited.has(middleware)) {
-        return;
-      }
-
-      if (visiting.has(middleware)) {
-        throw new Error("Circular dependency detected in middleware");
-      }
-
-      visiting.add(middleware);
-
-      const dependencies = dependencyMap.get(middleware) ?? [];
-      for (const dependency of dependencies) {
-        visit(dependency);
-      }
-
-      visiting.delete(middleware);
-      visited.add(middleware);
-      sorted.push(middleware);
-    };
-
-    for (const middleware of this.middlewareConfigMap.keys()) {
-      visit(middleware);
-    }
-
-    return sorted
-      .map((m) => this.middlewareConfigMap.get(m))
-      .filter((config): config is MiddlewareConfig => config !== undefined);
-  }
-
-  /**
-   * Creates a middleware configurator for the given middlewares.
-   * @param middlewares - Middleware instances or functions to apply
-   * @returns A {@link MiddlewareConfigurator} for specifying routes and options
-   * @throws {Error} When called after NestJS has already configured HTTP middleware.
-   */
-  apply(
-    ...middlewares: MiddlewareInstanceOrFunction[]
-  ): MiddlewareConfigurator {
+  use(
+    middleware: MiddlewareInstanceOrFunction,
+    options: MiddlewareOptions = {},
+  ): this {
     this.assertNotConfigured();
-    return new MiddlewareConfigurator(this, middlewares);
-  }
-
-  /**
-   * Adds routes to the global exclusion list (applies to all middlewares).
-   * @param routes - Route patterns or RouteInfo objects to exclude globally
-   * @returns This manager for chaining
-   * @throws {Error} When called after NestJS has already configured HTTP middleware.
-   */
-  globalExclude(...routes: (string | RouteInfo)[]): this {
-    this.assertNotConfigured();
-    this.globalExcludeRoutes.push(...routes);
+    this.registrations.set(middleware, options);
     return this;
   }
 
   /**
-   * Applies all registered middleware configurations to the NestJS middleware consumer.
-   * @param consumer - The NestJS middleware consumer from the module's configure method
+   * Mounts ordered handlers at the adapter root to preserve the complete request URL.
+   * @throws {Error} If configuration is repeated or dependencies are invalid.
+   * @internal
    */
-  configure(consumer: MiddlewareConsumer) {
-    const configs = this.middlewareConfigs;
+  configure(): void {
+    this.assertNotConfigured();
     this.configured = true;
-
-    for (const config of configs) {
-      const proxy = consumer.apply(config.middleware);
-
-      const excludeRoutes = config.disabledGlobalExcludeRoutes
-        ? config.excludeRoutes
-        : [...this.globalExcludeRoutes, ...config.excludeRoutes];
-
-      if (excludeRoutes.length > 0) {
-        proxy.exclude(...excludeRoutes);
-      }
-
-      proxy.forRoutes(...config.routes);
+    const adapter = this.httpAdapterHost.httpAdapter;
+    const handlers = this.orderedMiddleware().map((middleware) =>
+      createMiddlewareHandler(middleware, this.registrations.get(middleware)),
+    );
+    for (const handler of handlers) {
+      adapter.use(handler);
     }
+  }
+
+  /** @throws {Error} If the stack has already been installed. */
+  private assertNotConfigured(): void {
+    if (this.configured) {
+      throw new Error(
+        "Register middleware in the module constructor before Nest configures HTTP middleware.",
+      );
+    }
+  }
+
+  /**
+   * Visits each middleware's dependencies before the middleware itself.
+   * @returns The ordered middleware instances and functions.
+   * @throws {Error} If a dependency is missing or circular.
+   */
+  private orderedMiddleware(): MiddlewareInstanceOrFunction[] {
+    const byType = Map.groupBy(
+      this.registrations.keys(),
+      (middleware) => middleware.constructor,
+    );
+    const ordered = new Set<MiddlewareInstanceOrFunction>();
+    const visiting = new Set<MiddlewareInstanceOrFunction>();
+    const visit = (middleware: MiddlewareInstanceOrFunction) => {
+      if (ordered.has(middleware)) {
+        return;
+      }
+      if (visiting.has(middleware)) {
+        throw new Error("Circular dependency detected in middleware");
+      }
+      visiting.add(middleware);
+      for (const type of this.registrations.get(middleware)?.dependencies ??
+        []) {
+        const dependencies = byType.get(type);
+        if (!dependencies) {
+          throw new Error(
+            `Dependency middleware ${type.name} is not registered`,
+          );
+        }
+        for (const dependency of dependencies) {
+          visit(dependency);
+        }
+      }
+      visiting.delete(middleware);
+      ordered.add(middleware);
+    };
+    for (const middleware of this.registrations.keys()) {
+      visit(middleware);
+    }
+    return [...ordered];
   }
 }
