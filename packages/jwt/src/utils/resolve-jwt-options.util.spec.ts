@@ -37,8 +37,8 @@ describe("resolveJwtOptions", () => {
 
   it("rejects invalid algorithms, rotation intervals, and grace periods", () => {
     const config = createConfigStub();
-    expect(() => resolveJwtOptions({ alg: "RS256" as never }, config)).toThrow(
-      "JWKS alg must be Ed25519, ES256, or ES512",
+    expect(() => resolveJwtOptions({ alg: "HS256" as never }, config)).toThrow(
+      "JWKS alg must be one of",
     );
     expect(() => resolveJwtOptions({ rotationInterval: 0 }, config)).toThrow(
       "JWKS rotationInterval must be a positive number of seconds",
