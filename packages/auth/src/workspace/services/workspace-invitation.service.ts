@@ -12,11 +12,11 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { authorize } from "../../common/utils/authorize.util.js";
 import { can } from "../../common/utils/can.util.js";
+import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { UserRepository } from "../../core/repositories/user.repository.js";
 import { assertCurrentWorkspace } from "../../core/utils/assert-current-workspace.util.js";
@@ -105,7 +105,7 @@ export class WorkspaceInvitationService {
     const recipientSession =
       RequestContext.isActive() &&
       RequestContext.get(User) &&
-      !getCurrentApiKey();
+      !getCurrentAccessCredential();
     if (!recipientSession && !can("read", WorkspaceInvitation)) {
       throw new ForbiddenException("WorkspaceInvitation read access denied");
     }
@@ -129,7 +129,8 @@ export class WorkspaceInvitationService {
   ): Promise<User> {
     const current = await this.getWorkspaceInvitationForRelation(invitation);
     const actor = RequestContext.isActive() ? RequestContext.get(User) : null;
-    const self = !getCurrentApiKey() && actor?.id === current.inviter.id;
+    const self =
+      !getCurrentAccessCredential() && actor?.id === current.inviter.id;
     if (!self) {
       authorize("read", User);
     }
@@ -188,7 +189,7 @@ export class WorkspaceInvitationService {
     const user = RequestContext.isActive() ? RequestContext.get(User) : null;
     if (
       invitation.email.toLowerCase() === user?.email?.toLowerCase() &&
-      !getCurrentApiKey()
+      !getCurrentAccessCredential()
     ) {
       return;
     }

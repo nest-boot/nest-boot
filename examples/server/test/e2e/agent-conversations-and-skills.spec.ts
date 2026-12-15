@@ -15,6 +15,7 @@ import {
   waitForServer,
 } from '../postgres-server.fixture.js';
 import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
+import { createWorkspaceOAuthGrant } from '../workspace-oauth.fixture.js';
 
 const agentConversationHistory = `
   query AgentConversationHistory($id: ID!, $last: Int = 40, $before: String) {
@@ -50,7 +51,7 @@ describe('Agent conversations and skills (e2e)', () => {
     createAuthenticatedUser,
     createWorkspace,
     addWorkspaceMember,
-    createWorkspaceApiKey,
+    createUserApiKey,
   } = createWorkspaceAuthHelpers(ctx);
 
   it('scopes shared and personal skills to the workspace and refreshes chat skills per request', async () => {
@@ -262,10 +263,15 @@ describe('Agent conversations and skills (e2e)', () => {
       ctx.workspaceAgentModel.runs.get(firstScript.scriptId)?.available,
     ).toContain('updateWorkingMemory');
 
+    const personal = await createUserApiKey(owner, {
+      name: 'Personal assistant',
+      permissions: ['PROJECT_MANAGEMENT__READ'],
+    });
     const secondScript = { scriptId: randomUUID(), calls: [] };
     await request(ctx.baseUrl)
       .post('/api/agent/chat')
-      .set(ownerHeaders)
+      .set('Authorization', `Bearer ${personal.apiKey}`)
+      .set('x-workspace', workspace.id)
       .send(agentChatBody(JSON.stringify(secondScript), secondId))
       .expect('x-agent-thread-id', secondId)
       .expect(200);
@@ -278,10 +284,15 @@ describe('Agent conversations and skills (e2e)', () => {
       JSON.stringify(secondContext.filter(({ role }) => role === 'user')),
     ).not.toContain(firstScript.scriptId);
 
+    const { accessToken } = await createWorkspaceOAuthGrant(
+      ctx,
+      owner,
+      workspace,
+    );
     const followUp = { scriptId: randomUUID(), calls: [] };
     await request(ctx.baseUrl)
       .post('/api/agent/chat')
-      .set(ownerHeaders)
+      .set('Authorization', `Bearer ${accessToken}`)
       .send(agentChatBody(JSON.stringify(followUp), firstId))
       .expect(200);
     const firstContext =
@@ -459,17 +470,6 @@ describe('Agent conversations and skills (e2e)', () => {
         memory: { thread: firstId, resource: `workspace:${foreign.id}` },
       })
       .expect(400);
-    const apiKey = await createWorkspaceApiKey(owner, workspace.id, {
-      name: 'Private agent key',
-      permissions: ['PROJECT_MANAGEMENT__READ'],
-    });
-    const apiKeyHistory = await gql(agentConversationHistory, {
-      bearerToken: apiKey.apiKey,
-      workspaceId: workspace.id,
-      variables: { id: firstId },
-    });
-    expectNoGraphQLErrors(apiKeyHistory);
-    expect(apiKeyHistory.body.data.agentConversation).toBeNull();
     await request(ctx.baseUrl)
       .get('/api/agent/threads')
       .set(ownerHeaders)

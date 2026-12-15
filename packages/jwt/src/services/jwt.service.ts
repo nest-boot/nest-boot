@@ -44,42 +44,64 @@ export class JwtService {
     this.jwks = options;
   }
 
+  /**
+   * Signs trusted claims using explicit options, then payload values, then defaults.
+   * @param payload - Token claims supplied by the issuer.
+   * @param options - Token type and optional claim overrides.
+   * @returns The signed token.
+   * @throws {Error} If the resulting claims are invalid or exceed the signing window.
+   */
   async sign(payload: JWTPayload, options: JwtSignOptions): Promise<string> {
-    this.assertVerifyOptions(options);
-    if (typeof options.subject !== "string" || !options.subject.trim()) {
+    const { type, expiresIn } = options;
+    const iss = payload.iss ?? this.issuer;
+    const aud = options.audience ?? payload.aud;
+    const sub = options.subject ?? payload.sub;
+
+    if (typeof type !== "string" || !type.trim()) {
+      throw new Error("JWT type is required");
+    }
+    if (typeof iss !== "string" || !iss.trim()) {
+      throw new Error("JWT issuer is required");
+    }
+    const audiences = Array.isArray(aud) ? aud : [aud];
+    if (
+      !audiences.length ||
+      audiences.some((value) => typeof value !== "string" || !value.trim())
+    ) {
+      throw new Error("JWT audience is required");
+    }
+    if (typeof sub !== "string" || !sub.trim()) {
       throw new Error("JWT subject is required");
     }
-    if (!Number.isSafeInteger(options.expiresIn) || options.expiresIn < 1) {
+    if (
+      expiresIn !== undefined &&
+      (!Number.isSafeInteger(expiresIn) || expiresIn < 1)
+    ) {
       throw new Error("JWT expiry must be a positive number of seconds");
     }
-    if (options.expiresIn > this.jwks.gracePeriod) {
-      throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
-    }
 
-    let prepared = await this.prepareSigningKey();
-    let now = Math.floor(Date.now() / 1000);
-    let exp = now + options.expiresIn;
-    if (
-      prepared.key.expiresAt.getTime() + this.jwks.gracePeriod * 1000 <
-      exp * 1000
-    ) {
-      prepared = await this.prepareSigningKey();
-      now = Math.floor(Date.now() / 1000);
-      exp = now + options.expiresIn;
-    }
-
-    return await new SignJWT(payload)
-      .setProtectedHeader({
-        alg: prepared.key.publicKey.alg,
-        kid: prepared.key.id,
-        typ: options.type,
-      })
-      .setIssuer(this.issuer)
-      .setAudience(options.audience)
-      .setSubject(options.subject)
-      .setIssuedAt(now)
-      .setExpirationTime(exp)
-      .sign(prepared.privateKey);
+    return await this.signWithKey(type, (now) => {
+      const iat = payload.iat ?? now;
+      const exp = expiresIn === undefined ? payload.exp : now + expiresIn;
+      if (
+        !Number.isSafeInteger(iat) ||
+        typeof exp !== "number" ||
+        !Number.isSafeInteger(exp) ||
+        exp <= iat
+      ) {
+        throw new Error("Invalid JWT issuance or expiry time");
+      }
+      if (exp <= now) {
+        throw new Error("JWT expiry is outside the signing window");
+      }
+      if (
+        exp - iat > this.jwks.gracePeriod ||
+        exp - now > this.jwks.gracePeriod
+      ) {
+        throw new Error("JWT expiry cannot exceed JWKS gracePeriod");
+      }
+      return { ...payload, iss, aud, sub, iat, exp };
+    });
   }
 
   async verify(token: string, options: JwtVerifyOptions): Promise<JWTPayload> {
@@ -155,6 +177,28 @@ export class JwtService {
 
   private verificationCutoff(): Date {
     return new Date(Date.now() - this.jwks.gracePeriod * 1000);
+  }
+
+  private async signWithKey(
+    type: string,
+    claims: (now: number) => JWTPayload & { exp: number },
+  ): Promise<string> {
+    let prepared = await this.prepareSigningKey();
+    let payload = claims(Math.floor(Date.now() / 1000));
+    if (
+      prepared.key.expiresAt.getTime() + this.jwks.gracePeriod * 1000 <
+      payload.exp * 1000
+    ) {
+      prepared = await this.prepareSigningKey();
+      payload = claims(Math.floor(Date.now() / 1000));
+    }
+    return await new SignJWT(payload)
+      .setProtectedHeader({
+        alg: prepared.key.publicKey.alg,
+        kid: prepared.key.id,
+        typ: type,
+      })
+      .sign(prepared.privateKey);
   }
 
   private async prepareSigningKey(): Promise<{

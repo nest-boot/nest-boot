@@ -1,7 +1,8 @@
-import type {
-  EntityClass,
-  EntityManager,
-  EntityProperty,
+import {
+  type EntityClass,
+  type EntityManager,
+  type EntityProperty,
+  unref,
 } from "@mikro-orm/core";
 import type { AdapterFactoryCustomizeAdapterCreator } from "better-auth/adapters";
 
@@ -55,25 +56,28 @@ export function createEntityMetadataResolver(
     return properties;
   };
 
-  const isUserRelation = (model: string, field: string) => {
-    const defaultModelName = getDefaultModelName(model);
-    return (
-      (defaultModelName === "account" || defaultModelName === "session") &&
-      field === "userId" &&
-      !!getProperties(model).user
-    );
-  };
-
   const getPropertyName = (model: string, field: string) => {
+    if (
+      field === "id" &&
+      getDefaultModelName(model) === "oauthClientAssertion"
+    ) {
+      return "digest";
+    }
     const defaultFieldName = context.getDefaultFieldName({ field, model });
     const properties = getProperties(model);
 
-    // Better Auth uses scalar userId fields; application entities use relations.
-    if (isUserRelation(model, defaultFieldName)) {
-      return "user";
-    }
     if (properties[defaultFieldName]) {
       return defaultFieldName;
+    }
+    // Better Auth exposes foreign keys as scalar IDs, MikroORM stores refs.
+    if (defaultFieldName.endsWith("Id")) {
+      const relation =
+        defaultFieldName === "refreshId"
+          ? "refreshToken"
+          : defaultFieldName.slice(0, -2);
+      if (properties[relation]?.ref) {
+        return relation;
+      }
     }
     if (properties[field]) {
       return field;
@@ -110,6 +114,10 @@ export function createEntityMetadataResolver(
     const entityRecord = entity as EntityRecord;
     const adapterRecord: EntityRecord = { ...entityRecord };
     let hasAliases = false;
+    if (defaultModelName === "oauthClientAssertion") {
+      adapterRecord.id = entityRecord.digest;
+      hasAliases = true;
+    }
 
     for (const defaultFieldName of Object.keys(fields)) {
       const adapterFieldName = context.getFieldName({
@@ -118,15 +126,16 @@ export function createEntityMetadataResolver(
       });
       const propertyName = getPropertyName(model, adapterFieldName);
 
-      if (isUserRelation(model, defaultFieldName)) {
-        const user = entityRecord[propertyName];
-        // Both loaded entities and uninitialized Ref objects expose the ID.
+      const property = getProperties(model)[propertyName];
+      if (property?.ref) {
+        // References expose their target key without loading the related row.
+        const target = entityRecord[propertyName];
         adapterRecord[adapterFieldName] =
-          user !== null && typeof user === "object" && "id" in user
-            ? user.id
-            : user;
+          target !== null && typeof target === "object"
+            ? (unref(target) as EntityRecord)[property.targetKey ?? "id"]
+            : target;
         if (adapterFieldName !== propertyName) {
-          delete adapterRecord.user;
+          Reflect.deleteProperty(adapterRecord, propertyName);
         }
         hasAliases = true;
         continue;

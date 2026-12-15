@@ -2409,6 +2409,26 @@ export type MutationUpdateWorkspaceMemberArgs = {
   input: UpdateWorkspaceMemberInput;
 };
 
+/** Scopes supported by the workspace OAuth provider. */
+export const OAuthScope = {
+  /** Allows refreshing OAuth tokens without an active browser session. */
+  OFFLINE_ACCESS: "OFFLINE_ACCESS",
+  /** Grants the `project-management:read` permission. */
+  PROJECT_MANAGEMENT__READ: "PROJECT_MANAGEMENT__READ",
+  /** Grants the `project-management:write` permission. */
+  PROJECT_MANAGEMENT__WRITE: "PROJECT_MANAGEMENT__WRITE",
+} as const;
+
+export type OAuthScope = (typeof OAuthScope)[keyof typeof OAuthScope];
+/** An OAuth scope available for workspace consent. */
+export type OAuthScopeOption = {
+  __typename?: "OAuthScopeOption";
+  /** GraphQL identifier for the scope. */
+  scope: OAuthScope;
+  /** Exact value used in the OAuth scope parameter. */
+  value: Scalars["String"]["output"];
+};
+
 /** Whether connection results sort in ascending or descending order. */
 export const OrderDirection = {
   /** Ascending order (smallest to largest, A to Z, or earliest to latest for timestamps). */
@@ -2735,6 +2755,8 @@ export type Query = {
   label?: Maybe<IssueLabel>;
   /** Lists issue labels in the current workspace, ordered by `name` ascending by default. */
   labels: IssueLabelConnection;
+  /** Lists supported workspace OAuth scopes and their protocol values. */
+  oauthScopes: Array<OAuthScopeOption>;
   /** Returns the configured minimum and maximum password length policy without requiring authentication. */
   passwordPolicy: PasswordPolicy;
   /** Finds any workspace across the platform by UUID, or returns null if not found. Requires platform `workspace:read-any` permission. */
@@ -5115,6 +5137,7 @@ export type GetCurrentUserFromAuthenticatedRouteQuery = {
   } | null;
   currentSession?: {
     __typename?: "Session";
+    createdAt: any;
     impersonatedById?: string | null;
   } | null;
   currentAbilityRules: Array<{
@@ -5135,6 +5158,39 @@ export type StopImpersonatingFromAuthenticatedRouteMutationVariables = Exact<{
 export type StopImpersonatingFromAuthenticatedRouteMutation = {
   __typename?: "Mutation";
   stopImpersonating?: { __typename?: "User"; id: string } | null;
+};
+
+export type OauthConsentWorkspacesQueryVariables = Exact<{
+  after?: InputMaybe<Scalars["String"]["input"]>;
+}>;
+
+export type OauthConsentWorkspacesQuery = {
+  __typename?: "Query";
+  oauthScopes: Array<{
+    __typename?: "OAuthScopeOption";
+    scope: OAuthScope;
+    value: string;
+  }>;
+  currentUser?: {
+    __typename?: "User";
+    workspaces: {
+      __typename?: "WorkspaceConnection";
+      edges: Array<{
+        __typename?: "WorkspaceEdge";
+        node: {
+          __typename?: "Workspace";
+          id: string;
+          name: string;
+          slug: string;
+        };
+      }>;
+      pageInfo: {
+        __typename?: "PageInfo";
+        hasNextPage: boolean;
+        endCursor?: string | null;
+      };
+    };
+  } | null;
 };
 
 export type GetUserApiKeyDetailsQueryVariables = Exact<{
@@ -9920,6 +9976,7 @@ export const GetCurrentUserFromAuthenticatedRouteDocument = {
             selectionSet: {
               kind: "SelectionSet",
               selections: [
+                { kind: "Field", name: { kind: "Name", value: "createdAt" } },
                 {
                   kind: "Field",
                   name: { kind: "Name", value: "impersonatedById" },
@@ -9977,6 +10034,125 @@ export const StopImpersonatingFromAuthenticatedRouteDocument = {
 } as unknown as DocumentNode<
   StopImpersonatingFromAuthenticatedRouteMutation,
   StopImpersonatingFromAuthenticatedRouteMutationVariables
+>;
+export const OauthConsentWorkspacesDocument = {
+  kind: "Document",
+  definitions: [
+    {
+      kind: "OperationDefinition",
+      operation: "query",
+      name: { kind: "Name", value: "oauthConsentWorkspaces" },
+      variableDefinitions: [
+        {
+          kind: "VariableDefinition",
+          variable: {
+            kind: "Variable",
+            name: { kind: "Name", value: "after" },
+          },
+          type: { kind: "NamedType", name: { kind: "Name", value: "String" } },
+        },
+      ],
+      selectionSet: {
+        kind: "SelectionSet",
+        selections: [
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "oauthScopes" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                { kind: "Field", name: { kind: "Name", value: "scope" } },
+                { kind: "Field", name: { kind: "Name", value: "value" } },
+              ],
+            },
+          },
+          {
+            kind: "Field",
+            name: { kind: "Name", value: "currentUser" },
+            selectionSet: {
+              kind: "SelectionSet",
+              selections: [
+                {
+                  kind: "Field",
+                  name: { kind: "Name", value: "workspaces" },
+                  arguments: [
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "first" },
+                      value: { kind: "IntValue", value: "50" },
+                    },
+                    {
+                      kind: "Argument",
+                      name: { kind: "Name", value: "after" },
+                      value: {
+                        kind: "Variable",
+                        name: { kind: "Name", value: "after" },
+                      },
+                    },
+                  ],
+                  selectionSet: {
+                    kind: "SelectionSet",
+                    selections: [
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "edges" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "node" },
+                              selectionSet: {
+                                kind: "SelectionSet",
+                                selections: [
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "id" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "name" },
+                                  },
+                                  {
+                                    kind: "Field",
+                                    name: { kind: "Name", value: "slug" },
+                                  },
+                                ],
+                              },
+                            },
+                          ],
+                        },
+                      },
+                      {
+                        kind: "Field",
+                        name: { kind: "Name", value: "pageInfo" },
+                        selectionSet: {
+                          kind: "SelectionSet",
+                          selections: [
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "hasNextPage" },
+                            },
+                            {
+                              kind: "Field",
+                              name: { kind: "Name", value: "endCursor" },
+                            },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  OauthConsentWorkspacesQuery,
+  OauthConsentWorkspacesQueryVariables
 >;
 export const GetUserApiKeyDetailsDocument = {
   kind: "Document",

@@ -166,7 +166,7 @@ describe('Workspace custom views (e2e)', () => {
         "insert into file (kind, id, workspace_id, status, filename, mime_type, size, storage_key) values ('workspace', ?, ?, 'ready', ?, ?, 1, ?)",
         [id, workspace.id, filename, mimeType, key],
       );
-      return { id, markdown: `![${filename}](/api/files/${key})` };
+      return { id, markdown: `![${filename}](/files/${key})` };
     };
     const attached = await readyImage('attached.png', 'image/png');
     const otherType = await readyImage('attached.jpg', 'image/jpeg');

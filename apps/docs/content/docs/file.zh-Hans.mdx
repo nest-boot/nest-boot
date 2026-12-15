@@ -78,14 +78,14 @@ export class AppModule {}
 
 ### 配置项
 
-| 配置项                        | 位置                | 用途与默认值                                                               |
-| ----------------------------- | ------------------- | -------------------------------------------------------------------------- |
-| `fileRedirectController`      | 顶层                | 默认在 `/files/*key` 挂载公开下载路由。 |
-| `temporaryFileUploadResolver` | 顶层                | 启用 `createTemporaryFileUploads`，可添加类装饰器。 |
-| `s3`                          | `useFactory` 返回值 | S3 配置，默认读取环境变量。                                                |
-| `upload`                      | `useFactory` 返回值 | 上传限制、超时和 SSRF 防护。默认有效期 1 天，超时 30 秒，文件上限 1 GB。   |
-| `redirect`                    | `useFactory` 返回值 | 公开下载地址和令牌有效期。默认使用根相对地址，有效期 1 天。                |
-| `queue`                       | `useFactory` 返回值 | Redis 连接和队列前缀。默认复用 `QueueModule` 的配置。                      |
+| 配置项                        | 位置                | 用途与默认值                                                             |
+| ----------------------------- | ------------------- | ------------------------------------------------------------------------ |
+| `fileRedirectController`      | 顶层                | 默认在 `/files/*key` 挂载公开下载路由。                                  |
+| `temporaryFileUploadResolver` | 顶层                | 启用 `createTemporaryFileUploads`，可添加类装饰器。                      |
+| `s3`                          | `useFactory` 返回值 | S3 配置，默认读取环境变量。                                              |
+| `upload`                      | `useFactory` 返回值 | 上传限制、超时和 SSRF 防护。默认有效期 1 天，超时 30 秒，文件上限 1 GB。 |
+| `redirect`                    | `useFactory` 返回值 | 公开下载地址和令牌有效期。默认使用根相对地址，有效期 1 天。              |
+| `queue`                       | `useFactory` 返回值 | Redis 连接和队列前缀。默认复用 `QueueModule` 的配置。                    |
 
 ### CASL 权限配置与宿主实体注册
 
@@ -286,21 +286,21 @@ export class CommentService {
 
 ## Markdown 内嵌图片最佳实践
 
-`WorkspaceFile.url` 返回的签名下载链接格式如下：
+示例服务端从 Nest 全局前缀中排除了 `/files/{*path}`，Vite 将 `/files/` 代理到后端。以下 `WorkspaceFile.url` 签名链接中，第一个 `files` 是下载路由，第二个属于存储键。
 
 ```text
-/api/files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
+/files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
 ```
 
 **切勿**将具有 24 小时有效期的 `?token=...` 查询参数直接持久化进数据库的 Markdown 列（如 `Issue.description`、`Comment.body`）。正确模式是在**写入时剥离签名、读取时按需动态重签**：
 
 1. **写入时（在 `em.transactional` 事务内）**：
    - 若 `await this.fileService.isTemporaryFile(imageUrl)` 为 `true`，拒绝尚未通过 `createWorkspaceFile` 转正的 `tmp/` 临时链接。
-   - 调用 `this.fileService.parseFileUrl(imageUrl)` 提取规范化存储键（自动剥离域名、`/api/files/` 前缀、`?token=...` 与 `#file=...`）。
-   - 校验当前工作区内的 `WorkspaceFile`：将有效图片重写为不带令牌的规范化地址 `${this.fileService.getFileUrl(storageKey)}#file=${fileId}`（若图片已被他人并发删除，则优雅重写为返回 HTTP `404` 的 `this.fileService.missingFileUrl`，即 `/api/files/404`），并将提取出的全部 `fileIds` 传给 `await replaceFileReferences(em, owner, fileIds)`。
+   - 调用 `this.fileService.parseFileUrl(imageUrl)` 提取规范化存储键（自动剥离域名、`/files/` 前缀、`?token=...` 与 `#file=...`）。
+   - 校验当前工作区内的 `WorkspaceFile`：将有效图片重写为不带令牌的规范化地址 `${this.fileService.getFileUrl(storageKey)}#file=${fileId}`（若图片已被他人并发删除，则优雅重写为返回 HTTP `404` 的 `this.fileService.missingFileUrl`，即 `/files/404`），并将提取出的全部 `fileIds` 传给 `await replaceFileReferences(em, owner, fileIds)`。
 2. **读取时（`@ResolveField` + `FileRedirectController`）**：
-   - 在 `@ResolveField(() => String, { nullable: true })` 中校验调用方拥有 `can("read", WorkspaceFile)` 权限后，将正文中匹配的 `/api/files/<key>#file=<id>` 动态替换为 `await this.workspaceFileService.signWorkspaceFileUrl(fileId)`。
-   - 当浏览器请求 `<img src="/api/files/files/...?token=..." />` 时，`FileRedirectController`（`GET /files/*key`，默认 `@Public()`）会附加 `Cache-Control: no-store` 与 `X-Content-Type-Options: nosniff` 响应头，使用 `APP_SECRET` / `APP_URL` 校验 24 小时 JWT，并返回 `302 Found` 重定向至剩余有效期一致的 S3 预签名 `GetObject` URL（对于 HTML、SVG 等非安全内联预览 MIME 类型会自动强制设置 `Content-Disposition: attachment` 以防 XSS）。
+   - 在 `@ResolveField(() => String, { nullable: true })` 中校验调用方拥有 `can("read", WorkspaceFile)` 权限后，将正文中匹配的 `/files/<key>#file=<id>` 动态替换为 `await this.workspaceFileService.signWorkspaceFileUrl(fileId)`。
+   - 当浏览器请求 `<img src="/files/files/...?token=..." />` 时，`FileRedirectController`（`GET /files/*key`，默认 `@Public()`）会附加 `Cache-Control: no-store` 与 `X-Content-Type-Options: nosniff` 响应头，使用 `APP_SECRET` / `APP_URL` 校验 24 小时 JWT，并返回 `302 Found` 重定向至剩余有效期一致的 S3 预签名 `GetObject` URL（对于 HTML、SVG 等非安全内联预览 MIME 类型会自动强制设置 `Content-Disposition: attachment` 以防 XSS）。
 
 ```typescript title="src/app/comment/resolvers/comment.resolver.ts"
 import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
@@ -314,7 +314,7 @@ import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import { Comment } from "../entities/comment.entity.js";
 
 const FILE_FRAGMENT_URL_PATTERN =
-  /(\/api\/files\/[^\s)"#?]+)(?:\?[^\s)"#]*)?#file=([0-9a-f-]{36})/gi;
+  /(\/files\/[^\s)"#?]+)(?:\?[^\s)"#]*)?#file=([0-9a-f-]{36})/gi;
 
 @Resolver(() => Comment)
 export class CommentResolver {

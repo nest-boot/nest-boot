@@ -1,7 +1,9 @@
+import { ApiKey } from '@nest-boot/auth';
 import {
   ConnectionManager,
   OrderDirection,
 } from '@nest-boot/graphql-connection';
+import { RequestContext } from '@nest-boot/request-context';
 import {
   ForbiddenException,
   Injectable,
@@ -112,7 +114,11 @@ export class AgentConversationService {
   }
 
   private async requireAccess() {
-    if (Object.keys(await this.workspaceAgent.listTools()).length === 0) {
+    const key = RequestContext.get(ApiKey);
+    if (
+      (key && key.ownerType !== 'user') ||
+      Object.keys(await this.workspaceAgent.listTools()).length === 0
+    ) {
       throw new ForbiddenException('Workspace assistant access is required');
     }
   }

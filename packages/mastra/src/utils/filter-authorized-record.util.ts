@@ -11,13 +11,21 @@ import { populateAuthorizedRecord } from "./populate-authorized-record.util.js";
  * @template TRecord - Record type returned by `listTools`, `listAgents`, or `listWorkflows`
  * @param record - Raw primitive map resolved by the agent
  * @param options - Discovery options passed to the listing method
- * @param onAuthorizedEntry - Optional hook invoked for each authorized value
+ * @param policy - Discovery rules for the calling surface
+ * @param policy.onAuthorizedEntry - Optional hook invoked for each authorized value
+ * @param policy.requireAuthorization - Hide primitives with no explicit authorization rules
  * @returns Filtered null-prototype record (or Promise thereof) containing only authorized entries
  */
 export function filterAuthorizedRecord<TRecord>(
   record: TRecord,
   options: unknown,
-  onAuthorizedEntry?: (value: unknown) => void,
+  {
+    onAuthorizedEntry,
+    requireAuthorization,
+  }: {
+    onAuthorizedEntry?: (value: unknown) => void;
+    requireAuthorization?: boolean;
+  },
 ): TRecord | Promise<TRecord> {
   if (typeof record !== "object" || record === null) {
     return record;
@@ -36,7 +44,7 @@ export function filterAuthorizedRecord<TRecord>(
       decisions.push([
         key,
         value,
-        evaluateMastraPrimitiveDiscovery(value, options),
+        evaluateMastraPrimitiveDiscovery(value, options, requireAuthorization),
       ]);
     }
   } catch (error) {

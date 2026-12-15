@@ -3,6 +3,20 @@
   "items": [
     {
       "domain": "Auth",
+      "scenario": "MCP client discovery, workspace consent and read-only tool access",
+      "status": "covered",
+      "specs": ["mcp.spec.ts"],
+      "notes": "The official MCP client uses CIMD and PKCE. Playwright handles login, consent and the loopback callback. The test backend serves a fixed client metadata document in place of public HTTPS."
+    },
+    {
+      "domain": "Auth",
+      "scenario": "Workspace OAuth consent after login or reauthentication",
+      "status": "covered",
+      "specs": ["oauth-consent.spec.ts"],
+      "notes": "Checks login, prompt=login and max_age=0 with the workspace OAuth provider. Verifies workspace selection, callback state, PKCE code exchange, granted scopes and refresh token issuance."
+    },
+    {
+      "domain": "Auth",
       "scenario": "Email/password registration on the canonical register route",
       "status": "covered",
       "specs": ["auth.spec.ts"],

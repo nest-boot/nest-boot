@@ -25,8 +25,8 @@ pnpm --filter @nest-boot/example-server dev
 pnpm --filter @nest-boot/example-client dev
 ```
 
-The client listens on `http://localhost:3000` and proxies `/api` requests to
-`http://localhost:4000`.
+The client listens on `http://localhost:3000` and proxies `/api/`, `/.well-known/`,
+and `/files/` requests to `http://localhost:4000`.
 
 ## UI components
 

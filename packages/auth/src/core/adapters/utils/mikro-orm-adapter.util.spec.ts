@@ -744,7 +744,7 @@ describe("Better Auth field mapping", () => {
             persist: vi.fn(() => ({ flush })),
             getMetadata: vi.fn(() => ({
               get: vi.fn(() => ({
-                properties: { user: { fieldNames: ["user_id"] } },
+                properties: { user: { ref: true, fieldNames: ["user_id"] } },
               })),
             })),
           };

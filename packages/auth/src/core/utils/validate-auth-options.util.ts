@@ -1,5 +1,8 @@
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
+import { OAUTH_OFFLINE_ACCESS } from "../../oauth-provider/constants/oauth-provider.constants.js";
+import type { ResolvedOAuthProviderOptions } from "../../oauth-provider/types/resolved-oauth-provider-options.type.js";
+import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
 import {
   DEFAULT_WORKSPACE_CREATOR_ROLE,
   DEFAULT_WORKSPACE_ROLE,
@@ -28,6 +31,82 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
   const { roles: workspaceRoles, permissions: workspacePermissions } =
     resolveAuthCatalog(options, "workspace");
 
+  if (options.features?.oauthProvider) {
+    if (
+      !features.workspace ||
+      !options.oauthProvider?.allowedPermissions.length
+    ) {
+      throw new Error(
+        "OAuth provider requires features.workspace and oauthProvider.allowedPermissions",
+      );
+    }
+    if (!hasOAuthProvider(options)) {
+      throw new Error(
+        "Set AUTH_URL or APP_URL to resolve the OAuth resource and consent page, or configure both URLs explicitly",
+      );
+    }
+    const provider: ResolvedOAuthProviderOptions = options.oauthProvider;
+    if (!["http:", "https:"].includes(new URL(provider.consentPage).protocol)) {
+      throw new Error("OAuth provider requires an HTTP(S) consent page");
+    }
+    const paths = new Set<string>();
+    for (const {
+      identifier,
+      allowedScopes,
+      accessTokenTtl,
+      refreshTokenTtl,
+    } of provider.resources) {
+      const resource = new URL(identifier);
+      const loopback =
+        resource.hostname === "localhost" ||
+        resource.hostname === "[::1]" ||
+        /^127(?:\.\d+){3}$/.test(resource.hostname);
+      if (
+        identifier.includes("?") ||
+        identifier.includes("#") ||
+        resource.username ||
+        resource.password ||
+        identifier.endsWith("/") ||
+        (resource.protocol !== "https:" &&
+          !(loopback && resource.protocol === "http:"))
+      ) {
+        throw new Error(
+          "OAuth provider requires an HTTPS resource URL (HTTP on loopback only) without credentials, query, fragment or trailing slash",
+        );
+      }
+      const path = resource.pathname.toLowerCase();
+      if (paths.has(path)) {
+        throw new Error("Duplicate OAuth resource path: " + path);
+      }
+      paths.add(path);
+      for (const ttl of [accessTokenTtl, refreshTokenTtl]) {
+        if (ttl !== undefined && (!Number.isSafeInteger(ttl) || ttl < 1)) {
+          throw new Error(
+            "OAuth resource TTL must be a positive integer in seconds",
+          );
+        }
+      }
+      if (allowedScopes) {
+        assertAuthPermissionSubset(
+          allowedScopes,
+          [...provider.allowedPermissions, OAUTH_OFFLINE_ACCESS],
+          "resource.allowedScopes",
+          "OAuth scopes",
+        );
+      }
+    }
+    assertAuthPermissionList(
+      options.oauthProvider.allowedPermissions,
+      workspacePermissions,
+      "oauthProvider.allowedPermissions",
+    );
+    assertAuthPermissionSubset(
+      options.oauthProvider.defaultPermissions ?? [],
+      options.oauthProvider.allowedPermissions,
+      "oauthProvider.defaultPermissions",
+      "oauthProvider.allowedPermissions",
+    );
+  }
   assertAuthRolePermissions(userRoles, userPermissions, "user");
   if (options.features?.workspace === true) {
     assertAuthRolePermissions(

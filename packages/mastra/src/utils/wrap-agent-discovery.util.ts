@@ -39,11 +39,9 @@ export function wrapAgentDiscovery(agent: MastraAgent): void {
     "listClientTools",
     "clientTools",
     (clientTools, options) =>
-      filterAuthorizedRecord(
-        clientTools,
-        options,
-        concealToolInstanceDependencies,
-      ),
+      filterAuthorizedRecord(clientTools, options, {
+        onAuthorizedEntry: concealToolInstanceDependencies,
+      }),
   );
   installLockedMethodWrapper(agent, "getDefaultOptions", (currentMethod) => {
     return function (this: MastraAgent, ...args: unknown[]) {

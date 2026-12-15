@@ -22,7 +22,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
@@ -31,6 +30,7 @@ import { regionalPreferencesSchema } from "../../common/schemas/regional-prefere
 import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
+import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -234,7 +234,7 @@ export class WorkspaceService {
     }
     if (workspace) {
       authorize(
-        getCurrentApiKey()?.ownerType === "system_account"
+        getCurrentAccessCredential()?.ownerType === "system_account"
           ? "read-any"
           : "read",
         workspace,
@@ -303,7 +303,7 @@ export class WorkspaceService {
     user: User,
   ): Promise<Workspace | null> {
     assertCurrentUser(user);
-    if (getCurrentApiKey()) {
+    if (getCurrentAccessCredential()) {
       return await this.findOne(where);
     }
     assertUserSession(user);

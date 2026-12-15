@@ -4,6 +4,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { invalidateRequestPermissions } from "../../common/utils/invalidate-request-permissions.util.js";
+import { OAUTH_GRANT } from "../../oauth-provider/constants/oauth-provider.constants.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
@@ -17,6 +18,7 @@ export function clearAuthenticationContext(): void {
   if (!RequestContext.isActive()) {
     return;
   }
+  RequestContext.delete(OAUTH_GRANT);
   RequestContext.delete(User);
   RequestContext.delete(Session);
   RequestContext.delete(ApiKey);

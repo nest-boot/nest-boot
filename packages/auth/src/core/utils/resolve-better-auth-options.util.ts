@@ -2,10 +2,19 @@ import type { MikroORM } from "@mikro-orm/core";
 import type { HashService } from "@nest-boot/hash";
 import type { Mailer } from "@nest-boot/mailer";
 import { RequestContext } from "@nest-boot/request-context";
-import { type BetterAuthOptions, getBaseURL } from "better-auth";
+import {
+  type BetterAuthOptions,
+  type BetterAuthPlugin,
+  getBaseURL,
+} from "better-auth";
 import { genericOAuth } from "better-auth/plugins";
 
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
+import { oauthProviderEntityMap } from "../../oauth-provider/constants/oauth-provider-entity-map.constants.js";
+import type { OAuthGrantService } from "../../oauth-provider/services/oauth-grant.service.js";
+import { createOAuthAuthorizationHook } from "../../oauth-provider/utils/create-oauth-authorization-hook.util.js";
+import { createOAuthProviderPlugins } from "../../oauth-provider/utils/create-oauth-provider-plugins.util.js";
+import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
 import { mikroOrmAdapter } from "../adapters/utils/mikro-orm-adapter.util.js";
 import {
   authEntityMap,
@@ -34,6 +43,8 @@ import { validateAuthOptions } from "./validate-auth-options.util.js";
  * @param hashService - Service for hashing and verifying passwords.
  * @param userDeletionService - Service that deletes users and their related records.
  * @param authContext - Current request authentication context.
+ * @param grants - Workspace OAuth grant resolver.
+ * @param jwtPlugin - Signing plugin for the OAuth provider.
  * @returns Better Auth options assembled from the module configuration.
  * @internal
  */
@@ -44,6 +55,8 @@ export function resolveBetterAuthOptions(
   hashService: HashService,
   userDeletionService: UserDeletionService,
   authContext: AuthContextService,
+  grants?: OAuthGrantService,
+  jwtPlugin?: BetterAuthPlugin,
 ): BetterAuthOptions {
   validateAuthOptions(options);
   const secret = assertAuthSecret(options.secret);
@@ -96,7 +109,24 @@ export function resolveBetterAuthOptions(
     ...(socialProvidersConfig
       ? { socialProviders: socialProvidersConfig }
       : {}),
+    ...(hasOAuthProvider(options)
+      ? {
+          hooks: {
+            before: createOAuthAuthorizationHook(
+              options.oauthProvider.resources,
+            ),
+          },
+          disabledPaths: [
+            "/oauth2/register",
+            "/oauth2/create-client",
+            "/admin/oauth2/create-client",
+          ],
+        }
+      : {}),
     plugins: [
+      ...(options.features?.oauthProvider
+        ? createOAuthProviderPlugins(options, grants, jwtPlugin)
+        : []),
       ...(genericOAuthConfig.length > 0
         ? [
             genericOAuth({
@@ -110,7 +140,13 @@ export function resolveBetterAuthOptions(
       orm,
       entities:
         options.features?.workspace === true
-          ? { ...authEntityMap, ...workspaceEntityMap }
+          ? {
+              ...authEntityMap,
+              ...workspaceEntityMap,
+              ...(options.features?.oauthProvider
+                ? oauthProviderEntityMap
+                : {}),
+            }
           : authEntityMap,
     }),
   };

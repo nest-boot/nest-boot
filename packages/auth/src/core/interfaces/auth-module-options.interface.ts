@@ -1,4 +1,5 @@
 import type { AuthModuleApiKeyOptions } from "../../api-key/interfaces/auth-module-api-key-options.interface.js";
+import type { OAuthResourceOptions } from "../../oauth-provider/interfaces/oauth-resource-options.interface.js";
 import type {
   DEFAULT_WORKSPACE_PERMISSIONS,
   DEFAULT_WORKSPACE_ROLES,
@@ -71,6 +72,18 @@ export interface AuthModuleOptions<
     WorkspacePermission | (typeof DEFAULT_WORKSPACE_PERMISSIONS)[number],
     WorkspaceRole | keyof typeof DEFAULT_WORKSPACE_ROLES
   >;
+
+  /** Issue OAuth access tokens for a workspace resource. */
+  oauthProvider?: {
+    /** Protected resource URLs or policies. Defaults to APP_URL or the auth origin. */
+    resources?: readonly (string | OAuthResourceOptions)[];
+    /** Consent page. Defaults to /oauth/consent on APP_URL or the auth origin. */
+    consentPage?: string;
+    /** Only these workspace permissions can be delegated. */
+    allowedPermissions: readonly NoInfer<WorkspacePermission>[];
+    /** Permissions advertised in the initial challenge. */
+    defaultPermissions?: readonly NoInfer<WorkspacePermission>[];
+  };
 
   /** API-key prefix and permission defaults and grant limits. */
   apiKey?: AuthModuleApiKeyOptions<

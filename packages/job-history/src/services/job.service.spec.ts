@@ -271,6 +271,23 @@ it("rejects unsupported ordering from direct service callers", async () => {
   ).rejects.toThrow("Jobs can only be ordered by CREATED_AT.");
 });
 
+it("denies system job reads to an administrator without a session", async () => {
+  const { service } = createService([]);
+  const context = new RequestContext({ type: "http" });
+  context.set(
+    User,
+    Object.assign(new User(), { id: "alice", roles: ["admin"] }),
+  );
+  await RequestContext.run(async () => {
+    await expect(
+      service.getSystemJob("00000000-0000-4000-8000-000000000001"),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      service.getSystemJobConnection({ first: 10 }),
+    ).rejects.toMatchObject({ status: 403 });
+  }, context);
+});
+
 it("denies workspace queries when Auth workspace services are disabled", async () => {
   const { service } = createService([], false);
   await expect(service.getWorkspaceJob("ignored")).rejects.toThrow(

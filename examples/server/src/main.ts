@@ -1,9 +1,8 @@
 import { NestFactory } from '@nest-boot/common';
 import { ConfigService } from '@nest-boot/config';
 import { Logger } from '@nest-boot/logger';
-import { RequestMethod } from '@nestjs/common';
 
-import { AppModule, JWKS_PATH } from '@/app/app.module.js';
+import { AppModule } from '@/app/app.module.js';
 
 /**
  * Starts the example Nest application.
@@ -15,7 +14,7 @@ async function bootstrap() {
   });
 
   app.setGlobalPrefix('api', {
-    exclude: [{ path: JWKS_PATH, method: RequestMethod.GET }],
+    exclude: ['/.well-known/{*path}', '/files/{*path}'],
   });
 
   const logger = await app.resolve(Logger);

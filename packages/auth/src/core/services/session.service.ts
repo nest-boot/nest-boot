@@ -15,9 +15,9 @@ import {
 } from "@nestjs/common";
 import { parseCookie, stringifyCookie } from "cookie";
 
-import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { authorize } from "../../common/utils/authorize.util.js";
+import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
@@ -68,7 +68,7 @@ export class SessionService {
     const session = RequestContext.isActive()
       ? RequestContext.get(Session)
       : null;
-    if (!session || getCurrentApiKey()) {
+    if (!session || getCurrentAccessCredential()) {
       throw new ForbiddenException("A user session is required");
     }
     const { authCookies, secret } = await this.auth.$context;
@@ -126,7 +126,8 @@ export class SessionService {
     }
     const current = RequestContext.isActive() ? RequestContext.get(User) : null;
     const self =
-      !getCurrentApiKey() && current?.id === session.impersonatedBy.id;
+      !getCurrentAccessCredential() &&
+      current?.id === session.impersonatedBy.id;
     if (!self) {
       authorize("read", User);
     }
@@ -143,8 +144,11 @@ export class SessionService {
     const current = RequestContext.isActive()
       ? RequestContext.get(User)
       : undefined;
-    const apiKey = RequestContext.isActive() ? getCurrentApiKey() : undefined;
-    if (!current || String(current.id) !== String(user.id) || apiKey) {
+    if (
+      !current ||
+      String(current.id) !== String(user.id) ||
+      getCurrentAccessCredential()
+    ) {
       authorize("read", session ?? Session);
     }
   }

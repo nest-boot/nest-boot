@@ -64,6 +64,7 @@
     "@nest-boot/logger": "workspace:^",
     "@nest-boot/mailer": "workspace:^",
     "@nest-boot/mastra": "workspace:^",
+    "@nest-boot/mastra-mcp": "workspace:^",
     "@nest-boot/metrics": "workspace:^",
     "@nest-boot/queue": "workspace:^",
     "@nest-boot/repl": "workspace:^",

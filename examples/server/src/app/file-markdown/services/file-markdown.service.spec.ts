@@ -11,7 +11,6 @@ import {
   WorkspaceFileModule,
   WorkspaceFileService,
 } from '@nest-boot/file';
-import { ApplicationConfig } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { get } from 'lodash-es';
 
@@ -25,9 +24,9 @@ const file = {
 } as WorkspaceFile;
 const temporaryKey = 'tmp/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
 const resourceUrl = `https://storage.example.test/bucket/${temporaryKey}?response-content-type=image%2Fpng`;
-const downloadUrl = `/api/files/${storageKey}?token=test`;
+const downloadUrl = `/files/${storageKey}?token=test`;
 const signedUrl = `${downloadUrl}#file=${file.id}`;
-const reference = `/api/files/${storageKey}`;
+const reference = `/files/${storageKey}`;
 let moduleRef: TestingModule;
 let files: FileService;
 let workspaceFiles: WorkspaceFileService;
@@ -49,7 +48,6 @@ beforeAll(async () => {
     ],
     providers: [FileMarkdownService],
   }).compile();
-  moduleRef.get(ApplicationConfig).setGlobalPrefix('api');
   files = moduleRef.get(FileService);
   workspaceFiles = moduleRef.get(WorkspaceFileService);
   service = moduleRef.get(FileMarkdownService);
@@ -146,7 +144,7 @@ it('signs and restores references without promoting the existing file again', as
 it('renders a missing image and saves the edited Markdown without a file reference', async () => {
   vi.mocked(workspaceFiles.signWorkspaceFileUrl).mockResolvedValueOnce(null);
   const signed = await service.sign(`![Screenshot](${reference})`);
-  expect(signed.trim()).toBe('![Screenshot](/api/files/404)');
+  expect(signed.trim()).toBe('![Screenshot](/files/404)');
   const edited = `Updated description\n\n${signed}`;
   await expect(service.persist(edited)).resolves.toEqual({
     markdown: edited,
@@ -162,7 +160,7 @@ it('keeps available images and replaces missing ones without linking them', asyn
   );
   const text = `![Available](${signedUrl})\n\n![Missing](${missing} "Caption")\n`;
   await expect(service.persist(text)).resolves.toEqual({
-    markdown: `![Available](${reference})\n\n![Missing](/api/files/404 "Caption")\n`,
+    markdown: `![Available](${reference})\n\n![Missing](/files/404 "Caption")\n`,
     fileIds: [file.id],
   });
 });
@@ -178,7 +176,7 @@ it('rejects invalid file IDs and mismatched storage keys', async () => {
     service.persist(`![Image](${signedUrl.replace('.png', '.jpg')})`),
   ).rejects.toThrow('Image file is unavailable in this workspace');
   await expect(
-    service.persist('![Image](/api/files/files/not-a-uuid.png)'),
+    service.persist('![Image](/files/files/not-a-uuid.png)'),
   ).rejects.toThrow('Invalid image file reference');
 });
 
@@ -190,7 +188,7 @@ it('looks up every distinct Markdown file across connection pages in stable lock
   ids.push(file.id);
   const body = ids
     .toReversed()
-    .map((id) => `![](/api/files/files/2026/11/26/${id}.png)`)
+    .map((id) => `![](/files/files/2026/11/26/${id}.png)`)
     .join('\n\n');
   const saved = await service.persist(body);
   expect(saved.fileIds).toEqual([file.id]);

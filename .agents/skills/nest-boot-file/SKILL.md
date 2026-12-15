@@ -29,8 +29,8 @@ The scoped services return managed `UserFile` and `WorkspaceFile` entities. They
 3. **Keep permanent references synchronized inside write transactions via `replaceFileReferences`.**
    Inside the owner entity's create/update `em.transactional(...)` callback, call `await replaceFileReferences(em, ownerEntity, fileIds)`. Hard-deleting an owner cascades to its `file_reference` rows; soft-deleted/archived/trashed owners retain their references until permanently purged.
 
-4. **Store unsigned `/api/files/<key>#file=<id>` addresses at rest and sign 24-hour JWT links on read.**
-   - `FileRedirectController` serves `GET /files/*key` (mounted at `/api/files/*` when Nest's global prefix is `api`, `@Public()`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`). Verifying `?token=<jwt>` (`/.well-known/jwks.json`) issues a `302` redirect to a matching-TTL presigned S3 `GetObject` URL; `/api/files/_missing` (or `/api/files/404`) returns HTTP `404`.
+4. **Store unsigned `/files/<key>` addresses at rest and sign 24-hour JWT links on read.**
+   - The example excludes `/files/{*path}` from the Nest global prefix and proxies `/files/` to the server. `FileRedirectController` serves `GET /files/*key` (`@Public()`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`). Verifying `?token=<jwt>` (`/.well-known/jwks.json`) issues a `302` redirect to a matching-TTL presigned S3 `GetObject` URL. `/files/404` returns HTTP `404`.
    - Never persist expiring `?token=...` query strings in Markdown columns. Strip query parameters on write (keeping `#file=<id>` or extracting the UUIDv7 from `files/YYYY/MM/DD/<id>.<ext>`), lock and verify referenced `WorkspaceFile` rows, call `replaceFileReferences`, and re-sign image URLs dynamically in `@ResolveField` when the caller has `can("read", WorkspaceFile)`.
 
 5. **Run both `file` and `schedule` queue workers in production.**

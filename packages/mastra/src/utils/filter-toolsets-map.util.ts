@@ -17,7 +17,7 @@ export async function filterToolsetsMap(
     filteredToolsets[toolsetName] = await filterAuthorizedRecord(
       toolset,
       options,
-      concealToolInstanceDependencies,
+      { onAuthorizedEntry: concealToolInstanceDependencies },
     );
   }
   return filteredToolsets;

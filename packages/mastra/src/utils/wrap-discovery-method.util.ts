@@ -22,10 +22,10 @@ export function wrapDiscoveryMethod(
       const raw = currentMethod.apply(this, args);
       if (isPromise(raw)) {
         return raw.then((resolved) =>
-          filterAuthorizedRecord(resolved, args[0], onAuthorizedEntry),
+          filterAuthorizedRecord(resolved, args[0], { onAuthorizedEntry }),
         );
       }
-      return filterAuthorizedRecord(raw, args[0], onAuthorizedEntry);
+      return filterAuthorizedRecord(raw, args[0], { onAuthorizedEntry });
     };
   });
 }
