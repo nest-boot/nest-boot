@@ -8,11 +8,11 @@ import { RequestContext } from "@nest-boot/request-context";
 import {
   Controller,
   Get,
-  type INestApplication,
   NotFoundException,
   type OnModuleInit,
 } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { RequestHandler } from "express";
 
@@ -38,12 +38,14 @@ class ApiController {
 }
 
 describe("TanStack Start on the Nest Express adapter", () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
   let url: string;
   let directory: string;
   const cancelled = Promise.withResolvers<undefined>();
+  const slowCancelled = Promise.withResolvers<undefined>();
   const aborted = Promise.withResolvers<undefined>();
   const gate = Promise.withResolvers<undefined>();
+  const failStream = Promise.withResolvers<undefined>();
 
   beforeAll(async () => {
     directory = await mkdtemp(join(tmpdir(), "tanstack-start-"));
@@ -60,6 +62,32 @@ describe("TanStack Start on the Nest Express adapter", () => {
             serverEntry: {
               async fetch(request: Request, { context }: { context: object }) {
                 const { pathname, search } = new URL(request.url);
+                if (pathname === "/url") {
+                  return new Response(request.url);
+                }
+                if (pathname === "/vary") {
+                  return new Response(null, {
+                    headers: { vary: "origin, Accept-Encoding" },
+                  });
+                }
+                if (pathname === "/early-error" || pathname === "/late-error") {
+                  return new Response(
+                    new ReadableStream({
+                      async start(controller) {
+                        if (pathname === "/late-error") {
+                          controller.enqueue(new TextEncoder().encode("first"));
+                          await failStream.promise;
+                        }
+                        controller.error(
+                          new NotFoundException("Render failed"),
+                        );
+                      },
+                    }),
+                    {
+                      headers: { "set-cookie": "render=1", "x-render": "yes" },
+                    },
+                  );
+                }
                 if (pathname === "/stream") {
                   return new Response(
                     new ReadableStream({
@@ -68,6 +96,19 @@ describe("TanStack Start on the Nest Express adapter", () => {
                         await gate.promise;
                         controller.enqueue(new TextEncoder().encode("last"));
                         controller.close();
+                      },
+                    }),
+                  );
+                }
+                if (pathname === "/slow") {
+                  const chunk = new Uint8Array(128 * 1024);
+                  return new Response(
+                    new ReadableStream({
+                      pull(controller) {
+                        controller.enqueue(chunk);
+                      },
+                      cancel() {
+                        slowCancelled.resolve(undefined);
                       },
                     }),
                   );
@@ -128,13 +169,18 @@ describe("TanStack Start on the Nest Express adapter", () => {
         },
       ],
     }).compile();
-    app = moduleRef.createNestApplication({ rawBody: true });
+    app = moduleRef.createNestApplication<NestExpressApplication>({
+      rawBody: true,
+    });
+    app.set("trust proxy", "loopback");
     app.use(((req, res, next) => {
       if (req.path === "/auth/session") {
         res.send("session");
         return;
       }
       res.setHeader("Set-Cookie", "nest=1");
+      res.vary("Origin");
+      res.vary("Accept-Language");
       next();
     }) satisfies RequestHandler);
     await app.listen(0, "127.0.0.1");
@@ -143,6 +189,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
 
   afterAll(async () => {
     gate.resolve(undefined);
+    failStream.resolve(undefined);
     await app?.close();
     await rm(directory, { recursive: true, force: true });
   });
@@ -195,6 +242,44 @@ describe("TanStack Start on the Nest Express adapter", () => {
       }),
     );
     expect(RequestContext.isActive()).toBe(false);
+  });
+
+  it("uses the Express origin behind a trusted proxy without changing the request target", async () => {
+    for (const host of ["web.example.test", "web.example.test:8443"]) {
+      const result = await fetch(url + "/url?x=%2F", {
+        headers: {
+          "x-forwarded-proto": "https, http",
+          "x-forwarded-host": host + ", proxy.internal",
+        },
+      });
+      expect(await result.text()).toBe("https://" + host + "/url?x=%2F");
+    }
+  });
+
+  it("merges Vary without repeating existing fields", async () => {
+    const result = await fetch(url + "/vary");
+    expect(result.headers.get("vary")).toBe(
+      "Origin, Accept-Language, Accept-Encoding",
+    );
+  });
+
+  it("leaves early render errors and response headers to Nest", async () => {
+    const result = await fetch(url + "/early-error");
+    expect(result.status).toBe(404);
+    expect(result.headers.getSetCookie()).toEqual(["nest=1"]);
+    expect(result.headers.has("x-render")).toBe(false);
+    expect(await result.json()).toMatchObject({ message: "Render failed" });
+  });
+
+  it("terminates a partial response if the renderer fails after the first chunk", async () => {
+    const result = await fetch(url + "/late-error");
+    if (!result.body) {
+      throw new Error("Expected a streaming response");
+    }
+    const reader = result.body.getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("first");
+    failStream.resolve(undefined);
+    await expect(reader.read()).rejects.toThrow();
   });
 
   it("preserves raw JSON and rejects oversized server function bodies", async () => {
@@ -253,6 +338,12 @@ describe("TanStack Start on the Nest Express adapter", () => {
     await response.body?.cancel();
     await Promise.all([aborted.promise, cancelled.promise]);
   }, 5000);
+
+  it("cancels a backpressured renderer when the client stops reading", async () => {
+    const response = await fetch(url + "/slow");
+    await response.body?.cancel();
+    await slowCancelled.promise;
+  }, 5000);
 });
 
 it("provides request context outside a global prefix without prefix exclusions", async () => {
@@ -268,7 +359,12 @@ it("provides request context outside a global prefix without prefix exclusions",
     imports: [
       TanStackStartModule.forRoot({
         clientDirectory: false,
-        serverEntry: { fetch: () => new Response(RequestContext.id) },
+        serverEntry: {
+          fetch: (request) =>
+            new Response(RequestContext.id, {
+              headers: { "x-request-url": request.url },
+            }),
+        },
       }),
     ],
   }).compile();
@@ -278,11 +374,15 @@ it("provides request context outside a global prefix without prefix exclusions",
     await app.listen(0, "127.0.0.1");
     const url = await app.getUrl();
     expect(await (await fetch(url + "/api/items")).text()).toBe("items");
-    expect(
-      await (
-        await fetch(url + "/page", { headers: { "x-request-id": "global" } })
-      ).text(),
-    ).toBe("global");
+    const page = await fetch(url + "/page", {
+      headers: {
+        "x-request-id": "global",
+        "x-forwarded-host": "ignored.example.test",
+        "x-forwarded-proto": "https",
+      },
+    });
+    expect(await page.text()).toBe("global");
+    expect(page.headers.get("x-request-url")).toBe(url + "/page");
   } finally {
     await app.close();
   }

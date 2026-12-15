@@ -167,7 +167,20 @@ export class TanStackStartMiddleware
       res,
       maxRequestBodySize: this.limit,
     });
+    // Express owns the proxy trust policy. Keep srvx's parsed path and query.
+    const url = request._url;
+    const protocol = req.secure ? "https:" : "http:";
+    const host = req.host;
+    if (url && (protocol !== url.protocol || host !== req.headers.host)) {
+      url.protocol = protocol;
+      if (host) {
+        // Assigning a host without a port would retain the internal listener port.
+        url.port = "";
+        url.host = host;
+      }
+    }
     const context = (await this.options?.createContext?.(request)) ?? {};
-    await sendResponse(await this.entry.fetch(request, { context }), res);
+    const response = await this.entry.fetch(request, { context });
+    await sendResponse(response, res, request.signal);
   }
 }
