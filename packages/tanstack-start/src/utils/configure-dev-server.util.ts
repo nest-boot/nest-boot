@@ -53,7 +53,14 @@ export function configureDevServer(server: ViteDevServer, main: string) {
     }
     // All requests after the same edit share one in-flight bootstrap.
     if (current?.createApp !== createApp) {
-      current = { createApp, app: bootstrap(createApp, current?.app) };
+      const app = bootstrap(createApp, current?.app).catch((error: unknown) => {
+        // A backend edit may already have started a newer application.
+        if (current?.app === app) {
+          current = undefined;
+        }
+        throw error;
+      });
+      current = { createApp, app };
     }
     const app = await current.app;
     return app.getHttpAdapter().getInstance() as RequestListener;
