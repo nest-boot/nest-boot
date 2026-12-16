@@ -111,7 +111,7 @@ Most Nest Boot entrypoints initialize a root `RequestContext` automatically—yo
 | [`@nest-boot/command`](/docs/command) `@Command` CLI commands                                                  | `"command"`              | Yes (`CommandFactory.run`)           |
 | Custom standalone workers, scripts, or raw TCP/Kafka consumers                                                 | Custom (e.g. `"worker"`) | Manual `RequestContext.run` required |
 
-Only when running a custom standalone script or background loop outside those framework entrypoints do you need to establish a root `RequestContext` explicitly (`parent: null` guarantees root middlewares execute and dispose cleanly):
+In standalone workers, pass the injected `ModuleRef` to `RequestContext.run` so the application's middleware manages temporary directories. Set `parent: null` to give each task its own root context.
 
 ```ts title="src/app/report/services/report-batch-runner.service.ts"
 import type { Readable } from "node:stream";
@@ -119,12 +119,16 @@ import type { Readable } from "node:stream";
 import type { Workspace } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 
 import { ReportImportService } from "./report-import.service.js";
 
 @Injectable()
 export class ReportBatchRunnerService {
-  constructor(private readonly reportImportService: ReportImportService) {}
+  constructor(
+    private readonly reportImportService: ReportImportService,
+    private readonly moduleRef: ModuleRef,
+  ) {}
 
   async runStandaloneImport(
     workspace: Workspace,
@@ -135,6 +139,7 @@ export class ReportBatchRunnerService {
         await this.reportImportService.stageAndUploadCsv(workspace, stream);
       },
       {
+        moduleRef: this.moduleRef,
         parent: null,
         type: "worker",
       },

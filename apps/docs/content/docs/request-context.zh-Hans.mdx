@@ -143,7 +143,9 @@ export class LocaleCookieService {
 `RequestContext.run(callback, options?)` 用于控制异步逻辑是继承当前上下文还是开启全新的独立根生命周期：
 
 1. **子上下文（`parent: undefined`，在已有活动上下文时的默认行为）**：自动继承活动父上下文的 `id`、`type`、已存储键值、令牌别名和 `ModuleRef`。在子上下文内执行的 `set()`、`delete()` 与 `reset()` 严格隔离在子作用域内，且**不会**重复执行根级 `RequestContext` 中间件栈。
-2. **分离的根上下文（`{ type, parent: null }`）**：切断与当前活动父上下文的一切继承关系，生成全新的 UUID `id`（除非显式指定 `id`），要求必填 `type`，并从头完整执行所有已注册的 `RequestContext` 中间件（例如创建全新的数据库 `EntityManager` fork 与独立的日志作用域）。
+2. **分离的根上下文（`{ type, parent: null }`）** 需要指定 `type`。新上下文沿用当前应用的 `ModuleRef`，重新执行该应用的中间件。它不继承请求数据、别名和 ID。可以显式传入 `moduleRef` 切换应用，或传入 `id` 指定标识符。
+
+在独立 Worker 或测试里，用 `RequestContext.run(fn, { type: "worker", moduleRef: app.get(ModuleRef) })` 执行指定应用的中间件。没有活动上下文且未传入 `moduleRef` 时，根上下文只提供数据存储，不会创建数据库会话、日志作用域或临时目录。
 
 ```ts title="src/app/sync/services/catalog-sync.service.ts"
 import { RequestContext } from "@nest-boot/request-context";
@@ -177,11 +179,11 @@ export class CatalogSyncService {
 
 ## 有序 `RequestContext` 中间件
 
-通过 `RequestContext.registerMiddleware(name, middleware, dependencies?)` 可以注册包裹每一个**根级** `RequestContext`（`"http"`、`"queue"`、`"command"` 以及 `parent: null` 的分离上下文）的生命周期钩子：
+导入 `RequestContextModule`，在模块构造函数中注入 `RequestContextMiddlewareManager`，调用 `use(name, middleware, dependencies?)`。每个 Nest 应用只执行自己注册的中间件，应用关闭时清空注册表。
 
 - **`name`**：唯一的中间件名称（重复注册同名中间件会替换旧定义）。
 - **`middleware`**：形如 `(ctx, next) => Promise<T>` 的异步洋葱模型函数。
-- **`dependencies`**：可选的前置依赖中间件名称数组，声明哪些中间件必须在当前中间件**之前**运行。`RequestContext` 会在注册时自动进行拓扑排序，并在检测到循环依赖时立即回滚并抛出异常。
+- **`dependencies`**：可选的前置依赖中间件名称数组，声明哪些中间件必须在当前中间件**之前**运行。`RequestContextMiddlewareManager` 会在注册时自动进行拓扑排序，并在检测到循环依赖时立即回滚并抛出异常。
 
 <Callout type="info" title="在 database 中间件之后编排自定义中间件">
   `@nest-boot/database` 使用名称 `"database"` 注册上下文级 `EntityManager` fork
@@ -191,13 +193,16 @@ export class CatalogSyncService {
 
 ```ts title="src/app/tenancy/tenancy.module.ts"
 import { EntityManager } from "@mikro-orm/core";
-import { RequestContext } from "@nest-boot/request-context";
-import { Module, type OnModuleInit } from "@nestjs/common";
+import {
+  RequestContextMiddlewareManager,
+  RequestContextModule,
+} from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
 
-@Module({})
-export class TenancyModule implements OnModuleInit {
-  onModuleInit(): void {
-    RequestContext.registerMiddleware(
+@Module({ imports: [RequestContextModule] })
+export class TenancyModule {
+  constructor(requestContextMiddlewareManager: RequestContextMiddlewareManager) {
+    requestContextMiddlewareManager.use(
       "tenancy-trace",
       async (ctx, next) => {
         const em = ctx.get(EntityManager);

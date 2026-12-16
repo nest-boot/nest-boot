@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { DriverException, EntityManager } from "@mikro-orm/core";
 import { DatabaseModule } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 import { Test, type TestingModule } from "@nestjs/testing";
 
 import { UserRepository } from "../../src/core/repositories/user.repository.js";
@@ -119,7 +120,7 @@ describe.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
               ).toBeNull();
             });
           },
-          { type: "test" },
+          { type: "test", moduleRef: app.get(ModuleRef) },
         );
       },
     );

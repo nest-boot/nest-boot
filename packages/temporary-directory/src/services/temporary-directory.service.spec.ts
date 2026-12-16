@@ -2,7 +2,11 @@ import { mkdir, mkdtempDisposable, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
-import { RequestContext } from "@nest-boot/request-context";
+import {
+  RequestContext,
+  RequestContextMiddlewareManager,
+} from "@nest-boot/request-context";
+import type { ModuleRef } from "@nestjs/core";
 
 import { TemporaryDirectoryCoreModule } from "../temporary-directory-core.module.js";
 import { TemporaryDirectoryService } from "./temporary-directory.service.js";
@@ -10,9 +14,12 @@ import { TemporaryDirectoryService } from "./temporary-directory.service.js";
 describe("TemporaryDirectoryService", () => {
   const service = new TemporaryDirectoryService();
 
-  beforeAll(() => {
-    new TemporaryDirectoryCoreModule();
-  });
+  const manager = new RequestContextMiddlewareManager();
+  const moduleRef = {
+    get: (token: unknown) =>
+      token === RequestContextMiddlewareManager ? manager : undefined,
+  } as unknown as ModuleRef;
+  new TemporaryDirectoryCoreModule(manager);
 
   it("rejects creation outside an active request context", async () => {
     await expect(service.create()).rejects.toThrow(
@@ -41,7 +48,7 @@ describe("TemporaryDirectoryService", () => {
         await expect(stat(first)).resolves.toBeDefined();
         await expect(stat(second)).resolves.toBeDefined();
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
   });
 
@@ -65,7 +72,7 @@ describe("TemporaryDirectoryService", () => {
           ),
         );
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
   });
 
@@ -84,7 +91,7 @@ describe("TemporaryDirectoryService", () => {
           await mkdir(tempPath);
           return await service.create();
         },
-        { type: "test" },
+        { type: "test", moduleRef },
       );
 
       expect(dirname(dirname(child))).toBe(tempPath);
@@ -106,7 +113,7 @@ describe("TemporaryDirectoryService", () => {
         pending: service.create("pending"),
         late: resumed.then(() => service.create("late")),
       }),
-      { type: "test" },
+      { type: "test", moduleRef },
     );
 
     await expect(stat(await pending)).rejects.toMatchObject({ code: "ENOENT" });
@@ -122,6 +129,7 @@ describe("TemporaryDirectoryService", () => {
         async () =>
           await RequestContext.run(async () => await service.create(), {
             type: "test",
+            moduleRef,
           }),
       ),
     );

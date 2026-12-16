@@ -85,7 +85,7 @@ export class BillingModule {}
 | CLI commands (`nb`)          | `"command"` | `@nest-boot/command` `CommandFactory.run()`                                   |
 | Interactive REPL             | `"command"` | `@nest-boot/repl` `ReplCommand` (`nb repl`)                                   |
 
-Only standalone custom scripts outside those entry points need an explicit `await RequestContext.run(fn, { type: "worker", parent: null })`.
+Only standalone custom scripts outside those entry points need an explicit `await RequestContext.run(fn, { type: "worker", moduleRef: app.get(ModuleRef), parent: null })`.
 
 ## 4. Defense-in-Depth Multi-Tenancy: CASL + PostgreSQL RLS
 

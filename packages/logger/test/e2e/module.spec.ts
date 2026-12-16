@@ -10,6 +10,7 @@ import {
   Res,
   type Type,
 } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { Response } from "express";
 
@@ -18,7 +19,6 @@ import {
   LoggerModule,
   type LoggerModuleOptions,
 } from "../../src/index.js";
-import { LoggerCoreModule } from "../../src/logger-core.module.js";
 
 @Injectable()
 class ConfiguredLoggerConsumer {
@@ -49,6 +49,53 @@ describe("LoggerModule - e2e", () => {
   afterEach(async () => {
     await app?.close();
     app = undefined;
+  });
+
+  it("keeps concurrent applications' logger streams separate across shutdown", async () => {
+    const open = async () => {
+      const output: string[] = [];
+      const container = await Test.createTestingModule({
+        imports: [LoggerModule.forRoot({ stream: createOutputStream(output) })],
+        providers: [ConfiguredLoggerConsumer],
+      }).compile();
+      await container.init();
+      const { logger } = container.get(ConfiguredLoggerConsumer);
+      const moduleRef = container.get(ModuleRef);
+      return {
+        container,
+        output,
+        log: (msg: string) =>
+          RequestContext.run(
+            () => {
+              logger.log(msg);
+            },
+            {
+              type: "queue",
+              moduleRef,
+              id: msg,
+            },
+          ),
+      };
+    };
+    const a = await open();
+    try {
+      const b = await open();
+      try {
+        await Promise.all([a.log("first"), b.log("second")]);
+      } finally {
+        await b.container.close();
+      }
+      await a.log("after close");
+      expect(parseRecords(a.output).map((record) => record.ctx)).toEqual([
+        { type: "queue", id: "first" },
+        { type: "queue", id: "after close" },
+      ]);
+      expect(parseRecords(b.output).map((record) => record.ctx)).toEqual([
+        { type: "queue", id: "second" },
+      ]);
+    } finally {
+      await a.container.close();
+    }
   });
 
   it("defaults context to the consumer class name and allows overriding it", async () => {
@@ -89,7 +136,7 @@ describe("LoggerModule - e2e", () => {
           secret: "queue-secret",
         });
       },
-      { id: "queue-context", type: "queue" },
+      { id: "queue-context", type: "queue", moduleRef: app?.get(ModuleRef) },
     );
 
     const records = parseRecords(output);
@@ -126,7 +173,7 @@ describe("LoggerModule - e2e", () => {
     expect(records.every((record) => !("time" in record))).toBe(true);
   });
 
-  it("honors disabled logging across sync, async, and direct construction", async () => {
+  it("honors disabled logging across sync and async configuration", async () => {
     const syncOutput: string[] = [];
     const syncLogger = await createConfiguredLogger({
       enabled: false,
@@ -137,7 +184,7 @@ describe("LoggerModule - e2e", () => {
       () => {
         syncLogger.log("inside queue context");
       },
-      { type: "queue" },
+      { type: "queue", moduleRef: app?.get(ModuleRef) },
     );
     expect(syncOutput).toEqual([]);
     const output: string[] = [];
@@ -157,24 +204,9 @@ describe("LoggerModule - e2e", () => {
       () => {
         asyncLogger.log("inside queue context");
       },
-      { type: "queue" },
+      { type: "queue", moduleRef: app?.get(ModuleRef) },
     );
     expect(useFactory).toHaveBeenCalledTimes(1);
-    expect(output).toEqual([]);
-
-    class Worker {}
-    const directModule = new LoggerCoreModule({
-      enabled: false,
-      stream: createOutputStream(output),
-    });
-    directModule.onModuleInit();
-
-    await RequestContext.run(
-      () => {
-        new Logger(new Worker()).log("directly constructed logger");
-      },
-      { type: "queue" },
-    );
     expect(output).toEqual([]);
   });
 

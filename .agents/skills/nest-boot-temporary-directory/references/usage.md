@@ -69,12 +69,13 @@ If invoking `TemporaryDirectoryService` outside HTTP, GraphQL, `@nest-boot/queue
 
 ```ts
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 
 await RequestContext.run(
   async () => {
     await archiveImportService.stageAndUploadReport(workspace, stream);
   },
-  { type: "import-worker", parent: null },
+  { type: "import-worker", parent: null, moduleRef: app.get(ModuleRef) },
 );
 ```
 

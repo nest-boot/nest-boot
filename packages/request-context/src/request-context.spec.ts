@@ -7,6 +7,7 @@ import { InvalidClassScopeException } from "@nestjs/core/errors/exceptions/inval
 import { UnknownElementException } from "@nestjs/core/errors/exceptions/unknown-element.exception";
 
 import { RequestContext } from "./request-context.js";
+import { RequestContextMiddlewareManager } from "./request-context-middleware.manager.js";
 
 describe("RequestContext", () => {
   class Provider {}
@@ -755,6 +756,16 @@ describe("RequestContext", () => {
   });
 
   describe("run", () => {
+    let manager: RequestContextMiddlewareManager;
+    const moduleRef = {
+      get: (token: unknown) =>
+        token === RequestContextMiddlewareManager ? manager : undefined,
+    } as unknown as ModuleRef;
+
+    beforeEach(() => {
+      manager = new RequestContextMiddlewareManager();
+    });
+
     it("throws when called without a parent context and without a type", async () => {
       await expect(RequestContext.run(() => undefined)).rejects.toThrow(
         "Request context type is required without a parent context",
@@ -766,46 +777,40 @@ describe("RequestContext", () => {
 
     it("inherits from the active context by default and skips middlewares", async () => {
       const middleware = vi.fn();
-      RequestContext.registerMiddleware("run-inherit-test", (_ctx, next) => {
+      manager.use("run-inherit-test", (_ctx, next) => {
         middleware();
         return next();
       });
 
-      try {
-        await RequestContext.run(
-          async (parent) => {
-            parent.set("shared", "from-parent");
-            parent.set("overridden", "parent-value");
+      await RequestContext.run(
+        async (parent) => {
+          parent.set("shared", "from-parent");
+          parent.set("overridden", "parent-value");
 
-            expect(middleware).toHaveBeenCalledTimes(1);
+          expect(middleware).toHaveBeenCalledTimes(1);
 
-            await RequestContext.run((child) => {
-              expect(child).not.toBe(parent);
-              expect(child.parent).toBe(parent);
-              expect(child.id).toBe(parent.id);
-              expect(child.type).toBe(parent.type);
-              expect(RequestContext.current()).toBe(child);
-              expect(RequestContext.get("shared")).toBe("from-parent");
+          await RequestContext.run((child) => {
+            expect(child).not.toBe(parent);
+            expect(child.parent).toBe(parent);
+            expect(child.id).toBe(parent.id);
+            expect(child.type).toBe(parent.type);
+            expect(RequestContext.current()).toBe(child);
+            expect(RequestContext.get("shared")).toBe("from-parent");
 
-              RequestContext.set("overridden", "child-value");
-              RequestContext.set("child-only", "isolated");
+            RequestContext.set("overridden", "child-value");
+            RequestContext.set("child-only", "isolated");
 
-              expect(RequestContext.get("overridden")).toBe("child-value");
-              expect(RequestContext.get("child-only")).toBe("isolated");
-            });
+            expect(RequestContext.get("overridden")).toBe("child-value");
+            expect(RequestContext.get("child-only")).toBe("isolated");
+          });
 
-            expect(middleware).toHaveBeenCalledTimes(1);
-            expect(RequestContext.current()).toBe(parent);
-            expect(RequestContext.get("overridden")).toBe("parent-value");
-            expect(RequestContext.get("child-only")).toBeUndefined();
-          },
-          { id: "root-id", type: "http" },
-        );
-      } finally {
-        RequestContext.registerMiddleware("run-inherit-test", (_ctx, next) =>
-          next(),
-        );
-      }
+          expect(middleware).toHaveBeenCalledTimes(1);
+          expect(RequestContext.current()).toBe(parent);
+          expect(RequestContext.get("overridden")).toBe("parent-value");
+          expect(RequestContext.get("child-only")).toBeUndefined();
+        },
+        { id: "root-id", type: "http", moduleRef },
+      );
     });
 
     it("allows child contexts to override type and id while still inheriting values", async () => {
@@ -823,26 +828,23 @@ describe("RequestContext", () => {
             { id: "child-id", type: "sub-task" },
           );
         },
-        { id: "root-id", type: "http" },
+        { id: "root-id", type: "http", moduleRef },
       );
     });
 
     it("detaches into a new root context and runs middlewares when parent is null", async () => {
       const seenTypes: string[] = [];
-      RequestContext.registerMiddleware(
-        "run-detach-test",
-        async (ctx, next) => {
-          seenTypes.push(ctx.type);
-          return await next();
-        },
-      );
+      manager.use("run-detach-test", async (ctx, next) => {
+        seenTypes.push(ctx.type);
+        return await next();
+      });
 
-      try {
-        await RequestContext.run(
-          async (outer) => {
-            outer.set("outer-only", "secret");
+      await RequestContext.run(
+        async (outer) => {
+          outer.set("outer-only", "secret");
 
-            await RequestContext.run(
+          await RequestContext.run(() =>
+            RequestContext.run(
               (detached) => {
                 expect(detached.parent).toBeUndefined();
                 expect(detached.id).not.toBe(outer.id);
@@ -850,109 +852,99 @@ describe("RequestContext", () => {
                 expect(detached.get("outer-only")).toBeUndefined();
               },
               { parent: null, type: "job" },
-            );
-          },
-          { type: "http" },
-        );
+            ),
+          );
+        },
+        { type: "http", moduleRef },
+      );
 
-        expect(seenTypes).toEqual(["http", "job"]);
-      } finally {
-        RequestContext.registerMiddleware("run-detach-test", (_ctx, next) =>
-          next(),
-        );
+      expect(seenTypes).toEqual(["http", "job"]);
+    });
+
+    it("uses the explicitly selected application for detached work and no middleware for standalone work", async () => {
+      const other = new RequestContextMiddlewareManager();
+      const otherRef = {
+        get: (token: unknown) =>
+          token === RequestContextMiddlewareManager ? other : undefined,
+      } as unknown as ModuleRef;
+      const calls: string[] = [];
+      for (const [name, owner] of [
+        ["first", manager],
+        ["second", other],
+      ] as const) {
+        owner.use("probe", (_ctx, next) => {
+          calls.push(name);
+          return next();
+        });
       }
+      await RequestContext.run(
+        () =>
+          RequestContext.run(() => calls.push("detached"), {
+            parent: null,
+            type: "job",
+            moduleRef: otherRef,
+          }),
+        { type: "http", moduleRef },
+      );
+      await RequestContext.run(() => calls.push("standalone"), { type: "job" });
+      expect(calls).toEqual(["first", "second", "detached", "standalone"]);
     });
 
     it("inherits from a custom parent context when explicitly provided", async () => {
       const middleware = vi.fn();
-      RequestContext.registerMiddleware(
-        "run-custom-parent-test",
-        (_ctx, next) => {
-          middleware();
-          return next();
+      manager.use("run-custom-parent-test", (_ctx, next) => {
+        middleware();
+        return next();
+      });
+
+      const customParent = new RequestContext({
+        id: "custom-parent-id",
+        moduleRef,
+        type: "queue",
+      });
+      customParent.set("source", "custom-parent");
+
+      await RequestContext.run(
+        (child) => {
+          expect(child.parent).toBe(customParent);
+          expect(child.id).toBe("custom-parent-id");
+          expect(child.type).toBe("queue");
+          expect(child.get("source")).toBe("custom-parent");
         },
+        { parent: customParent },
       );
 
-      try {
-        const customParent = new RequestContext({
-          id: "custom-parent-id",
-          type: "queue",
-        });
-        customParent.set("source", "custom-parent");
-
-        await RequestContext.run(
-          (child) => {
-            expect(child.parent).toBe(customParent);
-            expect(child.id).toBe("custom-parent-id");
-            expect(child.type).toBe("queue");
-            expect(child.get("source")).toBe("custom-parent");
-          },
-          { parent: customParent },
-        );
-
-        expect(middleware).not.toHaveBeenCalled();
-      } finally {
-        RequestContext.registerMiddleware(
-          "run-custom-parent-test",
-          (_ctx, next) => next(),
-        );
-      }
+      expect(middleware).not.toHaveBeenCalled();
     });
 
     it("runs an explicit RequestContext instance directly and skips middlewares when it has a parent", async () => {
       const seenIds: string[] = [];
-      RequestContext.registerMiddleware(
-        "run-instance-test",
-        async (ctx, next) => {
-          seenIds.push(ctx.id);
-          return await next();
-        },
-      );
+      manager.use("run-instance-test", async (ctx, next) => {
+        seenIds.push(ctx.id);
+        return await next();
+      });
 
-      try {
-        const root = new RequestContext({ id: "explicit-root", type: "job" });
-        root.set("preset", "before-middleware");
+      const root = new RequestContext({
+        id: "explicit-root",
+        type: "job",
+        moduleRef,
+      });
+      root.set("preset", "before-middleware");
 
-        await RequestContext.run(async (ctx) => {
-          expect(ctx).toBe(root);
-          expect(ctx.get("preset")).toBe("before-middleware");
+      await RequestContext.run(async (ctx) => {
+        expect(ctx).toBe(root);
+        expect(ctx.get("preset")).toBe("before-middleware");
 
-          const child = new RequestContext({ parent: root });
-          await RequestContext.run((childCtx) => {
-            expect(childCtx).toBe(child);
-            expect(childCtx.id).toBe("explicit-root");
-            expect(childCtx.type).toBe("job");
-            expect(childCtx.get("preset")).toBe("before-middleware");
-          }, child);
-        }, root);
+        const child = new RequestContext({ parent: root });
+        await RequestContext.run((childCtx) => {
+          expect(childCtx).toBe(child);
+          expect(childCtx.id).toBe("explicit-root");
+          expect(childCtx.type).toBe("job");
+          expect(childCtx.get("preset")).toBe("before-middleware");
+        }, child);
+      }, root);
 
-        expect(seenIds).toEqual(["explicit-root"]);
-      } finally {
-        RequestContext.registerMiddleware("run-instance-test", (_ctx, next) =>
-          next(),
-        );
-      }
-    });
-
-    it("rolls back middleware registration when a circular dependency is detected", () => {
-      RequestContext.registerMiddleware("cycle-a", (_ctx, next) => next(), [
-        "cycle-b",
-      ]);
-
-      try {
-        expect(() => {
-          RequestContext.registerMiddleware("cycle-b", (_ctx, next) => next(), [
-            "cycle-a",
-          ]);
-        }).toThrow("Circular dependency detected:");
-
-        expect(() => {
-          RequestContext.registerMiddleware("cycle-b", (_ctx, next) => next());
-        }).not.toThrow();
-      } finally {
-        RequestContext.registerMiddleware("cycle-a", (_ctx, next) => next());
-        RequestContext.registerMiddleware("cycle-b", (_ctx, next) => next());
-      }
+      expect(seenIds).toEqual(["explicit-root"]);
     });
   });
 });

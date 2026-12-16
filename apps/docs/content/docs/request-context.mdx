@@ -143,7 +143,9 @@ export class LocaleCookieService {
 `RequestContext.run(callback, options?)` controls whether asynchronous work inherits from the active context or starts a clean root lifecycle:
 
 1. **Child context (`parent: undefined`, the default when a context is active)**: Inherits `id`, `type`, stored values, aliases, and `ModuleRef` from the active parent context. Local `set()`, `delete()`, and `reset()` calls stay isolated to the child, and root `RequestContext` middlewares are **not** re-executed.
-2. **Detached root context (`{ type, parent: null }`)**: Breaks inheritance from any active parent context, generates a new UUID `id` (unless `id` is provided), requires an explicit `type`, and runs the full registered `RequestContext` middleware stack (creating fresh database `EntityManager` forks and logger scopes).
+2. **Detached root context (`{ type, parent: null }`)** requires a `type`. It keeps the active application's `ModuleRef` and runs that application's middleware again. It starts with fresh values, aliases and ID. Pass `moduleRef` to select a different application or `id` to supply an identifier.
+
+In a standalone worker or test, use `RequestContext.run(fn, { type: "worker", moduleRef: app.get(ModuleRef) })` to run the application's middleware. Without an active context or an explicit `moduleRef`, a root context provides local storage only. It creates no database session, logger scope or temporary directory.
 
 ```ts title="src/app/sync/services/catalog-sync.service.ts"
 import { RequestContext } from "@nest-boot/request-context";
@@ -177,11 +179,11 @@ export class CatalogSyncService {
 
 ## Ordered `RequestContext` Middlewares
 
-Register lifecycle hooks that wrap every **root** `RequestContext` (`"http"`, `"queue"`, `"command"`, and detached `parent: null` runs) with `RequestContext.registerMiddleware(name, middleware, dependencies?)`:
+Import `RequestContextModule`, inject `RequestContextMiddlewareManager` in the module constructor and call `use(name, middleware, dependencies?)`. Each Nest application runs only its own root middleware and releases its registrations on shutdown.
 
 - **`name`**: Unique middleware identifier (re-registering the same name replaces the previous entry).
 - **`middleware`**: Async function `(ctx, next) => Promise<T>` wrapping downstream execution.
-- **`dependencies`**: Optional array of middleware names that must run **before** this middleware. `RequestContext` topologically sorts the stack on registration and throws immediately if a circular dependency is introduced.
+- **`dependencies`**: Optional array of middleware names that must run **before** this middleware. `RequestContextMiddlewareManager` topologically sorts the stack on registration and throws immediately if a circular dependency is introduced.
 
 <Callout type="info" title="Ordering after the database middleware">
   `@nest-boot/database` registers its `EntityManager` fork middleware under the
@@ -191,13 +193,16 @@ Register lifecycle hooks that wrap every **root** `RequestContext` (`"http"`, `"
 
 ```ts title="src/app/tenancy/tenancy.module.ts"
 import { EntityManager } from "@mikro-orm/core";
-import { RequestContext } from "@nest-boot/request-context";
-import { Module, type OnModuleInit } from "@nestjs/common";
+import {
+  RequestContextMiddlewareManager,
+  RequestContextModule,
+} from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
 
-@Module({})
-export class TenancyModule implements OnModuleInit {
-  onModuleInit(): void {
-    RequestContext.registerMiddleware(
+@Module({ imports: [RequestContextModule] })
+export class TenancyModule {
+  constructor(requestContextMiddlewareManager: RequestContextMiddlewareManager) {
+    requestContextMiddlewareManager.use(
       "tenancy-trace",
       async (ctx, next) => {
         const em = ctx.get(EntityManager);

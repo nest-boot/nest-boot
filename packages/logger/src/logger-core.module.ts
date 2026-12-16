@@ -1,17 +1,11 @@
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import {
   REQUEST,
-  RequestContext,
+  RequestContextMiddlewareManager,
   RequestContextModule,
   RESPONSE,
 } from "@nest-boot/request-context";
-import {
-  Inject,
-  Module,
-  type OnModuleInit,
-  Optional,
-  type Provider,
-} from "@nestjs/common";
+import { Inject, Module, type Provider } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
 import type { Request, Response } from "express";
 import type { Options } from "pino-http";
@@ -54,31 +48,17 @@ const pinoHttpProvider: Provider<PinoHttpLogger> = {
   ],
   exports: [Logger],
 })
-export class LoggerCoreModule implements OnModuleInit {
+export class LoggerCoreModule {
   /**
-   * Configured pino-http middleware shared by all logger paths.
-   * @internal
-   */
-  @Optional()
-  @Inject(PINO_HTTP)
-  private loggerMiddleware?: PinoHttpLogger;
-
-  /**
-   * Creates a new LoggerCoreModule instance.
-   * @param options - Resolved pino-http configuration options
+   * Registers the configured Pino instance for each root context in this application.
+   * @param requestContextMiddlewareManager - Application context middleware.
+   * @param loggerMiddleware - Configured HTTP logger.
    */
   constructor(
-    @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: Options,
-  ) {}
-
-  /** Sets up the pino-http logger and registers it in the request context middleware. */
-  onModuleInit(): void {
-    const loggerMiddleware =
-      this.loggerMiddleware ?? (this.loggerMiddleware = pinoHttp(this.options));
-    const logger = loggerMiddleware.logger;
-
-    RequestContext.registerMiddleware("logger", async (ctx, next) => {
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
+    @Inject(PINO_HTTP) loggerMiddleware: PinoHttpLogger,
+  ) {
+    requestContextMiddlewareManager.use("logger", async (ctx, next) => {
       const req = ctx.get<Request>(REQUEST);
       const res = ctx.get<Response>(RESPONSE);
 
@@ -91,7 +71,7 @@ export class LoggerCoreModule implements OnModuleInit {
       } else {
         ctx.set(
           PINO_LOGGER,
-          logger.child({
+          loggerMiddleware.logger.child({
             ctx: { id: ctx.id, type: ctx.type },
           }),
         );

@@ -2,6 +2,7 @@ import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import {
@@ -74,6 +75,7 @@ it("reconciles only the files visible to each concurrent workspace task", async 
       fixtures.map(([workspaceId]) =>
         RequestContext.run(() => scheduler.dispatchFileImports(), {
           type: "queue",
+          moduleRef: app.get(ModuleRef),
           id: workspaceId,
         }),
       ),

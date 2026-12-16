@@ -110,7 +110,7 @@ export class ReportImportService {
 | [`@nest-boot/command`](/docs/command) `@Command` CLI 命令                                                       | `"command"`             | 是（`CommandFactory.run`）       |
 | 自定义独立脚本、后台循环或原生 TCP/Kafka 消费者                                                                 | 自定义（如 `"worker"`） | 需手动调用 `RequestContext.run`  |
 
-仅在上述框架内置入口之外编写自定义独立 Worker 或脚本时，才需要显式使用 `RequestContext.run` 创建根上下文（指定 `parent: null` 可确保完整执行根中间件并在退出时释放临时目录）：
+在独立 Worker 中，将注入的 `ModuleRef` 传给 `RequestContext.run`，让当前应用的中间件负责临时目录的创建和清理。设置 `parent: null` 可以确保每次任务都有独立的根上下文。
 
 ```ts title="src/app/report/services/report-batch-runner.service.ts"
 import type { Readable } from "node:stream";
@@ -118,12 +118,16 @@ import type { Readable } from "node:stream";
 import type { Workspace } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 
 import { ReportImportService } from "./report-import.service.js";
 
 @Injectable()
 export class ReportBatchRunnerService {
-  constructor(private readonly reportImportService: ReportImportService) {}
+  constructor(
+    private readonly reportImportService: ReportImportService,
+    private readonly moduleRef: ModuleRef,
+  ) {}
 
   async runStandaloneImport(
     workspace: Workspace,
@@ -134,6 +138,7 @@ export class ReportBatchRunnerService {
         await this.reportImportService.stageAndUploadCsv(workspace, stream);
       },
       {
+        moduleRef: this.moduleRef,
         parent: null,
         type: "worker",
       },

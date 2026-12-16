@@ -177,7 +177,7 @@ export class OrderService {
 `this.logger.assign({ orderId })` merges key-value pairs into the active `RequestContext`. Every subsequent log emitted anywhere in the same HTTP request, GraphQL operation, `@nest-boot/queue` job, `@nest-boot/schedule` cron run, or `@nest-boot/command` CLI execution—including the final `pino-http` request completion log—automatically includes `orderId`.
 
 <Callout type="warn">
-  - **`RequestContext` required**: `this.logger.assign(...)` delegates to `RequestContext.set(...)` and **throws an error if no `RequestContext` is active**. In custom standalone background loops outside HTTP, queues, schedulers, or CLI commands, wrap the unit of work in `await RequestContext.run(async () => { ... }, { type: "worker" })` first.
+  - **`RequestContext` required**: `this.logger.assign(...)` delegates to `RequestContext.set(...)` and **throws an error if no `RequestContext` is active**. In custom standalone background loops outside HTTP, queues, schedulers, or CLI commands, wrap the unit of work in `await RequestContext.run(async () => { ... }, { type: "worker", moduleRef: app.get(ModuleRef) })` first.
   - **Never attach PII or credentials**: Never pass passwords, API keys, JWTs, OAuth tokens, session cookies, credit card numbers, or raw untrusted payloads into `assign()` or structured log fields.
 </Callout>
 
