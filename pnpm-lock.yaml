@@ -1367,9 +1367,6 @@ importers:
       '@mikro-orm/postgresql':
         specifier: 7.2.13
         version: 7.2.13
-      '@mikro-orm/reflection':
-        specifier: 7.2.13
-        version: 7.2.13
       '@nest-boot/command':
         specifier: workspace:^
         version: link:../command

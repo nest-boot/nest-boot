@@ -1,12 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { EntityManager, type ForkOptions, MikroORM, t } from "@mikro-orm/core";
-import {
-  Entity,
-  PrimaryKey,
-  Property,
-  ReflectMetadataProvider,
-} from "@mikro-orm/decorators/legacy";
+import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 import type { TestingModule } from "@nestjs/testing";
@@ -62,7 +57,6 @@ describe("native RLS with PGlite", () => {
             driver: PgliteDriver,
             dbName: "memory://",
             entities: [Record],
-            metadataProvider: ReflectMetadataProvider,
             session,
           }),
         }),

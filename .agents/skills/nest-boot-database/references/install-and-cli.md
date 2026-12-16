@@ -6,7 +6,7 @@ Install `@nest-boot/database`, MikroORM `^7.2.13` peers, and either `@mikro-orm/
 
 ```bash
 pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/request-context \
-  @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs @mikro-orm/reflection @mikro-orm/sql \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs @mikro-orm/sql \
   @mikro-orm/postgresql
 ```
 
@@ -19,7 +19,9 @@ Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRoot(options)` / `for
 - **PostgreSQL**: `DATABASE_URL=postgres://user:pass@localhost:5432/app` (supports `sslmode=disable|require|verify-ca|verify-full`, `sslrootcert`, `sslcert`, `sslkey`).
 - **PGlite**: `DATABASE_URL=file:///absolute/path/to/db` or `DATABASE_URL=memory://`.
 
-Built-in defaults include `dataloader: DataloaderType.ALL`, `entityRepository: EntityRepository`, `findOneOrFailHandler` throwing NestJS `NotFoundException`, `timezone: "UTC"`, `metadataProvider: TsMorphMetadataProvider`, `metadataCache: { enabled: false }` (required when using RLS `policies` callbacks), `autoLoadEntities: true`, and `healthCheck: true`.
+Set scalar types, nullable columns and relation targets explicitly. The default provider reads decorator metadata directly. Use `eslint --fix` to align supported decorators and enable `ref: true` on to-one relations typed as `Ref<T>`.
+
+Built-in defaults include `dataloader: DataloaderType.ALL`, `entityRepository: EntityRepository`, `findOneOrFailHandler` throwing NestJS `NotFoundException`, `timezone: "UTC"`, `metadataProvider: MetadataProvider`, `metadataCache: { enabled: false }` (required when using RLS `policies` callbacks), `autoLoadEntities: true`, and `healthCheck: true`.
 
 When customizing root options asynchronously (for example, configuring RLS `session` callbacks), pass `driver` at the top level of `forRootAsync`:
 
