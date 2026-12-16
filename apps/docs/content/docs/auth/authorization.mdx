@@ -220,7 +220,7 @@ Because `createSessionContext()` and `AuthMiddleware` initialize unset session v
 When an entity needs finer-grained visibility _inside_ a workspace (for example, shared workspace notes vs private member notes), layer a `type: "restrictive"` policy (`AND`-combined with `mixinWorkspace`'s permissive workspace policy):
 
 ```ts title="src/app/issue/entities/issue.entity.ts"
-import { type Ref, t } from "@mikro-orm/core";
+import { type Opt, type Ref, t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import {
   mixinWorkspace,
@@ -267,12 +267,9 @@ export class Issue extends mixinWorkspace(BaseEntity) {
     description: "Whether this issue is visible only to its reporter.",
   })
   @Property({ type: t.boolean, default: false })
-  isPrivateDraft = false;
+  isPrivateDraft: Opt<boolean> = false;
 
-  @WorkspaceManyToOne(() => Project, {
-    nullable: true,
-    deleteRule: "set null",
-  })
+  @WorkspaceManyToOne(() => Project, { nullable: true })
   project: Ref<Project> | null = null;
 
   @WorkspaceManyToOne(() => WorkspaceMember, {

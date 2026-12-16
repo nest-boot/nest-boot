@@ -2,12 +2,13 @@
 
 ## Dependencies
 
-Install `@nest-boot/database`, MikroORM `^7.2.13` peers, and either `@mikro-orm/postgresql` or `@mikro-orm/pglite` (do **not** install `@mikro-orm/cli`; `@mikro-orm/migrations` and `@mikro-orm/seeder` are bundled by `@nest-boot/database`):
+Install `@nest-boot/database`, MikroORM `^7.2.13` peers, and either `@mikro-orm/postgresql` or `@mikro-orm/pglite`. The `nb database` commands run through `AppModule` without `@mikro-orm/cli`. Declare `@mikro-orm/migrations` and `@mikro-orm/seeder` directly in the application when importing them from migrations and seeders.
 
 ```bash
-pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/request-context \
-  @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs @mikro-orm/sql \
-  @mikro-orm/postgresql
+pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/graphql \
+  @nest-boot/middleware @nest-boot/request-context \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs \
+  @mikro-orm/sql @mikro-orm/postgresql graphql
 ```
 
 ## Module Registration

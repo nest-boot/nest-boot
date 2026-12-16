@@ -10,7 +10,7 @@
         "Uses bufferLogs: true and app.useLogger(await app.resolve(Logger)) in main.ts",
         "Imports LoggerModule directly in PaymentModule rather than creating a @Global() wrapper module",
         "Injects Logger from @nest-boot/logger (relying on automatic INQUIRER context) and calls logger.assign({ workspaceId, paymentId })",
-        "Configures redact including req.headers.authorization, req.headers.cookie, and req.headers['x-gateway-key'] and serializes caught errors under err"
+        "Covers x-gateway-key alongside credential headers, response cookies and sensitive query fields, using wildcards or explicit paths, and serializes caught errors under err"
       ]
     },
     {

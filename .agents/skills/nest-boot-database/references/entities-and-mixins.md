@@ -71,7 +71,7 @@ export class Issue extends mixinPosition(mixinWorkspace(BaseEntity)) {
   @Property({ type: t.integer, nullable: true })
   estimate: number | null = null;
 
-  @WorkspaceManyToOne(() => Project, { nullable: true, deleteRule: "set null" })
+  @WorkspaceManyToOne(() => Project, { nullable: true })
   project: Ref<Project> | null = null;
 
   @Index({ type: "fulltext" })
@@ -85,11 +85,11 @@ export class Issue extends mixinPosition(mixinWorkspace(BaseEntity)) {
 Name entity capability interfaces `HasXxx` (for example `HasPosition`, `HasSoftDelete`, `HasUser`, `HasWorkspace`, and `HasWorkspaceMember`). Use `WithXxx` for composed types such as `WithLoadBy` and for generated class names such as `BaseEntityWithPosition`.
 
 - **Fractional ordering (`mixinPosition` & `generatePositions`)**:
-  `mixinPosition(BaseEntity)` adds `position: string` (`TEXT COLLATE "C"` with ASCII Base-94 check constraint). Allocate keys between neighbors with `const [pos] = generatePositions(prevPos, nextPos)` (or `generatePositions(prev, next, count)` for bulk inserts). Custom secondary sort columns (such as `subIssuePosition`) should also specify `columnType: 'text collate "C"'`.
+  `mixinPosition(BaseEntity)` adds `position: string` (`TEXT COLLATE "C"` with ASCII Base-94 check constraint). Use `undefined` for a missing neighbor. Allocate keys between neighbors with `const [pos] = generatePositions(prevPos, nextPos)` (or `generatePositions(prev, next, count)` for bulk inserts). Custom secondary sort columns (such as `subIssuePosition`) should also specify `columnType: 'text collate "C"'`.
 - **Soft delete (`mixinSoftDelete`)**:
   `mixinSoftDelete(BaseEntity)` adds indexed `deletedAt: Date | null` and attaches restrictive RLS policies hiding soft-deleted rows and blocking physical `DELETE`. Pass `{ policies: false }` if regular authenticated users need recycle-bin access to query and restore deleted rows.
 - **Multi-tenant scoping (`mixinTenant` & `@TenantManyToOne`)**:
-  For custom tenant models outside `@nest-boot/auth`, `mixinTenant(BaseEntity, { property: { entity: () => Tenant, name: "tenant" } })` adds the tenant `Ref`, composite `UNIQUE (tenant_id, id)`, `BEFORE INSERT` default from `app.tenant.id`, and RLS policy. Pair with `@TenantManyToOne(() => Target)` to enforce same-tenant composite foreign keys `(target_id, tenant_id) -> (id, tenant_id)`. (When using `@nest-boot/auth`, prefer `mixinWorkspace` / `mixinUser` / `mixinWorkspaceMember` and `@WorkspaceManyToOne` / `@UserManyToOne`; see `nest-boot-row-level-security`.)
+  For custom tenant models outside `@nest-boot/auth`, `mixinTenant(BaseEntity, { property: { entity: () => Tenant, name: "tenant" } })` adds the tenant `Ref`, composite `UNIQUE (tenant_id, id)`, `BEFORE INSERT` default from `app.tenant.id`, and RLS policy. Use `tenantFieldName` for a custom shared column. Composite tenant relations reject `set null` because it would also clear the tenant column. Pair with `@TenantManyToOne(() => Target)` to enforce same-tenant composite foreign keys `(target_id, tenant_id) -> (id, tenant_id)`. (When using `@nest-boot/auth`, prefer `mixinWorkspace` / `mixinUser` / `mixinWorkspaceMember` and `@WorkspaceManyToOne` / `@UserManyToOne`; see `nest-boot-row-level-security`.)
 - **Full-text search (`@SearchableProperty`)**:
   Maintains a pre-tokenized `tsvector` column from the listed source properties (`tokenizer`, `onFullTextCreate`, `onFullTextUpdate`). Pair with `@Index({ type: "fulltext" })` and `ConnectionBuilder.addField({ ..., fulltext: "searchableText" })`.
 - **pgvector (`VectorType`)**:

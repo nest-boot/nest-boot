@@ -14,7 +14,7 @@ export default createRule<[], "useNestBootLogger">({
     schema: [],
     messages: {
       useNestBootLogger:
-        'Import "Logger" (and "LoggerModule") from "@nest-boot/logger" instead of "@nestjs/common" so logs correlate with RequestContext.',
+        'Import "Logger" from "@nest-boot/logger" instead of "@nestjs/common" so logs correlate with RequestContext.',
     },
   },
   create(context) {

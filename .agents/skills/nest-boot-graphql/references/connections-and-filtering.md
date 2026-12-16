@@ -45,9 +45,9 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
     sortable: true,
   })
   .addField({
-    field: "due_at",
+    field: "started_at",
     type: "date",
-    replacement: "dueAt",
+    replacement: "startedAt",
     sortable: true,
   })
   .addField({

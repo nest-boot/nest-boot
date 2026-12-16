@@ -6,7 +6,7 @@ description: "通过 CLI 打开 Nest 交互式会话，整个会话共享一个�
 在 [CLI](/docs/command) 加载的应用模块中注册 `ReplCommand`。CLI 只启动一次 Nest，所有交互操作共享同一个 `command` 请求上下文。
 
 ```sh
-pnpm add @nest-boot/repl @nest-boot/command @nest-boot/common @nest-boot/request-context
+pnpm add @nest-boot/repl @nest-boot/command @nest-boot/request-context @nest-boot/middleware
 ```
 
 ```ts title="src/app/app.module.ts"

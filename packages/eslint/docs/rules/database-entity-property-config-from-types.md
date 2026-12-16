@@ -2,8 +2,6 @@
 
 📝 Enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties.
 
-💼 This rule is enabled in the ✅ `recommended` config.
-
 🔧 This rule is automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/latest/user-guide/command-line-interface#--fix).
 
 💭 This rule requires [type information](https://typescript-eslint.io/linting/typed-linting).

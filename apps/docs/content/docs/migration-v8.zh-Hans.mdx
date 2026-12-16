@@ -43,8 +43,8 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 
 - 在注入 `ConfigService` 的模块中直接导入静态 `ConfigModule`。从早期 v8 版本升级时，将 `ConfigModule.forRoot()` 和 `ConfigModule.forRootAsync()` 替换为模块类，将 `forFeature(registerAs(...))` 配置工厂和启动校验迁入应用自己的 provider。将原来放在 `.testing.env` 的配置移至测试进程环境或工作目录下的 `.env`，原有的 `${VAR}` 引用需改为实际值。移除 `get` 和 `getOrThrow` 的泛型参数。将 `get("PORT", 4000)` 等调用的默认值改为字符串，需要数字时再显式转换，例如 `Number(config.get("PORT", "4000"))`。[环境配置](/docs/config)
 - 将 `CryptModule`、`HashModule`、`I18nModule`、`LoggerModule`、`MailerModule`、`RedisModule`、`MetricsModule`、`HealthCheckModule`、`ViewModule` 上的 `register()` / `registerAsync()` 统一改为 **`forRoot(options)`** / **`forRootAsync(options)`**。
-- 在 `AppModule` 中至多配置一次根选项（默认环境变量下可直接导入模块类），并在**每个注入其 Provider 的业务模块中显式导入对应模块类**以共享单例。
-- 移除 `main.ts` 中的 `app.useGlobalPipes(new ZodValidationPipe())`，改在 `AppModule` 中导入 `ValidatorModule`（内部通过 `APP_PIPE` 注册全局管道，且 `AuthModule`、`FileModule`、`CustomFieldModule` 已自动导入）。
+- 在 `AppModule` 中直接引入可配置模块时，调用一次 `forRoot()` 或 `forRootAsync(...)`。采用默认配置时也使用 `forRoot()`。需要注入其 Provider 的业务模块直接导入模块类。
+- 移除 `main.ts` 中的 `app.useGlobalPipes(new ZodValidationPipe())`，改在 `AppModule` 中导入 `ValidatorModule.forRoot()`（内部通过 `APP_PIPE` 注册全局管道，且 `AuthModule`、`FileModule`、`CustomFieldModule` 已自动导入）。
 - Database、Redis 和 Queue 默认注册健康指标。在根模块导入 `HealthCheckModule.forRoot()` 即可挂载 `GET /health`。
 
 ## 4. 数据库、自定义仓储、CLI 与原生 RLS
@@ -81,7 +81,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platf
 ## 6. 强类型消息队列（`@nest-boot/queue` 与 `@nest-boot/job-history`）
 
 - 通过 `@Job(QueueClass)` 声明任务，在 `@Processor(JobClass)` 中实现 `process(job)`。
-- **模块导入与 CLI**：在 `AppModule` 以及提供 `@Queue()` 类的每个业务模块中导入 `QueueModule`；如需覆盖队列级配置通过 `super(options)` 传入。使用 `pnpm exec nb queue start` 启动消费者（`queue:migrate` 已移除）。
+- **模块导入与 CLI**：在 `AppModule` 中注册 `QueueModule.forRoot()`，并在提供 `@Queue()` 类的每个业务模块中导入 `QueueModule`；如需覆盖队列级配置通过 `super(options)` 传入。使用 `pnpm exec nb queue start` 启动消费者（`queue:migrate` 已移除）。
 - **任务历史与 GraphQL 查询（`@nest-boot/job-history`）**：安装 `@nest-boot/job-history`、导入 `JobHistoryModule.forRoot()`，并通过 `JobHistoryModule.forFeature([GenerateReportJob])` 注册允许查询历史的任务类；GraphQL 查询由 `job` / `jobs` 迁移为按归属隔离的 `userJob` / `userJobs`、`workspaceJob` / `workspaceJobs` 与 `systemJob` / `systemJobs`。
 
 ## 7. GraphQL 与 ESLint 规则 ID 对照

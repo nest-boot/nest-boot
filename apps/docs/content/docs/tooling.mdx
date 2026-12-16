@@ -8,7 +8,7 @@ description: "Configure @nest-boot/tsconfig and @nest-boot/eslint flat-config pr
 ## Installation
 
 ```bash
-pnpm add -D typescript eslint @types/node vitest @nest-boot/tsconfig @nest-boot/eslint
+pnpm add -D typescript@6 eslint@9 @types/node@24 vitest@5 @nest-boot/tsconfig @nest-boot/eslint
 ```
 
 ## `@nest-boot/tsconfig`
@@ -67,7 +67,7 @@ export default defineConfig([...library]);
 
 ## Custom `nest-boot/*` Rules Reference
 
-All 17 `nest-boot/*` rules are exported by the plugin: 16 are enabled as `"error"` in `nestBoot.configs.recommended` (inherited by `app`, `library`, and `eslint-plugin`), while `nest-boot/logger-no-direct-nestjs-import` is enabled on non-test application source files in `@nest-boot/eslint/app` (leaving `@nest-boot/eslint/library` packages decoupled from `@nest-boot/logger`). `nest-boot/graphql-require-description` is automatically turned `"off"` in test and fixture files (`**/test/**` and `**/*.{spec,spec-d,test,test-d}.*`) via `@nest-boot/eslint/recommended/typescript-tests`.
+The `app`, `library` and `eslint-plugin` presets inherit `nestBoot.configs.recommended`. For TypeScript source, it sets every `nest-boot/*` rule to `"error"` except `nest-boot/logger-no-direct-nestjs-import`. The `app` preset enables that rule in non-test application source. For TypeScript files matching `**/test/**` or `**/*.{spec,spec-d,test,test-d}.*`, the recommended preset disables `nest-boot/graphql-require-description`. For JavaScript files, it enables only `nest-boot/test-layout`.
 
 | Rule                                                     | Autofix | Type-Aware | Enforced Invariant                                                                                                                                                                                                                                                                  |
 | -------------------------------------------------------- | ------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,7 +82,7 @@ All 17 `nest-boot/*` rules are exported by the plugin: 16 are enabled as `"error
 | `nest-boot/graphql-field-config-from-types`              | `--fix` | Yes        | Synchronizes `@Field(() => Type, { nullable })` from TypeScript types, strips `@Field` from ORM relation decorators, and requires explicit `@HideField()` for unexposed properties                                                                                                  |
 | `nest-boot/graphql-field-definite-assignment`            | `--fix` | No         | Requires `!` on uninitialized non-optional `@Field` properties in `@ObjectType`, `@InputType`, and `@ArgsType` classes                                                                                                                                                              |
 | `nest-boot/graphql-no-direct-nestjs-import`              | No      | No         | Requires importing all GraphQL symbols from `@nest-boot/graphql` rather than `@nestjs/graphql`                                                                                                                                                                                      |
-| `nest-boot/graphql-require-description`                  | No      | No         | Requires non-empty `description` metadata on concrete `@ObjectType`, `@InterfaceType`, `@InputType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, named `@Args`, `registerEnumType` (plus `valuesMap`), `createUnionType`, `@Scalar`, and `GraphQLScalarType` |
+| `nest-boot/graphql-require-description`                  | No      | No         | Requires non-empty `description` metadata on concrete `@ObjectType`, `@InterfaceType`, `@InputType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, named `@Args`, `registerEnumType` (plus `valuesMap`), `createDynamicEnumType`, `createUnionType`, `@Scalar`, and `GraphQLScalarType` |
 | `nest-boot/logger-no-direct-nestjs-import`               | No      | No         | Requires importing `Logger` from `@nest-boot/logger` rather than `@nestjs/common` in application source files (enabled in `@nest-boot/eslint/app`)                                                                                                                                  |
 | `nest-boot/queue-processor-name`                         | No      | Yes        | Requires `@Processor(SomeJob)` classes to be named `<Name>Processor`                                                                                                                                                                                                                |
 | `nest-boot/queue-require-module-import`                  | No      | Yes        | Requires importing `QueueModule` in `@Module({ imports })` whenever `@Module({ providers })` registers a `@Queue()` / `BaseQueue` class                                                                                                                                             |

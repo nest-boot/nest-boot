@@ -23,7 +23,7 @@ Record structured Pino logs correlated automatically with `@nest-boot/request-co
    `assign({ orderId, workspaceId })` attaches structured fields to the active `RequestContext`'s child Pino logger so all subsequent logs in that HTTP/GraphQL request, `@nest-boot/queue` job, `@nest-boot/schedule` tick, or `@nest-boot/command` CLI run include them automatically. For standalone callbacks outside an active `RequestContext`, wrap the unit of work in `await RequestContext.run(async () => { ... }, { type: "worker" })` or pass structured bindings as the second argument on the individual log call (`this.logger.log("Order processed", { orderId })`).
 
 5. **Never log secrets, tokens, or raw untrusted payloads.**
-   `@nest-boot/logger` redacts `req.headers.authorization` and `req.headers.cookie` by default. Never pass API keys, passwords, OAuth tokens, JWTs, encrypted secrets, raw webhook signatures, or full PII bodies into `assign()` or log objects; extend `LoggerModule.forRoot({ redact })` when custom headers or payload paths carry sensitive values.
+   Keep secrets and raw payloads out of log messages and bindings. The default paths cover common credential headers and query parameters. Supplying `redact` replaces the full list. Preserve that coverage when protecting custom fields.
 
 ## References
 

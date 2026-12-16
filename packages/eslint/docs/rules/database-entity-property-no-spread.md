@@ -2,8 +2,6 @@
 
 📝 Require explicit options in entity field decorators.
 
-💼 This rule is enabled in the ✅ `recommended` config.
-
 <!-- end auto-generated rule header -->
 
 Requires MikroORM entity field decorators to list every option explicitly instead of spreading shared configuration objects (`...shared`).

@@ -6,8 +6,8 @@ import { GraphQLLoggerCoreModule } from "./graphql-logger-core.module.js";
 /**
  * GraphQL request logging module.
  *
- * Provides an Apollo Server plugin that logs GraphQL operations
- * including query details, variables, and execution timing.
+ * Adds the resolved operation's query hash, name and type to the request logger.
+ * The plugin omits document text and variables.
  */
 @Module({
   imports: [GraphQLLoggerCoreModule],

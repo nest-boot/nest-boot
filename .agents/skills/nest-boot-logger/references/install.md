@@ -27,18 +27,17 @@ import { Module } from "@nestjs/common";
 @Module({
   imports: [
     LoggerModule.forRoot({
-      redact: [
-        "req.headers.authorization",
-        "req.headers.cookie",
-        "req.headers['x-webhook-signature']",
-      ],
+      // This application hides every header and query parameter.
+      redact: ["req.headers.*", "res.headers.*", "req.query.*"],
     }),
   ],
 })
 export class AppModule {}
 ```
 
-Supported `LoggerModuleOptions` (forwarded to `pino-http`): `autoLogging`, `enabled`, `formatters`, `genReqId`, `redact`, `serializers`, `stream`, `timestamp`.
+Supported `LoggerModuleOptions` include `depth` (default `5`, clamped to `0..10`), `autoLogging`, `enabled`, `formatters`, `genReqId`, `redact`, `serializers`, `stream`, `timestamp`.
+
+The default `req` serializer strips the query and fragment from `req.url`. The default redaction paths cover credential headers, response cookies, and common secret fields under `req.query`. A custom `req` serializer or `redact` setting replaces its respective default.
 
 Built-in runtime behaviors:
 

@@ -16,7 +16,11 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/gra
   @mikro-orm/sql @mikro-orm/postgresql graphql
 ```
 
-> **Note**: `@mikro-orm/migrations` and `@mikro-orm/seeder` are bundled directly inside `@nest-boot/database`. Do **not** install `@mikro-orm/cli` or create a separate `mikro-orm.config.ts` file—all schema, migration, and seeder commands run through `nb database` against your NestJS `AppModule`.
+`nb database` runs schema, migration and seeding commands through the application’s `AppModule`. It needs neither `@mikro-orm/cli` nor a standalone `mikro-orm.config.ts`. Declare the following packages as direct dependencies when your own migrations or seeders import them.
+
+```bash
+pnpm add @mikro-orm/migrations @mikro-orm/seeder
+```
 
 For embedded PGlite tests or local sandboxes, install `@mikro-orm/pglite`:
 
@@ -296,9 +300,11 @@ import {
   type FlushEventArgs,
 } from "@mikro-orm/core";
 import { Workspace } from "@nest-boot/auth";
+import { generatePositions } from "@nest-boot/database";
 import { Injectable } from "@nestjs/common";
 
 import { IssueStatus } from "../entities/issue-status.entity.js";
+import { IssueStatusType } from "../enums/issue-status-type.enum.js";
 
 @Injectable()
 export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
@@ -313,6 +319,8 @@ export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
       }
       const status = em.create(IssueStatus, {
         name: "Backlog",
+        type: IssueStatusType.BACKLOG,
+        position: generatePositions()[0],
         workspace: entity,
       });
       uow.computeChangeSet(status);
@@ -414,7 +422,9 @@ For custom tenant models outside `@nest-boot/auth`, `@nest-boot/database` provid
 
 - `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` adds the `Ref<Organization>` relation, a composite `UNIQUE (organization_id, id)` constraint, a `BEFORE INSERT` trigger defaulting `organization_id` from `current_setting('app.organization.id', true)`, and an `authenticated` RLS policy. (When `policy.variable` is omitted, it defaults to `"app.tenant.id"`.)
 - For an entity defined with this mixin, `getResourceOwnerType(Invoice)` returns the `Organization` class. It returns `undefined` for an entity without a tenant mixin and throws if inherited mixins declare different owner types.
-- `@TenantManyToOne(() => Department, { tenant: "organization" })` enables `{ ref: true }` automatically and creates a same-tenant composite foreign key `(department_id, organization_id) -> (id, organization_id)` so cross-tenant references are impossible even at the SQL constraint level.
+- `@TenantManyToOne(() => Department, { tenantFieldName: "organization_id" })` enables `{ ref: true }` automatically and creates a same-tenant composite foreign key `(department_id, organization_id) -> (id, organization_id)` so cross-tenant references are impossible even at the SQL constraint level.
+
+The composite foreign key shares the tenant column. Even a nullable `@TenantManyToOne` rejects `deleteRule: "set null"` because it would clear that column too. To keep the referencing rows, clear the relation before deleting the target.
 
 ```typescript title="src/app/billing/entities/invoice.entity.ts"
 import { type Ref, t } from "@mikro-orm/core";
@@ -433,9 +443,8 @@ export class Invoice extends mixinTenant(BaseEntity, {
   code!: string;
 
   @TenantManyToOne(() => Department, {
-    tenant: "organization",
+    tenantFieldName: "organization_id",
     nullable: true,
-    deleteRule: "set null",
   })
   department: Ref<Department> | null = null;
 }
@@ -553,7 +562,10 @@ export class BoardColumnOrderService {
     prevPosition: string | null,
     nextPosition: string | null,
   ) {
-    const [position] = generatePositions(prevPosition, nextPosition);
+    const [position] = generatePositions(
+      prevPosition ?? undefined,
+      nextPosition ?? undefined,
+    );
     const column = this.boardColumnRepository.create({ title, position });
     await this.em.persist(column).flush();
     return column;

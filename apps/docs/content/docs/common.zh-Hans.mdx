@@ -214,11 +214,11 @@ export const {
 
 | 类型                                            | 校验规则                                                       | 合法示例                         | 非法（求值为 `never`）                     |
 | ----------------------------------------------- | -------------------------------------------------------------- | -------------------------------- | ------------------------------------------ |
-| `LowercaseIdentifier<Value, Separator = never>` | 以 `[a-z]` 开头，由单个 `Separator` 分隔的 `[a-z0-9]` 片段组成 | `"auth"`、`"app.auth.user"`      | `""`、`"1app"`、`"App"`、`"app..user"`     |
+| `LowercaseIdentifier<Value, Separator = never>` | 以 `[a-z]` 开头，由单个 `Separator` 分隔的 `[a-z0-9]` 片段组成 | `"auth"`、`"app.auth.user"` (`Separator = "."`)      | `""`、`"1app"`、`"App"`、`"app..user"`     |
 | `KebabCaseIdentifier<Value>`                    | `LowercaseIdentifier<Value, "-">` 的语义别名                   | `"send-email"`、`"issue-v2"`     | `"sendEmail"`、`"-email"`、`"send--email"` |
 | `SnakeCaseIdentifier<Value>`                    | `LowercaseIdentifier<Value, "_">` 的语义别名                   | `"created_at"`、`"workspace_id"` | `"createdAt"`、`"_id"`、`"created__at"`    |
 
-将它们作为自引用泛型约束（如 `Name extends KebabCaseIdentifier<Name>`）应用在构建器、装饰器或配置辅助函数上，即可在 IDE 编码阶段直接拦截命名格式错误：
+将泛型参数约束为 `string`，在参数类型中用交叉类型校验字面量，避免泛型约束循环引用。
 
 ```ts title="src/app/common/utils/define-metric-descriptor.util.ts"
 import type {
@@ -228,13 +228,13 @@ import type {
 } from "@nest-boot/common";
 
 export function defineMetricDescriptor<
-  Feature extends KebabCaseIdentifier<Feature>,
-  Column extends SnakeCaseIdentifier<Column>,
-  Namespace extends LowercaseIdentifier<Namespace, ".">,
+  Feature extends string,
+  Column extends string,
+  Namespace extends string,
 >(descriptor: {
-  feature: Feature;
-  column: Column;
-  namespace: Namespace;
+  feature: Feature & KebabCaseIdentifier<Feature>;
+  column: Column & SnakeCaseIdentifier<Column>;
+  namespace: Namespace & LowercaseIdentifier<Namespace, ".">;
 }): {
   feature: Feature;
   column: Column;

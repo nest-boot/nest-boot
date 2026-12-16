@@ -8,7 +8,7 @@ description: "Request-correlated structured JSON logging with Pino, automatic IN
 ## Installation
 
 ```bash
-pnpm add @nest-boot/logger @nest-boot/request-context @nest-boot/middleware
+pnpm add @nest-boot/logger @nest-boot/request-context @nest-boot/middleware express
 ```
 
 ## Bootstrap & Module Registration
@@ -45,13 +45,7 @@ import { OrderModule } from "./order/order.module.js";
 @Module({
   imports: [
     ConfigModule,
-    LoggerModule.forRoot({
-      redact: [
-        "req.headers.authorization",
-        "req.headers.cookie",
-        "req.headers['x-webhook-signature']",
-      ],
-    }),
+    LoggerModule.forRoot(),
     OrderModule,
   ],
 })
@@ -208,14 +202,17 @@ export class OrderService {
 
 | Option        | Type                            | Default                                                     | Description                                                                                                                                                      |
 | ------------- | ------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `redact`      | `string[] \| redactOptions`     | `["req.headers.authorization", "req.headers.cookie"]`       | Paths redacted to `"[Redacted]"` in serialized HTTP and application logs. When overriding `redact`, include the two default header paths alongside custom paths. |
+| `redact` | `string[] \| redactOptions` | Built-in credential paths | Custom paths replace the entire default list. |
+| `depth` | `number` | `5` | Maximum serialization depth for objects and arrays, clamped to 0 through 10. |
 | `autoLogging` | `boolean \| AutoLoggingOptions` | Ignores `x-logging: false` when `NODE_ENV !== "production"` | Controls automatic `pino-http` HTTP request/response access logs.                                                                                                |
 | `genReqId`    | `(req, res) => ReqId`           | `() => RequestContext.id ?? randomUUID()`                   | Correlates `req.id` with the active `RequestContext.id`.                                                                                                         |
 | `enabled`     | `boolean`                       | `true`                                                      | Enables or silences all Pino output (useful in isolated unit tests).                                                                                             |
 | `formatters`  | `Formatters`                    | Pino defaults                                               | Custom Pino level, bindings, or log object formatters.                                                                                                           |
-| `serializers` | `Serializers`                   | `pino-http` defaults                                        | Custom serializers for `req`, `res`, `err`, or domain keys.                                                                                                      |
+| `serializers` | `Serializers` | Built-in `req` serializer | Removes the query and fragment from `req.url`. A custom `req` serializer replaces this behavior. |
 | `stream`      | `DestinationStream`             | `process.stdout`                                            | Destination stream for JSON log lines.                                                                                                                           |
 | `timestamp`   | `TimeFn \| boolean`             | `pino.stdTimeFunctions.epochTime`                           | Timestamp generator or `false` to omit `"time"`.                                                                                                                 |
+
+The defaults redact authorization headers, cookies, API keys, response `Set-Cookie` headers and common token, password, authorization code and signature fields in `req.query`. To cover custom headers such as `x-webhook-signature` and hide every header and query parameter, use `redact: ["req.headers.*", "res.headers.*", "req.query.*"]`.
 
 ### Environment Behavior & `x-logging: false`
 

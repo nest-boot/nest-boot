@@ -5,14 +5,14 @@ NestJS-native [Mastra](https://mastra.ai/) integration for Nest Boot with depend
 ## Installation
 
 ```bash
-pnpm add @nest-boot/mastra @mastra/core @nest-boot/auth zod
+pnpm add @nest-boot/mastra @mastra/core @nest-boot/auth express zod
 # Optional: install `mastra` to enable embedded Mastra Studio at `/api/mastra/studio`
 pnpm add mastra
 ```
 
 ## Quick Start
 
-Import `MastraModule` for headless operation. To serve the API and Studio, register `MastraServerModule.forRoot()` in the root module.
+For headless operation, register `MastraModule.forRoot()` in `AppModule` and import `MastraModule` in feature modules. To serve the API and Studio, register `MastraServerModule.forRoot()` in the root module.
 
 ```ts title="src/app/app.module.ts"
 import { MastraServerModule } from "@nest-boot/mastra";
