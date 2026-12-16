@@ -4,6 +4,7 @@ import { EntityManager, type ForkOptions, MikroORM, t } from "@mikro-orm/core";
 import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 import type { TestingModule } from "@nestjs/testing";
 import { Test } from "@nestjs/testing";
 
@@ -100,7 +101,10 @@ describe("native RLS with PGlite", () => {
     workspace: string,
     callback: (em: typeof orm.em) => Promise<T>,
   ) {
-    const context = new RequestContext({ type: "test" });
+    const context = new RequestContext({
+      type: "test",
+      moduleRef: module.get(ModuleRef),
+    });
     context.set("workspace", workspace);
     return await RequestContext.run(
       () => callback(orm.em.getContext()),

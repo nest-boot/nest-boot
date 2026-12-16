@@ -8,6 +8,6 @@ export interface RequestContextOptions {
    */
   id?: string;
 
-  /** Nest module reference used as a lazy fallback to resolve singleton providers. */
+  /** Nest module reference for application middleware and singleton provider lookup. */
   moduleRef?: ModuleRef;
 }

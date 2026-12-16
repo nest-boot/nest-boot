@@ -85,7 +85,7 @@ export class BillingModule {}
 | CLI 命令（`nb`）     | `"command"` | `@nest-boot/command` `CommandFactory.run()`                                 |
 | 交互式 REPL          | `"command"` | `@nest-boot/repl` `ReplCommand` (`nb repl`)                                 |
 
-只有在上述四类入口之外自行编写独立脚本时，才需要手动包裹 `await RequestContext.run(fn, { type: "worker", parent: null })`。
+只有在上述四类入口之外自行编写独立脚本时，才需要手动包裹 `await RequestContext.run(fn, { type: "worker", moduleRef: app.get(ModuleRef), parent: null })`。
 
 ## 4. 多租户纵深防御：CASL + PostgreSQL 原生 RLS
 

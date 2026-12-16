@@ -7,8 +7,8 @@ import type { ModuleRef } from "@nestjs/core";
 import { InvalidClassScopeException } from "@nestjs/core/errors/exceptions/invalid-class-scope.exception";
 import { UnknownElementException } from "@nestjs/core/errors/exceptions/unknown-element.exception";
 
+import { RequestContextMiddlewareManager } from "./request-context-middleware.manager.js";
 import type { RequestContextCreateOptions } from "./types/request-context-create-options.type.js";
-import type { RequestContextMiddlewareType } from "./types/request-context-middleware-type.type.js";
 import type { RequestContextRunOptions } from "./types/request-context-run-options.type.js";
 import type { RequestContextToken } from "./types/request-context-token.type.js";
 
@@ -133,24 +133,6 @@ export class RequestContext {
    * @internal
    */
   private static readonly storage = new AsyncLocalStorage<RequestContext>();
-
-  /**
-   * Registered middlewares and their declared dependencies keyed by name.
-   * @internal
-   */
-  private static readonly middlewares = new Map<
-    string,
-    {
-      dependencies: string[];
-      middleware: RequestContextMiddlewareType;
-    }
-  >();
-
-  /**
-   * Topologically-sorted middleware execution stack.
-   * @internal
-   */
-  private static middlewaresStack: RequestContextMiddlewareType[] = [];
 
   /**
    * Creates a new RequestContext instance.
@@ -282,10 +264,10 @@ export class RequestContext {
    * @param token - Token used to identify the requested value.
    * @returns Provider resolved from the Nest module reference, if available.
    */
-  private resolveDependency(token: RequestContextToken): unknown {
+  private resolveDependency<T>(token: RequestContextToken<T>): T | undefined {
     if (typeof this.moduleRef !== "undefined") {
       try {
-        const value: unknown = this.moduleRef.get(token, {
+        const value = this.moduleRef.get<T>(token, {
           strict: false,
         });
 
@@ -705,8 +687,9 @@ export class RequestContext {
    *   context by default (`parent: undefined`), detaches into a fresh root
    *   context when `parent: null`, or uses a custom parent when `parent` is a
    *   `RequestContext` instance.
-   * - Registered middlewares execute for root contexts (`ctx.parent === undefined`)
-   *   and are skipped for child contexts (`ctx.parent !== undefined`).
+   * - Root contexts run middleware from their Nest module reference. Detaching
+   *   retains the active application unless a different module reference is supplied.
+   *   Children and standalone contexts skip application middleware.
    * @template T - The return type of the callback
    * @param callback - The function to execute within the context
    * @param contextOrOptions - Existing RequestContext instance or options for creating one
@@ -733,133 +716,34 @@ export class RequestContext {
     callback: (ctx: RequestContext) => T | Promise<T>,
     contextOrOptions?: RequestContext | RequestContextRunOptions,
   ): Promise<T> {
+    const active = this.storage.getStore();
     const ctx =
       contextOrOptions instanceof RequestContext
         ? contextOrOptions
         : new RequestContext({
             id: contextOrOptions?.id,
-            moduleRef: contextOrOptions?.moduleRef,
+            moduleRef:
+              contextOrOptions?.moduleRef ??
+              (contextOrOptions?.parent === null
+                ? active?.applicationRef
+                : undefined),
             parent:
               contextOrOptions?.parent === null
                 ? undefined
-                : (contextOrOptions?.parent ?? this.storage.getStore()),
+                : (contextOrOptions?.parent ?? active),
             type: contextOrOptions?.type,
           } as RequestContextCreateOptions);
 
-    if (ctx.parent) {
-      return await this.storage.run(ctx, () => callback(ctx));
-    }
-
-    const stack = this.middlewaresStack;
-    let i = 0;
-
-    const next = async (): Promise<T> => {
-      const middleware = stack[i++];
-      return typeof middleware === "undefined"
-        ? await callback(ctx)
-        : await middleware<T>(ctx, next);
-    };
-
-    return await this.storage.run(ctx, next);
+    const manager = ctx.parent
+      ? undefined
+      : ctx.resolveDependency(RequestContextMiddlewareManager);
+    return await this.storage.run(ctx, () =>
+      manager ? manager.execute(ctx, callback) : callback(ctx),
+    );
   }
 
-  /**
-   * Registers a middleware to be executed when running a request context.
-   * Middlewares are executed in dependency order.
-   * @param name - Unique name for the middleware
-   * @param middleware - The middleware function to register
-   * @param dependencies - Names of middlewares that must run before this one
-   * @example
-   * ```typescript
-   * RequestContext.registerMiddleware(
-   *   'auth',
-   *   async (ctx, next) => {
-   *     ctx.set('user', await loadUser());
-   *     return next();
-   *   }
-   * );
-   *
-   * // Middleware with dependencies
-   * RequestContext.registerMiddleware(
-   *   'permissions',
-   *   async (ctx, next) => {
-   *     const user = ctx.get('user');
-   *     ctx.set('permissions', await loadPermissions(user));
-   *     return next();
-   *   },
-   *   ['auth'] // Runs after 'auth' middleware
-   * );
-   * ```
-   */
-  static registerMiddleware(
-    name: string,
-    middleware: RequestContextMiddlewareType,
-    dependencies?: string[],
-  ): void {
-    const previous = this.middlewares.get(name);
-
-    this.middlewares.set(name, {
-      dependencies: dependencies ?? [],
-      middleware,
-    });
-
-    try {
-      this.generateMiddlewaresStack();
-    } catch (error) {
-      if (typeof previous !== "undefined") {
-        this.middlewares.set(name, previous);
-      } else {
-        this.middlewares.delete(name);
-      }
-
-      throw error;
-    }
-  }
-
-  /**
-   * Resolves middleware dependencies via topological sort.
-   * @param name - Middleware name currently being resolved.
-   * @param resolved - Middlewares whose dependencies have already been resolved.
-   * @param seen - Middlewares currently on the active DFS recursion stack.
-   * @internal
-   */
-  private static resolveDependencies(
-    name: string,
-    resolved: Set<string>,
-    seen: Set<string>,
-  ): void {
-    if (seen.has(name)) {
-      throw new Error(`Circular dependency detected: ${name}`);
-    }
-    seen.add(name);
-
-    const deps = this.middlewares.get(name)?.dependencies ?? [];
-    for (const dep of deps) {
-      if (!resolved.has(dep)) {
-        this.resolveDependencies(dep, resolved, seen);
-      }
-    }
-
-    seen.delete(name);
-    resolved.add(name);
-  }
-
-  /**
-   * Rebuilds the middleware execution stack after registration changes.
-   * @internal
-   */
-  private static generateMiddlewaresStack(): void {
-    const resolved = new Set<string>();
-    const seen = new Set<string>();
-
-    for (const name of this.middlewares.keys()) {
-      if (!resolved.has(name)) {
-        this.resolveDependencies(name, resolved, seen);
-      }
-    }
-
-    this.middlewaresStack = Array.from(resolved)
-      .map((name) => this.middlewares.get(name)?.middleware)
-      .filter((middleware) => typeof middleware !== "undefined");
+  /** @returns The nearest Nest application binding, independent of request data. */
+  private get applicationRef(): ModuleRef | undefined {
+    return this.moduleRef ?? this.parent?.applicationRef;
   }
 }

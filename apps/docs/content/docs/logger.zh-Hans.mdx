@@ -177,7 +177,7 @@ export class OrderService {
 `this.logger.assign({ orderId })` 会将键值对合并进当前活跃的 `RequestContext`。此后在同一个 HTTP 请求、GraphQL 操作、`@nest-boot/queue` 任务、`@nest-boot/schedule` 定时执行或 `@nest-boot/command` CLI 命令中输出的每一条下游日志（包括请求结束时的 `pino-http` 访问完成日志）都会自动携带 `orderId`。
 
 <Callout type="warn">
-  - **依赖活跃的 `RequestContext`**：`this.logger.assign(...)` 底层调用 `RequestContext.set(...)`，**若当前没有活跃的 `RequestContext` 将直接抛出异常**。在 HTTP、队列、定时任务或 CLI 命令之外的自定义独立后台任务循环中，请先使用 `await RequestContext.run(async () => { ... }, { type: "worker" })` 包装工作单元。
+  - **依赖活跃的 `RequestContext`**：`this.logger.assign(...)` 底层调用 `RequestContext.set(...)`，**若当前没有活跃的 `RequestContext` 将直接抛出异常**。在 HTTP、队列、定时任务或 CLI 命令之外的自定义独立后台任务循环中，请先使用 `await RequestContext.run(async () => { ... }, { type: "worker", moduleRef: app.get(ModuleRef) })` 包装工作单元。
   - **严禁记录敏感信息或凭据**：切勿将密码、API Key、JWT、OAuth Token、会话 Cookie、银行卡号或未经清洗的个人隐私数据（PII）传入 `assign()` 或结构化日志字段。
 </Callout>
 

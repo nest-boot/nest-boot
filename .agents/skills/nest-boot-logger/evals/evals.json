@@ -16,11 +16,11 @@
     {
       "id": 2,
       "prompt": "Why does calling this.logger.assign({ syncBatchId }) inside a custom setInterval callback outside Nest HTTP/Queue fail or lose bindings, and how do we fix it in Nest Boot v8?",
-      "expected_output": "Explains that assign() binds fields to the active @nest-boot/request-context logger, recommends @nest-boot/schedule (@Interval / @Cron) which establishes a queue RequestContext automatically, or wrapping custom standalone callbacks in RequestContext.run(async () => ..., { type: 'worker' }).",
+      "expected_output": "Explains that assign() binds fields to the active @nest-boot/request-context logger, recommends @nest-boot/schedule (@Interval / @Cron) which establishes a queue RequestContext automatically, or wrapping custom standalone callbacks in RequestContext.run(async () => ..., { type: 'worker', moduleRef: app.get(ModuleRef) }).",
       "files": [],
       "expectations": [
         "Explains that logger.assign() requires an active RequestContext",
-        "Recommends @nest-boot/schedule (@Interval/@Cron) or wrapping custom non-HTTP callbacks in await RequestContext.run(async () => { ... }, { type: ... })"
+        "Recommends @nest-boot/schedule (@Interval/@Cron) or wrapping custom non-HTTP callbacks in await RequestContext.run(async () => { ... }, { type: ..., moduleRef: ... })"
       ]
     }
   ]

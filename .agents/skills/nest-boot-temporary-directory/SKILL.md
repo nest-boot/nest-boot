@@ -15,7 +15,7 @@ Manage bounded-lifetime temporary directories with `@nest-boot/temporary-directo
 2. **Allocate directories only inside an active, initialized `RequestContext`.**
    - The first valid `create()` call allocates the root. Nested contexts and concurrent calls share the allocation.
    - HTTP/GraphQL requests, `@nest-boot/queue` processors, `@nest-boot/schedule` `@Cron`/`@Interval` handlers, and `@nest-boot/command` CLI commands already run inside an initialized root `RequestContext`.
-   - Custom standalone workers must wrap their entire awaited unit of work in `await RequestContext.run(async () => { ... }, { type: "worker" })` (`parent: null` if detaching from an outer context so root middlewares execute).
+   - Custom standalone workers must wrap their entire awaited unit of work in `await RequestContext.run(async () => { ... }, { type: "worker", moduleRef: app.get(ModuleRef) })` (`parent: null` if detaching from an outer context so root middlewares execute).
 
 3. **Resolve paths before entering third-party streaming or event callbacks.**
    Multer disk-storage callbacks, Busboy event handlers, or stream listeners can fire outside `AsyncLocalStorage` propagation. Call `const dir = await this.temporaryDirectoryService.create("uploads")` at the Controller, Interceptor, Processor, or Service entry boundary first, and let callbacks close over the plain `dir` string—never call `TemporaryDirectoryService.create()` inside an unpropagated event callback or store request paths on singleton class fields.

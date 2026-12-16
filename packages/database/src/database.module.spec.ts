@@ -7,8 +7,12 @@ import {
 import { ReflectMetadataProvider } from "@mikro-orm/decorators/legacy";
 import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
-import { RequestContext } from "@nest-boot/request-context";
+import {
+  RequestContext,
+  RequestContextMiddlewareManager,
+} from "@nest-boot/request-context";
 import type { DynamicModule } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
@@ -216,12 +220,10 @@ describe("DatabaseModule", () => {
         getConnection: () => ({}),
       },
     } as unknown as MikroORM;
-    const registerMiddleware = vi
-      .spyOn(RequestContext, "registerMiddleware")
-      .mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       providers: [
         DatabaseCoreModule,
+        RequestContextMiddlewareManager,
         { provide: MODULE_OPTIONS_TOKEN, useValue: {} },
         {
           provide: MikroORM,
@@ -229,29 +231,12 @@ describe("DatabaseModule", () => {
         },
       ],
     }).compile();
-    const module = moduleRef.get(DatabaseCoreModule);
-
-    module.onModuleInit();
-
-    expect(registerMiddleware).toHaveBeenCalledWith(
-      "database",
-      expect.any(Function),
-    );
-
-    const middleware = registerMiddleware.mock.calls[0][1];
-    const ctx = {
-      set: vi.fn(),
-    };
-    const next = vi.fn(async () => {
-      await Promise.resolve();
-      return "next-result";
+    const result = await RequestContext.run((ctx) => ctx.get(EntityManager), {
+      moduleRef: moduleRef.get(ModuleRef),
+      type: "test",
     });
-
-    await expect(middleware(ctx as never, next)).resolves.toBe("next-result");
-    expect(fork).toHaveBeenCalledWith({
-      useContext: true,
-    });
-    expect(ctx.set).toHaveBeenCalledWith(EntityManager, forkedEm);
+    expect(fork).toHaveBeenCalledWith({ useContext: true });
+    expect(result).toBe(forkedEm);
 
     await moduleRef.close();
     expect(close).toHaveBeenCalledOnce();
@@ -284,6 +269,15 @@ describe("DatabaseModule", () => {
     expect(config).not.toHaveProperty("subscribers");
   });
 
+  const registerDatabase = (orm: MikroORM, options: DatabaseModuleOptions) => {
+    const manager = new RequestContextMiddlewareManager();
+    new DatabaseCoreModule(orm, manager, options);
+    return {
+      get: (token: unknown) =>
+        token === RequestContextMiddlewareManager ? manager : undefined,
+    } as unknown as ModuleRef;
+  };
+
   it("evaluates the session factory separately inside each request context", async () => {
     const fork = vi.fn(() => ({}) as EntityManager);
     const orm = { em: { fork } } as unknown as MikroORM;
@@ -293,11 +287,11 @@ describe("DatabaseModule", () => {
         "app.workspace.id": RequestContext.get<string>("workspace") ?? "",
       },
     }));
-    new DatabaseCoreModule(orm, { session }).onModuleInit();
+    const moduleRef = registerDatabase(orm, { session });
     expect(session).not.toHaveBeenCalled();
 
     for (const workspace of ["1", "2"]) {
-      const ctx = new RequestContext({ type: "test" });
+      const ctx = new RequestContext({ type: "test", moduleRef });
       ctx.set("workspace", workspace);
       await RequestContext.run(() => {
         expect(fork).toHaveBeenLastCalledWith({
@@ -314,24 +308,30 @@ describe("DatabaseModule", () => {
 
   it("supports an undefined session result", async () => {
     const fork = vi.fn(() => ({}) as EntityManager);
-    new DatabaseCoreModule({ em: { fork } } as unknown as MikroORM, {
-      session: () => undefined,
-    }).onModuleInit();
-    await RequestContext.run(() => undefined, { type: "test" });
+    const moduleRef = registerDatabase(
+      { em: { fork } } as unknown as MikroORM,
+      {
+        session: () => undefined,
+      },
+    );
+    await RequestContext.run(() => undefined, { type: "test", moduleRef });
     expect(fork).toHaveBeenCalledWith({ useContext: true, session: undefined });
   });
 
   it("stops the request when the session factory fails", async () => {
     const fork = vi.fn();
     const next = vi.fn();
-    new DatabaseCoreModule({ em: { fork } } as unknown as MikroORM, {
-      session: () => {
-        throw new Error("invalid database session");
+    const moduleRef = registerDatabase(
+      { em: { fork } } as unknown as MikroORM,
+      {
+        session: () => {
+          throw new Error("invalid database session");
+        },
       },
-    }).onModuleInit();
-    await expect(RequestContext.run(next, { type: "test" })).rejects.toThrow(
-      "invalid database session",
     );
+    await expect(
+      RequestContext.run(next, { type: "test", moduleRef }),
+    ).rejects.toThrow("invalid database session");
     expect(fork).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
   });

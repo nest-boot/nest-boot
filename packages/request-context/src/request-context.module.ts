@@ -4,6 +4,7 @@ import { APP_INTERCEPTOR } from "@nestjs/core";
 
 import { RequestContextInterceptor } from "./request-context.interceptor.js";
 import { RequestContextMiddleware } from "./request-context.middleware.js";
+import { RequestContextMiddlewareManager } from "./request-context-middleware.manager.js";
 
 /**
  * NestJS module that provides request context functionality.
@@ -14,7 +15,7 @@ import { RequestContextMiddleware } from "./request-context.middleware.js";
  * them available throughout the request lifecycle.
  *
  * Import `RequestContextModule` once in the root module to cover HTTP and GraphQL
- * requests, and import it in any module that injects `RequestContextMiddleware`.
+ * requests, and import it in any module that injects `RequestContextMiddlewareManager` or `RequestContextMiddleware`.
  * @example
  * ```typescript
  * import { Module } from '@nestjs/common';
@@ -43,13 +44,14 @@ import { RequestContextMiddleware } from "./request-context.middleware.js";
 @Module({
   imports: [MiddlewareModule],
   providers: [
+    RequestContextMiddlewareManager,
     RequestContextMiddleware,
     {
       provide: APP_INTERCEPTOR,
       useClass: RequestContextInterceptor,
     },
   ],
-  exports: [RequestContextMiddleware],
+  exports: [RequestContextMiddleware, RequestContextMiddlewareManager],
 })
 export class RequestContextModule {
   /**

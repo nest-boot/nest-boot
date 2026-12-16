@@ -7,7 +7,7 @@ import {
   type OnModuleInit,
   type Type,
 } from "@nestjs/common";
-import { DiscoveryService } from "@nestjs/core";
+import { DiscoveryService, ModuleRef } from "@nestjs/core";
 import {
   type Job as BullmqJob,
   QueueEvents as BullmqQueueEvents,
@@ -61,7 +61,10 @@ export class QueueManager
   private started = false;
   private initialized = false;
 
-  constructor(private readonly discoveryService: DiscoveryService) {
+  constructor(
+    private readonly discoveryService: DiscoveryService,
+    private readonly moduleRef: ModuleRef,
+  ) {
     this.lifetime = new Promise<void>((resolve, reject) => {
       this.resolveStop = resolve;
       this.fail = reject;
@@ -263,7 +266,7 @@ export class QueueManager
         const worker = new BullmqWorker(
           queue.name,
           async (job, token, signal) =>
-            await runInQueueContext(job, async () => {
+            await runInQueueContext(this.moduleRef, job, async () => {
               const entry = jobs.get(job.name);
               if (!entry?.handler) {
                 throw new UnrecoverableError(

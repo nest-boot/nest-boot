@@ -5,15 +5,24 @@ import { lastValueFrom, Observable, of, take } from "rxjs";
 
 import { RequestContextInterceptor } from "./request-context.interceptor.js";
 import { RequestContext } from "./request-context.js";
+import { RequestContextMiddlewareManager } from "./request-context-middleware.manager.js";
 import { cookies } from "./utils/cookies.util.js";
 import { headers } from "./utils/headers.util.js";
 
 describe("RequestContextInterceptor", () => {
   class GlobalProvider {}
+  let manager: RequestContextMiddlewareManager;
+  beforeEach(() => {
+    manager = new RequestContextMiddlewareManager();
+  });
 
   const globalProvider = { source: "nest" };
   const getProvider = vi.fn((token: unknown) =>
-    token === GlobalProvider ? globalProvider : undefined,
+    token === GlobalProvider
+      ? globalProvider
+      : token === RequestContextMiddlewareManager
+        ? manager
+        : undefined,
   );
   const moduleRef = {
     get: getProvider,
@@ -188,21 +197,14 @@ describe("RequestContextInterceptor", () => {
     const id = "delayed-emission";
     let lifecycleActive = false;
 
-    RequestContext.registerMiddleware(
-      "interceptor-delayed-emission-test",
-      async (context, next) => {
-        if (context.id !== id) {
-          return await next();
-        }
-
-        lifecycleActive = true;
-        try {
-          return await next();
-        } finally {
-          lifecycleActive = false;
-        }
-      },
-    );
+    manager.use("interceptor-delayed-emission-test", async (_context, next) => {
+      lifecycleActive = true;
+      try {
+        return await next();
+      } finally {
+        lifecycleActive = false;
+      }
+    });
 
     const result = await lastValueFrom(
       interceptor.intercept(
@@ -231,14 +233,11 @@ describe("RequestContextInterceptor", () => {
     const id = "lifecycle-rejection";
     const expected = new Error("request lifecycle failed");
 
-    RequestContext.registerMiddleware(
+    manager.use(
       "interceptor-lifecycle-rejection-test",
-      async (context, next) => {
-        const result = await next();
-        if (context.id === id) {
-          throw expected;
-        }
-        return result;
+      async (_context, next) => {
+        await next();
+        throw expected;
       },
     );
 
@@ -257,18 +256,13 @@ describe("RequestContextInterceptor", () => {
     const expected = new Error("source failed");
     let lifecycleFinished = false;
 
-    RequestContext.registerMiddleware(
-      "interceptor-source-error-test",
-      async (context, next) => {
-        try {
-          return await next();
-        } finally {
-          if (context.id === id) {
-            lifecycleFinished = true;
-          }
-        }
-      },
-    );
+    manager.use("interceptor-source-error-test", async (_context, next) => {
+      try {
+        return await next();
+      } finally {
+        lifecycleFinished = true;
+      }
+    });
 
     await expect(
       lastValueFrom(
@@ -300,16 +294,14 @@ describe("RequestContextInterceptor", () => {
       markLifecycleFinished = resolve;
     });
 
-    RequestContext.registerMiddleware(
+    manager.use(
       "interceptor-subscription-teardown-test",
-      async (context, next) => {
+      async (_context, next) => {
         try {
           return await next();
         } finally {
-          if (context.id === id) {
-            lifecycleFinished = true;
-            markLifecycleFinished();
-          }
+          lifecycleFinished = true;
+          markLifecycleFinished();
         }
       },
     );
@@ -351,16 +343,14 @@ describe("RequestContextInterceptor", () => {
       markLifecycleFinished = resolve;
     });
 
-    RequestContext.registerMiddleware(
+    manager.use(
       "interceptor-synchronous-teardown-test",
-      async (context, next) => {
+      async (_context, next) => {
         try {
           return await next();
         } finally {
-          if (context.id === id) {
-            lifecycleFinished = true;
-            markLifecycleFinished();
-          }
+          lifecycleFinished = true;
+          markLifecycleFinished();
         }
       },
     );
@@ -396,15 +386,13 @@ describe("RequestContextInterceptor", () => {
     const expected = new Error("source teardown failed");
     let lifecycleFinished = false;
 
-    RequestContext.registerMiddleware(
+    manager.use(
       "interceptor-throwing-teardown-test",
-      async (context, next) => {
+      async (_context, next) => {
         try {
           return await next();
         } finally {
-          if (context.id === id) {
-            lifecycleFinished = true;
-          }
+          lifecycleFinished = true;
         }
       },
     );
@@ -445,13 +433,9 @@ describe("RequestContextInterceptor", () => {
       markMiddlewareFinished = resolve;
     });
 
-    RequestContext.registerMiddleware(
+    manager.use(
       "interceptor-cancelled-startup-test",
-      async (context, next) => {
-        if (context.id !== id) {
-          return await next();
-        }
-
+      async (_context, next) => {
         markMiddlewareEntered();
         try {
           await lifecycleBarrier;

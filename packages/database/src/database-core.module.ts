@@ -11,15 +11,10 @@ import {
   HealthCheckRegistry,
 } from "@nest-boot/health-check";
 import {
-  RequestContext,
+  RequestContextMiddlewareManager,
   RequestContextModule,
 } from "@nest-boot/request-context";
-import {
-  Inject,
-  Module,
-  type OnApplicationShutdown,
-  type OnModuleInit,
-} from "@nestjs/common";
+import { Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { DiscoveryModule } from "@nestjs/core";
 
 import { databaseCommands } from "./commands/index.js";
@@ -112,27 +107,26 @@ import { trackPgliteOwnership } from "./utils/track-pglite-ownership.util.js";
     DatabaseFeatureRegistry,
   ],
 })
-export class DatabaseCoreModule implements OnModuleInit, OnApplicationShutdown {
+export class DatabaseCoreModule implements OnApplicationShutdown {
   /**
    * Creates a new DatabaseCoreModule instance.
    * @param orm - The MikroORM instance
+   * @param requestContextMiddlewareManager - Application context middleware.
    * @param options - Nest Boot configuration, including the session factory
    */
   constructor(
     @Inject(MikroORM)
     private readonly orm: MikroORM,
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
     @Inject(MODULE_OPTIONS_TOKEN)
-    private readonly options: DatabaseModuleOptions = {},
-  ) {}
-
-  /** Registers the MikroORM entity manager fork middleware in the request context. */
-  onModuleInit(): void {
-    RequestContext.registerMiddleware("database", (ctx, next) => {
+    options: DatabaseModuleOptions,
+  ) {
+    requestContextMiddlewareManager.use("database", (ctx, next) => {
       ctx.set(
         EntityManager,
-        this.orm.em.fork({
+        orm.em.fork({
           useContext: true,
-          ...(this.options.session ? { session: this.options.session() } : {}),
+          ...(options.session ? { session: options.session() } : {}),
         }),
       );
       return next();

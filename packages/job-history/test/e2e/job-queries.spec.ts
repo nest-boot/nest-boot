@@ -14,6 +14,7 @@ import {
 } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import { type INestApplication, Module } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import { z } from "zod";
 
@@ -119,7 +120,10 @@ describe("Job queries over HTTP with Redis and PostgreSQL", () => {
     app = module.createNestApplication();
     app.useLogger(false);
     app.use((_req: unknown, _res: unknown, next: () => void) => {
-      const context = new RequestContext({ type: "http" });
+      const context = new RequestContext({
+        type: "http",
+        moduleRef: app.get(ModuleRef),
+      });
       context.set(User, Object.assign(new User(), { id: "alice" }));
       void RequestContext.run(() => {
         next();

@@ -5,6 +5,7 @@ import { basename, dirname, join } from "node:path";
 
 import {
   RequestContext,
+  RequestContextMiddlewareManager,
   RequestContextModule,
 } from "@nest-boot/request-context";
 import { ModuleRef } from "@nestjs/core";
@@ -39,7 +40,7 @@ describe("TemporaryDirectoryModule", () => {
 
         await writeFile(join(childPath, "input"), "audio");
       },
-      { type: "test" },
+      { type: "test", moduleRef: moduleRef.get(ModuleRef) },
     );
 
     await expect(stat(root)).rejects.toMatchObject({ code: "ENOENT" });
@@ -58,7 +59,7 @@ describe("TemporaryDirectoryModule", () => {
           await writeFile(join(childPath, "input"), "audio");
           throw expected;
         },
-        { type: "test" },
+        { type: "test", moduleRef: moduleRef.get(ModuleRef) },
       ),
     ).rejects.toBe(expected);
 
@@ -68,7 +69,10 @@ describe("TemporaryDirectoryModule", () => {
 
 describe("TemporaryDirectoryModule configuration", () => {
   it("registers the lifecycle middleware once with both static and configured imports", async () => {
-    using registerMiddleware = vi.spyOn(RequestContext, "registerMiddleware");
+    using registerMiddleware = vi.spyOn(
+      RequestContextMiddlewareManager.prototype,
+      "use",
+    );
     const app = await Test.createTestingModule({
       imports: [TemporaryDirectoryModule, TemporaryDirectoryModule.forRoot()],
     }).compile();
@@ -185,7 +189,7 @@ describe("TemporaryDirectoryModule configuration", () => {
             expect(dirname(dirname(child))).toBe(tmpdir());
             expect(basename(dirname(child)).startsWith(prefix)).toBe(true);
           },
-          { type: "worker" },
+          { type: "worker", moduleRef: app.get(ModuleRef) },
         );
       } finally {
         await otherApp.close();

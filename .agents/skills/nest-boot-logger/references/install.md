@@ -62,11 +62,12 @@ HTTP/GraphQL requests, `@nest-boot/queue` processors, `@nest-boot/schedule` cron
 
 ```ts
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 
 await RequestContext.run(
   async () => {
     await handler.handleMessage(message);
   },
-  { type: "consumer" },
+  { type: "consumer", moduleRef: app.get(ModuleRef) },
 );
 ```

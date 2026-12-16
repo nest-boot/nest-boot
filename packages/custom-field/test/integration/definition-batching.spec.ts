@@ -2,6 +2,7 @@ import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { Workspace } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
@@ -71,7 +72,7 @@ it("batches concurrent definition reads by workspace and owner type within a req
         expect((await projectRead)[0]?.id).toBe(project.id);
         expect((await otherRead)[0]?.id).toBe(other.id);
       },
-      { type: "test" },
+      { type: "test", moduleRef: app.get(ModuleRef) },
     );
     expect(find).toHaveBeenCalledTimes(3);
   } finally {

@@ -8,21 +8,27 @@ const fixture = `
   import { mock } from "node:test";
   import { CommandFactory } from "@nest-boot/command";
   import { ReplCommand } from "@nest-boot/repl";
-  import { RequestContext } from "@nest-boot/request-context";
+  import { RequestContext, RequestContextMiddlewareManager, RequestContextModule } from "@nest-boot/request-context";
   import { Module } from "@nestjs/common";
-  RequestContext.registerMiddleware("probe", async (ctx, next) => {
+  const probe = async (ctx, next) => {
     console.log("MIDDLEWARE_OPEN", ctx.type);
     ctx.set("active", true);
     try { return await next(); } finally { console.log("MIDDLEWARE_DONE"); }
-  });
+  };
   class Root {}
-  Module({providers: [ReplCommand, {provide: "probe", useValue: {
-    context: () => RequestContext.current(),
-    async onApplicationShutdown(signal) {
-      await new Promise(r => setTimeout(r, 15));
-      console.log("NEST_CLOSED", signal);
+  Module({imports: [RequestContextModule], providers: [ReplCommand, {
+    provide: "probe", inject: [RequestContextMiddlewareManager],
+    useFactory(manager) {
+      manager.use("probe", probe);
+      return {
+        context: () => RequestContext.current(),
+        async onApplicationShutdown(signal) {
+          await new Promise(r => setTimeout(r, 15));
+          console.log("NEST_CLOSED", signal);
+        }
+      };
     }
-  }}]})(Root);
+  }]})(Root);
 
   let running;
   async function open() {

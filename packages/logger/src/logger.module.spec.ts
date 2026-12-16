@@ -1,9 +1,9 @@
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { PINO_HTTP, PINO_LOGGER } from "./logger.constants.js";
 import { LoggerModule } from "./logger.module.js";
-import { LoggerCoreModule } from "./logger-core.module.js";
 
 const {
   mockChildLogger,
@@ -89,57 +89,36 @@ describe("LoggerModule", () => {
     },
   );
 
-  it("registers RequestContext middleware for both HTTP and background contexts", async () => {
-    const module = new LoggerCoreModule({});
-    const registerMiddleware = vi
-      .spyOn(RequestContext, "registerMiddleware")
-      .mockImplementation(() => undefined);
+  it("binds the application logger to HTTP and background contexts until shutdown", async () => {
+    const app = await Test.createTestingModule({
+      imports: [LoggerModule],
+    }).compile();
+    await app.init();
+    const moduleRef = app.get(ModuleRef);
+    const readLogger = (ctx: RequestContext) => ctx.get(PINO_LOGGER);
+    const job = { id: "job-id", type: "job", moduleRef };
+    try {
+      const req = {};
+      const res = {};
+      const http = new RequestContext({
+        id: "http-id",
+        type: "http",
+        moduleRef,
+      });
+      http.set(REQUEST, req);
+      http.set(RESPONSE, res);
+      expect(await RequestContext.run(readLogger, http)).toBe(mockChildLogger);
+      expect(mockLoggerMiddleware).toHaveBeenCalledWith(req, res);
 
-    module.onModuleInit();
+      expect(await RequestContext.run(readLogger, job)).toBe(mockChildLogger);
+      expect(mockConfiguredPinoLogger.child).toHaveBeenCalledWith({
+        ctx: { id: job.id, type: job.type },
+      });
+      expect(mockPino).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
 
-    const middleware = registerMiddleware.mock.calls[0][1];
-    expect(middleware).toBeTypeOf("function");
-
-    const req = {};
-    const res = {};
-    const httpCtx = {
-      get: vi.fn((token) => {
-        if (token === REQUEST) {
-          return req;
-        }
-        if (token === RESPONSE) {
-          return res;
-        }
-        return undefined;
-      }),
-      id: "http-id",
-      set: vi.fn(),
-      type: "http",
-    };
-    const next = vi.fn().mockResolvedValue("next-result");
-
-    await expect(middleware(httpCtx as never, next)).resolves.toBe(
-      "next-result",
-    );
-    expect(mockLoggerMiddleware).toHaveBeenCalledWith(req, res);
-    expect(httpCtx.set).toHaveBeenCalledWith(PINO_LOGGER, mockChildLogger);
-
-    const jobCtx = {
-      get: vi.fn(() => undefined),
-      id: "job-id",
-      set: vi.fn(),
-      type: "job",
-    };
-    await expect(middleware(jobCtx as never, next)).resolves.toBe(
-      "next-result",
-    );
-    expect(mockConfiguredPinoLogger.child).toHaveBeenCalledWith({
-      ctx: {
-        id: "job-id",
-        type: "job",
-      },
-    });
-    expect(mockPino).not.toHaveBeenCalled();
-    expect(jobCtx.set).toHaveBeenCalledWith(PINO_LOGGER, mockChildLogger);
+    expect(await RequestContext.run(readLogger, job)).toBeUndefined();
   });
 });

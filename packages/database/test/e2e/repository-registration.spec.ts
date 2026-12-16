@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import {
@@ -91,7 +92,7 @@ describe("Repository providers", () => {
         async () => {
           expect(await articleRepository.findByTitle("Hello")).toHaveLength(1);
         },
-        { type: "test" },
+        { type: "test", moduleRef: app.get(ModuleRef) },
       );
     } finally {
       await app.close();
@@ -244,7 +245,7 @@ describe("Repository providers", () => {
             expected,
           );
         },
-        { type: "test" },
+        { type: "test", moduleRef: app.get(ModuleRef) },
       );
     } finally {
       await app.close();
