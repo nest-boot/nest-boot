@@ -4,11 +4,8 @@ import {
   Inject,
   Injectable,
   type NestMiddleware,
-  type OnApplicationBootstrap,
-  type OnModuleDestroy,
   Optional,
 } from "@nestjs/common";
-import { HttpAdapterHost } from "@nestjs/core";
 import express, {
   type NextFunction,
   type Request,
@@ -21,27 +18,21 @@ import { NodeRequest } from "srvx/node";
 import type { TanStackStartModuleOptions } from "../interfaces/tan-stack-start-module-options.interface.js";
 import type { TanStackStartServerEntry } from "../interfaces/tan-stack-start-server-entry.interface.js";
 import { MODULE_OPTIONS_TOKEN } from "../tan-stack-start.module-definition.js";
-import { loadServerEntry } from "../utils/load-server-entry.util.js";
 import { sendResponse } from "../utils/send-response.util.js";
 
 /** Express bridge for assets, SSR, server routes and server functions. */
 @Injectable()
-export class TanStackStartMiddleware
-  implements NestMiddleware, OnApplicationBootstrap, OnModuleDestroy
-{
+export class TanStackStartMiddleware implements NestMiddleware {
   private readonly limit: number;
   private assets?: RequestHandler;
   private entry?: TanStackStartServerEntry;
-  private closeVite?: () => Promise<void>;
 
   /**
    * Validates configuration without loading web assets in CLI processes.
-   * @param httpAdapterHost - Nest HTTP adapter.
    * @param options - Present only for root registration.
    * @throws {TypeError} For an invalid request limit.
    */
   constructor(
-    @Inject(HttpAdapterHost) private readonly httpAdapterHost: HttpAdapterHost,
     @Optional()
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options?: TanStackStartModuleOptions,
@@ -60,57 +51,25 @@ export class TanStackStartMiddleware
   }
 
   /**
-   * Loads the HTTP runtime only when Nest has an HTTP adapter.
-   * @throws {Error} For a missing Vite SSR runner.
+   * Binds the handler once for this Nest instance.
+   * @param entry - Start Fetch handler.
+   * @param clientDirectory - Built client directory when serving production assets.
+   * @throws {TypeError} If the server entry has no fetch method.
    */
-  async onApplicationBootstrap(): Promise<void> {
-    const adapter = this.httpAdapterHost.httpAdapter;
-    if (!adapter || !this.options) {
-      return;
-    }
-    if (this.options.dev) {
-      const { createServer, isRunnableDevEnvironment } = await import("vite");
-      const vite = await createServer({
-        appType: "custom",
-        server: {
-          middlewareMode: true,
-          ws: { server: adapter.getHttpServer() },
-        },
-      });
-      const env = vite.environments.ssr;
-      if (!isRunnableDevEnvironment(env)) {
-        await vite.close();
-        throw new Error(
-          "TanStack Start requires a runnable Vite SSR environment.",
-        );
-      }
-      this.closeVite = () => vite.close();
-      this.assets = vite.middlewares;
-      this.entry = {
-        async fetch(request, options) {
-          const { default: entry } = await env.runner.import<{
-            default: TanStackStartServerEntry;
-          }>("virtual:tanstack-start-server-entry");
-          return await entry.fetch(request, options);
-        },
-      };
-      return;
-    }
-    this.entry = await loadServerEntry(this.options.serverEntry);
-    if (this.options.clientDirectory !== false) {
-      this.assets = express.static(
-        resolve(this.options.clientDirectory ?? "dist/web/client"),
-        {
-          index: false,
-          redirect: false,
-        },
+  attach(entry: TanStackStartServerEntry, clientDirectory?: string): void {
+    if (typeof entry?.fetch !== "function") {
+      throw new TypeError(
+        "TanStack Start server entry must export a default object with fetch().",
       );
     }
-  }
-
-  /** Closes the dev file watcher and HMR transport. */
-  async onModuleDestroy(): Promise<void> {
-    await this.closeVite?.();
+    this.entry = entry;
+    const directory = this.options?.clientDirectory ?? clientDirectory;
+    if (directory) {
+      this.assets = express.static(resolve(directory), {
+        index: false,
+        redirect: false,
+      });
+    }
   }
 
   /**

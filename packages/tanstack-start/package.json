@@ -47,6 +47,7 @@
     "@nestjs/core": "^12.6.2",
     "@nestjs/platform-express": "^12.6.2",
     "@nestjs/testing": "^12.6.2",
+    "@tanstack/react-start": "^1.169.7",
     "@types/express": "^5.0.6",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^5.1.1",
@@ -62,6 +63,7 @@
     "@nest-boot/request-context": "workspace:^",
     "@nestjs/common": "^12.0.0",
     "@nestjs/core": "^12.0.0",
+    "@tanstack/react-start": "^1.169.7",
     "express": "^5.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.0.0",
@@ -85,11 +87,16 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "import": "./dist/vite.js"
+    },
     "./package.json": "./package.json"
   },
   "dependencies": {
     "@nest-boot/common": "workspace:^",
-    "srvx": "^1.0.8"
+    "srvx": "^1.0.8",
+    "vite-plugin-node": "8.0.0"
   },
   "peerDependenciesMeta": {
     "vite": {

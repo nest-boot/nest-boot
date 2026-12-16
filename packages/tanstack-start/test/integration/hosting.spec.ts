@@ -56,100 +56,8 @@ describe("TanStack Start on the Nest Express adapter", () => {
         TanStackStartModule,
         TanStackStartModule.forRootAsync({
           useFactory: () => ({
-            clientDirectory: directory,
             maxRequestBodySize: 32,
             createContext: () => ({ id: RequestContext.id }),
-            serverEntry: {
-              async fetch(request: Request, { context }: { context: object }) {
-                const { pathname, search } = new URL(request.url);
-                if (pathname === "/url") {
-                  return new Response(request.url);
-                }
-                if (pathname === "/vary") {
-                  return new Response(null, {
-                    headers: { vary: "origin, Accept-Encoding" },
-                  });
-                }
-                if (pathname === "/early-error" || pathname === "/late-error") {
-                  return new Response(
-                    new ReadableStream({
-                      async start(controller) {
-                        if (pathname === "/late-error") {
-                          controller.enqueue(new TextEncoder().encode("first"));
-                          await failStream.promise;
-                        }
-                        controller.error(
-                          new NotFoundException("Render failed"),
-                        );
-                      },
-                    }),
-                    {
-                      headers: { "set-cookie": "render=1", "x-render": "yes" },
-                    },
-                  );
-                }
-                if (pathname === "/stream") {
-                  return new Response(
-                    new ReadableStream({
-                      async start(controller) {
-                        controller.enqueue(new TextEncoder().encode("first"));
-                        await gate.promise;
-                        controller.enqueue(new TextEncoder().encode("last"));
-                        controller.close();
-                      },
-                    }),
-                  );
-                }
-                if (pathname === "/slow") {
-                  const chunk = new Uint8Array(128 * 1024);
-                  return new Response(
-                    new ReadableStream({
-                      pull(controller) {
-                        controller.enqueue(chunk);
-                      },
-                      cancel() {
-                        slowCancelled.resolve(undefined);
-                      },
-                    }),
-                  );
-                }
-                if (pathname === "/cancel") {
-                  request.signal.addEventListener("abort", () => {
-                    aborted.resolve(undefined);
-                  });
-                  return new Response(
-                    new ReadableStream({
-                      start(controller) {
-                        controller.enqueue(new Uint8Array([1]));
-                      },
-                      cancel() {
-                        cancelled.resolve(undefined);
-                      },
-                    }),
-                  );
-                }
-                if (pathname === "/redirect") {
-                  return new Response(null, {
-                    status: 302,
-                    headers: [
-                      ["location", "/"],
-                      ["set-cookie", "a=1"],
-                      ["set-cookie", "b=2"],
-                    ],
-                  });
-                }
-                if (request.method === "POST") {
-                  return new Response(await request.text());
-                }
-                await Promise.resolve();
-                return Response.json({
-                  pathname,
-                  search,
-                  context,
-                  id: RequestContext.id,
-                });
-              },
-            },
           }),
         }),
       ],
@@ -172,6 +80,99 @@ describe("TanStack Start on the Nest Express adapter", () => {
     app = moduleRef.createNestApplication<NestExpressApplication>({
       rawBody: true,
     });
+    TanStackStartModule.attach(
+      app,
+      {
+        async fetch(request: Request, { context }: { context: object }) {
+          const { pathname, search } = new URL(request.url);
+          if (pathname === "/url") {
+            return new Response(request.url);
+          }
+          if (pathname === "/vary") {
+            return new Response(null, {
+              headers: { vary: "origin, Accept-Encoding" },
+            });
+          }
+          if (pathname === "/early-error" || pathname === "/late-error") {
+            return new Response(
+              new ReadableStream({
+                async start(controller) {
+                  if (pathname === "/late-error") {
+                    controller.enqueue(new TextEncoder().encode("first"));
+                    await failStream.promise;
+                  }
+                  controller.error(new NotFoundException("Render failed"));
+                },
+              }),
+              {
+                headers: { "set-cookie": "render=1", "x-render": "yes" },
+              },
+            );
+          }
+          if (pathname === "/stream") {
+            return new Response(
+              new ReadableStream({
+                async start(controller) {
+                  controller.enqueue(new TextEncoder().encode("first"));
+                  await gate.promise;
+                  controller.enqueue(new TextEncoder().encode("last"));
+                  controller.close();
+                },
+              }),
+            );
+          }
+          if (pathname === "/slow") {
+            const chunk = new Uint8Array(128 * 1024);
+            return new Response(
+              new ReadableStream({
+                pull(controller) {
+                  controller.enqueue(chunk);
+                },
+                cancel() {
+                  slowCancelled.resolve(undefined);
+                },
+              }),
+            );
+          }
+          if (pathname === "/cancel") {
+            request.signal.addEventListener("abort", () => {
+              aborted.resolve(undefined);
+            });
+            return new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(new Uint8Array([1]));
+                },
+                cancel() {
+                  cancelled.resolve(undefined);
+                },
+              }),
+            );
+          }
+          if (pathname === "/redirect") {
+            return new Response(null, {
+              status: 302,
+              headers: [
+                ["location", "/"],
+                ["set-cookie", "a=1"],
+                ["set-cookie", "b=2"],
+              ],
+            });
+          }
+          if (request.method === "POST") {
+            return new Response(await request.text());
+          }
+          await Promise.resolve();
+          return Response.json({
+            pathname,
+            search,
+            context,
+            id: RequestContext.id,
+          });
+        },
+      },
+      directory,
+    );
     app.set("trust proxy", "loopback");
     app.use(((req, res, next) => {
       if (req.path === "/auth/session") {
@@ -356,19 +357,15 @@ it("provides request context outside a global prefix without prefix exclusions",
   }
   const ref = await Test.createTestingModule({
     controllers: [ItemsController],
-    imports: [
-      TanStackStartModule.forRoot({
-        clientDirectory: false,
-        serverEntry: {
-          fetch: (request) =>
-            new Response(RequestContext.id, {
-              headers: { "x-request-url": request.url },
-            }),
-        },
-      }),
-    ],
+    imports: [TanStackStartModule.forRoot()],
   }).compile();
   const app = ref.createNestApplication();
+  TanStackStartModule.attach(app, {
+    fetch: (request) =>
+      new Response(RequestContext.id, {
+        headers: { "x-request-url": request.url },
+      }),
+  });
   app.setGlobalPrefix("api");
   try {
     await app.listen(0, "127.0.0.1");

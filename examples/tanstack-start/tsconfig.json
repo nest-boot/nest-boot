@@ -1,6 +1,7 @@
 {
   "extends": "@nest-boot/tsconfig/app.json",
   "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
     "paths": {
       "@/*": ["./src/*"],
       "@web/*": ["./web/*"]

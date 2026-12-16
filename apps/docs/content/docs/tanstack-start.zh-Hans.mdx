@@ -3,7 +3,7 @@ title: "TanStack Start"
 description: "在同一台 Express 服务器上运行 React SSR、Server Functions 和 Nest 控制器。"
 ---
 
-`@nest-boot/tanstack-start` 由 Nest 统一监听 HTTP 端口。保留现有的 `src/app/` 模块和 `src/main.ts` 入口，为 TanStack Start 添加 `web/routes/`、`web/router.tsx` 和 `web/tsconfig.json`。前后端共用一个 `package.json`。
+`@nest-boot/tanstack-start` 通过 Vite 一次构建 Nest 和 TanStack Start。保留现有的 `src/app/` 模块和 `src/main.ts` 入口，为 TanStack Start 添加 `web/routes/`、`web/router.tsx` 和 `web/tsconfig.json`。前后端共用一个 `package.json`。
 
 ## 运行示例
 
@@ -30,16 +30,40 @@ import { TanStackStartModule } from "@nest-boot/tanstack-start";
 import { Module } from "@nestjs/common";
 
 @Module({
-  imports: [TanStackStartModule.forRoot({ dev: process.argv.includes("--dev") })],
+  imports: [TanStackStartModule.forRoot()],
 })
 export class AppModule {}
 ```
 
-从 `@nest-boot/common` 导入 `NestFactory`，调用 `NestFactory.create(AppModule, { rawBody: true })`，让 Express 解析 JSON 和表单后仍保留原始请求体。CLI 应用上下文会跳过 Web 构建产物的加载。
+在 `src/main.ts` 导出 `createApp` 和 `listen`。将全局管道、拦截器和 CORS 配置放在 `createApp` 中，供开发和生产环境共用。返回应用后，插件会绑定 Start 处理器，再初始化应用。`rawBody: true` 会保留 Express 解析前的请求体。CLI 应用上下文无需加载 Web 构建产物。
+
+```ts title="src/main.ts"
+import { NestFactory } from "@nest-boot/common";
+import type { INestApplication } from "@nestjs/common";
+
+import { AppModule } from "./app/app.module.js";
+
+export async function createApp(factory = NestFactory) {
+  const app = await factory.create(AppModule, {
+    rawBody: true,
+    abortOnError: false,
+  });
+  return app;
+}
+
+export async function listen(app: INestApplication) {
+  app.enableShutdownHooks();
+  await app.listen(
+    Number(process.env.PORT ?? 3101),
+    process.env.HOST ?? "127.0.0.1",
+  );
+  console.log(await app.getUrl());
+}
+```
 
 ## 路由优先级
 
-Nest 中间件和已注册的后端路由优先处理请求。未命中后端路由时，模块先查找静态资源，再交给 Start 处理。无需配置全局 API 前缀或排除列表。请求上下文中间件在路由匹配前运行一次，也会覆盖 Nest 全局前缀以外的页面。
+开发时 Vite 先处理静态资源和模块请求。进入 Nest 后，中间件和已注册的后端路由优先处理请求。未命中后端路由时，模块先查找静态资源，再交给 Start 处理。无需配置全局 API 前缀或排除列表。请求上下文中间件在路由匹配前运行一次，也会覆盖 Nest 全局前缀以外的页面。
 
 初始化时，托管模块临时包装 Express 适配器的 `setNotFoundHandler()`。Nest 注册完控制器并执行完包括 GraphQL 在内的模块初始化钩子后，才会调用该方法。托管模块先恢复原方法，通过 `adapter.use()` 挂载 Start，再将 404 处理器、全局前缀和排除路由传给原方法。仅静态导入且未配置根模块时，适配器保持不变。
 
@@ -48,27 +72,42 @@ Nest 中间件和已注册的后端路由优先处理请求。未命中后端路
 ## 构建与启动
 
 ```ts title="vite.config.ts"
-import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { nestBoot } from "@nest-boot/tanstack-start/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  build: { outDir: "dist/web" },
-  resolve: { tsconfigPaths: true },
-  ssr: { external: ["@nest-boot/request-context"] },
-  plugins: [tanstackStart({ srcDirectory: "web" }), react()],
+  server: {
+    host: process.env.HOST ?? "127.0.0.1",
+    port: Number(process.env.PORT ?? 3101),
+    strictPort: true,
+  },
+  plugins: [nestBoot(), react()],
 });
 ```
 
-本地开发运行 `nest start --watch -- --dev`。Vite 与 Nest 共享服务器，处理静态资源、热更新和 SSR。仅在可信的开发环境中启用此模式。
+本地运行 `vite`，由 Vite 监听 HTTP 端口并提供热更新。修改页面时 Nest 应用保持运行。修改后端代码后，插件在下一次请求时关闭旧应用，再通过 `createApp` 创建新应用。开发插件传入 Nest 原生工厂，允许在同一进程中重新初始化。依赖进程级元数据的模块可能保留旧定义，必要时重启 Vite。仅在可信开发环境中使用。
 
-生产环境依次运行 `nest build`、`vite build`、`node dist/main.js`。Nest CLI 构建时可能会清空 `dist/`。模块优先从 `clientDirectory`（默认 `dist/web/client`）提供静态文件，其余 Web 请求交给 `serverEntry`（默认 `dist/web/server/server.js`）的默认导出处理。相对路径从工作目录解析。外部托管静态资源时可设置 `clientDirectory: false`。也可以直接传入带有 Fetch 处理函数的对象作为服务端入口。
+生产环境运行一次 `vite build`，然后执行 `node dist/server/server.js`。插件生成的入口调用 `createApp` 和 `listen`，由 Nest 监听端口并提供 `dist/client` 中的静态资源。部署时保留完整的 `dist` 目录和生产依赖。使用外部静态资源服务时可设置 `clientDirectory: false`。
+
+`nestBoot()` 内部注册 TanStack Start 的 React 插件，项目需安装对等依赖 `@tanstack/react-start`。Nest 入口 `entry` 默认为相对于 Vite 项目根目录的 `src/main.ts`，Start 的 `srcDirectory` 默认为 `web`。Start 默认使用内置的 Fetch 处理器。可以添加 `web/server.ts`，也可以在 `nestBoot()` 中传入 `server.entry`、`router` 等官方配置。
+
+```ts
+nestBoot({
+  entry: "src/http.ts",
+  srcDirectory: "frontend",
+  router: { routesDirectory: "pages" },
+  server: { entry: "custom.ts" },
+});
+```
+
+此配置从 `frontend/pages` 加载页面，从 `frontend/custom.ts` 加载 Start 处理器。插件固定关闭 Start 的 `vite.installDevServerMiddleware`，使 Nest 路由优先。Vite 默认启用 `resolve.tsconfigPaths`，可在 Vite 配置中设为 `false`。在 `ssr.external` 添加的依赖会与插件默认值合并。
 
 Start 请求体的 `maxRequestBodySize` 默认为 1 MiB。先执行的 Express 解析器仍有自己的大小限制。模块以流式方式写入响应，客户端断开时会取消渲染流。
 
 ## 解析 Nest 服务
 
-在 Vite SSR 中将 `@nest-boot/request-context` 设为外部依赖，让 Nest 和 Start 共享同一份异步上下文。示例通过 `{ provide: TRACE_SERVICE, useExisting: TraceService }` 为单例服务注册别名。两端各自编译后，`Symbol.for("example.trace.service")` 仍会返回同一个令牌。
+`nestBoot()` 自动在 Vite SSR 中将 `@nest-boot/request-context` 设为外部依赖，让 Nest 和 Start 共享同一份异步上下文。示例通过 `{ provide: TRACE_SERVICE, useExisting: TraceService }` 为单例服务注册别名。在 Nest 和 Start 中，`Symbol.for("example.trace.service")` 仍会返回同一个令牌。
 
 ```ts title="web/functions/trace.server.ts"
 import { RequestContext } from "@nest-boot/request-context";

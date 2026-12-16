@@ -149,10 +149,9 @@ Publishable `@nest-boot/*` or internal library packages use `@nest-boot/eslint/l
 
 ## Optional TanStack Start application
 
-Follow `examples/tanstack-start` for one package with a Nest Express HTTP entry and a Vite web build.
-Keep Nest in `src/` and set the Start source directory to `web/`. Register `TanStackStartModule.forRoot()` once in `src/app/app.module.ts`.
-Nest middleware and registered routes take priority over static assets and Start. No global API prefix or exclusion list is required. Unmatched paths, including unknown API URLs, reach Start. Keep catch-all Nest controllers scoped to paths the backend owns.
-Enable Nest's `rawBody` option when using its default body parsers. Build Nest before Vite because the Nest CLI can clean `dist/`. Set Vite’s `build.outDir` to `dist/web` so the client assets and SSR entry match the module defaults.
-
-Keep Nest imports in `web/**/*.server.ts` and call these helpers from `createServerFn` handlers. Externalize `@nest-boot/request-context` in Vite SSR so that both runtimes use the same async storage.
+Follow `examples/tanstack-start` to build Nest and TanStack Start together with Vite. Register `TanStackStartModule.forRoot()` once in `src/app/app.module.ts`.
+Export `createApp(factory = NestFactory)` and `listen(app)` from `src/main.ts`. Import `NestFactory` from `@nest-boot/common`. Enable `rawBody` and return the configured app before initialization. Only `listen` binds the production port.
+Use `nestBoot()` from `@nest-boot/tanstack-start/vite` before `react()`. It registers `tanstackStart()` internally, defaults to `web/`, enables TypeScript paths, and externalizes `@nest-boot/request-context`. Pass Start options directly to `nestBoot()`. Keep Nest imports in `web/**/*.server.ts` and call these helpers from `createServerFn` handlers.
+Run `vite` for development. Vite handles assets before Nest and supplies a reloadable factory. Backend edits rebuild Nest in the same process, so restart Vite if process-wide metadata becomes stale.
+Run `vite build` once and launch `node dist/server/server.js`. Nest routes precede built assets and Start. Unmatched paths, including unknown API URLs, reach Start. Keep catch-all controllers scoped to paths the backend owns. A custom `web/server.ts` is optional.
 For singleton services, register a stable token with `useExisting` and call `RequestContext.getOrThrow` during the request. Keep validation and authorization in the appropriate entry and service layers.

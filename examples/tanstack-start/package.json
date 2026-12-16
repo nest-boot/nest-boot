@@ -6,9 +6,9 @@
     "node": ">=24.21.0"
   },
   "scripts": {
-    "build": "nest build && vite build && pnpm typecheck",
-    "dev": "nest start --watch -- --dev",
-    "start": "node dist/main.js",
+    "build": "vite build && pnpm typecheck",
+    "dev": "vite",
+    "start": "node dist/server/server.js",
     "typecheck": "tsc --noEmit && tsc -p web/tsconfig.json",
     "lint": "eslint .",
     "test:e2e": "playwright test"
@@ -36,7 +36,6 @@
   "devDependencies": {
     "@nest-boot/eslint": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
-    "@nestjs/cli": "^12.0.15",
     "@playwright/test": "^1.60.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/express": "^5.0.6",

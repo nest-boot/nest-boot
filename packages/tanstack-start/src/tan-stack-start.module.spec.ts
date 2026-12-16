@@ -23,3 +23,17 @@ it.each([{ maxRequestBodySize: 0 }, { maxRequestBodySize: 1.5 }])(
     ).rejects.toThrow(TypeError);
   },
 );
+
+it("rejects a server entry without a Fetch handler before listening", async () => {
+  const ref = await Test.createTestingModule({
+    imports: [TanStackStartModule.forRoot()],
+  }).compile();
+  const app = ref.createNestApplication();
+  try {
+    expect(() => {
+      TanStackStartModule.attach(app, { fetch: null } as never);
+    }).toThrow("fetch()");
+  } finally {
+    await app.close();
+  }
+});
