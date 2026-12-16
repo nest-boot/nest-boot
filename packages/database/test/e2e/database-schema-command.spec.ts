@@ -32,8 +32,6 @@ describe("database schema commands", { timeout: 30000 }, () => {
       "database schema update",
       "database schema drop",
       "database schema fresh",
-      "database seeder create",
-      "database seeder run",
     ]) {
       expect(output).toContain(`nb ${path}`);
     }
@@ -41,16 +39,14 @@ describe("database schema commands", { timeout: 30000 }, () => {
     expect(await app.hasTable("command_record")).toBe(false);
   });
 
-  it.each(
-    [[], ["migration"], ["schema"], ["seeder"]].map((prefix) => [prefix]),
-  )(
+  it.each([[], ["migration"], ["schema"]].map((prefix) => [prefix]))(
     "shows matching commands for the database prefix %j without modifying tables",
     async (prefix) => {
       const output = await app.succeed("database", ...prefix);
       expect(output).toContain(`nb database ${prefix.join(" ")}`);
       expect(output).not.toContain("Command not found");
       if (prefix.length) {
-        for (const other of ["migration", "schema", "seeder"]) {
+        for (const other of ["migration", "schema"]) {
           if (other !== prefix[0]) {
             expect(output).not.toContain(`nb database ${other}`);
           }
@@ -143,25 +139,16 @@ describe("database schema commands", { timeout: 30000 }, () => {
     expect(await app.hasTable("mikro_orm_migrations")).toBe(false);
   });
 
-  it.each([false, true])(
-    "fresh requires --run and replaces old data (seed: %s)",
-    async (seed) => {
-      await app.succeed("database", "schema", "create", "--run");
-      await app.query("insert into command_record (name) values ('old')");
-      const rejected = await app.run("database", "schema", "fresh");
-      expect(rejected.code).toBe(1);
-      expect(rejected.output).toContain("requires --run");
-      expect(await app.records()).toEqual([{ name: "old" }]);
-      await app.succeed(
-        "database",
-        "schema",
-        "fresh",
-        "--run",
-        ...(seed ? ["--seed", "AlternateSeeder"] : []),
-      );
-      expect(await app.records()).toEqual(seed ? [{ name: "alternate" }] : []);
-    },
-  );
+  it("fresh requires --run and replaces old data", async () => {
+    await app.succeed("database", "schema", "create", "--run");
+    await app.query("insert into command_record (name) values ('old')");
+    const rejected = await app.run("database", "schema", "fresh");
+    expect(rejected.code).toBe(1);
+    expect(rejected.output).toContain("requires --run");
+    expect(await app.records()).toEqual([{ name: "old" }]);
+    await app.succeed("database", "schema", "fresh", "--run");
+    expect(await app.records()).toEqual([]);
+  });
 
   it("creates, refreshes, and drops only the requested schema", async () => {
     await app.close();

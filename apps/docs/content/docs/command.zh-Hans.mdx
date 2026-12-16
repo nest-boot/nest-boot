@@ -65,109 +65,7 @@ await CommandFactory.run(AppModule, {
 
 在 `@nest-boot/eslint/app` 规范下，CLI 命令属于 **Entry（入口层）** 类，存放在 `src/app/<domain>/commands/<stem>.command.ts`。命令类需继承 `BaseCommand`，通过 `@Command(...)` 声明子命令路径 `paths` 与帮助信息 `usage`，并将业务逻辑与数据持久化委托给领域 `*Service`。
 
-首先定义承载业务逻辑的领域服务：
-
-```ts title="src/app/user/services/user-seed.service.ts"
-import { Logger } from "@nest-boot/logger";
-import { Injectable } from "@nestjs/common";
-
-export interface SeedUsersOptions {
-  count: number;
-  dryRun: boolean;
-  role: string;
-}
-
-@Injectable()
-export class UserSeedService {
-  constructor(private readonly logger: Logger) {}
-
-  async seed(options: SeedUsersOptions): Promise<number> {
-    this.logger.log("Running user seed", {
-      count: options.count,
-      dryRun: options.dryRun,
-      role: options.role,
-    });
-
-    if (options.dryRun) {
-      return 0;
-    }
-
-    // 在事务中通过领域 EntityRepository 持久化初始化数据...
-    return options.count;
-  }
-}
-```
-
-接着在 `src/app/user/commands/seed-user.command.ts` 中使用类型安全的 `Option` 辅助函数创建 `SeedUserCommand`：
-
-```ts title="src/app/user/commands/seed-user.command.ts"
-import { BaseCommand, Command, Option } from "@nest-boot/command";
-
-import { UserSeedService } from "../services/user-seed.service.js";
-
-@Command({
-  paths: [["seed", "users"]],
-  usage: BaseCommand.Usage({
-    category: "Users",
-    description: "Seed initial user accounts into the database.",
-    examples: [
-      ["Seed 10 admin users", "$0 seed users --count 10 --role admin"],
-      ["Preview without writing", "$0 seed users --dry-run"],
-    ],
-  }),
-})
-export class SeedUserCommand extends BaseCommand {
-  count = Option.String("--count", "5", {
-    description: "Number of users to create",
-  });
-
-  role = Option.String("--role", "member", {
-    description: "Role assigned to seeded users",
-  });
-
-  dryRun = Option.Boolean("--dry-run", false, {
-    description: "Validate inputs without writing to the database",
-  });
-
-  constructor(private readonly userSeedService: UserSeedService) {
-    super();
-  }
-
-  async execute(): Promise<number> {
-    const parsedCount = Number.parseInt(this.count, 10);
-    if (!Number.isInteger(parsedCount) || parsedCount < 1) {
-      this.context.stderr.write("--count must be a positive integer.\n");
-      return 1;
-    }
-
-    const created = await this.userSeedService.seed({
-      count: parsedCount,
-      dryRun: this.dryRun,
-      role: this.role,
-    });
-
-    this.context.stdout.write(`Seeded ${String(created)} user(s).\n`);
-    return 0;
-  }
-}
-```
-
-在 `UserModule` 中同时注册服务与命令类：
-
-```ts title="src/app/user/user.module.ts"
-import { LoggerModule } from "@nest-boot/logger";
-import { Module } from "@nestjs/common";
-
-import { SeedUserCommand } from "./commands/seed-user.command.js";
-import { UserSeedService } from "./services/user-seed.service.js";
-
-@Module({
-  imports: [LoggerModule],
-  providers: [UserSeedService, SeedUserCommand],
-  exports: [UserSeedService],
-})
-export class UserModule {}
-```
+在所属模块的 `providers` 中注册命令类，在 `execute()` 中调用注入的领域服务。
 
 <Callout type="warn">
   命令类及其注入的依赖树必须为**单例（Singleton）**（`CommandRegistry` 会拒绝 `@Injectable({ scope: Scope.TRANSIENT })` 命令类及包含 `Scope.REQUEST` 依赖的提供者）。每次命令执行的状态隔离均由 `RequestContext` 提供，而非 Nest 的请求作用域提供者。
@@ -222,10 +120,6 @@ export class UserModule {}
 通过空格分隔的子命令路径段调用自定义命令与框架内置命令：
 
 ```bash
-# 运行自定义命令
-pnpm exec nb seed users --count 10 --role admin
-pnpm exec nb seed users --dry-run
-
 # 查看顶层或子命令分组帮助（输入前缀不会触发实际执行）
 pnpm exec nb --help
 pnpm exec nb database
@@ -235,12 +129,11 @@ pnpm exec nb database migration
 当 `AppModule` 导入了 `@nest-boot/database` 或 `@nest-boot/queue` 时，它们内置的运维命令会自动挂载到同一个 `nb` CLI 下：
 
 ```bash
-# 数据库迁移与种子数据 (@nest-boot/database)
+# 数据库迁移 (@nest-boot/database)
 pnpm exec nb database migration up
 pnpm exec nb database migration down
 pnpm exec nb database migration create
 pnpm exec nb database migration check
-pnpm exec nb database seeder run
 
 # 前台启动队列消费者 (@nest-boot/queue)
 pnpm exec nb queue start

@@ -51,4 +51,4 @@ export class Migration20261208160000 extends Migration {
 }
 ```
 
-After editing the migration SQL to preserve data, run `pnpm exec nb database migration up` followed by **`pnpm exec nb database migration check`** against a test PostgreSQL database seeded with pre-rename rows: `migration check` proves your handwritten `RENAME` statements reach the exact target schema MikroORM expects from your updated entity decorators.
+After editing the migration SQL to preserve data, run `pnpm exec nb database migration up` followed by **`pnpm exec nb database migration check`** against a test PostgreSQL database containing pre-rename rows: `migration check` proves your handwritten `RENAME` statements reach the exact target schema MikroORM expects from your updated entity decorators.

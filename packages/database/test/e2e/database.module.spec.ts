@@ -167,11 +167,6 @@ describe("DatabaseModule driver integration", () => {
   });
 
   it("supports zero-forRoot static DatabaseModule and feature-only registration via DATABASE_URL, plus forRoot override", async () => {
-    const globalWithImport = globalThis as {
-      dynamicImportProvider?: (id: string) => Promise<unknown>;
-    };
-    globalWithImport.dynamicImportProvider = async (id: string) =>
-      await import(/* @vite-ignore */ id);
     vi.stubEnv("DATABASE_URL", "memory://");
 
     let zeroConfigRef:
@@ -189,7 +184,6 @@ describe("DatabaseModule driver integration", () => {
         true,
       );
     } finally {
-      delete globalWithImport.dynamicImportProvider;
       vi.unstubAllEnvs();
       await zeroConfigRef?.close();
     }

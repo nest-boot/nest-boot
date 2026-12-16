@@ -74,8 +74,6 @@ describe("getDatabaseConfig", () => {
       dbName: "app",
       debug: false,
       driver: PostgreSqlDriver,
-      entities: ["dist/**/*.entity.js"],
-      entitiesTs: ["src/**/*.entity.ts"],
       entityRepository: EntityRepository,
       host: "localhost",
       metadataCache: { enabled: false },
@@ -84,13 +82,7 @@ describe("getDatabaseConfig", () => {
       },
       metadataProvider: MetadataProvider,
       migrations: {
-        path: "dist/database/migrations",
-        pathTs: "src/database/migrations",
-      },
-      seeder: {
-        defaultSeeder: "DatabaseSeeder",
-        path: "dist/database/seeders",
-        pathTs: "src/database/seeders",
+        path: "src/database/migrations",
       },
       password: "p@ss/word",
       port: 5432,
@@ -98,9 +90,6 @@ describe("getDatabaseConfig", () => {
       user: "user@example.com",
     });
     expect(config).not.toHaveProperty("clientUrl");
-    expect((config as Options).seeder?.fileName?.("CustomSeeder")).toBe(
-      "CustomSeeder",
-    );
     expect((config as Options).findOneOrFailHandler).toEqual(
       expect.any(Function),
     );

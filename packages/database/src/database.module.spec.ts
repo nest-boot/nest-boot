@@ -16,7 +16,6 @@ import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
-import { TestEntity } from "../test/entities/test.entity.js";
 import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
 import { DatabaseModule, EntityRepository } from "./index.js";
@@ -81,21 +80,17 @@ describe("DatabaseModule", () => {
       entityRepository: EntityRepository,
       metadataCache: { enabled: false },
       schemaGenerator: { ignoreSchema: ["mastra"] },
-      entities: ["dist/**/*.entity.js"],
-      entitiesTs: ["src/**/*.entity.ts"],
+      entities: [],
+      migrations: { migrationsList: [] },
     });
   });
 
-  it("should use explicit runtime entities for TypeScript discovery", async () => {
-    await expect(
-      runResolveDatabaseOptions({
-        dbName: "memory://",
-        entities: [TestEntity],
-      }),
-    ).resolves.toMatchObject({
-      entities: [TestEntity],
-      entitiesTs: [TestEntity],
+  it("honors an empty migration list even with an explicit glob", async () => {
+    const options = await runResolveDatabaseOptions({
+      dbName: "memory://",
+      migrations: { glob: "*.js", migrationsList: [] },
     });
+    expect(options.migrations?.migrationsList).toEqual([]);
   });
 
   it.each([

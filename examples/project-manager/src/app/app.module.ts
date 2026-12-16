@@ -82,7 +82,7 @@ import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-f
     LoggerModule.forRoot(),
     DatabaseModule.forRoot({
       driver: PostgreSqlDriver,
-      entities: [],
+      migrations: { snapshotOnMigrate: false },
       session: createSessionContext,
     }),
     AuthModule.forRootAsync({

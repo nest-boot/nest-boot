@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
 import {
@@ -9,6 +9,7 @@ import {
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import { Command, Option } from "@nest-boot/command";
 
+import { DEFAULT_MIGRATIONS_PATH } from "../database.constants.js";
 import { DatabaseCommand } from "./database.command.js";
 
 /** Creates the initial migration for shared database roles and privileges. */
@@ -67,23 +68,20 @@ export class DatabaseMigrationInitCommand extends DatabaseCommand {
       : rawFileName;
     const fileName = `${baseName}.${emit}`;
 
-    const baseDir = this.orm.config.get("baseDir");
-    const defaultPath =
-      (emit === "ts" && migrations.pathTs
-        ? migrations.pathTs
-        : migrations.path) ?? this.resolveFallbackPath(baseDir, emit);
-    const targetDirectory = resolve(baseDir, this.directory ?? defaultPath);
-
-    await mkdir(targetDirectory, { recursive: true });
-
-    const existing = (await readdir(targetDirectory)).find(
-      (entry) =>
-        !entry.endsWith(".d.ts") &&
-        /^[mc]?[jt]s$/.test(entry.slice(baseName.length + 1)) &&
-        entry.startsWith(`${baseName}.`),
+    const targetDirectory = resolve(
+      this.orm.config.get("baseDir"),
+      this.directory ??
+        (emit === "ts" ? migrations.pathTs : undefined) ??
+        migrations.path ??
+        DEFAULT_MIGRATIONS_PATH,
     );
-    if (existing) {
-      throw new Error(`Migration ${existing} already exists.`);
+
+    // A migration keeps its name across emit formats.
+    for (const extension of ["ts", "js", "mts", "mjs", "cts", "cjs"]) {
+      const sibling = `${baseName}.${extension}`;
+      if (extension !== emit && existsSync(join(targetDirectory, sibling))) {
+        throw new Error(`Migration ${sibling} already exists.`);
+      }
     }
 
     const driver = this.orm.em.getDriver() as unknown as AbstractSqlDriver;
@@ -98,6 +96,7 @@ export class DatabaseMigrationInitCommand extends DatabaseCommand {
       down: [""],
     });
 
+    await mkdir(targetDirectory, { recursive: true });
     try {
       await writeFile(join(targetDirectory, fileName), code, { flag: "wx" });
     } catch (error) {
@@ -134,24 +133,5 @@ export class DatabaseMigrationInitCommand extends DatabaseCommand {
       this.orm.em.getPlatform().getDefaultSchemaName();
 
     return !configured || configured === "*" ? "public" : configured;
-  }
-
-  private resolveFallbackPath(baseDir: string, emit: string): string {
-    if (
-      !existsSync(resolve(baseDir, "src")) ||
-      existsSync(resolve(baseDir, "migrations"))
-    ) {
-      return "./migrations";
-    }
-    if (emit === "ts") {
-      return "./src/migrations";
-    }
-    if (existsSync(resolve(baseDir, "dist"))) {
-      return "./dist/migrations";
-    }
-    if (existsSync(resolve(baseDir, "build"))) {
-      return "./build/migrations";
-    }
-    return "./src/migrations";
   }
 }

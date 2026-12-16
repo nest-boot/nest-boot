@@ -104,12 +104,12 @@ describe("@nest-boot/eslint/app", () => {
         JSON.stringify({ include: ["src/**/*.ts"] }),
       );
       writeFileSync(
-        join(cwd, "src/database/seed.spec.ts"),
-        "export const seedSpec = true;\n",
+        join(cwd, "src/database/migration.spec.ts"),
+        "export const migrationSpec = true;\n",
       );
       writeFileSync(
-        join(cwd, "src/database/seed.test.ts"),
-        "export const seedTest = true;\n",
+        join(cwd, "src/database/migration.test.ts"),
+        "export const migrationTest = true;\n",
       );
 
       const eslint = new ESLint({
@@ -119,8 +119,8 @@ describe("@nest-boot/eslint/app", () => {
       });
 
       const results = await eslint.lintFiles([
-        "src/database/seed.spec.ts",
-        "src/database/seed.test.ts",
+        "src/database/migration.spec.ts",
+        "src/database/migration.test.ts",
       ]);
 
       for (const result of results) {

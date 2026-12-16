@@ -3,7 +3,7 @@ import { Writable } from "node:stream";
 
 import { EntitySchema } from "@mikro-orm/core";
 import { MikroORM, PostgreSqlDriver } from "@mikro-orm/postgresql";
-import { CommandFactory, CommandModule } from "@nest-boot/command";
+import { CommandFactory } from "@nest-boot/command";
 import {
   HealthCheckModule,
   HealthCheckRegistry,
@@ -67,7 +67,6 @@ describe.skipIf(!databaseUrl)("database create with health checks", () => {
           {
             module: class AppModule {},
             imports: [
-              CommandModule,
               HealthCheckModule,
               DatabaseModule.forRoot({
                 driver: PostgreSqlDriver,

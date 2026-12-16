@@ -1,4 +1,4 @@
-import { globSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
@@ -16,17 +16,13 @@ const serverId = "virtual:nest-boot/server";
 const resolvedId = "\0" + serverId;
 
 /**
- * Collects CLI and database entries relative to the Vite project root.
+ * Builds the optional CLI entry relative to the Vite project root.
  * @param config - The project's Vite configuration.
- * @returns A server build environment when the project has optional entries.
+ * @returns A server build environment when the project has a CLI.
  */
 function cliEnvironment(config: UserConfig): UserConfig["environments"] {
-  const src = resolve(config.root ?? ".", "src");
-  const files = globSync(["cli.ts", "database/**/*.ts"], {
-    cwd: src,
-    exclude: ["**/*.d.ts", "**/*.spec.ts", "**/*.spec-d.ts"],
-  });
-  if (!files.length) {
+  const cli = resolve(config.root ?? ".", "src/cli.ts");
+  if (!existsSync(cli)) {
     return;
   }
 
@@ -39,12 +35,7 @@ function cliEnvironment(config: UserConfig): UserConfig["environments"] {
         sourcemap: config.environments?.ssr?.build?.sourcemap,
         copyPublicDir: false,
         rolldownOptions: {
-          input: Object.fromEntries(
-            files.map((file) => [
-              normalizePath(file).replace(/\.ts$/, ""),
-              normalizePath(resolve(src, file)),
-            ]),
-          ),
+          input: { cli: normalizePath(cli) },
           output: { entryFileNames: "[name].js" },
         },
       },

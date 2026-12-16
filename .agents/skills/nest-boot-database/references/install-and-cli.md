@@ -2,7 +2,7 @@
 
 ## Dependencies
 
-Install `@nest-boot/database`, MikroORM `^7.2.13` peers, and either `@mikro-orm/postgresql` or `@mikro-orm/pglite`. The `nb database` commands run through `AppModule` without `@mikro-orm/cli`. Declare `@mikro-orm/migrations` and `@mikro-orm/seeder` directly in the application when importing them from migrations and seeders.
+Install `@nest-boot/database`, MikroORM `^7.2.13` peers, and either `@mikro-orm/postgresql` or `@mikro-orm/pglite`. The `nb database` commands run through `AppModule` without `@mikro-orm/cli`. Declare `@mikro-orm/migrations` in the application when migrations import it.
 
 ```bash
 pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/graphql \
@@ -37,7 +37,6 @@ import { createSessionContext } from "@/app/common/utils/create-session-context.
     DatabaseModule.forRootAsync({
       driver: PostgreSqlDriver,
       useFactory: () => ({
-        entities: [],
         session: createSessionContext,
       }),
     }),
@@ -48,7 +47,7 @@ export class AppModule {}
 
 ## `nb database` CLI Commands
 
-Ensure `src/cli.ts` runs `await CommandFactory.run(AppModule)`. Execute commands via `pnpm exec nb` (space-separated subcommands):
+Import `AppModule` in the CLI and register `DatabaseModule.forFeature({ migrationsList })` alongside it. See [migration registration](migrations.md). Execute commands via `pnpm exec nb` (space-separated subcommands):
 
 | Command                                   | Purpose                                                                                                                                  |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -59,8 +58,6 @@ Ensure `src/cli.ts` runs `await CommandFactory.run(AppModule)`. Execute commands
 | `nb database migration down`              | Revert the latest migration (`--to 0` reverts all).                                                                                      |
 | `nb database migration check`             | Exit `1` if entity metadata has unmigrated drift, `0` if up to date (run in CI).                                                         |
 | `nb database migration list` / `pending`  | Inspect applied or pending migrations.                                                                                                   |
-| `nb database migration fresh`             | Drop schema, re-run all migrations, and optionally `--seed <Seeder>`.                                                                    |
+| `nb database migration fresh`             | Drop the schema and re-run all migrations.                                                                                               |
 | `nb database schema create\|update\|drop` | Preview DDL by default; pass `-r/--run` to execute (for disposable test harnesses only).                                                 |
-| `nb database schema fresh --run`          | Recreate schema directly from metadata (`--seed <Seeder>`).                                                                              |
-| `nb database seeder create <Name>`        | Scaffold `src/database/seeders/<Name>Seeder.ts`.                                                                                         |
-| `nb database seeder run`                  | Run `DatabaseSeeder` or `-c/--class <Seeder>`.                                                                                           |
+| `nb database schema fresh --run`          | Recreate schema directly from metadata.                                                                                                  |

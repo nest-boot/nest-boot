@@ -44,6 +44,11 @@ export async function resolveDatabaseOptions(
     : await getDatabaseConfig(configService);
   const logger = new Logger("Database");
 
+  const features = await registry.resolve(rawOptions.contextName);
+  const migrationLists = [
+    rawOptions.migrations?.migrationsList,
+    ...features.map((feature) => feature.migrationsList),
+  ].filter((list) => list !== undefined);
   const resolvedOptions: MikroOrmModuleOptions = {
     ...(asyncDriver ? { driver: asyncDriver } : {}),
     ...envOptions,
@@ -58,6 +63,15 @@ export async function resolveDatabaseOptions(
       logger.log(msg);
     },
     ...rawOptions,
+    migrations: {
+      ...envOptions.migrations,
+      ...rawOptions.migrations,
+      // Only an explicit glob without a registered list enables file discovery.
+      migrationsList:
+        rawOptions.migrations?.glob && !migrationLists.length
+          ? undefined
+          : migrationLists.flat(),
+    },
     extensions: [
       ...new Set([
         ...(envOptions.extensions ?? []),
@@ -80,14 +94,6 @@ export async function resolveDatabaseOptions(
     },
   };
 
-  if (
-    rawOptions.entities !== undefined &&
-    rawOptions.entitiesTs === undefined
-  ) {
-    resolvedOptions.entitiesTs = rawOptions.entities;
-  }
-
-  const features = await registry.resolve(rawOptions.contextName);
   const bindings = registry.getRepositoryBindings();
   const hooks = features.flatMap(({ discovery }) =>
     discovery?.afterDiscovered ? [discovery] : [],
@@ -143,9 +149,12 @@ export async function resolveDatabaseOptions(
     resolvedOptions.entities = [
       ...new Set([...(resolvedOptions.entities ?? []), ...contributed]),
     ];
-    resolvedOptions.entitiesTs = [
-      ...new Set([...(resolvedOptions.entitiesTs ?? []), ...contributed]),
-    ];
+    // MikroORM uses entities in both modes unless a TypeScript override exists.
+    if (resolvedOptions.entitiesTs?.length) {
+      resolvedOptions.entitiesTs = [
+        ...new Set([...resolvedOptions.entitiesTs, ...contributed]),
+      ];
+    }
   }
   return resolvedOptions;
 }

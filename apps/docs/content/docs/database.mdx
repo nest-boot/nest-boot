@@ -16,10 +16,10 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/gra
   @mikro-orm/sql @mikro-orm/postgresql graphql
 ```
 
-`nb database` runs schema, migration and seeding commands through the application’s `AppModule`. It needs neither `@mikro-orm/cli` nor a standalone `mikro-orm.config.ts`. Declare the following packages as direct dependencies when your own migrations or seeders import them.
+`nb database` manages schemas and migrations through the application's `AppModule`. No separate `@mikro-orm/cli` installation or `mikro-orm.config.ts` is required. Declare `@mikro-orm/migrations` as a direct dependency when your migrations import it.
 
 ```bash
-pnpm add @mikro-orm/migrations @mikro-orm/seeder
+pnpm add @mikro-orm/migrations
 ```
 
 For embedded PGlite tests or local sandboxes, install `@mikro-orm/pglite`:
@@ -88,9 +88,8 @@ export class AppModule {}
 | `metadataProvider`             | `MetadataProvider`                                     | Reads explicit column types and relation targets.                                                                                                                                                   |
 | `metadataCache`                | `{ enabled: false }`                                   | Disabled by default so dynamic `@Entity({ policies })` SQL callbacks evaluate cleanly.                                                                                                              |
 | `schemaGenerator.ignoreSchema` | `["mastra"]`                                           | Leaves external `@nest-boot/mastra` storage schemas untouched during schema diffs and migrations.                                                                                                   |
-| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`   | Merged automatically with entities from repository providers, `DatabaseModule.forFeature` and framework modules (`AuthModule`, `FileModule`, `JwtModule`, `JobHistoryModule`, `CustomFieldModule`). |
-| `migrations`                   | `dist/database/migrations` (`src/database/migrations`) | Output and execution paths for `nb database migration`.                                                                                                                                             |
-| `seeder`                       | `dist/database/seeders` (`src/database/seeders`)       | Output and execution paths for `nb database seeder` (`defaultSeeder: "DatabaseSeeder"`).                                                                                                            |
+| `entities` / `entitiesTs` | No directory scans | Collect entities from repository providers, `forFeature()` and `forFeatureAsync()`. |
+| `migrations` | `migrationsList: []` | `migration init` and `migration create` write to `src/database/migrations` by default. |
 | `healthCheck`                  | `true`                                                 | Registers a database connectivity probe into `HealthCheckRegistry` unless `healthCheck: false` is passed (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`).               |
 
 MikroORM can load bundled entities without TypeScript sources or declaration files. Specify column types, nullability and relation targets in the decorators. For to-one relations typed as `Ref<T>`, run `eslint --fix` to add `ref: true`. If existing entities rely on source inference, install `@mikro-orm/reflection`, set `metadataProvider: TsMorphMetadataProvider` in `DatabaseModule.forRoot()` and keep the corresponding entity sources or declarations available.
@@ -347,15 +346,44 @@ export class IssueStatusModule {}
 
 ## `nb database` CLI Reference
 
-Configure `src/cli.ts` with `CommandFactory.run(AppModule)` from [`@nest-boot/command`](/docs/command) so `pnpm exec nb database ...` discovers every entity, policy, and trigger across your application and framework modules:
+Import `AppModule` to share the HTTP application's entities and policies. Repositories and feature modules register entities. Use Vite's `import.meta.glob()` to load migrations in filename order in the CLI alone. Keep the generated filename and matching named export. Rebuild the production CLI after adding migrations.
 
 ```typescript title="src/cli.ts"
+/// <reference types="vite/client" />
+
+import { basename } from "node:path";
+
+import type { Constructor } from "@mikro-orm/core";
+import type { Migration } from "@mikro-orm/migrations";
 import { CommandFactory } from "@nest-boot/command";
+import { DatabaseModule } from "@nest-boot/database";
 
 import { AppModule } from "./app/app.module.js";
 
-await CommandFactory.run(AppModule);
+const migrations = import.meta.glob<Record<string, Constructor<Migration>>>(
+  ["./database/migrations/Migration*.ts", "!./database/migrations/*.d.ts"],
+  { eager: true },
+);
+
+// Keep migration names and execution order stable after bundling.
+const migrationsList = Object.keys(migrations)
+  .sort()
+  .map((path) => {
+    const name = basename(path, ".ts");
+    const migration = migrations[path][name];
+    if (!migration) {
+      throw new Error(`Expected ${path} to export ${name}`);
+    }
+    return { name, class: migration };
+  });
+
+await CommandFactory.run({
+  module: class CliModule {},
+  imports: [AppModule, DatabaseModule.forFeature({ migrationsList })],
+});
 ```
+
+Register existing migrations before upgrading. The default migration list is empty. Projects without Vite can import migration classes explicitly. For runtime file discovery, configure `migrations.glob` and its directory. A registered list, even an empty one, takes precedence over the glob.
 
 | Command                            | Flags                                                           | Description                                                                                                                                         |
 | ---------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -367,13 +395,11 @@ await CommandFactory.run(AppModule);
 | `nb database migration list`       | —                                                               | Lists all executed migrations.                                                                                                                      |
 | `nb database migration pending`    | —                                                               | Lists unapplied migration files.                                                                                                                    |
 | `nb database migration check`      | —                                                               | Exits with code `1` if entity metadata has unmigrated schema drift, or `0` when migrations are up to date. Ideal for CI gates.                      |
-| `nb database migration fresh`      | `--seed [class]`, `--drop-db`                                   | Drops the schema, re-runs all migrations from scratch, and optionally runs a seeder.                                                                |
+| `nb database migration fresh`      | `--drop-db`                                                     | Drops the schema and reruns all migrations. |
 | `nb database schema create`        | `-r/--run`, `-d/--dump`, `--schema <name>`                      | Prints `CREATE` DDL by default, or executes it directly when `--run` is passed (for disposable test databases).                                     |
 | `nb database schema update`        | `-r/--run`, `-d/--dump`, `--safe`, `--drop-tables`              | Prints incremental schema diff SQL, or executes it with `--run`.                                                                                    |
 | `nb database schema drop`          | `-r/--run`, `-d/--dump`, `--drop-migrations-table`, `--drop-db` | Prints `DROP` DDL, or drops tables/database when `--run` is supplied.                                                                               |
-| `nb database schema fresh`         | `-r/--run`, `--seed [class]`, `--drop-db`                       | Drops and recreates the schema directly from entity metadata (`--run` required to execute).                                                         |
-| `nb database seeder create <Name>` | —                                                               | Scaffolds `src/database/seeders/<Name>Seeder.ts`.                                                                                                   |
-| `nb database seeder run`           | `-c/--class <Seeder>`                                           | Runs `DatabaseSeeder` (or the specified `--class` seeder).                                                                                          |
+| `nb database schema fresh`         | `-r/--run`, `--schema <name>` | Recreates the selected schema from entity metadata. Requires `--run`. |
 
 ## Native PostgreSQL & PGlite Row-Level Security (RLS)
 

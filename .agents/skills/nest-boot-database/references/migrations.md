@@ -1,4 +1,10 @@
-# Migrations, Seeders & Provider-Neutral Schemas
+# Migrations & Provider-Neutral Schemas
+
+## CLI registration
+
+- Register entities using repository providers or `DatabaseModule.forFeature()` / `forFeatureAsync()`. Entity directories are not scanned by default.
+- In `src/cli.ts`, register `DatabaseModule.forFeature({ migrationsList })` alongside `AppModule`. In Vite projects use eager `import.meta.glob()` on `./database/migrations/Migration*.ts` and exclude `*.d.ts` declarations. Sort by filename and pass `{ name, class }` entries to keep names stable. See `examples/project-manager/src/cli.ts`.
+- New files are picked up on the next source invocation. Rebuild before deploying. Use explicit class imports in projects without Vite.
 
 ## Migration Workflow
 
@@ -16,13 +22,6 @@
    - Inspect generated SQL before committing: confirm renames use `RENAME COLUMN` / `RENAME TABLE` instead of destructive `DROP` + `ADD`, verify partial unique indexes, `CHECK` constraints, foreign-key `ON DELETE` rules, and RLS `CREATE POLICY` / `ENABLE ROW LEVEL SECURITY` statements.
    - Commit both the migration file under `src/database/migrations/` and the updated `.snapshot-*.json`.
    - Test `up -> check -> down -> up` against a disposable PostgreSQL instance whenever `down()` rollback safety matters.
-
-## Idempotent Seeders
-
-Generate seeders with `pnpm exec nb database seeder create InitialData` (`src/database/seeders/`) and execute via `pnpm exec nb database seeder run`:
-
-- Key reference data by stable business slugs/codes using `upsert` / `upsertMany` rather than assuming empty tables or hardcoded auto-increment IDs.
-- Keep development fixtures separate from production bootstrap seeders.
 
 ## Provider-Neutral Persistence Modeling
 

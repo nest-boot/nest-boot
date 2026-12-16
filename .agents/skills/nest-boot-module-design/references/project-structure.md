@@ -9,8 +9,7 @@ src/
 ├── main.ts
 ├── cli.ts                              # await CommandFactory.run(AppModule)
 ├── database/
-│   ├── migrations/                     # Generated & handwritten MikroORM migrations (no specs here)
-│   └── seeders/
+│   └── migrations/                     # Generated & handwritten MikroORM migrations (no specs here)
 └── app/
     ├── app.module.ts                   # Composition root (@Module)
     ├── common/                         # Shared pipes, utils, mixins, interfaces (import exact file via @/app/common/...)

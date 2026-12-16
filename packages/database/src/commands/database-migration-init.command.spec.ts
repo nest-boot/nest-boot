@@ -21,9 +21,8 @@ describe("DatabaseMigrationInitCommand", () => {
   /**
    * Builds a command instance backed by a minimal ORM double.
    * @param options - Migration and schema configuration overrides.
-   * @param options.baseDir - Base directory for resolving relative paths.
    * @param options.emit - Emitted file format.
-   * @param options.path - Compiled migrations directory.
+   * @param options.path - Migration output directory.
    * @param options.pathTs - TypeScript migrations directory.
    * @param options.migrationsSchema - Schema configured on migrations options.
    * @param options.configSchema - Schema configured on root ORM options.
@@ -33,7 +32,6 @@ describe("DatabaseMigrationInitCommand", () => {
    * @returns Command instance and captured stdout reader.
    */
   function createCommand(options: {
-    baseDir?: string;
     emit?: "ts" | "js" | "cjs";
     path?: string;
     pathTs?: string;
@@ -68,7 +66,7 @@ describe("DatabaseMigrationInitCommand", () => {
             return migrations;
           }
           if (key === "baseDir") {
-            return options.baseDir ?? directory;
+            return directory;
           }
           if (key === "schema") {
             return options.configSchema;
@@ -97,9 +95,7 @@ describe("DatabaseMigrationInitCommand", () => {
   }
 
   it("generates Migration00000000000000.ts without a suffix name and dumps SQL when requested", async () => {
-    const { command, getOutput } = createCommand({
-      pathTs: "src/database/migrations",
-    });
+    const { command, getOutput } = createCommand({});
     command.dump = true;
 
     await command.execute();
@@ -179,76 +175,12 @@ describe("DatabaseMigrationInitCommand", () => {
     );
   });
 
-  it("detects fallback migration folders when path and pathTs are omitted", async () => {
-    const plainRoot = await mkdtemp(join(tmpdir(), "nb-db-init-plain-"));
-    const tsSrcRoot = await mkdtemp(join(tmpdir(), "nb-db-init-tssrc-"));
-    const jsDistRoot = await mkdtemp(join(tmpdir(), "nb-db-init-jsdist-"));
-    const jsBuildRoot = await mkdtemp(join(tmpdir(), "nb-db-init-jsbuild-"));
-    const jsSrcOnlyRoot = await mkdtemp(join(tmpdir(), "nb-db-init-jssrc-"));
-
-    try {
-      await mkdir(join(tsSrcRoot, "src"));
-      await mkdir(join(jsDistRoot, "src"));
-      await mkdir(join(jsDistRoot, "dist"));
-      await mkdir(join(jsBuildRoot, "src"));
-      await mkdir(join(jsBuildRoot, "build"));
-      await mkdir(join(jsSrcOnlyRoot, "src"));
-
-      await createCommand({ baseDir: plainRoot, emit: "ts" }).command.execute();
-      expect(
-        await readFile(
-          join(plainRoot, "migrations/Migration00000000000000.ts"),
-          "utf8",
-        ),
-      ).toContain("Migration00000000000000");
-
-      await createCommand({ baseDir: tsSrcRoot, emit: "ts" }).command.execute();
-      expect(
-        await readFile(
-          join(tsSrcRoot, "src/migrations/Migration00000000000000.ts"),
-          "utf8",
-        ),
-      ).toContain("Migration00000000000000");
-
-      await createCommand({
-        baseDir: jsDistRoot,
-        emit: "cjs",
-      }).command.execute();
-      expect(
-        await readFile(
-          join(jsDistRoot, "dist/migrations/Migration00000000000000.cjs"),
-          "utf8",
-        ),
-      ).toContain("exports.Migration00000000000000 = Migration00000000000000;");
-
-      await createCommand({
-        baseDir: jsBuildRoot,
-        emit: "js",
-      }).command.execute();
-      expect(
-        await readFile(
-          join(jsBuildRoot, "build/migrations/Migration00000000000000.js"),
-          "utf8",
-        ),
-      ).toContain("exports.Migration00000000000000 = Migration00000000000000;");
-
-      await createCommand({
-        baseDir: jsSrcOnlyRoot,
-        emit: "js",
-      }).command.execute();
-      expect(
-        await readFile(
-          join(jsSrcOnlyRoot, "src/migrations/Migration00000000000000.js"),
-          "utf8",
-        ),
-      ).toContain("exports.Migration00000000000000 = Migration00000000000000;");
-    } finally {
-      await Promise.all(
-        [plainRoot, tsSrcRoot, jsDistRoot, jsBuildRoot, jsSrcOnlyRoot].map(
-          (dir) => rm(dir, { recursive: true, force: true }),
-        ),
-      );
-    }
+  it("rejects the same migration name in another emit format", async () => {
+    await createCommand({ path: "migrations", emit: "js" }).command.execute();
+    const { command } = createCommand({ pathTs: "migrations" });
+    await expect(command.execute()).rejects.toThrow(
+      "Migration Migration00000000000000.js already exists.",
+    );
   });
 
   it("supports custom generator and fileName with extension while ignoring declaration files", async () => {

@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -64,18 +64,13 @@ it.each([
   },
 );
 
-it.each([
-  { cli: true, database: true },
-  { cli: true, database: false },
-  { cli: false, database: true },
-  { cli: false, database: false },
-])(
-  "discovers optional entries (cli=$cli, database=$database)",
-  async ({ cli, database }) => {
+it.each([false, true])(
+  "only builds database files imported by the optional CLI (cli=%s)",
+  async (cli) => {
     const { root, directory } = await createViteProject();
     const src = join(root, "src");
     const output = join(root, "build");
-    await mkdir(join(src, "database/seeders/nested"), { recursive: true });
+    await mkdir(join(src, "database/migrations/nested"), { recursive: true });
     await writeFile(join(directory, "client.ts"), 'console.log("client");');
     await writeFile(
       join(directory, "server.ts"),
@@ -85,25 +80,22 @@ it.each([
       join(src, "main.ts"),
       "export function createApp() {} export function listen() {}",
     );
-    await writeFile(join(src, "database/test.spec.ts"), "throw new Error();");
-    await writeFile(join(src, "database/test.spec-d.ts"), "export {};");
     await writeFile(
-      join(src, "database/types.d.ts"),
-      "export type ID = string;",
+      join(src, "database/unused.ts"),
+      'throw new Error("unused");',
+    );
+    await writeFile(
+      join(src, "database/migrations/nested/value.ts"),
+      `import { Injectable } from "@nestjs/common";
+      export const marker = typeof Injectable;`,
     );
     if (cli) {
-      await writeFile(join(src, "cli.ts"), 'console.log("cli");');
-    }
-    if (database) {
       await writeFile(
-        join(src, "database/value.ts"),
-        'export const label: string = "seed";',
-      );
-      await writeFile(
-        join(src, "database/seeders/nested/value.ts"),
-        `import { label } from "../../value.js";
-        import { Injectable } from "@nestjs/common";
-        console.log(label, typeof Injectable);`,
+        join(src, "cli.ts"),
+        `
+        const files = import.meta.glob("./database/migrations/**/*.ts", { eager: true });
+        console.log(Object.values(files)[0].marker);
+      `,
       );
     }
     const builder = await createBuilder({
@@ -117,26 +109,17 @@ it.each([
     expect(existsSync(join(output, "server/server.js"))).toBe(true);
     expect(existsSync(join(output, "client/assets"))).toBe(true);
     expect(existsSync(join(output, "cli.js"))).toBe(cli);
-    expect(existsSync(join(output, "database"))).toBe(database);
-    const run = async (file: string) => {
-      const { stdout } = await promisify(execFile)(process.execPath, [file], {
-        cwd: output,
-      });
-      return stdout.trim();
-    };
+    expect(existsSync(join(output, "database"))).toBe(false);
     if (cli) {
-      expect(await run("cli.js")).toBe("cli");
-    }
-    if (database) {
-      const entry = "database/seeders/nested/value.js";
-      expect(await readFile(join(output, entry), "utf8")).toContain(
+      expect(await readFile(join(output, "cli.js"), "utf8")).toContain(
         "@nestjs/common",
       );
-      expect(await run(entry)).toBe("seed function");
-      expect((await readdir(join(output, "database"))).sort()).toEqual([
-        "seeders",
-        "value.js",
-      ]);
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        ["cli.js"],
+        { cwd: output },
+      );
+      expect(stdout.trim()).toBe("function");
     }
   },
 );

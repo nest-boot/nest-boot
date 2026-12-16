@@ -22,7 +22,7 @@
         "States explicitly that EntityService, @InjectRepository, getRepositoryToken, getDatabaseConfig, withAuthDatabaseConfig, and mikro-orm.config.ts are removed in v8",
         "Replaces data access with @Repository(Project) ProjectRepository extends EntityRepository<Project> injected directly by class token",
         "Calls query/mutation helpers on ProjectRepository while keeping persist/remove/flush/transactional on EntityManager",
-        "Replaces @mikro-orm/cli commands with nb database migration ... powered by CommandFactory.run(AppModule)"
+        "Replaces @mikro-orm/cli commands with nb database migration ... powered by CommandFactory.run with AppModule and a CLI-only migration list"
       ]
     },
     {

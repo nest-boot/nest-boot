@@ -41,7 +41,6 @@
   },
   "dependencies": {
     "@mikro-orm/migrations": "7.2.13",
-    "@mikro-orm/seeder": "7.2.13",
     "@mikro-orm/sql": "7.2.13",
     "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
