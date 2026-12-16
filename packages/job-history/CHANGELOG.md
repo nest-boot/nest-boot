@@ -1,5 +1,31 @@
 # @nest-boot/job-history
 
+## 8.3.1
+
+### Patch Changes
+
+- b93e377: Register job visibility in a dedicated feature module so `JobHistoryModule.forFeature()` reuses the shared `JobHistoryModule` and its `JobService`.
+- 265806a: Install BullMQ through `@nest-boot/queue`. Queue now exports `UnrecoverableError` and the `JobProgress`, `JobState` and `JobSchedulerTemplateOptions` types used by file, schedule and job history. Applications can remove their direct BullMQ dependency if they do not import it themselves.
+- 0b0db82: Require an administrator session to read system job history.
+- Updated dependencies [93c4e7d]
+- Updated dependencies [93c4e7d]
+- Updated dependencies [fe4bd3f]
+- Updated dependencies [265806a]
+- Updated dependencies [f7f07b1]
+- Updated dependencies [5436816]
+- Updated dependencies [35740db]
+- Updated dependencies [6bc948c]
+- Updated dependencies [265806a]
+- Updated dependencies [3edd3ee]
+- Updated dependencies [764007c]
+- Updated dependencies [93e3992]
+  - @nest-boot/request-context@8.3.0
+  - @nest-boot/auth@8.11.0
+  - @nest-boot/graphql@8.3.0
+  - @nest-boot/database@8.7.0
+  - @nest-boot/common@8.3.0
+  - @nest-boot/queue@8.6.0
+
 ## 8.3.0
 
 ### Minor Changes

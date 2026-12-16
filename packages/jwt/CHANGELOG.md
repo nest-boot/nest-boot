@@ -1,5 +1,21 @@
 # @nest-boot/jwt
 
+## 8.3.0
+
+### Minor Changes
+
+- 44ba653: Export `JWKS_PATH` to inject the path registered by `JwtModule` and `DEFAULT_JWKS_PATH` for the default `/.well-known/jwks.json` route.
+- 764007c: Use `JwtService.sign(payload, { type: "at+jwt" })` for complete claims from a trusted issuer. The OAuth provider now uses the same signing method as application tokens. Explicit `audience`, `subject` and `expiresIn` options override the corresponding payload claims.
+  
+  **Behavior change.** Signing now honors `iss` and `iat` in the payload. Omit them to use the configured issuer and current time. Build payloads from trusted values. Verification still requires the configured issuer.
+
+### Patch Changes
+
+- Updated dependencies [5436816]
+- Updated dependencies [35740db]
+  - @nest-boot/database@8.7.0
+  - @nest-boot/common@8.3.0
+
 ## 8.2.1
 
 ### Patch Changes

@@ -1,3 +1,20 @@
+## 8.7.0
+
+### Minor Changes
+
+- 5436816: Use MikroORM's native `MetadataProvider` by default. Bundled entities no longer require TypeScript sources or declaration files. Specify column types, nullability and relation targets explicitly. Applications that rely on source inference can install `@mikro-orm/reflection` and pass `metadataProvider: TsMorphMetadataProvider` to `DatabaseModule.forRoot()`.
+
+### Patch Changes
+
+- Updated dependencies [93c4e7d]
+- Updated dependencies [f7f07b1]
+- Updated dependencies [35740db]
+- Updated dependencies [3edd3ee]
+  - @nest-boot/request-context@8.3.0
+  - @nest-boot/graphql@8.3.0
+  - @nest-boot/common@8.3.0
+  - @nest-boot/command@8.4.0
+
 ## 8.6.1
 
 ### Patch Changes
