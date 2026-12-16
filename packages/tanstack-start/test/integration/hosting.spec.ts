@@ -4,7 +4,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { RequestContext } from "@nest-boot/request-context";
+import {
+  RequestContext,
+  RequestContextModule,
+} from "@nest-boot/request-context";
 import {
   Controller,
   Get,
@@ -16,7 +19,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { RequestHandler } from "express";
 
-import { TanStackStartModule } from "../../src/index.js";
+import { configureStart } from "../../src/index.js";
 
 @Controller()
 class ApiController {
@@ -52,15 +55,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
     await writeFile(join(directory, "asset.txt"), "client");
     await writeFile(join(directory, "asset-collision.txt"), "static");
     const moduleRef = await Test.createTestingModule({
-      imports: [
-        TanStackStartModule,
-        TanStackStartModule.forRootAsync({
-          useFactory: () => ({
-            maxRequestBodySize: 32,
-            createContext: () => ({ id: RequestContext.id }),
-          }),
-        }),
-      ],
+      imports: [RequestContextModule],
       controllers: [ApiController],
       providers: [
         {
@@ -80,7 +75,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
     app = moduleRef.createNestApplication<NestExpressApplication>({
       rawBody: true,
     });
-    TanStackStartModule.attach(
+    configureStart(
       app,
       {
         async fetch(request: Request, { context }: { context: object }) {
@@ -171,7 +166,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
           });
         },
       },
-      directory,
+      { clientDirectory: directory, maxRequestBodySize: 32 },
     );
     app.set("trust proxy", "loopback");
     app.use(((req, res, next) => {
@@ -195,13 +190,12 @@ describe("TanStack Start on the Nest Express adapter", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("runs controllers and late adapter routes before assets and Start", async () => {
+  it("runs controllers and late adapter routes before Start", async () => {
     for (const path of [
       "/api",
       "/api/users",
       "/.well-known/jwks.json",
       "/health",
-      "/asset-collision.txt",
     ]) {
       expect(await (await fetch(url + path)).text()).toBe("nest");
     }
@@ -227,8 +221,24 @@ describe("TanStack Start on the Nest Express adapter", () => {
     }
   });
 
-  it("serves client files, preserves request URLs and isolates concurrent contexts", async () => {
-    expect(await (await fetch(url + "/asset.txt")).text()).toBe("client");
+  it("serves files ahead of middleware and matching controllers", async () => {
+    using contexts = vi.spyOn(RequestContext, "run");
+    for (const [path, expected] of [
+      ["/asset.txt", "client"],
+      ["/asset-collision.txt", "static"],
+    ]) {
+      const response = await fetch(url + path);
+      expect(await response.text()).toBe(expected);
+      expect(response.headers.has("set-cookie")).toBe(false);
+    }
+    expect(contexts).not.toHaveBeenCalled();
+    const missing = await fetch(url + "/missing.txt");
+    expect(contexts).toHaveBeenCalledOnce();
+    expect(missing.headers.get("set-cookie")).toBe("nest=1");
+    expect(await missing.json()).toMatchObject({ pathname: "/missing.txt" });
+  });
+
+  it("preserves request URLs and isolates concurrent contexts", async () => {
     await Promise.all(
       ["one", "two"].map(async (id) => {
         const result = await fetch(url + "/projects/a?x=%2F", {
@@ -237,7 +247,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
         expect(await result.json()).toEqual({
           pathname: "/projects/a",
           search: "?x=%2F",
-          context: { id },
+          context: {},
           id,
         });
       }),
@@ -357,10 +367,10 @@ it("provides request context outside a global prefix without prefix exclusions",
   }
   const ref = await Test.createTestingModule({
     controllers: [ItemsController],
-    imports: [TanStackStartModule.forRoot()],
+    imports: [RequestContextModule],
   }).compile();
   const app = ref.createNestApplication();
-  TanStackStartModule.attach(app, {
+  configureStart(app, {
     fetch: (request) =>
       new Response(RequestContext.id, {
         headers: { "x-request-url": request.url },
@@ -380,21 +390,6 @@ it("provides request context outside a global prefix without prefix exclusions",
     });
     expect(await page.text()).toBe("global");
     expect(page.headers.get("x-request-url")).toBe(url + "/page");
-  } finally {
-    await app.close();
-  }
-});
-
-it("keeps static imports passive", async () => {
-  const ref = await Test.createTestingModule({
-    imports: [TanStackStartModule],
-  }).compile();
-  const app = ref.createNestApplication();
-  try {
-    await app.listen(0, "127.0.0.1");
-    const response = await fetch(await app.getUrl());
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ message: "Cannot GET /" });
   } finally {
     await app.close();
   }

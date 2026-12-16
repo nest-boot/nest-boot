@@ -1,7 +1,7 @@
-import { TanStackStartModule } from "@nest-boot/tanstack-start";
+import { RequestContextModule } from "@nest-boot/request-context";
 import { Module } from "@nestjs/common";
 
 import { TraceModule } from "@/app/trace/trace.module.js";
 
-@Module({ imports: [TraceModule, TanStackStartModule.forRoot()] })
+@Module({ imports: [RequestContextModule, TraceModule] })
 export class AppModule {}

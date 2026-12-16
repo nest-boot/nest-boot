@@ -4,7 +4,6 @@ import type { AddressInfo } from "node:net";
 import { Test } from "@nestjs/testing";
 import type { Connect, ViteDevServer } from "vite";
 
-import { TanStackStartModule } from "../../src/index.js";
 import { configureDevServer } from "../../src/utils/configure-dev-server.util.js";
 
 it("reloads the web handler independently and shares one Nest app across concurrent requests", async () => {
@@ -13,7 +12,6 @@ it("reloads the web handler independently and shares one Nest app across concurr
   const factory = (name: string) =>
     vi.fn(async () => {
       const ref = await Test.createTestingModule({
-        imports: [TanStackStartModule.forRoot()],
         providers: [
           {
             provide: "lifecycle",

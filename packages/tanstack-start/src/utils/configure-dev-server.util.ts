@@ -8,7 +8,7 @@ import type { RequestAdapter } from "vite-plugin-node";
 import { createMiddleware } from "vite-plugin-node/dist/server/index.js";
 
 import type { TanStackStartServerEntry } from "../interfaces/tan-stack-start-server-entry.interface.js";
-import { TanStackStartModule } from "../tan-stack-start.module.js";
+import { configureStart } from "./configure-start.util.js";
 
 type CreateApp = (factory: typeof NestFactory) => Promise<INestApplication>;
 
@@ -16,9 +16,14 @@ type CreateApp = (factory: typeof NestFactory) => Promise<INestApplication>;
  * Installs Nest after Vite's static and HMR middleware.
  * @param server - Vite development server.
  * @param main - Resolved Nest entry file.
+ * @param maxRequestBodySize - Maximum Start request body size in bytes.
  * @returns A hook to install after Vite's own middleware.
  */
-export async function configureDevServer(server: ViteDevServer, main: string) {
+export async function configureDevServer(
+  server: ViteDevServer,
+  main: string,
+  maxRequestBodySize?: number,
+) {
   // Keep the web module graph independent of the Nest application.
   const serverEntry: TanStackStartServerEntry = {
     async fetch(request, options) {
@@ -44,7 +49,7 @@ export async function configureDevServer(server: ViteDevServer, main: string) {
         await old?.close();
         const app = await create(NestFactory);
         try {
-          TanStackStartModule.attach(app, serverEntry);
+          configureStart(app, serverEntry, { maxRequestBodySize });
           return await app.init();
         } catch (error) {
           await app.close();

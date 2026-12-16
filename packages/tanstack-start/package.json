@@ -6,7 +6,7 @@
     "url": "https://github.com/nest-boot/nest-boot.git",
     "directory": "packages/tanstack-start"
   },
-  "description": "Serve TanStack Start from Nest Boot with Express and request-scoped context.",
+  "description": "Run Nest and TanStack Start together with Vite and Express.",
   "author": {
     "name": "Xudong Huang",
     "email": "me@huangxudong.com",
@@ -94,7 +94,6 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@nest-boot/common": "workspace:^",
     "srvx": "^1.0.8",
     "vite-plugin-node": "8.0.0"
   },

@@ -12,11 +12,24 @@ const resolvedId = "\0" + serverId;
  * Runs Nest behind Vite in development and builds a standalone Node server.
  * @param options - TanStack Start options and the Nest HTTP entry.
  * @returns The Start plugins followed by the Nest HTTP integration.
+ * @throws {TypeError} If the request body limit is invalid.
  */
 export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
-  const { entry = "src/main.ts", srcDirectory = "web", ...start } = options;
+  const {
+    entry = "src/main.ts",
+    srcDirectory = "web",
+    clientDirectory,
+    maxRequestBodySize,
+    ...start
+  } = options;
+  if (
+    maxRequestBodySize !== undefined &&
+    (!Number.isSafeInteger(maxRequestBodySize) || maxRequestBodySize <= 0)
+  ) {
+    throw new TypeError("maxRequestBodySize must be a positive safe integer.");
+  }
   let main: string;
-  let clientDirectory: string;
+  let clientOutput: string;
   const nest: Plugin = {
     name: "nest-boot:tanstack-start",
     config(config, { command }) {
@@ -43,7 +56,7 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
     configResolved(config) {
       main = normalizePath(resolve(config.root, entry));
       const { client, ssr } = config.environments;
-      clientDirectory = normalizePath(
+      clientOutput = normalizePath(
         relative(
           resolve(config.root, ssr.build.outDir),
           resolve(config.root, client.build.outDir),
@@ -65,10 +78,13 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
         import handler from "virtual:tanstack-start-server-entry";
         export default handler;
         if (import.meta.main) {
-          const { TanStackStartModule } = await import("@nest-boot/tanstack-start");
+          const { configureStart } = await import("@nest-boot/tanstack-start");
           const { createApp, listen } = await import(${JSON.stringify(main)});
           const app = await createApp();
-          TanStackStartModule.attach(app, handler, resolve(import.meta.dirname, ${JSON.stringify(clientDirectory)}));
+          configureStart(app, handler, {
+            clientDirectory: ${JSON.stringify(clientDirectory)} ?? resolve(import.meta.dirname, ${JSON.stringify(clientOutput)}),
+            maxRequestBodySize: ${JSON.stringify(maxRequestBodySize)},
+          });
           await listen(app);
         }
       `;
@@ -76,7 +92,7 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
     async configureServer(server) {
       const { configureDevServer } =
         await import("./configure-dev-server.util.js");
-      return await configureDevServer(server, main);
+      return await configureDevServer(server, main, maxRequestBodySize);
     },
   };
 
