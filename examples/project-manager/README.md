@@ -254,12 +254,15 @@ pnpm --filter @nest-boot/example-project-manager command database migration up
 pnpm --filter @nest-boot/example-project-manager command database migration check
 ```
 
-For a compiled deployment, use the same commands with `NODE_ENV=production`
-or run the compiled entry directly.
+Set `NODE_ENV=production` in a compiled deployment. GraphQL builds its schema
+in memory so the application directory can stay read-only. Development still
+writes `schema.gql` for the web client's code generator. Use the same commands
+through `nb` or run the compiled entry directly.
 
 ```bash
 pnpm --filter @nest-boot/example-project-manager build
 cd examples/project-manager
+export NODE_ENV=production
 node dist/cli.js database migration up
 node dist/cli.js database migration check
 node dist/cli.js repl

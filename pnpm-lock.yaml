@@ -359,6 +359,12 @@ importers:
       ai:
         specifier: 7.0.177
         version: 7.0.177
+      better-auth:
+        specifier: ^1.7.30
+        version: 1.7.30
+      bullmq:
+        specifier: ^6.3.12
+        version: 6.3.12
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

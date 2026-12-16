@@ -100,7 +100,12 @@ import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-f
     }),
     FileModule.forRoot(),
     CustomViewModule.forFeature([WorkspaceFileConnection]),
-    GraphQLModule.forRoot(),
+    GraphQLModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        config.get('NODE_ENV') === 'production' ? { autoSchemaFile: true } : {},
+    }),
     GraphQLLoggerModule.forRoot(),
     GraphQLRateLimitModule.forRootAsync({
       imports: [ConfigModule],
