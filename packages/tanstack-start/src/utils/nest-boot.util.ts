@@ -1,13 +1,56 @@
+import { globSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import { normalizePath, type Plugin, type PluginOption } from "vite";
+import {
+  normalizePath,
+  type Plugin,
+  type PluginOption,
+  type UserConfig,
+} from "vite";
 
 import type { NestBootOptions } from "../types/nest-boot-options.type.js";
 
 const runtimeId = "@nest-boot/tanstack-start/runtime";
 const serverId = "virtual:nest-boot/server";
 const resolvedId = "\0" + serverId;
+
+/**
+ * Collects CLI and database entries relative to the Vite project root.
+ * @param config - The project's Vite configuration.
+ * @returns A server build environment when the project has optional entries.
+ */
+function cliEnvironment(config: UserConfig): UserConfig["environments"] {
+  const src = resolve(config.root ?? ".", "src");
+  const files = globSync(["cli.ts", "database/**/*.ts"], {
+    cwd: src,
+    exclude: ["**/*.d.ts", "**/*.spec.ts", "**/*.spec-d.ts"],
+  });
+  if (!files.length) {
+    return;
+  }
+
+  return {
+    nestBootCli: {
+      consumer: "server",
+      resolve: { external: true },
+      build: {
+        ssr: true,
+        sourcemap: config.environments?.ssr?.build?.sourcemap,
+        copyPublicDir: false,
+        rolldownOptions: {
+          input: Object.fromEntries(
+            files.map((file) => [
+              normalizePath(file).replace(/\.ts$/, ""),
+              normalizePath(resolve(src, file)),
+            ]),
+          ),
+          output: { entryFileNames: "[name].js" },
+        },
+      },
+    },
+  };
+}
 
 /**
  * Runs Nest behind Vite in development and builds a standalone Node server.
@@ -39,10 +82,20 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
         environments:
           command === "build"
             ? {
+                ...cliEnvironment(config),
                 ssr: { build: { rolldownOptions: { input: serverId } } },
               }
             : undefined,
       };
+    },
+    buildApp: {
+      // Build the parent output before Start writes client/ and server/.
+      order: "pre",
+      async handler(builder) {
+        if ("nestBootCli" in builder.environments) {
+          await builder.build(builder.environments.nestBootCli);
+        }
+      },
     },
     configResolved(config) {
       main = normalizePath(resolve(config.root, entry));
