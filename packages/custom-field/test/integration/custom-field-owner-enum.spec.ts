@@ -235,12 +235,25 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
     }
 
     class Task extends Owner {}
-    await expect(
-      compileCustomFieldModule([
-        IssueModule,
-        CustomFieldModule.forFeature([Task]),
-      ]),
-    ).rejects.toThrow("CustomFieldOwnerType already has a different owner set");
+    const next = await compileCustomFieldModule([
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      IssueModule,
+      CustomFieldModule.forFeature([Task]),
+    ]);
+    try {
+      const schema = await next
+        .get(GraphQLSchemaFactory)
+        .create([CustomFieldRootResolver]);
+      const type = schema.getType("CustomFieldOwnerType");
+      assert(isEnumType(type));
+      expect(type.getValues().map(({ name }) => name)).toEqual([
+        "ISSUE",
+        "TASK",
+      ]);
+      expect(type.getValue("TASK")?.description).toContain("`Task`");
+    } finally {
+      await next.close();
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

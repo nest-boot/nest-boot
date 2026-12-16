@@ -1,5 +1,4 @@
 import { authorize } from "@nest-boot/auth";
-import { registerEnumType } from "@nest-boot/graphql";
 import { parseConnectionQuery } from "@nest-boot/graphql-connection";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { DiscoveryService } from "@nestjs/core";
@@ -8,9 +7,9 @@ import { z } from "zod";
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "../custom-view.constants.js";
 import type { CustomViewDefinition } from "../dtos/custom-view-definition.input.js";
 import {
-  CustomViewResourceType,
-  UserCustomViewResourceType,
-  WorkspaceCustomViewResourceType,
+  setCustomViewResourceTypeMembers,
+  setUserCustomViewResourceTypeMembers,
+  setWorkspaceCustomViewResourceTypeMembers,
 } from "../enums/custom-view-resource-type.enum.js";
 import {
   customViewDefinitionSchema,
@@ -38,48 +37,25 @@ export class CustomViewRegistryService {
         this.resources.set(resource.key, resource);
       }
     }
-    this.registerEnum(CustomViewResourceType);
-    this.registerEnum(UserCustomViewResourceType, "user");
-    this.registerEnum(WorkspaceCustomViewResourceType, "workspace");
+    setCustomViewResourceTypeMembers(this.enumMembers());
+    setUserCustomViewResourceTypeMembers(this.enumMembers("user"));
+    setWorkspaceCustomViewResourceTypeMembers(this.enumMembers("workspace"));
   }
 
   registeredResources() {
     return this.resources.values();
   }
 
-  private registerEnum(
-    values: Record<string, string>,
-    scope?: CustomViewScopeType,
-  ) {
-    const keys = [...this.resources.values()]
+  private enumMembers(scope?: CustomViewScopeType) {
+    return [...this.resources.values()]
       .filter((resource) => !scope || scope === resource.scope)
       .map((resource) => resource.key)
-      .sort();
-    if (!keys.length) {
-      return;
-    }
-    const prefix =
-      scope === "user" ? "User" : scope === "workspace" ? "Workspace" : "";
-    const registeredCount = Object.keys(values).length;
-    if (registeredCount) {
-      if (
-        registeredCount !== keys.length ||
-        keys.some((key) => values[key] !== key)
-      ) {
-        throw new Error(
-          "Custom view resources have changed. Start a new process to build a different schema.",
-        );
-      }
-      return;
-    }
-    Object.assign(values, Object.fromEntries(keys.map((key) => [key, key])));
-    registerEnumType(values, {
-      name: prefix + "CustomViewResourceType",
-      description: "Registered list resources for saved views.",
-      valuesMap: Object.fromEntries(
-        keys.map((key) => [key, { description: `Views of ${key} resources.` }]),
-      ),
-    });
+      .sort()
+      .map((key) => ({
+        name: key,
+        value: key,
+        description: `Views of ${key} resources.`,
+      }));
   }
 
   id(value: string) {

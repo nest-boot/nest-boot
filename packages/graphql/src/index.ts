@@ -7,6 +7,7 @@ export { PREPARED_ARGS_EXTENSION } from "./graphql.constants.js";
 export { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 export { GraphQLModule } from "./graphql.module.js";
 export { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
+export type { DynamicEnumMember } from "./interfaces/dynamic-enum-member.interface.js";
 export { GraphQLDate } from "./scalars/date.scalar.js";
 export { calendarDateSchema } from "./schemas/calendar-date.schema.js";
 export type { FieldArgsTransform } from "./types/field-args-transform.type.js";

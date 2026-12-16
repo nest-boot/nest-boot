@@ -93,6 +93,26 @@ registerEnumType(IssueState, {
 });
 ```
 
+### Dynamic enums
+
+When feature registration determines the members, call `createDynamicEnumType()` once at module scope. Use the first tuple element in `@Field(() => OwnerType)`. Pass the complete list to the setter after feature discovery and before building the schema.
+
+```typescript
+import { createDynamicEnumType } from "@nest-boot/graphql";
+
+export const [OwnerType, setOwnerTypeMembers] = createDynamicEnumType({
+  name: "OwnerType",
+  description: "Resources that can own a record.",
+});
+
+setOwnerTypeMembers([
+  { name: "ISSUE", value: "Issue", description: "An issue." },
+  { name: "PROJECT", value: "Project", description: "A project." },
+]);
+```
+
+The setter validates names before replacing the members and descriptions. A later call with only `ISSUE` removes `PROJECT` from the next schema. Previously built schemas keep their original members. Only pass an empty list when the next schema omits the enum. Each enum reference is shared, so build schemas that use different member sets sequentially.
+
 ### Validated Inputs (`@InputType` + `@ZodField`)
 
 Combine `@InputType()` and `@Field()` from `@nest-boot/graphql` with `@ZodField` and `ZodPartialType` from [`@nest-boot/validator`](/docs/validator):

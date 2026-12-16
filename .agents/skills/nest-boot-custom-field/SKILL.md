@@ -12,7 +12,7 @@ description: Add workspace-scoped dynamic custom fields, role-restricted field d
 1. **Register owners per domain via `CustomFieldModule.forFeature([Owner])` (no root import needed).**
    - Import `CustomFieldModule.forFeature([Issue])` in the owning domain module. Register each owner once and at least one owner across the application to populate `CustomFieldOwnerType`. The feature re-exports `CustomFieldModule` for direct `CustomFieldService` injection.
    - `CustomFieldModule` hosts the root definition operations and a shared resolver for all GraphQL types implementing `HasCustomFields`. The core module shares `CustomFieldService`, `CustomFieldDefinition` registration, and `CustomFieldRetentionScheduler`.
-   - Bootstrap through `NestFactory` from `@nest-boot/common` and start a fresh process to change the registered owners. After feature discovery, `GraphQLSchemaFactory.create()` and the executable schema see the same enum members.
+   - Bootstrap through `NestFactory` from `@nest-boot/common` once per process. Feature discovery replaces the full set of `CustomFieldOwnerType` members before schema generation. Both `GraphQLSchemaFactory.create()` and the executable schema use the current registrations.
    - In service-only modules that do not own custom fields but inject `CustomFieldService`, import bare `CustomFieldModule`.
 
 2. **Compose `mixinCustomFields` (`HasCustomFields`) on the entity and `mixinCustomFieldsInput` on DTOs.**
