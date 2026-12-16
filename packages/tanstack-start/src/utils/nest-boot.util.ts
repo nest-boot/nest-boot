@@ -12,22 +12,14 @@ const resolvedId = "\0" + serverId;
  * Runs Nest behind Vite in development and builds a standalone Node server.
  * @param options - TanStack Start options and the Nest HTTP entry.
  * @returns The Start plugins followed by the Nest HTTP integration.
- * @throws {TypeError} If the request body limit is invalid.
  */
 export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
   const {
     entry = "src/main.ts",
     srcDirectory = "web",
     clientDirectory,
-    maxRequestBodySize,
     ...start
   } = options;
-  if (
-    maxRequestBodySize !== undefined &&
-    (!Number.isSafeInteger(maxRequestBodySize) || maxRequestBodySize <= 0)
-  ) {
-    throw new TypeError("maxRequestBodySize must be a positive safe integer.");
-  }
   let main: string;
   let clientOutput: string;
   const nest: Plugin = {
@@ -81,10 +73,8 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
           const { configureStart } = await import("@nest-boot/tanstack-start");
           const { createApp, listen } = await import(${JSON.stringify(main)});
           const app = await createApp();
-          configureStart(app, handler, {
-            clientDirectory: ${JSON.stringify(clientDirectory)} ?? resolve(import.meta.dirname, ${JSON.stringify(clientOutput)}),
-            maxRequestBodySize: ${JSON.stringify(maxRequestBodySize)},
-          });
+          const assets = ${JSON.stringify(clientDirectory)} ?? resolve(import.meta.dirname, ${JSON.stringify(clientOutput)});
+          configureStart(app, handler, assets);
           await listen(app);
         }
       `;
@@ -92,7 +82,7 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
     async configureServer(server) {
       const { configureDevServer } =
         await import("./configure-dev-server.util.js");
-      return await configureDevServer(server, main, maxRequestBodySize);
+      return configureDevServer(server, main);
     },
   };
 

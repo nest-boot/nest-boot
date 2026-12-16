@@ -23,15 +23,17 @@ it("reloads the web handler independently and shares one Nest app across concurr
     });
   const first = factory("first");
   const second = factory("second");
-  let createApp = first;
+  let createApp: typeof first | undefined = first;
   let page = "before";
   const server = {
-    config: { logger: console },
     httpServer,
     middlewares: {
       use(handler: Connect.NextHandleFunction) {
         httpServer.on("request", (req, res) => {
-          handler(req, res, (error) => res.destroy(error));
+          handler(req, res, (error: Error) => {
+            res.statusCode = 500;
+            res.end(error.message);
+          });
         });
       },
     },
@@ -43,7 +45,7 @@ it("reloads the web handler independently and shares one Nest app across concurr
       return { default: { fetch: () => new Response(body) } };
     },
   } as unknown as ViteDevServer;
-  const install = await configureDevServer(server, "src/main.ts");
+  const install = configureDevServer(server, "src/main.ts");
   install();
   await new Promise<void>((resolve) =>
     httpServer.listen(0, "127.0.0.1", resolve),
@@ -56,6 +58,9 @@ it("reloads the web handler independently and shares one Nest app across concurr
     page = "after";
     expect(await read()).toBe("after");
     expect(first).toHaveBeenCalledOnce();
+    expect(closed).toEqual([]);
+    createApp = undefined;
+    expect(await read()).toContain("export createApp()");
     expect(closed).toEqual([]);
     createApp = second;
     expect(await Promise.all([read(), read()])).toEqual(["after", "after"]);

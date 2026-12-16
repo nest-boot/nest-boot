@@ -94,8 +94,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "srvx": "^1.0.8",
-    "vite-plugin-node": "8.0.0"
+    "srvx": "^1.0.8"
   },
   "peerDependenciesMeta": {
     "vite": {

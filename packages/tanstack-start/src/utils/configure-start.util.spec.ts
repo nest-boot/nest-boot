@@ -31,11 +31,7 @@ it("mounts Start once just before Nest's 404 and restores the original method", 
   const { app, adapter, setNotFoundHandler } = createHost();
   const notFound = vi.fn();
   const excluded = [{ path: "/health" }];
-  configureStart(
-    app,
-    { fetch: () => new Response() },
-    { clientDirectory: false },
-  );
+  configureStart(app, { fetch: () => new Response() }, false);
   expect(app.use).not.toHaveBeenCalled();
   expect(adapter.use).not.toHaveBeenCalled();
 

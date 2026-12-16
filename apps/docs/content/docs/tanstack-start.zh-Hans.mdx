@@ -103,7 +103,7 @@ nestBoot({
 
 此配置从 `frontend/pages` 加载页面，从 `frontend/custom.ts` 加载 Start 处理器。插件固定关闭 Start 的 `vite.installDevServerMiddleware`，使 Nest 路由优先。Vite 默认启用 `resolve.tsconfigPaths`，可在 Vite 配置中设为 `false`。在 `ssr.external` 添加的依赖会与插件默认值合并。
 
-`nestBoot()` 为交给 Start 的请求设置 1 MiB 的默认请求体上限。可以通过 `nestBoot({ maxRequestBodySize: 2097152 })` 将其调整为 2 MiB。Express 的 JSON 和 URL 编码表单解析器先执行，仍有各自的限制。响应以流式方式写入，客户端断开时会取消渲染流。
+`nestBoot()` 不额外限制请求体大小。Express 的 JSON 和 URL 编码表单解析器仍会执行各自的限制。其他请求类型可在反向代理或应用中设置限制。响应以流式方式写入，客户端断开时会取消渲染流。
 
 ## 解析 Nest 服务
 

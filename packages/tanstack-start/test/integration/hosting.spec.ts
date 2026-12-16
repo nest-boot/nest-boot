@@ -78,7 +78,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
     configureStart(
       app,
       {
-        async fetch(request: Request, { context }: { context: object }) {
+        async fetch(request) {
           const { pathname, search } = new URL(request.url);
           if (pathname === "/url") {
             return new Response(request.url);
@@ -161,12 +161,11 @@ describe("TanStack Start on the Nest Express adapter", () => {
           return Response.json({
             pathname,
             search,
-            context,
             id: RequestContext.id,
           });
         },
       },
-      { clientDirectory: directory, maxRequestBodySize: 32 },
+      directory,
     );
     app.set("trust proxy", "loopback");
     app.use(((req, res, next) => {
@@ -247,7 +246,6 @@ describe("TanStack Start on the Nest Express adapter", () => {
         expect(await result.json()).toEqual({
           pathname: "/projects/a",
           search: "?x=%2F",
-          context: {},
           id,
         });
       }),
@@ -293,7 +291,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
     await expect(reader.read()).rejects.toThrow();
   });
 
-  it("preserves raw JSON and rejects oversized server function bodies", async () => {
+  it("preserves raw JSON and respects the Express JSON parser limit", async () => {
     const post = (body: string) =>
       fetch(url + "/_serverFn/example", {
         method: "POST",
@@ -302,27 +300,27 @@ describe("TanStack Start on the Nest Express adapter", () => {
       });
     const body = '{ "value": 2 }';
     expect(await (await post(body)).text()).toBe(body);
-    expect((await post(JSON.stringify({ value: "x".repeat(32) }))).status).toBe(
-      413,
-    );
+    expect(
+      (await post(JSON.stringify({ value: "x".repeat(128 * 1024) }))).status,
+    ).toBe(413);
   });
 
-  it("limits streamed request bodies even without a content length", async () => {
-    const init = {
-      method: "POST",
-      body: new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new Uint8Array(16));
-          controller.enqueue(new Uint8Array(17));
-          controller.close();
-        },
-      }),
-      duplex: "half",
-    } as const;
-    const response = await fetch(url + "/upload", init);
-    expect(response.status).toBe(413);
-    await response.body?.cancel();
-  });
+  it.each(["fixed", "chunked"])(
+    "forwards a %s upload larger than one MiB to Start intact",
+    async (mode) => {
+      const payload = "x".repeat(1024 * 1024 + 1);
+      const body = mode === "fixed" ? payload : new Blob([payload]).stream();
+      const init = {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body,
+        duplex: "half",
+      } as const;
+      const response = await fetch(url + "/upload", init);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(payload);
+    },
+  );
 
   it("preserves redirects and all upstream and Start cookies", async () => {
     const response = await fetch(url + "/redirect", { redirect: "manual" });

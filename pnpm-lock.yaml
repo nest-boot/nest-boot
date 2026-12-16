@@ -3152,9 +3152,6 @@ importers:
       srvx:
         specifier: ^1.0.8
         version: 1.0.8
-      vite-plugin-node:
-        specifier: 8.0.0
-        version: 8.0.0
     devDependencies:
       '@nest-boot/eslint':
         specifier: workspace:^
@@ -12575,9 +12572,6 @@ packages:
 
   victory-vendor@37.3.6:
     resolution: {integrity: sha512-SbPDPdDBYp+5MJHhBCAyI7wKM3d5ivekigc2Dk2s7pgbZ9wIgIBYGVw4zGHBml/qTFbexrofXW6Gu4noGxrOwQ==}
-
-  vite-plugin-node@8.0.0:
-    resolution: {integrity: sha512-/jz+hrOULqRfsOwSrA3xU0rm2ED/XLsUkQU3VhuJqaR/gvyGxb0ZRxsamh/U84DCpvIEhYkp2ZwgyDVQ+AmIRQ==}
 
   vite@8.3.8:
     resolution: {integrity: sha512-LzOn3h9rG/0vhLdXrV4yJ4QFA9eEoqCl+Yx+kGJd7aB9w6nfNgVHKSYwLPZUHrz4ZGa+t+kXjV9itvcHDLQouA==}
@@ -24024,12 +24018,6 @@ snapshots:
       d3-shape: 3.2.0
       d3-time: 3.1.0
       d3-timer: 3.0.1
-
-  vite-plugin-node@8.0.0:
-    dependencies:
-      chalk: 4.1.2
-      debounce: 2.2.0
-      debug: 4.4.3
 
   vite@8.3.8:
     dependencies:

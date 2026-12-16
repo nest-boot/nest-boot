@@ -103,7 +103,7 @@ nestBoot({
 
 This configuration loads routes from `frontend/pages` and the Start handler from `frontend/custom.ts`. The plugin keeps Start's `vite.installDevServerMiddleware` disabled so Nest routes take priority. Vite's `resolve.tsconfigPaths` defaults to `true`. Set it to `false` in your Vite config to opt out. Entries in `ssr.external` extend the plugin defaults.
 
-`nestBoot()` limits requests forwarded to Start to 1 MiB by default. Use `nestBoot({ maxRequestBodySize: 2097152 })` to raise this to 2 MiB. Express JSON and URL-encoded form parsers run earlier and keep their own limits. The integration streams responses and cancels rendering when the client disconnects.
+`nestBoot()` adds no request body limit. Express still applies its JSON and URL-encoded form parser limits. Set limits for other content types in the reverse proxy or application as needed. The integration streams responses and cancels rendering when the client disconnects.
 
 ## Resolve a Nest service
 
