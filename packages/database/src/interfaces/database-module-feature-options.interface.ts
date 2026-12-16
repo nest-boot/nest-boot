@@ -1,4 +1,5 @@
-import type { MigrationsOptions } from "@mikro-orm/core";
+import type { Constructor } from "@mikro-orm/core";
+import type { Migration } from "@mikro-orm/migrations";
 
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 
@@ -7,8 +8,8 @@ export interface DatabaseModuleFeatureOptions extends Pick<
   DatabaseModuleOptions,
   "contextName" | "entities"
 > {
-  /** Ordered migrations contributed by this module. */
-  migrationsList?: MigrationsOptions["migrationsList"];
+  /** MikroORM migration classes in execution order. */
+  migrations?: Constructor<Migration>[];
   /** Post-discovery hooks executed before the application's own hook. */
   discovery?: Pick<
     NonNullable<DatabaseModuleOptions["discovery"]>,

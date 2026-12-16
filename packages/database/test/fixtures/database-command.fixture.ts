@@ -185,13 +185,15 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
         .filter((name) => name.endsWith(".js"))
         .map((name) => name.replace(/\.js$/, ""))
         .sort(),
-    generateMigration: async (name: string) => {
-      await succeed("database", "migration", "create", "--name", name);
-      const names = (await readdir(migrations)).filter((file) =>
-        file.endsWith(`_${name}.js`),
-      );
-      expect(names).toHaveLength(1);
-      return names[0].replace(/\.js$/, "");
+    generateMigration: async () => {
+      const output = await succeed("database", "migration", "create");
+      const match = /^Created (Migration\d{14})\.js\n$/.exec(output);
+      if (!match) {
+        throw new Error(
+          `Expected a timestamped migration, received: ${output}`,
+        );
+      }
+      return match[1];
     },
     close: async () => {
       await closeInspector();

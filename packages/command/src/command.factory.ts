@@ -12,23 +12,26 @@ import { CommandRegistry } from "./command.registry.js";
 import type { CommandContext } from "./interfaces/command-context.interface.js";
 import type { CommandFactoryOptions } from "./interfaces/command-factory-options.interface.js";
 
+type CommandImport = Type | DynamicModule;
+
 /** Boots a standalone Nest context, runs one command, then closes its resources. */
 export class CommandFactory {
   /**
-   * Executes commands declared in the root module and its imported modules.
-   * @param rootModule - Application module containing or importing command providers.
+   * Executes commands declared by the supplied modules and their imports.
+   * @param rootModule - Application module or list of modules to import into the CLI.
    * @param options - Arguments, help configuration and Nest settings.
    * @returns The command exit code, also assigned to process.exitCode.
    */
   static async run(
-    rootModule: Type | DynamicModule,
+    rootModule: CommandImport | CommandImport[],
     options: CommandFactoryOptions = {},
   ): Promise<number> {
     try {
+      const imports = Array.isArray(rootModule) ? rootModule : [rootModule];
       const app = await NestFactory.createApplicationContext(
         {
           module: class CommandRootModule {},
-          imports: [CommandModule, rootModule],
+          imports: [CommandModule, ...imports],
         },
         { logger: false, ...options.contextOptions, abortOnError: false },
       );

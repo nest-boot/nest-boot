@@ -37,6 +37,8 @@ await CommandFactory.run(AppModule, {
 });
 ```
 
+如果需要 CLI 专用模块，可以传入模块数组，例如 `await CommandFactory.run([AppModule, ReportModule])`。数组可以同时包含模块类和动态模块。所有模块共享同一个 Nest 应用上下文。
+
 ### 2. 配置 `package.json` 脚本
 
 在应用的 `package.json` 中暴露 `nb` 命令入口：
@@ -91,7 +93,7 @@ await CommandFactory.run(AppModule, {
 
 每次调用 `CommandFactory.run(rootModule, options)` 都会按以下生命周期执行：
 
-1. 通过 CLI 专用根模块启动独立的 Nest 应用上下文。该模块导入 `CommandModule` 和传入的 `rootModule`。
+1. 通过 CLI 专用根模块启动独立的 Nest 应用上下文。该模块导入 `CommandModule` 和传入的所有模块。
 2. 注册 Clipanion 内置的 `Builtins.HelpCommand`（配置 `binaryVersion` 时还会自动注册 `Builtins.VersionCommand`）以及所有已发现的 `@Command` 提供者。
 3. 在独立的根 `RequestContext` 中执行命令：
    ```ts

@@ -122,7 +122,7 @@ describe("database schema commands", { timeout: 30000 }, () => {
   });
 
   it("keeps migration history unless --drop-migrations-table is supplied", async () => {
-    const migration = await app.generateMigration("initial");
+    const migration = await app.generateMigration();
     await app.succeed("database", "migration", "up");
     await app.succeed("database", "schema", "drop", "--run");
     expect(await app.hasTable("command_record")).toBe(false);

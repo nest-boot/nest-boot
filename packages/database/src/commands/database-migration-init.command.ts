@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 
 import {
   JSMigrationGenerator,
@@ -9,7 +9,8 @@ import {
 import type { AbstractSqlDriver } from "@mikro-orm/sql";
 import { Command, Option } from "@nest-boot/command";
 
-import { DEFAULT_MIGRATIONS_PATH } from "../database.constants.js";
+import { resolveMigrationDirectory } from "../utils/resolve-migration-directory.util.js";
+import { writeMigrationIndex } from "../utils/write-migration-index.util.js";
 import { DatabaseCommand } from "./database.command.js";
 
 /** Creates the initial migration for shared database roles and privileges. */
@@ -68,12 +69,9 @@ export class DatabaseMigrationInitCommand extends DatabaseCommand {
       : rawFileName;
     const fileName = `${baseName}.${emit}`;
 
-    const targetDirectory = resolve(
-      this.orm.config.get("baseDir"),
-      this.directory ??
-        (emit === "ts" ? migrations.pathTs : undefined) ??
-        migrations.path ??
-        DEFAULT_MIGRATIONS_PATH,
+    const targetDirectory = resolveMigrationDirectory(
+      this.orm.config,
+      this.directory,
     );
 
     // A migration keeps its name across emit formats.
@@ -108,6 +106,9 @@ export class DatabaseMigrationInitCommand extends DatabaseCommand {
       throw error;
     }
 
+    if (emit === "ts") {
+      await writeMigrationIndex(targetDirectory, fileName);
+    }
     if (this.dump) {
       this.context.stdout.write(`${up.join("\n")}\n`);
     }

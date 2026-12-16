@@ -1,5 +1,7 @@
 import { Command, Option } from "@nest-boot/command";
 
+import { resolveMigrationDirectory } from "../utils/resolve-migration-directory.util.js";
+import { writeMigrationIndex } from "../utils/write-migration-index.util.js";
 import { DatabaseCommand } from "./database.command.js";
 
 /** Creates a migration using the same entity metadata as the application. */
@@ -10,18 +12,19 @@ import { DatabaseCommand } from "./database.command.js";
   },
 })
 export class DatabaseMigrationCreateCommand extends DatabaseCommand {
-  name = Option.String("-n,--name");
-  directory = Option.String("-p,--path");
-  blank = Option.Boolean("-b,--blank", false);
   initial = Option.Boolean("-i,--initial", false);
   dump = Option.Boolean("-d,--dump", false);
   async execute(): Promise<void> {
-    const result = await this.orm.migrator.create(
-      this.directory,
-      this.blank,
-      this.initial,
-      this.name,
-    );
+    const { migrator } = this.orm;
+    const result = this.initial
+      ? await migrator.createInitial()
+      : await migrator.create();
+    if (result.fileName.endsWith(".ts")) {
+      await writeMigrationIndex(
+        resolveMigrationDirectory(this.orm.config),
+        result.fileName,
+      );
+    }
     if (this.dump) {
       this.context.stdout.write(`${result.diff.up.join("\n")}\n`);
     }

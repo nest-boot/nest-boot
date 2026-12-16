@@ -21,7 +21,7 @@ const commandDirectory = dirname(
   fileURLToPath(import.meta.resolve("@nest-boot/command/package.json")),
 );
 
-it("generates and bundles migrations through the CLI alone", async () => {
+it("registers the generated migration index in the source and bundled CLI", async () => {
   const directory = await mkdtemp(join(tmpdir(), "nb-database-process-"));
   try {
     await mkdir(join(directory, "node_modules/@nest-boot"), {
@@ -49,7 +49,11 @@ it("generates and bundles migrations through the CLI alone", async () => {
     const vite = join(directory, "node_modules/vite");
     await symlink(join(packageDirectory, "node_modules/vite"), vite, "dir");
     const src = join(directory, "src");
-    await mkdir(src);
+    await mkdir(join(src, "database/migrations"), { recursive: true });
+    await writeFile(
+      join(src, "database/migrations/index.ts"),
+      "export const migrations: [] = [];",
+    );
     await writeFile(
       join(src, "cli.ts"),
       `
@@ -57,24 +61,18 @@ import { EntitySchema } from '@mikro-orm/core';
 import { PgliteDriver } from '@mikro-orm/pglite';
 import { DatabaseModule } from '@nest-boot/database';
 import { CommandFactory } from '@nest-boot/command';
+import { migrations } from './database/migrations/index.js';
 class CoreRecord {}
 const core = new EntitySchema({ class: CoreRecord, properties: { id: { type: 'integer', primary: true } } });
 const feature = new EntitySchema({ name: 'FeatureRecord', properties: { id: { type: 'integer', primary: true } } });
-const modules = import.meta.glob(
-  ['./database/migrations/Migration*.ts', '!./database/migrations/*.d.ts'],
-  { eager: true },
-);
-const migrationsList = Object.keys(modules).sort().map(path => {
-  const name = path.split('/').pop().slice(0, -3);
-  return { name, class: modules[path][name] };
-});
-await CommandFactory.run({ module: class CliModule {}, imports: [
+await CommandFactory.run([
   DatabaseModule.forRoot({ driver: PgliteDriver, dbName: 'memory://', entities: [core] }),
-  DatabaseModule.forFeature({ migrationsList }),
+  DatabaseModule.forFeature({ migrations }),
   DatabaseModule.forFeatureAsync({ useFactory: () => Promise.resolve({ entities: [feature] }) }),
-] });
+]);
 `,
     );
+
     /**
      * Runs a database command in the fixture and checks its exit code.
      * @param args - Arguments following `nb database`.
@@ -101,28 +99,44 @@ await CommandFactory.run({ module: class CliModule {}, imports: [
     const schema = run("schema", "create", "--dump");
     expect(schema).toContain('create table "core_record"');
     expect(schema).toContain('create table "feature_record"');
+    const initial = run("migration", "create", "--initial", "--dump");
+    expect(initial).toContain('create table "core_record"');
+    expect(initial).toMatch(/Created Migration\d{14}\.ts\n$/);
+    expect(run("migration", "pending")).toMatch(/^Migration\d{14}\n$/);
+    expect(run("migration", "create")).toBe("Schema is up-to-date.\n");
+
+    const migrations = join(src, "database/migrations");
+    await writeFile(
+      join(migrations, "Migration00000000000000.d.ts"),
+      "export declare class Migration00000000000000 {}",
+    );
+    await writeFile(join(migrations, "MigrationHelper.ts"), "");
+    await writeFile(
+      join(migrations, "Migration20000101000000_legacy.ts"),
+      `import { Migration } from '@mikro-orm/migrations';
+export class Migration20000101000000_legacy extends Migration {
+  override name = 'Migration20000101000000_legacy';
+  override up() { this.addSql('select 1'); }
+}`,
+    );
     expect(run("migration", "init")).toBe(
       "Created Migration00000000000000.ts\n",
     );
-    await writeFile(
-      join(src, "database/migrations/Migration00000000000000.d.ts"),
-      "export declare class Migration00000000000000 {}",
-    );
-    run("migration", "create", "--blank", "--name", "proof");
     expect(run("migration", "pending")).toMatch(
-      /^Migration00000000000000\nMigration\d+_proof\n$/,
+      /^Migration00000000000000\nMigration20000101000000_legacy\nMigration\d{14}\n$/,
     );
+
     await build({
       root: directory,
       configFile: false,
       logLevel: "silent",
       ssr: { external: true },
-      build: { ssr: "src/cli.ts" },
+      build: { ssr: "src/cli.ts", minify: true },
     });
     expect(await readdir(join(directory, "dist"))).toEqual(["cli.js"]);
     await rm(src, { recursive: true });
     await rm(vite);
-    expect(run("migration", "up")).toContain("Applied 2 migration(s).");
+    expect(run("migration", "up")).toContain("Applied 3 migration(s).");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

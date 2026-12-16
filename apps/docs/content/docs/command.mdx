@@ -37,6 +37,8 @@ await CommandFactory.run(AppModule, {
 });
 ```
 
+For CLI-only features, pass an array such as `await CommandFactory.run([AppModule, ReportModule])`. The array can contain both module classes and dynamic modules. All modules share one Nest application context.
+
 ### 2. Add the `package.json` Script
 
 Expose the `nb` binary in your application's `package.json`:
@@ -91,7 +93,7 @@ Inside `execute()`, write terminal output to `this.context.stdout` and `this.con
 
 Each `CommandFactory.run(rootModule, options)` invocation performs the following lifecycle:
 
-1. Boots a standalone Nest application context with a CLI root module that imports `CommandModule` and the supplied `rootModule`.
+1. Boots a standalone Nest application context with a CLI root module that imports `CommandModule` and all supplied modules.
 2. Registers Clipanion's `Builtins.HelpCommand` (and `Builtins.VersionCommand` when `binaryVersion` is configured) along with every discovered `@Command` provider.
 3. Wraps execution in an isolated root `RequestContext`:
    ```ts

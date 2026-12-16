@@ -5,6 +5,7 @@ import {
   MikroORM,
 } from "@mikro-orm/core";
 import { ReflectMetadataProvider } from "@mikro-orm/decorators/legacy";
+import { Migration } from "@mikro-orm/migrations";
 import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import {
@@ -18,7 +19,11 @@ import { Test } from "@nestjs/testing";
 import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 import { MODULE_OPTIONS_TOKEN } from "./database.constants.js";
 import { DatabaseCoreModule } from "./database-core.module.js";
-import { DatabaseModule, EntityRepository } from "./index.js";
+import {
+  DatabaseModule,
+  type DatabaseModuleFeatureOptions,
+  EntityRepository,
+} from "./index.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
 
@@ -26,16 +31,18 @@ import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js
  * Resolves root database options using a stubbed feature registry.
  * @param options - Explicit database module options.
  * @param configService - Nest Boot ConfigService instance.
+ * @param features - Registered database features.
  * @returns Resolved MikroORM options object.
  */
 async function runResolveDatabaseOptions(
   options: DatabaseModuleOptions | undefined,
   configService = createConfigStub({}),
+  features: DatabaseModuleFeatureOptions[] = [],
 ) {
   return await resolveDatabaseOptions(
     options,
     {
-      resolve: () => Promise.resolve([]),
+      resolve: () => Promise.resolve(features),
       getRepositoryBindings: () => new Map(),
     },
     configService,
@@ -85,12 +92,40 @@ describe("DatabaseModule", () => {
     });
   });
 
-  it("honors an empty migration list even with an explicit glob", async () => {
-    const options = await runResolveDatabaseOptions({
-      dbName: "memory://",
-      migrations: { glob: "*.js", migrationsList: [] },
-    });
-    expect(options.migrations?.migrationsList).toEqual([]);
+  it("keeps the supplied migration order across feature registrations", async () => {
+    class Migration2 extends Migration {
+      override up(): void {
+        this.addSql("select 1");
+      }
+    }
+    class Migration1 extends Migration {
+      override up(): void {
+        this.addSql("select 1");
+      }
+    }
+    const options = await runResolveDatabaseOptions(
+      { dbName: "memory://" },
+      undefined,
+      [
+        { migrations: [Migration2] },
+        { entities: [] },
+        { migrations: [Migration1] },
+      ],
+    );
+    expect(options.migrations?.migrationsList).toEqual([
+      Migration2,
+      Migration1,
+    ]);
+  });
+
+  it("enables file discovery only for an explicit glob without a list", async () => {
+    const root = { dbName: "memory://", migrations: { glob: "*.js" } };
+    const options = await runResolveDatabaseOptions(root);
+    expect(options.migrations?.migrationsList).toBeUndefined();
+    const registered = await runResolveDatabaseOptions(root, undefined, [
+      { migrations: [] },
+    ]);
+    expect(registered.migrations?.migrationsList).toEqual([]);
   });
 
   it.each([

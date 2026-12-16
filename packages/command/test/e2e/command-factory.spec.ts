@@ -241,6 +241,24 @@ it("executes a complete command even when it is also a prefix of another path", 
   expect(output.output()).toBe("project");
 });
 
+it("imports static and dynamic modules into one CLI context", async () => {
+  @Command({ paths: [["extra"]], usage: { description: "Extra command." } })
+  class ExtraCommand extends BaseCommand {
+    execute() {
+      return Promise.resolve();
+    }
+  }
+  const output = capture();
+  const code = await CommandFactory.run(
+    [CliModule, { module: class CliFeature {}, providers: [ExtraCommand] }],
+    { args: ["--help"], context: output },
+  );
+  expect(code).toBe(0);
+  expect(output.output()).toContain("Greet a user");
+  expect(output.output()).toContain("Extra command.");
+  expect(events).toEqual(["closed"]);
+});
+
 it("supports a version without running a command", async () => {
   const output = capture();
   expect(

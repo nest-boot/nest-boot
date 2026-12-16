@@ -27,7 +27,7 @@ Use `@nest-boot/database` (`^8.5.0`) and MikroORM `^7.2.13` with UUIDv7 `BaseEnt
    `EntityRepository<T>` already inherits all of `SqlEntityRepository<T>` plus `load(idOrEntity)`, `loadOrFail(idOrEntity)`, `findOneOrFail(where)` (throwing NestJS `NotFoundException`), and keyset-paginated `chunkById(where, { limit }, callback)`. Call standard `find`, `findOne`, `assign`, and `nativeDelete` directly inside domain Services instead of writing single-caller pass-through wrapper methods. Add custom methods on a Repository only when encapsulating raw SQL / recursive CTEs (`this.getEntityManager().execute(...)`), complex `QueryBuilder` pipelines, or cross-service locking primitives.
 
 5. **Run migrations through `nb database` (never `@mikro-orm/cli`).**
-   Import `AppModule` in the CLI to share entities registered by repositories and feature modules. Register `migrationsList` in a CLI-only `DatabaseModule.forFeature()`. Default discovery does not scan application directories.
+   Import `AppModule` in the CLI to share entities registered by repositories and feature modules. Import the generated migration index and register `DatabaseModule.forFeature({ migrations })` in the CLI only. Default discovery does not scan application directories.
 
 ## References
 

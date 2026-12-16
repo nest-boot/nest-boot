@@ -1,3 +1,4 @@
+import { Migration } from "@mikro-orm/migrations";
 import type { DynamicModule } from "@nestjs/common";
 import { expectTypeOf } from "vitest";
 
@@ -24,6 +25,23 @@ describe("DatabaseModule feature type contracts", () => {
         entities: [],
         subscribers: [],
       }),
+    });
+  });
+
+  it("registers concrete MikroORM migrations through features only", () => {
+    class TestMigration extends Migration {
+      override up(): void {
+        this.addSql("select 1");
+      }
+    }
+    DatabaseModule.forFeature({ migrations: [TestMigration] });
+    DatabaseModule.forFeature({
+      // @ts-expect-error migrations must extend MikroORM Migration
+      migrations: [TestEntity],
+    });
+    DatabaseModule.forRoot({
+      // @ts-expect-error register migration classes through forFeature
+      migrations: { migrationsList: [TestMigration] },
     });
   });
 

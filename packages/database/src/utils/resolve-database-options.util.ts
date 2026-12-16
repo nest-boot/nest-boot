@@ -45,10 +45,9 @@ export async function resolveDatabaseOptions(
   const logger = new Logger("Database");
 
   const features = await registry.resolve(rawOptions.contextName);
-  const migrationLists = [
-    rawOptions.migrations?.migrationsList,
-    ...features.map((feature) => feature.migrationsList),
-  ].filter((list) => list !== undefined);
+  const migrationLists = features
+    .map((feature) => feature.migrations)
+    .filter((list) => list !== undefined);
   const resolvedOptions: MikroOrmModuleOptions = {
     ...(asyncDriver ? { driver: asyncDriver } : {}),
     ...envOptions,

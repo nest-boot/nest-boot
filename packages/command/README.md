@@ -69,6 +69,8 @@ Production (`NODE_ENV=production`) prefers `dist/cli.js`. Node runs this entry d
 
 Use top-level `await CommandFactory.run(AppModule)` so the Vite runner stays active through asynchronous work and dynamic imports. The factory sets `process.exitCode` internally. Every command runs in an independent `RequestContext` of type `"command"`, including registered context middleware. `CommandModule` imports `RequestContextModule` automatically. The factory runs Nest lifecycle hooks and closes the application context after execution.
 
+For CLI-only features, pass an array of module classes and dynamic modules, for example `await CommandFactory.run([AppModule, ReportModule])`. The factory imports them into one Nest application context.
+
 Use `CommandFactory.run(AppModule, { args })` for programmatic command execution; it returns an exit code without exiting the process. `runCli({ cwd, production })` executes the project entry script, which calls the factory to bootstrap the application and set its exit code.
 
 `RequestContext.get(token)` falls back to Nest singleton providers; unavailable or scoped providers return `undefined`.
