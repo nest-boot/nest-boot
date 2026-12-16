@@ -165,7 +165,7 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
-  examples/project-manager:
+  examples/project-manager/client:
     dependencies:
       '@ai-sdk/react':
         specifier: 4.0.181
@@ -176,150 +176,15 @@ importers:
       '@apollo/client-integration-tanstack-start':
         specifier: 0.14.6-rc.0
         version: 0.14.6-rc.0
-      '@apollo/server':
-        specifier: ^5.5.1
-        version: 5.5.1
-      '@as-integrations/express5':
-        specifier: ^1.1.2
-        version: 1.1.2
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0
       '@casl/ability':
         specifier: ^7.0.1
         version: 7.0.1
-      '@mastra/ai-sdk':
-        specifier: 1.12.0
-        version: 1.12.0
-      '@mastra/core':
-        specifier: ^1.84.0
-        version: 1.85.0
-      '@mastra/memory':
-        specifier: 1.41.0
-        version: 1.41.0
-      '@mikro-orm/core':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/decorators':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/migrations':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/nestjs':
-        specifier: ^7.0.2
-        version: 7.0.2
-      '@mikro-orm/postgresql':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/reflection':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/seeder':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@mikro-orm/sql':
-        specifier: 7.2.13
-        version: 7.2.13
-      '@nest-boot/auth':
-        specifier: workspace:^
-        version: link:../../packages/auth
-      '@nest-boot/command':
-        specifier: workspace:^
-        version: link:../../packages/command
-      '@nest-boot/common':
-        specifier: workspace:^
-        version: link:../../packages/common
-      '@nest-boot/config':
-        specifier: workspace:^
-        version: link:../../packages/config
-      '@nest-boot/crypt':
-        specifier: workspace:^
-        version: link:../../packages/crypt
       '@nest-boot/custom-field':
         specifier: workspace:^
-        version: link:../../packages/custom-field
-      '@nest-boot/custom-view':
-        specifier: workspace:^
-        version: link:../../packages/custom-view
-      '@nest-boot/database':
-        specifier: workspace:^
-        version: link:../../packages/database
-      '@nest-boot/file':
-        specifier: workspace:^
-        version: link:../../packages/file
-      '@nest-boot/graphql':
-        specifier: workspace:^
-        version: link:../../packages/graphql
-      '@nest-boot/graphql-connection':
-        specifier: workspace:^
-        version: link:../../packages/graphql-connection
-      '@nest-boot/graphql-logger':
-        specifier: workspace:^
-        version: link:../../packages/graphql-logger
-      '@nest-boot/graphql-rate-limit':
-        specifier: workspace:^
-        version: link:../../packages/graphql-rate-limit
-      '@nest-boot/hash':
-        specifier: workspace:^
-        version: link:../../packages/hash
-      '@nest-boot/health-check':
-        specifier: workspace:^
-        version: link:../../packages/health-check
-      '@nest-boot/jwt':
-        specifier: workspace:^
-        version: link:../../packages/jwt
-      '@nest-boot/logger':
-        specifier: workspace:^
-        version: link:../../packages/logger
-      '@nest-boot/mailer':
-        specifier: workspace:^
-        version: link:../../packages/mailer
-      '@nest-boot/mastra':
-        specifier: workspace:^
-        version: link:../../packages/mastra
-      '@nest-boot/mastra-mcp':
-        specifier: workspace:^
-        version: link:../../packages/mastra-mcp
-      '@nest-boot/metrics':
-        specifier: workspace:^
-        version: link:../../packages/metrics
-      '@nest-boot/middleware':
-        specifier: workspace:^
-        version: link:../../packages/middleware
-      '@nest-boot/queue':
-        specifier: workspace:^
-        version: link:../../packages/queue
-      '@nest-boot/repl':
-        specifier: workspace:^
-        version: link:../../packages/repl
-      '@nest-boot/request-context':
-        specifier: workspace:^
-        version: link:../../packages/request-context
-      '@nest-boot/schedule':
-        specifier: workspace:^
-        version: link:../../packages/schedule
-      '@nest-boot/tanstack-start':
-        specifier: workspace:^
-        version: link:../../packages/tanstack-start
-      '@nest-boot/validator':
-        specifier: workspace:^
-        version: link:../../packages/validator
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
-      '@nestjs/common':
-        specifier: ^12.6.2
-        version: 12.6.2
-      '@nestjs/core':
-        specifier: ^12.6.2
-        version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
-      '@nestjs/platform-express':
-        specifier: ^12.6.2
-        version: 12.6.2
+        version: link:../../../packages/custom-field
       '@radix-ui/react-checkbox':
         specifier: ^1.3.3
         version: 1.3.11
@@ -381,20 +246,14 @@ importers:
         specifier: ^4.1.0
         version: 4.4.0
       dayjs:
-        specifier: ^1.11.18
-        version: 1.11.19
+        specifier: ^1.11.23
+        version: 1.11.23
       embla-carousel-react:
         specifier: ^8.6.0
         version: 8.6.0
-      express:
-        specifier: ^5.3.0
-        version: 5.3.0
       graphql:
-        specifier: ^16.11.0
+        specifier: ^16.12.0
         version: 16.12.0
-      graphql-type-json:
-        specifier: ^0.3.2
-        version: 0.3.2
       i18next:
         specifier: ^26.4.2
         version: 26.4.2
@@ -407,15 +266,9 @@ importers:
       input-otp:
         specifier: ^1.4.2
         version: 1.5.0
-      ioredis:
-        specifier: ^5.8.0
-        version: 5.8.2
       iso-639-1:
         specifier: ^3.1.7
         version: 3.1.7
-      jose:
-        specifier: ^6.1.3
-        version: 6.1.3
       lodash:
         specifier: ^4.18.1
         version: 4.18.1
@@ -431,15 +284,6 @@ importers:
       next-themes:
         specifier: ^0.4.6
         version: 0.4.6
-      nodemailer:
-        specifier: ^10.0.16
-        version: 10.0.16
-      pg:
-        specifier: ^8.16.3
-        version: 8.23.0
-      prom-client:
-        specifier: ^15.1.3
-        version: 15.1.3
       radix-ui:
         specifier: ^1.4.3
         version: 1.6.7
@@ -470,18 +314,9 @@ importers:
       recharts:
         specifier: 3.8.0
         version: 3.8.0
-      reflect-metadata:
-        specifier: ^0.2.2
-        version: 0.2.2
-      remark:
-        specifier: ^15.0.1
-        version: 15.0.1
       remark-gfm:
         specifier: ^4.0.1
         version: 4.0.1
-      rxjs:
-        specifier: ^7.8.2
-        version: 7.8.2
       shadcn:
         specifier: ^4.21.4
         version: 4.21.4
@@ -500,9 +335,6 @@ importers:
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
-      unist-util-visit:
-        specifier: ^5.1.0
-        version: 5.1.0
       uuid:
         specifier: ^11.1.1
         version: 11.1.1
@@ -510,39 +342,18 @@ importers:
         specifier: ^1.1.2
         version: 1.1.2
       zod:
-        specifier: ^4.3.6
+        specifier: ^4.6.5
         version: 4.6.5
     devDependencies:
-      '@electric-sql/pglite':
-        specifier: 0.5.8
-        version: 0.5.8
       '@graphql-codegen/cli':
         specifier: ^6.1.0
         version: 6.3.1
       '@graphql-typed-document-node/core':
         specifier: ^3.2.0
         version: 3.2.0
-      '@mikro-orm/pglite':
-        specifier: 7.2.13
-        version: 7.2.13
       '@modelcontextprotocol/client':
         specifier: 2.4.0
         version: 2.4.0
-      '@nest-boot/eslint':
-        specifier: workspace:^
-        version: link:../../packages/eslint
-      '@nest-boot/tsconfig':
-        specifier: workspace:^
-        version: link:../../packages/tsconfig
-      '@nestjs/cli':
-        specifier: ^12.0.15
-        version: 12.0.15
-      '@nestjs/schematics':
-        specifier: ^12.0.16
-        version: 12.0.16
-      '@nestjs/testing':
-        specifier: ^12.6.2
-        version: 12.6.2
       '@parcel/watcher':
         specifier: ^2.5.1
         version: 2.6.0
@@ -564,9 +375,6 @@ importers:
       '@testing-library/react':
         specifier: ^16.3.0
         version: 16.3.3
-      '@types/express':
-        specifier: ^5.0.6
-        version: 5.0.6
       '@types/lodash':
         specifier: ^4.17.21
         version: 4.17.21
@@ -577,8 +385,8 @@ importers:
         specifier: ^2.3.6
         version: 2.3.6
       '@types/node':
-        specifier: ^24.0.0
-        version: 24.13.3
+        specifier: ^24.19.0
+        version: 24.19.0
       '@types/pg':
         specifier: ^8.15.6
         version: 8.23.1
@@ -588,9 +396,6 @@ importers:
       '@types/react-dom':
         specifier: ^19.3.0
         version: 19.3.0
-      '@types/supertest':
-        specifier: ^7.0.0
-        version: 7.2.1
       '@vitejs/plugin-react':
         specifier: ^6.3.0
         version: 6.3.0
@@ -612,18 +417,274 @@ importers:
       jsdom:
         specifier: ^27.2.0
         version: 27.4.0
-      pino-pretty:
-        specifier: ^13.1.3
-        version: 13.1.3
+      pg:
+        specifier: ^8.16.3
+        version: 8.23.1
       playwright:
         specifier: ^1.62.1
         version: 1.62.1
       prettier:
-        specifier: ^3.6.2
+        specifier: ^3.7.4
         version: 3.7.4
       prettier-plugin-tailwindcss:
         specifier: ^0.7.2
         version: 0.7.4
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2
+      vitest-browser-react:
+        specifier: ^2.3.0
+        version: 2.3.0
+
+  examples/project-manager/server:
+    dependencies:
+      '@apollo/server':
+        specifier: ^5.5.1
+        version: 5.5.1
+      '@as-integrations/express5':
+        specifier: ^1.1.2
+        version: 1.1.2
+      '@casl/ability':
+        specifier: ^7.0.1
+        version: 7.0.1
+      '@mastra/ai-sdk':
+        specifier: 1.12.0
+        version: 1.12.0
+      '@mastra/core':
+        specifier: ^1.84.0
+        version: 1.85.0
+      '@mastra/memory':
+        specifier: 1.41.0
+        version: 1.41.0
+      '@mikro-orm/core':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/decorators':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/migrations':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/nestjs':
+        specifier: ^7.0.2
+        version: 7.0.2
+      '@mikro-orm/postgresql':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/reflection':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/seeder':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@mikro-orm/sql':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@nest-boot/auth':
+        specifier: workspace:^
+        version: link:../../../packages/auth
+      '@nest-boot/command':
+        specifier: workspace:^
+        version: link:../../../packages/command
+      '@nest-boot/common':
+        specifier: workspace:^
+        version: link:../../../packages/common
+      '@nest-boot/config':
+        specifier: workspace:^
+        version: link:../../../packages/config
+      '@nest-boot/crypt':
+        specifier: workspace:^
+        version: link:../../../packages/crypt
+      '@nest-boot/custom-field':
+        specifier: workspace:^
+        version: link:../../../packages/custom-field
+      '@nest-boot/custom-view':
+        specifier: workspace:^
+        version: link:../../../packages/custom-view
+      '@nest-boot/database':
+        specifier: workspace:^
+        version: link:../../../packages/database
+      '@nest-boot/file':
+        specifier: workspace:^
+        version: link:../../../packages/file
+      '@nest-boot/graphql':
+        specifier: workspace:^
+        version: link:../../../packages/graphql
+      '@nest-boot/graphql-connection':
+        specifier: workspace:^
+        version: link:../../../packages/graphql-connection
+      '@nest-boot/graphql-logger':
+        specifier: workspace:^
+        version: link:../../../packages/graphql-logger
+      '@nest-boot/graphql-rate-limit':
+        specifier: workspace:^
+        version: link:../../../packages/graphql-rate-limit
+      '@nest-boot/hash':
+        specifier: workspace:^
+        version: link:../../../packages/hash
+      '@nest-boot/health-check':
+        specifier: workspace:^
+        version: link:../../../packages/health-check
+      '@nest-boot/jwt':
+        specifier: workspace:^
+        version: link:../../../packages/jwt
+      '@nest-boot/logger':
+        specifier: workspace:^
+        version: link:../../../packages/logger
+      '@nest-boot/mailer':
+        specifier: workspace:^
+        version: link:../../../packages/mailer
+      '@nest-boot/mastra':
+        specifier: workspace:^
+        version: link:../../../packages/mastra
+      '@nest-boot/mastra-mcp':
+        specifier: workspace:^
+        version: link:../../../packages/mastra-mcp
+      '@nest-boot/metrics':
+        specifier: workspace:^
+        version: link:../../../packages/metrics
+      '@nest-boot/middleware':
+        specifier: workspace:^
+        version: link:../../../packages/middleware
+      '@nest-boot/queue':
+        specifier: workspace:^
+        version: link:../../../packages/queue
+      '@nest-boot/repl':
+        specifier: workspace:^
+        version: link:../../../packages/repl
+      '@nest-boot/request-context':
+        specifier: workspace:^
+        version: link:../../../packages/request-context
+      '@nest-boot/schedule':
+        specifier: workspace:^
+        version: link:../../../packages/schedule
+      '@nest-boot/validator':
+        specifier: workspace:^
+        version: link:../../../packages/validator
+      '@nestjs/apollo':
+        specifier: ^14.2.1
+        version: 14.2.1
+      '@nestjs/common':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@nestjs/core':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@nestjs/graphql':
+        specifier: ^14.2.1
+        version: 14.2.1
+      '@nestjs/platform-express':
+        specifier: ^12.6.2
+        version: 12.6.2
+      ai:
+        specifier: 7.0.177
+        version: 7.0.177
+      dayjs:
+        specifier: ^1.11.18
+        version: 1.11.19
+      express:
+        specifier: ^5.3.0
+        version: 5.3.0
+      graphql:
+        specifier: ^16.11.0
+        version: 16.12.0
+      graphql-type-json:
+        specifier: ^0.3.2
+        version: 0.3.2
+      ioredis:
+        specifier: ^5.8.0
+        version: 5.8.2
+      jose:
+        specifier: ^6.1.3
+        version: 6.1.3
+      lodash-es:
+        specifier: ^4.18.1
+        version: 4.18.1
+      nodemailer:
+        specifier: ^10.0.16
+        version: 10.0.16
+      pg:
+        specifier: ^8.16.3
+        version: 8.23.0
+      prom-client:
+        specifier: ^15.1.3
+        version: 15.1.3
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      remark:
+        specifier: ^15.0.1
+        version: 15.0.1
+      remark-gfm:
+        specifier: ^4.0.1
+        version: 4.0.1
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      unist-util-visit:
+        specifier: ^5.1.0
+        version: 5.1.0
+      uuid:
+        specifier: ^11.1.1
+        version: 11.1.1
+      zod:
+        specifier: ^4.3.6
+        version: 4.6.5
+    devDependencies:
+      '@electric-sql/pglite':
+        specifier: 0.5.8
+        version: 0.5.8
+      '@mikro-orm/pglite':
+        specifier: 7.2.13
+        version: 7.2.13
+      '@nest-boot/eslint':
+        specifier: workspace:^
+        version: link:../../../packages/eslint
+      '@nest-boot/tsconfig':
+        specifier: workspace:^
+        version: link:../../../packages/tsconfig
+      '@nestjs/cli':
+        specifier: ^12.0.15
+        version: 12.0.15
+      '@nestjs/schematics':
+        specifier: ^12.0.16
+        version: 12.0.16
+      '@nestjs/testing':
+        specifier: ^12.6.2
+        version: 12.6.2
+      '@types/express':
+        specifier: ^5.0.6
+        version: 5.0.6
+      '@types/lodash-es':
+        specifier: ^4.17.12
+        version: 4.17.12
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.13.3
+      '@types/pg':
+        specifier: ^8.15.6
+        version: 8.23.1
+      '@types/supertest':
+        specifier: ^7.0.0
+        version: 7.2.1
+      '@vitest/coverage-v8':
+        specifier: ^5.1.2
+        version: 5.1.2
+      eslint:
+        specifier: ^9.39.3
+        version: 9.39.3
+      pino-pretty:
+        specifier: ^13.1.3
+        version: 13.1.3
+      prettier:
+        specifier: ^3.6.2
+        version: 3.7.4
       source-map-support:
         specifier: ^0.5.21
         version: 0.5.21
@@ -645,9 +706,6 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2
-      vitest-browser-react:
-        specifier: ^2.3.0
-        version: 2.3.0
 
   examples/tanstack-start:
     dependencies:
