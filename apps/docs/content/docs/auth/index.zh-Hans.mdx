@@ -101,7 +101,6 @@ import { Module } from "@nestjs/common";
     DatabaseModule.forRootAsync({
       driver: PostgreSqlDriver,
       useFactory: () => ({
-        entities: [],
         session: createSessionContext,
       }),
     }),

@@ -53,6 +53,8 @@ import { AppModule } from "./app/app.module.js";
 await CommandFactory.run(AppModule);
 ```
 
+For database commands, import `AppModule` alongside `DatabaseModule.forFeature({ migrationsList })` in a CLI-only module. See [migration registration](../../nest-boot-database/references/migrations.md).
+
 `CommandFactory.run` imports `CommandModule` automatically in the CLI context. Omit it from the shared `AppModule` to keep the command registry out of the HTTP process.
 
 Custom commands extend `BaseCommand`, live in `src/app/<domain>/commands/<stem>.command.ts`, and run inside an automatic `RequestContext` (`type: "command"`):

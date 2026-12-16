@@ -4,10 +4,9 @@ import { dirname, join, resolve } from "node:path";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import { type EntityManager, EntitySchema } from "@mikro-orm/core";
+import { EntitySchema } from "@mikro-orm/core";
 import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
-import { Seeder } from "@mikro-orm/seeder";
-import { CommandFactory, CommandModule } from "@nest-boot/command";
+import { CommandFactory } from "@nest-boot/command";
 import { Module } from "@nestjs/common";
 
 import { DatabaseModule } from "../../src/database.module.js";
@@ -63,32 +62,14 @@ const protectedRecord = new EntitySchema({
   },
 });
 
-class DatabaseSeeder extends Seeder {
-  async run(em: EntityManager): Promise<void> {
-    await em.insert(CommandRecord, { name: "default" });
-  }
-}
-class ConfiguredSeeder extends Seeder {
-  async run(em: EntityManager): Promise<void> {
-    await em.insert(CommandRecord, { name: "configured" });
-  }
-}
-class AlternateSeeder extends Seeder {
-  async run(em: EntityManager): Promise<void> {
-    await em.insert(CommandRecord, { name: "alternate" });
-  }
-}
-
 interface FixtureOptions {
-  defaultSeeder?: string;
-  seedersFromFiles?: boolean;
   includeTenantEntity?: boolean;
   includeProtectedEntity?: boolean;
 }
 
 /**
  * Creates a persistent PGlite database shared only by commands in one test.
- * @param options - Seeder configuration and optional wildcard-schema entity.
+ * @param options - Optional entities to include in the schema.
  * @returns Command runner, database inspection helpers, and cleanup.
  */
 export async function databaseCommandFixture(options: FixtureOptions = {}) {
@@ -100,13 +81,10 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
   );
   const dbName = join(directory, "data");
   const migrations = join(directory, "migrations");
-  const seeders = join(directory, "seeders");
   await mkdir(migrations);
-  await mkdir(seeders);
   let featureEnabled = false;
   @Module({
     imports: [
-      CommandModule,
       DatabaseModule.forRoot({
         driver: PgliteDriver,
         dbName,
@@ -115,27 +93,12 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
           ...(options.includeTenantEntity ? [tenant] : []),
           ...(options.includeProtectedEntity ? [protectedRecord] : []),
         ],
-        migrations: { path: migrations, pathTs: migrations, emit: "js" },
-        seeder: {
-          path: seeders,
-          pathTs: seeders,
-          emit: "ts",
-          ...(options.seedersFromFiles
-            ? {}
-            : {
-                seedersList: [
-                  DatabaseSeeder,
-                  ConfiguredSeeder,
-                  AlternateSeeder,
-                ],
-              }),
-          ...(options.defaultSeeder
-            ? { defaultSeeder: options.defaultSeeder }
-            : {}),
-        },
+        migrations: { path: migrations, glob: "Migration*.js", emit: "js" },
       }),
       DatabaseModule.forFeatureAsync({
-        useFactory: () => ({ entities: featureEnabled ? [added] : [] }),
+        useFactory: () => ({
+          entities: featureEnabled ? [added] : [],
+        }),
       }),
     ],
   })
@@ -202,7 +165,6 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
   return {
     directory,
     migrations,
-    seeders,
     run,
     succeed,
     query,

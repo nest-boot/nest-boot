@@ -8,7 +8,11 @@ import { MikroOrmModuleOptions as BaseDatabaseModuleOptions } from "@mikro-orm/n
  */
 export type DatabaseModuleOptions = Omit<
   BaseDatabaseModuleOptions,
-  "registerRequestContext" | "context" | "forRoutesPath" | "subscribers"
+  | "registerRequestContext"
+  | "context"
+  | "forRoutesPath"
+  | "subscribers"
+  | "seeder"
 > & {
   /**
    * Creates the native database session for each request-scoped EntityManager.

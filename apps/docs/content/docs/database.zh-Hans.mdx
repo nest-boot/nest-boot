@@ -16,10 +16,10 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/gra
   @mikro-orm/sql @mikro-orm/postgresql graphql
 ```
 
-`nb database` 通过应用的 `AppModule` 执行 Schema、迁移和数据填充命令，无需额外安装 `@mikro-orm/cli` 或创建 `mikro-orm.config.ts`。如果应用中的迁移或填充类直接导入以下包，请将对应的包声明为应用依赖。
+`nb database` 通过应用的 `AppModule` 管理 Schema 和迁移，无需安装 `@mikro-orm/cli` 或创建 `mikro-orm.config.ts`。迁移类直接导入 `@mikro-orm/migrations`，请将它声明为应用依赖。
 
 ```bash
-pnpm add @mikro-orm/migrations @mikro-orm/seeder
+pnpm add @mikro-orm/migrations
 ```
 
 若在测试或本地沙箱中使用嵌入式 PGlite，请安装 `@mikro-orm/pglite`：
@@ -88,9 +88,8 @@ export class AppModule {}
 | `metadataProvider`             | `MetadataProvider`                                      | 直接读取显式定义的列类型和关联目标。                                                                                                                                  |
 | `metadataCache`                | `{ enabled: false }`                                    | 默认关闭元数据文件缓存，确保 `@Entity({ policies })` 中的动态回调函数始终正常求值。                                                                                   |
 | `schemaGenerator.ignoreSchema` | `["mastra"]`                                            | 在 Schema 对比与迁移生成时忽略 `@nest-boot/mastra` 独立管理的外部 Schema。                                                                                            |
-| `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`    | 自动与仓储 Provider、`DatabaseModule.forFeature` 以及框架模块（`AuthModule`、`FileModule`、`JwtModule`、`JobHistoryModule`、`CustomFieldModule`）注册的实体合并发现。 |
-| `migrations`                   | `dist/database/migrations`（`src/database/migrations`） | `nb database migration` 的编译后与源码迁移文件目录。                                                                                                                  |
-| `seeder`                       | `dist/database/seeders`（`src/database/seeders`）       | `nb database seeder` 的目录配置（默认入口为 `"DatabaseSeeder"`）。                                                                                                    |
+| `entities` / `entitiesTs` | 无目录扫描 | 从仓储 Provider、`forFeature()` 和 `forFeatureAsync()` 收集实体。 |
+| `migrations` | `migrationsList: []` | `migration init` 和 `migration create` 默认写入 `src/database/migrations`。 |
 | `healthCheck`                  | `true`                                                  | 默认向 `HealthCheckRegistry` 注册数据库连通性探针（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可暴露 `GET /health`）；传入 `healthCheck: false` 可关闭。   |
 
 应用打包后，MikroORM 无需读取实体的 TypeScript 源码或声明文件。请在属性装饰器中显式指定列类型、可空性和关联目标。使用 `Ref<T>` 的对一关联可通过 `eslint --fix` 补齐 `ref: true`。如果已有实体依赖源码推断，可自行安装 `@mikro-orm/reflection`，在 `DatabaseModule.forRoot()` 中配置 `metadataProvider: TsMorphMetadataProvider`，并保留实体对应的源码或声明文件。
@@ -347,15 +346,44 @@ export class IssueStatusModule {}
 
 ## `nb database` CLI 命令参考
 
-在 `src/cli.ts` 中使用 [`@nest-boot/command`](/docs/command) 的 `CommandFactory.run(AppModule)` 启动统一命令行入口，使 `pnpm exec nb database ...` 自动发现业务模块与所有框架模块注册的实体、触发器及 RLS 策略：
+在 CLI 入口导入 `AppModule`，复用 HTTP 应用的实体和策略。实体由仓储和模块注册。仅在 CLI 中用 Vite 的 `import.meta.glob()` 加载迁移，按文件名排序。保留生成的文件名与同名类导出，新增迁移后重新构建生产 CLI。
 
 ```typescript title="src/cli.ts"
+/// <reference types="vite/client" />
+
+import { basename } from "node:path";
+
+import type { Constructor } from "@mikro-orm/core";
+import type { Migration } from "@mikro-orm/migrations";
 import { CommandFactory } from "@nest-boot/command";
+import { DatabaseModule } from "@nest-boot/database";
 
 import { AppModule } from "./app/app.module.js";
 
-await CommandFactory.run(AppModule);
+const migrations = import.meta.glob<Record<string, Constructor<Migration>>>(
+  ["./database/migrations/Migration*.ts", "!./database/migrations/*.d.ts"],
+  { eager: true },
+);
+
+// Keep migration names and execution order stable after bundling.
+const migrationsList = Object.keys(migrations)
+  .sort()
+  .map((path) => {
+    const name = basename(path, ".ts");
+    const migration = migrations[path][name];
+    if (!migration) {
+      throw new Error(`Expected ${path} to export ${name}`);
+    }
+    return { name, class: migration };
+  });
+
+await CommandFactory.run({
+  module: class CliModule {},
+  imports: [AppModule, DatabaseModule.forFeature({ migrationsList })],
+});
 ```
+
+升级时请先注册已有迁移。默认迁移列表为空。非 Vite 项目可以显式导入迁移类。若要在运行时扫描文件，请显式配置 `migrations.glob` 和对应目录。已注册的列表优先于 glob，空列表也会禁用扫描。
 
 | 命令                               | 常用参数                                                        | 功能说明                                                                                                                                  |
 | ---------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
@@ -367,13 +395,11 @@ await CommandFactory.run(AppModule);
 | `nb database migration list`       | —                                                               | 列出已执行的全部迁移记录。                                                                                                                |
 | `nb database migration pending`    | —                                                               | 列出尚未执行的迁移文件。                                                                                                                  |
 | `nb database migration check`      | —                                                               | 检测实体元数据是否存在未生成迁移的 Schema 漂移；存在漂移时退出码为 `1`，完全同步时为 `0`，适合作为 CI 门禁。                              |
-| `nb database migration fresh`      | `--seed [class]`、`--drop-db`                                   | 删除现有 Schema 后从头重新执行全部迁移，可选联动执行 Seeder。                                                                             |
+| `nb database migration fresh`      | `--drop-db`                                                     | 删除现有 Schema 后从头重新执行全部迁移。 |
 | `nb database schema create`        | `-r/--run`、`-d/--dump`、`--schema <name>`                      | 默认打印建表 DDL SQL；传入 `--run` 时直接执行（仅建议用于一次性测试库）。                                                                 |
 | `nb database schema update`        | `-r/--run`、`-d/--dump`、`--safe`、`--drop-tables`              | 默认打印增量变更 SQL；传入 `--run` 时直接应用变更。                                                                                       |
 | `nb database schema drop`          | `-r/--run`、`-d/--dump`、`--drop-migrations-table`、`--drop-db` | 默认打印删表 SQL；传入 `--run` 时删除表或整个数据库。                                                                                     |
-| `nb database schema fresh`         | `-r/--run`、`--seed [class]`、`--drop-db`                       | 根据实体元数据直接清空并重建 Schema（必须显式传入 `--run` 才会执行）。                                                                    |
-| `nb database seeder create <Name>` | —                                                               | 在 `src/database/seeders/<Name>Seeder.ts` 生成新的 Seeder 脚手架类。                                                                      |
-| `nb database seeder run`           | `-c/--class <Seeder>`                                           | 执行默认的 `DatabaseSeeder`（或通过 `--class` 指定 Seeder 类）。                                                                          |
+| `nb database schema fresh`         | `-r/--run`、`--schema <name>` | 根据实体元数据重建指定 Schema，必须显式传入 `--run`。 |
 
 ## 原生 PostgreSQL 与 PGlite 行级安全（RLS）
 

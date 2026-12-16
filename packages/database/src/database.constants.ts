@@ -1,5 +1,7 @@
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 
+export const DEFAULT_MIGRATIONS_PATH = "src/database/migrations";
+
 export const CONNECTION_TARGET_OPTION_KEYS = [
   "dbName",
   "clientUrl",

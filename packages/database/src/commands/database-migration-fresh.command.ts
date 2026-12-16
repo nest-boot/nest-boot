@@ -9,16 +9,12 @@ import { DatabaseCommand } from "./database.command.js";
 })
 export class DatabaseMigrationFreshCommand extends DatabaseCommand {
   dropDb = Option.Boolean("--drop-db", false);
-  seed = Option.String("--seed");
   async execute(): Promise<void> {
     await this.orm.schema.drop({
       dropMigrationsTable: true,
       dropDb: this.dropDb,
     });
     await this.orm.migrator.up();
-    if (this.seed) {
-      await this.orm.seeder.seedString(this.seed);
-    }
     this.context.stdout.write("Migrations reapplied.\n");
   }
 }

@@ -1,11 +1,15 @@
-import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import {
+  type ChildProcessWithoutNullStreams,
+  execFile,
+  spawn,
+} from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readdir, rm, writeFile } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { Agent, createServer as createHttpServer } from 'node:http';
 import { createServer } from 'node:net';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
-import type { Migration } from '@mikro-orm/migrations';
 import {
   EntitySchema,
   MikroORM,
@@ -59,11 +63,6 @@ export interface GraphQLRequestOptions {
 }
 
 type AdminOrm = Awaited<ReturnType<typeof adminOrm>>;
-
-type MigrationConstructor = new (
-  driver: ReturnType<AdminOrm['em']['getDriver']>,
-  config: AdminOrm['config'],
-) => Migration;
 
 interface MailpitMessagesResponse {
   messages: { ID: string; Subject: string; To: { Address: string }[] }[];
@@ -124,7 +123,11 @@ function ensureSharedRuntime(): Promise<void> {
       await createDatabase(sharedDatabaseName);
       createdDatabase = true;
       sharedState.migrationOrm = await adminOrm(sharedDatabaseUrl);
-      await applyMigrations(sharedState.migrationOrm);
+      await promisify(execFile)(
+        process.execPath,
+        ['dist/cli.js', 'database', 'migration', 'up'],
+        { cwd: packageRoot, env: createServerEnv(), timeout: 60_000 },
+      );
 
       const port = await getFreePort();
       process.env.PORT = String(port);
@@ -661,45 +664,6 @@ function createMockStorageServer(
     });
     response.end(image);
   });
-}
-
-/**
- * Applies the integration test database migrations.
- * @param orm - MikroORM instance used for persistence.
- */
-async function applyMigrations(orm: AdminOrm) {
-  const migrationFiles = (
-    await readdir(`${packageRoot}/src/database/migrations`)
-  )
-    .filter((file) => /^Migration.*\.ts$/.test(file))
-    .sort();
-
-  for (const file of migrationFiles) {
-    const migrationModule = await import(
-      pathToFileURL(`${packageRoot}/src/database/migrations/${file}`).href
-    );
-    const Migration = Object.values(migrationModule).find(
-      (value) =>
-        typeof value === 'function' && value.name.startsWith('Migration'),
-    ) as MigrationConstructor | undefined;
-
-    if (!Migration) {
-      throw new Error(`Migration class not found in ${file}`);
-    }
-
-    const migration = new Migration(orm.em.getDriver(), orm.config);
-
-    await orm.em.transactional(async (em) => {
-      const tx = em.getTransactionContext();
-      if (tx) {
-        migration.setTransactionContext(tx);
-      }
-      await migration.up();
-      for (const statement of migration.getQueries()) {
-        await em.execute(statement);
-      }
-    });
-  }
 }
 
 /**

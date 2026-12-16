@@ -11,8 +11,6 @@ import { DatabaseSchemaCreateCommand } from "./database-schema-create.command.js
 import { DatabaseSchemaDropCommand } from "./database-schema-drop.command.js";
 import { DatabaseSchemaFreshCommand } from "./database-schema-fresh.command.js";
 import { DatabaseSchemaUpdateCommand } from "./database-schema-update.command.js";
-import { DatabaseSeederCreateCommand } from "./database-seeder-create.command.js";
-import { DatabaseSeederRunCommand } from "./database-seeder-run.command.js";
 
 /** Database commands discovered by the application's CommandModule. */
 export const databaseCommands = [
@@ -29,6 +27,4 @@ export const databaseCommands = [
   DatabaseSchemaUpdateCommand,
   DatabaseSchemaDropCommand,
   DatabaseSchemaFreshCommand,
-  DatabaseSeederCreateCommand,
-  DatabaseSeederRunCommand,
 ];

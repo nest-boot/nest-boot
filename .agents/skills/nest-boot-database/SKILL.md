@@ -1,6 +1,6 @@
 ---
 name: nest-boot-database
-description: Build and maintain NestJS persistence layers with @nest-boot/database, @nest-boot/database-crypt, and MikroORM 7.2 (PostgreSQL and PGlite). Use when configuring DatabaseModule, modeling BaseEntity UUIDv7 entities, MikroORM Ref associations, EntityRepository and @Repository(Entity), fractional ordering (mixinPosition / generatePositions), soft-delete, full-text search (@SearchableProperty), pgvector (VectorType), encrypted columns (@EncryptedProperty), or running nb database migrations and seeders.
+description: Build and maintain NestJS persistence layers with @nest-boot/database, @nest-boot/database-crypt, and MikroORM 7.2 (PostgreSQL and PGlite). Use when configuring DatabaseModule, modeling BaseEntity UUIDv7 entities, MikroORM Ref associations, EntityRepository and @Repository(Entity), fractional ordering (mixinPosition / generatePositions), soft-delete, full-text search (@SearchableProperty), pgvector (VectorType), encrypted columns (@EncryptedProperty), or running nb database migrations.
 ---
 
 # Nest Boot v8 Database & MikroORM 7.2 Guide
@@ -26,12 +26,12 @@ Use `@nest-boot/database` (`^8.5.0`) and MikroORM `^7.2.13` with UUIDv7 `BaseEnt
 4. **Keep custom repositories thin.**
    `EntityRepository<T>` already inherits all of `SqlEntityRepository<T>` plus `load(idOrEntity)`, `loadOrFail(idOrEntity)`, `findOneOrFail(where)` (throwing NestJS `NotFoundException`), and keyset-paginated `chunkById(where, { limit }, callback)`. Call standard `find`, `findOne`, `assign`, and `nativeDelete` directly inside domain Services instead of writing single-caller pass-through wrapper methods. Add custom methods on a Repository only when encapsulating raw SQL / recursive CTEs (`this.getEntityManager().execute(...)`), complex `QueryBuilder` pipelines, or cross-service locking primitives.
 
-5. **Run migrations and seeders through `nb database` (never `@mikro-orm/cli`).**
-   `src/cli.ts` (`CommandFactory.run(AppModule)`) loads the same application module as HTTP, so entities from repository providers, `AuthModule`, `FileModule`, `JobHistoryModule`, `CustomFieldModule`, and `DatabaseModule.forFeature` are discovered automatically without any `mikro-orm.config.ts`.
+5. **Run migrations through `nb database` (never `@mikro-orm/cli`).**
+   Import `AppModule` in the CLI to share entities registered by repositories and feature modules. Register `migrationsList` in a CLI-only `DatabaseModule.forFeature()`. Default discovery does not scan application directories.
 
 ## References
 
-- [Installation, Configuration & `nb database` CLI](references/install-and-cli.md) — `DATABASE_URL` (PostgreSQL & PGlite), `forRoot` / `forRootAsync`, and exact migration/schema/seeder commands.
+- [Installation, Configuration & `nb database` CLI](references/install-and-cli.md) — `DATABASE_URL` (PostgreSQL & PGlite), `forRoot` / `forRootAsync`, and exact migration and schema commands.
 - [Entities, Mixins, Search, Vectors & Encryption](references/entities-and-mixins.md) — `BaseEntity`, `Ref<T>`, `mixinSoftDelete`, `mixinPosition` / `generatePositions`, `mixinTenant` / `@TenantManyToOne`, `@SearchableProperty`, `VectorType`, and `@EncryptedProperty`.
 - [Repositories, Services, Batch Loading & Joins](references/repositories-and-services.md) — `EntityRepository` (`load`, `chunkById`, `mixinLoadBy`), raw SQL in transactions, locking, explicit join entities, and DI-managed `EventSubscriber` providers.
-- [Migrations, Seeders & Provider-Neutral Schemas](references/migrations-and-seeders.md) — `migration init/create/up/down/check`, idempotent seeders, and external provider modeling.
+- [Migrations & Provider-Neutral Schemas](references/migrations.md) — `migration init/create/up/down/check` and external provider modeling.

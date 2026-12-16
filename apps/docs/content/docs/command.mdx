@@ -65,109 +65,7 @@ Commands can use `this.context.app` to access the running Nest application. The 
 
 Under `@nest-boot/eslint/app`, CLI commands are **Entry** classes placed in `src/app/<domain>/commands/<stem>.command.ts`. Commands extend `BaseCommand`, declare their subcommand `paths` and `usage` metadata through `@Command(...)`, and delegate domain logic and persistence to domain `*Service` classes.
 
-First, define the domain service that owns the business operation:
-
-```ts title="src/app/user/services/user-seed.service.ts"
-import { Logger } from "@nest-boot/logger";
-import { Injectable } from "@nestjs/common";
-
-export interface SeedUsersOptions {
-  count: number;
-  dryRun: boolean;
-  role: string;
-}
-
-@Injectable()
-export class UserSeedService {
-  constructor(private readonly logger: Logger) {}
-
-  async seed(options: SeedUsersOptions): Promise<number> {
-    this.logger.log("Running user seed", {
-      count: options.count,
-      dryRun: options.dryRun,
-      role: options.role,
-    });
-
-    if (options.dryRun) {
-      return 0;
-    }
-
-    // Persist seed records through a domain EntityRepository inside a transaction...
-    return options.count;
-  }
-}
-```
-
-Next, create `SeedUserCommand` in `src/app/user/commands/seed-user.command.ts` using Clipanion's typed `Option` helpers:
-
-```ts title="src/app/user/commands/seed-user.command.ts"
-import { BaseCommand, Command, Option } from "@nest-boot/command";
-
-import { UserSeedService } from "../services/user-seed.service.js";
-
-@Command({
-  paths: [["seed", "users"]],
-  usage: BaseCommand.Usage({
-    category: "Users",
-    description: "Seed initial user accounts into the database.",
-    examples: [
-      ["Seed 10 admin users", "$0 seed users --count 10 --role admin"],
-      ["Preview without writing", "$0 seed users --dry-run"],
-    ],
-  }),
-})
-export class SeedUserCommand extends BaseCommand {
-  count = Option.String("--count", "5", {
-    description: "Number of users to create",
-  });
-
-  role = Option.String("--role", "member", {
-    description: "Role assigned to seeded users",
-  });
-
-  dryRun = Option.Boolean("--dry-run", false, {
-    description: "Validate inputs without writing to the database",
-  });
-
-  constructor(private readonly userSeedService: UserSeedService) {
-    super();
-  }
-
-  async execute(): Promise<number> {
-    const parsedCount = Number.parseInt(this.count, 10);
-    if (!Number.isInteger(parsedCount) || parsedCount < 1) {
-      this.context.stderr.write("--count must be a positive integer.\n");
-      return 1;
-    }
-
-    const created = await this.userSeedService.seed({
-      count: parsedCount,
-      dryRun: this.dryRun,
-      role: this.role,
-    });
-
-    this.context.stdout.write(`Seeded ${String(created)} user(s).\n`);
-    return 0;
-  }
-}
-```
-
-Register both the service and the command in `UserModule`:
-
-```ts title="src/app/user/user.module.ts"
-import { LoggerModule } from "@nest-boot/logger";
-import { Module } from "@nestjs/common";
-
-import { SeedUserCommand } from "./commands/seed-user.command.js";
-import { UserSeedService } from "./services/user-seed.service.js";
-
-@Module({
-  imports: [LoggerModule],
-  providers: [UserSeedService, SeedUserCommand],
-  exports: [UserSeedService],
-})
-export class UserModule {}
-```
+Register the command in its module's `providers` and call the injected domain service from `execute()`.
 
 <Callout type="warn">
   Command classes and their injected dependency tree must be **singletons** (`CommandRegistry` rejects `@Injectable({ scope: Scope.TRANSIENT })` commands and `Scope.REQUEST` dependencies). Per-execution state isolation is handled through `RequestContext` rather than Nest request-scoped providers.
@@ -222,10 +120,6 @@ Each `CommandFactory.run(rootModule, options)` invocation performs the following
 Invoke custom and built-in subcommands using space-separated path segments:
 
 ```bash
-# Run your custom command
-pnpm exec nb seed users --count 10 --role admin
-pnpm exec nb seed users --dry-run
-
 # Inspect top-level or group-prefix help without executing commands
 pnpm exec nb --help
 pnpm exec nb database
@@ -235,12 +129,11 @@ pnpm exec nb database migration
 When `@nest-boot/database` or `@nest-boot/queue` are imported in `AppModule`, their built-in commands are automatically discovered on the same `nb` CLI:
 
 ```bash
-# Database migrations & seeders (@nest-boot/database)
+# Database migrations (@nest-boot/database)
 pnpm exec nb database migration up
 pnpm exec nb database migration down
 pnpm exec nb database migration create
 pnpm exec nb database migration check
-pnpm exec nb database seeder run
 
 # Foreground queue workers (@nest-boot/queue)
 pnpm exec nb queue start

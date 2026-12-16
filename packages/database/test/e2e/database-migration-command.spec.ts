@@ -265,22 +265,14 @@ describe("database migration commands", { timeout: 30000 }, () => {
     expect(await app.records()).toEqual([{ name: "keep" }]);
   });
 
-  it.each([false, true])(
-    "fresh reruns migration history and replaces existing data (seed: %s)",
-    async (seed) => {
-      const migration = await app.generateMigration("initial");
-      await app.succeed("database", "migration", "up");
-      await app.query("insert into command_record (name) values ('old')");
-      await app.succeed(
-        "database",
-        "migration",
-        "fresh",
-        ...(seed ? ["--seed", "ConfiguredSeeder"] : []),
-      );
-      expect(await app.records()).toEqual(seed ? [{ name: "configured" }] : []);
-      expect(await app.query("select name from mikro_orm_migrations")).toEqual([
-        { name: migration },
-      ]);
-    },
-  );
+  it("fresh reruns migration history and replaces existing data", async () => {
+    const migration = await app.generateMigration("initial");
+    await app.succeed("database", "migration", "up");
+    await app.query("insert into command_record (name) values ('old')");
+    await app.succeed("database", "migration", "fresh");
+    expect(await app.records()).toEqual([]);
+    expect(await app.query("select name from mikro_orm_migrations")).toEqual([
+      { name: migration },
+    ]);
+  });
 });

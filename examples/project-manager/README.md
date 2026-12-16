@@ -31,12 +31,10 @@ Nest routes and then the TanStack Start handler.
 `pnpm --filter @nest-boot/example-project-manager build` runs Vite and checks
 the server and web TypeScript projects. Vite writes the HTTP entry to
 `dist/server/server.js` and browser assets to `dist/client/`. The `nestBoot()`
-plugin automatically discovers `src/cli.ts` and the TypeScript files under
-`src/database/`. It builds the CLI as `dist/cli.js` and preserves the relative
-paths of migrations, seeders and helpers under `dist/database/`.
-Tests and declaration files are excluded. The CLI and database entries
-import external packages at runtime. Vite may place shared local code in
-`dist/assets/`.
+plugin builds `src/cli.ts` as `dist/cli.js`. Only [the CLI entry](src/cli.ts) loads
+migrations with an eager Vite glob in filename order. Keep each generated class
+name identical to its filename without the extension. Rebuild after adding a
+migration. The HTTP entry does not include these files.
 MikroORM uses explicit entity metadata, so the image needs no application
 source or TypeScript declarations. Deploy the entire `dist/` directory with
 `package.json` and production dependencies.
@@ -44,7 +42,8 @@ source or TypeScript declarations. Deploy the entire `dist/` directory with
 From the example directory, set `NODE_ENV=production`, configure the external
 services and run `node dist/cli.js database migration up`. Start the HTTP
 server with `node dist/server/server.js`. The [Dockerfile](Dockerfile) uses
-the same entry and listens on port 3000. Build it from the repository root.
+the same entry and listens on port 3000. The image includes `nb` on `PATH` so you can run
+`nb database migration up` in a container. Build it from the repository root.
 
 ```bash
 docker build -f examples/project-manager/Dockerfile -t nest-boot-project-manager .
@@ -274,7 +273,8 @@ when that membership is available to the caller.
 
 ## Commands
 
-`src/cli.ts` runs `CommandFactory.run(AppModule)`. The shared `AppModule` registers
+`src/cli.ts` imports `AppModule` and registers migrations through
+`DatabaseModule.forFeature()`. The shared `AppModule` registers
 `ReplCommand` alongside the database and queue commands.
 Run `pnpm nb repl` from the example directory. In development,
 `nb` loads `src/cli.ts` directly. With `NODE_ENV=production`, it prefers the built
@@ -457,7 +457,9 @@ The example applies these migrations in order.
 3. `Migration20261215024256` adds the workspace OAuth provider tables. The baseline already includes `jwk`.
 
 `database migration create` generates subsequent schema changes from metadata and the
-committed snapshot. Handwritten SQL should remain in dedicated migrations.
+committed snapshot. Only migration creation updates the snapshot. Applying or
+reverting migrations leaves the source tree unchanged. Keep handwritten SQL in
+dedicated migrations.
 Default privileges apply only to future objects created by the same migration role
 in `public`; existing tables and objects created by another role are unaffected.
 ALL table privileges also include TRUNCATE, REFERENCES, and TRIGGER. RLS does not

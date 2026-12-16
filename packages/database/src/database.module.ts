@@ -44,7 +44,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
   }
 
   /**
-   * Registers feature entities and optional discovery hooks.
+   * Registers feature entities, migrations and optional discovery hooks.
    * @param options - Synchronous feature registration options.
    * @returns Dynamic module exporting DatabaseModule and entity-defined providers.
    */
@@ -62,7 +62,7 @@ export class DatabaseModule extends ConfigurableModuleClass {
   }
 
   /**
-   * Registers feature entities and optional discovery hooks from asynchronous configuration before ORM initialization.
+   * Registers feature entities, migrations and optional discovery hooks from asynchronous configuration before ORM initialization.
    * @param options - Asynchronous feature registration options.
    * @returns Dynamic module exporting DatabaseModule.
    */
