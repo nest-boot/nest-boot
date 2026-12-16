@@ -89,6 +89,8 @@ export default defineConfig({
 
 生产环境运行一次 `vite build`，然后执行 `node dist/server/server.js`。插件生成的入口调用 `createApp` 和 `listen`，由 Nest 监听端口并提供 `dist/client` 中的静态资源。生成的服务端入口会加载 `@nest-boot/tanstack-start/runtime`。部署时保留完整的 `dist` 目录，并将 `@nest-boot/tanstack-start` 放在生产依赖中。使用外部静态资源服务时设置 `nestBoot({ clientDirectory: false })`。也可以传入自定义目录，生产进程从工作目录解析相对路径。
 
+运行 `vite build` 时，`nestBoot()` 会从 Vite 项目根目录自动查找两个可选入口。插件将 `src/cli.ts` 构建为 `dist/cli.js`，将 `src/database/**/*.ts` 编译为 `dist/database/**/*.js` 并保留子目录结构。两者可以独立使用。数据库目录中的 `.d.ts`、`.spec.ts` 和 `.spec-d.ts` 文件会被跳过。CLI 和数据库入口在运行时加载外部包，请将这些包放在生产依赖中。
+
 `nestBoot()` 内部注册 TanStack Start 的 React 插件，项目需安装对等依赖 `@tanstack/react-start`。Nest 入口 `entry` 默认为相对于 Vite 项目根目录的 `src/main.ts`，Start 的 `srcDirectory` 默认为 `web`。Start 默认使用内置的 Fetch 处理器。可以添加 `web/server.ts`，也可以在 `nestBoot()` 中传入 `server.entry`、`router` 等官方配置。
 
 ```ts

@@ -28,4 +28,4 @@ Run `pnpm exec nb repl` from the application directory. The CLI prefers `src/cli
 
 Use `get(MyService)` to look up a provider. Enter `.exit` to end the session. The CLI finishes request middleware before closing Nest. On POSIX systems, `SIGTERM` also closes the terminal and reaches Nest shutdown hooks. Ctrl+C can interrupt an evaluation. Background work already started may continue.
 
-When migrating, remove the standalone `src/repl.ts` entry and replace its package script with `"repl": "nb repl"`. Update middleware that checked for a `repl` context to use the CLI's `command` context.
+When migrating, remove the standalone `src/repl.ts` entry and its `repl` script. Add `"nb": "nb"` to `scripts` in `package.json` to run `pnpm nb repl`. Update middleware that checked for a `repl` context to use the CLI's `command` context.

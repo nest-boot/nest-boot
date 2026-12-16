@@ -29,4 +29,4 @@ await CommandFactory.run(AppModule);
 
 使用 `get(MyService)` 获取提供者，输入 `.exit` 结束会话。CLI 会先完成请求上下文中间件的清理，再关闭 Nest。在 POSIX 系统中，`SIGTERM` 也会关闭终端并传给 Nest 的关闭钩子。Ctrl+C 可以中断当前求值，已启动的后台任务可能继续运行。
 
-迁移时删除独立的 `src/repl.ts`，将原来的启动脚本改为 `"repl": "nb repl"`。原来判断 `repl` 上下文类型的中间件需改用 CLI 的 `command` 类型。
+迁移时删除独立的 `src/repl.ts` 入口和 `repl` 脚本。在 `package.json` 的 `scripts` 中添加 `"nb": "nb"`，即可执行 `pnpm nb repl`。原来判断 `repl` 上下文类型的中间件需改用 CLI 的 `command` 类型。

@@ -45,13 +45,13 @@ Expose the `nb` binary in your application's `package.json`:
   "type": "module",
   "scripts": {
     "build": "nest build",
-    "command": "nb",
+    "nb": "nb",
     "start": "node dist/main.js"
   }
 }
 ```
 
-When you run `pnpm exec nb` (or `pnpm command`), `@nest-boot/command` locates and executes your project's CLI entry automatically:
+When you run `pnpm exec nb` (or `pnpm nb`), `@nest-boot/command` locates and executes your project's CLI entry automatically:
 
 - **Development (`NODE_ENV !== "production"`)**: Resolves `src/cli.ts` first (falling back to `dist/cli.js`), loading TypeScript via a built-in `ts-node` ESM loader (`transpileOnly: true`, `experimentalResolver: true`, `preferTsExts: true`) that resolves `tsconfig.json` `compilerOptions.paths` aliases such as `@/*`.
 - **Production (`NODE_ENV === "production"`)**: Resolves compiled `dist/cli.js` first (you can also invoke `node dist/cli.js` directly).
