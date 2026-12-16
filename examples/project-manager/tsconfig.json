@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.server.json",
+  "compilerOptions": { "tsBuildInfoFile": "./tsconfig.tsbuildinfo" },
+  "include": [],
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.server.json" },
+    { "path": "./tsconfig.web.json" }
+  ]
+}

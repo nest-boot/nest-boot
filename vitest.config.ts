@@ -13,7 +13,7 @@ export default defineConfig({
     projects: [
       "packages/*/vitest.config.ts",
       "examples/*/vitest.config.ts",
-      "examples/project-manager/*/vitest.config.ts",
+      "examples/*/vitest.web.config.ts",
     ],
   },
 });

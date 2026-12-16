@@ -1,0 +1,11 @@
+{
+  "extends": "@nest-boot/tsconfig/app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.server.tsbuildinfo",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@web/*": ["./web/*"]
+    }
+  },
+  "include": ["src", "test", "*.config.ts", "codegen.ts"]
+}

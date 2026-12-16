@@ -37,32 +37,20 @@ The image sets `HOST=0.0.0.0` and `PORT=3101`. Outside Docker the example defaul
 
 ## Project manager
 
-The [Vite client](project-manager/client/) and [Nest server](project-manager/server/) run as separate processes. The client renders pages in the browser.
+The [project manager](project-manager/) runs Nest Boot and TanStack Start in one process. Nest serves GraphQL, authentication, files and the [web UI](project-manager/web/) on the same port.
 
-Run the following commands from the repository root.
+Run these commands from the repository root.
 
 ```bash
 pnpm install --frozen-lockfile
 docker compose up -d postgresql mailpit valkey rustfs-init
-cp examples/project-manager/server/.env.example examples/project-manager/server/.env
-pnpm turbo run build --filter=@nest-boot/example-server --filter=@nest-boot/example-client^...
-pnpm --filter @nest-boot/example-server command database migration up
+cp examples/project-manager/.env.example examples/project-manager/.env
+pnpm turbo run build --filter=@nest-boot/example-project-manager^...
+pnpm --filter @nest-boot/example-project-manager command database migration up
+pnpm --filter @nest-boot/example-project-manager dev
 ```
 
-Start the server in one terminal.
-
-```bash
-pnpm --filter @nest-boot/example-server dev
-```
-
-Start the client in another terminal.
-
-```bash
-pnpm --filter @nest-boot/example-client dev
-```
-
-Open `http://localhost:3000`. Vite proxies backend requests, including `/graphql`, `/api/auth` and `/mcp`, to `http://127.0.0.1:4000`. The local Mailpit inbox is at
-`http://localhost:38025` for account verification emails.
+Open `http://localhost:3000`. Read account verification emails in Mailpit at `http://localhost:38025`.
 
 To manage issues, create a workspace and open **Issues** in its
 sidebar. Auth generates the workspace slug, which owners can edit in **Settings**.
@@ -77,7 +65,7 @@ associate the issue with it. The project page lists its issues.
 The **Issues** page has Active, Archived, and Trash views. Open **Recently
 deleted projects** from the **Projects** page. Deleted records can be restored
 for 30 days. Archived issues can be restored at any time.
-Run `pnpm --filter @nest-boot/example-server command queue start --queue file --queue schedule`
+Run `pnpm --filter @nest-boot/example-project-manager command queue start --queue file --queue schedule`
 in a separate terminal to process file imports and purge expired records.
 
 Workspace pages use the Auth workspace slug in the URL and send it in the

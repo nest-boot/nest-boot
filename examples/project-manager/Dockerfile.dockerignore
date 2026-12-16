@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.turbo
+**/.tanstack
+**/*.tsbuildinfo
+**/coverage
+**/playwright-report
+**/test-results
+**/.env*
+.git
