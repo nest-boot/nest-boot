@@ -1,6 +1,5 @@
-import { DataloaderType } from "@mikro-orm/core";
+import { DataloaderType, MetadataProvider } from "@mikro-orm/core";
 import { Migrator } from "@mikro-orm/migrations";
-import { TsMorphMetadataProvider } from "@mikro-orm/reflection";
 import { SeedManager } from "@mikro-orm/seeder";
 import { NotFoundException } from "@nestjs/common";
 import { upperFirst } from "lodash-es";
@@ -22,7 +21,7 @@ export function loadDefaultConfig() {
     findOneOrFailHandler: (entityName: string) =>
       new NotFoundException(`${upperFirst(entityName)} not found`),
     timezone: "UTC",
-    metadataProvider: TsMorphMetadataProvider,
+    metadataProvider: MetadataProvider,
     metadataCache: { enabled: false },
     schemaGenerator: {
       ignoreSchema: ["mastra"],

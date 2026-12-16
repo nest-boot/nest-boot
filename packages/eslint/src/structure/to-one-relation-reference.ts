@@ -16,6 +16,7 @@ const decoratorModules = [
 export const toOneRelationReference: TSESLint.RuleModule<"options" | "type"> = {
   meta: {
     type: "problem",
+    fixable: "code",
     schema: [],
     messages: {
       options:
@@ -75,16 +76,71 @@ export const toOneRelationReference: TSESLint.RuleModule<"options" | "type"> = {
               );
           const ref = getOption("ref");
           const mapToPk = getOption("mapToPk");
+          const usesRef = hasRef(node.typeAnnotation?.typeAnnotation);
+          const mapsToKey =
+            mapToPk &&
+            (mapToPk.value.type !== AST_NODE_TYPES.Literal ||
+              mapToPk.value.value !== false);
           if (
+            mapsToKey ||
             ref?.value.type !== AST_NODE_TYPES.Literal ||
-            ref.value.value !== true ||
-            (mapToPk &&
-              (mapToPk.value.type !== AST_NODE_TYPES.Literal ||
-                mapToPk.value.value !== false))
+            ref.value.value !== true
           ) {
-            context.report({ node: expression, messageId: "options" });
+            context.report({
+              node: expression,
+              messageId: "options",
+              fix(fixer) {
+                if (
+                  !usesRef ||
+                  mapsToKey ||
+                  options?.properties.some(
+                    (property) =>
+                      property.type === AST_NODE_TYPES.SpreadElement ||
+                      property.computed,
+                  )
+                ) {
+                  return null;
+                }
+                if (ref) {
+                  return ref.value.type === AST_NODE_TYPES.Literal &&
+                    ref.value.value === false
+                    ? fixer.replaceText(ref.value, "true")
+                    : null;
+                }
+                if (options) {
+                  const [first] = options.properties;
+                  if (first) {
+                    return fixer.insertTextBefore(first, "ref: true, ");
+                  }
+                  const open = source.getFirstToken(options);
+                  return open && fixer.insertTextAfter(open, " ref: true ");
+                }
+                // An identifier could already contain an options object.
+                const args = expression.arguments;
+                const positional = args.every(
+                  (arg, index) =>
+                    arg.type === AST_NODE_TYPES.ArrowFunctionExpression ||
+                    arg.type === AST_NODE_TYPES.FunctionExpression ||
+                    (name === "OneToOne" &&
+                      index === 1 &&
+                      arg.type === AST_NODE_TYPES.Literal &&
+                      typeof arg.value === "string"),
+                );
+                const last = source.getLastToken(expression, { skip: 1 });
+                if (!positional || !last) {
+                  return null;
+                }
+                if (last.value === ",") {
+                  return fixer.insertTextBefore(last, ", { ref: true }");
+                }
+                return fixer.insertTextAfter(
+                  last,
+                  args.length ? ", { ref: true }" : "{ ref: true }",
+                );
+              },
+            });
           }
-          if (!hasRef(node.typeAnnotation?.typeAnnotation)) {
+          if (!usesRef) {
             context.report({ node, messageId: "type" });
           }
         }

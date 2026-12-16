@@ -12,7 +12,7 @@ description: "使用 @nest-boot/database 配置 MikroORM 7.2 持久化层、UUID
 ```bash
 pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/graphql \
   @nest-boot/middleware @nest-boot/request-context \
-  @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs @mikro-orm/reflection \
+  @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs \
   @mikro-orm/sql @mikro-orm/postgresql graphql
 ```
 
@@ -81,13 +81,15 @@ export class AppModule {}
 | `entityRepository`             | `EntityRepository`                                      | 默认 SQL Repository 基类，内置 DataLoader `load` / `loadOrFail`、`findOneOrFail` 与 `chunkById`。                                                                     |
 | `findOneOrFailHandler`         | `NotFoundException`                                     | 未命中记录时抛出 NestJS HTTP `404`（`"<Entity> not found"`）。                                                                                                        |
 | `timezone`                     | `"UTC"`                                                 | 数据库时间戳读写统一标准化为 UTC。                                                                                                                                    |
-| `metadataProvider`             | `TsMorphMetadataProvider`                               | 基于 TypeScript 源码/声明精准提取实体类型元数据。                                                                                                                     |
+| `metadataProvider`             | `MetadataProvider`                                      | 直接读取显式定义的列类型和关联目标。                                                                                                                                  |
 | `metadataCache`                | `{ enabled: false }`                                    | 默认关闭元数据文件缓存，确保 `@Entity({ policies })` 中的动态回调函数始终正常求值。                                                                                   |
 | `schemaGenerator.ignoreSchema` | `["mastra"]`                                            | 在 Schema 对比与迁移生成时忽略 `@nest-boot/mastra` 独立管理的外部 Schema。                                                                                            |
 | `entities` / `entitiesTs`      | `["dist/**/*.entity.js"]` / `["src/**/*.entity.ts"]`    | 自动与仓储 Provider、`DatabaseModule.forFeature` 以及框架模块（`AuthModule`、`FileModule`、`JwtModule`、`JobHistoryModule`、`CustomFieldModule`）注册的实体合并发现。 |
 | `migrations`                   | `dist/database/migrations`（`src/database/migrations`） | `nb database migration` 的编译后与源码迁移文件目录。                                                                                                                  |
 | `seeder`                       | `dist/database/seeders`（`src/database/seeders`）       | `nb database seeder` 的目录配置（默认入口为 `"DatabaseSeeder"`）。                                                                                                    |
 | `healthCheck`                  | `true`                                                  | 默认向 `HealthCheckRegistry` 注册数据库连通性探针（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可暴露 `GET /health`）；传入 `healthCheck: false` 可关闭。   |
+
+应用打包后，MikroORM 无需读取实体的 TypeScript 源码或声明文件。请在属性装饰器中显式指定列类型、可空性和关联目标。使用 `Ref<T>` 的对一关联可通过 `eslint --fix` 补齐 `ref: true`。如果已有实体依赖源码推断，可自行安装 `@mikro-orm/reflection`，在 `DatabaseModule.forRoot()` 中配置 `metadataProvider: TsMorphMetadataProvider`，并保留实体对应的源码或声明文件。
 
 ## 使用 `BaseEntity` 建模实体
 
