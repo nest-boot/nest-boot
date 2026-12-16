@@ -1,3 +1,19 @@
+## 8.3.0
+
+### Minor Changes
+
+- 93c4e7d: **Breaking change in v8.** Register middleware instances or functions with `use(handler, { include, exclude, dependencies })`. Upgrade the middleware, request context, i18n and auth packages together.
+  
+  Replace `apply().forRoutes()` with `use()`. Paths are absolute, including any desired API prefix or URI version. Strings match subtrees. Use `{ path, method }` for an exact route. Replace controller selectors with paths, global exclusions with per-handler `exclude` lists, and ordering hints with explicit prerequisites on the dependent registration. Request context and i18n now cover requests outside the Nest global prefix.
+
+### Patch Changes
+
+- 3edd3ee: **Breaking change in v8.** Upgrade `@nest-boot/command` and `@nest-boot/repl` together. Register `ReplCommand` in `AppModule.providers` and replace the standalone `repl(AppModule)` entry with `nb repl` or `node dist/cli.js repl`. The `repl` function has been removed.
+  
+  An interactive session shares the CLI's `command` request context until exit. Commands can use `this.context.app` and record a termination signal in `this.context.shutdown.signal`. The CLI owns application shutdown. Updated ESLint guidance and request context documentation reflect this lifecycle.
+- Updated dependencies [93c4e7d]
+  - @nest-boot/middleware@8.2.0
+
 ## 8.2.0
 
 ### Minor Changes

@@ -1,3 +1,13 @@
+## 8.3.2
+
+### Patch Changes
+
+- 265806a: Install BullMQ through `@nest-boot/queue`. Queue now exports `UnrecoverableError` and the `JobProgress`, `JobState` and `JobSchedulerTemplateOptions` types used by file, schedule and job history. Applications can remove their direct BullMQ dependency if they do not import it themselves.
+- Updated dependencies [35740db]
+- Updated dependencies [265806a]
+  - @nest-boot/common@8.3.0
+  - @nest-boot/queue@8.6.0
+
 ## 8.3.1
 
 ### Patch Changes

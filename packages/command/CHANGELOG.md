@@ -1,5 +1,20 @@
 # @nest-boot/command
 
+## 8.4.0
+
+### Minor Changes
+
+- 35740db: Import `NestFactory` directly from `@nestjs/core`. The `@nest-boot/common` wrapper and its one-bootstrap-per-process restriction have been removed. `CommandFactory` now uses Nest's native application context factory. Remove any explicit configuration of the deleted `nest-boot/common-no-direct-nest-factory` ESLint rule.
+- 3edd3ee: **Breaking change in v8.** Upgrade `@nest-boot/command` and `@nest-boot/repl` together. Register `ReplCommand` in `AppModule.providers` and replace the standalone `repl(AppModule)` entry with `nb repl` or `node dist/cli.js repl`. The `repl` function has been removed.
+  
+  An interactive session shares the CLI's `command` request context until exit. Commands can use `this.context.app` and record a termination signal in `this.context.shutdown.signal`. The CLI owns application shutdown. Updated ESLint guidance and request context documentation reflect this lifecycle.
+
+### Patch Changes
+
+- Updated dependencies [93c4e7d]
+- Updated dependencies [3edd3ee]
+  - @nest-boot/request-context@8.3.0
+
 ## 8.3.0
 
 ### Minor Changes

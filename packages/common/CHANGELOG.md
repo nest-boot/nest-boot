@@ -1,5 +1,11 @@
 # @nest-boot/common
 
+## 8.3.0
+
+### Minor Changes
+
+- 35740db: Import `NestFactory` directly from `@nestjs/core`. The `@nest-boot/common` wrapper and its one-bootstrap-per-process restriction have been removed. `CommandFactory` now uses Nest's native application context factory. Remove any explicit configuration of the deleted `nest-boot/common-no-direct-nest-factory` ESLint rule.
+
 ## 8.2.1
 
 ### Patch Changes

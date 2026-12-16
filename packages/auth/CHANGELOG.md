@@ -1,3 +1,38 @@
+## 8.11.0
+
+### Minor Changes
+
+- 93c4e7d: **Breaking change in v8.** Better Auth now uses an absolute `basePath` that defaults to `/api/auth`, independently of Nest's global prefix and its exclusions. To keep a previous mount such as `/auth` or `/v1/auth`, set that full path explicitly. Otherwise update clients, provider callbacks and any full authentication URL containing the old path. Use absolute paths in `middleware.includeRoutes` and `middleware.excludeRoutes` as well.
+- 6bc948c: Replace `oauthProvider.resource` with `oauthProvider.resources`. Use a list of public URLs or `OAuthResourceOptions` objects to configure names, token lifetimes and scopes. Register additional resources with `AuthModule.forFeature({ oauthProvider: { resources } })`. The feature import re-exports the shared auth services. Feature modules can pass a controller path starting with `/` to include the Nest global prefix and its exclusions. The resource list defaults to `[]`. An empty list allows startup and rejects authorization requests with `invalid_target`.
+  
+  Each request uses the most specific matching resource path for discovery, challenges, audience verification and live workspace consent. Request one resource per grant. A token for the application root cannot authorize a separately registered MCP endpoint.
+- 93e3992: Enable `features.workspace` and `features.oauthProvider` to issue permission-limited access tokens with workspace consent and CIMD. Configure `oauthProvider.allowedPermissions`. Register protected resources in `oauthProvider.resources` or through feature modules. The consent page defaults to `/oauth/consent` on `APP_URL` or the auth origin. Auth middleware resolves the verified workspace member for REST, GraphQL and MCP requests. Existing authorization checks apply the delegated permissions. Session-only operations still require a login session.
+  
+  Authorization requests must include the configured `resource`. Missing values return `invalid_target`. An expired `max_age` requires a new sign-in. Consent pages can query `oauthScopes { scope value }` to pair generated `OAuthScope` enum members with the exact scope strings accepted by the provider.
+  
+  The Better Auth OAuth Provider uses the application’s `@nest-boot/jwt` key store. Register `JwtModule.forRoot()` once in the root module and exclude `/.well-known/{*path}` from any global prefix. OAuth discovery uses the `path` registered by `JwtModule` (default `/.well-known/jwks.json`) at the issuer origin without adding the Nest global prefix. Verification reads the keys in process. OAuth entities follow the configured MikroORM naming strategy. Generate and apply a migration for the OAuth tables and their foreign keys, including `jwk` if missing. Deleting a user cascades to their OAuth records. Deleting a session clears the session reference on access and refresh tokens.
+
+### Patch Changes
+
+- fe4bd3f: Reject trailing hyphens in role names and in either segment of a permission at startup, matching the existing TypeScript constraints. Recheck only OAuth resources when Nest applies its global prefix after module configuration.
+- 265806a: Install Better Auth as a runtime dependency of `@nest-boot/auth` at the same version as its OAuth plugins. Applications that do not import `better-auth` directly can remove it from their dependencies.
+- 764007c: Use `JwtService.sign(payload, { type: "at+jwt" })` for complete claims from a trusted issuer. The OAuth provider now uses the same signing method as application tokens. Explicit `audience`, `subject` and `expiresIn` options override the corresponding payload claims.
+  
+  **Behavior change.** Signing now honors `iss` and `iat` in the payload. Omit them to use the configured issuer and current time. Build payloads from trusted values. Verification still requires the configured issuer.
+- Updated dependencies [93c4e7d]
+- Updated dependencies [f7f07b1]
+- Updated dependencies [44ba653]
+- Updated dependencies [5436816]
+- Updated dependencies [35740db]
+- Updated dependencies [3edd3ee]
+- Updated dependencies [764007c]
+  - @nest-boot/middleware@8.2.0
+  - @nest-boot/request-context@8.3.0
+  - @nest-boot/graphql@8.3.0
+  - @nest-boot/jwt@8.3.0
+  - @nest-boot/database@8.7.0
+  - @nest-boot/common@8.3.0
+
 ## 8.10.0
 
 ### Minor Changes

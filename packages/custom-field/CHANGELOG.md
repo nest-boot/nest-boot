@@ -1,5 +1,29 @@
 # @nest-boot/custom-field
 
+## 8.2.1
+
+### Patch Changes
+
+- f7f07b1: Add `createDynamicEnumType()` to register a GraphQL string enum once and replace its members and descriptions before each schema build. Custom fields and saved views now reflect the current feature registrations, including removed resources. Saved view input validation uses the current members for each scope.
+- Updated dependencies [93c4e7d]
+- Updated dependencies [93c4e7d]
+- Updated dependencies [fe4bd3f]
+- Updated dependencies [265806a]
+- Updated dependencies [f7f07b1]
+- Updated dependencies [5436816]
+- Updated dependencies [35740db]
+- Updated dependencies [6bc948c]
+- Updated dependencies [265806a]
+- Updated dependencies [3edd3ee]
+- Updated dependencies [764007c]
+- Updated dependencies [93e3992]
+  - @nest-boot/request-context@8.3.0
+  - @nest-boot/auth@8.11.0
+  - @nest-boot/graphql@8.3.0
+  - @nest-boot/database@8.7.0
+  - @nest-boot/common@8.3.0
+  - @nest-boot/schedule@8.3.2
+
 ## 8.2.0
 
 ### Minor Changes

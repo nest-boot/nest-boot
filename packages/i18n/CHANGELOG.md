@@ -1,3 +1,20 @@
+## 8.3.0
+
+### Minor Changes
+
+- 93c4e7d: **Breaking change in v8.** Register middleware instances or functions with `use(handler, { include, exclude, dependencies })`. Upgrade the middleware, request context, i18n and auth packages together.
+  
+  Replace `apply().forRoutes()` with `use()`. Paths are absolute, including any desired API prefix or URI version. Strings match subtrees. Use `{ path, method }` for an exact route. Replace controller selectors with paths, global exclusions with per-handler `exclude` lists, and ordering hints with explicit prerequisites on the dependent registration. Request context and i18n now cover requests outside the Nest global prefix.
+
+### Patch Changes
+
+- Updated dependencies [93c4e7d]
+- Updated dependencies [35740db]
+- Updated dependencies [3edd3ee]
+  - @nest-boot/middleware@8.2.0
+  - @nest-boot/request-context@8.3.0
+  - @nest-boot/common@8.3.0
+
 ## 8.2.0
 
 ### Minor Changes
