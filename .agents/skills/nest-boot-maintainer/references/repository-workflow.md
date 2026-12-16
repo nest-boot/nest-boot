@@ -23,11 +23,11 @@ pnpm --filter @nest-boot/<pkg> test
 pnpm build:packages --force
 pnpm build:examples
 pnpm typecheck
-pnpm --filter @nest-boot/example-project-manager typecheck
+pnpm --filter @nest-boot/example-server exec tsc --noEmit -p tsconfig.json
 pnpm format:check
 pnpm lint
 pnpm skills:check
-pnpm --filter @nest-boot/example-project-manager test:e2e:coverage
+pnpm --filter @nest-boot/example-client test:e2e:coverage
 pnpm test:cov
 ```
 
@@ -42,9 +42,9 @@ pnpm build:docs
 When `examples/` or shared packages used by examples change, also run:
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager test:server:e2e
-pnpm --filter @nest-boot/example-project-manager test:web:cov
-pnpm --filter @nest-boot/example-project-manager test:e2e
+pnpm --filter @nest-boot/example-server test:e2e
+pnpm --filter @nest-boot/example-client test:cov
+pnpm --filter @nest-boot/example-client test:e2e
 ```
 
 ## 3. Skill & Docs Snippet Tooling (`scripts/update-readme.mjs`, `scripts/validate-skills.mjs` & `scripts/validate-snippets.mjs`)

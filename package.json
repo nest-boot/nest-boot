@@ -17,7 +17,7 @@
     "build": "turbo run build",
     "build:docs": "turbo run build --filter=@nest-boot/docs",
     "build:packages": "turbo run build --filter='./packages/*'",
-    "build:examples": "turbo run build --filter='./examples/*'",
+    "build:examples": "turbo run build --filter='./examples/**'",
     "clean": "turbo run clean && rm -rf .turbo node_modules",
     "dev": "turbo run dev --filter='!@nest-boot/docs' --concurrency=100 --env-mode=loose",
     "dev:docs": "turbo run dev --filter=@nest-boot/docs --env-mode=loose",
