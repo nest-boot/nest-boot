@@ -1,0 +1,86 @@
+---
+title: "TanStack Start"
+description: "Run React SSR, server functions and Nest controllers on one Express server."
+---
+
+`@nest-boot/tanstack-start` lets Nest own the HTTP listener. Keep the existing `src/app/` modules and `src/main.ts` entry. Add `web/routes/`, `web/router.tsx` and `web/tsconfig.json` for TanStack Start. Both builds share one package manifest.
+
+## Try the example
+
+From the workspace root, run the [full-stack example](https://github.com/nest-boot/nest-boot/tree/main/examples/tanstack-start).
+
+```bash
+pnpm install --frozen-lockfile
+pnpm turbo run build --filter=@nest-boot/example-tanstack-start^...
+pnpm --filter @nest-boot/example-tanstack-start dev
+```
+
+Open `http://127.0.0.1:3101`. **Send request** calls the same Nest service as the initial render. **Open Nest API** calls it through a REST controller. Each request has its own ID. The example keeps shadcn/ui in `web/components/ui/` with `components.json` at the project root.
+
+## Register the module
+
+In an existing Nest Boot Express application with TanStack Start and Vite 8, install the host and request context packages. Request context depends on `@nest-boot/middleware`.
+
+```bash
+pnpm add @nest-boot/tanstack-start @nest-boot/middleware @nest-boot/request-context
+```
+
+```ts title="src/app/app.module.ts"
+import { TanStackStartModule } from "@nest-boot/tanstack-start";
+import { Module } from "@nestjs/common";
+
+@Module({
+  imports: [TanStackStartModule.forRoot({ dev: process.argv.includes("--dev") })],
+})
+export class AppModule {}
+```
+
+Use `NestFactory.create(AppModule, { rawBody: true })` from `@nest-boot/common` so JSON and form bodies remain available after Express parsing. CLI application contexts skip the web build.
+
+## Routing priority
+
+Nest middleware and registered backend routes run first. TanStack Start serves static assets and then renders pages for requests that fall through the backend router. No global API prefix or exclusion list is required. The request context middleware runs once before routing, including on pages outside a Nest global prefix.
+
+During initialization, the web host temporarily wraps the Express adapter's `setNotFoundHandler()`. Nest calls it after registering controllers and running module initialization hooks, including GraphQL setup. The host restores the original method, mounts Start with `adapter.use()`, then forwards the 404 handler, prefix and excluded routes to Nest's original method. A static import without root configuration leaves the adapter unchanged.
+
+For example, a Nest controller handling `GET /health` takes precedence over a page or file at that path. A controller that throws `NotFoundException` keeps its Nest response. An unmatched URL such as `/api/missing` reaches Start, which can render its own 404. Scope catch-all Nest routes carefully because they also take precedence over Start.
+
+## Build and run
+
+```ts title="vite.config.ts"
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  build: { outDir: "dist/web" },
+  resolve: { tsconfigPaths: true },
+  ssr: { external: ["@nest-boot/request-context"] },
+  plugins: [tanstackStart({ srcDirectory: "web" }), react()],
+});
+```
+
+Use `nest start --watch -- --dev` for local development. Vite shares the Nest server for assets, hot updates and SSR. Keep this mode on a trusted development machine.
+
+For production run `nest build`, then `vite build`, then `node dist/main.js`. The Nest CLI may clean `dist/`. The module serves files from `clientDirectory` (default `dist/web/client`) and sends other web requests to the default export of `serverEntry` (default `dist/web/server/server.js`). Paths resolve from the working directory. Set `clientDirectory: false` for an external asset host. The server entry can also be an object with a Fetch handler.
+
+`maxRequestBodySize` defaults to 1 MiB for Start requests. Earlier Express parser limits still apply. The module streams responses and cancels rendering when the client disconnects.
+
+## Resolve a Nest service
+
+Keep `@nest-boot/request-context` external in Vite SSR so Nest and Start share one async storage instance. The example registers a singleton service with `{ provide: TRACE_SERVICE, useExisting: TraceService }`. A token created with `Symbol.for("example.trace.service")` retains its identity across the two builds.
+
+```ts title="web/functions/trace.server.ts"
+import { RequestContext } from "@nest-boot/request-context";
+
+import type { TraceService } from "@/app/trace/services/trace.service.js";
+import { TRACE_SERVICE } from "@/app/trace/trace.constants.js";
+
+export function currentTrace() {
+  return RequestContext.getOrThrow<TraceService>(TRACE_SERVICE).current();
+}
+```
+
+Call this helper inside a `createServerFn` handler. Keep Nest imports in server-only files. The optional `createContext(request)` factory supplies additional data to Start via the second argument of `fetch`. Use `forRootAsync` to inject dependencies into that factory.
+
+Treat server functions as HTTP entry points. Validate inputs, keep Start's CSRF checks enabled and enforce authorization in services. Direct service calls skip controller guards and pipes. Return only data intended for the browser.

@@ -75,7 +75,7 @@ export interface AuthModuleOptions<
 
   /** Issue OAuth access tokens for a workspace resource. */
   oauthProvider?: {
-    /** Protected resource URLs or policies. Defaults to APP_URL or the auth origin. */
+    /** Protected resource URLs or policies. Defaults to an empty list. Feature modules can add resources. */
     resources?: readonly (string | OAuthResourceOptions)[];
     /** Consent page. Defaults to /oauth/consent on APP_URL or the auth origin. */
     consentPage?: string;

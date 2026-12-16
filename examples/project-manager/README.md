@@ -1,0 +1,511 @@
+# Project manager
+
+Nest Boot hosts the [TanStack Start web app](web/) and the project management API on one port. It provides workspaces,
+issue statuses, issues, projects, project statuses, and project labels through GraphQL. It uses Auth permissions,
+MikroORM, and PostgreSQL row-level security to limit access to each workspace.
+
+## Run locally
+
+Start the repository development services, create the local environment file,
+and run the application from the repository root.
+
+```bash
+docker compose up -d postgresql mailpit valkey rustfs-init
+cp examples/project-manager/.env.example examples/project-manager/.env
+pnpm turbo run build --filter=@nest-boot/example-project-manager
+pnpm --filter @nest-boot/example-project-manager command database migration up
+pnpm --filter @nest-boot/example-project-manager dev
+```
+
+Open `http://localhost:3000` for the UI. Nest serves the web build from `dist/web`
+in production and runs Vite middleware during development.
+
+| Service            | Path                     |
+| ------------------ | ------------------------ |
+| Better Auth        | `/api/auth`              |
+| GraphQL            | `/graphql`               |
+| Workspace MCP      | `/mcp`                   |
+| Agent chat         | `/agent/chat`            |
+| Health check       | `/health`                |
+| Prometheus metrics | `/metrics`               |
+| File links         | `/files/*`               |
+| JWKS               | `/.well-known/jwks.json` |
+
+The configured `AuthModule` provides
+all authentication, session, user, workspace, member, invitation and API-key
+operations, with cookie sessions and Service authorization preserved.
+Nest and the web UI share an origin without a global prefix. Better Auth uses
+`/api/auth`. The web router handles `/` and `/auth/login`. Discovery, JWKS and
+file links use `/.well-known/` and `/files/`.
+Entities, connections, enums and resolvers live in `packages/auth/src` and use
+concrete class references. Both the runtime ORM configuration and the migration
+CLI register `entities` imported from `@nest-boot/auth`. The example configures
+abilities and delivery callbacks; it does not redeclare authentication entities.
+
+Workspace invitations are delivered through `workspace.sendWorkspaceInvitationEmail`;
+the example sends acceptance links with the globally configured Mailer.
+
+## Workspace OAuth
+
+Set `APP_URL` and `AUTH_URL` to the same origin. The only OAuth resource is `${APP_URL}/mcp`, registered automatically by `MastraMcpModule`. Use a session or an appropriate API key for GraphQL and Agent requests. Use a CIMD client or a pre-registered public client with PKCE (S256). Dynamic registration is disabled. The example accepts HTTPS and loopback HTTP callbacks. Request `resource=${APP_URL}/mcp` and `project-management:read`, optionally `project-management:write` and `offline_access`. Sign in and select a workspace at `/oauth/consent`.
+
+OAuth access tokens for MCP expire after 15 minutes. Better Auth’s OAuth Provider supplies the claims. The internal `jwt()` plugin signs them with `@nest-boot/jwt`. OAuth discovery points to `/.well-known/jwks.json`. The server reads public keys directly from `JwtService` during verification. The server resolves the workspace from the token's live membership and ignores workspace headers and cookies for OAuth.
+
+## Workspace MCP
+
+The example uses `MastraMcpModule.forRootAsync()` from `@nest-boot/mastra-mcp` to inject 40 selected tool providers and pass the instance array directly as `tools`. Each tool is published under its own ID. Deletion tools remain private. Connect a Streamable HTTP client to `${APP_URL}/mcp`. Use that complete endpoint URL as the OAuth resource. The module registers the endpoint automatically and inherits the OAuth provider’s permissions and token lifetimes. The server checks the caller's CASL permissions on each request. Use the tool names returned by `tools/list`, such as `count_issues`. The URL is the same for all workspaces.
+
+For an API key, send `Authorization: Bearer <key>` and `x-workspace: <uuid-or-slug>`. Browser session cookies alone cannot authorize MCP requests.
+
+## Files and Markdown images
+
+Call `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])`
+with an authenticated session or API key. For each result, POST a multipart form to `url`
+with all the returned `fields`, followed by the file in the `file` field.
+The mutation applies Storage's default MIME type and size limits.
+The upload form and `resourceUrl` expire one day after signing.
+Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` to create a
+workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
+Use `currentWorkspace { files(first: ...) file(id: ...) }` to browse the workspace file library.
+Select `isUsed` on `WorkspaceFile` to check for references, or pass `used: false` to list unused files.
+`updateWorkspaceFile` changes the filename or alternative text. `deleteWorkspaceFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/files/404`.
+Request roles can only update active files. Deleting a workspace sets its files’ `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
+Wait for `currentWorkspace { file(id) { status url } }` to return `READY`, then insert its signed URL into the Issue description or Comment body.
+Saving Markdown verifies the workspace file and records its unsigned download address and file reference in the same transaction.
+The example uses the shared `File` and `FileReference` entities with the `WorkspaceFile` GraphQL/CASL view from `@nest-boot/file`.
+`AppModule` imports `FileModule.forRoot()`, while `IssueModule` and `CommentModule` register `Issue` and `Comment` as workspace-scoped reference owners via `WorkspaceFileModule.forFeature([Issue])` and `WorkspaceFileModule.forFeature([Comment])` (and `FileMarkdownModule` / `WorkspaceFileToolsModule` import `WorkspaceFileModule`).
+Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
+the workspace files referenced by that resource's Markdown.
+
+The file ID is the UUIDv7 in the permanent Storage key
+`files/YYYY/MM/DD/<id>.<ext>`. Markdown stores the download address without its query or fragment. GraphQL resolves
+`WorkspaceFile.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
+`/files/*?token=…` for authorized images.
+Nest serves `/files/` directly on the same origin as the web application.
+`FileModule` verifies the JWT and redirects to a presigned S3 URL that expires with
+the JWT. Both responses use `Cache-Control: no-store`. The S3 endpoint must
+be reachable by the client. The NestJS backend serves the public keys at `/.well-known/jwks.json`. The JWT issuer defaults to `APP_URL`.
+Saving either field restores permanent references for available images. Keep the URL
+fragment when editing Markdown so the server can resolve the file in the workspace.
+When a valid file ID is missing from that workspace (including an image deleted
+while an editor was open), the server saves the missing-file URL in its place,
+preserves the image's alternative text, and creates no file reference. Invalid
+IDs and mismatched storage keys for existing files still fail validation.
+The server saves the Markdown and its `file_reference` records in the same
+transaction. Each reference has an `owner_type` and an `owner_id`. Hard-deleting
+an issue or comment removes its references, including comments deleted with their
+issue. Archived issues and issues in the trash retain their references.
+`rustfs-init` configures the local bucket with a one-day expiration rule for
+`tmp/`. In other deployments, configure the same rule for the temporary
+storage prefix, including any configured storage root.
+
+## Labels and comments
+
+Use `labels(first: ...)` and the label mutations to manage workspace labels.
+`setIssueLabels(input: { issueId, labelIds })` replaces an issue's label set.
+Use `issue.labels` and `issue.comments` to page through each relation.
+
+`createComment`, `updateComment`, and `deleteComment` manage issue comments.
+Authors can edit their own comments. Members with permission to update the
+workspace can also delete comments. Comments can reference staged images in
+their Markdown body using the same upload flow as issue descriptions.
+
+## Custom fields
+
+Each workspace can define fields for `ISSUE` and `PROJECT` with
+`createCustomFieldDefinition`. Keys are scoped to the workspace and owner type.
+List definitions with `customFieldDefinitions(ownerType: ISSUE, first: 50)`. Use the required `ownerType` argument to select the resource type within the current workspace.
+Pass optional conditions on `key`, `name`, `type`, `created_at`, and `updated_at` together in `filter`, for example `filter: { key: "estimate", type: "integer" }`. The standard connection `query` argument also supports text search by key or name.
+Read definitions from `edges.node` and pass `pageInfo.endCursor` as `after` for the next page. The default order is position, then ID.
+Creating, updating, and deleting a definition requires `manage` on its owner
+resource type in the selected workspace. The grant must cover all records and fields
+of that type. A higher-priority restriction on `manage` prevents definition changes.
+The example grants `issue:manage` and `project:manage` to workspace owners and admins by default.
+Field definitions accept nullable `readRoles` and `writeRoles` lists of `WorkspaceRole`.
+Omitting a list on update preserves it, `null` clears the role restriction, and `[]` grants no roles.
+Only currently registered roles appear in these lists or grant access. Removing the last listed role leaves an empty list. Registering the same role name again restores its stored grants.
+When both lists are set, `writeRoles` must be a subset of `readRoles` after applying the patch.
+Reading a value requires read access to the resource instance and a matching role when `readRoles` is set.
+Setting or clearing a value also requires create or update access to that instance and a matching role when `writeRoles` is set.
+For example, `writeRoles: [OWNER, ADMIN]` allows other members to read the value.
+An unreadable value resolves to `null`. A denied write rejects the entire mutation.
+Required fields use `null` for both role lists so service accounts granted both read and create access to the resource can initialize them. Required text and list fields need a nonempty value. Numeric zero and boolean false are valid.
+For `TEXT` and `TEXT_LIST`, choose either `options` for a dropdown or `regex` for free-text input. Supplying both rejects the definition.
+The Issue and Project creation forms load the selected workspace’s definitions and submit the supplied values with the resource.
+
+Pass `customFields: [{ key, value }]` on the resource’s create or update mutation.
+Updates patch the supplied keys. Omit the list to keep existing values, or pass
+`value: null` to clear an optional field. Read a value with `customField(key: ...)`
+or several values with `customFields(keys: ...)`. Both check read access to the
+specific resource in the selected workspace and apply each field definition’s role policy.
+Deleting a definition marks it with `trashedAt` and immediately hides its values.
+The same key can be reused immediately. The hourly worker removes values by the old
+definition ID, including values on soft-deleted owners, then deletes the definition.
+PostgreSQL enforces the worker role’s permissions and row-level security policies.
+The worker needs access to deleted definitions and every matching owner row.
+Removing an owner from `CustomFieldModule.forFeature([...])` (such as `CustomFieldModule.forFeature([Issue])` in `IssueModule` or `CustomFieldModule.forFeature([Project])` in `ProjectModule`) pauses cleanup for that owner type. Registering
+it again resumes cleanup. When permanently retiring an owner type, clean up its
+definitions and values in the application migration.
+Batch reads charge one point per requested key (at least one point for an empty list),
+plus the cost of selected child fields.
+
+Field limits follow [Shopify metafield limits](https://shopify.dev/docs/apps/build/metafields/metafield-limits).
+Text fields accept 64 KiB of UTF-8, URLs 2 KiB, and serialized JSON 128 KiB. JSON fields allow up to 32 nested objects or arrays, counting the root container as level 1. Write individual values as GraphQL `String`: send text, dates and URLs directly, numbers and booleans in their JSON spelling (for example `"0"` and `"false"`), and JSON, money and lists as JSON-encoded strings. On reads, select `jsonValue` to get the typed value. For example, a text field returns a plain string, and a boolean field returns `true` or `false`. An unset field returns `jsonValue: null`.
+A JSON number must round-trip through the API without changing its decimal value. Send precision-sensitive numbers as JSON strings when necessary.
+Lists allow up to 128 items and 2 MiB of UTF-8 JSON input, with the scalar limit applied to each item.
+Integers use JavaScript’s safe integer range. Decimal fields use JSON numbers with at most
+13 integer digits and 9 fractional digits, subject to JavaScript number precision.
+
+## Workspace assistant
+
+Open **Workspace assistant** from the workspace sidebar. `src/app/agent` runs the
+Mastra agent and streams responses with AI SDK v7. Its tools use the same
+workspace and permissions as the GraphQL operations.
+
+- Issues can be listed in the workspace or by project, counted, fetched, created,
+  edited, archived, moved to the trash, and restored.
+- Projects can be listed, counted, fetched, created, moved to the trash, and
+  restored.
+- Issue and project statuses can be listed for the current workspace.
+- Project labels can be listed for the workspace or a single project and assigned to active projects.
+
+The assistant defaults to `google/gemini-4-hydrogen`. To use another model,
+set `AGENT_MODEL` to a Mastra model ID such as `openai/gpt-4.1-mini` or
+`anthropic/claude-sonnet-4-6`. Set the selected provider's API key.
+For a custom endpoint, also set `OPENAI_BASE_URL`,
+`ANTHROPIC_BASE_URL`, or `GOOGLE_BASE_URL` as appropriate. OpenAI models use
+the Responses API, Anthropic models use Messages, and Google models use the
+Gemini API.
+Mastra's default store for infrastructure such as observability uses
+`MASTRA_DATABASE_URL` when set and falls back to `DATABASE_URL`. Its connection
+role needs permission to create tables in the `mastra` schema.
+The workspace agent persists conversations, messages, and working memory
+through MikroORM in `agent_conversation`, `agent_message`, and `agent_memory`
+in the application database. Conversation, message, and memory resource IDs use
+UUIDv7. Each user has one memory resource per workspace. Sessions and user API keys
+for that user share conversation history and working memory.
+Workspace and system API keys cannot access chat or conversations.
+
+```bash
+curl -Ni http://localhost:3000/agent/chat \
+  -H "Authorization: Bearer $USER_API_KEY" \
+  -H "X-Workspace: $WORKSPACE_SLUG" \
+  -H 'Content-Type: application/json' \
+  --data '{"messages":[{"id":"message-1","role":"user","parts":[{"type":"text","text":"Create a project named Release readiness."}]}]}'
+```
+
+The current credential determines which tools the agent can use.
+`PROJECT_MANAGEMENT__READ` enables query tools. Add
+`PROJECT_MANAGEMENT__WRITE` for mutations. The response is an AI SDK UI message stream
+with text and `data-issue-created` or `data-project-created` events for saved
+resources. Read the `X-Agent-Thread-Id` response header and send it as
+`memory.thread` with the next user text message to continue the conversation.
+The Nest controller uses Mastra's `handleChatStream()` and accepts the
+single-message request format used by `chatRoute()` with memory enabled.
+
+- GraphQL `agentConversations(first: 20, after: ...)` lists the caller's
+  conversations in the current workspace. `createAgentConversation` creates an
+  empty conversation.
+- `AgentConversation.messages(last: 40)` returns the latest visible messages in
+  chronological order. Pass `pageInfo.startCursor` as `before` to load older
+  messages when `pageInfo.hasPreviousPage` is true.
+- Mastra recalls recent context from the selected thread with an 8,000-token
+  prompt budget for trimming old messages. Working memory can retain preferences
+  such as issue-writing style across the user's conversations in that workspace.
+
+The model receives the prompt, recalled context, and workspace data returned by
+the tools. The example uses Mastra's
+[message history](https://mastra.ai/docs/memory/message-history) and
+[working memory](https://mastra.ai/docs/memory/working-memory).
+
+### Agent skills
+
+Use the `agentSkills` connection or `agentSkill(id: ...)` to read skills, and
+`createAgentSkill`, `updateAgentSkill`, or `deleteAgentSkill` to manage them.
+The `x-workspace` value scopes these operations. Each skill has a slug-style
+`name`, a display `title`, a discovery `description`, and Markdown `instructions`.
+
+`Workspace.agentSkills` lists shared skills and `WorkspaceMember.agentSkills`
+lists a member's personal skills. A personal skill is visible to that member.
+The nullable `member` field identifies the member for personal skills.
+Deleting a member cascades to their skills.
+
+Skills are personal by default. Pass `shared: true` on creation to share the
+skill with the workspace. Pass `shared` on update to change the skill's scope.
+Managing shared skills requires project management write access and permission
+to update the workspace. The assistant loads visible skills for each chat
+request and prefers a personal skill when names overlap.
+
+`AgentSkill`, `Issue`, and `Project` expose nullable `createdBy` and `lastModifiedBy`
+fields. They resolve to the workspace membership that performed the operation
+when that membership is available to the caller.
+
+## Commands
+
+`src/cli.ts` runs `CommandFactory.run(AppModule)`. The shared `AppModule` registers
+`ReplCommand` alongside the database and queue commands.
+Run `pnpm repl` or `pnpm exec nb repl` from the example directory. In development,
+`nb` loads `src/cli.ts` directly. With `NODE_ENV=production`, it prefers the built
+`dist/cli.js`. Enter `.exit` to close the session.
+
+```bash
+pnpm --filter @nest-boot/example-project-manager command --help
+pnpm --filter @nest-boot/example-project-manager command database migration up
+pnpm --filter @nest-boot/example-project-manager command database migration check
+```
+
+Set `NODE_ENV=production` in a compiled deployment. GraphQL builds its schema
+in memory so the application directory can stay read-only. Development still
+writes `schema.gql` for the web client's code generator. Use the same commands
+through `nb` or run the compiled entry directly.
+
+```bash
+pnpm --filter @nest-boot/example-project-manager build
+cd examples/project-manager
+export NODE_ENV=production
+node dist/cli.js database migration up
+node dist/cli.js database migration check
+node dist/cli.js repl
+```
+
+The entire REPL session shares one `command` request context. The CLI uses the
+HTTP application's PostgreSQL configuration and closes application resources on exit.
+
+## Archive and trash
+
+`archiveIssue(id)` records `archivedAt`. `deleteIssue(id)` records `trashedAt`
+and allows recovery for 30 days. `unarchiveIssue(id)` restores archived issues
+and issues still within the recovery period. Pass `permanentlyDelete: true`
+with workspace update permission to delete an issue immediately.
+
+`deleteProject(id)` allows recovery for 30 days. `unarchiveProject(id)`
+restores the project and its associations. Cleanup removes project links from
+issues and preserves the issues.
+
+`Issue.archivedBy` and `Issue.trashedBy` identify the workspace members
+who archived or trashed the issue. Projects also expose `trashedBy`.
+Restoring a resource clears its lifecycle timestamps and actor references.
+Removing an acting member clears their references and retains the timestamps.
+
+Run the file and schedule workers alongside the API to import files, dispatch outstanding imports and purge expired records.
+It uses the Redis connection configured in `REDIS_URL`.
+
+```bash
+pnpm --filter @nest-boot/example-project-manager command queue start --queue file --queue schedule
+```
+
+For a compiled deployment, run `node dist/cli.js queue start --queue file --queue schedule`.
+Set `QUEUE_PREFIX` to a distinct
+value for each deployment that shares the same Redis database.
+
+### Linear reference for archive and trash
+
+On 2026-11-24 we tested the Linear public GraphQL API with disposable issues,
+a project, and a team. All three could be deleted directly from the active
+state. Deleting an issue or project set `archivedAt` and `trashed: true`.
+Deleting a team set `archivedAt` and started its 30-day recovery period.
+
+During the recovery period, the ordinary lists omitted all three deleted
+resources. The same lists with `includeArchived: true` returned them without
+an ID filter, and their single-resource queries also returned them. This
+observed behavior differed from the published schema description, which says
+that `includeArchived` excludes deleted resources. Linear's `IssueFilter` and
+`ProjectFilter` rejected filtering on `trashed`; third-party clients can select
+that field and filter the returned records locally.
+[Public schema](https://github.com/linear/linear/blob/2ca00918e3ae699a0aa1a6b07330b433397cd201/packages/sdk/src/schema.graphql#L34313-L34336)
+
+Linear's web client uses `POST /sync/archived_models` with
+`trashOption: "trashOnly"` for the Issue and Project trash views. Team settings
+uses the internal `ArchivedTeamsQuery` and selects `archivedTeams`.
+[Archive loader](https://static.linear.app/client/assets/useArchivedModelsLoader.BFn4Lhjn.js)
+[Request implementation](https://static.linear.app/client/assets/startup-entry.Cj814Tfh.js)
+[Team settings](https://static.linear.app/client/assets/WorkspaceTeamsSettingsPages.ptAIyQyZ.js)
+
+### Example list contract
+
+Lists return active records by default. Both the workspace `issues` query
+and `Project.issues` accept `includeArchived` and `includeTrashed`, each
+defaulting to `false`. `projects` accepts `includeTrashed`.
+An issue with both timestamps set is treated as deleted.
+
+The trash view supplies `includeTrashed: true` and passes
+`{ "trashed_at": { "$ne": null } }` as the `filter` variable. Filters narrow
+the visible scope and apply before pagination. Records beyond the 30-day
+recovery period are omitted from lists while they await cleanup.
+
+## Health checks
+
+`DatabaseModule` and `ScheduleModule` (via `QueueModule`) automatically mount
+`HealthCheckModule` and expose `GET /health` without requiring a manual
+`HealthCheckModule` import in `AppModule`. `DatabaseModule` registers the
+existing ORM connection as `database` and initializes MikroORM's lazy
+connection during startup. Runtime probes report a closed connection as unhealthy
+until the application restores it; the example needs no custom indicator code.
+Healthy checks return HTTP 200; a failed or timed-out check returns HTTP 503.
+The endpoint is marked `@Public()`, so the health probe does not require a login.
+
+## GraphQL logging, rate limiting, and metrics
+
+GraphQL request logs include the operation hash, name, and type when available.
+Responses with data expose estimated and actual query costs in
+`extensions.cost`. The example uses the module defaults, giving each client IP
+a per-process, in-memory bucket with a capacity of 2,000 points and a refill
+rate of 100 points per second. Scalar and enum fields cost zero points, and each
+root mutation field costs 10 points plus its selection. See [Shopify Admin API rate limits](https://shopify.dev/docs/apps/build/apis/graphql-admin/rate-limits).
+
+Requests with a cost above 1,000 points or beyond the available budget receive
+HTTP 429 with GraphQL error code `TOO_MANY_REQUESTS`. Connection lists require
+exactly one of `first` or `last`. The example client explicitly requests pages
+of 30 for issues, projects, and issue statuses.
+
+`GET /metrics` exposes the default process metrics in Prometheus format. It
+requires authentication through the same guard as other protected routes.
+
+## WorkspaceMember profiles and User privacy
+
+`WorkspaceMember.name` and `email` are independently stored workspace-visible
+contact details, initialized once when joining. Display and search these fields,
+not `member.user`. User profiles require self access or global user-read permission;
+workspace roles and invitation access do not grant private User access.
+
+Built-in `WorkspaceMember` owns name/email, while `Workspace.members` and `User.members`
+own the inverse relations. `Workspace.features` and its enum have been removed.
+
+The initialization migration sets up request roles and default privileges. The
+schema baseline then creates entity tables, foreign-key cascades, and RLS
+policies on an empty database. Application permissions are
+enforced by Services and are not sent to the database. RLS retains ownership,
+workspace boundaries; User reads/writes and Session reads rely on
+Service authorization. User, member and system-account API keys share `api_key`,
+with polymorphic `owner_type` and `owner_id` columns, stored generated owner foreign-key columns (`ON DELETE CASCADE`), and no custom owner triggers.
+Deleting a user cascades to accounts, sessions (also sessions they impersonated),
+personal API keys, members (and their workspace-member API keys), and sent invitations, while workspaces, other members' keys, and independent service or system accounts survive.
+Deleting a workspace, workspace member, or system account likewise cascades deletion to its owned API keys, while Exclusive Arc audit actor foreign keys (`created_by_*`, `last_modified_by_*`, `revoked_by_*`) use `ON DELETE SET NULL`. Individual API keys have no single-key delete mutation; `revoke*ApiKey` permanently transitions a key to a read-only terminal state retained until its owner is deleted.
+Authentication reloads the concrete owner and rejects disabled, banned, or missing
+identities without updating usage timestamps.
+
+Build the server before applying the migration baseline to an empty example database.
+
+## Migration ownership
+
+Entities inherit UUIDv7 IDs and millisecond-precision timestamps from the database module's `BaseEntity`. The application assigns the ID before insertion. PostgreSQL supplies the timestamps and refreshes `updated_at` on updates. GraphQL and agent tools carry IDs as UUID strings. The `file` table uses the UUIDv7 of its permanent Storage object.
+
+Each created workspace receives its default issue statuses in the workspace
+creation transaction. Issue creation increments the workspace's `IssueSequence`
+row in the same transaction as the insert. The displayed number starts at
+`#1`, is unique per workspace, and remains allocated after deletion.
+`Issue.estimate` accepts an optional integer effort value from `1` to `100`.
+Issue and Project priorities are nullable integers. Values `0` through `3`
+mean Urgent, High, Medium, and Low. Omit priority on create to leave it
+unset. On update, omit it to keep the current value or pass `null` to clear it.
+Transitioning an issue across `IssueStatus.type` categories automatically maintains `startedAt`, `completedAt`, and `canceledAt` (recording when active work starts, when work finishes or is canceled, preserving earlier start timestamps when transitioning within active/done or from started to canceled, and clearing superseded completion/cancellation or reset timestamps).
+Issues also support a same-workspace `parent` / `children` hierarchy (enforcing cycle rejection and decoupled `subIssuePosition` ordering via `moveSubIssue`) and typed canonical `IssueRelation` links (`BLOCKS`, `RELATED`, and `DUPLICATE`, exposed via `relations` / `inverseRelations`, with `DUPLICATE` automatically moving the source issue to a status of type `IssueStatusType.DUPLICATE`).
+
+Each workspace starts with one project status in each of the five lifecycle categories.
+Workspace admins manage the statuses from **Project statuses**. `Workspace.projectStatuses`
+lists the available choices. `Project.status` is required, and omitting `statusId` when
+creating a project selects the first active backlog status. Project lists and counts support
+`status_id` and `status_type` filters. Archiving a status requires moving its active projects
+and leaving another active status in the same category. Restoring a project whose status was
+archived selects the first active status in that category.
+
+`Project.startDate`, `Project.targetDate`, and `Issue.dueDate` use the GraphQL `Date` scalar. It accepts and returns `YYYY-MM-DD` strings, which are stored in PostgreSQL `date` columns. The example client uses the workspace time zone to choose today's date and flag overdue items.
+
+Project labels are defined at the workspace level. Use `projectLabels` to list
+them, `Project.labels` to read assignments, and `setProjectLabels` to replace a
+project's assigned set. `label_id` filters both project lists and counts.
+Deleting a project label removes its assignments.
+
+The example applies these migrations in order.
+
+1. `Migration00000000000000` is generated by `nb database migration init` and
+   provisions request roles and default privileges.
+2. `Migration20261214093858` is the consolidated schema baseline generated by
+   `nb database migration create` from application metadata.
+3. `Migration20261215024256` adds the workspace OAuth provider tables. The baseline already includes `jwk`.
+
+`database migration create` generates subsequent schema changes from metadata and the
+committed snapshot. Handwritten SQL should remain in dedicated migrations.
+Default privileges apply only to future objects created by the same migration role
+in `public`; existing tables and objects created by another role are unaffected.
+ALL table privileges also include TRUNCATE, REFERENCES, and TRIGGER. RLS does not
+protect against TRUNCATE; request roles must not be exposed through unrestricted
+SQL execution. Both roles can execute functions and use, read and update sequences.
+Review SECURITY DEFINER functions separately: function execution grants are not
+restricted by table RLS, and such functions run with their owner's privileges.
+Application tables declare RLS policies. Verification tokens have an
+explicit deny policy for request roles. Credential fields remain excluded from
+Service results and GraphQL, but are no longer blocked by database column grants.
+A full rollback drops the generated tables and their trigger functions. The
+initialization migration preserves the shared request roles and grants on rollback.
+Request roles are shared across the PostgreSQL cluster; existing role settings
+are preserved. If the application connects as a different role from the migration
+role, grant it membership in `anonymous` and `authenticated` separately.
+
+```bash
+pnpm --filter @nest-boot/example-project-manager command database migration up
+pnpm --filter @nest-boot/example-project-manager command database migration create
+```
+
+## Verification
+
+Application source files declare at most one class or top-level utility function.
+Name the file after that declaration, for example `utils/trash-cutoff.util.ts`
+for `trashCutoff`. Run lint after adding or moving an implementation. Each domain
+uses paths such as `services/issue.service.ts` for `IssueService` and
+`resolvers/project-issues.resolver.ts` for `ProjectIssuesResolver`. Standalone
+GraphQL input and output classes go in `dtos/`. Entities exposed through
+GraphQL stay in `entities/`. Connection classes use `dtos/<resource>.connection.ts`
+and their pagination arguments use `dtos/<resource>-connection.args.ts`. Both import the same builder
+result from `connections/*.connection-definition.ts`. Use relative imports within a domain and
+`@/app/<domain>/.../<file>.js` across domains. Import the defining file directly.
+ESLint prohibits `index.ts` files under `src/app`.
+Declare entity to-one associations with `ref: true` and type them as `Ref<T>`.
+Resolve fields that read the loaded parent in its resolver, such as `Issue.status`.
+When a field uses another domain's query service, put its resolver in that
+domain, as in `issue-status/resolvers/workspace-issue-statuses.resolver.ts`.
+
+```bash
+pnpm --filter @nest-boot/example-project-manager build
+pnpm --filter @nest-boot/example-project-manager lint
+pnpm --filter @nest-boot/example-project-manager test
+pnpm --filter @nest-boot/example-project-manager test:server:e2e
+```
+
+The example client manages system keys under `/admin/api-keys` and accounts under `/admin/system-accounts`. Administrator sessions can create a key for an existing enabled account or automatically create an account using the key name and selected permissions. Account pages manage permission ceilings and enabled state. Secrets are displayed once and are kept out of browser storage and URLs.
+
+GraphQL key queries and lifecycle mutations use scoped `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` objects, connections, and `Create*ApiKeyResult` payloads. Credential lists are available from `User`, `WorkspaceMember`, and `SystemAccount`, with `workspaceApiKeys` and `systemApiKeys` providing aggregates. Each key exposes its permission-checked owner relation (`user`, `member`, or `systemAccount`) and Exclusive Arc audit relations (`createdBy`, `lastModifiedBy`, `revokedBy`, alongside `lastModifiedAt`) without a generic owner union or raw `createdById` scalar.
+
+The example explicitly enables `admin`, `workspace`, the API-key master switch, and the `apiKey.user` / `apiKey.workspace` / `apiKey.system` scopes. These features are opt-in in AuthModule. System authentication requires the master switch and explicit `features.apiKey.system: true`; only management APIs additionally require administration. API keys have no single-key delete mutation and use a permanent `revokedAt` timestamp: `revoke*ApiKey` transitions a key into a strictly read-only terminal state (`Revoked` in the client, rejecting any subsequent `update*ApiKey` call), while physical row removal occurs via `ON DELETE CASCADE` when the owning identity is deleted.
+
+## TODO
+
+Planned Linear-parity capabilities, ordered by domain dependencies and daily workflow priority. By design, `Workspace` unifies the tenant and delivery-team boundary (no separate `Team` entity):
+
+### P0: Issue filtering, search, and execution model
+
+- [x] **Multi-dimensional Issue filtering, sorting, and full-text search**: Extend `issueConnectionDefinition` with filters and sort fields for `status_id`, `status_type`, `assignee_id`, `project_id`, `label_id`, `priority`, `estimate`, `due_date`, `started_at`, `completed_at`, `canceled_at`, `created_by_id`, `created_at`, and `updated_at`; add PostgreSQL `tsvector` full-text search across `Issue`, `Project`, and `Comment` (plus `#<number>` lookup).
+- [x] **Estimation and status lifecycle timestamps**: Add `estimate` on `Issue` and automatically maintain `startedAt`, `completedAt`, and `canceledAt` when transitioning across `IssueStatus.type` categories.
+- [x] **Sub-issues and issue relations**: Add self-referential `parent` / `children` hierarchy (with cycle detection and decoupled `subIssuePosition` ordering via `moveSubIssue`) and typed issue relations (`BLOCKS`, `RELATED`, and `DUPLICATE` linked to `IssueStatusType.DUPLICATE`, exposed via `relations` / `inverseRelations` and supporting create, in-place update, and delete).
+
+### P1: Activity history and collaboration notifications
+
+- [ ] **Immutable activity timeline (`IssueHistory`)**: Record actor-attributed field transitions (status, assignee, priority, due date, labels, project, parent) to render alongside comments on issue details.
+- [ ] **Subscribers, `@mention` parsing, and `Inbox` notifications**: Auto-subscribe creators, assignees, commenters, and `@`-mentioned members; add workspace-scoped `Inbox` notifications (unread/read, archive, snooze) with asynchronous email delivery via `@nest-boot/queue` and `@nest-boot/mailer`.
+- [ ] **Threaded comments and reactions**: Add `parent` reply threads and emoji reactions on `Comment`.
+
+### P2: Project planning, cycles, and documents
+
+- [ ] **Expanded `Project` planning model**: Add `status` (`Planned`, `In Progress`, `Paused`, `Completed`, `Canceled`), `lead`, `startDate`, `targetDate`, completion progress summaries, `ProjectMilestone` associations for issues, and a `ProjectUpdate` health feed (`On track`, `At risk`, `Off track`).
+- [ ] **`Cycle` time-boxed sprints**: Add workspace-scoped recurring `Cycle` periods (`number`, `startsAt`, `endsAt`) with `@nest-boot/schedule` jobs to create upcoming cycles and roll over unfinished issues.
+- [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `WorkspaceFileModule.forFeature([Document])` for tracked file references.
+
+### P3: Saved views, favorites, label groups, and triage
+
+- [ ] **`CustomView` and `Favorite`**: Persist filter and sort presets as personal or workspace-shared views (following `AgentSkill`'s personal-by-default / `shared: true` RLS model) with sidebar favorites.
+- [ ] **`Triage` intake workflow and label groups**: Activate `IssueStatusType.TRIAGE` intake rules and actions (accept, decline, snooze) for inbound/API-created issues, and add mutually exclusive parent label groups for `IssueLabel`.
+
+### P4: Realtime sync, webhooks, and Git integration
+
+- [ ] **Realtime subscriptions / delta events**: Broadcast workspace-scoped resource changes over GraphQL Subscriptions or SSE backed by `@nest-boot/redis` Pub/Sub.
+- [ ] **Structured external `Attachment` links, outbound webhooks, and Git PR automation**: Store external URL/PR metadata attachments on issues; deliver signed outbound webhooks with encrypted secrets (`@nest-boot/database-crypt`) and retry queues (`@nest-boot/queue`); process inbound GitHub/GitLab webhooks to link `#<number>` pull requests and automatically transition `IssueStatus`.

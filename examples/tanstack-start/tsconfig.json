@@ -1,0 +1,10 @@
+{
+  "extends": "@nest-boot/tsconfig/app.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@web/*": ["./web/*"]
+    }
+  },
+  "include": ["src", "test", "vite.config.ts", "playwright.config.ts"]
+}

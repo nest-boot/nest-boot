@@ -8,6 +8,9 @@ The example's handwritten `Initial` migration creates roles and default
 privileges; generated migrations create and evolve tables and RLS policies.
 Apply the complete migration sequence to a fresh database.
 
+`@nest-boot/auth` installs Better Auth alongside its OAuth plugins. Declare
+`better-auth` in the application only if you import it directly.
+
 ## HTTP paths
 
 Better Auth uses the absolute path `/api/auth` by default. Both `forRoot()`
@@ -18,6 +21,12 @@ Set `basePath: "/v1/auth"` to expose that exact URL.
 Use absolute paths for `middleware.includeRoutes` and `middleware.excludeRoutes`.
 These filters apply to request identity resolution. A string matches a subtree,
 and `{ path, method }` matches the specified method and exact path pattern.
+
+Workspace OAuth starts with `oauthProvider.resources` set to `[]` by default.
+Declare resource URLs in the root module or add them through
+`AuthModule.forFeature()`. With no resources the issuer still serves discovery,
+and authorization requests return `invalid_target`. The MCP module registers
+its own endpoint automatically.
 
 Use the public origin for `baseURL`, `AUTH_URL`, or its `APP_URL` fallback, such
 as `https://example.com`. A full URL with a pathname is accepted only when that

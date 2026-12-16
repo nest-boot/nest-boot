@@ -4,19 +4,19 @@
 
 ## Workspace Topology
 
-- `packages/*` — 35 publishable `@nest-boot/*` framework packages, governed by `@nest-boot/eslint/library`.
-- `examples/server` — Reference Nest Boot v8 backend (MikroORM 7.2, PostgreSQL RLS, GraphQL, BullMQ, Mastra), governed by `@nest-boot/eslint/app`.
-- `examples/client` — Reference React + Vite + TanStack Router + GraphQL Codegen + Playwright frontend.
+- `packages/*` — 36 publishable `@nest-boot/*` framework packages, governed by `@nest-boot/eslint/library`.
+- `examples/project-manager` — Full-stack project manager with Nest Boot, GraphQL, PostgreSQL RLS and Mastra in `src/` and TanStack Start, Apollo and Playwright in `web/`.
+- `examples/tanstack-start` — Single-process Nest Express + TanStack Start example with `src/app/`, `web/`, and server functions backed by RequestContext.
 - `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs Next.js documentation site (`/llms.txt`, `/llms-full.txt`).
 - `.agents/skills/*` — Official AI Agent Skills (single upstream source of truth; validated together with docs snippets by `pnpm skills:check`).
 
 ## Core Architectural Invariants
 
-- **Bootstrap**: Import `NestFactory` from `@nest-boot/common`. Use one bootstrap attempt per process, including CLI and REPL entry points.
+- **Bootstrap**: Import `NestFactory` from `@nest-boot/common`. Use one bootstrap attempt per process, including CLI commands such as `nb repl`.
 
 - **Native ESM & File Budget**: Always include explicit `.js` extensions on relative (`./`, `../`) and `@/` path-alias imports. Keep source files `<= 500` lines (`max-lines`).
 - **4-Layer Application Boundaries (`src/app/<domain>/`)**: `Entry (controllers, resolvers, processors, schedulers, commands, agents, tools, workflows, steps)` -> `services/` -> `repositories/` -> `Model (entities, dtos, enums, schemas, interfaces, types, connections)`. Pure `utils/` and Mastra AI providers must never inject repositories or MikroORM runtime handles (`EntityManager`, `MikroORM`); delegate persistence to `services/`.
-- **Non-Global Singleton-Core Modules & Lifecycle**: Configurable framework modules use `ConfigurableModuleBuilder` (`.setClassMethodName("forRoot").build({})`) backed by a singleton `*CoreModule`. Call root registration methods only in `src/app/app.module.ts` via `.forRoot()` / `.forRootAsync()` and import static `*Module` / `.forFeature(...)` in feature modules. Import static-only modules such as `ConfigModule` directly. Register HTTP middleware via `MiddlewareManager` in the module `constructor()`, never in `onModuleInit()`.
+- **Non-Global Singleton-Core Modules & Lifecycle**: Configurable framework modules use `ConfigurableModuleBuilder` (`.setClassMethodName("forRoot").build({})`) backed by a singleton `*CoreModule`. Call root registration methods only in `src/app/app.module.ts` via `.forRoot()` / `.forRootAsync()` and import static `*Module` / `.forFeature(...)` in feature modules. Import static-only modules such as `ConfigModule` directly. Register pre-route HTTP middleware via `MiddlewareManager` in the module `constructor()`, never in `onModuleInit()`. `TanStackStartCoreModule` mounts the web handler after backend routes and before Nest’s default 404.
 - **Type-Driven Decorators, GraphQL & Logging**: Let TypeScript property types (`!` vs `Opt<T>` vs `T | null`) drive MikroORM `@Property` and GraphQL `@Field` nullability/defaults. Import GraphQL symbols from `@nest-boot/graphql` (every GraphQL type, field, operation, and `registerEnumType` requires `description` / `valuesMap`) and `Logger` from `@nest-boot/logger` (`this.logger.log("message", { ... })`, message first). Pair `@ZodField` with DTOs; enforce both CASL (`@PreAuthorize` / `authorize`) and PostgreSQL RLS (`mixinWorkspace` / `DatabaseModule` session).
 - **JSDoc & Test Layout**: Package sources enforce `eslint-plugin-jsdoc` (`@param`, `@returns`, `@template`, `@throws {ErrorType}` without TS types in tags). Co-locate unit `*.spec.ts` and compile-time `*.spec-d.ts` beside implementations; place cross-module and real-service suites in `test/integration/*.spec.ts` and `test/e2e/*.spec.ts`.
 

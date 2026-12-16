@@ -70,7 +70,7 @@ Do not run both test commands unless useful. Not every package defines every tar
 - Import local implementations from `src` in package tests. Consumer tests should import a workspace package by its public name. Declare fixture dependencies in its package manifest when a consumer would otherwise introduce a workspace cycle.
 - Each package defines `unit`, `integration`, and `e2e` projects in `vitest.config.ts`, and the root `vitest.config.ts` composes them as nested Vitest projects. Run all Vitest projects through `test`, unit tests through `test:unit`, integration tests through `test:integration`, E2E tests through `test:e2e`, and combined coverage across all projects through `test:cov`. Build affected packages before E2E tests; CLI subprocesses and some package suites exercise compiled outputs. Vitest's V8 coverage uses `autoAttachSubprocess: true` so CLI child-process coverage is collected into the same `coverage` report.
 
-`pnpm lint` enforces these test layout rules through `@nest-boot/eslint` (and `examples/client`'s ESLint configuration for the client), matching unit `*.spec.*` and co-located `*.spec-d.*` filenames to adjacent implementations (including TSX and JavaScript files) and verifying that non-unit tests under `test/` live in `test/integration/` or `test/e2e/`.
+`pnpm lint` enforces these test layout rules through `@nest-boot/eslint` (and `examples/project-manager/web`'s ESLint configuration for the client), matching unit `*.spec.*` and co-located `*.spec-d.*` filenames to adjacent implementations (including TSX and JavaScript files) and verifying that non-unit tests under `test/` live in `test/integration/` or `test/e2e/`.
 
 ## Match pull request CI
 
@@ -106,14 +106,14 @@ Run `git diff --check` and inspect `git status --short` before committing. Do no
 CI also runs the complete example server E2E suite and the Chromium browser suite:
 
 ```bash
-pnpm --filter @nest-boot/example-server test:e2e
-pnpm --filter @nest-boot/example-client exec playwright install --with-deps chromium
-pnpm --filter @nest-boot/example-client test:e2e
+pnpm --filter @nest-boot/example-project-manager test:server:e2e
+pnpm --filter @nest-boot/example-project-manager exec playwright install --with-deps chromium
+pnpm --filter @nest-boot/example-project-manager test:e2e
 ```
 
 Both suites require PostgreSQL and Redis. The authentication flows also use Mailpit for SMTP delivery and reading verification messages. Configure `SERVER_E2E_DATABASE_URL`, `SERVER_E2E_REDIS_URL`, and `SERVER_E2E_SMTP_URL`; set `SERVER_E2E_MAILPIT_URL` for the server suite and `CLIENT_E2E_MAILPIT_URL` for the browser suite. The PostgreSQL account must be able to create and drop the temporary databases used by the suites.
 
-Playwright starts its own application servers. Use `CLIENT_E2E_URL` and `SERVER_E2E_URL` with available local ports when the default ports 3100 and 4100 are occupied. CI uploads the HTML report, failure screenshots, and traces as the `playwright-failure` artifact when browser tests fail.
+Playwright starts the project manager on one port for both Nest and the UI. Set `CLIENT_E2E_URL` to a free local address if port 3100 is occupied. CI uploads the HTML report, failure screenshots, and traces as the `playwright-failure` artifact when browser tests fail.
 
 ## Commits and pull requests
 

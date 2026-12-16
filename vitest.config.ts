@@ -10,6 +10,10 @@ export default defineConfig({
       autoAttachSubprocess: true,
       reporter: ["text", "html", "json", "json-summary"],
     },
-    projects: ["packages/*/vitest.config.ts", "examples/*/vitest.config.ts"],
+    projects: [
+      "packages/*/vitest.config.ts",
+      "examples/*/vitest.config.ts",
+      "examples/*/web/vitest.config.ts",
+    ],
   },
 });

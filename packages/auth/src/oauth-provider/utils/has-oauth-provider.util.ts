@@ -13,8 +13,7 @@ export function hasOAuthProvider(
 } {
   return !!(
     options.features?.oauthProvider &&
-    options.oauthProvider?.resources?.length &&
-    options.oauthProvider.resources.every(
+    options.oauthProvider?.resources?.every(
       (entry) => typeof entry !== "string",
     ) &&
     options.oauthProvider.consentPage

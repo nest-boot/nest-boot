@@ -7,7 +7,7 @@ describe("workspace OAuth URL defaults", () => {
     oauthProvider: { allowedPermissions: ["workspace:read"] },
   };
 
-  it("uses APP_URL for the resource and consent page even with a separate issuer", () => {
+  it("uses APP_URL for consent without registering it as a resource", () => {
     const { oauthProvider } = resolveAuthModuleOptions(
       options,
       createConfigStub({
@@ -15,29 +15,49 @@ describe("workspace OAuth URL defaults", () => {
         APP_URL: "https://app.example",
       }),
     );
-    expect(oauthProvider?.resources).toEqual([
-      { identifier: "https://app.example" },
-    ]);
+    expect(oauthProvider?.resources).toEqual([]);
     expect(oauthProvider?.consentPage).toBe(
       "https://app.example/oauth/consent",
     );
   });
 
   it.each(["AUTH_URL", "APP_URL"])(
-    "uses %s alone and removes the trailing slash",
+    "uses %s for consent without inferring an audience",
     (key) => {
       const { oauthProvider } = resolveAuthModuleOptions(
         options,
         createConfigStub({ [key]: "https://example.com/" }),
       );
-      expect(oauthProvider?.resources).toEqual([
-        { identifier: "https://example.com" },
-      ]);
+      expect(oauthProvider?.resources).toEqual([]);
       expect(oauthProvider?.consentPage).toBe(
         "https://example.com/oauth/consent",
       );
     },
   );
+
+  it("accepts an empty list with an explicit consent page", () => {
+    const provider = {
+      ...options.oauthProvider,
+      resources: [],
+      consentPage: "https://client.example/consent",
+    };
+    const resolved = resolveAuthModuleOptions(
+      { ...options, oauthProvider: provider },
+      createConfigStub({}),
+    );
+    expect(resolved.oauthProvider).toEqual(provider);
+  });
+
+  it("registers only the feature endpoint when the root has no resources", () => {
+    const resolved = resolveAuthModuleOptions(
+      options,
+      createConfigStub({ APP_URL: "https://app.example" }),
+      ["/mcp"],
+    );
+    expect(resolved.oauthProvider?.resources).toEqual([
+      { identifier: "https://app.example/mcp" },
+    ]);
+  });
 
   it("preserves explicit endpoints", () => {
     const provider = {
@@ -78,8 +98,24 @@ describe("workspace OAuth URL defaults", () => {
     ]);
   });
 
+  it("rejects duplicate resource paths across root and feature registrations", () => {
+    const config = createConfigStub({ APP_URL: "https://app.example" });
+    expect(() =>
+      resolveAuthModuleOptions(
+        {
+          ...options,
+          oauthProvider: {
+            ...options.oauthProvider,
+            resources: ["https://app.example/mcp"],
+          },
+        },
+        config,
+        ["/mcp"],
+      ),
+    ).toThrow("Duplicate OAuth resource path");
+  });
+
   it.each([
-    [{ identifier: "https://app.example" }, "Duplicate OAuth resource path"],
     [
       {
         identifier: "https://app.example/mcp",

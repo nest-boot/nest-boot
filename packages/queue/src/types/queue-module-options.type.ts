@@ -1,4 +1,4 @@
-import type { QueueOptions } from "./queue-options.type.js";
+import type { QueueOptions } from "../interfaces/queue-options.interface.js";
 
 /** Root configuration options for `QueueModule.forRoot` and `QueueModule.forRootAsync`. */
 export type QueueModuleOptions = QueueOptions & {

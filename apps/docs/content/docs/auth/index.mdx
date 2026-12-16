@@ -14,7 +14,7 @@ description: "Unified authentication, multi-tenant workspaces, three-tier API ke
 
 ## Installation
 
-Install `@nest-boot/auth` alongside its required Nest Boot, MikroORM, GraphQL, Better Auth, CASL, and Zod peer dependencies:
+`@nest-boot/auth` installs Better Auth with its OAuth plugins. Add `better-auth` to your application only if you import it directly.
 
 ```bash
 pnpm add @nest-boot/auth \
@@ -34,7 +34,6 @@ pnpm add @nest-boot/auth \
   @mikro-orm/sql \
   @nestjs/apollo \
   @nestjs/graphql \
-  better-auth \
   graphql \
   zod
 ```

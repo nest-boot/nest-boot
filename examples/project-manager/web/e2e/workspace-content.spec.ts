@@ -1,0 +1,209 @@
+import { expect, test } from "@playwright/test";
+
+import { signInAsE2eAdministrator } from "./utils/auth";
+import { createWorkspaceByApi } from "./utils/workspace";
+
+test("manages labels, comments, and skills in the selected workspace", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Project content");
+  const other = await createWorkspaceByApi(page, "Other project content");
+
+  await page.goto(`/workspaces/${workspace.slug}/labels`);
+  await page.getByRole("button", { name: "New label" }).click();
+  await page.getByLabel("Label name").fill("Release");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Release", { exact: true })).toBeVisible();
+
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Prepare the launch");
+  await page
+    .getByLabel("Description", { exact: true })
+    .fill("**Launch checklist**");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: "Prepare the launch" }).click();
+  await expect(
+    page.locator("strong", { hasText: "Launch checklist" }),
+  ).toBeVisible();
+  const issuePath = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: "Edit labels" }).click();
+  await page.getByRole("checkbox", { name: "Release" }).check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Release", { exact: true })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Release" })).toHaveCount(0);
+
+  await page.getByLabel("Comment", { exact: true }).fill("Ship it Thursday.");
+  await page.getByRole("button", { name: "Post comment" }).click();
+  const comment = page
+    .getByRole("listitem")
+    .filter({ hasText: "Ship it Thursday." });
+  await comment.getByRole("button", { name: "Edit", exact: true }).click();
+  await comment.getByLabel("Comment", { exact: true }).fill("Ship it Friday.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const revised = page
+    .getByRole("listitem")
+    .filter({ hasText: "Ship it Friday." });
+  await expect(revised).toBeVisible();
+  await revised.getByRole("button", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(page.getByText("No comments yet.")).toBeVisible();
+
+  await page.goto(`/workspaces/${workspace.slug}/agent-skills`);
+  await page.getByRole("button", { name: "New skill" }).click();
+  await page.getByLabel("Skill title").fill("Release checklist");
+  await page.getByLabel("Skill name").fill("release-checklist");
+  await page
+    .getByLabel("Description", { exact: true })
+    .fill("Guidance for a release.");
+  await page
+    .getByLabel("Instructions")
+    .fill("Start by checking open incidents.");
+  await page
+    .getByRole("checkbox", { name: "Share with the workspace" })
+    .check();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page
+    .getByText("Release checklist", { exact: false })
+    .filter({ hasText: "Workspace" })
+    .click();
+  await expect(
+    page.getByText("Start by checking open incidents."),
+  ).toBeVisible();
+
+  await page.goto(`/workspaces/${other.slug}/agent-skills`);
+  await expect(page.getByText("No skills yet.")).toBeVisible();
+  await page.goto(issuePath.replace(workspace.slug, other.slug));
+  await expect(page.getByRole("alert")).toHaveText(
+    "Could not load this issue.",
+  );
+  await expect(page.getByText("Launch checklist", { exact: true })).toHaveCount(
+    0,
+  );
+});
+
+test("deletes used and unused workspace files", async ({ page }) => {
+  test.skip(
+    !process.env.S3_ENDPOINT_URL,
+    "Requires an S3-compatible endpoint and its test bucket.",
+  );
+  const image = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aZkAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const png = { name: "checklist.png", mimeType: "image/png", buffer: image };
+
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "File attachments");
+  await page.goto(`/workspaces/${workspace.slug}/issues`);
+  await page.getByRole("button", { name: "New issue", exact: true }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Image checklist");
+  await page.getByLabel("Insert image").setInputFiles(png);
+  await expect(page.getByLabel("Description", { exact: true })).toHaveValue(
+    /!\[checklist\.png\]\(<\/files\/.+\?token=.+>\)/,
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("link", { name: "Image checklist" }).click();
+  const embedded = page.getByRole("img", { name: png.name });
+  await expect(embedded).toHaveAttribute("src", /^\/files\/.*\?token=.*#file=/);
+  await expect
+    .poll(() => embedded.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(1);
+  await expect(
+    page.getByRole("heading", { name: "Attachments" }),
+  ).toBeVisible();
+
+  const issueUrl = page.url();
+  await page.goto(`/workspaces/${workspace.slug}/files`);
+  await expect(page.getByText(/image\/png.*In use/)).toBeVisible();
+  await page.getByRole("button", { name: "Upload file" }).click();
+  await page
+    .getByLabel("Select file")
+    .setInputFiles({ ...png, name: "unused.png" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const unused = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: "unused.png" }) });
+  await expect(unused.getByText(/image\/png.*Unused/)).toBeVisible();
+  await unused.getByRole("button", { name: "Delete", exact: true }).click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await expect(unused).toHaveCount(0);
+
+  const used = page.getByRole("listitem").filter({ hasText: "In use" });
+  await used.getByRole("button", { name: "Delete", exact: true }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Issues and comments that use this file");
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(used).toHaveCount(0);
+  const missing = page.waitForResponse(
+    (res) => new URL(res.url()).pathname === "/files/404",
+  );
+  await page.goto(issueUrl);
+  expect((await missing).status()).toBe(404);
+  await expect(embedded).toHaveAttribute("src", "/files/404");
+});
+
+test("submits a workspace file with the staged upload URL", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "File upload");
+  await page.goto(`/workspaces/${workspace.slug}/files`);
+  await page.getByRole("button", { name: "Upload file" }).click();
+  // Browser CI runs without object storage. Exercise the form and both upload stages.
+  const url = new URL("/test-upload", page.url()).href;
+  const resourceUrl = url + "/preview";
+  await page.route(url, (route) => route.fulfill({ status: 204 }));
+  await page.route("**/graphql", async (route) => {
+    const operation = route.request().postDataJSON()?.operationName;
+    if (operation === "RequestTemporaryUpload") {
+      await route.fulfill({
+        json: {
+          data: {
+            createTemporaryFileUploads: [{ url, resourceUrl, fields: [] }],
+          },
+        },
+      });
+    } else if (operation === "CreateWorkspaceFile") {
+      await route.fulfill({
+        json: { data: { createWorkspaceFile: { id: "test-file" } } },
+      });
+    } else if (operation === "FileImportStatus") {
+      await route.fulfill({
+        json: {
+          data: {
+            currentWorkspace: {
+              id: workspace.id,
+              file: { status: "READY", url: resourceUrl },
+            },
+          },
+        },
+      });
+    } else await route.continue();
+  });
+  await page.getByLabel("Select file").setInputFiles({
+    name: "sample.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("sample"),
+  });
+  const request = page.waitForRequest(
+    (r) =>
+      r.method() === "POST" &&
+      r.url().endsWith("/graphql") &&
+      r.postDataJSON()?.operationName === "CreateWorkspaceFile",
+  );
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  expect((await request).postDataJSON().variables.input).toEqual({
+    originalSource: resourceUrl,
+    filename: "sample.txt",
+    alt: null,
+  });
+  await expect(page.getByLabel("Select file")).toHaveCount(0);
+});

@@ -3,7 +3,7 @@
 ## Dependencies
 
 ```bash
-pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/request-context bullmq zod
+pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/request-context zod
 ```
 
 ## Module Registration

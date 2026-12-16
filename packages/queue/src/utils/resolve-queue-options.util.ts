@@ -1,7 +1,7 @@
 import type { ConfigService } from "@nest-boot/config";
 
+import type { QueueOptions } from "../interfaces/queue-options.interface.js";
 import type { QueueModuleOptions } from "../types/queue-module-options.type.js";
-import type { QueueOptions } from "../types/queue-options.type.js";
 import { getRedisConfig } from "./get-redis-config.util.js";
 
 /**

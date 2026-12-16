@@ -8,6 +8,7 @@ import { Module, Scope } from "@nestjs/common";
 import { DiscoveryModule, INQUIRER } from "@nestjs/core";
 
 import { QueueStartCommand } from "./commands/queue-start.command.js";
+import type { QueueOptions } from "./interfaces/queue-options.interface.js";
 import {
   MODULE_OPTIONS_TOKEN,
   QUEUE_OPTIONS_BINDER,
@@ -17,7 +18,6 @@ import { QueueManager } from "./queue.manager.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./queue.module-definition.js";
 import { BaseQueue } from "./queues/base.queue.js";
 import type { QueueModuleOptions } from "./types/queue-module-options.type.js";
-import type { QueueOptions } from "./types/queue-options.type.js";
 import { resolveQueueOptions } from "./utils/resolve-queue-options.util.js";
 
 /** Singleton core module hosting Redis queue configuration, discovery manager, and health indicator. */
