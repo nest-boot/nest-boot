@@ -119,9 +119,11 @@ import {
   type FlushEventArgs,
 } from "@mikro-orm/core";
 import { Workspace } from "@nest-boot/auth";
+import { generatePositions } from "@nest-boot/database";
 import { Injectable } from "@nestjs/common";
 
 import { IssueStatus } from "../entities/issue-status.entity.js";
+import { IssueStatusType } from "../enums/issue-status-type.enum.js";
 
 @Injectable()
 export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
@@ -136,6 +138,8 @@ export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
       }
       const status = em.create(IssueStatus, {
         name: "Backlog",
+        type: IssueStatusType.BACKLOG,
+        position: generatePositions()[0],
         workspace: entity,
       });
       uow.computeChangeSet(status);

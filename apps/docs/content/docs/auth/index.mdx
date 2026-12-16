@@ -34,6 +34,7 @@ pnpm add @nest-boot/auth \
   @mikro-orm/sql \
   @nestjs/apollo \
   @nestjs/graphql \
+  express \
   graphql \
   zod
 ```
@@ -49,8 +50,8 @@ APP_NAME="My Nest Boot App"
 APP_URL=http://localhost:3000
 APP_SECRET=replace-with-32-byte-base64url-random-secret
 DATABASE_URL=postgres://postgres:postgres@localhost:5432/app
-MAILER_URL=smtp://localhost:1025
-MAILER_FROM="My App <noreply@example.com>"
+SMTP_URL=smtp://localhost:1025
+SMTP_FROM="My App <noreply@example.com>"
 ```
 
 ### 2. Fail-Closed RLS Session Factory

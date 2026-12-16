@@ -117,42 +117,41 @@ export default [
 
 ## Exports & Configs
 
-| Entry Point                                          | Description                                                                                                                                                                                |
-| :--------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@nest-boot/eslint/base`                             | Shared base preset (generic JS/TS/JSDoc/import-sort/Prettier and `max-lines` rules without `nest-boot` plugin rules; inherited by `app`, `library`, and `eslint-plugin`)                   |
-| `@nest-boot/eslint/app`                              | Full application preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + application directory layout and import-boundary rules)                                      |
-| `@nest-boot/eslint/library`                          | Full library preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + library directory layout and declaration rules)                                                  |
-| `@nest-boot/eslint/eslint-plugin`                    | Full ESLint plugin preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + ESLint rule authoring and metadata checks)                                                 |
-| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | Standard ESLint plugin recommended preset (registers the `nest-boot` plugin, enables all domain rules, disables `graphql-require-description` in TS test files, and checks JS test layout) |
+| Entry Point                                          | Description                                                                                                                                                                                     |
+| :--------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/base`                             | Shared base preset (generic JS/TS/JSDoc/import-sort/Prettier and `max-lines` rules without `nest-boot` plugin rules; inherited by `app`, `library`, and `eslint-plugin`)                        |
+| `@nest-boot/eslint/app`                              | Full application preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + application directory layout and import-boundary rules)                                           |
+| `@nest-boot/eslint/library`                          | Full library preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + library directory layout and declaration rules)                                                       |
+| `@nest-boot/eslint/eslint-plugin`                    | Full ESLint plugin preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + ESLint rule authoring and metadata checks)                                                      |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | Standard ESLint plugin recommended preset (registers the `nest-boot` plugin, enables the recommended rules, disables `graphql-require-description` in TS test files, and checks JS test layout) |
 
 ## Rules
 
+For TypeScript source files, `recommended` enables every rule below except `logger-no-direct-nestjs-import`. The `app` preset enables that rule in application source. For TypeScript tests (`**/test/**` or `*.{spec,spec-d,test,test-d}.*`), `recommended` disables `graphql-require-description`. For JavaScript files, it enables only `test-layout`.
+
 <!-- begin auto-generated rules list -->
 
-💼 Configurations enabled in.\
-🚫 Configurations disabled in.\
-✅ Set in the `recommended` configuration.\
 🔧 Automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/user-guide/command-line-interface#--fix).\
 💭 Requires [type information](https://typescript-eslint.io/linting/typed-linting).
 
-| Name                                                                                                       | Description                                                                                                             | 💼  | 🚫  | 🔧  | 💭  |
-| :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- | :-- | :-- | :-- | :-- |
-| [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties  | ✅  |     | 🔧  | 💭  |
-| [database-entity-property-definite-assignment](docs/rules/database-entity-property-definite-assignment.md) | require definite assignment assertions on uninitialized entity properties                                               | ✅  |     | 🔧  |     |
-| [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                     | ✅  |     |     |     |
-| [database-no-redundant-module-import](docs/rules/database-no-redundant-module-import.md)                   | disallow the direct DatabaseModule import when a feature registration already provides it                               | ✅  |     | 🔧  |     |
-| [database-no-repository-lookup](docs/rules/database-no-repository-lookup.md)                               | disallow @InjectRepository, getRepositoryToken, and EntityManager.getRepository() in favor of custom repository classes | ✅  |     |     | 💭  |
-| [database-prefer-repository](docs/rules/database-prefer-repository.md)                                     | require repositories for entity access outside persistence implementations                                              | ✅  |     |     | 💭  |
-| [database-repository-definition](docs/rules/database-repository-definition.md)                             | enforce repository naming, entity binding, and MikroORM-managed construction                                            | ✅  |     |     | 💭  |
-| [dependency-injection-parameter-name](docs/rules/dependency-injection-parameter-name.md)                   | require injected constructor parameter names to match their classes                                                     | ✅  |     |     | 💭  |
-| [graphql-field-config-from-types](docs/rules/graphql-field-config-from-types.md)                           | enforce @Field decorator type and nullable configuration from TypeScript types                                          | ✅  |     | 🔧  | 💭  |
-| [graphql-field-definite-assignment](docs/rules/graphql-field-definite-assignment.md)                       | require definite assignment assertions on uninitialized GraphQL @Field properties                                       | ✅  |     | 🔧  |     |
-| [graphql-no-direct-nestjs-import](docs/rules/graphql-no-direct-nestjs-import.md)                           | require importing GraphQL symbols through the Nest Boot public entry point                                              | ✅  |     |     |     |
-| [graphql-require-description](docs/rules/graphql-require-description.md)                                   | require non-empty GraphQL descriptions on types, fields, operations, arguments, enums, unions, and scalars              |     | ✅  |     |     |
-| [logger-no-direct-nestjs-import](docs/rules/logger-no-direct-nestjs-import.md)                             | require importing Logger from @nest-boot/logger instead of @nestjs/common                                               |     |     |     |     |
-| [queue-processor-name](docs/rules/queue-processor-name.md)                                                 | require a processor class name to match its declared job class                                                          | ✅  |     |     | 💭  |
-| [queue-require-module-import](docs/rules/queue-require-module-import.md)                                   | require importing QueueModule in @Module definitions that register @Queue() providers                                   | ✅  |     |     | 💭  |
-| [test-layout](docs/rules/test-layout.md)                                                                   | enforce test and type-test file naming, test/ directory placement, and adjacent implementation stems                    | ✅  |     |     |     |
+| Name                                                                                                       | Description                                                                                                             | 🔧  | 💭  |
+| :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- | :-- | :-- |
+| [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties  | 🔧  | 💭  |
+| [database-entity-property-definite-assignment](docs/rules/database-entity-property-definite-assignment.md) | require definite assignment assertions on uninitialized entity properties                                               | 🔧  |     |
+| [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                     |     |     |
+| [database-no-redundant-module-import](docs/rules/database-no-redundant-module-import.md)                   | disallow the direct DatabaseModule import when a feature registration already provides it                               | 🔧  |     |
+| [database-no-repository-lookup](docs/rules/database-no-repository-lookup.md)                               | disallow @InjectRepository, getRepositoryToken, and EntityManager.getRepository() in favor of custom repository classes |     | 💭  |
+| [database-prefer-repository](docs/rules/database-prefer-repository.md)                                     | require repositories for entity access outside persistence implementations                                              |     | 💭  |
+| [database-repository-definition](docs/rules/database-repository-definition.md)                             | enforce repository naming, entity binding, and MikroORM-managed construction                                            |     | 💭  |
+| [dependency-injection-parameter-name](docs/rules/dependency-injection-parameter-name.md)                   | require injected constructor parameter names to match their classes                                                     |     | 💭  |
+| [graphql-field-config-from-types](docs/rules/graphql-field-config-from-types.md)                           | enforce @Field decorator type and nullable configuration from TypeScript types                                          | 🔧  | 💭  |
+| [graphql-field-definite-assignment](docs/rules/graphql-field-definite-assignment.md)                       | require definite assignment assertions on uninitialized GraphQL @Field properties                                       | 🔧  |     |
+| [graphql-no-direct-nestjs-import](docs/rules/graphql-no-direct-nestjs-import.md)                           | require importing GraphQL symbols through the Nest Boot public entry point                                              |     |     |
+| [graphql-require-description](docs/rules/graphql-require-description.md)                                   | require non-empty GraphQL descriptions on types, fields, operations, arguments, enums, unions, and scalars              |     |     |
+| [logger-no-direct-nestjs-import](docs/rules/logger-no-direct-nestjs-import.md)                             | require importing Logger from @nest-boot/logger instead of @nestjs/common                                               |     |     |
+| [queue-processor-name](docs/rules/queue-processor-name.md)                                                 | require a processor class name to match its declared job class                                                          |     | 💭  |
+| [queue-require-module-import](docs/rules/queue-require-module-import.md)                                   | require importing QueueModule in @Module definitions that register @Queue() providers                                   |     | 💭  |
+| [test-layout](docs/rules/test-layout.md)                                                                   | enforce test and type-test file naming, test/ directory placement, and adjacent implementation stems                    |     |     |
 
 <!-- end auto-generated rules list -->
 

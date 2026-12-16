@@ -214,11 +214,11 @@ export const {
 
 | Type                                            | Rule                                                                                 | Valid Examples                   | Invalid (`never`)                          |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------- | ------------------------------------------ |
-| `LowercaseIdentifier<Value, Separator = never>` | Starts with `[a-z]`, followed by `[a-z0-9]` segments separated by single `Separator` | `"auth"`, `"app.auth.user"`      | `""`, `"1app"`, `"App"`, `"app..user"`     |
+| `LowercaseIdentifier<Value, Separator = never>` | Starts with `[a-z]`, followed by `[a-z0-9]` segments separated by single `Separator` | `"auth"`, `"app.auth.user"` (`Separator = "."`)      | `""`, `"1app"`, `"App"`, `"app..user"`     |
 | `KebabCaseIdentifier<Value>`                    | Alias for `LowercaseIdentifier<Value, "-">`                                          | `"send-email"`, `"issue-v2"`     | `"sendEmail"`, `"-email"`, `"send--email"` |
 | `SnakeCaseIdentifier<Value>`                    | Alias for `LowercaseIdentifier<Value, "_">`                                          | `"created_at"`, `"workspace_id"` | `"createdAt"`, `"_id"`, `"created__at"`    |
 
-Use them as self-referential generic constraints (`Name extends KebabCaseIdentifier<Name>`) on builders, decorators, and configuration helpers to catch naming mistakes in the IDE:
+Constrain each type parameter to `string` and validate the inferred literal with an intersection at the call site. This avoids a circular generic constraint.
 
 ```ts title="src/app/common/utils/define-metric-descriptor.util.ts"
 import type {
@@ -228,13 +228,13 @@ import type {
 } from "@nest-boot/common";
 
 export function defineMetricDescriptor<
-  Feature extends KebabCaseIdentifier<Feature>,
-  Column extends SnakeCaseIdentifier<Column>,
-  Namespace extends LowercaseIdentifier<Namespace, ".">,
+  Feature extends string,
+  Column extends string,
+  Namespace extends string,
 >(descriptor: {
-  feature: Feature;
-  column: Column;
-  namespace: Namespace;
+  feature: Feature & KebabCaseIdentifier<Feature>;
+  column: Column & SnakeCaseIdentifier<Column>;
+  namespace: Namespace & LowercaseIdentifier<Namespace, ".">;
 }): {
   feature: Feature;
   column: Column;

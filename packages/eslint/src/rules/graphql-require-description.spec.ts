@@ -7,6 +7,14 @@ const ruleTester = new RuleTester();
 ruleTester.run("graphql-require-description", rule, {
   valid: [
     /* typescript */ `
+      import { createDynamicEnumType } from "@nest-boot/graphql";
+
+      const [Owner, setMembers] = createDynamicEnumType({
+        name: "Owner",
+        description: "Registered resource owners.",
+      });
+    `,
+    /* typescript */ `
       import {
         Args,
         ArgsType,
@@ -174,6 +182,24 @@ ruleTester.run("graphql-require-description", rule, {
     `,
   ],
   invalid: [
+    {
+      code: /* typescript */ `
+        import { createDynamicEnumType as createEnum } from "@nest-boot/graphql";
+
+        createEnum({ name: "Missing" });
+        createEnum({ name: "Empty", description: "  " });
+      `,
+      errors: [
+        {
+          messageId: "missingDescription",
+          data: { target: "createDynamicEnumType" },
+        },
+        {
+          messageId: "emptyDescription",
+          data: { target: "createDynamicEnumType" },
+        },
+      ],
+    },
     {
       code: /* typescript */ `
         import { Field, InputType, InterfaceType, ObjectType } from "@nest-boot/graphql";

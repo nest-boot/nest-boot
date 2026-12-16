@@ -20,11 +20,11 @@ Nest Boot v8 是基于 **NestJS 12**、**Node.js 24.21+** 与**原生 ESM** 构�
 ### 1. 安装核心包与工程工具
 
 ```bash
-pnpm add @nestjs/common @nestjs/core @nestjs/platform-express reflect-metadata rxjs \
+pnpm add @nestjs/common @nestjs/core @nestjs/platform-express express reflect-metadata rxjs \
   @nest-boot/common @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
   @nest-boot/validator @nest-boot/health-check zod
 
-pnpm add -D typescript eslint @nest-boot/tsconfig @nest-boot/eslint
+pnpm add -D typescript@6 eslint@9 @types/node@24 vitest@5 @nest-boot/tsconfig @nest-boot/eslint
 ```
 
 同时将官方 [AI Agent Skills](/docs/agent-skills) 安装至 `.agents/skills/`，让 Codex、Antigravity 等编码 Agent 自动遵循 v8 架构规范：

@@ -16,7 +16,11 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/gra
   @mikro-orm/sql @mikro-orm/postgresql graphql
 ```
 
-> **说明**：`@mikro-orm/migrations` 与 `@mikro-orm/seeder` 已直接内置于 `@nest-boot/database` 中。**切勿**安装 `@mikro-orm/cli`，也无需维护独立的 `mikro-orm.config.ts`——所有 Schema、迁移与数据填充命令均通过 `nb database` 直接加载应用的 `AppModule` 执行。
+`nb database` 通过应用的 `AppModule` 执行 Schema、迁移和数据填充命令，无需额外安装 `@mikro-orm/cli` 或创建 `mikro-orm.config.ts`。如果应用中的迁移或填充类直接导入以下包，请将对应的包声明为应用依赖。
+
+```bash
+pnpm add @mikro-orm/migrations @mikro-orm/seeder
+```
 
 若在测试或本地沙箱中使用嵌入式 PGlite，请安装 `@mikro-orm/pglite`：
 
@@ -296,9 +300,11 @@ import {
   type FlushEventArgs,
 } from "@mikro-orm/core";
 import { Workspace } from "@nest-boot/auth";
+import { generatePositions } from "@nest-boot/database";
 import { Injectable } from "@nestjs/common";
 
 import { IssueStatus } from "../entities/issue-status.entity.js";
+import { IssueStatusType } from "../enums/issue-status-type.enum.js";
 
 @Injectable()
 export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
@@ -313,6 +319,8 @@ export class WorkspaceIssueStatusesSubscriber implements EventSubscriber {
       }
       const status = em.create(IssueStatus, {
         name: "Backlog",
+        type: IssueStatusType.BACKLOG,
+        position: generatePositions()[0],
         workspace: entity,
       });
       uow.computeChangeSet(status);
@@ -414,7 +422,9 @@ export function createSessionContext(): ForkOptions["session"] {
 
 - `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` 会自动添加 `Ref<Organization>` 关联、`UNIQUE (organization_id, id)` 复合唯一约束、从 `current_setting('app.organization.id', true)` 读取默认值的 `BEFORE INSERT` 触发器，以及面向 `authenticated` 角色的 RLS 策略（省略 `policy.variable` 时默认使用 `"app.tenant.id"`）。
 - 对使用此 mixin 的实体，`getResourceOwnerType(Invoice)` 返回 `Organization` 类。没有租户 mixin 的实体返回 `undefined`；继承链上声明了不同的归属实体时会抛出错误。
-- `@TenantManyToOne(() => Department, { tenant: "organization" })` 自动开启 `{ ref: true }`，并生成同租户复合外键 `(department_id, organization_id) -> (id, organization_id)`，从数据库约束层面杜绝跨租户引用。
+- `@TenantManyToOne(() => Department, { tenantFieldName: "organization_id" })` 自动开启 `{ ref: true }`，并生成同租户复合外键 `(department_id, organization_id) -> (id, organization_id)`，从数据库约束层面杜绝跨租户引用。
+
+联合外键与实体共用租户列。即使关联允许为空，也不能对 `@TenantManyToOne` 使用 `deleteRule: "set null"`。如需保留引用方，请先清空关联，再删除目标。
 
 ```typescript title="src/app/billing/entities/invoice.entity.ts"
 import { type Ref, t } from "@mikro-orm/core";
@@ -433,9 +443,8 @@ export class Invoice extends mixinTenant(BaseEntity, {
   code!: string;
 
   @TenantManyToOne(() => Department, {
-    tenant: "organization",
+    tenantFieldName: "organization_id",
     nullable: true,
-    deleteRule: "set null",
   })
   department: Ref<Department> | null = null;
 }
@@ -553,7 +562,10 @@ export class BoardColumnOrderService {
     prevPosition: string | null,
     nextPosition: string | null,
   ) {
-    const [position] = generatePositions(prevPosition, nextPosition);
+    const [position] = generatePositions(
+      prevPosition ?? undefined,
+      nextPosition ?? undefined,
+    );
     const column = this.boardColumnRepository.create({ title, position });
     await this.em.persist(column).flush();
     return column;

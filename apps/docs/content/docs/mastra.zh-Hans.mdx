@@ -32,7 +32,7 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-`path`、`decorators` 和 `studio` 放在 `forRoot` 或 `forRootAsync` 顶层；异步工厂可提供 `bodyLimitOptions` 等适配器配置。仅需运行时服务时，导入 `MastraModule` 即可。
+`path`、`decorators` 和 `studio` 放在 `forRoot` 或 `forRootAsync` 顶层；异步工厂可提供 `bodyLimitOptions` 等适配器配置。仅需运行时服务时，在 `AppModule` 中注册 `MastraModule.forRoot()`，在业务模块中直接导入 `MastraModule`。
 
 ## 工作区 MCP
 
@@ -231,7 +231,7 @@ import type {
   WorkflowFinishCallbackResult,
   WorkflowStartCallbackInfo,
 } from "@mastra/core/workflows";
-import { Logger } from "@nest-boot/logger";
+import { Logger as WorkflowLogger } from "@nest-boot/logger";
 import {
   BaseWorkflow,
   MastraAuthorize,
@@ -258,7 +258,7 @@ export class IssueTriageWorkflow extends BaseWorkflow({
 }) {
   constructor(
     classifyIssueStep: ClassifyIssueStep,
-    private readonly logger: Logger,
+    private readonly workflowLogger: WorkflowLogger,
   ) {
     super({
       retryConfig: { attempts: 2, delay: 500 },
@@ -267,17 +267,17 @@ export class IssueTriageWorkflow extends BaseWorkflow({
   }
 
   onStart(info: WorkflowStartCallbackInfo): void {
-    this.logger.log("Issue triage workflow started", { runId: info.runId });
+    this.workflowLogger.log("Issue triage workflow started", { runId: info.runId });
   }
 
   onFinish(result: WorkflowFinishCallbackResult): void {
-    this.logger.log("Issue triage workflow finished", {
+    this.workflowLogger.log("Issue triage workflow finished", {
       status: result.status,
     });
   }
 
   onError(errorInfo: WorkflowErrorCallbackInfo): void {
-    this.logger.error("Issue triage workflow failed", {
+    this.workflowLogger.error("Issue triage workflow failed", {
       err: errorInfo.error,
     });
   }
@@ -358,7 +358,6 @@ import {
 import {
   createUIMessageStream,
   pipeUIMessageStreamToResponse,
-  type UIMessage,
 } from "ai";
 import type { Response } from "express";
 
@@ -374,7 +373,14 @@ export class AssistantChatController {
 
   @Post()
   streamChat(
-    @Body() body: { message: UIMessage; threadId: string },
+    @Body() body: {
+      message: {
+        id: string;
+        role: "user";
+        parts: [{ type: "text"; text: string }];
+      };
+      threadId: string;
+    },
     @Res() res: Response,
   ): void {
     const user = RequestContext.get(User);

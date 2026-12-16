@@ -2,7 +2,7 @@
 
 ## 1. Configuring `AuthModule` (`src/app/app.module.ts`)
 
-Permission identifiers must match `/^[a-z][a-z0-9-]*:[a-z][a-z0-9-]*$/` (exposed in GraphQL enums as `RESOURCE_NAME__ACTION_NAME`, e.g. `issue:manage` -> `ISSUE__MANAGE`).
+Role names and both parts of `resource:action` follow `KebabCaseIdentifier`. Start with a lowercase ASCII letter and use lowercase ASCII letters or digits, with single hyphens only between groups. Role names also exclude `true`, `false` and `null`. GraphQL exposes `billing-plan:read` as `BILLING_PLAN__READ`.
 
 ```ts
 import { Module } from "@nestjs/common";

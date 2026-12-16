@@ -57,7 +57,6 @@ import { createSkill } from "@mastra/core/skills";
 import { ConfigService } from "@nest-boot/config";
 import { BaseAgent } from "@nest-boot/mastra";
 import { Injectable } from "@nestjs/common";
-import type { UIMessage } from "ai";
 
 import { AgentSkillService } from "@/app/agent-skill/services/agent-skill.service.js";
 import { CreateIssueTool } from "@/app/issue/tools/create-issue.tool.js";
@@ -90,7 +89,11 @@ export class WorkspaceAgent extends BaseAgent({
   }
 
   async streamChat(options: {
-    message: UIMessage;
+    message: {
+      id: string;
+      role: "user";
+      parts: [{ type: "text"; text: string }];
+    };
     threadId: string;
     resourceId: string;
     abortSignal: AbortSignal;
@@ -118,6 +121,12 @@ export class WorkspaceAgent extends BaseAgent({
 When composing `BaseStep` classes inside a `BaseWorkflow`, always finalize the graph with `this.commit()` in `constructor`:
 
 ```ts
+import { BaseWorkflow } from "@nest-boot/mastra";
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+
+import { ClassifyStep } from "../steps/classify.step.js";
+
 @Injectable()
 export class TriageWorkflow extends BaseWorkflow({
   id: "triage-workflow",

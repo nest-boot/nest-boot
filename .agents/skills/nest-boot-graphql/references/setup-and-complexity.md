@@ -4,7 +4,9 @@
 
 ```bash
 pnpm add @nest-boot/graphql @nest-boot/graphql-connection @nest-boot/graphql-rate-limit @nest-boot/graphql-logger \
-  @nest-boot/validator @apollo/server @as-integrations/express5 @nestjs/apollo @nestjs/graphql graphql
+  @nest-boot/database @nest-boot/logger @nest-boot/request-context @nest-boot/validator \
+  @mikro-orm/core @mikro-orm/sql @apollo/server @as-integrations/express5 \
+  @nestjs/apollo @nestjs/graphql express graphql ioredis zod
 ```
 
 Register `GraphQLModule.forRoot()`, `GraphQLRateLimitModule.forRoot()`, `GraphQLLoggerModule.forRoot()`, and `ValidatorModule.forRoot()` (or `.forRootAsync(...)`) in `AppModule`:

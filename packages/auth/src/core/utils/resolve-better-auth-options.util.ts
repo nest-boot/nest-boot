@@ -11,6 +11,7 @@ import type { OAuthGrantService } from "../../oauth-provider/services/oauth-gran
 import { createOAuthAuthorizationHook } from "../../oauth-provider/utils/create-oauth-authorization-hook.util.js";
 import { createOAuthProviderPlugins } from "../../oauth-provider/utils/create-oauth-provider-plugins.util.js";
 import { hasOAuthProvider } from "../../oauth-provider/utils/has-oauth-provider.util.js";
+import { validateOAuthResources } from "../../oauth-provider/utils/validate-oauth-resources.util.js";
 import { mikroOrmAdapter } from "../adapters/utils/mikro-orm-adapter.util.js";
 import {
   authEntityMap,
@@ -29,7 +30,6 @@ import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js"
 import { createUserConfig } from "./create-user-config.util.js";
 import { resolveAuthBaseURL } from "./resolve-auth-base-url.util.js";
 import { splitAuthProviders } from "./split-auth-providers.util.js";
-import { validateAuthOptions } from "./validate-auth-options.util.js";
 
 /**
  * Resolves framework configuration from already-resolved module options before constructing Better Auth.
@@ -54,7 +54,13 @@ export function resolveBetterAuthOptions(
   grants?: OAuthGrantService,
   jwtPlugin?: BetterAuthPlugin,
 ): BetterAuthOptions {
-  validateAuthOptions(options);
+  // Nest can set its global prefix after the module options have been validated.
+  const provider = hasOAuthProvider(options)
+    ? options.oauthProvider
+    : undefined;
+  if (provider) {
+    validateOAuthResources(provider);
+  }
   const secret = assertAuthSecret(options.secret);
   const { genericOAuthProviders, socialProviders: socialProvidersConfig } =
     splitAuthProviders(options.providers);
@@ -100,12 +106,10 @@ export function resolveBetterAuthOptions(
     ...(socialProvidersConfig
       ? { socialProviders: socialProvidersConfig }
       : {}),
-    ...(hasOAuthProvider(options)
+    ...(provider
       ? {
           hooks: {
-            before: createOAuthAuthorizationHook(
-              options.oauthProvider.resources,
-            ),
+            before: createOAuthAuthorizationHook(provider.resources),
           },
           disabledPaths: [
             "/oauth2/register",

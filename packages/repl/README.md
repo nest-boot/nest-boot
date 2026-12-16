@@ -3,7 +3,7 @@
 Register `ReplCommand` in the application module that the [CLI](../command/README.md) loads. The CLI starts Nest once and keeps the same `command` request context active across evaluations.
 
 ```sh
-pnpm add @nest-boot/repl @nest-boot/command @nest-boot/common @nest-boot/request-context
+pnpm add @nest-boot/repl @nest-boot/command @nest-boot/request-context @nest-boot/middleware
 ```
 
 ```ts

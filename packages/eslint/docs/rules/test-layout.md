@@ -2,8 +2,6 @@
 
 📝 Enforce test and type-test file naming, test/ directory placement, and adjacent implementation stems.
 
-💼 This rule is enabled in the ✅ `recommended` config.
-
 <!-- end auto-generated rule header -->
 
 Enforces uniform test file naming suffixes, directory tiers, and colocated stem conventions:

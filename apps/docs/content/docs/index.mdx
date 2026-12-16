@@ -20,11 +20,11 @@ Nest Boot v8 is a modular, production-ready framework built on **NestJS 12**, **
 ### 1. Install Core Packages & Tooling
 
 ```bash
-pnpm add @nestjs/common @nestjs/core @nestjs/platform-express reflect-metadata rxjs \
+pnpm add @nestjs/common @nestjs/core @nestjs/platform-express express reflect-metadata rxjs \
   @nest-boot/common @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
   @nest-boot/validator @nest-boot/health-check zod
 
-pnpm add -D typescript eslint @nest-boot/tsconfig @nest-boot/eslint
+pnpm add -D typescript@6 eslint@9 @types/node@24 vitest@5 @nest-boot/tsconfig @nest-boot/eslint
 ```
 
 Install the official [AI Agent Skills](/docs/agent-skills) into `.agents/skills/` so Codex, Antigravity, and other coding agents follow v8 conventions automatically:

@@ -114,6 +114,7 @@ describe("auth-names.util.spec.ts", () => {
     it.each([
       "Owner",
       "team_admin",
+      "admin-",
       "super--admin",
       "super---admin",
       "2admin",
@@ -140,6 +141,8 @@ describe("auth-names.util.spec.ts", () => {
       "user:_read",
       "api_key:read",
       "user:set_role",
+      "api-key-:read",
+      "user:read-",
       "api--key:read",
       "api---key:read",
       "user:set--role",
@@ -152,8 +155,8 @@ describe("auth-names.util.spec.ts", () => {
     it("accepts exact lowercase identifiers", () => {
       expect(() => {
         assertAuthRolePermissions(
-          { "super-admin": ["api-key:set-role"] },
-          ["api-key:set-role"],
+          { "super-admin": ["api-key:set-role"], "admin-2": ["v2:read-1"] },
+          ["api-key:set-role", "v2:read-1"],
           "user",
         );
       }).not.toThrow();

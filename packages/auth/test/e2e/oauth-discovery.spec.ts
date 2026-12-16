@@ -73,6 +73,27 @@ it("starts an issuer with no resources and rejects unregistered targets", async 
   }
 });
 
+it("rejects resource paths that collide after Nest applies its prefix", async () => {
+  @Module({
+    imports: [
+      AuthModule.forFeature({
+        oauthProvider: { resources: ["/mcp", baseURL + "/api/mcp"] },
+      }),
+    ],
+  })
+  class ToolsModule {}
+
+  const app = await createApp(ToolsModule);
+  try {
+    app.setGlobalPrefix("api");
+    await expect(app.init()).rejects.toThrow(
+      "Duplicate OAuth resource path: /api/mcp",
+    );
+  } finally {
+    await app.close();
+  }
+});
+
 it("discovers only registered feature resources behind an API prefix", async () => {
   const mcp = baseURL + "/api/mcp";
   const featureAuth = Symbol("featureAuth");

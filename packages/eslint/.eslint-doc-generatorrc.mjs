@@ -2,6 +2,8 @@ import prettier from "prettier";
 
 /** @type {import("eslint-doc-generator").GenerateOptions} */
 const config = {
+  // Flattening the preset would report the test-only override as a global default.
+  ignoreConfig: ["recommended"],
   ruleDocSectionInclude: ["Examples"],
   postprocess: async (content, filePath) => {
     const normalized = content.replaceAll(
