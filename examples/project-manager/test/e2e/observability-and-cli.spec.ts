@@ -26,7 +26,7 @@ describe('Observability and CLI (e2e)', () => {
     'executes the %s CLI entry with the shared AppModule and closes its resources',
     async (entry) => {
       const executable = entry === 'source' ? 'pnpm' : process.execPath;
-      const entryArgs = entry === 'source' ? ['exec', 'nb'] : ['dist/cli.js'];
+      const entryArgs = entry === 'source' ? ['nb'] : ['dist/cli.js'];
       const result = await execFileAsync(
         executable,
         [...entryArgs, 'database', 'migration', 'check'],
@@ -47,7 +47,7 @@ describe('Observability and CLI (e2e)', () => {
   ])(
     'opens the %s REPL through nb without touching the web build',
     async (mode, entry) => {
-      const repl = execFileAsync('pnpm', ['repl'], {
+      const repl = execFileAsync('pnpm', ['nb', 'repl'], {
         env: { ...createServerEnv(), NODE_ENV: mode },
         timeout: 60_000,
       });

@@ -46,7 +46,7 @@ pnpm install --frozen-lockfile
 docker compose up -d postgresql mailpit valkey rustfs-init
 cp examples/project-manager/.env.example examples/project-manager/.env
 pnpm turbo run build --filter=@nest-boot/example-project-manager^...
-pnpm --filter @nest-boot/example-project-manager command database migration up
+pnpm --filter @nest-boot/example-project-manager nb database migration up
 pnpm --filter @nest-boot/example-project-manager dev
 ```
 
@@ -65,7 +65,7 @@ associate the issue with it. The project page lists its issues.
 The **Issues** page has Active, Archived, and Trash views. Open **Recently
 deleted projects** from the **Projects** page. Deleted records can be restored
 for 30 days. Archived issues can be restored at any time.
-Run `pnpm --filter @nest-boot/example-project-manager command queue start --queue file --queue schedule`
+Run `pnpm --filter @nest-boot/example-project-manager nb queue start --queue file --queue schedule`
 in a separate terminal to process file imports and purge expired records.
 
 Workspace pages use the Auth workspace slug in the URL and send it in the

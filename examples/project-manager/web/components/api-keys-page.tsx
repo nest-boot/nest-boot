@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
-import { isEmpty } from "lodash";
+import { isEmpty } from "lodash-es";
 
 import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { ApiKeyStatusBadge } from "@/components/api-key-status-badge";
@@ -21,8 +21,8 @@ import type { ApiKeySearch } from "@/schemas/api-key-search-schema";
 import type { DataFilterField } from "@/components/thread-ui/data-filter";
 import type { ComponentProps } from "react";
 import type {
+  GetUserApiKeysQuery,
   SystemApiKeyPermission,
-  UserApiKey,
   UserApiKeyPermission,
   WorkspaceApiKeyPermission,
 } from "@/gql/graphql";
@@ -35,26 +35,16 @@ export type ApiKeyOwnerRow = {
   workspaceId?: string;
 };
 
+export type UserApiKeyRow = NonNullable<
+  GetUserApiKeysQuery["currentUser"]
+>["apiKeys"]["edges"][number]["node"];
+
 export type ApiKeyRow<
   Permission extends
     | UserApiKeyPermission
     | WorkspaceApiKeyPermission
     | SystemApiKeyPermission,
-> = Omit<
-  Pick<
-    UserApiKey,
-    | "id"
-    | "name"
-    | "start"
-    | "prefix"
-    | "revokedAt"
-    | "permissions"
-    | "createdAt"
-    | "lastUsedAt"
-    | "expiresAt"
-  >,
-  "permissions"
-> & {
+> = Omit<UserApiKeyRow, "permissions"> & {
   permissions: Array<Permission>;
   owner?: ApiKeyOwnerRow | null;
 };

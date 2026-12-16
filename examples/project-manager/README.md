@@ -13,13 +13,15 @@ and run the application from the repository root.
 docker compose up -d postgresql mailpit valkey rustfs-init
 cp examples/project-manager/.env.example examples/project-manager/.env
 pnpm turbo run build --filter=@nest-boot/example-project-manager^...
-pnpm --filter @nest-boot/example-project-manager command database migration up
+pnpm --filter @nest-boot/example-project-manager nb database migration up
 pnpm --filter @nest-boot/example-project-manager dev
 ```
 
 Open `http://localhost:3000`. The `nestBoot()` Vite plugin loads `src/main.ts`
 on demand and reloads Nest after backend edits. Vite handles frontend HMR
-and GraphQL Codegen watches `schema.gql` and the operations in `web/`.
+and runs GraphQL Codegen at startup and when `schema.gql` or operations in
+`web/` change. Run `pnpm codegen` in the example directory to refresh the
+checked-in files under `web/gql/` without starting Vite.
 The UI uses client-side rendering. Static files take priority, followed by
 Nest routes and then the TanStack Start handler.
 
@@ -273,14 +275,14 @@ when that membership is available to the caller.
 
 `src/cli.ts` runs `CommandFactory.run(AppModule)`. The shared `AppModule` registers
 `ReplCommand` alongside the database and queue commands.
-Run `pnpm repl` or `pnpm exec nb repl` from the example directory. In development,
+Run `pnpm nb repl` from the example directory. In development,
 `nb` loads `src/cli.ts` directly. With `NODE_ENV=production`, it prefers the built
 `dist/cli.js`. Enter `.exit` to close the session.
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager command --help
-pnpm --filter @nest-boot/example-project-manager command database migration up
-pnpm --filter @nest-boot/example-project-manager command database migration check
+pnpm --filter @nest-boot/example-project-manager nb --help
+pnpm --filter @nest-boot/example-project-manager nb database migration up
+pnpm --filter @nest-boot/example-project-manager nb database migration check
 ```
 
 Set `NODE_ENV=production` in a compiled deployment. GraphQL builds its schema
@@ -320,7 +322,7 @@ Run the file and schedule workers alongside the API to import files, dispatch ou
 It uses the Redis connection configured in `REDIS_URL`.
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager command queue start --queue file --queue schedule
+pnpm --filter @nest-boot/example-project-manager nb queue start --queue file --queue schedule
 ```
 
 For a compiled deployment, run `node dist/cli.js queue start --queue file --queue schedule`.
@@ -472,8 +474,8 @@ are preserved. If the application connects as a different role from the migratio
 role, grant it membership in `anonymous` and `authenticated` separately.
 
 ```bash
-pnpm --filter @nest-boot/example-project-manager command database migration up
-pnpm --filter @nest-boot/example-project-manager command database migration create
+pnpm --filter @nest-boot/example-project-manager nb database migration up
+pnpm --filter @nest-boot/example-project-manager nb database migration create
 ```
 
 ## Verification

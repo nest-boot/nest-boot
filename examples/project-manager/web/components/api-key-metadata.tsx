@@ -1,11 +1,11 @@
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
 import { ApiKeyStatusBadge } from "./api-key-status-badge";
-import type { UserApiKey } from "@/gql/graphql";
+import type { UserApiKeyRow } from "./api-keys-page";
 
 interface ApiKeyMetadataProps {
   apiKey: Pick<
-    UserApiKey,
+    UserApiKeyRow,
     "revokedAt" | "expiresAt" | "createdAt" | "lastUsedAt"
   >;
 }

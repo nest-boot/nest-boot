@@ -117,6 +117,7 @@ it("retries field discovery, validates paginated writable fields and submits the
               roles: ["MEMBER"],
               permissions: [],
               name: "Member",
+              email: null,
               type: "USER",
               status: "ACTIVE",
             }}

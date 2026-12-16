@@ -1,10 +1,9 @@
 import type { CodegenConfig } from '@graphql-codegen/cli';
 
-const config: CodegenConfig = {
+const config = {
   schema: './schema.gql',
-  documents: [
+  documents:
     './web/{app,components,contexts,graphql,hooks,lib,schemas,utils}/**/*.{ts,tsx,gql,graphql}',
-  ],
   generates: {
     './web/gql/': {
       preset: 'client',
@@ -16,7 +15,7 @@ const config: CodegenConfig = {
         fragmentMasking: false,
       },
       config: {
-        enumsAsConst: true,
+        enumType: 'const',
         customDirectives: {
           apolloUnmask: true,
         },
@@ -26,6 +25,7 @@ const config: CodegenConfig = {
         inlineFragmentTypes: 'mask',
         scalars: {
           Date: { input: 'string', output: 'string' },
+          DateTime: { input: 'string', output: 'string' },
           JSON: { input: 'unknown', output: 'unknown' },
           JSONObject: {
             input: 'Record<string, unknown>',
@@ -35,7 +35,6 @@ const config: CodegenConfig = {
       },
     },
   },
-  hooks: { afterAllFileWrite: ['prettier --write'] },
-};
+} satisfies CodegenConfig;
 
 export default config;

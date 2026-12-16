@@ -10,7 +10,7 @@ import { zodValidator } from "@tanstack/zod-adapter";
 import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
-import { isEmpty } from "lodash";
+import { isEmpty } from "lodash-es";
 import { ListReadError, QueryLoading } from "@/components/query-feedback";
 import { refreshAfterMutation } from "@/lib/refresh-after-mutation";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";

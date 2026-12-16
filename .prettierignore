@@ -1,6 +1,7 @@
 wrangler.jsonc
 pnpm-lock.yaml
 apps/docs/.source
+examples/project-manager/web/gql/
 examples/project-manager/web/routeTree.gen.ts
 examples/tanstack-start/web/routeTree.gen.ts
 # Generated release history.
