@@ -89,7 +89,7 @@ export class AppModule {}
 | `metadataCache`                | `{ enabled: false }`                                    | 默认关闭元数据文件缓存，确保 `@Entity({ policies })` 中的动态回调函数始终正常求值。                                                                                   |
 | `schemaGenerator.ignoreSchema` | `["mastra"]`                                            | 在 Schema 对比与迁移生成时忽略 `@nest-boot/mastra` 独立管理的外部 Schema。                                                                                            |
 | `entities` / `entitiesTs` | 无目录扫描 | 从仓储 Provider、`forFeature()` 和 `forFeatureAsync()` 收集实体。 |
-| `migrations` | `migrationsList: []` | `migration init` 和 `migration create` 默认写入 `src/database/migrations`。 |
+| `migrations` | `src/database/migrations` | 每次生成 TypeScript 迁移都会重建 `index.ts`。 |
 | `healthCheck`                  | `true`                                                  | 默认向 `HealthCheckRegistry` 注册数据库连通性探针（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可暴露 `GET /health`）；传入 `healthCheck: false` 可关闭。   |
 
 应用打包后，MikroORM 无需读取实体的 TypeScript 源码或声明文件。请在属性装饰器中显式指定列类型、可空性和关联目标。使用 `Ref<T>` 的对一关联可通过 `eslint --fix` 补齐 `ref: true`。如果已有实体依赖源码推断，可自行安装 `@mikro-orm/reflection`，在 `DatabaseModule.forRoot()` 中配置 `metadataProvider: TsMorphMetadataProvider`，并保留实体对应的源码或声明文件。
@@ -346,50 +346,29 @@ export class IssueStatusModule {}
 
 ## `nb database` CLI 命令参考
 
-在 CLI 入口导入 `AppModule`，复用 HTTP 应用的实体和策略。实体由仓储和模块注册。仅在 CLI 中用 Vite 的 `import.meta.glob()` 加载迁移，按文件名排序。保留生成的文件名与同名类导出，新增迁移后重新构建生产 CLI。
+CLI 和 HTTP 服务共用 `AppModule`。在 `src/cli.ts` 中单独注册迁移，HTTP 入口就不会加载迁移类。新项目可以先用 `CommandFactory.run(AppModule)` 运行 `pnpm exec nb database migration init`，生成首个索引后再改成下面的写法。
 
 ```typescript title="src/cli.ts"
-/// <reference types="vite/client" />
-
-import { basename } from "node:path";
-
-import type { Constructor } from "@mikro-orm/core";
-import type { Migration } from "@mikro-orm/migrations";
 import { CommandFactory } from "@nest-boot/command";
 import { DatabaseModule } from "@nest-boot/database";
 
 import { AppModule } from "./app/app.module.js";
+import { migrations } from "./database/migrations/index.js";
 
-const migrations = import.meta.glob<Record<string, Constructor<Migration>>>(
-  ["./database/migrations/Migration*.ts", "!./database/migrations/*.d.ts"],
-  { eager: true },
-);
-
-// Keep migration names and execution order stable after bundling.
-const migrationsList = Object.keys(migrations)
-  .sort()
-  .map((path) => {
-    const name = basename(path, ".ts");
-    const migration = migrations[path][name];
-    if (!migration) {
-      throw new Error(`Expected ${path} to export ${name}`);
-    }
-    return { name, class: migration };
-  });
-
-await CommandFactory.run({
-  module: class CliModule {},
-  imports: [AppModule, DatabaseModule.forFeature({ migrationsList })],
-});
+await CommandFactory.run([AppModule, DatabaseModule.forFeature({ migrations })]);
 ```
 
-升级时请先注册已有迁移。默认迁移列表为空。非 Vite 项目可以显式导入迁移类。若要在运行时扫描文件，请显式配置 `migrations.glob` 和对应目录。已注册的列表优先于 glob，空列表也会禁用扫描。
+每次 `nb database migration init` 或 `create` 写出 TypeScript 迁移时，命令都会扫描输出目录，按文件名升序重建 `index.ts`。保留 `Migration<时间戳>` 文件名和同名导出。数组元素必须是 `@mikro-orm/migrations` 的 `Migration` 子类。框架按注册顺序传给 MikroORM，运行时不再排序。
+
+将索引和迁移一起提交，并重新构建 CLI。Vite 会把静态导入的迁移打包进 CLI。使用 `tsc` 或 `nest build` 时，部署完整的编译目录。
+
+升级时，将旧的 `migrationsList` 改为 `forFeature({ migrations })`。若已有迁移但缺少索引，先按文件名升序静态导入已有迁移并导出 `migrations` 数组。只有未注册数组时，显式设置的 `migrations.glob` 才会启用文件扫描。
 
 | 命令                               | 常用参数                                                        | 功能说明                                                                                                                                  |
 | ---------------------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `nb database create`               | —                                                               | 若目标数据库尚不存在则自动创建（`orm.schema.ensureDatabase()`）。                                                                         |
-| `nb database migration init`       | —                                                               | 生成 `Migration00000000000000`，创建 `anonymous` 与 `authenticated`（`NOLOGIN NOINHERIT`）角色并配置 `public` Schema 默认权限以启用 RLS。 |
-| `nb database migration create`     | `-b/--blank`、`-i/--initial`、`-n/--name <name>`                | 对比当前实体、触发器与 RLS 策略元数据与迁移快照，生成格式化后的时间戳迁移文件。                                                           |
+| `nb database migration init`       | `-p/--path`、`-d/--dump`、`--schema`                            | 生成 `Migration00000000000000`，为 RLS 创建 `anonymous` 与 `authenticated` 角色，并配置指定 Schema 的默认权限。                           |
+| `nb database migration create`     | `-i/--initial`、`-d/--dump`                                   | 按元数据差异生成时间戳迁移。`--initial` 生成完整初始结构，`--dump` 在写入文件时同时打印 `up` SQL。                                     |
 | `nb database migration up`         | `-t/--to <ver>`、`-f/--from <ver>`、`-o/--only <list>`          | 在事务内执行所有待应用的迁移。                                                                                                            |
 | `nb database migration down`       | `-t/--to <ver>`、`-f/--from <ver>`、`-o/--only <list>`          | 回滚最新一次已执行的迁移（传入 `--to 0` 可回滚全部迁移）。                                                                                |
 | `nb database migration list`       | —                                                               | 列出已执行的全部迁移记录。                                                                                                                |

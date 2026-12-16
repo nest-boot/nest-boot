@@ -14,6 +14,7 @@ describe("database migration commands", { timeout: 30000 }, () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     process.exitCode = undefined;
     await app.close();
   });
@@ -61,7 +62,7 @@ describe("database migration commands", { timeout: 30000 }, () => {
     expect(await app.succeed("database", "migration", "init")).toBe(
       "Created Migration00000000000000.js\n",
     );
-    const schemaMigration = await app.generateMigration("entities");
+    const schemaMigration = await app.generateMigration();
     expect(await app.migrationNames()).toEqual([
       "Migration00000000000000",
       schemaMigration,
@@ -109,7 +110,7 @@ describe("database migration commands", { timeout: 30000 }, () => {
 
   it("applies default privileges to the runtime --schema passed to migration up", async () => {
     await app.succeed("database", "migration", "init");
-    await app.generateMigration("tenant_entities");
+    await app.generateMigration();
     await app.succeed("database", "migration", "up", "--schema", "tenant_a");
 
     expect(await app.hasTable("command_record", "tenant_a")).toBe(true);
@@ -128,29 +129,32 @@ describe("database migration commands", { timeout: 30000 }, () => {
     ).toEqual([{ name: "scoped" }]);
   });
 
-  it("generates a migration and SQL in the requested directory without creating entity tables", async () => {
-    const directory = join(app.directory, "custom-migrations");
+  it("generates a timestamped migration in the configured directory and dumps its SQL", async () => {
     const output = await app.succeed(
       "database",
       "migration",
       "create",
-      "--name",
-      "initial",
-      "--path",
-      directory,
       "--dump",
     );
     expect(output).toContain('create table "command_record"');
-    const files = await readdir(directory);
-    expect(files).toHaveLength(1);
-    expect(await readFile(join(directory, files[0]), "utf8")).toContain(
-      'create table "command_record"',
-    );
+    const names = await app.migrationNames();
+    expect(names).toEqual([expect.stringMatching(/^Migration\d{14}$/)]);
+    expect(
+      await readFile(join(app.migrations, `${names[0]}.js`), "utf8"),
+    ).toContain('create table "command_record"');
     expect(await app.hasTable("command_record")).toBe(false);
   });
 
+  it("rejects removed migration create options", async () => {
+    for (const flag of ["-n", "--name", "-p", "--path", "-b", "--blank"]) {
+      const result = await app.run("database", "migration", "create", flag);
+      expect(result.code).toBe(1);
+      expect(result.output).toContain("Unsupported option name");
+    }
+  });
+
   it("tracks pending and executed migrations and avoids generating an empty migration", async () => {
-    const migration = await app.generateMigration("initial");
+    const migration = await app.generateMigration();
     expect(await app.succeed("database", "migration", "list")).toBe(
       "No executed migrations.\n",
     );
@@ -175,9 +179,10 @@ describe("database migration commands", { timeout: 30000 }, () => {
   });
 
   it("applies a named migration range and rolls back to zero", async () => {
-    const first = await app.generateMigration("initial");
+    const first = await app.generateMigration();
     app.setFeatureEnabled(true);
-    const second = await app.generateMigration("optional");
+    vi.setSystemTime(Date.now() + 1000);
+    const second = await app.generateMigration();
     await app.succeed("database", "migration", "up", "--to", first);
     expect(await app.hasTable("command_record")).toBe(true);
     expect(await app.hasTable("added_record")).toBe(false);
@@ -205,9 +210,10 @@ describe("database migration commands", { timeout: 30000 }, () => {
   });
 
   it("parses a comma/space selection and rolls back only the selected migration", async () => {
-    const first = await app.generateMigration("initial");
+    const first = await app.generateMigration();
     app.setFeatureEnabled(true);
-    const second = await app.generateMigration("optional");
+    vi.setSystemTime(Date.now() + 1000);
+    const second = await app.generateMigration();
     await app.succeed(
       "database",
       "migration",
@@ -228,7 +234,7 @@ describe("database migration commands", { timeout: 30000 }, () => {
   it.each(["--from", "--to"])(
     "rejects --only with %s before changing data or migration history",
     async (range) => {
-      const migration = await app.generateMigration("initial");
+      const migration = await app.generateMigration();
       await app.succeed("database", "migration", "up");
       await app.query("insert into command_record (name) values ('keep')");
       const history = await app.succeed("database", "migration", "list");
@@ -253,7 +259,7 @@ describe("database migration commands", { timeout: 30000 }, () => {
   );
 
   it("returns a failing check for a new entity without changing existing data", async () => {
-    await app.generateMigration("initial");
+    await app.generateMigration();
     await app.succeed("database", "migration", "up");
     await app.query("insert into command_record (name) values ('keep')");
     await app.succeed("database", "migration", "check");
@@ -266,7 +272,7 @@ describe("database migration commands", { timeout: 30000 }, () => {
   });
 
   it("fresh reruns migration history and replaces existing data", async () => {
-    const migration = await app.generateMigration("initial");
+    const migration = await app.generateMigration();
     await app.succeed("database", "migration", "up");
     await app.query("insert into command_record (name) values ('old')");
     await app.succeed("database", "migration", "fresh");

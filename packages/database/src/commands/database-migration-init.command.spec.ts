@@ -94,6 +94,17 @@ describe("DatabaseMigrationInitCommand", () => {
     return { command, getOutput: () => stdout };
   }
 
+  it("preserves the index when a custom filename would omit the new migration", async () => {
+    const index = join(directory, "index.ts");
+    await writeFile(index, "// previous index");
+    const { command } = createCommand({
+      pathTs: ".",
+      fileName: (timestamp) => `Version${timestamp}`,
+    });
+    await expect(command.execute()).rejects.toThrow("Version00000000000000.ts");
+    expect(await readFile(index, "utf8")).toBe("// previous index");
+  });
+
   it("generates Migration00000000000000.ts without a suffix name and dumps SQL when requested", async () => {
     const { command, getOutput } = createCommand({});
     command.dump = true;

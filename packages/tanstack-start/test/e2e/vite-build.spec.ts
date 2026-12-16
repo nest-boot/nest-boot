@@ -70,7 +70,7 @@ it.each([false, true])(
     const { root, directory } = await createViteProject();
     const src = join(root, "src");
     const output = join(root, "build");
-    await mkdir(join(src, "database/migrations/nested"), { recursive: true });
+    await mkdir(join(src, "database/migrations"), { recursive: true });
     await writeFile(join(directory, "client.ts"), 'console.log("client");');
     await writeFile(
       join(directory, "server.ts"),
@@ -85,7 +85,7 @@ it.each([false, true])(
       'throw new Error("unused");',
     );
     await writeFile(
-      join(src, "database/migrations/nested/value.ts"),
+      join(src, "database/migrations/index.ts"),
       `import { Injectable } from "@nestjs/common";
       export const marker = typeof Injectable;`,
     );
@@ -93,8 +93,8 @@ it.each([false, true])(
       await writeFile(
         join(src, "cli.ts"),
         `
-        const files = import.meta.glob("./database/migrations/**/*.ts", { eager: true });
-        console.log(Object.values(files)[0].marker);
+        import { marker } from "./database/migrations/index.js";
+        console.log(marker);
       `,
       );
     }

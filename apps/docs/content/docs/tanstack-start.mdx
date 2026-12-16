@@ -89,7 +89,7 @@ Run `vite` locally. Vite owns the HTTP listener and hot updates. Page edits keep
 
 For production run `vite build` once, then `node dist/server/server.js`. The generated entry calls `createApp` and `listen`. Nest owns the listener and serves assets from `dist/client`. The generated server imports `@nest-boot/tanstack-start/runtime`. Deploy the complete `dist` directory and keep `@nest-boot/tanstack-start` in production dependencies. Use `nestBoot({ clientDirectory: false })` for an external asset host. A custom directory resolves relative to the production process working directory.
 
-When `src/cli.ts` exists, `nestBoot()` builds it as `dist/cli.js`. Use `import.meta.glob()` in the CLI entry to [register migrations](/docs/database) only in the CLI bundle. The plugin no longer compiles `src/database/` separately. Keep external packages required by the CLI in production dependencies.
+When `src/cli.ts` exists, `nestBoot()` builds it as `dist/cli.js`. Import the [generated migration index](/docs/database) in `src/cli.ts` and register it with `DatabaseModule.forFeature({ migrations })` to include migrations only in the CLI bundle. Keep external packages required by the CLI in production dependencies.
 
 `nestBoot()` registers TanStack Start's React plugin internally. Install its peer dependency `@tanstack/react-start` in your application. The Nest `entry` defaults to `src/main.ts` relative to the Vite root, and Start's `srcDirectory` defaults to `web`. Start uses its built-in Fetch handler unless you add `web/server.ts` or provide a custom entry. Pass Start options such as `server.entry` and `router` directly to `nestBoot()`.
 

@@ -89,7 +89,7 @@ export class AppModule {}
 | `metadataCache`                | `{ enabled: false }`                                   | Disabled by default so dynamic `@Entity({ policies })` SQL callbacks evaluate cleanly.                                                                                                              |
 | `schemaGenerator.ignoreSchema` | `["mastra"]`                                           | Leaves external `@nest-boot/mastra` storage schemas untouched during schema diffs and migrations.                                                                                                   |
 | `entities` / `entitiesTs` | No directory scans | Collect entities from repository providers, `forFeature()` and `forFeatureAsync()`. |
-| `migrations` | `migrationsList: []` | `migration init` and `migration create` write to `src/database/migrations` by default. |
+| `migrations` | `src/database/migrations` | Generating a TypeScript migration also rebuilds `index.ts`. |
 | `healthCheck`                  | `true`                                                 | Registers a database connectivity probe into `HealthCheckRegistry` unless `healthCheck: false` is passed (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`).               |
 
 MikroORM can load bundled entities without TypeScript sources or declaration files. Specify column types, nullability and relation targets in the decorators. For to-one relations typed as `Ref<T>`, run `eslint --fix` to add `ref: true`. If existing entities rely on source inference, install `@mikro-orm/reflection`, set `metadataProvider: TsMorphMetadataProvider` in `DatabaseModule.forRoot()` and keep the corresponding entity sources or declarations available.
@@ -346,50 +346,29 @@ export class IssueStatusModule {}
 
 ## `nb database` CLI Reference
 
-Import `AppModule` to share the HTTP application's entities and policies. Repositories and feature modules register entities. Use Vite's `import.meta.glob()` to load migrations in filename order in the CLI alone. Keep the generated filename and matching named export. Rebuild the production CLI after adding migrations.
+Share `AppModule` with the HTTP application and register migrations only in `src/cli.ts`. For a new project, start with `CommandFactory.run(AppModule)` and run `pnpm exec nb database migration init` to generate the first index. Then import it in the CLI.
 
 ```typescript title="src/cli.ts"
-/// <reference types="vite/client" />
-
-import { basename } from "node:path";
-
-import type { Constructor } from "@mikro-orm/core";
-import type { Migration } from "@mikro-orm/migrations";
 import { CommandFactory } from "@nest-boot/command";
 import { DatabaseModule } from "@nest-boot/database";
 
 import { AppModule } from "./app/app.module.js";
+import { migrations } from "./database/migrations/index.js";
 
-const migrations = import.meta.glob<Record<string, Constructor<Migration>>>(
-  ["./database/migrations/Migration*.ts", "!./database/migrations/*.d.ts"],
-  { eager: true },
-);
-
-// Keep migration names and execution order stable after bundling.
-const migrationsList = Object.keys(migrations)
-  .sort()
-  .map((path) => {
-    const name = basename(path, ".ts");
-    const migration = migrations[path][name];
-    if (!migration) {
-      throw new Error(`Expected ${path} to export ${name}`);
-    }
-    return { name, class: migration };
-  });
-
-await CommandFactory.run({
-  module: class CliModule {},
-  imports: [AppModule, DatabaseModule.forFeature({ migrationsList })],
-});
+await CommandFactory.run([AppModule, DatabaseModule.forFeature({ migrations })]);
 ```
 
-Register existing migrations before upgrading. The default migration list is empty. Projects without Vite can import migration classes explicitly. For runtime file discovery, configure `migrations.glob` and its directory. A registered list, even an empty one, takes precedence over the glob.
+Each time `nb database migration init` or `create` writes a TypeScript migration, it scans the output directory and rebuilds `index.ts` in ascending filename order. Keep the generated `Migration<timestamp>` filenames and matching class exports. Each class must extend `Migration` from `@mikro-orm/migrations`. Nest Boot passes the classes to MikroORM in registration order.
+
+Commit the index with the migrations and rebuild the CLI. Vite bundles the statically imported migrations into the CLI. With `tsc` or `nest build`, deploy the entire compiled directory.
+
+When upgrading, replace the old `migrationsList` option with `forFeature({ migrations })`. If existing migrations have no index, import their classes in filename order and export the `migrations` array once. An explicit `migrations.glob` enables file discovery only when no array is registered.
 
 | Command                            | Flags                                                           | Description                                                                                                                                         |
 | ---------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `nb database create`               | —                                                               | Creates the target database if it does not already exist (`orm.schema.ensureDatabase()`).                                                           |
-| `nb database migration init`       | —                                                               | Generates `Migration00000000000000` provisioning `anonymous` and `authenticated` `NOLOGIN NOINHERIT` roles and default `public` privileges for RLS. |
-| `nb database migration create`     | `-b/--blank`, `-i/--initial`, `-n/--name <name>`                | Diffs entity, trigger, and RLS policy metadata against the migration snapshot and writes a formatted migration file.                                |
+| `nb database migration init`       | `-p/--path`, `-d/--dump`, `--schema`                            | Generates `Migration00000000000000` to provision the `anonymous` and `authenticated` roles and default privileges in the selected schema for RLS.   |
+| `nb database migration create`     | `-i/--initial`, `-d/--dump`                                     | Generates a timestamped migration from the schema diff. `--initial` creates a full baseline. `--dump` also prints the `up` SQL.                     |
 | `nb database migration up`         | `-t/--to <ver>`, `-f/--from <ver>`, `-o/--only <list>`          | Applies pending migrations inside a transaction.                                                                                                    |
 | `nb database migration down`       | `-t/--to <ver>`, `-f/--from <ver>`, `-o/--only <list>`          | Reverts the last applied migration (pass `--to 0` to revert all migrations).                                                                        |
 | `nb database migration list`       | —                                                               | Lists all executed migrations.                                                                                                                      |

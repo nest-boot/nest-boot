@@ -1,4 +1,4 @@
-import type { ForkOptions } from "@mikro-orm/core";
+import type { ForkOptions, MigrationsOptions } from "@mikro-orm/core";
 import { MikroOrmModuleOptions as BaseDatabaseModuleOptions } from "@mikro-orm/nestjs";
 
 /**
@@ -13,7 +13,10 @@ export type DatabaseModuleOptions = Omit<
   | "forRoutesPath"
   | "subscribers"
   | "seeder"
+  | "migrations"
 > & {
+  /** Register migration classes through DatabaseModule.forFeature(). */
+  migrations?: Omit<MigrationsOptions, "migrationsList">;
   /**
    * Creates the native database session for each request-scoped EntityManager.
    * Runs synchronously inside RequestContext, before authentication middleware.

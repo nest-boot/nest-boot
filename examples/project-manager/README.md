@@ -31,10 +31,10 @@ Nest routes and then the TanStack Start handler.
 `pnpm --filter @nest-boot/example-project-manager build` runs Vite and checks
 the server and web TypeScript projects. Vite writes the HTTP entry to
 `dist/server/server.js` and browser assets to `dist/client/`. The `nestBoot()`
-plugin builds `src/cli.ts` as `dist/cli.js`. Only [the CLI entry](src/cli.ts) loads
-migrations with an eager Vite glob in filename order. Keep each generated class
-name identical to its filename without the extension. Rebuild after adding a
-migration. The HTTP entry does not include these files.
+plugin builds `src/cli.ts` as `dist/cli.js`, including the
+[generated migration index](src/database/migrations/index.ts).
+Only the CLI imports migration classes. Commit the regenerated index with
+each new migration and rebuild the CLI.
 MikroORM uses explicit entity metadata, so the image needs no application
 source or TypeScript declarations. Deploy the entire `dist/` directory with
 `package.json` and production dependencies.
@@ -273,8 +273,8 @@ when that membership is available to the caller.
 
 ## Commands
 
-`src/cli.ts` imports `AppModule` and registers migrations through
-`DatabaseModule.forFeature()`. The shared `AppModule` registers
+`src/cli.ts` imports `AppModule` alongside `DatabaseModule.forFeature({ migrations })`.
+The shared `AppModule` registers
 `ReplCommand` alongside the database and queue commands.
 Run `pnpm nb repl` from the example directory. In development,
 `nb` loads `src/cli.ts` directly. With `NODE_ENV=production`, it prefers the built
