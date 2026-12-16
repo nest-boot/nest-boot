@@ -1,51 +1,54 @@
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+/// <reference lib="es2024.promise" />
 
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import type { Connect, ViteDevServer } from "vite";
+import { createServer } from "vite";
 
-import { configureDevServer } from "../../src/utils/configure-dev-server.util.js";
+import { nestBoot } from "../../src/index.js";
+import { createViteProject } from "../fixtures/vite-project.fixture.js";
+
+interface Main {
+  createApp?: () => Promise<INestApplication>;
+}
 
 const startServer = async (
-  main: { createApp?: () => Promise<INestApplication> },
+  loadMain: () => Main | Promise<Main>,
   getPage = () => "ready",
 ) => {
-  const httpServer = createServer();
-  const server = {
-    httpServer,
-    middlewares: {
-      use(handler: Connect.NextHandleFunction) {
-        httpServer.on("request", (req, res) => {
-          handler(req, res, (error: Error) => {
-            res.statusCode = 500;
-            res.end(error.message);
-          });
-        });
+  const { root } = await createViteProject();
+  const server = await createServer({
+    root,
+    configFile: false,
+    plugins: [
+      nestBoot(),
+      {
+        name: "test:entries",
+        configureServer(server) {
+          server.ssrLoadModule = async (id) => {
+            if (id !== "virtual:tanstack-start-server-entry") {
+              return await loadMain();
+            }
+            const body = getPage();
+            return { default: { fetch: () => new Response(body) } };
+          };
+        },
       },
-    },
-    async ssrLoadModule(id: string) {
-      if (id === "src/main.ts") {
-        return main;
-      }
-      const body = getPage();
-      return { default: { fetch: () => new Response(body) } };
-    },
-  } as unknown as ViteDevServer;
-  const install = configureDevServer(server, "src/main.ts");
-  install();
-  await new Promise<void>((resolve) =>
-    httpServer.listen(0, "127.0.0.1", resolve),
-  );
-  const { port } = httpServer.address() as AddressInfo;
+    ],
+    server: { host: "127.0.0.1", port: 0, watch: null, hmr: false },
+    optimizeDeps: { noDiscovery: true },
+    logLevel: "silent",
+  });
+  await server.listen();
   return {
-    request: () => fetch(`http://127.0.0.1:${port}/`),
-    close: () =>
-      new Promise<void>((resolve) =>
-        httpServer.close(() => {
-          resolve();
-        }),
-      ),
+    request: () => {
+      const url = server.resolvedUrls?.local[0];
+      if (!url) {
+        throw new Error("Vite is not listening");
+      }
+      return fetch(url);
+    },
+    restart: () => server.restart(),
+    close: () => server.close(),
   };
 };
 
@@ -67,7 +70,10 @@ it("reloads the web handler independently and shares one Nest app across concurr
   const second = factory("second");
   const main: { createApp?: typeof first } = { createApp: first };
   let page = "before";
-  const { request, close } = await startServer(main, () => page);
+  const { request, close } = await startServer(
+    () => main,
+    () => page,
+  );
   const read = async () => await (await request()).text();
   try {
     expect(await read()).toBe("before");
@@ -85,9 +91,55 @@ it("reloads the web handler independently and shares one Nest app across concurr
   } finally {
     await close();
   }
-  await vi.waitFor(() => {
-    expect(closed).toEqual(["first", "second"]);
+  expect(closed).toEqual(["first", "second"]);
+});
+
+it("awaits asynchronous Nest shutdown before Vite restarts or closes", async () => {
+  const shutdown = vi.fn();
+  const createApp = async () => {
+    const ref = await Test.createTestingModule({
+      providers: [
+        {
+          provide: "lifecycle",
+          useValue: {
+            async onApplicationShutdown() {
+              await new Promise<void>((resolve) => setImmediate(resolve));
+              shutdown();
+            },
+          },
+        },
+      ],
+    }).compile();
+    return ref.createNestApplication();
+  };
+  const { request, restart, close } = await startServer(() => ({ createApp }));
+  try {
+    expect(await (await request()).text()).toBe("ready");
+    await restart();
+    expect(shutdown).toHaveBeenCalledOnce();
+    expect(await (await request()).text()).toBe("ready");
+  } finally {
+    await close();
+  }
+  expect(shutdown).toHaveBeenCalledTimes(2);
+});
+
+it("does not start Nest when the entry finishes loading after Vite closes", async () => {
+  const loading = Promise.withResolvers<undefined>();
+  const entry = Promise.withResolvers<Main>();
+  const createApp = vi.fn<NonNullable<Main["createApp"]>>();
+  const { request, close } = await startServer(() => {
+    loading.resolve(undefined);
+    return entry.promise;
   });
+
+  const pending = request().catch(() => undefined);
+  await loading.promise;
+  await close();
+  entry.resolve({ createApp });
+  await pending;
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(createApp).not.toHaveBeenCalled();
 });
 
 it.each(["createApp", "init"])(
@@ -114,11 +166,11 @@ it.each(["createApp", "init"])(
       return ref.createNestApplication();
     });
 
-    const { request, close } = await startServer({ createApp });
+    const { request, close } = await startServer(() => ({ createApp }));
     try {
       const failed = await request();
       expect(failed.status).toBe(500);
-      expect(await failed.text()).toBe("Dependency unavailable");
+      expect(await failed.text()).toContain("Dependency unavailable");
       expect(createApp).toHaveBeenCalledOnce();
 
       available = true;

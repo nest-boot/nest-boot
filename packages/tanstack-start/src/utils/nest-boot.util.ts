@@ -23,6 +23,8 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
   } = options;
   let main: string;
   let clientOutput: string;
+  // On restart Vite configures the replacement before closing the previous server.
+  const shutdowns: (() => Promise<void>)[] = [];
   const nest: Plugin = {
     name: "nest-boot:tanstack-start",
     config(config, { command }) {
@@ -79,7 +81,12 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
     async configureServer(server) {
       const { configureDevServer } =
         await import("./configure-dev-server.util.js");
-      return configureDevServer(server, main);
+      const dev = configureDevServer(server, main);
+      shutdowns.push(dev.close);
+      return dev.install;
+    },
+    async closeServer() {
+      await shutdowns.shift()?.();
     },
   };
 

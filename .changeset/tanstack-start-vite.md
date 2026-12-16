@@ -6,4 +6,4 @@ Import the `nestBoot()` Vite plugin from `@nest-boot/tanstack-start` to run Nest
 
 Replace `TanStackStartModule` with `RequestContextModule` for request-scoped service resolution. Configure `clientDirectory` on `nestBoot()` and move custom context creation to `web/server.ts`. Static files now take priority over matching backend routes and bypass managed middleware. Export `createApp` and `listen` from `src/main.ts`, run `vite build`, then start `node dist/server/server.js`.
 
-In development, a failed Nest startup returns an error to the waiting requests. The next request can start Nest again without editing a file or restarting Vite.
+Vite waits for Nest shutdown hooks to finish when the development server restarts or closes. A failed Nest startup returns an error to the waiting requests. The next request can start Nest again without editing a file or restarting Vite.

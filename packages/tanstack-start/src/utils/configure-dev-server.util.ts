@@ -12,7 +12,7 @@ type CreateApp = () => Promise<INestApplication>;
  * Installs Nest after Vite's static and HMR middleware.
  * @param server - Vite development server.
  * @param main - Resolved Nest entry file.
- * @returns A hook to install after Vite's own middleware.
+ * @returns Hooks to install the middleware and await Nest shutdown.
  */
 export function configureDevServer(server: ViteDevServer, main: string) {
   // Reload Start independently so page edits keep the Nest application alive.
@@ -25,16 +25,18 @@ export function configureDevServer(server: ViteDevServer, main: string) {
     },
   };
 
+  let closed = false;
   let current:
     | { createApp: CreateApp; app: Promise<INestApplication> }
     | undefined;
 
-  const bootstrap = async (
-    createApp: CreateApp,
-    previous?: Promise<INestApplication>,
-  ) => {
-    const old = await previous?.catch(() => undefined);
-    await old?.close();
+  const closeApp = async () => {
+    const app = await current?.app.catch(() => undefined);
+    await app?.close();
+  };
+
+  const bootstrap = async (createApp: CreateApp) => {
+    await closeApp();
     const app = await createApp();
     try {
       configureStart(app, serverEntry);
@@ -45,15 +47,19 @@ export function configureDevServer(server: ViteDevServer, main: string) {
     }
   };
 
-  const getHandler = async (): Promise<RequestListener> => {
+  const getApp = async (): Promise<INestApplication | undefined> => {
     const { createApp }: { createApp?: CreateApp } =
       await server.ssrLoadModule(main);
+    // Vite can close while evaluating the entry, before any bootstrap exists.
+    if (closed) {
+      return;
+    }
     if (typeof createApp !== "function") {
       throw new TypeError(`Expected ${main} to export createApp().`);
     }
     // All requests after the same edit share one in-flight bootstrap.
     if (current?.createApp !== createApp) {
-      const app = bootstrap(createApp, current?.app).catch((error: unknown) => {
+      const app = bootstrap(createApp).catch((error: unknown) => {
         // A backend edit may already have started a newer application.
         if (current?.app === app) {
           current = undefined;
@@ -62,21 +68,29 @@ export function configureDevServer(server: ViteDevServer, main: string) {
       });
       current = { createApp, app };
     }
-    const app = await current.app;
-    return app.getHttpAdapter().getInstance() as RequestListener;
+    return await current.app;
   };
 
-  server.httpServer?.once("close", () => {
-    void current?.app.then((app) => app.close()).catch(console.error);
-  });
-
-  return () => {
-    server.middlewares.use((req, res, next) => {
-      void getHandler()
-        .then((handler) => {
-          handler(req, res);
-        })
-        .catch(next);
-    });
+  return {
+    close: async () => {
+      closed = true;
+      await closeApp();
+    },
+    install: () => {
+      server.middlewares.use((req, res, next) => {
+        void getApp()
+          .then((app) => {
+            if (!app || closed) {
+              next();
+              return;
+            }
+            const handler = app
+              .getHttpAdapter()
+              .getInstance() as RequestListener;
+            handler(req, res);
+          })
+          .catch(next);
+      });
+    },
   };
 }
