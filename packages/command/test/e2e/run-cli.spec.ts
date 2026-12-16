@@ -161,6 +161,34 @@ it("runs a Nest command with decorator metadata, aliases, dynamic imports and a 
   expect(result.stdout).toContain("CLOSED");
 });
 
+it("cleans up the database import hook on failure and preserves a custom provider", () => {
+  installVite();
+  write(
+    "src/cli.ts",
+    `await globalThis.dynamicImportProvider(new URL("./seed.ts", import.meta.url).href);`,
+  );
+  write("src/seed.ts", "throw new Error('Seeder failed');");
+  const result = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+      import assert from "node:assert/strict";
+      import { runCli } from "@nest-boot/command";
+      await assert.rejects(runCli(), /Seeder failed/);
+      assert.equal(globalThis.dynamicImportProvider, undefined);
+      const custom = async () => {};
+      globalThis.dynamicImportProvider = custom;
+      await runCli();
+      assert.equal(globalThis.dynamicImportProvider, custom);
+    `,
+    ],
+    { cwd: project, encoding: "utf8", timeout: 15_000 },
+  );
+  expect(result.status, result.stderr + result.stdout).toBe(0);
+});
+
 it("prefers built output in production and supports standalone dist/cli.js execution", () => {
   cpSync(join(testApplication, "src"), join(project, "src"), {
     recursive: true,
