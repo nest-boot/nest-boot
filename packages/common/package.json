@@ -44,7 +44,6 @@
     "@nest-boot/tsconfig": "workspace:^",
     "@nestjs/common": "^12.6.2",
     "@nestjs/core": "^12.6.2",
-    "@nestjs/platform-express": "^12.6.2",
     "@nestjs/testing": "^12.6.2",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^5.1.1",

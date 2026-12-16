@@ -4,7 +4,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { RequestContext } from "@nest-boot/request-context";
+import {
+  RequestContext,
+  RequestContextModule,
+} from "@nest-boot/request-context";
 import {
   Controller,
   Get,
@@ -16,7 +19,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { RequestHandler } from "express";
 
-import { TanStackStartModule } from "../../src/index.js";
+import { configureStart } from "../../src/runtime.js";
 
 @Controller()
 class ApiController {
@@ -52,107 +55,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
     await writeFile(join(directory, "asset.txt"), "client");
     await writeFile(join(directory, "asset-collision.txt"), "static");
     const moduleRef = await Test.createTestingModule({
-      imports: [
-        TanStackStartModule,
-        TanStackStartModule.forRootAsync({
-          useFactory: () => ({
-            clientDirectory: directory,
-            maxRequestBodySize: 32,
-            createContext: () => ({ id: RequestContext.id }),
-            serverEntry: {
-              async fetch(request: Request, { context }: { context: object }) {
-                const { pathname, search } = new URL(request.url);
-                if (pathname === "/url") {
-                  return new Response(request.url);
-                }
-                if (pathname === "/vary") {
-                  return new Response(null, {
-                    headers: { vary: "origin, Accept-Encoding" },
-                  });
-                }
-                if (pathname === "/early-error" || pathname === "/late-error") {
-                  return new Response(
-                    new ReadableStream({
-                      async start(controller) {
-                        if (pathname === "/late-error") {
-                          controller.enqueue(new TextEncoder().encode("first"));
-                          await failStream.promise;
-                        }
-                        controller.error(
-                          new NotFoundException("Render failed"),
-                        );
-                      },
-                    }),
-                    {
-                      headers: { "set-cookie": "render=1", "x-render": "yes" },
-                    },
-                  );
-                }
-                if (pathname === "/stream") {
-                  return new Response(
-                    new ReadableStream({
-                      async start(controller) {
-                        controller.enqueue(new TextEncoder().encode("first"));
-                        await gate.promise;
-                        controller.enqueue(new TextEncoder().encode("last"));
-                        controller.close();
-                      },
-                    }),
-                  );
-                }
-                if (pathname === "/slow") {
-                  const chunk = new Uint8Array(128 * 1024);
-                  return new Response(
-                    new ReadableStream({
-                      pull(controller) {
-                        controller.enqueue(chunk);
-                      },
-                      cancel() {
-                        slowCancelled.resolve(undefined);
-                      },
-                    }),
-                  );
-                }
-                if (pathname === "/cancel") {
-                  request.signal.addEventListener("abort", () => {
-                    aborted.resolve(undefined);
-                  });
-                  return new Response(
-                    new ReadableStream({
-                      start(controller) {
-                        controller.enqueue(new Uint8Array([1]));
-                      },
-                      cancel() {
-                        cancelled.resolve(undefined);
-                      },
-                    }),
-                  );
-                }
-                if (pathname === "/redirect") {
-                  return new Response(null, {
-                    status: 302,
-                    headers: [
-                      ["location", "/"],
-                      ["set-cookie", "a=1"],
-                      ["set-cookie", "b=2"],
-                    ],
-                  });
-                }
-                if (request.method === "POST") {
-                  return new Response(await request.text());
-                }
-                await Promise.resolve();
-                return Response.json({
-                  pathname,
-                  search,
-                  context,
-                  id: RequestContext.id,
-                });
-              },
-            },
-          }),
-        }),
-      ],
+      imports: [RequestContextModule],
       controllers: [ApiController],
       providers: [
         {
@@ -172,6 +75,98 @@ describe("TanStack Start on the Nest Express adapter", () => {
     app = moduleRef.createNestApplication<NestExpressApplication>({
       rawBody: true,
     });
+    configureStart(
+      app,
+      {
+        async fetch(request) {
+          const { pathname, search } = new URL(request.url);
+          if (pathname === "/url") {
+            return new Response(request.url);
+          }
+          if (pathname === "/vary") {
+            return new Response(null, {
+              headers: { vary: "origin, Accept-Encoding" },
+            });
+          }
+          if (pathname === "/early-error" || pathname === "/late-error") {
+            return new Response(
+              new ReadableStream({
+                async start(controller) {
+                  if (pathname === "/late-error") {
+                    controller.enqueue(new TextEncoder().encode("first"));
+                    await failStream.promise;
+                  }
+                  controller.error(new NotFoundException("Render failed"));
+                },
+              }),
+              {
+                headers: { "set-cookie": "render=1", "x-render": "yes" },
+              },
+            );
+          }
+          if (pathname === "/stream") {
+            return new Response(
+              new ReadableStream({
+                async start(controller) {
+                  controller.enqueue(new TextEncoder().encode("first"));
+                  await gate.promise;
+                  controller.enqueue(new TextEncoder().encode("last"));
+                  controller.close();
+                },
+              }),
+            );
+          }
+          if (pathname === "/slow") {
+            const chunk = new Uint8Array(128 * 1024);
+            return new Response(
+              new ReadableStream({
+                pull(controller) {
+                  controller.enqueue(chunk);
+                },
+                cancel() {
+                  slowCancelled.resolve(undefined);
+                },
+              }),
+            );
+          }
+          if (pathname === "/cancel") {
+            request.signal.addEventListener("abort", () => {
+              aborted.resolve(undefined);
+            });
+            return new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(new Uint8Array([1]));
+                },
+                cancel() {
+                  cancelled.resolve(undefined);
+                },
+              }),
+            );
+          }
+          if (pathname === "/redirect") {
+            return new Response(null, {
+              status: 302,
+              headers: [
+                ["location", "/"],
+                ["set-cookie", "a=1"],
+                ["set-cookie", "b=2"],
+              ],
+            });
+          }
+          if (request.method === "POST") {
+            return new Response(await request.text());
+          }
+          await Promise.resolve();
+          return Response.json({
+            pathname,
+            search,
+            id: RequestContext.id,
+          });
+        },
+      },
+      directory,
+    );
     app.set("trust proxy", "loopback");
     app.use(((req, res, next) => {
       if (req.path === "/auth/session") {
@@ -194,13 +189,12 @@ describe("TanStack Start on the Nest Express adapter", () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  it("runs controllers and late adapter routes before assets and Start", async () => {
+  it("runs controllers and late adapter routes before Start", async () => {
     for (const path of [
       "/api",
       "/api/users",
       "/.well-known/jwks.json",
       "/health",
-      "/asset-collision.txt",
     ]) {
       expect(await (await fetch(url + path)).text()).toBe("nest");
     }
@@ -226,8 +220,24 @@ describe("TanStack Start on the Nest Express adapter", () => {
     }
   });
 
-  it("serves client files, preserves request URLs and isolates concurrent contexts", async () => {
-    expect(await (await fetch(url + "/asset.txt")).text()).toBe("client");
+  it("serves files ahead of middleware and matching controllers", async () => {
+    using contexts = vi.spyOn(RequestContext, "run");
+    for (const [path, expected] of [
+      ["/asset.txt", "client"],
+      ["/asset-collision.txt", "static"],
+    ]) {
+      const response = await fetch(url + path);
+      expect(await response.text()).toBe(expected);
+      expect(response.headers.has("set-cookie")).toBe(false);
+    }
+    expect(contexts).not.toHaveBeenCalled();
+    const missing = await fetch(url + "/missing.txt");
+    expect(contexts).toHaveBeenCalledOnce();
+    expect(missing.headers.get("set-cookie")).toBe("nest=1");
+    expect(await missing.json()).toMatchObject({ pathname: "/missing.txt" });
+  });
+
+  it("preserves request URLs and isolates concurrent contexts", async () => {
     await Promise.all(
       ["one", "two"].map(async (id) => {
         const result = await fetch(url + "/projects/a?x=%2F", {
@@ -236,7 +246,6 @@ describe("TanStack Start on the Nest Express adapter", () => {
         expect(await result.json()).toEqual({
           pathname: "/projects/a",
           search: "?x=%2F",
-          context: { id },
           id,
         });
       }),
@@ -282,7 +291,7 @@ describe("TanStack Start on the Nest Express adapter", () => {
     await expect(reader.read()).rejects.toThrow();
   });
 
-  it("preserves raw JSON and rejects oversized server function bodies", async () => {
+  it("preserves raw JSON and respects the Express JSON parser limit", async () => {
     const post = (body: string) =>
       fetch(url + "/_serverFn/example", {
         method: "POST",
@@ -291,27 +300,27 @@ describe("TanStack Start on the Nest Express adapter", () => {
       });
     const body = '{ "value": 2 }';
     expect(await (await post(body)).text()).toBe(body);
-    expect((await post(JSON.stringify({ value: "x".repeat(32) }))).status).toBe(
-      413,
-    );
+    expect(
+      (await post(JSON.stringify({ value: "x".repeat(128 * 1024) }))).status,
+    ).toBe(413);
   });
 
-  it("limits streamed request bodies even without a content length", async () => {
-    const init = {
-      method: "POST",
-      body: new ReadableStream<Uint8Array>({
-        start(controller) {
-          controller.enqueue(new Uint8Array(16));
-          controller.enqueue(new Uint8Array(17));
-          controller.close();
-        },
-      }),
-      duplex: "half",
-    } as const;
-    const response = await fetch(url + "/upload", init);
-    expect(response.status).toBe(413);
-    await response.body?.cancel();
-  });
+  it.each(["fixed", "chunked"])(
+    "forwards a %s upload larger than one MiB to Start intact",
+    async (mode) => {
+      const payload = "x".repeat(1024 * 1024 + 1);
+      const body = mode === "fixed" ? payload : new Blob([payload]).stream();
+      const init = {
+        method: "POST",
+        headers: { "content-type": "application/octet-stream" },
+        body,
+        duplex: "half",
+      } as const;
+      const response = await fetch(url + "/upload", init);
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(payload);
+    },
+  );
 
   it("preserves redirects and all upstream and Start cookies", async () => {
     const response = await fetch(url + "/redirect", { redirect: "manual" });
@@ -356,19 +365,15 @@ it("provides request context outside a global prefix without prefix exclusions",
   }
   const ref = await Test.createTestingModule({
     controllers: [ItemsController],
-    imports: [
-      TanStackStartModule.forRoot({
-        clientDirectory: false,
-        serverEntry: {
-          fetch: (request) =>
-            new Response(RequestContext.id, {
-              headers: { "x-request-url": request.url },
-            }),
-        },
-      }),
-    ],
+    imports: [RequestContextModule],
   }).compile();
   const app = ref.createNestApplication();
+  configureStart(app, {
+    fetch: (request) =>
+      new Response(RequestContext.id, {
+        headers: { "x-request-url": request.url },
+      }),
+  });
   app.setGlobalPrefix("api");
   try {
     await app.listen(0, "127.0.0.1");
@@ -383,21 +388,6 @@ it("provides request context outside a global prefix without prefix exclusions",
     });
     expect(await page.text()).toBe("global");
     expect(page.headers.get("x-request-url")).toBe(url + "/page");
-  } finally {
-    await app.close();
-  }
-});
-
-it("keeps static imports passive", async () => {
-  const ref = await Test.createTestingModule({
-    imports: [TanStackStartModule],
-  }).compile();
-  const app = ref.createNestApplication();
-  try {
-    await app.listen(0, "127.0.0.1");
-    const response = await fetch(await app.getUrl());
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ message: "Cannot GET /" });
   } finally {
     await app.close();
   }

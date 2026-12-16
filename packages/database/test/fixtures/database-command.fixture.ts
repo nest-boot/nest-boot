@@ -11,7 +11,6 @@ import { CommandFactory, CommandModule } from "@nest-boot/command";
 import { Module } from "@nestjs/common";
 
 import { DatabaseModule } from "../../src/database.module.js";
-import { useCommandTestingModule } from "./command-testing-module.fixture.js";
 
 class CommandRecord {
   id!: number;
@@ -93,7 +92,6 @@ interface FixtureOptions {
  * @returns Command runner, database inspection helpers, and cleanup.
  */
 export async function databaseCommandFixture(options: FixtureOptions = {}) {
-  const bootstrap = useCommandTestingModule();
   const directory = await mkdtemp(join(tmpdir(), "nb-database-"));
   await symlink(
     resolve(dirname(fileURLToPath(import.meta.url)), "../../node_modules"),
@@ -234,7 +232,6 @@ export async function databaseCommandFixture(options: FixtureOptions = {}) {
       return names[0].replace(/\.js$/, "");
     },
     close: async () => {
-      bootstrap.mockRestore();
       await closeInspector();
       await rm(directory, { recursive: true, force: true });
     },

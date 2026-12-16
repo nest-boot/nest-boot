@@ -6,7 +6,7 @@ Buffer early startup logs and resolve the transient `Logger` once the container 
 
 ```ts
 import { Logger } from "@nest-boot/logger";
-import { NestFactory } from "@nest-boot/common";
+import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 

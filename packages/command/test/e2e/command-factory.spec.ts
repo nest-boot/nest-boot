@@ -2,10 +2,8 @@ import "reflect-metadata";
 
 import { Writable } from "node:stream";
 
-import { NestFactory } from "@nest-boot/common";
 import { RequestContext } from "@nest-boot/request-context";
 import { Inject, Injectable, Module } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
 import { Builtins, UsageError } from "clipanion";
 
 import {
@@ -87,22 +85,12 @@ function capture() {
 let previousExitCode: typeof process.exitCode;
 
 beforeEach(() => {
-  vi.spyOn(NestFactory, "createApplicationContext").mockImplementation(
-    async (root) => {
-      if (!("module" in root)) {
-        throw new Error("Expected a dynamic command root module");
-      }
-      const app = await Test.createTestingModule({ imports: [root] }).compile();
-      return await app.init();
-    },
-  );
   previousExitCode = process.exitCode;
   events.length = 0;
   calls.length = 0;
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
   process.exitCode = previousExitCode;
 });
 

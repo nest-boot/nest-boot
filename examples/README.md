@@ -31,7 +31,7 @@ docker build -f examples/tanstack-start/Dockerfile -t nest-boot-tanstack-start .
 docker run --rm -p 127.0.0.1:3101:3101 nest-boot-tanstack-start
 ```
 
-The build runs Nest first because it clears `dist`, then Vite writes browser assets to `dist/web/client` and the SSR handler to `dist/web/server`. Keep the entire `dist` directory alongside `package.json` and the production dependencies. Run `node dist/main.js` from the directory containing `package.json` to serve both the API and the web app.
+The `nestBoot()` Vite plugin builds the browser assets in `dist/client` and the Node server in `dist/server` in one pass. Keep the entire `dist` directory alongside `package.json` and the production dependencies, including `@nest-boot/tanstack-start`. Run `node dist/server/server.js` to serve both the API and the web app.
 
 The image sets `HOST=0.0.0.0` and `PORT=3101`. Outside Docker the example defaults to `127.0.0.1:3101`.
 

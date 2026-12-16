@@ -13,7 +13,7 @@
 
 ## Core Architectural Invariants
 
-- **Bootstrap**: Import `NestFactory` from `@nest-boot/common`. Use one bootstrap attempt per process, including CLI commands such as `nb repl`.
+- **Bootstrap**: Import `NestFactory` from `@nestjs/core`.
 
 - **Native ESM & File Budget**: Always include explicit `.js` extensions on relative (`./`, `../`) and `@/` path-alias imports. Keep source files `<= 500` lines (`max-lines`).
 - **4-Layer Application Boundaries (`src/app/<domain>/`)**: `Entry (controllers, resolvers, processors, schedulers, commands, agents, tools, workflows, steps)` -> `services/` -> `repositories/` -> `Model (entities, dtos, enums, schemas, interfaces, types, connections)`. Pure `utils/` and Mastra AI providers must never inject repositories or MikroORM runtime handles (`EntityManager`, `MikroORM`); delegate persistence to `services/`.

@@ -23,4 +23,4 @@ COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /workspace/examples/tanstack-start/dist ./dist
 USER node
 EXPOSE 3101
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/server/server.js"]

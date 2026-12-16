@@ -1,8 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 const modes = [
-  { name: "production", port: 45011, command: "node dist/main.js" },
-  { name: "development", port: 45012, command: "node dist/main.js --dev" },
+  { name: "production", port: 45011, command: "pnpm start" },
+  { name: "development", port: 45012, command: "pnpm dev" },
 ];
 
 export default defineConfig({

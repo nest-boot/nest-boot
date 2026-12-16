@@ -47,7 +47,6 @@
     "@mikro-orm/sql": "7.2.13",
     "@nest-boot/auth": "workspace:^",
     "@nest-boot/command": "workspace:^",
-    "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
     "@nest-boot/crypt": "workspace:^",
     "@nest-boot/custom-field": "workspace:^",

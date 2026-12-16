@@ -1,7 +1,10 @@
-import { NestFactory } from "@nest-boot/common";
 import { RequestContext } from "@nest-boot/request-context";
 import type { DynamicModule, Type } from "@nestjs/common";
-import { ModuleRef, type NestApplicationContext } from "@nestjs/core";
+import {
+  ModuleRef,
+  type NestApplicationContext,
+  NestFactory,
+} from "@nestjs/core";
 import { Builtins, Cli } from "clipanion";
 
 import { CommandModule } from "./command.module.js";
@@ -13,7 +16,6 @@ import type { CommandFactoryOptions } from "./interfaces/command-factory-options
 export class CommandFactory {
   /**
    * Executes commands declared in the root module and its imported modules.
-   * Called once by the CLI bootstrap in each process.
    * @param rootModule - Application module containing or importing command providers.
    * @param options - Arguments, help configuration and Nest settings.
    * @returns The command exit code, also assigned to process.exitCode.
