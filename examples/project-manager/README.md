@@ -19,9 +19,10 @@ pnpm --filter @nest-boot/example-project-manager dev
 
 Open `http://localhost:3000`. The `nestBoot()` Vite plugin loads `src/main.ts`
 on demand and reloads Nest after backend edits. Vite handles frontend HMR
-and runs GraphQL Codegen at startup and when `schema.gql` or operations in
-`web/` change. Run `pnpm codegen` in the example directory to refresh the
-checked-in files under `web/gql/` without starting Vite.
+and runs GraphQL Codegen at startup, when `schema.gql` changes, and when you
+add or edit files containing GraphQL operations under `web/`. After deleting
+an operation file, run `pnpm codegen` in the example directory to refresh
+`web/gql/` immediately or wait for the next generation.
 The UI uses client-side rendering. Static files take priority, followed by
 Nest routes and then the TanStack Start handler.
 
