@@ -5,7 +5,7 @@ description: Configure and use authentication, multi-workspace tenancy, three-ti
 
 # Nest Boot v8 Authentication, Workspaces, API Keys & CASL (`@nest-boot/auth`)
 
-`@nest-boot/auth` (`^8.8.0`) unifies Better Auth (`^1.7.30`), built-in MikroORM entities, GraphQL resolvers/connections, workspace multi-tenancy, three-tier API keys, CASL (`^7.0.0`) authorization, and PostgreSQL RLS session variables in a single `AuthModule`.
+`@nest-boot/auth` (`^8.8.0`) installs Better Auth and integrates it with built-in MikroORM entities, GraphQL resolvers/connections, workspace multi-tenancy, three-tier API keys, CASL (`^7.0.0`) authorization, and PostgreSQL RLS session variables in a single `AuthModule`.
 
 > **v8 consolidation note**: `@nest-boot/auth-graphql`, `AuthGraphQLModule`, `withAuthDatabaseConfig()`, `Base*` replacement entities, `assertCan`, and `getAbility` are removed in v8. `AuthModule` auto-registers its enabled concrete entities via `DatabaseModule.forFeatureAsync()`, installs `AuthGuard` as a global `APP_GUARD`, and wires `AuthMiddleware` automatically.
 

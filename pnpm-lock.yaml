@@ -365,9 +365,6 @@ importers:
       ai:
         specifier: 7.0.177
         version: 7.0.177
-      better-auth:
-        specifier: ^1.7.30
-        version: 1.7.30
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -775,6 +772,9 @@ importers:
       '@nest-boot/jwt':
         specifier: workspace:^
         version: link:../jwt
+      better-auth:
+        specifier: 1.7.30
+        version: 1.7.30
       cookie:
         specifier: ^2.0.1
         version: 2.0.1
@@ -854,9 +854,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.1
         version: 5.1.1
-      better-auth:
-        specifier: ^1.7.30
-        version: 1.7.30
       express:
         specifier: ^5.3.0
         version: 5.3.0

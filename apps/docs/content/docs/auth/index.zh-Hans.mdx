@@ -14,7 +14,7 @@ description: "统一封装身份认证、多租户工作区、三级 API Key、C
 
 ## 安装
 
-安装 `@nest-boot/auth` 及其所需的 Nest Boot、MikroORM、GraphQL、Better Auth、CASL 与 Zod 同级依赖（Peer Dependencies）：
+`@nest-boot/auth` 会安装 Better Auth 和配套的 OAuth 插件。仅当应用代码直接导入 `better-auth` 时，才需要在应用中显式安装它。
 
 ```bash
 pnpm add @nest-boot/auth \
@@ -34,7 +34,6 @@ pnpm add @nest-boot/auth \
   @mikro-orm/sql \
   @nestjs/apollo \
   @nestjs/graphql \
-  better-auth \
   graphql \
   zod
 ```

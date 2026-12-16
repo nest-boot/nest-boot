@@ -8,6 +8,9 @@ The example's handwritten `Initial` migration creates roles and default
 privileges; generated migrations create and evolve tables and RLS policies.
 Apply the complete migration sequence to a fresh database.
 
+`@nest-boot/auth` installs Better Auth alongside its OAuth plugins. Declare
+`better-auth` in the application only if you import it directly.
+
 ## HTTP paths
 
 Better Auth uses the absolute path `/api/auth` by default. Both `forRoot()`
