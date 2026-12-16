@@ -13,7 +13,14 @@ export class CreateWorkspaceCustomViewInput {
   @Field(() => WorkspaceCustomViewResourceType, {
     description: "List resource to which this configuration applies.",
   })
-  @ZodField((z) => z.enum(WorkspaceCustomViewResourceType))
+  @ZodField((z) =>
+    z
+      .string()
+      .refine(
+        (key) => Object.hasOwn(WorkspaceCustomViewResourceType, key),
+        "Unknown workspace view resource",
+      ),
+  )
   resourceType!: string;
 
   @Field(() => String, { description: "Display name of the view." })

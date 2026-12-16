@@ -2,10 +2,18 @@ import { mixinUser } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import { ObjectType } from "@nest-boot/graphql";
 import { ConnectionBuilder } from "@nest-boot/graphql-connection";
+import { toZodSchema } from "@nest-boot/validator";
 import { DiscoveryModule } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "../../src/custom-view.constants.js";
+import { CreateUserCustomViewInput } from "../../src/dtos/create-user-custom-view.input.js";
+import { CreateWorkspaceCustomViewInput } from "../../src/dtos/create-workspace-custom-view.input.js";
+import {
+  CustomViewResourceType,
+  UserCustomViewResourceType,
+  WorkspaceCustomViewResourceType,
+} from "../../src/enums/custom-view-resource-type.enum.js";
 import { CustomViewRegistryService } from "../../src/services/custom-view-registry.service.js";
 import { describeViewResource } from "../../src/utils/describe-view-resource.util.js";
 
@@ -41,11 +49,23 @@ it("rejects distinct connections with the same resource key", async () => {
   ).rejects.toThrow("Duplicate custom view resource: TASK");
 });
 
-it("requires stable resource enums across bootstraps", async () => {
-  await (await compile(task)).close();
-  await (await compile(task)).close();
-  await expect(compile(archive)).rejects.toThrow(/resources have changed/);
-  await expect(compile(task, archive)).rejects.toThrow(
-    /resources have changed/,
-  );
+it("replaces all three enums and keeps cached input validation in sync", async () => {
+  await (await compile(task, { ...archive, scope: "workspace" })).close();
+  const user = toZodSchema(CreateUserCustomViewInput);
+  const workspace = toZodSchema(CreateWorkspaceCustomViewInput);
+  const input = { name: "Saved", resourceType: "ARCHIVE", definition: {} };
+  expect(Object.keys(CustomViewResourceType)).toEqual(["ARCHIVE", "TASK"]);
+  expect(user.safeParse(input).success).toBe(false);
+  expect(workspace.safeParse(input).success).toBe(true);
+
+  await (await compile(archive)).close();
+  expect(Object.keys(CustomViewResourceType)).toEqual(["ARCHIVE"]);
+  expect(Object.keys(UserCustomViewResourceType)).toEqual(["ARCHIVE"]);
+  expect(Object.keys(WorkspaceCustomViewResourceType)).toEqual([]);
+  expect(user.safeParse(input).success).toBe(true);
+  expect(workspace.safeParse(input).success).toBe(false);
+
+  await (await compile()).close();
+  expect(Object.keys(CustomViewResourceType)).toEqual([]);
+  expect(user.safeParse(input).success).toBe(false);
 });

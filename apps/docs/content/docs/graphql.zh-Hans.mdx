@@ -93,6 +93,26 @@ registerEnumType(IssueState, {
 });
 ```
 
+### 动态枚举
+
+如果枚举成员由各功能模块的注册结果决定，在模块顶层调用一次 `createDynamicEnumType()`。将元组的第一个元素用于 `@Field(() => OwnerType)`。收集完注册信息后，在生成 schema 前调用第二个元素，传入完整的成员列表。
+
+```typescript
+import { createDynamicEnumType } from "@nest-boot/graphql";
+
+export const [OwnerType, setOwnerTypeMembers] = createDynamicEnumType({
+  name: "OwnerType",
+  description: "Resources that can own a record.",
+});
+
+setOwnerTypeMembers([
+  { name: "ISSUE", value: "Issue", description: "An issue." },
+  { name: "PROJECT", value: "Project", description: "A project." },
+]);
+```
+
+更新函数会先校验成员名，再替换全部成员和描述。下次只传入 `ISSUE` 时，新 schema 会移除 `PROJECT`，已生成的 schema 仍保留原成员。只有下一个 schema 不再引用该枚举时，才可以传入空列表。枚举对象由各次构建共享，使用不同成员集合的 schema 需要依次构建。
+
 ### 输入校验（`@InputType` + `@ZodField`）
 
 将 `@nest-boot/graphql` 的 `@InputType()`、`@Field()` 与 [`@nest-boot/validator`](/docs/validator) 的 `@ZodField`、`ZodPartialType` 搭配使用：

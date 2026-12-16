@@ -1,8 +1,10 @@
 import type { DiscoveryService } from "@nestjs/core";
+import { underscore } from "inflection";
 
 import { CUSTOM_FIELD_FEATURE_OWNERS } from "../custom-field.constants.js";
+import { setCustomFieldOwnerTypeMembers } from "../enums/custom-field-owner-type.enum.js";
+import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.schema.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
-import { registerCustomFieldOwnerEnum } from "./register-custom-field-owner-enum.util.js";
 
 /**
  * Collects the feature registrations visible to this Nest application.
@@ -25,6 +27,17 @@ export function collectCustomFieldOwners(discoveryService: DiscoveryService) {
       entities.set(key, registration);
     }
   }
-  registerCustomFieldOwnerEnum(entities.keys());
+  if (!entities.size) {
+    throw new Error(
+      "Register at least one custom field owner with CustomFieldModule.forFeature([Owner]).",
+    );
+  }
+  setCustomFieldOwnerTypeMembers(
+    Array.from(entities.keys(), (owner) => ({
+      name: underscore(customFieldOwnerNameSchema.parse(owner)).toUpperCase(),
+      value: owner,
+      description: `Custom fields attached to \`${owner}\` resources.`,
+    })),
+  );
   return entities;
 }
