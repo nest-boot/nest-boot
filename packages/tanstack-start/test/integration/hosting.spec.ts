@@ -387,3 +387,18 @@ it("provides request context outside a global prefix without prefix exclusions",
     await app.close();
   }
 });
+
+it("keeps static imports passive", async () => {
+  const ref = await Test.createTestingModule({
+    imports: [TanStackStartModule],
+  }).compile();
+  const app = ref.createNestApplication();
+  try {
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch(await app.getUrl());
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ message: "Cannot GET /" });
+  } finally {
+    await app.close();
+  }
+});
