@@ -1,14 +1,12 @@
 import type { RequestListener } from "node:http";
 
 import type { INestApplication } from "@nestjs/common";
-// eslint-disable-next-line nest-boot/common-no-direct-nest-factory -- Vite reloads the application in the same development process.
-import { NestFactory } from "@nestjs/core";
 import type { ServerEntry } from "@tanstack/react-start/server-entry";
 import type { ViteDevServer } from "vite";
 
 import { configureStart } from "./configure-start.util.js";
 
-type CreateApp = (factory: typeof NestFactory) => Promise<INestApplication>;
+type CreateApp = () => Promise<INestApplication>;
 
 /**
  * Installs Nest after Vite's static and HMR middleware.
@@ -37,7 +35,7 @@ export function configureDevServer(server: ViteDevServer, main: string) {
   ) => {
     const old = await previous?.catch(() => undefined);
     await old?.close();
-    const app = await createApp(NestFactory);
+    const app = await createApp();
     try {
       configureStart(app, serverEntry);
       return await app.init();

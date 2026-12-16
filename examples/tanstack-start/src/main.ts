@@ -1,19 +1,17 @@
-import { NestFactory } from "@nest-boot/common";
 import type { INestApplication } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
 /**
  * Configures the HTTP application before initialization.
- * @param factory - Application factory for the current process.
  * @returns The configured Nest application.
  */
-export async function createApp(factory = NestFactory) {
-  const app = await factory.create(AppModule, {
+export async function createApp() {
+  return await NestFactory.create(AppModule, {
     rawBody: true,
     abortOnError: false,
   });
-  return app;
 }
 
 /**

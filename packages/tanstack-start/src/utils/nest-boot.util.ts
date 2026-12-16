@@ -32,7 +32,7 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
           external:
             config.ssr?.external === true
               ? true
-              : ["@nest-boot/common", "@nest-boot/request-context", runtimeId],
+              : ["@nest-boot/request-context", runtimeId],
         },
         environments:
           command === "build"

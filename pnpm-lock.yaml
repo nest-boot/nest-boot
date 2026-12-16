@@ -492,9 +492,6 @@ importers:
       '@nest-boot/command':
         specifier: workspace:^
         version: link:../../../packages/command
-      '@nest-boot/common':
-        specifier: workspace:^
-        version: link:../../../packages/common
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../../../packages/config
@@ -712,9 +709,6 @@ importers:
       '@base-ui/react':
         specifier: ^1.8.0
         version: 1.8.0
-      '@nest-boot/common':
-        specifier: workspace:^
-        version: link:../../packages/common
       '@nest-boot/middleware':
         specifier: workspace:^
         version: link:../../packages/middleware
@@ -946,9 +940,6 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
     devDependencies:
-      '@nest-boot/common':
-        specifier: workspace:^
-        version: link:../common
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint
@@ -1001,9 +992,6 @@ importers:
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
-        version: 12.6.2
-      '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/testing':

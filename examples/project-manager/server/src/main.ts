@@ -1,6 +1,6 @@
-import { NestFactory } from '@nest-boot/common';
 import { ConfigService } from '@nest-boot/config';
 import { Logger } from '@nest-boot/logger';
+import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from '@/app/app.module.js';
 

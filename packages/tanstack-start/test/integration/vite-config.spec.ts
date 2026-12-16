@@ -50,7 +50,6 @@ it.each([
       expect(config.ssr.external).toEqual(
         expect.arrayContaining([
           "custom-package",
-          "@nest-boot/common",
           "@nest-boot/request-context",
           "@nest-boot/tanstack-start/runtime",
         ]),

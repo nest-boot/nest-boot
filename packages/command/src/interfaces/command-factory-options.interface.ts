@@ -1,4 +1,4 @@
-import { NestFactory } from "@nest-boot/common";
+import type { NestFactory } from "@nestjs/core";
 import type { BaseContext, CliOptions } from "clipanion";
 
 /** Programmatic command execution settings. */

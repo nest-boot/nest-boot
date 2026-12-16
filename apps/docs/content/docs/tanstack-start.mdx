@@ -38,17 +38,16 @@ export class AppModule {}
 Export `createApp` and `listen` from `src/main.ts`. Configure global pipes, interceptors and CORS in `createApp` for both development and production. Return the application before initialization so the plugin can attach the Start handler. Set `rawBody: true` to preserve request bodies after Express parsing. CLI application contexts skip the web build.
 
 ```ts title="src/main.ts"
-import { NestFactory } from "@nest-boot/common";
 import type { INestApplication } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
-export async function createApp(factory = NestFactory) {
-  const app = await factory.create(AppModule, {
+export async function createApp() {
+  return await NestFactory.create(AppModule, {
     rawBody: true,
     abortOnError: false,
   });
-  return app;
 }
 
 export async function listen(app: INestApplication) {
@@ -86,7 +85,7 @@ export default defineConfig({
 });
 ```
 
-Run `vite` locally. Vite owns the HTTP listener and hot updates. Page edits keep Nest running. After a backend edit, the next request closes the previous app and calls `createApp` again. The development plugin supplies Nest's native factory to allow repeated initialization in one process. Modules with process-wide metadata may retain earlier definitions. Restart Vite if necessary. Use this mode only in a trusted development environment.
+Run `vite` locally. Vite owns the HTTP listener and hot updates. Page edits keep Nest running. After a backend edit, the next request closes the previous app and calls `createApp` again. Modules with process-wide metadata may retain earlier definitions. Restart Vite if necessary. Use this mode only in a trusted development environment.
 
 For production run `vite build` once, then `node dist/server/server.js`. The generated entry calls `createApp` and `listen`. Nest owns the listener and serves assets from `dist/client`. The generated server imports `@nest-boot/tanstack-start/runtime`. Deploy the complete `dist` directory and keep `@nest-boot/tanstack-start` in production dependencies. Use `nestBoot({ clientDirectory: false })` for an external asset host. A custom directory resolves relative to the production process working directory.
 

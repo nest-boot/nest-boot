@@ -38,17 +38,16 @@ export class AppModule {}
 在 `src/main.ts` 导出 `createApp` 和 `listen`。将全局管道、拦截器和 CORS 配置放在 `createApp` 中，供开发和生产环境共用。返回应用后，插件会绑定 Start 处理器，再初始化应用。`rawBody: true` 会保留 Express 解析前的请求体。CLI 应用上下文无需加载 Web 构建产物。
 
 ```ts title="src/main.ts"
-import { NestFactory } from "@nest-boot/common";
 import type { INestApplication } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
-export async function createApp(factory = NestFactory) {
-  const app = await factory.create(AppModule, {
+export async function createApp() {
+  return await NestFactory.create(AppModule, {
     rawBody: true,
     abortOnError: false,
   });
-  return app;
 }
 
 export async function listen(app: INestApplication) {
@@ -86,7 +85,7 @@ export default defineConfig({
 });
 ```
 
-本地运行 `vite`，由 Vite 监听 HTTP 端口并提供热更新。修改页面时 Nest 应用保持运行。修改后端代码后，插件在下一次请求时关闭旧应用，再通过 `createApp` 创建新应用。开发插件传入 Nest 原生工厂，允许在同一进程中重新初始化。依赖进程级元数据的模块可能保留旧定义，必要时重启 Vite。仅在可信开发环境中使用。
+本地运行 `vite`，由 Vite 监听 HTTP 端口并提供热更新。修改页面时 Nest 应用保持运行。修改后端代码后，插件在下一次请求时关闭旧应用，再通过 `createApp` 创建新应用。依赖进程级元数据的模块可能保留旧定义，必要时重启 Vite。仅在可信开发环境中使用。
 
 生产环境运行一次 `vite build`，然后执行 `node dist/server/server.js`。插件生成的入口调用 `createApp` 和 `listen`，由 Nest 监听端口并提供 `dist/client` 中的静态资源。生成的服务端入口会加载 `@nest-boot/tanstack-start/runtime`。部署时保留完整的 `dist` 目录，并将 `@nest-boot/tanstack-start` 放在生产依赖中。使用外部静态资源服务时设置 `nestBoot({ clientDirectory: false })`。也可以传入自定义目录，生产进程从工作目录解析相对路径。
 
