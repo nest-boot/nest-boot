@@ -12,8 +12,10 @@ For job progress and history queries, see [Job History](/docs/job-history).
 Install `@nest-boot/queue` together with its runtime and CLI peer dependencies:
 
 ```bash
-pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context bullmq zod
+pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context zod
 ```
+
+`@nest-boot/queue` installs BullMQ and exports `UnrecoverableError` and the `JobProgress`, `JobState` and `JobSchedulerTemplateOptions` types. Add `bullmq` to your application only if you import it directly.
 
 ## Root Module Configuration
 

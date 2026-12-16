@@ -4,6 +4,12 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+catalogs:
+  default:
+    bullmq:
+      specifier: ^6.3.12
+      version: 6.3.12
+
 overrides:
   micromatch@4>picomatch: ^2.3.2
   ajv@8>fast-uri: ^3.1.8
@@ -362,9 +368,6 @@ importers:
       better-auth:
         specifier: ^1.7.30
         version: 1.7.30
-      bullmq:
-        specifier: ^6.3.12
-        version: 6.3.12
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -1626,9 +1629,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2
-      bullmq:
-        specifier: ^6.3.12
-        version: 6.3.12
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2283,7 +2283,7 @@ importers:
         specifier: ^5.1.1
         version: 5.1.1
       bullmq:
-        specifier: ^6.3.12
+        specifier: 'catalog:'
         version: 6.3.12
       eslint:
         specifier: ^9.39.3
@@ -2805,6 +2805,9 @@ importers:
       '@nest-boot/redis':
         specifier: workspace:^
         version: link:../redis
+      bullmq:
+        specifier: 'catalog:'
+        version: 6.3.12
       lodash-es:
         specifier: ^4.18.1
         version: 4.18.1
@@ -2842,9 +2845,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.1
         version: 5.1.1
-      bullmq:
-        specifier: ^6.3.12
-        version: 6.3.12
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -3071,7 +3071,7 @@ importers:
         specifier: ^5.1.1
         version: 5.1.1
       bullmq:
-        specifier: ^6.3.12
+        specifier: 'catalog:'
         version: 6.3.12
       eslint:
         specifier: ^9.39.3

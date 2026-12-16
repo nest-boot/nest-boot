@@ -4,6 +4,9 @@ packages:
   - examples/**
   - packages/**
 
+catalog:
+  bullmq: ^6.3.12
+
 onlyBuiltDependencies:
   - "@swc/core"
 

@@ -111,8 +111,10 @@ Every registered queue has a native QueueEvents reader, including producer-only
 applications. Readers listen for new events using BullMQ's default starting
 position, without startup replay. Use the read-only `queue.queueEvents` getter
 after application initialization and `queue.worker` after Worker startup.
-The framework creates and closes these transports. Import native classes from
-`bullmq` when needed.
+The framework creates and closes these transports. `@nest-boot/queue` installs
+BullMQ and exports `UnrecoverableError` and the `JobProgress`, `JobState` and
+`JobSchedulerTemplateOptions` types. Declare `bullmq` in your application only
+if your code imports it directly.
 
 ## Health checks
 

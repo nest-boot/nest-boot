@@ -12,8 +12,10 @@ description: "在 Redis 和 BullMQ 上定义、投递和消费类型安全的后
 安装 `@nest-boot/queue` 及其运行时与 CLI 对等依赖：
 
 ```bash
-pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context bullmq zod
+pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context zod
 ```
+
+`@nest-boot/queue` 会安装 BullMQ，并导出 `UnrecoverableError` 以及 `JobProgress`、`JobState` 和 `JobSchedulerTemplateOptions` 类型。仅当应用代码直接导入 `bullmq` 时，才需要在应用中显式安装它。
 
 ## 根模块配置
 

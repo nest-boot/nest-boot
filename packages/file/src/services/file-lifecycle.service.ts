@@ -2,13 +2,13 @@ import { basename } from "node:path";
 
 import { EntityManager, type FilterQuery, LockMode } from "@mikro-orm/core";
 import type { AuthAbility } from "@nest-boot/auth";
+import { UnrecoverableError } from "@nest-boot/queue";
 import {
   BadRequestException,
   Injectable,
   Logger,
   type Type,
 } from "@nestjs/common";
-import { UnrecoverableError } from "bullmq";
 
 import { File } from "../entities/file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";

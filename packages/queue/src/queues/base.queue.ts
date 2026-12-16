@@ -6,13 +6,13 @@ import {
   type Worker,
 } from "bullmq";
 
+import type { QueueOptions } from "../interfaces/queue-options.interface.js";
 import {
   QUEUE_EVENTS_REF,
   QUEUE_OPTIONS_BINDER,
   QUEUE_REF,
   WORKER_REF,
 } from "../queue.constants.js";
-import type { QueueOptions } from "../types/queue-options.type.js";
 import { getQueueName } from "../utils/get-queue-name.util.js";
 
 /** Redis queue with shared producer and Worker options and managed shutdown. */

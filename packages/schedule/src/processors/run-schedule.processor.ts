@@ -1,5 +1,8 @@
-import { type JobExecution, Processor } from "@nest-boot/queue";
-import { UnrecoverableError } from "bullmq";
+import {
+  type JobExecution,
+  Processor,
+  UnrecoverableError,
+} from "@nest-boot/queue";
 
 import { RunScheduleJob } from "../jobs/run-schedule.job.js";
 import { ScheduleRegistry } from "../schedule.registry.js";

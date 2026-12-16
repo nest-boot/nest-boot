@@ -1,5 +1,4 @@
-import { BaseJob, Job } from "@nest-boot/queue";
-import type { JobProgress } from "bullmq";
+import { BaseJob, Job, type JobProgress } from "@nest-boot/queue";
 import { z } from "zod";
 
 import { JobStatus } from "../enums/job-status.enum.js";

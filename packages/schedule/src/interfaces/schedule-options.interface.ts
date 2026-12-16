@@ -1,4 +1,4 @@
-import { JobSchedulerTemplateOptions } from "bullmq";
+import type { JobSchedulerTemplateOptions } from "@nest-boot/queue";
 
 /** Options for configuring a scheduled job. */
 export interface ScheduleOptions extends JobSchedulerTemplateOptions {

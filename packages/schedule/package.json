@@ -53,7 +53,7 @@
     "@types/ms": "^0.7.31",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "^5.1.1",
-    "bullmq": "^6.3.12",
+    "bullmq": "catalog:",
     "eslint": "^9.39.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -66,7 +66,6 @@
     "@nest-boot/queue": "workspace:^",
     "@nestjs/common": "^12.0.0",
     "@nestjs/core": "^12.0.0",
-    "bullmq": "^6.3.12",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.0.0",
     "zod": "^4.0.0"

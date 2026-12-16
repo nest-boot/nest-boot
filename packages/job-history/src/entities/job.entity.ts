@@ -8,7 +8,7 @@ import {
 } from "@mikro-orm/decorators/legacy";
 import { BaseEntity } from "@nest-boot/database";
 import { Field, Float, HideField, ID, ObjectType } from "@nest-boot/graphql";
-import type { JobProgress } from "bullmq";
+import type { JobProgress } from "@nest-boot/queue";
 
 import { JobStatus } from "../enums/job-status.enum.js";
 

@@ -7,7 +7,13 @@ import {
   type ConnectionResult,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
-import { BaseQueue, type JobExecution, QueueManager } from "@nest-boot/queue";
+import {
+  BaseQueue,
+  type JobExecution,
+  type JobProgress,
+  type JobState,
+  QueueManager,
+} from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -18,7 +24,6 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
-import type { JobProgress, JobState } from "bullmq";
 
 import { JobConnection } from "../dtos/job.connection.js";
 import { Job as JobEntity } from "../entities/job.entity.js";
