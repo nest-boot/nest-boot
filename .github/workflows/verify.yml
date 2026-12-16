@@ -427,7 +427,7 @@ jobs:
 
       - name: Verify browser flows (${{ matrix.shard }})
         id: browser-e2e
-        run: pnpm --filter @nest-boot/example-project-manager test:e2e -- --shard=${{ matrix.shard }}
+        run: pnpm --filter @nest-boot/example-project-manager test:e2e --shard=${{ matrix.shard }}
         env:
           E2E_SKIP_BUILD: "1"
           SERVER_E2E_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres

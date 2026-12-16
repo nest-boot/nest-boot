@@ -356,6 +356,7 @@ test("selects an existing system account and refreshes its key permission ceilin
 }) => {
   await signInAsE2eAdministrator(page);
   const name = uniqueSeed("existing-system-account");
+  const keyName = uniqueSeed("existing-account-key");
   await page.goto("/admin/system-accounts/create");
   await page.getByLabel("Name", { exact: true }).fill(name);
   await getPermissionCheckbox(page, "USER__READ").check();
@@ -367,7 +368,7 @@ test("selects an existing system account and refreshes its key permission ceilin
     .at(-1);
   try {
     await page.goto("/admin/api-keys/create");
-    await page.getByLabel("Name", { exact: true }).fill("Existing account key");
+    await page.getByLabel("Name", { exact: true }).fill(keyName);
     await getPermissionCheckbox(page, "WORKSPACE__READ_ANY").check();
     const select = page.getByRole("combobox", {
       name: "System account",
@@ -405,9 +406,7 @@ test("selects an existing system account and refreshes its key permission ceilin
       .first()
       .click();
     await expect(page).toHaveURL(/\/admin\/api-keys\/?(?:\?.*)?$/);
-    await expect(
-      page.getByText("Existing account key", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByText(keyName, { exact: true })).toBeVisible();
   } finally {
     await graphqlRequest(
       page.request,
