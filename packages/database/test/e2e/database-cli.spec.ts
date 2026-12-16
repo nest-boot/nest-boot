@@ -46,16 +46,26 @@ it.each([false, true])(
         join(directory, "package.json"),
         JSON.stringify({ type: "module" }),
       );
+      if (!production) {
+        await symlink(
+          join(packageDirectory, "node_modules/vite"),
+          join(directory, "node_modules/vite"),
+          "dir",
+        );
+      }
       const output = production ? "dist" : "src";
-      await mkdir(join(directory, output));
+      const extension = production ? "js" : "ts";
+      const seeders = join(directory, output, "database/seeders");
+      await mkdir(seeders, { recursive: true });
       await writeFile(
-        join(directory, output, production ? "cli.js" : "cli.ts"),
+        join(directory, output, `cli.${extension}`),
         `
 import { EntitySchema } from '@mikro-orm/core';
 import { PgliteDriver } from '@mikro-orm/pglite';
 import { DatabaseModule } from '@nest-boot/database';
 import { CommandFactory, CommandModule } from '@nest-boot/command';
-const core = new EntitySchema({ name: 'CoreRecord', properties: { id: { type: 'integer', primary: true } } });
+import { CoreRecord } from './record.js';
+const core = new EntitySchema({ class: CoreRecord, properties: { id: { type: 'integer', primary: true } } });
 const feature = new EntitySchema({ name: 'FeatureRecord', properties: { id: { type: 'integer', primary: true } } });
 await CommandFactory.run({ module: class CliModule {}, imports: [
   CommandModule,
@@ -64,104 +74,57 @@ await CommandFactory.run({ module: class CliModule {}, imports: [
 ] });
 `,
       );
-      const result = spawnSync(
-        process.execPath,
-        [
-          join(commandDirectory, "bin/nb"),
-          "database",
-          "schema",
-          "create",
-          "--dump",
-        ],
-        {
-          cwd: directory,
-          encoding: "utf8",
-          timeout: 20000,
-          env: {
-            ...process.env,
-            VITEST: undefined,
-            NODE_ENV: production ? "production" : "development",
-          },
-        },
+      await writeFile(
+        join(directory, output, `record.${extension}`),
+        "export class CoreRecord {}",
       );
-      expect({ status: result.status, stderr: result.stderr }).toMatchObject({
-        status: 0,
-      });
-      expect(result.stdout).toContain('create table "core_record"');
-      expect(result.stdout).toContain('create table "feature_record"');
-      const initialized = spawnSync(
-        process.execPath,
-        [join(commandDirectory, "bin/nb"), "database", "migration", "init"],
-        {
-          cwd: directory,
-          encoding: "utf8",
-          timeout: 20000,
-          env: {
-            ...process.env,
-            VITEST: undefined,
-            NODE_ENV: production ? "production" : "development",
-          },
-        },
+      await writeFile(
+        join(seeders, `DatabaseSeeder.${extension}`),
+        `import { CoreRecord } from '../../record.js';
+export class DatabaseSeeder {
+  async run(em) {
+    if (em.getMetadata(CoreRecord).class !== CoreRecord) throw new Error('Duplicate entity class');
+  }
+}`,
       );
-      expect({
-        status: initialized.status,
-        output: initialized.stdout,
-        error: initialized.stderr,
-      }).toMatchObject({
-        status: 0,
-        output: `Created Migration00000000000000.${production ? "cjs" : "ts"}\n`,
-      });
-      const migration = spawnSync(
-        process.execPath,
-        [
-          join(commandDirectory, "bin/nb"),
-          "database",
-          "migration",
-          "create",
-          "--blank",
-          "--name",
-          "proof",
-        ],
-        {
-          cwd: directory,
-          encoding: "utf8",
-          timeout: 20000,
-          env: {
-            ...process.env,
-            VITEST: undefined,
-            NODE_ENV: production ? "production" : "development",
+      /**
+       * Runs a database command in the fixture and checks its exit code.
+       * @param args - Arguments following `nb database`.
+       * @returns Standard output from the command.
+       */
+      function run(...args: string[]) {
+        const result = spawnSync(
+          process.execPath,
+          [join(commandDirectory, "bin/nb"), "database", ...args],
+          {
+            cwd: directory,
+            encoding: "utf8",
+            timeout: 20000,
+            env: {
+              ...process.env,
+              VITEST: undefined,
+              NODE_ENV: production ? "production" : "development",
+            },
           },
-        },
+        );
+        expect(result.status, result.stderr + result.stdout).toBe(0);
+        return result.stdout;
+      }
+
+      expect(run("seeder", "run")).toContain("Executed DatabaseSeeder.");
+      const schema = run("schema", "create", "--dump");
+      expect(schema).toContain('create table "core_record"');
+      expect(schema).toContain('create table "feature_record"');
+      expect(run("migration", "init")).toBe(
+        `Created Migration00000000000000.${production ? "cjs" : "ts"}\n`,
       );
-      expect({
-        status: migration.status,
-        output: migration.stdout,
-        error: migration.stderr,
-      }).toMatchObject({ status: 0 });
+      run("migration", "create", "--blank", "--name", "proof");
       expect(
         (await readdir(join(directory, output, "migrations"))).some((name) =>
           name.endsWith(production ? "_proof.cjs" : "_proof.ts"),
         ),
       ).toBe(true);
-      const applied = spawnSync(
-        process.execPath,
-        [join(commandDirectory, "bin/nb"), "database", "migration", "up"],
-        {
-          cwd: directory,
-          encoding: "utf8",
-          timeout: 20000,
-          env: {
-            ...process.env,
-            VITEST: undefined,
-            NODE_ENV: production ? "production" : "development",
-          },
-        },
-      );
-      expect({
-        status: applied.status,
-        output: applied.stdout,
-        error: applied.stderr,
-      }).toMatchObject({ status: 0 });
+      run("migration", "up");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

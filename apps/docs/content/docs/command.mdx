@@ -9,6 +9,7 @@ description: "Build type-safe NestJS CLI commands with Clipanion 4, automatic Re
 
 ```bash
 pnpm add @nest-boot/command @nest-boot/request-context @nest-boot/middleware
+pnpm add -D vite@^8.3.8
 ```
 
 <Callout type="info">
@@ -53,8 +54,10 @@ Expose the `nb` binary in your application's `package.json`:
 
 When you run `pnpm exec nb` (or `pnpm nb`), `@nest-boot/command` locates and executes your project's CLI entry automatically:
 
-- **Development (`NODE_ENV !== "production"`)**: Resolves `src/cli.ts` first (falling back to `dist/cli.js`), loading TypeScript via a built-in `ts-node` ESM loader (`transpileOnly: true`, `experimentalResolver: true`, `preferTsExts: true`) that resolves `tsconfig.json` `compilerOptions.paths` aliases such as `@/*`.
-- **Production (`NODE_ENV === "production"`)**: Resolves compiled `dist/cli.js` first (you can also invoke `node dist/cli.js` directly).
+- In development, `nb` prefers `src/cli.ts`. Install Vite in the application even when using a global `nb`. Vite resolves `compilerOptions.paths` aliases and transforms `import.meta.glob` without loading `vite.config.ts` or starting a dev server.
+- With `NODE_ENV=production`, `nb` prefers `dist/cli.js`. Node runs this entry without Vite. You can also run `node dist/cli.js` directly. If CLI code uses `import.meta.glob`, build it with Vite.
+
+Enable `experimentalDecorators` and `emitDecoratorMetadata` in the application tsconfig for Nest dependency injection. In either mode, `nb` tries the other entry only if the preferred file is missing. Use top-level `await` so Vite keeps the runner open until the command finishes, including any dynamic imports.
 
 Commands can use `this.context.app` to access the running Nest application. The CLI closes it after request middleware finishes. A command that handles a termination signal can set `this.context.shutdown.signal` for Nest shutdown hooks. See [REPL](/docs/repl) for an interactive command.
 

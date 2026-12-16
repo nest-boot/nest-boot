@@ -18,6 +18,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 FROM node:24.21.0-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
+ENV PATH="/app/node_modules/.bin:${PATH}"
 COPY --from=build /out/package.json ./
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /workspace/examples/project-manager/dist ./dist

@@ -475,8 +475,6 @@ export function createServerEnv() {
   for (const key of [
     'NODE_OPTIONS',
     'JEST_WORKER_ID',
-    'TS_NODE_COMPILER_OPTIONS',
-    'TS_NODE_PROJECT',
     'TS_JEST',
     'VITEST',
     'VITEST_POOL_ID',
