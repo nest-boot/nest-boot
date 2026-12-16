@@ -1,2 +1,2 @@
-export { configureStart } from "./utils/configure-start.util.js";
-export type { ServerEntry as TanStackStartServerEntry } from "@tanstack/react-start/server-entry";
+export type { NestBootOptions } from "./types/nest-boot-options.type.js";
+export { nestBoot } from "./utils/nest-boot.util.js";

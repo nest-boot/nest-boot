@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { normalizePath, resolveConfig } from "vite";
 
-import { nestBoot } from "../../src/vite.js";
+import { nestBoot } from "../../src/index.js";
 
 it.each([
   { source: "web", routes: "routes", entry: "server.ts", defaults: true },
@@ -52,7 +52,7 @@ it.each([
           "custom-package",
           "@nest-boot/common",
           "@nest-boot/request-context",
-          "@nest-boot/tanstack-start",
+          "@nest-boot/tanstack-start/runtime",
         ]),
       );
       expect(config.resolve.alias).toContainEqual({

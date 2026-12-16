@@ -5,6 +5,7 @@ import { normalizePath, type Plugin, type PluginOption } from "vite";
 
 import type { NestBootOptions } from "../types/nest-boot-options.type.js";
 
+const runtimeId = "@nest-boot/tanstack-start/runtime";
 const serverId = "virtual:nest-boot/server";
 const resolvedId = "\0" + serverId;
 
@@ -31,11 +32,7 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
           external:
             config.ssr?.external === true
               ? true
-              : [
-                  "@nest-boot/common",
-                  "@nest-boot/request-context",
-                  "@nest-boot/tanstack-start",
-                ],
+              : ["@nest-boot/common", "@nest-boot/request-context", runtimeId],
         },
         environments:
           command === "build"
@@ -70,7 +67,7 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
         import handler from "virtual:tanstack-start-server-entry";
         export default handler;
         if (import.meta.main) {
-          const { configureStart } = await import("@nest-boot/tanstack-start");
+          const { configureStart } = await import(${JSON.stringify(runtimeId)});
           const { createApp, listen } = await import(${JSON.stringify(main)});
           const app = await createApp();
           const assets = ${JSON.stringify(clientDirectory)} ?? resolve(import.meta.dirname, ${JSON.stringify(clientOutput)});

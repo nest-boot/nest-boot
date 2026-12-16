@@ -72,7 +72,7 @@ For example, if no file matches, a Nest controller handling `GET /health` takes 
 ## Build and run
 
 ```ts title="vite.config.ts"
-import { nestBoot } from "@nest-boot/tanstack-start/vite";
+import { nestBoot } from "@nest-boot/tanstack-start";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -88,7 +88,7 @@ export default defineConfig({
 
 Run `vite` locally. Vite owns the HTTP listener and hot updates. Page edits keep Nest running. After a backend edit, the next request closes the previous app and calls `createApp` again. The development plugin supplies Nest's native factory to allow repeated initialization in one process. Modules with process-wide metadata may retain earlier definitions. Restart Vite if necessary. Use this mode only in a trusted development environment.
 
-For production run `vite build` once, then `node dist/server/server.js`. The generated entry calls `createApp` and `listen`. Nest owns the listener and serves assets from `dist/client`. Deploy the complete `dist` directory and production dependencies. Use `nestBoot({ clientDirectory: false })` for an external asset host. A custom directory resolves relative to the production process working directory.
+For production run `vite build` once, then `node dist/server/server.js`. The generated entry calls `createApp` and `listen`. Nest owns the listener and serves assets from `dist/client`. The generated server imports `@nest-boot/tanstack-start/runtime`. Deploy the complete `dist` directory and keep `@nest-boot/tanstack-start` in production dependencies. Use `nestBoot({ clientDirectory: false })` for an external asset host. A custom directory resolves relative to the production process working directory.
 
 `nestBoot()` registers TanStack Start's React plugin internally. Install its peer dependency `@tanstack/react-start` in your application. The Nest `entry` defaults to `src/main.ts` relative to the Vite root, and Start's `srcDirectory` defaults to `web`. Start uses its built-in Fetch handler unless you add `web/server.ts` or provide a custom entry. Pass Start options such as `server.entry` and `router` directly to `nestBoot()`.
 

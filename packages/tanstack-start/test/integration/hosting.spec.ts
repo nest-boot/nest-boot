@@ -19,7 +19,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { RequestHandler } from "express";
 
-import { configureStart } from "../../src/index.js";
+import { configureStart } from "../../src/runtime.js";
 
 @Controller()
 class ApiController {
