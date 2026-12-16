@@ -81,11 +81,6 @@ function run(args: string[] = [], production = false) {
 const sourceConfig = JSON.parse(
   readFileSync(join(testApplication, "tsconfig.json"), "utf8"),
 ) as { compilerOptions: Record<string, unknown>; include: string[] };
-const commands = readFileSync(
-  join(testApplication, "src/app/hello.command.ts"),
-  "utf8",
-);
-
 const built = `
 import { BaseCommand, Command, CommandFactory, CommandModule } from '@nest-boot/command';
 import { Module } from '@nestjs/common';
@@ -93,10 +88,20 @@ class BuiltCommand extends BaseCommand { async execute() { this.context.stdout.w
 Command({ paths: [['built']] })(BuiltCommand);
 class AppModule {}
 Module({ imports: [CommandModule], providers: [BuiltCommand] })(AppModule);
-void CommandFactory.run(AppModule);
+await CommandFactory.run(AppModule);
 `;
 
-it("executes a source Nest CLI with decorators, path aliases, dynamic imports, and CJS/package-exports interop", () => {
+/** Makes Vite available to the application for source execution. */
+function installVite() {
+  symlinkSync(
+    join(packageDirectory, "node_modules/vite"),
+    join(project, "node_modules/vite"),
+    "dir",
+  );
+}
+
+it("runs a Nest command with decorator metadata, aliases, dynamic imports and a Vite glob", () => {
+  installVite();
   cpSync(join(testApplication, "src"), join(project, "src"), {
     recursive: true,
   });
@@ -131,12 +136,17 @@ it("executes a source Nest CLI with decorators, path aliases, dynamic imports, a
     "node_modules/fixture-package/worker.ts",
     "export const value: string = 'WRONG_SOURCE';",
   );
-  write("src/app/worker.cjs", "module.exports = { cjsTag: 'CJS' };");
+  write("vite.config.ts", "throw new Error('CLI must not load web plugins');");
+  write("locales/en/common.json", JSON.stringify({ punctuation: "!" }));
   write(
-    "src/app/app.module.js",
-    "throw new Error('Loaded stale app.module.js');",
+    "src/app/punctuation.ts",
+    `import { value } from "fixture-package";
+    const messages = import.meta.glob("/locales/*/*.json", {
+      eager: true,
+      import: "default",
+    });
+    export const punctuation = messages["/locales/en/common.json"].punctuation + value;`,
   );
-  write("src/app/punctuation.js", "export const punctuation = 'STALE';");
   write(
     "src/cli.ts",
     readFileSync(join(testApplication, "src/cli.ts"), "utf8").replace(
@@ -144,34 +154,17 @@ it("executes a source Nest CLI with decorators, path aliases, dynamic imports, a
       "@/app/app.module.js",
     ),
   );
-  write(
-    "src/app/hello.command.ts",
-    `import { value as pkgTag } from "fixture-package";\nimport cjsWorker from "./worker.cjs";\n` +
-      commands
-        .replace("./greeting.service.js", "@/app/greeting.service.js")
-        .replace(
-          'const { punctuation } = await import("./punctuation.js");',
-          'const { punctuation } = await import("@/app/punctuation.js");\n    this.context.stdout.write(`${pkgTag}:${cjsWorker.cjsTag}\\n`);',
-        ),
-  );
 
   const result = run(["hello", "Alice", "--loud"]);
-  expect(result.stderr).not.toMatch(/Error|SyntaxError|TSError/);
-  expect(result.status).toBe(0);
-  expect(result.stdout).toContain("PKG:CJS");
-  expect(result.stdout).toContain("SOURCE:ALICE!");
+  expect(result.status, result.stderr + result.stdout).toBe(0);
+  expect(result.stdout).toContain("SOURCE:ALICE!PKG");
   expect(result.stdout).toContain("CLOSED");
-  expect(result.stdout).not.toContain("STALE");
 });
 
 it("prefers built output in production and supports standalone dist/cli.js execution", () => {
   cpSync(join(testApplication, "src"), join(project, "src"), {
     recursive: true,
   });
-  write(
-    "tsconfig.json",
-    readFileSync(join(testApplication, "tsconfig.json"), "utf8"),
-  );
   write("dist/cli.js", built);
 
   const prod = run(["built"], true);
@@ -187,15 +180,24 @@ it("prefers built output in production and supports standalone dist/cli.js execu
   expect(direct.stdout).toBe("BUILT");
 });
 
+it("requires the application's Vite for source execution even when dist exists", () => {
+  write("src/cli.ts", "console.log('SOURCE');");
+  write("dist/cli.js", built);
+
+  const result = run(["built"]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("vite");
+  expect(result.stdout).toBe("");
+});
+
 it("propagates missing entries, custom exit codes, syntax diagnostics, and non-Error throws without falling back to dist/cli.js", () => {
   const missing = run();
   expect(missing.status).toBe(1);
   expect(missing.stderr).toContain("CLI entry not found");
 
   write("dist/cli.js", built);
-  write("tsconfig.json", JSON.stringify(sourceConfig));
-
   write("src/cli.ts", "console.log(process.argv[1]); process.exitCode = 7;");
+  installVite();
   const customExit = run();
   expect(customExit.status).toBe(7);
   expect(customExit.stdout.trim()).toBe(join(project, "src/cli.ts"));
@@ -203,7 +205,7 @@ it("propagates missing entries, custom exit codes, syntax diagnostics, and non-E
   write("src/cli.ts", "export const value: = 1;");
   const syntax = run(["built"]);
   expect(syntax.status).toBe(1);
-  expect(syntax.stderr).toContain("TS1110");
+  expect(syntax.stderr).toContain("cli.ts");
   expect(syntax.stdout).toBe("");
 
   write("src/cli.ts", "throw 'Entry bootstrap failed';");

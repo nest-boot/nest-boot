@@ -9,6 +9,7 @@ description: "基于 Clipanion 4、自动 RequestContext 隔离与 nb 运行器�
 
 ```bash
 pnpm add @nest-boot/command @nest-boot/request-context @nest-boot/middleware
+pnpm add -D vite@^8.3.8
 ```
 
 <Callout type="info">
@@ -53,8 +54,10 @@ await CommandFactory.run(AppModule, {
 
 执行 `pnpm exec nb`（或 `pnpm nb`）时，`@nest-boot/command` 会自动定位并运行项目的 CLI 入口文件：
 
-- **开发环境（`NODE_ENV !== "production"`）**：优先解析 `src/cli.ts`（不存在时回退至 `dist/cli.js`），通过内置 `ts-node` ESM 加载器（`transpileOnly: true`、`experimentalResolver: true`、`preferTsExts: true`）直接运行 TypeScript，并原生支持 `tsconfig.json` 中的 `compilerOptions.paths` 路径别名（如 `@/*`）。
-- **生产环境（`NODE_ENV === "production"`）**：优先解析编译产物 `dist/cli.js`（也可以直接运行 `node dist/cli.js`）。
+- 开发环境优先执行 `src/cli.ts`。即使全局安装了 `nb`，也要在应用中安装 Vite。Vite 会解析 `compilerOptions.paths` 路径别名并转换 `import.meta.glob`，不会加载 `vite.config.ts` 或启动开发服务器。
+- 设置 `NODE_ENV=production` 后，`nb` 优先执行 `dist/cli.js`。Node 运行该文件时无需安装 Vite，也可以直接执行 `node dist/cli.js`。如果 CLI 代码使用了 `import.meta.glob`，请用 Vite 构建 CLI。
+
+请在应用的 tsconfig 中启用 `experimentalDecorators` 和 `emitDecoratorMetadata`，以便 Nest 解析注入的依赖。两种模式都只在首选入口文件不存在时尝试另一个入口。请使用顶层 `await` 等待命令执行完毕，以便 Vite 在命令执行期间仍能处理动态导入。
 
 命令可通过 `this.context.app` 访问已启动的 Nest 应用。请求上下文中间件执行完毕后，CLI 统一关闭应用。处理终止信号的命令可设置 `this.context.shutdown.signal`，将信号传给 Nest 关闭钩子。交互式命令示例见 [REPL](/docs/repl)。
 

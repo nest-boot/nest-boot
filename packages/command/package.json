@@ -52,6 +52,7 @@
     "eslint": "^9.39.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "^5.1.1"
   },
@@ -60,7 +61,13 @@
     "@nestjs/common": "^12.0.0",
     "@nestjs/core": "^12.0.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.0.0"
+    "rxjs": "^7.0.0",
+    "vite": "^8.3.8"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   },
   "publishConfig": {
     "access": "public"
@@ -87,8 +94,6 @@
     "nb": "./bin/nb"
   },
   "dependencies": {
-    "clipanion": "^4.0.0-rc.4",
-    "ts-node": "^10.9.2",
-    "typescript": "^6.0.3"
+    "clipanion": "^4.0.0-rc.4"
   }
 }

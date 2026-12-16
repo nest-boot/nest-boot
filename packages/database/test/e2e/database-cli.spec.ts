@@ -46,6 +46,13 @@ it.each([false, true])(
         join(directory, "package.json"),
         JSON.stringify({ type: "module" }),
       );
+      if (!production) {
+        await symlink(
+          join(packageDirectory, "node_modules/vite"),
+          join(directory, "node_modules/vite"),
+          "dir",
+        );
+      }
       const output = production ? "dist" : "src";
       await mkdir(join(directory, output));
       await writeFile(

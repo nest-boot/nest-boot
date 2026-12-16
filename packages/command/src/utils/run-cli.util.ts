@@ -1,7 +1,6 @@
 import "reflect-metadata";
 
-import { register as registerLoader } from "node:module";
-import { dirname, resolve } from "node:path";
+import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
 import type { RunCliOptions } from "../interfaces/run-cli-options.interface.js";
@@ -12,22 +11,24 @@ import { resolveCliEntry } from "./resolve-cli-entry.util.js";
  * @param options - Project directory and entry resolution settings.
  */
 export async function runCli(options: RunCliOptions = {}): Promise<void> {
+  const cwd = options.cwd ?? process.cwd();
   const entry = resolveCliEntry(
-    options.cwd ?? process.cwd(),
+    cwd,
     options.production ?? process.env.NODE_ENV === "production",
   );
   process.argv[1] = entry;
   if (entry.endsWith(".ts")) {
-    registerLoader("../ts-node.loader.js", {
-      parentURL: import.meta.url,
-      data: {
-        cwd: resolve(options.cwd ?? process.cwd()),
-        projectSearchDir: dirname(entry),
-        transpileOnly: true,
-        experimentalResolver: true,
-        preferTsExts: true,
-      },
+    // A globally installed nb must use the application's Vite installation.
+    const vite = createRequire(entry).resolve("vite");
+    const { runnerImport }: typeof import("vite") = await import(
+      pathToFileURL(vite).href
+    );
+    await runnerImport(entry, {
+      root: cwd,
+      resolve: { tsconfigPaths: true },
     });
+    return;
   }
+
   await import(pathToFileURL(entry).href);
 }

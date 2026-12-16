@@ -6,6 +6,7 @@ Type-safe NestJS commands powered by Clipanion 4. Run `nb` from your application
 
 ```bash
 pnpm add @nest-boot/command @nest-boot/request-context
+pnpm add -D vite@^8.3.8
 ```
 
 ```ts
@@ -46,11 +47,7 @@ import { CommandFactory } from "@nest-boot/command";
 
 import { AppModule } from "./app/app.module.js";
 
-async function bootstrap() {
-  await CommandFactory.run(AppModule);
-}
-
-void bootstrap();
+await CommandFactory.run(AppModule);
 ```
 
 ```bash
@@ -66,9 +63,11 @@ to see its options.
 
 Register command classes in their domain module’s `providers` to use Nest dependency injection. `CommandFactory.run` imports `CommandModule` alongside your application module and discovers those commands at CLI startup. Commands and dependencies must be singletons. Parameter types are inferred by `Option` helpers. Commands implement `async execute()` and can return an exit code.
 
-Development prefers `src/cli.ts`; production (`NODE_ENV=production`) prefers `dist/cli.js`. The entry calls `CommandFactory.run(AppModule)`, which sets `process.exitCode` internally; it needs no exports. Call the factory once from the CLI bootstrap. Every command runs in an independent `RequestContext` of type `"command"`, including registered context middleware. `CommandModule` imports `RequestContextModule` automatically. Application initialization and shutdown hooks run normally; execution always closes the Nest application context. Source execution uses `ts-node` in transpile-only mode with its `experimentalResolver` and `preferTsExts` options enabled. ESM loading, relative extension remapping, decorator metadata and JSX follow the project tsconfig and `ts-node` settings. Source applications use `"type": "module"` and `module`/`moduleResolution` set to `"NodeNext"`. Configure `experimentalDecorators` and `emitDecoratorMetadata` for Nest dependency injection. Without a tsconfig, the CLI uses NodeNext and Nest decorator defaults.
+Development prefers `src/cli.ts`. Install Vite in the application even if you use a global `nb`. The CLI uses Vite’s `runnerImport` with tsconfig path resolution enabled. It supports aliases such as `@/*` and `import.meta.glob` without loading `vite.config.ts` or starting a dev server. Enable `experimentalDecorators` and `emitDecoratorMetadata` in your tsconfig for Nest dependency injection.
 
-Source execution resolves local `compilerOptions.paths` aliases (including `@/*` from `@nest-boot/tsconfig/app.json`) through TypeScript module resolution. Production `dist` builds must rewrite `paths` aliases at compile time (for example with `nest build`) or use Node.js subpath imports.
+Production (`NODE_ENV=production`) prefers `dist/cli.js`. Node runs this entry directly without Vite. Both modes fall back to the other entry only if the preferred file is missing. Ensure your build resolves path aliases and use a Vite build for CLI code that calls `import.meta.glob`.
+
+Use top-level `await CommandFactory.run(AppModule)` so the Vite runner stays active through asynchronous work and dynamic imports. The factory sets `process.exitCode` internally. Every command runs in an independent `RequestContext` of type `"command"`, including registered context middleware. `CommandModule` imports `RequestContextModule` automatically. The factory runs Nest lifecycle hooks and closes the application context after execution.
 
 Use `CommandFactory.run(AppModule, { args })` for programmatic command execution; it returns an exit code without exiting the process. `runCli({ cwd, production })` executes the project entry script, which calls the factory to bootstrap the application and set its exit code.
 
