@@ -2,10 +2,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { Configuration, DataloaderType, type Options } from "@mikro-orm/core";
+import {
+  Configuration,
+  DataloaderType,
+  MetadataProvider,
+  type Options,
+} from "@mikro-orm/core";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
-import { TsMorphMetadataProvider } from "@mikro-orm/reflection";
 import { ConfigService } from "@nest-boot/config";
 import { NotFoundException } from "@nestjs/common";
 
@@ -78,7 +82,7 @@ describe("getDatabaseConfig", () => {
       schemaGenerator: {
         ignoreSchema: ["mastra"],
       },
-      metadataProvider: TsMorphMetadataProvider,
+      metadataProvider: MetadataProvider,
       migrations: {
         path: "dist/database/migrations",
         pathTs: "src/database/migrations",

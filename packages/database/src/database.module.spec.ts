@@ -1,4 +1,10 @@
-import { DataloaderType, EntityManager, MikroORM } from "@mikro-orm/core";
+import {
+  DataloaderType,
+  EntityManager,
+  MetadataProvider,
+  MikroORM,
+} from "@mikro-orm/core";
+import { ReflectMetadataProvider } from "@mikro-orm/decorators/legacy";
 import { MikroOrmModule as BaseDatabaseModule } from "@mikro-orm/nestjs";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { RequestContext } from "@nest-boot/request-context";
@@ -36,6 +42,18 @@ async function runResolveDatabaseOptions(
 describe("DatabaseModule", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("uses explicit entity metadata by default and honors a custom provider", async () => {
+    const options = { clientUrl: "postgresql://localhost/explicit" };
+    expect((await runResolveDatabaseOptions(options)).metadataProvider).toBe(
+      MetadataProvider,
+    );
+    const config = await runResolveDatabaseOptions({
+      ...options,
+      metadataProvider: ReflectMetadataProvider,
+    });
+    expect(config.metadataProvider).toBe(ReflectMetadataProvider);
   });
 
   it("should not merge ambient database config into explicit connection options", async () => {

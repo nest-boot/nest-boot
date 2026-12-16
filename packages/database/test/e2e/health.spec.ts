@@ -1,5 +1,4 @@
 import { MikroORM } from "@mikro-orm/core";
-import { ReflectMetadataProvider } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import {
   HealthCheckModule,
@@ -35,7 +34,6 @@ describe("Database health HTTP integration", () => {
       driver: PgliteDriver,
       dbName: "memory://",
       entities: [TestEntity],
-      metadataProvider: ReflectMetadataProvider,
       ...(enabled ? {} : { healthCheck: false }),
     };
     const databaseModule = asyncRegistration
@@ -115,7 +113,6 @@ describe("Database health HTTP integration", () => {
           driver: PgliteDriver,
           dbName: "memory://",
           entities: [TestEntity],
-          metadataProvider: ReflectMetadataProvider,
         }),
       ],
     })
