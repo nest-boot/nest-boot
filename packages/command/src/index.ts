@@ -2,6 +2,7 @@ export * from "./command.factory.js";
 export * from "./command.module.js";
 export * from "./commands/base.command.js";
 export * from "./decorators/command.decorator.js";
+export type { CommandContext } from "./interfaces/command-context.interface.js";
 export type { CommandFactoryOptions } from "./interfaces/command-factory-options.interface.js";
 export * from "./interfaces/command-options.interface.js";
 export type { RunCliOptions } from "./interfaces/run-cli-options.interface.js";

@@ -8,7 +8,7 @@
 
 Import `NestFactory` from `@nest-boot/common` in HTTP, CLI, worker and other application entry points. This allows the framework to reject repeated startup attempts in a process. Other Nest core exports such as `ModuleRef` can still be imported from `@nestjs/core`.
 
-Use `repl` from `@nest-boot/repl` for interactive sessions. The native Nest REPL starts an unguarded application context.
+For interactive sessions, register `ReplCommand` from `@nest-boot/repl` as a provider and run `nb repl`. The command uses the CLI application context.
 
 ## Examples
 

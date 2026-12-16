@@ -56,6 +56,8 @@ When you run `pnpm exec nb` (or `pnpm command`), `@nest-boot/command` locates an
 - **Development (`NODE_ENV !== "production"`)**: Resolves `src/cli.ts` first (falling back to `dist/cli.js`), loading TypeScript via a built-in `ts-node` ESM loader (`transpileOnly: true`, `experimentalResolver: true`, `preferTsExts: true`) that resolves `tsconfig.json` `compilerOptions.paths` aliases such as `@/*`.
 - **Production (`NODE_ENV === "production"`)**: Resolves compiled `dist/cli.js` first (you can also invoke `node dist/cli.js` directly).
 
+Commands can use `this.context.app` to access the running Nest application. The CLI closes it after request middleware finishes. A command that handles a termination signal can set `this.context.shutdown.signal` for Nest shutdown hooks. See [REPL](/docs/repl) for an interactive command.
+
 ## Defining Commands
 
 Under `@nest-boot/eslint/app`, CLI commands are **Entry** classes placed in `src/app/<domain>/commands/<stem>.command.ts`. Commands extend `BaseCommand`, declare their subcommand `paths` and `usage` metadata through `@Command(...)`, and delegate domain logic and persistence to domain `*Service` classes.

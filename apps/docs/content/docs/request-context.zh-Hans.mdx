@@ -29,24 +29,15 @@ import { AuditModule } from "@/app/audit/audit.module.js";
 export class AppModule {}
 ```
 
-Nest Boot 会在四种内置运行入口中自动创建和销毁根级 `RequestContext`：
+Nest Boot 会在三种内置运行入口中自动创建和销毁根级 `RequestContext`：
 
 | `ctx.type`  | 运行入口                                                                     | 内置绑定与行为                                                                                                             |
 | ----------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `"http"`    | `RequestContextMiddleware`（Express）与 `RequestContextInterceptor`          | 自动提取 `x-request-id` 请求头作为 `ctx.id`（未提供时生成 UUID），绑定 `REQUEST` 与 `RESPONSE`，同时覆盖 REST 与 GraphQL。 |
 | `"queue"`   | [`@nest-boot/queue`](/docs/queue) 与 [`@nest-boot/schedule`](/docs/schedule) | 为每个 BullMQ 任务和每次定时调度触发创建独立上下文（`id: job.id`），并将当前任务实例绑定到 `JOB_REF`。                     |
 | `"command"` | [`@nest-boot/command`](/docs/command)（`CommandFactory.run`）                | 将 CLI 命令执行（`nb <command>`）包裹在绑定了应用 `ModuleRef` 的独立根上下文（`parent: null`）中。                         |
-| `"repl"`    | `@nest-boot/repl` 导出的 `repl(AppModule)`                                   | 启动交互式 Node.js REPL 会话，所有交互命令共享持久的 `"repl"` 上下文并支持通过 `ModuleRef` 解析单例提供者。                |
 
-启动支持请求上下文的交互式 REPL 会话：
-
-```ts title="src/repl.ts"
-import { repl } from "@nest-boot/repl";
-
-import { AppModule } from "./app/app.module.js";
-
-await repl(AppModule);
-```
+[REPL](/docs/repl) 通过 `nb repl` 运行。会话结束前，所有交互操作共享同一个 CLI 请求上下文。
 
 ## 读取、写入、删除与重置上下文值
 
@@ -186,7 +177,7 @@ export class CatalogSyncService {
 
 ## 有序 `RequestContext` 中间件
 
-通过 `RequestContext.registerMiddleware(name, middleware, dependencies?)` 可以注册包裹每一个**根级** `RequestContext`（`"http"`、`"queue"`、`"command"`、`"repl"` 以及 `parent: null` 的分离上下文）的生命周期钩子：
+通过 `RequestContext.registerMiddleware(name, middleware, dependencies?)` 可以注册包裹每一个**根级** `RequestContext`（`"http"`、`"queue"`、`"command"` 以及 `parent: null` 的分离上下文）的生命周期钩子：
 
 - **`name`**：唯一的中间件名称（重复注册同名中间件会替换旧定义）。
 - **`middleware`**：形如 `(ctx, next) => Promise<T>` 的异步洋葱模型函数。

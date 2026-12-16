@@ -29,24 +29,15 @@ import { AuditModule } from "@/app/audit/audit.module.js";
 export class AppModule {}
 ```
 
-Nest Boot automatically creates and tears down root `RequestContext` instances across four built-in runtime lifecycles:
+Nest Boot automatically creates and tears down root `RequestContext` instances across three built-in runtime lifecycles:
 
 | `ctx.type`  | Entrypoint                                                                  | Built-in Bindings & Behavior                                                                                                                 |
 | ----------- | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `"http"`    | `RequestContextMiddleware` (Express) & `RequestContextInterceptor`          | Reads `x-request-id` into `ctx.id` (or generates a UUID), binds `REQUEST` and `RESPONSE`, and covers both REST routes and GraphQL resolvers. |
 | `"queue"`   | [`@nest-boot/queue`](/docs/queue) & [`@nest-boot/schedule`](/docs/schedule) | Creates an isolated context (`id: job.id`) per BullMQ job and scheduled tick with the active job bound to `JOB_REF`.                         |
 | `"command"` | [`@nest-boot/command`](/docs/command) (`CommandFactory.run`)                | Wraps CLI execution (`nb <command>`) in a detached root context (`parent: null`) wired to the application's `ModuleRef`.                     |
-| `"repl"`    | `repl(AppModule)` from `@nest-boot/repl`                                    | Starts an interactive Node.js REPL where all evaluated commands share a persistent `"repl"` context with `ModuleRef` singleton resolution.   |
 
-To launch a context-aware interactive REPL session:
-
-```ts title="src/repl.ts"
-import { repl } from "@nest-boot/repl";
-
-import { AppModule } from "./app/app.module.js";
-
-await repl(AppModule);
-```
+The [REPL](/docs/repl) runs as `nb repl`. All evaluations share the same CLI request context until the session exits.
 
 ## Reading, Writing, Deleting & Resetting Values
 
@@ -186,7 +177,7 @@ export class CatalogSyncService {
 
 ## Ordered `RequestContext` Middlewares
 
-Register lifecycle hooks that wrap every **root** `RequestContext` (`"http"`, `"queue"`, `"command"`, `"repl"`, and detached `parent: null` runs) with `RequestContext.registerMiddleware(name, middleware, dependencies?)`:
+Register lifecycle hooks that wrap every **root** `RequestContext` (`"http"`, `"queue"`, `"command"`, and detached `parent: null` runs) with `RequestContext.registerMiddleware(name, middleware, dependencies?)`:
 
 - **`name`**: Unique middleware identifier (re-registering the same name replaces the previous entry).
 - **`middleware`**: Async function `(ctx, next) => Promise<T>` wrapping downstream execution.

@@ -1,23 +1,31 @@
 # @nest-boot/repl
 
-Open a Nest application in its own process with one request context for the interactive session.
-
-When migrating, change the import of `repl` from `@nest-boot/request-context` to `@nest-boot/repl`.
+Register `ReplCommand` in the application module that the [CLI](../command/README.md) loads. The CLI starts Nest once and keeps the same `command` request context active across evaluations.
 
 ```sh
-pnpm add @nest-boot/repl @nest-boot/common @nest-boot/request-context
+pnpm add @nest-boot/repl @nest-boot/command @nest-boot/common @nest-boot/request-context
 ```
 
 ```ts
-import { repl } from "@nest-boot/repl";
+// src/app/app.module.ts
+import { ReplCommand } from "@nest-boot/repl";
+import { Module } from "@nestjs/common";
+
+@Module({ providers: [ReplCommand] })
+export class AppModule {}
+```
+
+```ts
+// src/cli.ts
+import { CommandFactory } from "@nest-boot/command";
 
 import { AppModule } from "./app/app.module.js";
 
-await repl(AppModule);
+await CommandFactory.run(AppModule);
 ```
 
-After building, run `node dist/repl.js`. Use `get(MyService)` to look up a provider and `.exit` to end the session and close the application.
+Run `pnpm exec nb repl` from the application directory. The CLI prefers `src/cli.ts` in development and `dist/cli.js` with `NODE_ENV=production`. A compiled deployment can run `node dist/cli.js repl` directly. Use `nb repl --help` to check registration without opening a session.
 
-Ctrl+C can interrupt an evaluation. Any timers or background work it already started keep running until their owners stop them.
+Use `get(MyService)` to look up a provider. Enter `.exit` to end the session. The CLI finishes request middleware before closing Nest. On POSIX systems, `SIGTERM` also closes the terminal and reaches Nest shutdown hooks. Ctrl+C can interrupt an evaluation. Background work already started may continue.
 
-On POSIX systems, `SIGTERM` closes the active session and is passed to Nest shutdown hooks. After request middleware and Nest resources finish closing, Node exits when the event loop is empty. The host owns any other open handles and its process exit policy. A standard input error also cleans up the session and sets a nonzero exit code.
+When migrating, remove the standalone `src/repl.ts` entry and replace its package script with `"repl": "nb repl"`. Update middleware that checked for a `repl` context to use the CLI's `command` context.

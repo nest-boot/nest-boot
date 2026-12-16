@@ -1,26 +1,32 @@
 ---
 title: "REPL"
-description: "在一个独立进程中打开 Nest 应用，并在整个交互式会话中共享请求上下文。"
+description: "通过 CLI 打开 Nest 交互式会话，整个会话共享一个请求上下文。"
 ---
 
-在一个独立进程中打开 Nest 应用，并在整个交互式会话中共享请求上下文。
-
-从旧版本迁移时，将 `repl` 的导入从 `@nest-boot/request-context` 改为 `@nest-boot/repl`。
+在 [CLI](/docs/command) 加载的应用模块中注册 `ReplCommand`。CLI 只启动一次 Nest，所有交互操作共享同一个 `command` 请求上下文。
 
 ```sh
-pnpm add @nest-boot/repl @nest-boot/common @nest-boot/request-context
+pnpm add @nest-boot/repl @nest-boot/command @nest-boot/common @nest-boot/request-context
 ```
 
-```ts title="src/repl.ts"
-import { repl } from "@nest-boot/repl";
+```ts title="src/app/app.module.ts"
+import { ReplCommand } from "@nest-boot/repl";
+import { Module } from "@nestjs/common";
+
+@Module({ providers: [ReplCommand] })
+export class AppModule {}
+```
+
+```ts title="src/cli.ts"
+import { CommandFactory } from "@nest-boot/command";
 
 import { AppModule } from "./app/app.module.js";
 
-await repl(AppModule);
+await CommandFactory.run(AppModule);
 ```
 
-构建后，执行 `node dist/repl.js`。使用 `get(MyService)` 获取提供者，输入 `.exit` 结束会话并关闭 Nest 应用。
+在应用目录执行 `pnpm exec nb repl`。开发环境优先运行 `src/cli.ts`，设置 `NODE_ENV=production` 后优先运行 `dist/cli.js`。部署编译产物时也可直接执行 `node dist/cli.js repl`。执行 `nb repl --help` 可以检查命令注册结果，无需打开交互会话。
 
-Ctrl+C 可以中断当前命令的求值。命令已经启动的定时器或后台任务仍需由启动方负责停止。
+使用 `get(MyService)` 获取提供者，输入 `.exit` 结束会话。CLI 会先完成请求上下文中间件的清理，再关闭 Nest。在 POSIX 系统中，`SIGTERM` 也会关闭终端并传给 Nest 的关闭钩子。Ctrl+C 可以中断当前求值，已启动的后台任务可能继续运行。
 
-在 POSIX 系统中，`SIGTERM` 会关闭当前 REPL 会话，并将信号传给 Nest 关闭钩子。请求中间件和 Nest 资源清理完成后，Node.js 会在事件循环清空时退出。宿主自行管理其他打开的资源及进程退出策略。标准输入读取失败也会触发清理，并设置非零退出码。
+迁移时删除独立的 `src/repl.ts`，将原来的启动脚本改为 `"repl": "nb repl"`。原来判断 `repl` 上下文类型的中间件需改用 CLI 的 `command` 类型。

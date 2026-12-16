@@ -14,7 +14,7 @@
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "dev": "nest start --watch | pino-pretty",
     "dev:debug": "nest start --debug --watch",
-    "repl": "nest start --entryFile repl",
+    "repl": "nb repl",
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",

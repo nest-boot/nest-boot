@@ -1,1 +1,1 @@
-export { repl } from "./utils/repl.util.js";
+export { ReplCommand } from "./commands/repl.command.js";

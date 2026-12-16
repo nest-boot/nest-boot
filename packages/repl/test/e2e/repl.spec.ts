@@ -2,21 +2,38 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 
 const fixture = `
-  import { repl } from "@nest-boot/repl";
+  import { once } from "node:events";
+  import { syncBuiltinESMExports } from "node:module";
+  import nodeRepl from "node:repl";
+  import { mock } from "node:test";
+  import { CommandFactory } from "@nest-boot/command";
+  import { ReplCommand } from "@nest-boot/repl";
   import { RequestContext } from "@nest-boot/request-context";
   import { Module } from "@nestjs/common";
   RequestContext.registerMiddleware("probe", async (ctx, next) => {
+    console.log("MIDDLEWARE_OPEN", ctx.type);
     ctx.set("active", true);
     try { return await next(); } finally { console.log("MIDDLEWARE_DONE"); }
   });
   class Root {}
-  Module({providers: [{provide: "probe", useValue: {
+  Module({providers: [ReplCommand, {provide: "probe", useValue: {
     context: () => RequestContext.current(),
     async onApplicationShutdown(signal) {
       await new Promise(r => setTimeout(r, 15));
       console.log("NEST_CLOSED", signal);
     }
   }}]})(Root);
+
+  let running;
+  async function open() {
+    // Observe Node's terminal in this child without exposing it from the command.
+    const start = mock.method(nodeRepl, "start");
+    syncBuiltinESMExports();
+    const ready = once(process.stdin, "resume");
+    running = CommandFactory.run(Root, {args: ["repl"]});
+    await ready;
+    return start.mock.calls[0].result;
+  }
 `;
 
 /**
@@ -27,7 +44,7 @@ const fixture = `
 async function run(script: string) {
   const child = spawn(
     process.execPath,
-    ["--input-type=module", "-e", fixture + script],
+    ["--input-type=module", "-e", fixture + script + "\nawait running;"],
     { timeout: 8000, killSignal: "SIGKILL" },
   );
   let output = "";
@@ -43,11 +60,14 @@ async function run(script: string) {
 
 it("keeps a request context across commands, then closes middleware and Nest", async () => {
   const { code, output } = await run(`
-    await repl(Root);
+    await open();
     process.stdin.push('get("probe").context().set("value", 42)\\n[get("probe").context().type, get("probe").context().get("value"), get("probe").context().get("active")]\\n.exit\\n');
   `);
   expect(code).toBe(0);
-  expect(output).toMatch(/'repl', 42, true/);
+  expect(output).toMatch(/'command', 42, true/);
+  expect(output.match(/MIDDLEWARE_OPEN command/g)).toHaveLength(1);
+  expect(output.match(/MIDDLEWARE_DONE/g)).toHaveLength(1);
+  expect(output.match(/NEST_CLOSED/g)).toHaveLength(1);
   expect(output).toMatch(/MIDDLEWARE_DONE[\s\S]*NEST_CLOSED/);
 });
 
@@ -55,7 +75,7 @@ it.each(["process.stdin", "server"])(
   "closes the terminal and unwinds Nest when %s emits an error",
   async (emitter) => {
     const { code, output } = await run(`
-    const server = await repl(Root);
+    const server = await open();
     server.once("exit", () => console.log("TERMINAL_CLOSED"));
     ${emitter}.emit("error", new Error("input read failed"));
   `);
@@ -68,10 +88,10 @@ it.each(["process.stdin", "server"])(
 );
 
 it.skipIf(process.platform === "win32")(
-  "closes the standalone session gracefully on SIGTERM",
+  "closes the command session gracefully on SIGTERM",
   async () => {
     const { code, signal, output } = await run(`
-    const server = await repl(Root);
+    const server = await open();
     server.once("exit", () => console.log("TERMINAL_CLOSED"));
     process.kill(process.pid, "SIGTERM");
   `);
@@ -88,7 +108,7 @@ it.skipIf(process.platform === "win32")(
   async () => {
     const { code, signal, output } = await run(`
     process.once("SIGTERM", () => console.log("HOST_SIGTERM"));
-    await repl(Root);
+    await open();
     process.kill(process.pid, "SIGTERM");
   `);
     expect(signal).toBeNull();
@@ -98,28 +118,21 @@ it.skipIf(process.platform === "win32")(
   },
 );
 
-it.each([
-  [
-    "return undefined",
-    "REPL request middleware ended before the session started",
-  ],
-  ['throw "startup failure"', "REPL startup failed"],
-])(
-  "closes Nest when startup middleware does not open a terminal",
-  async (action, message) => {
+it.each([["--help"], ["repl", "--help"]].map((args) => [args]))(
+  "shows help for %j without starting a session",
+  async (args) => {
     const { code, output } = await run(`
-    RequestContext.registerMiddleware("stop", async () => { ${action}; });
-    try { await repl(Root); } catch (error) { console.log("REJECTED", error.message); }
-  `);
-    expect(code).toBe(0);
-    expect(output).toMatch(/NEST_CLOSED[\s\S]*REJECTED/);
-    expect(output).toContain(message);
+      await CommandFactory.run(Root, {args: ${JSON.stringify(args)}});
+    `);
+    expect(code, output).toBe(0);
+    expect(output).toContain("nb repl");
+    expect(output).toContain("interactive Nest REPL");
   },
 );
 
 it("restores Nest bindings after a context reset and closes on end of input", async () => {
   const { code, output } = await run(`
-    const server = await repl(Root);
+    const server = await open();
     const context = {};
     server.emit("reset", context);
     console.log("RESET", typeof context.get);
@@ -139,12 +152,11 @@ it("closes the terminal and Nest if connecting stdin fails during startup", asyn
     process.stdin.on("newListener", (event) => {
       if (event === "data") throw new Error("cannot attach stdin");
     });
-    try { await repl(Root); } catch (error) { console.log("REJECTED", error.message); }
+    await CommandFactory.run(Root, {args:["repl"]});
   `);
-  expect(code).toBe(0);
-  expect(output).toMatch(
-    /MIDDLEWARE_DONE[\s\S]*NEST_CLOSED[\s\S]*REJECTED.*cannot attach stdin/,
-  );
+  expect(code).toBe(1);
+  expect(output).toContain("cannot attach stdin");
+  expect(output).toMatch(/MIDDLEWARE_DONE[\s\S]*NEST_CLOSED/);
 });
 
 it.each(["signal", "stdin"])(
@@ -158,7 +170,7 @@ it.each(["signal", "stdin"])(
         ? 'process.kill(process.pid, "SIGTERM")'
         : 'process.stdin.emit("error", new Error("input error"))';
     const { code, signal, output } = await run(`
-    await repl(Root);
+    await open();
     process.stdin.push(${JSON.stringify('await new Promise(() => { console.log("EVAL_PENDING"); setImmediate(() => ' + action + "); })\n")});
   `);
     expect(output).toMatch(
@@ -176,7 +188,7 @@ it.each(["signal", "stdin"])(
 
 it("handles another input error raised while restoring the terminal", async () => {
   const { code, output } = await run(`
-    const server = await repl(Root);
+    const server = await open();
     const close = server.close.bind(server);
     let attempts = 0;
     server.close = () => {
@@ -195,7 +207,7 @@ it.skipIf(process.platform === "win32")(
   "leaves the host running after closing Nest on SIGTERM",
   async () => {
     const { code, signal, output } = await run(`
-    await repl(Root);
+    await open();
     process.prependOnceListener("SIGTERM", () => {
       setTimeout(() => console.log("HOST_FINISHED"), 100);
     });
@@ -211,7 +223,7 @@ it.skipIf(process.platform === "win32")(
   "honors SIGTERM after readline closed during an unfinished evaluation",
   async () => {
     const { code, signal, output } = await run(`
-    const server = await repl(Root);
+    const server = await open();
     server.once("close", () => process.kill(process.pid, "SIGTERM"));
     server.context.closeTerminal = () => server.close();
     process.stdin.push("await new Promise(() => setImmediate(closeTerminal))\\n");
@@ -224,17 +236,17 @@ it.skipIf(process.platform === "win32")(
 
 it("evaluates an unterminated last line in the session context", async () => {
   const { code, output } = await run(`
-    await repl(Root);
+    await open();
     process.stdin.push('console.log("FINAL", get("probe").context().type)');
     setImmediate(() => process.stdin.push(null));
   `);
   expect(code).toBe(0);
-  expect(output).toContain("FINAL repl");
+  expect(output).toContain("FINAL command");
 });
 
 it("unwinds Nest when the source closes before EOF", async () => {
   const { output } = await run(`
-    await repl(Root);
+    await open();
     process.stdin.destroy();
   `);
   expect(output).toMatch(/MIDDLEWARE_DONE[\s\S]*NEST_CLOSED/);
@@ -243,7 +255,7 @@ it("unwinds Nest when the source closes before EOF", async () => {
 it("discards queued terminal commands on forced shutdown", async () => {
   const { code, output } = await run(`
     Object.defineProperty(process.stdout, "isTTY", { value: true });
-    await repl(Root);
+    await open();
     process.stdin.push('await new Promise(r => { setTimeout(r, 150); setImmediate(() => process.stdin.emit("error", new Error("read failed"))) })\\rconsole.log("QUEUED", "EXECUTED")\\r');
   `);
   expect(code).toBe(1);
@@ -257,7 +269,7 @@ it.skipIf(process.platform === "win32")(
     const { code, output } = await run(`
       process.env.TERM = "xterm";
       Object.defineProperty(process.stdout, "isTTY", { value: true });
-      await repl(Root);
+      await open();
       process.stdin.push('await new Promise(r => setTimeout(r, 150))\\r');
       process.stdin.push('Math.ra');
       process.stdin.push('\\t');
