@@ -2921,6 +2921,9 @@ importers:
 
   packages/repl:
     devDependencies:
+      '@nest-boot/command':
+        specifier: workspace:^
+        version: link:../command
       '@nest-boot/common':
         specifier: workspace:^
         version: link:../common

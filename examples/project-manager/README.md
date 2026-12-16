@@ -242,8 +242,8 @@ when that membership is available to the caller.
 
 ## Commands
 
-`src/cli.ts` shares `AppModule` with the HTTP server. The CLI opens an interactive
-session for `nb repl` and runs other commands through `CommandFactory.run(AppModule)`.
+`src/cli.ts` runs `CommandFactory.run(AppModule)`. The shared `AppModule` registers
+`ReplCommand` alongside the database and queue commands.
 Run `pnpm repl` or `pnpm exec nb repl` from the example directory. In development,
 `nb` loads `src/cli.ts` directly. With `NODE_ENV=production`, it prefers the built
 `dist/cli.js`. Enter `.exit` to close the session.
@@ -265,9 +265,8 @@ node dist/cli.js database migration check
 node dist/cli.js repl
 ```
 
-The REPL keeps a single `repl` request context for the session. Other commands
-run in a `command` request context. Both use the HTTP application's PostgreSQL
-configuration and close application resources on exit.
+The entire REPL session shares one `command` request context. The CLI uses the
+HTTP application's PostgreSQL configuration and closes application resources on exit.
 
 ## Archive and trash
 

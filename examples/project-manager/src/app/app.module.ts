@@ -14,6 +14,7 @@ import { type AnyMastraTool, MastraModule } from '@nest-boot/mastra';
 import { MastraMcpModule } from '@nest-boot/mastra-mcp';
 import { MetricsModule } from '@nest-boot/metrics';
 import { QueueModule } from '@nest-boot/queue';
+import { ReplCommand } from '@nest-boot/repl';
 import { RequestContextModule } from '@nest-boot/request-context';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { TanStackStartModule } from '@nest-boot/tanstack-start';
@@ -187,5 +188,6 @@ import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-f
     AgentSkillModule,
     AgentModule,
   ],
+  providers: [ReplCommand],
 })
 export class AppModule {}

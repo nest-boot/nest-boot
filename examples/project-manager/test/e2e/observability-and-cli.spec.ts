@@ -51,8 +51,10 @@ describe('Observability and CLI (e2e)', () => {
         env: { ...createServerEnv(), NODE_ENV: mode },
         timeout: 60_000,
       });
-      repl.child.stdin?.end('console.log(process.argv[1])\n.exit\n');
-      expect((await repl).stdout).toContain(resolve(entry));
+      repl.child.stdin?.end(
+        'console.log(process.argv[1], get(ReplCommand).context.app.get(AppModule) === get(AppModule))\n.exit\n',
+      );
+      expect((await repl).stdout).toContain(`${resolve(entry)} true`);
       await access('dist/web/server/server.js');
       await request(ctx.baseUrl)
         .get('/logo.svg')
