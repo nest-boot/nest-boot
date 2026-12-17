@@ -217,7 +217,11 @@ export class IssueResolver {
 
 ### 异常处理与内置错误类
 
-`GraphQLExceptionFilter` 会自动将 Nest 异常（`BadRequestException`、`ZodValidationException`、`UnauthorizedException`、`ForbiddenException`、`TooManyRequestsException`）转换为带扩展错误码的 GraphQL 错误。当业务需要直接抛出具备明确 GraphQL 语义的错误时，可使用 `@nest-boot/graphql` 导出的错误子类：
+`GraphQLExceptionFilter` 将 Nest `HttpException` 的 `errorCode` 映射为 `extensions.code`。例如，Service 抛出 `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` 后，客户端会收到 `extensions.code: "PROJECT_NOT_FOUND"`。Resolver 无需捕获并转换异常。
+
+省略 `errorCode` 时，过滤器使用 HTTP 状态名称。例如，`UnauthorizedException` 对应 `UNAUTHORIZED`，`ForbiddenException` 对应 `FORBIDDEN`。若客户端依赖这些通用码处理登录或权限，请省略自定义码。带有有效 `validationErrors` 的 400 异常始终使用 `BAD_USER_INPUT`，并保留字段错误详情。
+
+过滤器会原样返回 `GraphQLError`。`@nest-boot/graphql` 提供以下错误类。
 
 | 错误类                        | `extensions.code`     | 对应 HTTP 语义                       |
 | ----------------------------- | --------------------- | ------------------------------------ |
