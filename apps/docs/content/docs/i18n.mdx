@@ -84,7 +84,7 @@ pnpm exec i18next-cli extract --dry-run
 
 ## Request Language Detection
 
-When `I18nModule` initializes, `I18nCoreModule` registers `I18nMiddleware` on all HTTP paths, including paths outside the Nest global prefix, ordered after `RequestContextMiddleware` through `@nest-boot/middleware`'s `MiddlewareManager`:
+When `I18nModule` initializes, `I18nCoreModule` registers its internal language-detection middleware on all HTTP paths, including paths outside the Nest global prefix, ordered after `RequestContextMiddleware` through `@nest-boot/middleware`'s `MiddlewareManager`:
 
 1. The `i18next-http-middleware` language detector checks the `lng` query parameter, the `i18next` cookie and the `Accept-Language` header in order.
 2. A request-scoped `i18n` clone (`req.i18n`) bound to the negotiated locale is stored in the active `RequestContext` under the `I18N` symbol token.

@@ -7,7 +7,7 @@ import * as middleware from "i18next-http-middleware";
 import { I18N } from "./i18n.constants.js";
 
 /**
- * Middleware that detects the request language and stores the i18n instance in the request context.
+ * Internal middleware that detects the request language and stores the i18n instance in the request context.
  *
  * Uses `i18next-http-middleware` for language detection from headers,
  * cookies, or query parameters, then makes the i18n instance available
