@@ -18,6 +18,10 @@ import {
   Resolver,
 } from "@nest-boot/graphql";
 import {
+  countPrecisionEnum,
+  orderDirectionEnum,
+} from "@nest-boot/graphql-connection";
+import {
   type CanActivate,
   type ExecutionContext,
   Injectable,
@@ -29,6 +33,7 @@ import { Test } from "@nestjs/testing";
 import { isObjectType } from "graphql";
 import request from "supertest";
 
+import { fileStatusEnum } from "../../src/enums/file-status.enum.js";
 import { FILE_REFERENCE_OWNERS } from "../../src/file.constants.js";
 import {
   FileModule,
@@ -119,7 +124,12 @@ describe("FileModule GraphQL registration", () => {
     }
 
     const schemaBuilder = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
+      imports: [
+        GraphQLSchemaBuilderModule,
+        GraphQLModule.forFeature({
+          enums: [fileStatusEnum, countPrecisionEnum, orderDirectionEnum],
+        }),
+      ],
     }).compile();
     try {
       const factory = schemaBuilder.get(GraphQLSchemaFactory);

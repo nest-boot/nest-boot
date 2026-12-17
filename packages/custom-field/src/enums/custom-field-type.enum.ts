@@ -1,4 +1,4 @@
-import { registerEnumType } from "@nest-boot/graphql";
+import type { GraphQLEnumOptions } from "@nest-boot/graphql";
 
 export enum CustomFieldType {
   TEXT = "text",
@@ -18,7 +18,9 @@ export enum CustomFieldType {
   MONEY = "money",
   JSON = "json",
 }
-registerEnumType(CustomFieldType, {
+/** GraphQL documentation for CustomFieldType. */
+export const customFieldTypeEnum = {
+  type: CustomFieldType,
   name: "CustomFieldType",
   description:
     "Data type and validation shape of a workspace custom field definition.",
@@ -54,4 +56,4 @@ registerEnumType(CustomFieldType, {
     },
     JSON: { description: "Arbitrary valid JSON value." },
   },
-});
+} satisfies GraphQLEnumOptions;

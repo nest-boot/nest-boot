@@ -26,7 +26,7 @@ ruleTester.run("graphql-require-description", rule, {
         Mutation,
         ObjectType,
         Query,
-        registerEnumType,
+        GraphQLModule, type GraphQLEnumOptions,
         ResolveField,
         Resolver,
         Scalar,
@@ -39,14 +39,15 @@ ruleTester.run("graphql-require-description", rule, {
         ARCHIVED = "archived",
       }
 
-      registerEnumType(Status, {
+      const status = {type:Status,
         name: "Status",
         description: "Lifecycle status.",
         valuesMap: {
           ACTIVE: { description: "Active state." },
           ARCHIVED: { description: "Archived state." },
         },
-      });
+      } satisfies GraphQLEnumOptions;
+      GraphQLModule.forFeature({enums:[status]});
 
       @InterfaceType({ description: "Common node interface." })
       abstract class Node {
@@ -164,7 +165,7 @@ ruleTester.run("graphql-require-description", rule, {
     `,
     // Dynamic enum & mutated valuesMap object built in a loop
     /* typescript */ `
-      import { registerEnumType } from "@nest-boot/graphql";
+      import { GraphQLModule } from "@nest-boot/graphql";
 
       function registerDynamic(names: string[]) {
         const dynamicEnum: Record<string, string> = {};
@@ -173,11 +174,11 @@ ruleTester.run("graphql-require-description", rule, {
           dynamicEnum[name] = name;
           valuesMap[name] = { description: \`Entry for \${name}.\` };
         }
-        registerEnumType(dynamicEnum, {
+        GraphQLModule.forFeature({enums:[{type:dynamicEnum,
           name: "DynamicEnum",
           description: "Dynamically generated enum.",
           valuesMap,
-        });
+        }]});
       }
     `,
   ],
@@ -290,7 +291,7 @@ ruleTester.run("graphql-require-description", rule, {
     },
     {
       code: /* typescript */ `
-        import { createUnionType, registerEnumType, Scalar } from "@nest-boot/graphql";
+        import { createUnionType, GraphQLModule, type GraphQLEnumOptions, Scalar } from "@nest-boot/graphql";
         import { GraphQLScalarType } from "graphql";
 
         enum Role {
@@ -299,18 +300,16 @@ ruleTester.run("graphql-require-description", rule, {
           GUEST = "guest",
         }
 
-        registerEnumType(Role, {
-          name: "Role",
-        });
+        GraphQLModule.forFeature({enums:[{type:Role,name:"Role"}]});
 
-        registerEnumType(Role, {
+        const partial = {type:Role,
           name: "RolePartial",
           description: "Workspace roles.",
           valuesMap: {
             ADMIN: {},
             MEMBER: { description: "" },
           },
-        });
+        } satisfies GraphQLEnumOptions;
 
         createUnionType({
           name: "ItemUnion",
@@ -332,7 +331,7 @@ ruleTester.run("graphql-require-description", rule, {
       errors: [
         {
           messageId: "missingDescription",
-          data: { target: "registerEnumType" },
+          data: { target: "GraphQLEnumOptions" },
         },
         { messageId: "missingEnumValuesMap" },
         {

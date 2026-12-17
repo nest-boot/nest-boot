@@ -1,5 +1,6 @@
-import type { BuildSchemaOptions } from "@nestjs/graphql";
 import type { GraphQLSchema } from "graphql";
+
+import type { BuildSchemaOptions } from "#engine/graphql/index.js";
 
 /** Extend this class and register the transformer as a singleton Nest provider. */
 export abstract class GraphQLSchemaTransformer {

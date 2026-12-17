@@ -5,12 +5,12 @@ description: Design, expose, query, and review GraphQL schemas, resolvers, curso
 
 # Nest Boot v8 GraphQL, Connections & Complexity Guide
 
-Build code-first GraphQL APIs on `@nest-boot/graphql` (`^8.1.0`, Apollo Server 5 + Express 5 + `@nestjs/graphql@^14.2.0`), `@nest-boot/graphql-connection` (`^8.3.0`), `@nest-boot/graphql-rate-limit`, and `@nest-boot/graphql-logger`.
+Build code-first GraphQL APIs on `@nest-boot/graphql` (`^8.1.0`, Apollo Server 5 + Express 5), `@nest-boot/graphql-connection` (`^8.3.0`), `@nest-boot/graphql-rate-limit`, and `@nest-boot/graphql-logger`.
 
 ## Core Principles
 
 1. **Import all GraphQL decorators from `@nest-boot/graphql` (never `@nestjs/graphql`) and document every schema element.**
-   `@nest-boot/eslint` (`nest-boot/graphql-no-direct-nestjs-import`) enforces importing `@Field`, `@ObjectType`, `@InputType`, `@ArgsType`, `@Resolver`, `@Query`, `@Mutation`, `@ResolveField`, `registerEnumType`, `ID`, `Int`, `Float`, and mapped-type helpers from `@nest-boot/graphql`, and `nest-boot/graphql-require-description` enforces non-empty `description` options on every concrete `@ObjectType`, `@InterfaceType`, `@InputType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, named `@Args`, `registerEnumType` (including `valuesMap` member descriptions), `createDynamicEnumType` (enum description), `createUnionType`, and scalar. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` automatically attach static return-type complexity estimators and type `@Field(() => Type, { nullable })` consistently with TypeScript properties (`nest-boot/graphql-field-config-from-types`).
+   `@nest-boot/eslint` (`nest-boot/graphql-no-direct-nestjs-import`) enforces importing `@Field`, `@ObjectType`, `@InputType`, `@ArgsType`, `@Resolver`, `@Query`, `@Mutation`, `@ResolveField`, `GraphQLEnumOptions`, `ID`, `Int`, `Float`, and mapped-type helpers from `@nest-boot/graphql`, and `nest-boot/graphql-require-description` enforces non-empty `description` options on every concrete `@ObjectType`, `@InterfaceType`, `@InputType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, named `@Args`, `GraphQLEnumOptions` (including `valuesMap` member descriptions), `createDynamicEnumType` (enum description), `createUnionType`, and scalar. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` automatically attach static return-type complexity estimators and type `@Field(() => Type, { nullable })` consistently with TypeScript properties (`nest-boot/graphql-field-config-from-types`).
 
 2. **Pair `@InputType()` / `@ArgsType()` with `@nest-boot/validator` (Zod v4).**
    Never use `class-validator` or `class-transformer`. Decorate input fields with `@Field(() => ...)` and `@ZodField((z) => ...)`, and derive partial/picked update inputs with `ZodPartialType(CreateXInput, PartialType)`. `GraphQLExceptionFilter` automatically maps `ZodValidationException` to GraphQL `BAD_USER_INPUT` with sanitized `extensions.validationErrors`.
@@ -33,4 +33,4 @@ Build code-first GraphQL APIs on `@nest-boot/graphql` (`^8.1.0`, Apollo Server 5
 
 - [Module Setup, Rate Limiting & Operation Logging](references/setup-and-complexity.md) — `GraphQLModule` defaults (`useGlobalPrefix: true`, `autoSchemaFile: "schema.gql"`), leaky-bucket complexity rules, `@Complexity`, and `GraphQLLoggerModule`.
 - [Cursor Connections, Filtering, Search & Standalone Counts](references/connections-and-filtering.md) — `ConnectionBuilder` `snake_case` fields, custom predicate callbacks, `X-Timezone-Offset` whole-day dates, `@SearchableProperty` full-text search, and `ConnectionManager`.
-- [Inputs, Enums, `Ref<T>` Field Resolution & Schema Verification](references/inputs-enums-and-relations.md) — `registerEnumType`, `@ZodField` inputs, DataLoader `Ref<T>` resolution, dynamic resolvers, and schema/codegen checks.
+- [Inputs, Enums, `Ref<T>` Field Resolution & Schema Verification](references/inputs-enums-and-relations.md) — `GraphQLEnumOptions`, `@ZodField` inputs, DataLoader `Ref<T>` resolution, dynamic resolvers, and schema/codegen checks.

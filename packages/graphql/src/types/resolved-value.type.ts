@@ -1,4 +1,4 @@
-import type { ReturnTypeFuncValue } from "@nestjs/graphql";
+import type { ReturnTypeFuncValue } from "#engine/graphql/index.js";
 
 import type { NativeFieldOptions } from "./native-field-options.type.js";
 

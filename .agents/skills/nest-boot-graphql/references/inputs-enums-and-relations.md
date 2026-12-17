@@ -2,10 +2,10 @@
 
 ## 1. Enum Registration (`enums/*.enum.ts`)
 
-For a fixed enum, declare it in `enums/<kebab>.enum.ts` and register it in the same file. Keep the GraphQL name identical to the TypeScript identifier. If membership depends on feature registration, declare `const OwnerType = createDynamicEnumType({ name: "OwnerType", description: "Resources that can own a record." })` at module scope and use `@Field(() => OwnerType)` on a `string` property. Import `DynamicEnumModule` and inject `DynamicEnumRegistry`. Call `dynamicEnumRegistry.register(OwnerType, { ISSUE: { value: "Issue" } })` once before schema generation with the application's complete `GraphQLEnumValueConfigMap`. Member descriptions are optional. Referenced enums require at least one member. Validate domain values against application services, since the declaration itself holds no members.
+For a fixed enum, declare it in `enums/<kebab>.enum.ts` and export its definition with `satisfies GraphQLEnumOptions`. Import `GraphQLModule.forFeature({ enums: [issueStatusTypeEnum] })` in the owning module. Use `types` for additional schema roots and `forFeatureAsync` for definitions controlled by feature switches. Keep the GraphQL name identical to the TypeScript identifier. If membership depends on feature registration, declare `const OwnerType = createDynamicEnumType({ name: "OwnerType", description: "Resources that can own a record." })` at module scope and use `@Field(() => OwnerType)` on a `string` property. Import `DynamicEnumModule` and inject `DynamicEnumRegistry`. Call `dynamicEnumRegistry.register(OwnerType, { ISSUE: { value: "Issue" } })` once before schema generation with the application's complete `GraphQLEnumValueConfigMap`. Member descriptions are optional. Referenced enums require at least one member. Validate domain values against application services, since the declaration itself holds no members.
 
 ```ts
-import { registerEnumType } from "@nest-boot/graphql";
+import type { GraphQLEnumOptions } from "@nest-boot/graphql";
 
 export enum IssueStatusType {
   TRIAGE = "TRIAGE",
@@ -17,7 +17,8 @@ export enum IssueStatusType {
   DUPLICATE = "DUPLICATE",
 }
 
-registerEnumType(IssueStatusType, {
+export const issueStatusTypeEnum = {
+  type: IssueStatusType,
   name: "IssueStatusType",
   description: "Lifecycle category of an issue status.",
   valuesMap: {
@@ -29,7 +30,7 @@ registerEnumType(IssueStatusType, {
     CANCELED: { description: "Closed without completion." },
     DUPLICATE: { description: "Closed as a duplicate of another issue." },
   },
-});
+} satisfies GraphQLEnumOptions;
 ```
 
 ## 2. Validated Inputs (`dtos/*.input.ts`)

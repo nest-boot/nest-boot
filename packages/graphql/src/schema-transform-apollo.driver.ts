@@ -1,7 +1,8 @@
-import { ApolloDriver, type ApolloDriverConfig } from "@nestjs/apollo";
 import { Inject, Injectable } from "@nestjs/common";
 import { DiscoveryService, ModulesContainer } from "@nestjs/core";
 import type { GraphQLSchema } from "graphql";
+
+import { ApolloDriver, type ApolloDriverConfig } from "#engine/apollo/index.js";
 
 import { GRAPHQL_RUNTIME_MODE } from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";

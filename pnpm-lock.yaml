@@ -40,18 +40,12 @@ importers:
       '@nest-boot/tsconfig':
         specifier: workspace:^
         version: link:packages/tsconfig
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
@@ -296,18 +290,12 @@ importers:
       '@nest-boot/validator':
         specifier: workspace:^
         version: link:../../packages/validator
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
@@ -761,18 +749,12 @@ importers:
       '@nest-boot/validator':
         specifier: workspace:^
         version: link:../validator
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/testing':
         specifier: ^12.6.2
         version: 12.6.2
@@ -1506,18 +1488,12 @@ importers:
       '@nest-boot/validator':
         specifier: workspace:^
         version: link:../validator
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
@@ -1575,6 +1551,12 @@ importers:
 
   packages/graphql:
     dependencies:
+      '@graphql-tools/merge':
+        specifier: ^9.2.8
+        version: 9.2.8
+      '@graphql-tools/schema':
+        specifier: ^10.1.5
+        version: 10.1.5
       '@graphql-tools/utils':
         specifier: ^12.1.0
         version: 12.1.0
@@ -1584,6 +1566,30 @@ importers:
       '@nest-boot/config':
         specifier: workspace:^
         version: link:../config
+      '@nestjs/mapped-types':
+        specifier: ^12.0.1
+        version: 12.0.1
+      chokidar:
+        specifier: ^4.0.3
+        version: 4.0.3
+      es-toolkit:
+        specifier: ^1.53.2
+        version: 1.53.2
+      graphql-tag:
+        specifier: ^2.12.7
+        version: 2.12.7
+      graphql-ws:
+        specifier: ^6.4.3
+        version: 6.5.0
+      normalize-path:
+        specifier: ^3.0.0
+        version: 3.0.0
+      tinyglobby:
+        specifier: ^0.2.17
+        version: 0.2.17
+      ws:
+        specifier: ^8.23.1
+        version: 8.23.2
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -1591,9 +1597,15 @@ importers:
       '@apollo/server':
         specifier: ^5.5.1
         version: 5.5.1
+      '@apollo/subgraph':
+        specifier: ^2.17.0
+        version: 2.17.1
       '@as-integrations/express5':
         specifier: ^1.1.2
         version: 1.1.2
+      '@as-integrations/fastify':
+        specifier: ^3.1.0
+        version: 3.1.0
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint
@@ -1603,18 +1615,12 @@ importers:
       '@nest-boot/validator':
         specifier: workspace:^
         version: link:../validator
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/testing':
         specifier: ^12.6.2
         version: 12.6.2
@@ -1624,6 +1630,9 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
+      '@types/ws':
+        specifier: ^8.5.13
+        version: 8.18.2
       '@vitest/coverage-v8':
         specifier: ^5.1.1
         version: 5.1.1
@@ -1642,6 +1651,9 @@ importers:
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
+      ts-morph:
+        specifier: ^28.0.0
+        version: 28.0.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -1700,18 +1712,12 @@ importers:
       '@nest-boot/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@types/express':
         specifier: ^5.0.3
         version: 5.0.6
@@ -1779,18 +1785,12 @@ importers:
       '@nest-boot/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
@@ -1870,18 +1870,12 @@ importers:
       '@nest-boot/tsconfig':
         specifier: workspace:^
         version: link:../tsconfig
-      '@nestjs/apollo':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/common':
         specifier: ^12.6.2
         version: 12.6.2
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
@@ -2165,9 +2159,6 @@ importers:
       '@nestjs/core':
         specifier: ^12.6.2
         version: 12.6.2
-      '@nestjs/graphql':
-        specifier: ^14.2.1
-        version: 14.2.1
       '@nestjs/platform-express':
         specifier: ^12.6.2
         version: 12.6.2
@@ -3344,6 +3335,10 @@ packages:
     resolution: {integrity: sha512-Rn3g5TJQsMSUY23CWZTghWdBWyjX7dP1eaEBPkvmM2RHi82cDcpgTIkSCbGvtTUEGjwopLv1AAooU/n7iIZ20A==}
     engines: {node: '>=20'}
 
+  '@apollo/subgraph@2.17.1':
+    resolution: {integrity: sha512-wKVPkFiZAE2GpBUMJZ9MSJEYAin3G5T0LnuVcbklHvkz4+b83t1QMpQ2Fdgcd48REUaHwpotdsEX5GamkC8RBg==}
+    engines: {node: '>=22.0.0'}
+
   '@apollo/usage-reporting-protobuf@4.1.2':
     resolution: {integrity: sha512-aTnAD41RYz0d5dawlyR5Iclkgzx0Xb0njUJmEfvZ6pS4f4HU8wCYyctPpWat/HWp2PmRwDfX5R1k4uVcDKZ4xA==}
 
@@ -3400,6 +3395,10 @@ packages:
 
   '@as-integrations/express5@1.1.2':
     resolution: {integrity: sha512-BxfwtcWNf2CELDkuPQxi5Zl3WqY/dQVJYafeCBOGoFQjv5M0fjhxmAFZ9vKx/5YKKNeok4UY6PkFbHzmQrdxIA==}
+    engines: {node: '>=20'}
+
+  '@as-integrations/fastify@3.1.0':
+    resolution: {integrity: sha512-hfK5adsybNj0qRc+5BiCOy50SqqOhPIctvaaGsjqq7ui8lO/TZkLtz6IvDhWC70vOcMXJuMJCTTEb4hex8RVgw==}
     engines: {node: '>=20'}
 
   '@asamuzakjp/css-color@4.1.2':
@@ -4446,10 +4445,6 @@ packages:
     resolution: {integrity: sha512-OiaAP3PqRpmWBexUxHnGMB9PuW5OY7GfTLWj+f0BbSeXckkJmikA8ZrfR0G973AHUz6y9t058ItZEi4F9+Cy9A==}
     engines: {node: '>=16.0.0'}
 
-  '@graphql-tools/merge@9.2.6':
-    resolution: {integrity: sha512-M7iI/qoCnks6iITkimtdZgI2SrWOInr+QRWuhEsInaumzQGPd0pnWbRAVTRVcFN2Gu9hM2aS5kYzASC93d9epw==}
-    engines: {node: '>=16.0.0'}
-
   '@graphql-tools/merge@9.2.8':
     resolution: {integrity: sha512-OsCEmJ9RIMT4LB/1jBbyKHe7pMIlfGhLAQ0FVNaZqteydDUC+rTI9wZ+yaKqxQpPOFFycD+UtMhovg19lPq92Q==}
     engines: {node: '>=16.0.0'}
@@ -4476,10 +4471,6 @@ packages:
 
   '@graphql-tools/utils@11.2.2':
     resolution: {integrity: sha512-Do2A/t6ayqOma8m7PvpYMsCBswL+NB35BQSng4GWSBqafL2/BnfAZy/NSENPwV721Rm2fG0BHETFC0+FJJZmLw==}
-    engines: {node: '>=16.0.0'}
-
-  '@graphql-tools/utils@12.0.3':
-    resolution: {integrity: sha512-M+04bHvI1SKoug7W2EkwfKjig2mdtgIIlFY8p2jLHmxPNVs5bC/3R+58JrD+7ZXWgPILWTwuqJ9AqTjPlahroA==}
     engines: {node: '>=16.0.0'}
 
   '@graphql-tools/utils@12.1.0':
@@ -4999,18 +4990,12 @@ packages:
   '@neodrag/core@3.0.0-next.11':
     resolution: {integrity: sha512-3WQWxyrbxiaK9zS5JU2wJsW2gpoQlZBXVghduBh61JpqaeE0T0cte8R0qYK2RuJo3J2TYQYqxO19CpG/C1i5eg==}
 
-  '@nestjs/apollo@14.2.1':
-    resolution: {integrity: sha512-wOulAxbvgJaf5p5DuqrhTg/58Nl2WOrjUSrvSPW/2UbwBe9Mxz6lfCN10Pcu0dDep/8F9nstvA6TZAHTeR655g==}
-
   '@nestjs/common@12.6.2':
     resolution: {integrity: sha512-pCJOaWNCTeRtd4B8V3/F95OOvO+1d1+VypTUqe1Mf+pBqKnPRjNWv7FUvNOe2k3D4xivi/1Kl0Nnl16bBCjJGA==}
 
   '@nestjs/core@12.6.2':
     resolution: {integrity: sha512-WcY8hk9PI0JdgK5k9gZZ6khSCJOkraV/bLtCuK8UYbeGLLoM3xkAWm62aRB65ZaWMEgFqaoTsnmdQzh9V88J6A==}
     engines: {node: '>= 20'}
-
-  '@nestjs/graphql@14.2.1':
-    resolution: {integrity: sha512-fvLlvXaEB5cNBPqWKF3F8zND9h68j6/ebtTZyttWmuPubDrENGU0EZeJi6fyfHkTCzIm05QFGMOSlZ5nnHJADQ==}
 
   '@nestjs/mapped-types@12.0.1':
     resolution: {integrity: sha512-AHkgYt6UgJ5XBE3v4zGUUdfPD7kCGBzOa/uHfOYkkRTfojYWLRCCdAJiyWNpIFHCySJH/MR2F/z4MrMo5YheHg==}
@@ -6530,6 +6515,9 @@ packages:
 
   '@ts-morph/common@0.27.0':
     resolution: {integrity: sha512-Wf29UqxWDpc+i61k3oIOzcUfQt79PIT9y/MWfAGlrkjg6lBC1hwDECLXPVJAhWjiGbfBCxZd65F/LIZF3+jeJQ==}
+
+  '@ts-morph/common@0.29.1':
+    resolution: {integrity: sha512-P6hGYQ+taPsxmoY4svs0uFNiaLdOPDE+F5FqTBwoA76x8HmEggQXbEhSo78ZsyrGzUxbQfdr/5P7lHYUHF0r2Q==}
 
   '@turbo/darwin-64@2.11.7':
     resolution: {integrity: sha512-Z2LFOxwbiJueD1miByXJS/BrW21vv6YaQXZustty5jEX4vQYw6zyh101Sz1QO7WG0mqBzKagZ/DoAeeujI0/Sw==}
@@ -8125,17 +8113,11 @@ packages:
     resolution: {integrity: sha512-yPDz7wqpg1/mmHLmS3tcfTfbw5f1eryXvyghYBffGdERwe+mV7ZcWzTR8LR17Kvqt3qfPurjlonmnq3MKXIOXw==}
     engines: {node: '>= 0.4'}
 
-  es-toolkit@1.47.0:
-    resolution: {integrity: sha512-n1GuoD0WEQZMBk5tttoZSqwgyLx01oqa5XsBmCHwPyNe1S9jPBEmtR2pSgp2kJuWE3ciFZ6yRHmY4pM4C3OOkw==}
-
   es-toolkit@1.51.0:
     resolution: {integrity: sha512-zC2lQGkM7QX+Gm6iM3+WIdZJzthsEd14LvRNJneSO2hzyz/zNBENR8+YXWo1cKxgPBtV6ksPYHELbcwBRzmdCw==}
 
-  es-toolkit@1.52.0:
-    resolution: {integrity: sha512-XTNEJQh1tY1ZJVcf6ayP/2n4ZPyaHlW2FWs7xvw5ddPuhUVjLD3olQVQS7kf58JbAB48iL0uL/jerTrjtV3lDA==}
-
-  es-toolkit@1.53.1:
-    resolution: {integrity: sha512-VhMc6IXmexu8iYFfL2aaAww6IvJTdHlqBLruLoEUs33YD4IcP5DdZcLOybMsMmmLsiy1c8PsiLsrM0DdIuuRUA==}
+  es-toolkit@1.53.2:
+    resolution: {integrity: sha512-iUqZ+NlwH4jUgRmXZUxFBsV/9762TQEa1O4IXLFBmDEjVHScBytKuseX23I0+v9ShZ5MYxEx6WKNzm6IPnex8g==}
 
   esast-util-from-estree@2.0.0:
     resolution: {integrity: sha512-4CyanoAudUSBAn5K13H4JhsMH6L9ZP7XbLVe/dKybkxMO7eDyLsT8UHl9TRNrU2Gr9nz+FovfSIjuXWJ81uVwQ==}
@@ -8438,6 +8420,9 @@ packages:
   fast-wrap-ansi@0.2.2:
     resolution: {integrity: sha512-7F2Fl+TjRSenLqlU3UjSH0iyqopqoZIu7eZVpEirP2g1GtWa2G/ecEmBdgz31+Mxr+ELclgg6sokpSFIQiZ02Q==}
 
+  fastify-plugin@5.1.0:
+    resolution: {integrity: sha512-FAIDA8eovSt5qcDgcBvDuX/v0Cjz0ohGhENZ/wpc3y+oZCY2afZ9Baqql3g/lC+OHRnciQol4ww7tuthOb9idw==}
+
   fastq@1.19.1:
     resolution: {integrity: sha512-GwLTyxkCXjXbxqIhTsMI2Nui8huMPtnxg7krajPJAjnEG/iiOS7i+zCtWGZR9G0NBKbXKh6X9m9UIsYX/N6vvQ==}
 
@@ -8739,8 +8724,8 @@ packages:
   graphql-type-json@0.3.2:
     resolution: {integrity: sha512-J+vjof74oMlCWXSvt0DOf2APEdZOCdubEvGDUAlqH//VBYcOYsGgRW7Xzorr44LvkjiuvecWc8fChxuZZbChtg==}
 
-  graphql-ws@6.4.1:
-    resolution: {integrity: sha512-a3MzY5u+tCHHwuyimzxMAHZQ6TY7bOpkQURtKXE5kKIkBdsZ2axlb7sLzMpzGFO4guhws9FyMVB1onyX58pO4w==}
+  graphql-ws@6.5.0:
+    resolution: {integrity: sha512-VfRzD/1Nq2cw36V/N/ZTDh8htDCiz68fNTqCCEFeC98yox2BoCUePL4LjtXHSh/MwHeKyg9enm5N7V4zfZ4FQg==}
     engines: {node: '>=20'}
 
   graphql@16.12.0:
@@ -9282,9 +9267,6 @@ packages:
   isows@1.0.7:
     resolution: {integrity: sha512-I1fSfDCZL5P0v33sVqeTDSpcstAg/N+wF5HS033mogOVIp4B+oHC7oOCsA3axAbBSGTJ8QubbNmnIRN/h8U7hg==}
 
-  iterall@1.3.0:
-    resolution: {integrity: sha512-QZ9qOMdF+QLHxy1QIpUHUU1D5pS2CG2P69LF6L6CPjPYA/XMOmKV3PZpawHoAjHNyB0swdVTRxdYT4tbBbxqwg==}
-
   iterare@1.2.1:
     resolution: {integrity: sha512-RKYVTCjAnRthyJes037NX/IiqeidgN1xc3j1RjFfECFp28A1GVwK9nA+i0rJPaHqSZwygLzRnFlzUuHFoWWy+Q==}
     engines: {node: '>=6'}
@@ -9652,9 +9634,6 @@ packages:
 
   lodash.mergewith@4.6.2:
     resolution: {integrity: sha512-GK3g5RPZWTRSeLSpgP8Xhra+pnjBC56q9FZYe1d5RN3TJ35dbkGy3YqBSMbyCrlbi+CM9Z3Jk5yTL7RCsqboyQ==}
-
-  lodash.omit@4.18.0:
-    resolution: {integrity: sha512-hZXIupXdHtocTnvIJ2aCd2vxKYtxex6gbiGuPvgBRnFQO9yu3AtmDAbVuCXcSsQx3INo/1g71OktlFFA/ES8Xg==}
 
   lodash.sortby@4.7.0:
     resolution: {integrity: sha512-HDWXG8isMntAyRF5vZ7xKuEvOhT4AhlRt/3czTSjvGUxjYCBVRQY48ViDHyfYz9VIoBkW4TMGQNapx+l3RUwdA==}
@@ -11538,6 +11517,9 @@ packages:
   ts-morph@26.0.0:
     resolution: {integrity: sha512-ztMO++owQnz8c/gIENcM9XfCEzgoGphTv+nKpYNM1bgsdOVC/jRZuEBf6N+mLLDNg68Kl+GgUZfOySaRiG1/Ug==}
 
+  ts-morph@28.0.0:
+    resolution: {integrity: sha512-Wp3tnZ2bzwxyTZMtgWVzXDfm7lB1Drz+y9DmmYH/L702PQhPyVrp3pkou3yIz4qjS14GY9kcpmLiOOMvl8oG1g==}
+
   tsconfig-paths@3.15.0:
     resolution: {integrity: sha512-2Ac2RgzDe/cn48GvOe3M+o82pEFewD3UPbyoUHHdKasHwJKjds4fLXWf/Ux5kATBKN20oaFGu+jbElp1pos0mg==}
 
@@ -11881,12 +11863,8 @@ packages:
     resolution: {integrity: sha512-Ydggc987+RO0AnWtZ/7Wq9FtNvcrL1b/RO0ud9mWjUPgDrsAAwQSF51sm2hm1XofbU/4jkpGEsLFsZZxU+1DOg==}
     engines: {node: '>=10.0.0'}
 
-  ws@8.22.1:
-    resolution: {integrity: sha512-oyL6OPYme/CmiFvNuGzeoxCJ4nOrZE2O1FwM9MWM1AsGri6nLXB2pg+lNA8aLeXMSav0J6eIVS1j6vUPzUtK9g==}
-    engines: {node: '>=10.0.0'}
-
-  ws@8.23.0:
-    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
     engines: {node: '>=10.0.0'}
 
   wsl-utils@1.0.1:
@@ -12118,6 +12096,11 @@ snapshots:
       negotiator: 1.1.0
       whatwg-mimetype: 4.0.0
 
+  '@apollo/subgraph@2.17.1':
+    dependencies:
+      '@apollo/cache-control-types': 1.0.3
+      '@graphql-tools/utils': 12.1.0
+
   '@apollo/usage-reporting-protobuf@4.1.2':
     dependencies:
       '@apollo/protobufjs': 1.2.8
@@ -12168,6 +12151,10 @@ snapshots:
       invariant: 2.2.4
 
   '@as-integrations/express5@1.1.2': {}
+
+  '@as-integrations/fastify@3.1.0':
+    dependencies:
+      fastify-plugin: 5.1.0
 
   '@asamuzakjp/css-color@4.1.2':
     dependencies:
@@ -12981,7 +12968,7 @@ snapshots:
   '@commitlint/ensure@21.0.1':
     dependencies:
       '@commitlint/types': 21.0.1
-      es-toolkit: 1.52.0
+      es-toolkit: 1.53.2
 
   '@commitlint/execute-rule@19.0.0':
     optional: true
@@ -13027,7 +13014,7 @@ snapshots:
       '@commitlint/types': 21.0.1
       cosmiconfig: 9.0.1
       cosmiconfig-typescript-loader: 6.3.0
-      es-toolkit: 1.47.0
+      es-toolkit: 1.53.2
       is-plain-obj: 4.1.0
       picocolors: 1.1.1
 
@@ -13060,7 +13047,7 @@ snapshots:
     dependencies:
       '@commitlint/config-validator': 21.0.1
       '@commitlint/types': 21.0.1
-      es-toolkit: 1.52.0
+      es-toolkit: 1.53.2
       global-directory: 5.0.0
       resolve-from: 5.0.0
 
@@ -13538,10 +13525,10 @@ snapshots:
       '@graphql-tools/executor-common': 1.1.1
       '@graphql-tools/utils': 12.1.0
       '@whatwg-node/disposablestack': 0.0.6
-      graphql-ws: 6.4.1
+      graphql-ws: 6.5.0
       isows: 1.0.7
       tslib: 2.9.1
-      ws: 8.23.0
+      ws: 8.23.2
 
   '@graphql-tools/executor-http@3.6.2':
     dependencies:
@@ -13561,7 +13548,7 @@ snapshots:
       '@types/ws': 8.18.2
       isomorphic-ws: 5.0.0
       tslib: 2.9.1
-      ws: 8.23.0
+      ws: 8.23.2
 
   '@graphql-tools/executor@1.5.7':
     dependencies:
@@ -13628,15 +13615,10 @@ snapshots:
       p-limit: 3.1.0
       tslib: 2.9.1
 
-  '@graphql-tools/merge@9.2.6':
-    dependencies:
-      '@graphql-tools/utils': 12.0.3
-      tslib: 2.9.1
-
   '@graphql-tools/merge@9.2.8':
     dependencies:
       '@graphql-tools/utils': 12.1.0
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@graphql-tools/optimize@2.0.0':
     dependencies:
@@ -13650,15 +13632,15 @@ snapshots:
 
   '@graphql-tools/schema@10.1.3':
     dependencies:
-      '@graphql-tools/merge': 9.2.6
-      '@graphql-tools/utils': 12.0.3
+      '@graphql-tools/merge': 9.2.8
+      '@graphql-tools/utils': 12.1.0
       tslib: 2.9.1
 
   '@graphql-tools/schema@10.1.5':
     dependencies:
       '@graphql-tools/merge': 9.2.8
       '@graphql-tools/utils': 12.1.0
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@graphql-tools/url-loader@9.1.14':
     dependencies:
@@ -13673,19 +13655,12 @@ snapshots:
       isomorphic-ws: 5.0.0
       sync-fetch: 0.7.1
       tslib: 2.9.1
-      ws: 8.23.0
+      ws: 8.23.2
 
   '@graphql-tools/utils@11.2.2':
     dependencies:
       '@graphql-typed-document-node/core': 3.2.0
       '@whatwg-node/promise-helpers': 1.3.2
-      cross-inspect: 1.0.1
-      tslib: 2.9.1
-
-  '@graphql-tools/utils@12.0.3':
-    dependencies:
-      '@graphql-typed-document-node/core': 3.2.0
-      '@whatwg-node/promise-helpers': 2.0.0
       cross-inspect: 1.0.1
       tslib: 2.9.1
 
@@ -13710,7 +13685,7 @@ snapshots:
 
   '@hono/node-ws@1.3.2':
     dependencies:
-      ws: 8.22.0
+      ws: 8.23.2
 
   '@hono/standard-validator@0.4.1': {}
 
@@ -14094,7 +14069,7 @@ snapshots:
       rollup-plugin-esbuild: 6.2.1
       semver: 7.8.5
       tinyglobby: 0.2.17
-      ws: 8.22.0
+      ws: 8.23.2
       yaml: 2.9.1
 
   '@mastra/loggers@1.3.11':
@@ -14297,12 +14272,6 @@ snapshots:
 
   '@neodrag/core@3.0.0-next.11': {}
 
-  '@nestjs/apollo@14.2.1':
-    dependencies:
-      iterall: 1.3.0
-      lodash.omit: 4.18.0
-      tslib: 2.8.1
-
   '@nestjs/common@12.6.2':
     dependencies:
       '@standard-schema/spec': 1.1.0
@@ -14319,21 +14288,6 @@ snapshots:
       path-to-regexp: 8.4.2
       tslib: 2.9.1
       uid: 2.0.2
-
-  '@nestjs/graphql@14.2.1':
-    dependencies:
-      '@graphql-tools/merge': 9.2.8
-      '@graphql-tools/schema': 10.1.5
-      '@graphql-tools/utils': 12.1.0
-      '@nestjs/mapped-types': 12.0.1
-      chokidar: 4.0.3
-      es-toolkit: 1.53.1
-      graphql-tag: 2.12.7
-      graphql-ws: 6.4.1
-      normalize-path: 3.0.0
-      tinyglobby: 0.2.17
-      tslib: 2.8.1
-      ws: 8.22.1
 
   '@nestjs/mapped-types@12.0.1': {}
 
@@ -15516,7 +15470,7 @@ snapshots:
 
   '@tanstack/devtools-event-bus@0.4.3':
     dependencies:
-      ws: 8.22.0
+      ws: 8.23.2
 
   '@tanstack/devtools-event-client@0.4.4': {}
 
@@ -15757,6 +15711,12 @@ snapshots:
       fast-glob: 3.3.3
       minimatch: 10.2.6
       path-browserify: 1.0.1
+
+  '@ts-morph/common@0.29.1':
+    dependencies:
+      minimatch: 11.0.9
+      path-browserify: 1.0.1
+      tinyglobby: 0.2.17
 
   '@turbo/darwin-64@2.11.7':
     optional: true
@@ -16156,7 +16116,7 @@ snapshots:
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
-      ws: 8.23.0
+      ws: 8.23.2
 
   '@vitest/coverage-v8@5.1.1':
     dependencies:
@@ -17436,13 +17396,9 @@ snapshots:
       is-date-object: 1.1.0
       is-symbol: 1.1.1
 
-  es-toolkit@1.47.0: {}
-
   es-toolkit@1.51.0: {}
 
-  es-toolkit@1.52.0: {}
-
-  es-toolkit@1.53.1: {}
+  es-toolkit@1.53.2: {}
 
   esast-util-from-estree@2.0.0:
     dependencies:
@@ -17989,6 +17945,8 @@ snapshots:
     dependencies:
       fast-string-width: 3.0.2
 
+  fastify-plugin@5.1.0: {}
+
   fastq@1.19.1:
     dependencies:
       reusify: 1.1.0
@@ -18370,11 +18328,11 @@ snapshots:
 
   graphql-tag@2.12.7:
     dependencies:
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   graphql-type-json@0.3.2: {}
 
-  graphql-ws@6.4.1: {}
+  graphql-ws@6.5.0: {}
 
   graphql@16.12.0: {}
 
@@ -18929,8 +18887,6 @@ snapshots:
 
   isows@1.0.7: {}
 
-  iterall@1.3.0: {}
-
   iterare@1.2.1: {}
 
   iterator.prototype@1.1.5:
@@ -19255,8 +19211,6 @@ snapshots:
 
   lodash.mergewith@4.6.2:
     optional: true
-
-  lodash.omit@4.18.0: {}
 
   lodash.sortby@4.7.0: {}
 
@@ -21690,6 +21644,11 @@ snapshots:
       '@ts-morph/common': 0.27.0
       code-block-writer: 13.0.3
 
+  ts-morph@28.0.0:
+    dependencies:
+      '@ts-morph/common': 0.29.1
+      code-block-writer: 13.0.3
+
   tsconfig-paths@3.15.0:
     dependencies:
       '@types/json5': 0.0.29
@@ -22130,9 +22089,7 @@ snapshots:
 
   ws@8.22.0: {}
 
-  ws@8.22.1: {}
-
-  ws@8.23.0: {}
+  ws@8.23.2: {}
 
   wsl-utils@1.0.1:
     dependencies:

@@ -111,7 +111,7 @@ Under `@nest-boot/eslint/app`, MikroORM column types, nullability, and GraphQL f
 - **To-one relations (`@ManyToOne` / `@OneToOne`)**: Always enable `{ ref: true }` and type the property as `Ref<Target>` (or `Ref<Target> | null`). Keeping foreign keys wrapped in `Ref<T>` lets you read `issue.project?.id` synchronously without triggering accidental lazy queries and enables batched GraphQL resolution via `await issue.project.load({ dataloader: true })`.
 
 ```typescript title="src/app/issue/enums/issue-priority.enum.ts"
-import { registerEnumType } from "@nest-boot/graphql";
+import type { GraphQLEnumOptions } from "@nest-boot/graphql";
 
 export enum IssuePriority {
   LOW = "LOW",
@@ -120,7 +120,8 @@ export enum IssuePriority {
   URGENT = "URGENT",
 }
 
-registerEnumType(IssuePriority, {
+export const issuePriorityEnum = {
+  type: IssuePriority,
   name: "IssuePriority",
   description: "Relative urgency assigned to an issue.",
   valuesMap: {
@@ -131,8 +132,10 @@ registerEnumType(IssuePriority, {
     },
     URGENT: { description: "Critical work requiring immediate attention." },
   },
-});
+} satisfies GraphQLEnumOptions;
 ```
+
+Add `GraphQLModule.forFeature({ enums: [issuePriorityEnum] })` to the owning module’s imports.
 
 ```typescript title="src/app/issue/entities/issue.entity.ts"
 import { type Opt, type Ref, t } from "@mikro-orm/core";

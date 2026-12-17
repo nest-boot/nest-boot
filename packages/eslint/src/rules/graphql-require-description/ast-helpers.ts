@@ -5,6 +5,8 @@ import {
 } from "@typescript-eslint/utils";
 import { Scope, type SourceCode } from "@typescript-eslint/utils/ts-eslint";
 
+import { getImportedName } from "../../utils/imports.js";
+
 /**
  * Unwraps TypeScript type assertions, `satisfies`, and non-null expressions.
  * @param node - Expression AST node to unwrap.
@@ -237,7 +239,7 @@ export function evaluateDescriptionValue(
 /**
  * Extracts static enum member keys when `enumRef` resolves to a `TSEnumDeclaration` or static `ObjectExpression`.
  * @param source - ESLint source code.
- * @param enumRef - First argument passed to `registerEnumType`.
+ * @param enumRef - The type property of a static enum definition.
  * @returns List of enum keys, or null when dynamic.
  */
 export function resolveStaticEnumMembers(
@@ -290,4 +292,42 @@ export function resolveStaticEnumMembers(
     return keys;
   }
   return null;
+}
+
+/**
+ * Finds static enum declarations passed to GraphQLModule.forFeature.
+ * @param source - ESLint source code.
+ * @param node - Candidate registration.
+ * @returns Elements of a statically known enums array.
+ */
+export function resolveFeatureEnums(
+  source: Readonly<SourceCode>,
+  node: TSESTree.CallExpression,
+) {
+  const {
+    callee,
+    arguments: [options],
+  } = node;
+  if (
+    !options ||
+    callee.type !== AST_NODE_TYPES.MemberExpression ||
+    !ASTUtils.isIdentifier(callee.property) ||
+    callee.property.name !== "forFeature" ||
+    getImportedName(source, "@nest-boot/graphql", callee.object) !==
+      "GraphQLModule"
+  ) {
+    return [];
+  }
+  const feature = resolveConstExpression(source, options);
+  if (feature.type !== AST_NODE_TYPES.ObjectExpression) {
+    return [];
+  }
+  const enums = findPropertyWithSpreads(source, feature, "enums");
+  if (!enums) {
+    return [];
+  }
+  const entries = resolveConstExpression(source, enums.value);
+  return entries.type === AST_NODE_TYPES.ArrayExpression
+    ? entries.elements
+    : [];
 }

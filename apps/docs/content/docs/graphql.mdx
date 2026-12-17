@@ -3,14 +3,14 @@ title: "GraphQL"
 description: "Build code-first Apollo Server 5 + Express 5 GraphQL APIs with automatic complexity estimation, leaky-bucket rate limiting, and structured operation logging."
 ---
 
-`@nest-boot/graphql` wraps `@nestjs/graphql` 14 and Apollo Server 5 on Express 5 with sensible defaults, automatic static field-complexity estimation, structured exception translation (`GraphQLExceptionFilter`), and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
+`@nest-boot/graphql` includes the code-first schema builder and the driver for Apollo Server 5 on Express 5 with sensible defaults, automatic static field-complexity estimation, structured exception translation (`GraphQLExceptionFilter`), and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
 
 ## Installation
 
 Install `@nest-boot/graphql` along with Apollo Server 5 and the Express 5 integration:
 
 ```bash
-pnpm add @nest-boot/graphql @nestjs/graphql @nestjs/apollo @apollo/server \
+pnpm add @nest-boot/graphql @apollo/server \
   @as-integrations/express5 express graphql
 ```
 
@@ -67,14 +67,14 @@ Feature modules can register a singleton extending `GraphQLSchemaTransformer` in
 
 ## Schema Modeling
 
-> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `registerEnumType` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and enum member.
+> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and enum member.
 
 ### Registering Enums
 
-Declare each enum in `enums/<stem>.enum.ts` and register it with both a type `description` and per-value `valuesMap` descriptions:
+Export the enum and its documentation together in `enums/<stem>.enum.ts`. Register the definition in the owning module with `GraphQLModule.forFeature()`.
 
 ```typescript title="src/app/issue/enums/issue-state.enum.ts"
-import { registerEnumType } from "@nest-boot/graphql";
+import type { GraphQLEnumOptions } from "@nest-boot/graphql";
 
 export enum IssueState {
   OPEN = "OPEN",
@@ -82,7 +82,8 @@ export enum IssueState {
   CLOSED = "CLOSED",
 }
 
-registerEnumType(IssueState, {
+export const issueStateEnum = {
+  type: IssueState,
   name: "IssueState",
   description: "Lifecycle state of an issue.",
   valuesMap: {
@@ -90,8 +91,23 @@ registerEnumType(IssueState, {
     IN_PROGRESS: { description: "Issue is actively being worked on." },
     CLOSED: { description: "Issue has been resolved or closed." },
   },
-});
+} satisfies GraphQLEnumOptions;
 ```
+
+Register the definition in `IssueModule`. The builder follows fields, arguments, and union members from the current application's resolvers. List additional types in `types` when they are referenced by name or are otherwise unreachable, such as implementations of an interface.
+
+```typescript title="src/app/issue/issue.module.ts"
+import { GraphQLModule } from "@nest-boot/graphql";
+import { Module } from "@nestjs/common";
+import { issueStateEnum } from "./enums/issue-state.enum.js";
+
+@Module({
+  imports: [GraphQLModule.forFeature({ enums: [issueStateEnum] })],
+})
+export class IssueModule {}
+```
+
+`enums` supplies definitions. An enum appears in the schema only when referenced or explicitly included in `types`. Use `GraphQLModule.forFeatureAsync({ inject, useFactory })` to return definitions for enabled features based on the current application's configuration.
 
 ### Dynamic enums
 
@@ -123,7 +139,7 @@ export class OwnerModule {
 
 Each application owns its members, so applications in the same process can expose different values. GraphQL parses `ISSUE` as `"Issue"` and serializes it back to `ISSUE`. Use `string` for the TypeScript property. Check membership in application services against the domain catalog. A schema that references an enum with no members fails to build.
 
-`GraphQLModule` applies the registry to both the SDL file and the executable schema. When using Nest’s `GraphQLSchemaFactory.create()` directly, call `dynamicEnumRegistry.transform(schema)` on the result to replace the temporary scalar references. If you pass `orphanedTypes` to the factory, pass the same build options as the second argument to `transform` so the registry can retain those types when removing unused declarations from other applications.
+The printed SDL and executable schema use the same definitions. For standalone builds with `GraphQLSchemaFactory.create()`, import `GraphQLSchemaBuilderModule` and the relevant features in the same Nest container.
 
 ### Validated Inputs (`@InputType` + `@ZodField`)
 

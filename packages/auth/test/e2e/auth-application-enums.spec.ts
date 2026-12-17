@@ -174,9 +174,9 @@ it("starts an unrelated GraphQL application without the other app's Auth types",
   }
   const module = await Test.createTestingModule({
     imports: [
+      GraphQLModule.forFeature({ types: [HealthMonitor] }),
       GraphQLModule.forRoot({
         autoSchemaFile: true,
-        buildSchemaOptions: { orphanedTypes: [HealthMonitor] },
       }),
     ],
     providers: [HealthResolver],

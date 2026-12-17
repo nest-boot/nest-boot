@@ -8,7 +8,6 @@ import {
 import { ConnectionBuilder } from "@nest-boot/graphql-connection";
 import { DiscoveryModule } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import { GraphQLSchema, isEnumType } from "graphql";
 
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "../../src/custom-view.constants.js";
 import {
@@ -59,12 +58,11 @@ it("isolates user and workspace resource enums across applications", async () =>
       app: typeof first,
       type: typeof CustomViewResourceType,
     ) => {
-      const schema = app
+      const definition = app
         .get(DynamicEnumRegistry)
-        .transform(new GraphQLSchema({ types: [type] }));
-      const resource = schema.getType(type.name);
-      assert(isEnumType(resource));
-      return resource.getValues().map(({ name }) => name);
+        .enums.find((item) => item.type === type);
+      assert(definition?.values);
+      return Object.keys(definition.values);
     };
     expect(members(first, CustomViewResourceType)).toEqual(["ARCHIVE", "TASK"]);
     expect(members(first, UserCustomViewResourceType)).toEqual(["TASK"]);

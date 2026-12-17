@@ -1,4 +1,4 @@
-import type { FieldOptions as NestFieldOptions } from "@nestjs/graphql";
+import type { FieldOptions as NestFieldOptions } from "#engine/graphql/index.js";
 
 import type { WithComplexity } from "./with-complexity.type.js";
 

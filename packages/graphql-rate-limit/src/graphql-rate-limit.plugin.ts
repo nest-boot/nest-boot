@@ -12,7 +12,7 @@ import {
   PREPARED_ARGS_EXTENSION,
   setFieldCostReservationHandler,
 } from "@nest-boot/graphql";
-import { Plugin } from "@nestjs/apollo";
+import { Plugin } from "@nest-boot/graphql";
 import { Inject } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import {

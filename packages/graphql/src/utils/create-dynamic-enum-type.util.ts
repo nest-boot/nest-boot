@@ -1,18 +1,12 @@
-import { GraphQLScalarType } from "graphql";
+import type { DynamicEnumType } from "../interfaces/dynamic-enum-type.interface.js";
 
 /**
  * Declares a stable type reference for an enum whose members belong to one application.
  * @param options - Public GraphQL type metadata.
- * @param options.name - Enum name used by the schema.
- * @param options.description - Description exposed through introspection.
- * @returns A scalar reference replaced by DynamicEnumRegistry during schema generation.
+ * @returns An immutable reference shared by fields and their module registration.
  */
-export function createDynamicEnumType(options: {
-  name: string;
-  description: string;
-}) {
-  return new GraphQLScalarType<string>({
-    ...options,
-    extensions: { nestBootDynamicEnum: true },
-  });
+export function createDynamicEnumType(
+  options: DynamicEnumType,
+): DynamicEnumType {
+  return Object.freeze({ ...options });
 }

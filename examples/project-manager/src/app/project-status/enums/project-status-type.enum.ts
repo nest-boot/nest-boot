@@ -1,4 +1,4 @@
-import { registerEnumType } from '@nest-boot/graphql';
+import type { GraphQLEnumOptions } from '@nest-boot/graphql';
 
 export enum ProjectStatusType {
   BACKLOG = 'BACKLOG',
@@ -8,7 +8,9 @@ export enum ProjectStatusType {
   CANCELED = 'CANCELED',
 }
 
-registerEnumType(ProjectStatusType, {
+/** GraphQL documentation for ProjectStatusType. */
+export const projectStatusTypeEnum = {
+  type: ProjectStatusType,
   name: 'ProjectStatusType',
   description: 'The lifecycle category of a project status.',
   valuesMap: {
@@ -18,4 +20,4 @@ registerEnumType(ProjectStatusType, {
     COMPLETED: { description: 'Work that has been finished.' },
     CANCELED: { description: 'Work that will not be completed.' },
   },
-});
+} satisfies GraphQLEnumOptions;

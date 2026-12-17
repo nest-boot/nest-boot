@@ -1,5 +1,5 @@
 import { Test } from "@nestjs/testing";
-import { graphql, GraphQLObjectType, GraphQLSchema, isEnumType } from "graphql";
+import { graphql, isEnumType } from "graphql";
 
 import {
   Args,
@@ -58,21 +58,9 @@ it("uses native enum values for inputs and outputs without requiring member desc
   }
 });
 
-it("rejects duplicate registrations and refuses to expose an unconfigured scalar", () => {
+it("rejects duplicate registrations", () => {
   const registry = new DynamicEnumRegistry();
-  const schema = new GraphQLSchema({
-    query: new GraphQLObjectType({
-      name: "Query",
-      fields: { owner: { type: OwnerType } },
-    }),
-  });
-  expect(() => registry.transform(schema)).toThrow(
-    "No members registered for dynamic enum OwnerType",
-  );
-  registry.register(OwnerType, {});
-  expect(() => registry.transform(schema)).toThrow(
-    "No members registered for dynamic enum OwnerType",
-  );
+  registry.register(OwnerType, { PROJECT: {} });
   expect(() => {
     registry.register(OwnerType, { ISSUE: {} });
   }).toThrow("Duplicate dynamic enum registration: OwnerType");

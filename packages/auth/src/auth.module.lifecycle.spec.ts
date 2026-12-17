@@ -1,6 +1,5 @@
 import { MikroORM } from "@mikro-orm/core";
 import { ConfigService } from "@nest-boot/config";
-import { DynamicEnumModule } from "@nest-boot/graphql";
 import { MiddlewareManager } from "@nest-boot/middleware";
 import {
   RequestContext,
@@ -70,7 +69,6 @@ async function createAuthModule(
   authMiddleware: AuthMiddleware,
 ) {
   const moduleRef = await Test.createTestingModule({
-    imports: [DynamicEnumModule],
     providers: [
       AuthCoreModule,
       {

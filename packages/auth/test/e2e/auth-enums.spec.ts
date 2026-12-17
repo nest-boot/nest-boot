@@ -1,12 +1,4 @@
-import {
-  Args,
-  DynamicEnumRegistry,
-  GraphQLSchemaBuilderModule,
-  GraphQLSchemaFactory,
-  Query,
-  Resolver,
-} from "@nest-boot/graphql";
-import { Test, type TestingModule } from "@nestjs/testing";
+import { Args, Query, Resolver } from "@nest-boot/graphql";
 import {
   getVariableValues,
   type GraphQLEnumType,
@@ -22,10 +14,10 @@ import { DEFAULT_USER_PERMISSIONS } from "../../src/core/constants/user.constant
 import { UserPermission } from "../../src/core/enums/user-permission.enum.js";
 import { UserRole } from "../../src/core/enums/user-role.enum.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
-import { registerAuthEnums } from "../../src/core/utils/register-auth-enums.util.js";
 import { DEFAULT_WORKSPACE_PERMISSIONS } from "../../src/workspace/constants/workspace.constants.js";
 import { WorkspacePermission } from "../../src/workspace/enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../../src/workspace/enums/workspace-role.enum.js";
+import { buildAuthSchema } from "../fixtures/auth-schema.fixture.js";
 
 @Resolver()
 class EnumTestResolver {
@@ -66,28 +58,8 @@ class EnumTestResolver {
 }
 
 describe("auth enum registration", () => {
-  let schemaModuleRef: TestingModule;
-  let schemaFactory: GraphQLSchemaFactory;
-
-  beforeAll(async () => {
-    schemaModuleRef = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-    schemaFactory = schemaModuleRef.get(GraphQLSchemaFactory);
-  });
-
-  afterAll(async () => {
-    await schemaModuleRef?.close();
-  });
-
-  const buildSchema = async (options: AuthModuleOptions) => {
-    const registry = new DynamicEnumRegistry();
-    registerAuthEnums(registry, {
-      ...options,
-      features: { workspace: true, ...options.features },
-    });
-    return registry.transform(await schemaFactory.create([EnumTestResolver]));
-  };
+  const buildSchema = (options: AuthModuleOptions) =>
+    buildAuthSchema([EnumTestResolver], options);
   const enumType = (schema: GraphQLSchema, name: string) =>
     schema.getType(name) as GraphQLEnumType;
   it("exposes member invitation management", async () => {

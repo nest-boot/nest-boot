@@ -1,4 +1,7 @@
-import type { ReturnTypeFunc, ReturnTypeFuncValue } from "@nestjs/graphql";
+import type {
+  ReturnTypeFunc,
+  ReturnTypeFuncValue,
+} from "#engine/graphql/index.js";
 
 import type { ResolvedValue } from "../types/resolved-value.type.js";
 import type { WithComplexity } from "../types/with-complexity.type.js";

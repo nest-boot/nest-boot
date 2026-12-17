@@ -1,0 +1,12 @@
+{
+  "extends": "@nest-boot/tsconfig/library.build.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "../dist/engine",
+    "strict": false,
+    "isolatedModules": false,
+    "tsBuildInfoFile": "../dist/engine.tsbuildinfo",
+    "useDefineForClassFields": false
+  },
+  "include": ["**/*.ts"]
+}

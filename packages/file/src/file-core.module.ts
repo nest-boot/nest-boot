@@ -2,6 +2,7 @@ import type { EntityCtor } from "@mikro-orm/core";
 import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { JwtModule } from "@nest-boot/jwt";
 import { QueueModule } from "@nest-boot/queue";
 import { ScheduleModule } from "@nest-boot/schedule";
@@ -9,6 +10,7 @@ import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
+import { fileStatusEnum } from "./enums/file-status.enum.js";
 import {
   BASE_MODULE_OPTIONS_TOKEN,
   FILE_REFERENCE_OWNERS,
@@ -36,6 +38,7 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
 /** Singleton core module hosting file storage, link signing, lifecycle, database mappings, and background workers. */
 @Module({
   imports: [
+    GraphQLModule.forFeature({ enums: [fileStatusEnum] }),
     ConfigModule,
     AuthModule,
     JwtModule,

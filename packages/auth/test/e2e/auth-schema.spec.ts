@@ -1,9 +1,3 @@
-import {
-  DynamicEnumRegistry,
-  GraphQLSchemaBuilderModule,
-  GraphQLSchemaFactory,
-} from "@nest-boot/graphql";
-import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
 import { AdminSessionResolver } from "../../src/admin/resolvers/admin-session.resolver.js";
@@ -19,42 +13,34 @@ import { WorkspaceApiKeyRelationResolver } from "../../src/api-key/resolvers/wor
 import { AuthResolver } from "../../src/core/resolvers/auth.resolver.js";
 import { SessionResolver } from "../../src/core/resolvers/session.resolver.js";
 import { UserResolver } from "../../src/core/resolvers/user.resolver.js";
-import { registerAuthEnums } from "../../src/core/utils/register-auth-enums.util.js";
 import { UserWorkspaceResolver } from "../../src/workspace/resolvers/user-workspace.resolver.js";
 import { WorkspaceResolver } from "../../src/workspace/resolvers/workspace.resolver.js";
 import { WorkspaceInvitationResolver } from "../../src/workspace/resolvers/workspace-invitation.resolver.js";
 import { WorkspaceMemberResolver } from "../../src/workspace/resolvers/workspace-member.resolver.js";
+import { buildAuthSchema } from "../fixtures/auth-schema.fixture.js";
 
 // Filter-scalar execution is covered by the example's real-server e2e tests.
 describe("auth GraphQL schema", () => {
   it("builds the built-in schema without application type registration", async () => {
-    const registry = new DynamicEnumRegistry();
-    registerAuthEnums(registry, { features: { workspace: true } });
-    const moduleRef = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-    const schemaFactory = moduleRef.get(GraphQLSchemaFactory);
-    const schema = registry.transform(
-      await schemaFactory.create([
-        AuthResolver,
-        SystemApiKeyResolver,
-        WorkspaceApiKeyConnectionResolver,
-        AdminSessionResolver,
-        AdminUserResolver,
-        UserApiKeyRelationResolver,
-        WorkspaceApiKeyRelationResolver,
-        SystemApiKeyRelationResolver,
-        UserResolver,
-        UserWorkspaceResolver,
-        SessionResolver,
-        WorkspaceResolver,
-        WorkspaceMemberResolver,
-        UserApiKeyResolver,
-        WorkspaceApiKeyResolver,
-        WorkspaceInvitationResolver,
-        SystemAccountResolver,
-      ]),
-    );
+    const schema = await buildAuthSchema([
+      AuthResolver,
+      SystemApiKeyResolver,
+      WorkspaceApiKeyConnectionResolver,
+      AdminSessionResolver,
+      AdminUserResolver,
+      UserApiKeyRelationResolver,
+      WorkspaceApiKeyRelationResolver,
+      SystemApiKeyRelationResolver,
+      UserResolver,
+      UserWorkspaceResolver,
+      SessionResolver,
+      WorkspaceResolver,
+      WorkspaceMemberResolver,
+      UserApiKeyResolver,
+      WorkspaceApiKeyResolver,
+      WorkspaceInvitationResolver,
+      SystemAccountResolver,
+    ]);
     expect(schema.getQueryType()?.getFields().authWorkspace).toBeUndefined();
     for (const type of [
       "User",
@@ -429,6 +415,5 @@ describe("auth GraphQL schema", () => {
     for (const field of Object.values(accepted.getFields())) {
       expect(field.type.toString()).toBe("ID!");
     }
-    await moduleRef.close();
   });
 });

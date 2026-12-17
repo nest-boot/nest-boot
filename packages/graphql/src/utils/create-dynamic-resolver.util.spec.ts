@@ -3,7 +3,8 @@ import {
   ENTRY_PROVIDER_WATERMARK,
   GUARDS_METADATA,
 } from "@nestjs/common/constants.js";
-import { Field, ObjectType, Query, Resolver } from "@nestjs/graphql";
+
+import { Field, ObjectType, Query, Resolver } from "#engine/graphql/index.js";
 
 import { createDynamicResolver } from "./create-dynamic-resolver.util.js";
 

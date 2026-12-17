@@ -25,6 +25,8 @@ import {
   type ConnectionResult,
   Count,
   type CountArgsInterface,
+  countPrecisionEnum,
+  orderDirectionEnum,
 } from "../../src/index.js";
 import { fixtureId } from "../fixture-id.js";
 
@@ -388,6 +390,9 @@ describe("Connection complexity over GraphQL HTTP", () => {
    */
   async function startApp(rateLimit?: DynamicModule): Promise<string> {
     const imports = [
+      GraphQLModule.forFeature({
+        enums: [countPrecisionEnum, orderDirectionEnum],
+      }),
       GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
     ];
     if (rateLimit) {

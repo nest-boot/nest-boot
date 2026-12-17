@@ -1,4 +1,4 @@
-import type { ComplexityEstimatorArgs } from "@nestjs/graphql";
+import type { ComplexityEstimatorArgs } from "#engine/graphql/index.js";
 
 /**
  * Field complexity arguments with the resolved value available during cost settlement.

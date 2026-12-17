@@ -1,9 +1,11 @@
 import "reflect-metadata";
 
 import { BaseEntity } from "@nest-boot/database";
-import type { FieldComplexityEstimatorArgs } from "@nest-boot/graphql";
-import { LazyMetadataStorage } from "@nestjs/graphql/dist/schema-builder/storages/lazy-metadata.storage.js";
-import { TypeMetadataStorage } from "@nestjs/graphql/dist/schema-builder/storages/type-metadata.storage.js";
+import {
+  type FieldComplexityEstimatorArgs,
+  getFieldsAndDecoratorForType,
+} from "@nest-boot/graphql";
+import type { Type } from "@nestjs/common";
 import { GraphQLInt, GraphQLNonNull, GraphQLObjectType, Kind } from "graphql";
 import { expectTypeOf } from "vitest";
 
@@ -34,18 +36,12 @@ class BuilderBookEntity extends BaseEntity implements BuilderBook {
 
 /**
  * Returns field names after evaluating their lazy type functions.
- * @param metadata - Metadata to attach or inspect.
- * @returns Field names after evaluating their lazy type functions.
+ * @param type - GraphQL model to inspect.
+ * @returns Declared field names.
  */
-function fieldNamesAndInvokeTypeFns(
-  metadata:
-    | { properties?: { name: string; typeFn?: () => unknown }[] }
-    | undefined,
-) {
-  expect(metadata).toBeDefined();
-
-  return metadata?.properties?.map((field) => {
-    field.typeFn?.();
+function fieldNamesAndInvokeTypeFns(type: Type) {
+  return getFieldsAndDecoratorForType(type).fields.map((field) => {
+    field.typeFn();
     return field.name;
   });
 }
@@ -219,42 +215,34 @@ describe("ConnectionBuilder", () => {
       title: { $eq: "GraphQL" },
     });
 
-    LazyMetadataStorage.load();
-    TypeMetadataStorage.compile();
-
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getObjectTypeMetadataByTarget(result.Connection),
-      ),
-    ).toEqual(["edges", "pageInfo"]);
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getObjectTypeMetadataByTarget(result.Edge),
-      ),
-    ).toEqual(["node", "cursor"]);
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getObjectTypeMetadataByTarget(PageInfo),
-      ),
-    ).toEqual(["hasNextPage", "hasPreviousPage", "startCursor", "endCursor"]);
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getArgumentsMetadataByTarget(result.ConnectionArgs),
-      ),
-    ).toEqual(["first", "last", "after", "before", "orderBy"]);
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getArgumentsMetadataByTarget(result.CountArgs),
-      ),
-    ).toEqual(["query", "filter"]);
-    expect(
-      TypeMetadataStorage.getArgumentsMetadataByTarget(result.ConnectionArgs),
-    ).toMatchObject({ name: "BuilderBookEntityConnectionArgs" });
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getInputTypeMetadataByTarget(result.Order),
-      ),
-    ).toEqual(["field", "direction"]);
+    expect(fieldNamesAndInvokeTypeFns(result.Connection)).toEqual([
+      "edges",
+      "pageInfo",
+    ]);
+    expect(fieldNamesAndInvokeTypeFns(result.Edge)).toEqual(["node", "cursor"]);
+    expect(fieldNamesAndInvokeTypeFns(PageInfo)).toEqual([
+      "hasNextPage",
+      "hasPreviousPage",
+      "startCursor",
+      "endCursor",
+    ]);
+    expect(fieldNamesAndInvokeTypeFns(result.ConnectionArgs)).toEqual([
+      "query",
+      "filter",
+      "first",
+      "last",
+      "after",
+      "before",
+      "orderBy",
+    ]);
+    expect(fieldNamesAndInvokeTypeFns(result.CountArgs)).toEqual([
+      "query",
+      "filter",
+    ]);
+    expect(fieldNamesAndInvokeTypeFns(result.Order)).toEqual([
+      "field",
+      "direction",
+    ]);
   });
 });
 

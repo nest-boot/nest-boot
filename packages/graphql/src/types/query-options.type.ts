@@ -1,4 +1,4 @@
-import type { QueryOptions as NestQueryOptions } from "@nestjs/graphql";
+import type { QueryOptions as NestQueryOptions } from "#engine/graphql/index.js";
 
 import type { WithComplexity } from "./with-complexity.type.js";
 

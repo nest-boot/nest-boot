@@ -1,13 +1,9 @@
 import assert from "node:assert/strict";
 
-import {
-  GraphQLSchemaBuilderModule,
-  GraphQLSchemaFactory,
-} from "@nest-boot/graphql";
 import { BadRequestException, ForbiddenException } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
 import { type Mocked } from "vitest";
 
+import { buildAuthSchema } from "../../../test/fixtures/auth-schema.fixture.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceMember } from "../entities/workspace-member.entity.js";
@@ -84,33 +80,25 @@ describe("WorkspaceResolver", () => {
     expect(resolver.selectedWorkspace(null)).toBeNull();
   });
   it("publishes ID/slug lookup and forwards nullable results and availability checks", async () => {
-    const module = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-    try {
-      const schema = await module
-        .get(GraphQLSchemaFactory)
-        .create([WorkspaceResolver]);
-      const query = schema.getQueryType();
-      assert(query);
-      const queries = query.getFields();
-      expect(
-        queries.workspace.args.map(({ name, type }) => [name, String(type)]),
-      ).toEqual([
-        ["id", "ID"],
-        ["slug", "String"],
-      ]);
-      expect(String(queries.workspace.type)).toBe("Workspace");
-      expect(
-        queries.workspaceExists.args.map(({ name, type }) => [
-          name,
-          String(type),
-        ]),
-      ).toEqual([["slug", "String!"]]);
-      expect(String(queries.workspaceExists.type)).toBe("Boolean!");
-    } finally {
-      await module.close();
-    }
+    const schema = await buildAuthSchema([WorkspaceResolver]);
+    const query = schema.getQueryType();
+    assert(query);
+    const queries = query.getFields();
+    expect(
+      queries.workspace.args.map(({ name, type }) => [name, String(type)]),
+    ).toEqual([
+      ["id", "ID"],
+      ["slug", "String"],
+    ]);
+    expect(String(queries.workspace.type)).toBe("Workspace");
+    expect(
+      queries.workspaceExists.args.map(({ name, type }) => [
+        name,
+        String(type),
+      ]),
+    ).toEqual([["slug", "String!"]]);
+    expect(String(queries.workspaceExists.type)).toBe("Boolean!");
+
     const workspace = { id: "workspace_1" } as Workspace;
     const user = { id: "user_1" } as User;
     const { resolver, workspaceService } = createResolver({

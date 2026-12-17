@@ -1,4 +1,4 @@
-import type { ResolveFieldOptions as NestResolveFieldOptions } from "@nestjs/graphql";
+import type { ResolveFieldOptions as NestResolveFieldOptions } from "#engine/graphql/index.js";
 
 import type { WithComplexity } from "./with-complexity.type.js";
 

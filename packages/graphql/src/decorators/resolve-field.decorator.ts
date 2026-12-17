@@ -1,10 +1,11 @@
 import { applyDecorators } from "@nestjs/common";
+
 import {
   ResolveField as NestResolveField,
   type ResolveFieldOptions as NestResolveFieldOptions,
   type ReturnTypeFunc,
   type ReturnTypeFuncValue,
-} from "@nestjs/graphql";
+} from "#engine/graphql/index.js";
 
 import type { ResolveFieldOptions } from "../types/resolve-field-options.type.js";
 import type { ResolvedValue } from "../types/resolved-value.type.js";

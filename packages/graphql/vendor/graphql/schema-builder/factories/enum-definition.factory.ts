@@ -1,0 +1,53 @@
+import { Injectable } from "@nestjs/common";
+import { GraphQLEnumType, GraphQLEnumValueConfigMap } from "graphql";
+import { GraphQLEnumOptions } from "../../interfaces/graphql-feature-options.interface.js";
+import { getEnumMemberKeys } from "../helpers/get-enum-member-keys.helper.js";
+import { AstDefinitionNodeFactory } from "./ast-definition-node.factory.js";
+
+export interface EnumDefinition {
+  enumRef: object;
+  type: GraphQLEnumType;
+}
+
+@Injectable()
+export class EnumDefinitionFactory {
+  constructor(
+    private readonly astDefinitionNodeFactory: AstDefinitionNodeFactory,
+  ) {}
+
+  public create(options: GraphQLEnumOptions): EnumDefinition {
+    return {
+      enumRef: options.type,
+      type: new GraphQLEnumType({
+        name: options.name,
+        description: options.description,
+        values: options.values ?? this.getEnumValues(options),
+        astNode: this.astDefinitionNodeFactory.createEnumTypeNode(
+          options.name,
+          options.directives,
+        ),
+      }),
+    };
+  }
+
+  private getEnumValues(
+    options: GraphQLEnumOptions,
+  ): GraphQLEnumValueConfigMap {
+    const values: GraphQLEnumValueConfigMap = Object.create(null);
+    for (const key of getEnumMemberKeys(
+      options.type as Record<string, unknown>,
+    )) {
+      const member = options.valuesMap?.[key];
+      values[key] = {
+        value: options.type[key],
+        description: member?.description,
+        deprecationReason: member?.deprecationReason,
+        astNode: this.astDefinitionNodeFactory.createEnumValueNode(
+          key,
+          member?.directives,
+        ),
+      };
+    }
+    return values;
+  }
+}

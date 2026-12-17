@@ -1,9 +1,10 @@
 import { applyDecorators } from "@nestjs/common";
+
 import {
   Extensions,
   Mutation as NestMutation,
   type ReturnTypeFunc,
-} from "@nestjs/graphql";
+} from "#engine/graphql/index.js";
 
 import type { RootResolverDecorator } from "../interfaces/root-resolver-decorator.interface.js";
 import type { NativeMutationOptions } from "../types/native-mutation-options.type.js";

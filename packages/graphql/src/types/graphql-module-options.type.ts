@@ -1,4 +1,4 @@
-import type { ApolloDriverConfig } from "@nestjs/apollo";
+import type { ApolloDriverConfig } from "#engine/apollo/index.js";
 
 export type GraphQLModuleOptions = Omit<
   ApolloDriverConfig,

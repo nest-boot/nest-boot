@@ -3,14 +3,14 @@ title: "GraphQL"
 description: "基于 Apollo Server 5 与 Express 5 构建代码优先（Code-First）的 GraphQL API，内置静态复杂度估算、漏桶速率限制与结构化操作日志。"
 ---
 
-`@nest-boot/graphql` 基于 `@nestjs/graphql` 14、Apollo Server 5 与 Express 5 封装了开箱即用的默认配置、自动返回类型复杂度估算、结构化异常转换过滤器（`GraphQLExceptionFilter`）以及用于隔离修饰 Resolver 的 `createDynamicResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
+`@nest-boot/graphql` 内置代码优先的 Schema 构建器和 Apollo Server 5 驱动，在 Express 5 上提供开箱即用的默认配置、自动返回类型复杂度估算、结构化异常转换过滤器（`GraphQLExceptionFilter`）以及用于隔离修饰 Resolver 的 `createDynamicResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
 
 ## 安装
 
 安装 `@nest-boot/graphql` 以及 Apollo Server 5 与 Express 5 适配包：
 
 ```bash
-pnpm add @nest-boot/graphql @nestjs/graphql @nestjs/apollo @apollo/server \
+pnpm add @nest-boot/graphql @apollo/server \
   @as-integrations/express5 express graphql
 ```
 
@@ -67,14 +67,14 @@ export class AppModule {}
 
 ## Schema 建模规范
 
-> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `registerEnumType`。`@nest-boot/graphql` 重写的 `@Field`、`@Query`、`@Mutation` 与 `@ResolveField` 会自动根据返回类型挂载复杂度估算器；同时 `@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及枚举成员都必须提供非空的 `description`。
+> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `GraphQLEnumOptions`。`@nest-boot/graphql` 重写的 `@Field`、`@Query`、`@Mutation` 与 `@ResolveField` 会自动根据返回类型挂载复杂度估算器；同时 `@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及枚举成员都必须提供非空的 `description`。
 
 ### 注册枚举类型
 
-在 `enums/<stem>.enum.ts` 中声明枚举，并通过 `registerEnumType` 同时提供枚举整体 `description` 与每个成员的 `valuesMap` 描述：
+在 `enums/<stem>.enum.ts` 中导出枚举及其描述。将枚举定义传给所属模块的 `GraphQLModule.forFeature()`。
 
 ```typescript title="src/app/issue/enums/issue-state.enum.ts"
-import { registerEnumType } from "@nest-boot/graphql";
+import type { GraphQLEnumOptions } from "@nest-boot/graphql";
 
 export enum IssueState {
   OPEN = "OPEN",
@@ -82,7 +82,8 @@ export enum IssueState {
   CLOSED = "CLOSED",
 }
 
-registerEnumType(IssueState, {
+export const issueStateEnum = {
+  type: IssueState,
   name: "IssueState",
   description: "Lifecycle state of an issue.",
   valuesMap: {
@@ -90,8 +91,23 @@ registerEnumType(IssueState, {
     IN_PROGRESS: { description: "Issue is actively being worked on." },
     CLOSED: { description: "Issue has been resolved or closed." },
   },
-});
+} satisfies GraphQLEnumOptions;
 ```
+
+在 `IssueModule` 中注册该定义。构建器从当前应用的 Resolver 出发，沿字段、参数和联合类型收集引用。只有按名称引用的类型、无法从字段到达的接口实现等额外类型才需要列在 `types` 中。
+
+```typescript title="src/app/issue/issue.module.ts"
+import { GraphQLModule } from "@nest-boot/graphql";
+import { Module } from "@nestjs/common";
+import { issueStateEnum } from "./enums/issue-state.enum.js";
+
+@Module({
+  imports: [GraphQLModule.forFeature({ enums: [issueStateEnum] })],
+})
+export class IssueModule {}
+```
+
+`enums` 提供枚举定义。只有被引用的枚举或显式列入 `types` 的枚举才会出现在 Schema 中。使用 `GraphQLModule.forFeatureAsync({ inject, useFactory })` 可以根据当前应用的配置只返回已启用功能的定义。
 
 ### 动态枚举
 
@@ -123,7 +139,7 @@ export class OwnerModule {
 
 每个应用独立保存成员，同一进程中的多个应用可以使用不同的成员集合。GraphQL 将 `ISSUE` 解析为 `"Issue"`，并在输出时转回 `ISSUE`。TypeScript 属性使用 `string`。Service 直接调用时，按当前应用的业务目录校验成员。若 schema 引用了没有成员的枚举，构建会失败。
 
-`GraphQLModule` 会自动转换生成的 SDL 和运行时 schema。直接使用 Nest 的 `GraphQLSchemaFactory.create()` 时，需要对返回值调用 `dynamicEnumRegistry.transform(schema)`，将临时标量引用替换为枚举。如果工厂使用了 `orphanedTypes`，请将相同的构建选项作为第二个参数传给 `transform`，以便清理其他应用的无关类型时保留显式声明的类型。
+SDL 和可执行 Schema 共用同一套枚举定义。使用 `GraphQLSchemaFactory.create()` 单独构建时，在同一 Nest 容器中导入 `GraphQLSchemaBuilderModule` 和对应的特性模块即可。
 
 ### 输入校验（`@InputType` + `@ZodField`）
 

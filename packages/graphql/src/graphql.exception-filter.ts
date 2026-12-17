@@ -9,8 +9,9 @@ import {
   Optional,
 } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
-import { GqlExceptionFilter } from "@nestjs/graphql";
 import { GraphQLError } from "graphql";
+
+import { GqlExceptionFilter } from "#engine/graphql/index.js";
 
 import { MODULE_OPTIONS_TOKEN } from "./graphql.constants.js";
 import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";

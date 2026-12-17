@@ -1,5 +1,6 @@
-import { GRAPHQL_MODULE_OPTIONS } from "@nestjs/graphql";
 import { Test } from "@nestjs/testing";
+
+import { GRAPHQL_MODULE_OPTIONS } from "#engine/graphql/index.js";
 
 import { GraphQLModule } from "./graphql.module.js";
 

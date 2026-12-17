@@ -26,7 +26,7 @@ Upgrade core dependencies together:
 pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platform-express@^12"
 ```
 
-- GraphQL apps also upgrade to `@nestjs/graphql@^14.2.0`, `@nestjs/apollo@^14.2.0`, `@apollo/server@^5`, and `@as-integrations/express5`.
+- GraphQL applications can remove `@nestjs/graphql` and `@nestjs/apollo`. Keep `@apollo/server@^5` and `@as-integrations/express5`. Import decorators from `@nest-boot/graphql` and register enums and additional types in the owning module with `GraphQLModule.forFeature({ enums, types })`.
 - Mailer apps upgrade to `nodemailer@^10.0.16` and remove `@types/nodemailer` (types are now bundled).
 - View apps replace Handlebars templates with LiquidJS (`.liquid`) via [`ViewModule`](/docs/view).
 - Test suites migrate from Jest to **Vitest 5**.

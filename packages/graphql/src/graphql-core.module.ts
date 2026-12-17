@@ -1,7 +1,8 @@
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { Logger, Module } from "@nestjs/common";
 import { APP_FILTER, DiscoveryModule } from "@nestjs/core";
-import { GraphQLModule as BaseGraphQLModule } from "@nestjs/graphql";
+
+import { GraphQLModule as BaseGraphQLModule } from "#engine/graphql/index.js";
 
 import {
   GRAPHQL_RUNTIME_MODE,

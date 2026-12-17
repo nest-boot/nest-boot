@@ -42,7 +42,7 @@
       "expected_output": "Separates startup-time GraphQL metadata from runtime authorization and explains when code-first schema tests need process isolation.",
       "files": [],
       "expectations": [
-        "Collects actual forFeature contributions, validates collisions, and registers the stable enum object once before schema generation using registerEnumType with member descriptions",
+        "Collects actual forFeature contributions, validates collisions, and registers the stable enum object once before schema generation through DynamicEnumRegistry with optional member descriptions",
         "Registers the original resolver class by default and uses a fixed guard with injected policy for workspace-specific decisions",
         "Keeps request and workspace authorization isolated without per-container enum copies or shutdown counters",
         "Isolates different process-wide schema configurations in fresh processes and uses Nest testing modules for provider wiring"

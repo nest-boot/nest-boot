@@ -1,7 +1,7 @@
 import { MikroORM } from "@mikro-orm/core";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { DatabaseModule } from "@nest-boot/database";
-import { DynamicEnumModule, DynamicEnumRegistry } from "@nest-boot/graphql";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { HashModule, HashService } from "@nest-boot/hash";
 import { Mailer, MailerModule } from "@nest-boot/mailer";
@@ -59,8 +59,8 @@ import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
 import type { ResolvedAuthModuleOptions } from "./core/types/resolved-auth-module-options.type.js";
+import { createAuthEnums } from "./core/utils/create-auth-enums.util.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
-import { registerAuthEnums } from "./core/utils/register-auth-enums.util.js";
 import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
 import {
@@ -85,8 +85,13 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
 /** Singleton core module hosting authentication entities, resolvers, services, and middlewares. */
 @Module({
   imports: [
+    GraphQLModule.forFeatureAsync({
+      inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
+      useFactory: (options: AuthModuleOptions = {}) => ({
+        enums: createAuthEnums(options),
+      }),
+    }),
     ConfigModule,
-    DynamicEnumModule,
     DiscoveryModule,
     RequestContextModule,
     MiddlewareModule,
@@ -231,7 +236,6 @@ export class AuthCoreModule {
   /**
    * Creates a new AuthCoreModule instance and mounts auth middlewares.
    * @param options - Resolved auth module configuration options
-   * @param dynamicEnumRegistry - Application GraphQL enum definitions.
    * @param middlewareManager - Middleware manager for registering auth middleware
    * @param authHandlerMiddleware - The dependency-injected auth endpoint handler
    * @param authMiddleware - The auth middleware instance
@@ -239,12 +243,10 @@ export class AuthCoreModule {
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
     options: ResolvedAuthModuleOptions,
-    dynamicEnumRegistry: DynamicEnumRegistry,
     middlewareManager: MiddlewareManager,
     authHandlerMiddleware: AuthHandlerMiddleware,
     authMiddleware: AuthMiddleware,
   ) {
-    registerAuthEnums(dynamicEnumRegistry, options);
     const routes = [options.basePath];
     if (options.features?.oauthProvider) {
       routes.push(

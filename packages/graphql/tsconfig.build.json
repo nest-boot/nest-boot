@@ -1,3 +1,8 @@
 {
-  "extends": "@nest-boot/tsconfig/library.build.json"
+  "extends": "@nest-boot/tsconfig/library.build.json",
+  "references": [
+    {
+      "path": "./vendor"
+    }
+  ]
 }

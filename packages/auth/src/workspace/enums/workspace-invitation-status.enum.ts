@@ -1,4 +1,4 @@
-import { registerEnumType } from "@nest-boot/graphql";
+import type { GraphQLEnumOptions } from "@nest-boot/graphql";
 
 /** Workspace invitation status. */
 export enum WorkspaceInvitationStatus {
@@ -12,7 +12,9 @@ export enum WorkspaceInvitationStatus {
   REJECTED = "rejected",
 }
 
-registerEnumType(WorkspaceInvitationStatus, {
+/** GraphQL documentation for WorkspaceInvitationStatus. */
+export const workspaceInvitationStatusEnum = {
+  type: WorkspaceInvitationStatus,
   name: "WorkspaceInvitationStatus",
   description: "Lifecycle state of an email invitation to join a workspace.",
   valuesMap: {
@@ -30,4 +32,4 @@ registerEnumType(WorkspaceInvitationStatus, {
       description: "Invitation was declined by the invitee.",
     },
   },
-});
+} satisfies GraphQLEnumOptions;

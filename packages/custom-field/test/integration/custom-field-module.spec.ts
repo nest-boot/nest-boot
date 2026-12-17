@@ -163,10 +163,10 @@ it("exposes field reads and optional value patches on the resource schema", asyn
   class IssueModule {}
   const module = await compile([
     IssueModule,
+    GraphQLModule.forFeature({ types: [Project] }),
     GraphQLModule.forRoot({
       autoSchemaFile: true,
       graphiql: false,
-      buildSchemaOptions: { orphanedTypes: [Project] },
     }),
   ]);
   const app = module.createNestApplication();

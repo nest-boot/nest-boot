@@ -1,9 +1,10 @@
 import { applyDecorators } from "@nestjs/common";
+
 import {
   Query as NestQuery,
   type QueryOptions as NestQueryOptions,
   type ReturnTypeFunc,
-} from "@nestjs/graphql";
+} from "#engine/graphql/index.js";
 
 import { defaultComplexityForField } from "./default-complexity-for-field.util.js";
 

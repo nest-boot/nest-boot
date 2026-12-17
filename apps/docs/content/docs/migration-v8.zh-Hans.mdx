@@ -26,7 +26,7 @@ Nest Boot v8 全面升级至 **NestJS 12**、**Node.js `>= 24.21.0`**、**TypeSc
 pnpm up "@nest-boot/*@^8" "@nestjs/common@^12" "@nestjs/core@^12" "@nestjs/platform-express@^12"
 ```
 
-- GraphQL 应用同步升级至 `@nestjs/graphql@^14.2.0`、`@nestjs/apollo@^14.2.0`、`@apollo/server@^5` 与 `@as-integrations/express5`。
+- GraphQL 应用移除 `@nestjs/graphql` 和 `@nestjs/apollo` 依赖，保留 `@apollo/server@^5` 和 `@as-integrations/express5`。从 `@nest-boot/graphql` 导入装饰器。在所属模块通过 `GraphQLModule.forFeature({ enums, types })` 注册枚举和额外类型。
 - 邮件模块升级至 `nodemailer@^10.0.16` 并移除 `@types/nodemailer`（现已内置类型声明）。
 - 模板渲染模块由 Handlebars 迁移至 LiquidJS（`.liquid`，见 [`ViewModule`](/docs/view)）。
 - 测试框架由 Jest 迁移至 **Vitest 5**。

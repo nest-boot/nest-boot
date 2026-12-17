@@ -1,4 +1,4 @@
-import { Extensions, type ReturnTypeFunc } from "@nestjs/graphql";
+import { Extensions, type ReturnTypeFunc } from "#engine/graphql/index.js";
 
 import { RETURN_TYPE_FOR_COMPLEXITY } from "../constants/field-complexity-defaults.constants.js";
 
