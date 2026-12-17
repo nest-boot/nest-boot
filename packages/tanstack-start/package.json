@@ -41,6 +41,7 @@
   },
   "devDependencies": {
     "@nest-boot/eslint": "workspace:^",
+    "@nest-boot/graphql": "workspace:^",
     "@nest-boot/request-context": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
     "@nestjs/common": "^12.6.2",
