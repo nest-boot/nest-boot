@@ -1,5 +1,21 @@
 # @nest-boot/tanstack-start
 
+## 8.4.0
+
+### Minor Changes
+
+- 04b412d: Register entities through repository providers or feature modules. Default entity and migration directory scans are removed.
+  
+  Built-in Seeder support, the `nb database seeder` commands and both `fresh --seed` options are removed.
+  
+  The Vite plugin builds `src/cli.ts` without creating a separate database directory. Import the generated migration index in the CLI entry. The command runner no longer installs a process-wide MikroORM import hook.
+- 34a85e5: Allow Nest entries to export only `createApp()`. The production server listens on `HOST` and `PORT` (default `127.0.0.1:3000`) unless the entry exports a custom `listen(app)`.
+
+### Patch Changes
+
+- Updated dependencies [127266b]
+  - @nest-boot/request-context@8.4.0
+
 ## 8.3.0
 
 ### Minor Changes

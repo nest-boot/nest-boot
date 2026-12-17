@@ -1,3 +1,17 @@
+## 8.6.1
+
+### Patch Changes
+
+- 127266b: Scope request-context middleware to each Nest application. Upgrade these packages together. Replace static `RequestContext.registerMiddleware(...)` calls with `use(...)` on the `RequestContextMiddlewareManager` exported by `RequestContextModule`.
+  
+  Built-in entrypoints provide the application automatically. In standalone workers and tests, pass `moduleRef: app.get(ModuleRef)` to `RequestContext.run` to run application middleware. Detached roots retain the current application and start with fresh request data.
+- Updated dependencies [127266b]
+- Updated dependencies [04b412d]
+- Updated dependencies [c3e33d9]
+- Updated dependencies [1dbc24e]
+  - @nest-boot/request-context@8.4.0
+  - @nest-boot/command@8.5.0
+
 ## 8.6.0
 
 ### Minor Changes

@@ -1,5 +1,28 @@
 # @nest-boot/command
 
+## 8.5.0
+
+### Minor Changes
+
+- c3e33d9: Pass an array of Nest modules to `CommandFactory.run()` to include CLI-only features alongside the application module.
+  
+  Register ordered MikroORM migration classes with `DatabaseModule.forFeature({ migrations })` in the CLI. Replace the old `migrationsList` option on root and feature registrations with this single entry point.
+  
+  `nb database migration create` now accepts only `--initial` and `--dump`. Remove `--name`, `--path` and `--blank` from existing scripts.
+  
+  When `nb database migration init` or `create` writes a TypeScript migration, it rebuilds a statically imported `migrations` array in filename order. Commit the generated `index.ts` alongside the migrations and rebuild the CLI.
+- 1dbc24e: Run TypeScript CLI entries with Vite instead of ts-node. Install Vite ^8.3.8 as a development dependency and use top-level `await CommandFactory.run(AppModule)` in `src/cli.ts`. The CLI supports tsconfig paths and `import.meta.glob` without loading web plugins. Compiled `dist/cli.js` still runs directly in Node without Vite.
+
+### Patch Changes
+
+- 04b412d: Register entities through repository providers or feature modules. Default entity and migration directory scans are removed.
+  
+  Built-in Seeder support, the `nb database seeder` commands and both `fresh --seed` options are removed.
+  
+  The Vite plugin builds `src/cli.ts` without creating a separate database directory. Import the generated migration index in the CLI entry. The command runner no longer installs a process-wide MikroORM import hook.
+- Updated dependencies [127266b]
+  - @nest-boot/request-context@8.4.0
+
 ## 8.4.0
 
 ### Minor Changes
