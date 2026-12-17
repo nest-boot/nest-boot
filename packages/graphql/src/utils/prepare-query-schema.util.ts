@@ -17,7 +17,7 @@ import type { FieldArgsTransform } from "../types/field-args-transform.type.js";
 /**
  * Runs subscription hooks and argument transforms before executing resolvers.
  * @param schema - Executable schema after application transforms.
- * @param exceptionFilter - Maps argument preparation errors to GraphQL errors.
+ * @param exceptionFilter - Maps argument preparation and subscription resolver errors to GraphQL errors.
  * @returns The executable schema with argument preparation.
  */
 export function prepareQuerySchema(
@@ -48,14 +48,20 @@ export function prepareQuerySchema(
         try {
           const hooks = SUBSCRIPTION_EXECUTION_HOOKS.get(context as object);
           if (subscriptionRoot && !info.path.prev) {
-            await hooks?.onEvent();
+            await hooks?.onEvent(info);
           }
           if (prepare) {
             expanded = await prepare(args, info, field);
           }
           if (expanded !== args) {
-            await hooks?.onArgsPrepared(info, args, expanded);
+            if (hooks && !(await hooks.onArgsPrepared(info, args, expanded))) {
+              return null;
+            }
             await FIELD_COST_RESERVATION_HANDLERS.get(info)?.(expanded);
+          }
+          // Subscription resolve callbacks run outside Nest's resolver pipeline.
+          if (subscriptionRoot) {
+            return await resolve(source, expanded, context, info);
           }
         } catch (error) {
           throw exceptionFilter.transform(error as Error);

@@ -8,13 +8,15 @@ Nest Boot builds a code-first schema and serves it with Apollo Server 5 on Expre
 
 Register `GraphQLModule.forRoot()` once. The framework binds the resolvers, runs the schema transforms once per build, and sorts the schema before serving it and writing `schema.gql`. Set `autoSchemaFile: true` for an in-memory schema.
 
-Each schema starts with the application's resolvers and follows field and argument types. Use `GraphQLModule.forFeature({ types: [Article] })` for additional roots, such as concrete implementations returned through an interface.
+Nest Boot discovers resolvers, scalars, Apollo plugins and feature registrations across the current application's modules. Each schema starts with the application's resolvers and follows field and argument types. Use `GraphQLModule.forFeature({ types: [Article] })` for additional roots, such as concrete implementations returned through an interface.
 
 Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definitions. For feature flags, use `GraphQLModule.forFeatureAsync({ inject, useFactory })` to provide only the enabled catalogs. A definition supplies the mapping for a field. To expose an otherwise unused enum through introspection, include its type reference in `types` as well.
 
 ## Subscriptions
 
 A singleton resolver with `@Subscription()` enables GraphQL over SSE on the same endpoint as queries and mutations. Use GraphiQL 6 or the `graphql-sse` client in its default distinct connection mode with `createClient({ url: "/graphql" })`. Include the application prefix in the URL when configured. Each subscription uses a JSON POST with `Accept: text/event-stream`. The `graphiql` option controls only the editor.
+
+A `resolve` callback error affects only the current event. An error from the event source produces a final GraphQL error and completes the stream.
 
 ## Calendar Dates
 

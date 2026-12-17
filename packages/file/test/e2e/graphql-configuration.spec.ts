@@ -458,7 +458,7 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("presigns uploads with async options, custom decorators, and a restricted GraphQL schema", async () => {
+  it("presigns uploads with async options and custom decorators", async () => {
     @Module({
       imports: [
         FileModule.forRootAsync({
@@ -491,7 +491,6 @@ describe("FileModule GraphQL registration", () => {
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           graphiql: false,
-          include: [UploadModule, FileModule],
         }),
       ],
       providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],

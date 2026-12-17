@@ -34,7 +34,8 @@ export class AppModule {}
 - `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
 - `autoSchemaFile`: `"schema.gql"`. Use `true` for in-memory builds. Nest Boot binds resolvers, transforms the schema once, and sorts it for both Apollo and SDL output.
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
-- Declare `@Subscription()` on a singleton resolver. GraphiQL 6 and `graphql-sse` clients use the same GraphQL path for subscriptions (JSON POST with `Accept: text/event-stream`, one connection per subscription). No subscription option is required.
+- Control resolver exposure through Nest imports and provider registration. Resolver, scalar, plugin and feature discovery covers the entire current application.
+- Declare `@Subscription()` on a singleton resolver. GraphiQL 6 and `graphql-sse` clients use the same GraphQL path for subscriptions (JSON POST with `Accept: text/event-stream`, one connection per subscription). Errors from `resolve` affect one event. An error from the event source ends the stream after a final GraphQL error.
 - Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes.
 
 For a domain error, throw a Nest exception such as `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` in the service. The filter exposes `errorCode` as `extensions.code`. Omit it to keep the HTTP status name (e.g. `UNAUTHORIZED` or `FORBIDDEN`). Structured validation failures keep `BAD_USER_INPUT`.
@@ -57,7 +58,7 @@ Default budgets (modeled on Shopify's GraphQL Admin API):
   - Root `@Mutation`: `10` base points (override via `@Mutation(() => ..., { mutationComplexity: 0 })`) + selection cost.
   - `Connection`: reserves `(2 + filterCost) + limit * (1 + childComplexity)` before execution, then settles to `(2 + filterCost) + edges.length` and refunds unused points to the bucket.
   - `Count`: `10 + filterCost`.
-- Opening a subscription checks the complexity limit without spending points. Each event that passes the filter pays the full selection cost plus any extra cost from expanded arguments. Apply `maxComplexity` separately to each event and use the same client bucket across events.
+- Opening a subscription checks the complexity limit without spending points. Each event that passes the filter pays the full selection cost plus any extra cost from expanded arguments. Apply `maxComplexity` separately to each event and use the same client bucket across events. Late argument transforms cannot charge the next event.
 - Successful queries, mutations and individual subscription events expose `extensions.cost` (`requestedQueryCost`, `actualQueryCost`, `throttleStatus`).
 - Custom field costs can be declared via `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`, `@Complexity({ value, multipliers })`, or `defineComplexity(ReturnType, estimator)`.
 

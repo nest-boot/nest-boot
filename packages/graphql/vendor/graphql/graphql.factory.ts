@@ -27,7 +27,6 @@ export class GraphQLFactory {
         options.buildSchemaOptions ?? {};
       const buildOptions = {
         ...options.buildSchemaOptions,
-        includeModules: options.include,
         scalarsMap: [
           ...scalarsMap,
           ...this.scalars

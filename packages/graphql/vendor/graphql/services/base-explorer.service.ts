@@ -1,6 +1,4 @@
-import { MODULE_METADATA } from "@nestjs/common/constants.js";
 import { ContextIdFactory } from "@nestjs/core";
-import type { NestContainer } from "@nestjs/core/injector/container.js";
 import {
   ContextId,
   InstanceWrapper,
@@ -21,93 +19,13 @@ export interface ExploredResolverMetadata extends ResolverMetadata {
 }
 
 export class BaseExplorerService {
-  /**
-   * @param skipGlobalImports whether to leave out the global modules that the
-   * included modules (or their imports) only see because they are global:
-   * Nest adds every global module to the imports of every other module. A
-   * global module that one of them lists in its own "imports" is kept, like
-   * any other module it imports.
-   */
-  getModules(
-    modulesContainer: Map<string, Module> | undefined,
-    include: Function[],
-    skipGlobalImports = false,
-  ): Module[] {
-    if (!modulesContainer) {
-      return [];
-    }
-    if (!include || include.length === 0) {
-      return [...modulesContainer.values()];
-    }
-    const explicitlyWhitelisted = this.includeWhitelisted(
-      modulesContainer,
-      include,
-    );
-    const modulesToInclude = [];
-    const toCheck = [...explicitlyWhitelisted];
-    while (toCheck.length) {
-      const moduleRef = toCheck.pop();
-      if (!modulesToInclude.includes(moduleRef)) {
-        modulesToInclude.push(moduleRef);
-        const declaredImports = skipGlobalImports
-          ? this.getDeclaredImports(moduleRef)
-          : undefined;
-        for (const importedModuleRef of moduleRef.imports) {
-          if (
-            !(skipGlobalImports && importedModuleRef.isGlobal) ||
-            declaredImports.has(importedModuleRef.metatype)
-          ) {
-            toCheck.push(importedModuleRef);
-          }
-        }
-      }
-    }
-
-    return modulesToInclude;
-  }
-
-  /**
-   * Returns the classes of the modules that a module lists in its own
-   * "imports", in the `@Module()` decorator or as a dynamic module: the
-   * "imports" of a module reference do not tell them apart from the global
-   * modules that Nest bound to it. An import given as a promise of a dynamic
-   * module cannot be read synchronously, and is not returned.
-   */
-  private getDeclaredImports(moduleRef: Module): Set<Function> {
-    // The metadata of a dynamic module is kept by the container, which the
-    // module reference does not expose: it is reached through a private field
-    const container: NestContainer | undefined = moduleRef["container"];
-    const declaredImports: unknown[] = [
-      ...(Reflect.getMetadata(MODULE_METADATA.IMPORTS, moduleRef.metatype) ??
-        []),
-      ...(container?.getDynamicMetadataByToken?.(moduleRef.token)?.imports ??
-        []),
-    ];
-    return new Set(
-      declaredImports.map((declared: any) => {
-        const related = declared?.forwardRef ? declared.forwardRef() : declared;
-        return related?.module ?? related;
-      }),
-    );
-  }
-
-  includeWhitelisted(
-    modulesContainer: Map<string, Module>,
-    include: Function[],
-  ): Module[] {
-    const modules = [...modulesContainer.values()];
-    return modules.filter(({ metatype }) =>
-      include.some((item) => item === metatype),
-    );
-  }
-
   flatMap<T = ResolverMetadata>(
-    modules: Module[],
+    modules: Iterable<Module>,
     callback: (instance: InstanceWrapper, moduleRef: Module) => T | T[],
   ): T[] {
-    return modules.reduce<T[]>((collected, moduleRef) => {
-      const providers = [...moduleRef.providers.values()];
-      for (const wrapper of providers) {
+    const collected: T[] = [];
+    for (const moduleRef of modules) {
+      for (const wrapper of moduleRef.providers.values()) {
         const result = callback(wrapper, moduleRef);
         if (Array.isArray(result)) {
           collected.push(...result.filter(Boolean));
@@ -115,8 +33,8 @@ export class BaseExplorerService {
           collected.push(result);
         }
       }
-      return collected;
-    }, []);
+    }
+    return collected;
   }
 
   /**

@@ -6,10 +6,12 @@ import {
 } from "@apollo/server";
 import type { Request, Response } from "express";
 import { type ExecutionResult, GraphQLError, subscribe } from "graphql";
-import { mapAsyncIterator } from "graphql/execution/mapAsyncIterator.js";
 import { createHandler } from "graphql-sse/lib/use/express";
 import type { GraphQLModuleOptions } from "../../graphql/interfaces/graphql-module-options.interface.js";
-import { SUBSCRIPTION_EXECUTION_HOOKS } from "../../graphql/subscription-execution-hooks.js";
+import {
+  SUBSCRIPTION_EXECUTION_HOOKS,
+  type SubscriptionExecutionHooks,
+} from "../../graphql/subscription-execution-hooks.js";
 
 /** Carries the accepted stream from Apollo to the SSE handler. */
 class SubscriptionRequest implements HTTPGraphQLRequest {
@@ -17,7 +19,7 @@ class SubscriptionRequest implements HTTPGraphQLRequest {
   readonly headers = new HeaderMap();
   readonly search: string;
   readonly body: unknown;
-  stream?: AsyncGenerator<ExecutionResult, void, void>;
+  stream?: AsyncIterableIterator<ExecutionResult>;
 
   constructor(req: Request) {
     const query = req.url.indexOf("?");
@@ -33,51 +35,96 @@ class SubscriptionRequest implements HTTPGraphQLRequest {
 // Run Apollo validation and didResolveOperation hooks (including cost limits)
 // before handing the operation to subscribe(). Normal execution would call
 // resolve() without invoking the subscription handler or its Nest guards.
-export const subscriptionPlugin: ApolloServerPlugin = {
-  async requestDidStart() {
-    return {
-      didResolveOperation({ request, operation }) {
-        // Throw synchronously before Apollo starts the remaining operation hooks.
-        const sse = request.http instanceof SubscriptionRequest;
-        if (sse !== (operation?.operation === "subscription")) {
-          throw new GraphQLError(
-            sse
-              ? "Only subscriptions can use text/event-stream."
-              : "Subscriptions require POST with Accept: text/event-stream.",
-            { extensions: { code: "BAD_REQUEST", http: { status: 400 } } },
-          );
-        }
-        return Promise.resolve();
-      },
-      async responseForOperation({ request, document, schema, contextValue }) {
-        const http = request.http;
-        if (!(http instanceof SubscriptionRequest)) return null;
-        // Resolve guards and arguments before Apollo runs its response hooks.
-        const result = await subscribe({
-          schema,
+export function createSubscriptionPlugin(
+  transformError: (error: Error) => GraphQLError,
+): ApolloServerPlugin {
+  return {
+    async requestDidStart() {
+      return {
+        didResolveOperation({ request, operation }) {
+          // Throw synchronously before Apollo starts the remaining operation hooks.
+          const sse = request.http instanceof SubscriptionRequest;
+          if (sse !== (operation?.operation === "subscription")) {
+            throw new GraphQLError(
+              sse
+                ? "Only subscriptions can use text/event-stream."
+                : "Subscriptions require POST with Accept: text/event-stream.",
+              { extensions: { code: "BAD_REQUEST", http: { status: 400 } } },
+            );
+          }
+          return Promise.resolve();
+        },
+        async responseForOperation({
+          request,
           document,
+          schema,
           contextValue,
-          operationName: request.operationName,
-          variableValues: request.variables,
-        });
-        const streaming = Symbol.asyncIterator in result;
-        if (streaming) {
-          const hooks = SUBSCRIPTION_EXECUTION_HOOKS.get(contextValue);
-          http.stream = hooks
-            ? mapAsyncIterator(result, (event) => ({
-                ...event,
-                extensions: { ...event.extensions, ...hooks.extensions() },
-              }))
-            : result;
-        }
+        }) {
+          const http = request.http;
+          if (!(http instanceof SubscriptionRequest)) return null;
+          // Resolve guards and arguments before Apollo runs its response hooks.
+          const result = await subscribe({
+            schema,
+            document,
+            contextValue,
+            operationName: request.operationName,
+            variableValues: request.variables,
+          });
+          const streaming = Symbol.asyncIterator in result;
+          if (streaming) {
+            http.stream = subscriptionResults(
+              result,
+              transformError,
+              SUBSCRIPTION_EXECUTION_HOOKS.get(contextValue),
+            );
+          }
+          return {
+            http: { headers: new HeaderMap() },
+            body: { kind: "single", singleResult: streaming ? {} : result },
+          };
+        },
+      };
+    },
+  };
+}
+
+// Forward cancellation immediately, even when next() is waiting for a source event.
+// A rejected next() must end with a GraphQL error and an SSE complete frame.
+function subscriptionResults(
+  source: AsyncGenerator<ExecutionResult, void, void>,
+  transformError: (error: Error) => GraphQLError,
+  hooks?: SubscriptionExecutionHooks,
+): AsyncIterableIterator<ExecutionResult> {
+  let failed = false;
+  return {
+    async next() {
+      if (failed) return { done: true, value: undefined };
+      try {
+        const event = await source.next();
+        if (event.done === true || !hooks) return event;
+        const extensions = await hooks.onEventEnd();
         return {
-          http: { headers: new HeaderMap() },
-          body: { kind: "single", singleResult: streaming ? {} : result },
+          done: false,
+          value: {
+            ...event.value,
+            extensions: { ...event.value.extensions, ...extensions },
+          },
         };
-      },
-    };
-  },
-};
+      } catch (error) {
+        failed = true;
+        return {
+          done: false,
+          value: { errors: [transformError(error as Error)] },
+        };
+      }
+    },
+    return: source.return.bind(source),
+    throw: source.throw.bind(source),
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+  };
+}
 
 export function createSubscriptionHandler(
   server: ApolloServer,

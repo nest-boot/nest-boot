@@ -111,6 +111,7 @@ export class GraphQLCoreModule implements OnModuleInit {
       await this.apolloServerService.start(
         options,
         this.graphQLSchemaHost.schema,
+        (error) => this.graphQLExceptionFilter.transform(error),
       );
     }
   }

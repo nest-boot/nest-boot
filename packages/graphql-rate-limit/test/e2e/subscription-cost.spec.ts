@@ -6,7 +6,7 @@ import {
   Resolver,
   Subscription,
 } from "@nest-boot/graphql";
-import type { INestApplication } from "@nestjs/common";
+import { type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 
@@ -122,4 +122,37 @@ describe("subscription cost", () => {
       clock.mockRestore();
     }
   });
+});
+
+it("keeps application plugins active when resolvers belong to a feature module", async () => {
+  @Module({ providers: [CounterResolver] })
+  class CounterModule {}
+  // A stale option from a JavaScript caller must not hide the rate limit plugin.
+  const options = { autoSchemaFile: true as const, include: [CounterModule] };
+  const module = await Test.createTestingModule({
+    imports: [
+      CounterModule,
+      GraphQLModule.forRoot(options),
+      GraphQLRateLimitModule.forRoot({
+        defaultComplexity: 5,
+        maxComplexity: 1,
+      }),
+    ],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    const http = request(app.getHttpServer());
+    await http.post("/graphql").send({ query: "{ count }" }).expect(429);
+    const response = await http
+      .post("/graphql")
+      .set("Accept", "text/event-stream")
+      .send({ query: "subscription { changed }" })
+      .expect(200);
+    expect(sseEvents(response.text)).toMatchObject([
+      { errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }] },
+    ]);
+  } finally {
+    await app.close();
+  }
 });

@@ -37,7 +37,7 @@ import { GraphiQLPlaygroundPlugin } from "../graphiql/graphiql-playground.plugin
 import { GraphiQLOptions } from "../graphiql/interfaces/graphiql-options.interface.js";
 import {
   createSubscriptionHandler,
-  subscriptionPlugin,
+  createSubscriptionPlugin,
 } from "./subscription.js";
 import { PluginsExplorerService } from "./plugins-explorer.service.js";
 
@@ -59,7 +59,11 @@ export class ApolloServerService implements OnModuleDestroy {
     private readonly modules: ModulesContainer,
   ) {}
 
-  async start(config: GraphQLModuleOptions, schema: GraphQLSchema) {
+  async start(
+    config: GraphQLModuleOptions,
+    schema: GraphQLSchema,
+    transformError: (error: Error) => GraphQLError,
+  ) {
     const httpAdapter = this.httpAdapterHost.httpAdapter;
     if (!httpAdapter) return;
     const options: GraphQLModuleOptions = {
@@ -82,12 +86,17 @@ export class ApolloServerService implements OnModuleDestroy {
 
     this.wrapContextResolver(options);
     this.wrapFormatErrorFn(options);
-    const plugins = [...(options.plugins ?? []), landingPagePlugin];
+    const plugins = [
+      // Check the transport before operation hooks can reserve a budget.
+      createSubscriptionPlugin(transformError),
+      ...(options.plugins ?? []),
+      landingPagePlugin,
+    ];
     if (options.preserveHttpStatusForExecutionErrors !== false)
       plugins.push(this.createPreserveHttpStatusPlugin());
     plugins.push(
       this.createRequestLifecycleHooksPlugin(),
-      ...new PluginsExplorerService(this.modules).explore(options),
+      ...new PluginsExplorerService(this.modules).explore(),
     );
     options.plugins = plugins;
     await this.registerExpress(options, schema);
@@ -125,12 +134,7 @@ export class ApolloServerService implements OnModuleDestroy {
     const server = new ApolloServer({
       ...options,
       schema,
-      plugins: [
-        // Check the transport before operation hooks can reserve a budget.
-        subscriptionPlugin,
-        ...(options.plugins ?? []),
-        drainHttpServerPlugin,
-      ],
+      plugins: [...(options.plugins ?? []), drainHttpServerPlugin],
     });
 
     await server.start();

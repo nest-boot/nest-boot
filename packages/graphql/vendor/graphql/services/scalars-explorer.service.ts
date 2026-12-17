@@ -1,34 +1,25 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { isFunction } from "@nestjs/common/utils/shared.utils.js";
 import { ModulesContainer } from "@nestjs/core";
 import { InstanceWrapper } from "@nestjs/core/injector/instance-wrapper.js";
 import {
-  GRAPHQL_MODULE_OPTIONS,
   SCALAR_NAME_METADATA,
   SCALAR_TYPE_METADATA,
 } from "../graphql.constants.js";
 import { ScalarsTypeMap } from "../interfaces/index.js";
-import { GraphQLModuleOptions } from "../interfaces/graphql-module-options.interface.js";
 import { createScalarType } from "../utils/scalar-types.utils.js";
 import { BaseExplorerService } from "./base-explorer.service.js";
 
 @Injectable()
 export class ScalarsExplorerService extends BaseExplorerService {
-  constructor(
-    private readonly modulesContainer: ModulesContainer,
-    @Inject(GRAPHQL_MODULE_OPTIONS)
-    private readonly gqlOptions: GraphQLModuleOptions | null,
-  ) {
+  constructor(private readonly modulesContainer: ModulesContainer) {
     super();
   }
 
   getScalarsMap(): ScalarsTypeMap[] {
-    const modules = this.getModules(
-      this.modulesContainer,
-      this.gqlOptions?.include || [],
-    );
-    return this.flatMap<ScalarsTypeMap>(modules, (instance) =>
-      this.filterScalar(instance),
+    return this.flatMap<ScalarsTypeMap>(
+      this.modulesContainer.values(),
+      (instance) => this.filterScalar(instance),
     );
   }
 

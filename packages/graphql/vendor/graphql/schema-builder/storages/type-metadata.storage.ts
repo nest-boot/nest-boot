@@ -285,9 +285,7 @@ export class TypeMetadataStorageHost {
    * Compiles the metadata registered so far for one schema.
    *
    * @param resolvers the classes the schema is built for (`GraphQLSchemaFactory` passes the
-   * providers the resolvers explorer binds). Field resolvers of other classes are left out, so
-   * that several schemas can be built in one process (e.g. a `GraphQLModule` per endpoint with
-   * `include`). Defaults to every registered resolver that is not abstract.
+   * providers the resolvers explorer binds). Defaults to every registered concrete resolver.
    */
   compile(resolvers?: Function[]) {
     const classMetadata = [

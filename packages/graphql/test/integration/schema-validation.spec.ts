@@ -16,7 +16,13 @@ import {
   Scalar,
 } from "@nest-boot/graphql";
 import { Test, type TestingModule } from "@nestjs/testing";
-import { isScalarType, Kind, parseValue, type ValueNode } from "graphql";
+import {
+  GraphQLScalarType,
+  isScalarType,
+  Kind,
+  parseValue,
+  type ValueNode,
+} from "graphql";
 
 class Unregistered {}
 
@@ -316,5 +322,50 @@ describe("Code-first schema validation", () => {
     expect(type.parseValue("32")).toBe("id-32");
     expect(type.parseLiteral(parseValue('"32"'), {})).toBe("id-32");
     expect(type.serialize("id-32")).toBe("32");
+  });
+
+  it("keeps scalar registrations local when applications reuse schema options", async () => {
+    @Scalar("Token")
+    class TokenScalar {
+      serialize(value: string) {
+        return value;
+      }
+    }
+    @Resolver()
+    class StatusResolver {
+      @Query(() => String)
+      status() {
+        return "ok";
+      }
+    }
+    const other = await Test.createTestingModule({
+      imports: [GraphQLSchemaBuilderModule],
+    }).compile();
+    const existing = new GraphQLScalarType({ name: "Existing" });
+    const options = {
+      scalarsMap: [{ type: class Existing {}, scalar: existing }],
+    };
+    try {
+      const first = await factory.create(
+        [StatusResolver],
+        [TokenScalar],
+        options,
+      );
+      const second = await other
+        .get(GraphQLSchemaFactory)
+        .create([StatusResolver], options);
+      expect(first.getType("Token")).toBeDefined();
+      expect(second.getType("Token")).toBeUndefined();
+      expect(second.getType("Existing")).toBe(existing);
+      expect(options.scalarsMap).toHaveLength(1);
+      const rebuilt = await factory.create(
+        [StatusResolver],
+        [TokenScalar],
+        options,
+      );
+      expect(rebuilt.getType("Token")).toBeDefined();
+    } finally {
+      await other.close();
+    }
   });
 });

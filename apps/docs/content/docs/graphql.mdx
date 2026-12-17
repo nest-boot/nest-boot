@@ -62,6 +62,8 @@ Pass options to `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(
 
 Nest Boot builds a code-first schema for Apollo Server on Express 5. Once the resolvers are bound, the framework runs each schema transformer and the application’s `transformSchema` callback once per build. It sorts the result and uses it for both Apollo and the generated SDL file. Set `autoSchemaFile: true` to keep the schema in memory.
 
+Nest Boot discovers resolvers, scalars, Apollo plugins and GraphQL feature registrations across all modules in the current Nest application. Control which resolvers are exposed through module imports and provider registration. A plugin registered in the root module also applies to operations in feature modules.
+
 Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name.
 
 Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives a shallowly read-only argument object. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
@@ -82,7 +84,11 @@ for await (const event of events) {
 }
 ```
 
-Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens. With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without consuming points. Each event that passes the subscription filter consumes the full selection cost before its resolver runs. Argument expansion adds to that event’s cost. Events share the client’s rate limit bucket and each has its own `maxComplexity` limit. If the bucket cannot cover an event, the stream reports `TOO_MANY_REQUESTS` for that event and stays open. Each event reports its own `extensions.cost` and remaining balance. If the initial charge is rejected, `actualQueryCost` is zero. A rejected argument expansion retains any points already spent on the event.
+Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens.
+
+If a subscription’s `resolve` callback throws or rejects, the exception filter formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream.
+
+With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without consuming points. Each event that passes the subscription filter consumes the full selection cost before its resolver runs. Argument expansion adds to that event’s cost. A transform that finishes after its event has ended cannot charge a later event. Events share the client’s rate limit bucket and each has its own `maxComplexity` limit. If the bucket cannot cover an event, the stream reports `TOO_MANY_REQUESTS` for that event and stays open. Each event reports its own `extensions.cost` and remaining balance. If the initial charge is rejected, `actualQueryCost` is zero. A rejected argument expansion retains any points already spent on the event.
 
 ## Schema Modeling
 

@@ -1,6 +1,10 @@
 import { EventEmitter, on, once } from "node:events";
 
-import { type INestApplication, UseGuards } from "@nestjs/common";
+import {
+  type INestApplication,
+  NotFoundException,
+  UseGuards,
+} from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { Request } from "express";
 import { createClient } from "graphql-sse";
@@ -18,6 +22,7 @@ import {
 
 describe("GraphQL over SSE", () => {
   const source = new EventEmitter();
+  const sourceStarts = vi.fn();
   const mutate = vi.fn(() => 1);
   const canActivate = vi.fn(() => true);
   const operation = vi.fn();
@@ -51,6 +56,32 @@ describe("GraphQL over SSE", () => {
       };
     }
 
+    @Subscription(() => Int, {
+      resolve: (value: number) => {
+        if (value === 1) {
+          throw new Error("internal details");
+        }
+        if (value === 2) {
+          return Promise.reject(
+            new NotFoundException("Missing", { errorCode: "ITEM_MISSING" }),
+          );
+        }
+        return value;
+      },
+    })
+    async *values() {
+      yield 1;
+      yield 2;
+      yield 3;
+    }
+
+    @Subscription(() => Int)
+    async *interrupted() {
+      sourceStarts();
+      yield { interrupted: 1 };
+      throw new Error("source details");
+    }
+
     @Subscription(() => Int, { resolve: ([value]: [number]) => value })
     watch() {
       return on(source, "change");
@@ -62,6 +93,7 @@ describe("GraphQL over SSE", () => {
       imports: [
         GraphQLModule.forRoot({
           autoSchemaFile: true,
+          debug: false,
           graphiql: { headers: { "x-label": "</script>" } },
           context: ({ req }: { req: Request }) => ({
             start: Number(req.headers["x-start"]),
@@ -115,6 +147,57 @@ describe("GraphQL over SSE", () => {
     expect((await events.next()).done).toBe(true);
     expect(operation).toHaveBeenCalledWith("Counter");
     expect(canActivate).toHaveBeenCalledOnce();
+  });
+
+  it("masks internal errors and preserves business codes without ending the stream", async () => {
+    const client = createClient({ url, retryAttempts: 0 });
+    try {
+      const events = client.iterate({ query: "subscription { values }" });
+      const first = (await events.next()).value;
+      expect(first).toMatchObject({
+        errors: [
+          {
+            message: "Internal server error",
+            path: ["values"],
+            extensions: { code: "INTERNAL_SERVER_ERROR" },
+          },
+        ],
+      });
+      expect(JSON.stringify(first)).not.toContain("internal details");
+      expect((await events.next()).value).toMatchObject({
+        errors: [{ message: "Missing", extensions: { code: "ITEM_MISSING" } }],
+      });
+      expect((await events.next()).value).toEqual({ data: { values: 3 } });
+      expect((await events.next()).done).toBe(true);
+    } finally {
+      client.dispose();
+    }
+  });
+
+  it("sends a final error and completes when the source fails, without reconnecting", async () => {
+    const client = createClient({
+      url,
+      retryAttempts: 1,
+      retry: () => Promise.resolve(),
+    });
+    try {
+      const events = client.iterate({ query: "subscription { interrupted }" });
+      expect((await events.next()).value).toEqual({ data: { interrupted: 1 } });
+      const last = (await events.next()).value;
+      expect(last).toMatchObject({
+        errors: [
+          {
+            message: "Internal server error",
+            extensions: { code: "INTERNAL_SERVER_ERROR" },
+          },
+        ],
+      });
+      expect(JSON.stringify(last)).not.toContain("source details");
+      expect((await events.next()).done).toBe(true);
+      expect(sourceStarts).toHaveBeenCalledOnce();
+    } finally {
+      client.dispose();
+    }
   });
 
   it("reports validation and guard errors as GraphQL results", async () => {

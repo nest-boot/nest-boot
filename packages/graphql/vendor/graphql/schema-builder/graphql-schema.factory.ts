@@ -1,6 +1,6 @@
 import { Injectable, Logger, Type } from "@nestjs/common";
 import { ModulesContainer } from "@nestjs/core";
-import { isEmpty, isFunction } from "@nestjs/common/utils/shared.utils.js";
+import { isFunction } from "@nestjs/common/utils/shared.utils.js";
 import {
   getIntrospectionQuery,
   graphql,
@@ -26,15 +26,6 @@ import {
   TypeMetadataStorage,
 } from "./storages/type-metadata.storage.js";
 import { TypeDefinitionsGenerator } from "./type-definitions.generator.js";
-
-/**
- * Internal options interface that extends BuildSchemaOptions with includeModules.
- * This is used internally by GraphQLFactory to pass module filtering options.
- * @internal
- */
-interface InternalBuildSchemaOptions extends BuildSchemaOptions {
-  includeModules?: Function[];
-}
 
 @Injectable()
 export class GraphQLSchemaFactory {
@@ -68,7 +59,11 @@ export class GraphQLSchemaFactory {
     options: BuildSchemaOptions = {},
   ): Promise<GraphQLSchema> {
     if (Array.isArray(scalarsOrOptions)) {
-      this.assignScalarObjects(scalarsOrOptions, options);
+      const scalarsMap = [...(options.scalarsMap ?? [])];
+      for (const scalar of scalarsOrOptions) {
+        this.addScalarTypeByClassRef(scalar as Type<unknown>, scalarsMap);
+      }
+      options = { ...options, scalarsMap };
     } else {
       options = scalarsOrOptions;
     }
@@ -82,12 +77,9 @@ export class GraphQLSchemaFactory {
 
   private async buildSchema(
     resolvers: Function[],
-    options: InternalBuildSchemaOptions,
+    options: BuildSchemaOptions,
   ) {
-    const features = getGraphQLFeatures(
-      this.modulesContainer,
-      options.includeModules,
-    );
+    const features = getGraphQLFeatures(this.modulesContainer);
     const types = new Set(features.flatMap((feature) => feature.types ?? []));
     LazyMetadataStorage.loadSchema([...resolvers, ...types]);
     TypeMetadataStorage.compile(resolvers);
@@ -124,23 +116,6 @@ export class GraphQLSchemaFactory {
     }
 
     return schema;
-  }
-
-  private assignScalarObjects(
-    scalars: Function[],
-    options: BuildSchemaOptions,
-  ) {
-    if (isEmpty(scalars)) {
-      return;
-    }
-    const scalarsMap = options.scalarsMap || [];
-    scalars
-      .filter((classRef) => classRef)
-      .forEach((classRef) =>
-        this.addScalarTypeByClassRef(classRef as Type<unknown>, scalarsMap),
-      );
-
-    options.scalarsMap = scalarsMap;
   }
 
   private addScalarTypeByClassRef(

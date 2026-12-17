@@ -283,7 +283,6 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       GraphQLModule.forRoot({
         autoSchemaFile: true,
         graphiql: false,
-        include: [JobHistoryModule],
       }),
       ReExportedJobHistoryModule,
     ],

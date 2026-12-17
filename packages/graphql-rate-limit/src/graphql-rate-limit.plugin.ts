@@ -227,22 +227,57 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         }
 
         if (operation.operation === OperationTypeNode.SUBSCRIPTION) {
-          // SSE consumes results serially. Each event starts a fresh budget
-          // shared by that event's concurrently resolved sibling fields.
           const base = cost.requestedQueryCost;
-          let event: CostResponse;
+          // graphql-js creates one variableValues object per execution. A non-null
+          // error can finish that execution while sibling transforms are still running.
+          let event:
+            | {
+                variables: GraphQLResolveInfo["variableValues"];
+                cost: CostResponse;
+                pending: Promise<void>[];
+              }
+            | undefined;
           setSubscriptionExecutionHooks(args.contextValue, {
-            onEvent: async () => {
-              event = { requestedQueryCost: base, actualQueryCost: 0 };
-              event.throttleStatus = await this.storage.subPoint(args, base);
-              if (event.throttleStatus.blocked) {
+            onEvent: async (info) => {
+              const budget: CostResponse = {
+                requestedQueryCost: base,
+                actualQueryCost: 0,
+              };
+              event = {
+                variables: info.variableValues,
+                cost: budget,
+                pending: [],
+              };
+              budget.throttleStatus = await this.storage.subPoint(args, base);
+              if (budget.throttleStatus.blocked) {
                 throw new GraphQLTooManyRequestsError();
               }
-              event.actualQueryCost = base;
+              budget.actualQueryCost = base;
             },
-            onArgsPrepared: (info, original, expanded) =>
-              prepareReservation(args, info, original, event).reserve(expanded),
-            extensions: () => ({ cost: event }),
+            onArgsPrepared: async (info, original, expanded) => {
+              const current = event;
+              if (current?.variables !== info.variableValues) {
+                return false;
+              }
+              const reservation = prepareReservation(
+                args,
+                info,
+                original,
+                current.cost,
+              ).reserve(expanded);
+              current.pending.push(reservation);
+              await reservation;
+              return current === event;
+            },
+            onEventEnd: async () => {
+              const completed = event;
+              event = undefined;
+              if (!completed) {
+                return {};
+              }
+              await Promise.allSettled(completed.pending);
+              return { cost: completed.cost };
+            },
           });
           return;
         }

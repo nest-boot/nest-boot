@@ -4,7 +4,6 @@ import {
   GraphQLFeatureOptions,
   GraphQLFeatureAsyncOptions,
 } from "./interfaces/graphql-feature-options.interface.js";
-import { BaseExplorerService } from "./services/base-explorer.service.js";
 
 export const GRAPHQL_FEATURE = Symbol("GRAPHQL_FEATURE");
 
@@ -37,18 +36,10 @@ export class GraphQLFeatureModule {
   }
 }
 
-/** Use the same module boundary as the resolvers serving this schema. */
-export function getGraphQLFeatures(
-  container: ModulesContainer,
-  include: Function[] = [],
-) {
-  const modules = new BaseExplorerService().getModules(
-    container,
-    include,
-    true,
-  );
+/** Collect feature definitions from this Nest application. */
+export function getGraphQLFeatures(container: ModulesContainer) {
   const features: GraphQLFeatureOptions[] = [];
-  for (const module of modules) {
+  for (const module of container.values()) {
     const options = module.providers.get(GRAPHQL_FEATURE)?.instance;
     if (options) features.push(options);
   }

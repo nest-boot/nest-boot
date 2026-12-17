@@ -1,3 +1,6 @@
+import { EventEmitter, once } from "node:events";
+import { setImmediate } from "node:timers/promises";
+
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
   Args,
@@ -5,6 +8,7 @@ import {
   type FieldComplexityEstimatorArgs,
   GraphQLModule,
   GraphQLSchemaTransformer,
+  ID,
   Int,
   Mutation,
   ObjectType,
@@ -140,7 +144,10 @@ it("prices prepared arguments using the selected children and settles using the 
 });
 
 @ObjectType()
-class Group {}
+class Group {
+  @Field(() => ID)
+  id!: number;
+}
 
 const resolvedSummary = vi.fn(() => ({ title: "Summary" }));
 
@@ -148,8 +155,8 @@ const resolvedSummary = vi.fn(() => ({ title: "Summary" }));
 class GroupResolver {
   @Subscription(() => Group)
   async *changed() {
-    yield { changed: {} };
-    yield { changed: {} };
+    yield { changed: { id: Promise.resolve(null) } };
+    yield { changed: { id: 2 } };
   }
 
   @Query(() => [Group], {
@@ -317,6 +324,67 @@ it("checks expanded arguments before resolving each subscription event", async (
     );
     expect(concurrent).toContain("TOO_MANY_REQUESTS");
     expect(resolvedSummary).toHaveBeenCalledTimes(2);
+  } finally {
+    await app.close();
+  }
+});
+
+it("discards late argument expansions after a non-null sibling ends an event", async () => {
+  const gate = new EventEmitter();
+  let first = true;
+  class DelayedTransformer extends GraphQLSchemaTransformer {
+    transform(schema: GraphQLSchema) {
+      return mapSchema(schema, {
+        [MapperKind.OBJECT_FIELD]: (field, name) => {
+          if (name !== "summary") {
+            return;
+          }
+          return withFieldArgsTransform(field, async (args) => {
+            if (first) {
+              first = false;
+              await once(gate, "second");
+            } else {
+              gate.emit("second");
+              await setImmediate();
+            }
+            return { ...args, factor: 3 };
+          });
+        },
+      });
+    }
+  }
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const update = vi.spyOn(driver, "update");
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      GraphQLRateLimitModule.forRoot({ driver, maxComplexity: 7 }),
+    ],
+    providers: [GroupResolver, DelayedTransformer],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    resolvedSummary.mockClear();
+    const response = await request(app.getHttpServer())
+      .post("/graphql")
+      .set("Accept", "text/event-stream")
+      .send({
+        query: "subscription { changed { summary(factor: 1) { title } id } }",
+      })
+      .expect(200);
+    expect(sseEvents(response.text)).toMatchObject([
+      {
+        errors: [{ path: ["changed", "id"] }],
+        extensions: { cost: { actualQueryCost: 3 } },
+      },
+      {
+        data: { changed: { id: "2", summary: { title: "Summary" } } },
+        extensions: { cost: { requestedQueryCost: 7, actualQueryCost: 7 } },
+      },
+    ]);
+    expect(update.mock.calls.map(([input]) => input.points)).toEqual([3, 3, 4]);
+    expect(resolvedSummary).toHaveBeenCalledOnce();
   } finally {
     await app.close();
   }

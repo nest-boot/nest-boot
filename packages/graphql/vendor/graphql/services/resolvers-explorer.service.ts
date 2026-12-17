@@ -101,13 +101,9 @@ export class ResolversExplorerService extends BaseExplorerService {
   }
 
   explore() {
-    const modules = this.getModules(
-      this.modulesContainer,
-      this.gqlOptions?.include || [],
-      true,
-    );
-    const resolvers = this.flatMap(modules, (instance, moduleRef) =>
-      this.filterResolvers(instance, moduleRef),
+    const resolvers = this.flatMap(
+      this.modulesContainer.values(),
+      (instance, moduleRef) => this.filterResolvers(instance, moduleRef),
     );
     return this.groupMetadata(resolvers);
   }
@@ -459,14 +455,7 @@ export class ResolversExplorerService extends BaseExplorerService {
   }
 
   getAllCtors(): Function[] {
-    const modules = this.getModules(
-      this.modulesContainer,
-      this.gqlOptions?.include || [],
-      true,
-    );
-
-    const resolvers = this.flatMap(modules, this.mapToCtor).filter(Boolean);
-    return resolvers;
+    return this.flatMap(this.modulesContainer.values(), this.mapToCtor);
   }
 
   private mapToCtor(wrapper: InstanceWrapper): Function {

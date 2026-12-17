@@ -12,8 +12,6 @@ export interface GraphQLModuleOptions extends Omit<
 > {
   path?: string;
   useGlobalPrefix?: boolean;
-  /** Restrict resolver and feature discovery to the selected Nest modules. */
-  include?: Function[];
   /** Write the generated schema to this path, or use true to keep it in memory. */
   autoSchemaFile?: string | true;
   buildSchemaOptions?: BuildSchemaOptions;

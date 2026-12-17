@@ -58,20 +58,14 @@ class CatalogResolver {
 @Module({ providers: [CatalogResolver] })
 class CatalogModule {}
 
-@Module({ imports: [CatalogModule, AuditModule] })
-class AdminModule {}
-
-it.each([
-  { include: CatalogModule, internal: false },
-  { include: AdminModule, internal: true },
-])(
-  "limits resolvers and explicit types to the imports of $include.name",
-  async ({ include, internal }) => {
+it.each([false, true])(
+  "discovers resolvers and feature types from the application (audit enabled: %s)",
+  async (internal) => {
     const module = await Test.createTestingModule({
       imports: [
-        AuditModule,
-        AdminModule,
-        GraphQLModule.forRoot({ autoSchemaFile: true, include: [include] }),
+        CatalogModule,
+        ...(internal ? [AuditModule] : []),
+        GraphQLModule.forRoot({ autoSchemaFile: true }),
       ],
     }).compile();
     try {
