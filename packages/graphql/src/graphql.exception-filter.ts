@@ -82,12 +82,12 @@ export class GraphQLExceptionFilter
         status === 400 ? getValidationErrors(response) : undefined;
 
       return new GraphQLError(
-        this.debug || error.getStatus() !== 500
-          ? message
-          : "Internal server error",
+        this.debug || status !== 500 ? message : "Internal server error",
         {
           extensions: {
-            code: validationErrors ? "BAD_USER_INPUT" : HttpStatus[status],
+            code: validationErrors
+              ? "BAD_USER_INPUT"
+              : (error.errorCode ?? HttpStatus[status]),
             ...(validationErrors ? { validationErrors } : {}),
             ...(this.debug ? { stack: error.stack } : {}),
           },

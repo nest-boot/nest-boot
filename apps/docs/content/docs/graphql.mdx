@@ -217,7 +217,11 @@ export class IssueResolver {
 
 ### Error Handling & Exported Error Classes
 
-`GraphQLExceptionFilter` automatically translates Nest exceptions (`BadRequestException`, `ZodValidationException`, `UnauthorizedException`, `ForbiddenException`, `TooManyRequestsException`) into structured GraphQL errors. You can also throw `@nest-boot/graphql`'s typed `GraphQLError` subclasses directly when you need explicit GraphQL error codes:
+`GraphQLExceptionFilter` maps a Nest `HttpException`'s `errorCode` to `extensions.code`. For example, when a service throws `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })`, the client receives `extensions.code: "PROJECT_NOT_FOUND"`. Resolvers can let the exception propagate.
+
+Omit `errorCode` to use the HTTP status name. For example, `UnauthorizedException` maps to `UNAUTHORIZED` and `ForbiddenException` maps to `FORBIDDEN`. Keep these defaults when clients use them for authentication or authorization. A 400 exception with valid `validationErrors` always uses `BAD_USER_INPUT` and retains its field details.
+
+The filter passes `GraphQLError` instances through unchanged. The following classes are available from `@nest-boot/graphql`.
 
 | Class                         | `extensions.code`     | HTTP Status Equivalent                       |
 | ----------------------------- | --------------------- | -------------------------------------------- |

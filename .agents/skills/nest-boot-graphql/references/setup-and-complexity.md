@@ -37,6 +37,8 @@ export class AppModule {}
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
 - Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes.
 
+For a domain error, throw a Nest exception such as `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` in the service. The filter exposes `errorCode` as `extensions.code`. Omit it to keep the HTTP status name (e.g. `UNAUTHORIZED` or `FORBIDDEN`). Structured validation failures keep `BAD_USER_INPUT`.
+
 To extend the schema from a feature module, register a singleton provider extending `GraphQLSchemaTransformer`. Its `transform(schema)` method returns a schema or a promise. The framework awaits each transformer before calling the application’s `transformSchema`. Use `withFieldArgsTransform` on a mapped field to prepare arguments before its final resolver.
 
 Import static `GraphQLConnectionModule` directly in each feature module whose Service injects `ConnectionManager` (never call `.forRoot()` / `.forRootAsync()` in feature modules).

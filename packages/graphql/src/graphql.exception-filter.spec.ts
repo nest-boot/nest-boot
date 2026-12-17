@@ -2,10 +2,13 @@ import { ZodValidationException } from "@nest-boot/validator";
 import {
   type ArgumentsHost,
   BadRequestException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
+  UnauthorizedException,
 } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
@@ -53,6 +56,27 @@ describe("GraphQLExceptionFilter", () => {
     const error = new GraphQLError("already graphql");
 
     expect(filter.transform(error)).toBe(error);
+  });
+
+  it("uses the Nest errorCode as the single GraphQL error code", () => {
+    const { filter } = createFilter(false);
+    const error = new NotFoundException("Project not found", {
+      errorCode: "PROJECT_NOT_FOUND",
+    });
+
+    expect(filter.transform(error).extensions).toEqual({
+      code: "PROJECT_NOT_FOUND",
+    });
+  });
+
+  it.each([
+    [new UnauthorizedException(), "UNAUTHORIZED"],
+    [new ForbiddenException(), "FORBIDDEN"],
+    [new NotFoundException(), "NOT_FOUND"],
+  ] as const)("falls back to the HTTP status name for %s", (error, code) => {
+    const { filter } = createFilter(false);
+
+    expect(filter.transform(error).extensions).toEqual({ code });
   });
 
   it("transforms HTTP exceptions with string and object responses", () => {
@@ -112,23 +136,26 @@ describe("GraphQLExceptionFilter", () => {
 
     expect(
       filter.transform(
-        new BadRequestException({
-          statusCode: 400,
-          message: "Validation failed",
-          error: "Bad Request",
-          validationErrors: [
-            {
-              code: "invalid_format",
-              field: ["email"],
-              message: "Invalid email address",
-            },
-            {
-              code: "too_small",
-              field: ["users", 0, "password"],
-              message: "Too small",
-            },
-          ],
-        }),
+        new BadRequestException(
+          {
+            statusCode: 400,
+            message: "Validation failed",
+            error: "Bad Request",
+            validationErrors: [
+              {
+                code: "invalid_format",
+                field: ["email"],
+                message: "Invalid email address",
+              },
+              {
+                code: "too_small",
+                field: ["users", 0, "password"],
+                message: "Too small",
+              },
+            ],
+          },
+          { errorCode: "INVALID_PROFILE" },
+        ),
       ),
     ).toMatchObject({
       message: "Validation failed",
