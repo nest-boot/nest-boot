@@ -22,7 +22,9 @@ export async function createApp() {
  */
 export async function listen(app: INestApplication) {
   await app.listen(
+    // eslint-disable-next-line no-restricted-properties -- Standalone HTTP listener reads listener port from process environment.
     Number(process.env.PORT ?? 3101),
+    // eslint-disable-next-line no-restricted-properties -- Standalone HTTP listener reads bind host from process environment.
     process.env.HOST ?? "127.0.0.1",
   );
   console.log(await app.getUrl());

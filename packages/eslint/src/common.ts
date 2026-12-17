@@ -21,6 +21,25 @@ export function createCommonConfig(preset: "app" | "library"): Linter.Config[] {
     ...base,
     ...nestBoot.configs.recommended,
     {
+      name: `@nest-boot/eslint/${preset}/config-env`,
+      files: ["src/**/*.{ts,tsx,mts,cts}"],
+      ignores: [
+        "**/test/**/*.{ts,tsx,mts,cts}",
+        "**/*.{spec,spec-d,test,test-d}.{ts,tsx,mts,cts}",
+      ],
+      rules: {
+        "no-restricted-properties": [
+          "error",
+          {
+            object: "process",
+            property: "env",
+            message:
+              "Direct process.env access bypasses ConfigService's lazy .env loading. For reads, use injected ConfigService, standalone ConfigService.get() or ConfigService.getOrThrow(), or already resolved module options; for writes, pass an explicit option instead of mutating the process environment.",
+          },
+        ],
+      },
+    },
+    {
       name: `@nest-boot/eslint/${preset}/input-filenames`,
       files: [`${root}/**/*.inputs.ts`],
       rules: {
