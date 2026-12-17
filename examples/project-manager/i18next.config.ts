@@ -1,6 +1,11 @@
 import { defineConfig } from 'i18next-cli';
 
 import { languages } from './i18n.js';
+import { WorkspaceInvitationStatus } from './web/gql/graphql.js';
+import {
+  authPermissionValues,
+  getPermissionOption,
+} from './web/lib/permissions.js';
 
 export default defineConfig({
   locales: languages,
@@ -11,7 +16,18 @@ export default defineConfig({
     ],
     output: 'locales/{{language}}/{{namespace}}.json',
     defaultNS: 'common',
-    // Permission labels and other dynamic keys are resolved at runtime.
-    removeUnusedKeys: false,
+    preservePatterns: [
+      ...['name', 'email'].flatMap((field) => [
+        `workspace-member:details.form.${field}.label`,
+        `workspace-member:details.form.${field}.description`,
+      ]),
+      ...Object.values(WorkspaceInvitationStatus)
+        .filter((status) => status !== WorkspaceInvitationStatus.PENDING)
+        .map((status) => `workspace:invite.error.status.${status}`),
+      ...authPermissionValues.flatMap((permission) => {
+        const { name, description } = getPermissionOption(permission);
+        return [name, description];
+      }),
+    ],
   },
 });
