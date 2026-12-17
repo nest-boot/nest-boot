@@ -6,7 +6,6 @@
     "stop": "Return to administrator"
   },
   "failed": "The operation failed",
-  "title": "Administration",
   "user": {
     "ban": {
       "action": "Ban user",
@@ -19,7 +18,6 @@
       "unbanned": "User ban removed"
     },
     "delete": {
-      "action": "Delete user",
       "confirm_description": "The user and their authentication records will be permanently deleted.",
       "confirm_title": "Delete this user?",
       "success": "User deleted"

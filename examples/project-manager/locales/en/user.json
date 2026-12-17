@@ -1,5 +1,4 @@
 {
-  "title": "Account",
   "profile": {
     "title": "Profile",
     "description": "Manage the profile information associated with your account.",
@@ -11,9 +10,6 @@
       "name": {
         "label": "Name",
         "required": "Name is required"
-      },
-      "email": {
-        "label": "Email"
       }
     },
     "toast": {
@@ -112,7 +108,6 @@
   "workspaces": {
     "title": "Workspaces",
     "description": "View and open the workspaces available to your account.",
-    "create": "Create workspace",
     "search": "Search workspace names",
     "invitations": {
       "title": "Pending invitations",

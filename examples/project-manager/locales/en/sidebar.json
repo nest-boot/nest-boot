@@ -9,8 +9,6 @@
     "settings": "Settings"
   },
   "switcher": {
-    "createWorkspace": "Create workspace",
-    "workspaces": "Workspaces",
     "loadMore": "Load more",
     "manageWorkspaces": "Manage workspaces",
     "loading": "Loading workspaces…",

@@ -9,8 +9,6 @@
     "settings": "设置"
   },
   "switcher": {
-    "createWorkspace": "创建工作空间",
-    "workspaces": "工作空间",
     "loadMore": "加载更多",
     "manageWorkspaces": "管理工作空间",
     "loading": "正在加载工作空间…",

@@ -1,5 +1,4 @@
 {
-  "title": "个人中心",
   "profile": {
     "title": "个人资料",
     "description": "管理与个人账户关联的资料。",
@@ -11,9 +10,6 @@
       "name": {
         "label": "名称",
         "required": "名称不能为空"
-      },
-      "email": {
-        "label": "电子邮箱"
       }
     },
     "toast": {
@@ -112,7 +108,6 @@
   "workspaces": {
     "title": "工作空间",
     "description": "查看并进入当前账户可访问的工作空间。",
-    "create": "创建工作空间",
     "search": "搜索工作空间名称",
     "invitations": {
       "title": "待处理邀请",
