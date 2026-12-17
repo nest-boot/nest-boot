@@ -1,3 +1,34 @@
+## 8.8.0
+
+### Minor Changes
+
+- 04b412d: Register entities through repository providers or feature modules. Default entity and migration directory scans are removed.
+  
+  Built-in Seeder support, the `nb database seeder` commands and both `fresh --seed` options are removed.
+  
+  The Vite plugin builds `src/cli.ts` without creating a separate database directory. Import the generated migration index in the CLI entry. The command runner no longer installs a process-wide MikroORM import hook.
+- c3e33d9: Pass an array of Nest modules to `CommandFactory.run()` to include CLI-only features alongside the application module.
+  
+  Register ordered MikroORM migration classes with `DatabaseModule.forFeature({ migrations })` in the CLI. Replace the old `migrationsList` option on root and feature registrations with this single entry point.
+  
+  `nb database migration create` now accepts only `--initial` and `--dump`. Remove `--name`, `--path` and `--blank` from existing scripts.
+  
+  When `nb database migration init` or `create` writes a TypeScript migration, it rebuilds a statically imported `migrations` array in filename order. Commit the generated `index.ts` alongside the migrations and rebuild the CLI.
+
+### Patch Changes
+
+- 127266b: Scope request-context middleware to each Nest application. Upgrade these packages together. Replace static `RequestContext.registerMiddleware(...)` calls with `use(...)` on the `RequestContextMiddlewareManager` exported by `RequestContextModule`.
+  
+  Built-in entrypoints provide the application automatically. In standalone workers and tests, pass `moduleRef: app.get(ModuleRef)` to `RequestContext.run` to run application middleware. Detached roots retain the current application and start with fresh request data.
+- Updated dependencies [127266b]
+- Updated dependencies [04b412d]
+- Updated dependencies [c3e33d9]
+- Updated dependencies [cc297ab]
+- Updated dependencies [1dbc24e]
+  - @nest-boot/request-context@8.4.0
+  - @nest-boot/command@8.5.0
+  - @nest-boot/graphql@8.4.0
+
 ## 8.7.0
 
 ### Minor Changes

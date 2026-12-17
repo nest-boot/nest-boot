@@ -1,5 +1,18 @@
 # @nest-boot/repl
 
+## 8.3.0
+
+### Minor Changes
+
+- 21f8c1e: Add `ReplModule` to enable `nb repl` through `CommandFactory.run([AppModule, ReplModule])` in `src/cli.ts`. When switching to the module, remove `ReplCommand` from `AppModule.providers` to avoid registering the command twice.
+
+### Patch Changes
+
+- Updated dependencies [04b412d]
+- Updated dependencies [c3e33d9]
+- Updated dependencies [1dbc24e]
+  - @nest-boot/command@8.5.0
+
 ## 8.2.0
 
 ### Minor Changes
