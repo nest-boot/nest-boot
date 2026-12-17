@@ -89,6 +89,24 @@ describe("I18nModule - e2e", () => {
     });
   });
 
+  it("uses a configured regional translation before the base language", async () => {
+    const app = await createApp(
+      I18nModule.forRoot({ languages: ["en", "de", "de-AT"] }),
+    );
+
+    const [austrian, german] = await Promise.all(
+      ["de-AT", "de-DE"].map((language) =>
+        request(app.getHttpServer())
+          .get("/translations")
+          .set("accept-language", language)
+          .expect(200),
+      ),
+    );
+
+    expect(austrian.body).toMatchObject({ requestScoped: "Grüß Gott" });
+    expect(german.body).toMatchObject({ requestScoped: "Hallo" });
+  });
+
   it("resolves command and queue translations per application without replacing the global instance", async () => {
     await i18next.init({
       lng: "en",

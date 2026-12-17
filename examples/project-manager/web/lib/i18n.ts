@@ -19,7 +19,6 @@ await i18n
   .init({
     supportedLngs: languages,
     fallbackLng: languages[0],
-    load: "languageOnly",
     interpolation: { escapeValue: false },
     ns: ["common"],
     detection: {

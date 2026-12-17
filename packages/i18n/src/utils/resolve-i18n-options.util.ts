@@ -21,7 +21,6 @@ export function resolveI18nOptions(
     fallbackLng: options.fallbackLanguage ?? languages[0],
     ns: namespaces,
     defaultNS: options.defaultNamespace ?? namespaces[0],
-    load: "languageOnly",
     keySeparator: ".",
     interpolation: { escapeValue: false },
   };
