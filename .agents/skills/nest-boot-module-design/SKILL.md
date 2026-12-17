@@ -42,7 +42,7 @@ Application and library controllers, resolvers, processors, schedulers, commands
 
 ## Choose the lifetime of module state
 
-Import `NestFactory` from `@nestjs/core` for HTTP applications. HTTP and CLI entry points can use the same `AppModule`. Register `ReplCommand` from `@nest-boot/repl` as a provider for `nb repl`.
+Import `NestFactory` from `@nestjs/core` for HTTP applications. HTTP and CLI entry points can use the same `AppModule`. To enable `nb repl`, import `ReplModule` from `@nest-boot/repl` in `src/cli.ts` and call `await CommandFactory.run([AppModule, ReplModule])`.
 
 - **Schema fixed at startup.** For an owner enum, collect the owners contributed by modules actually registered through `forFeature`, deduplicate repeated registrations, and reject distinct names that map to the same GraphQL member. Before schema generation, call `registerEnumType` once with the final values and member descriptions. Fields must refer to the same enum object. This needs no per-container schema copy or teardown counter. See the [GraphQL enum guide](../nest-boot-graphql/references/inputs-enums-and-relations.md).
 - **Resolver registration.** Register the original resolver class by default. If one registration needs additional class decorators, decorate a subclass before Nest scans it. When only authorization policy varies, a fixed guard can inject the policy and evaluate it for the current request.

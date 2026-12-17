@@ -273,9 +273,8 @@ when that membership is available to the caller.
 
 ## Commands
 
-`src/cli.ts` imports `AppModule` alongside `DatabaseModule.forFeature({ migrations })`.
-The shared `AppModule` registers
-`ReplCommand` alongside the database and queue commands.
+`src/cli.ts` passes `AppModule`, `DatabaseModule.forFeature({ migrations })` and
+`ReplModule` to `CommandFactory.run()`. Only the CLI loads the REPL.
 Run `pnpm nb repl` from the example directory. In development,
 `nb` loads `src/cli.ts` directly. With `NODE_ENV=production`, it prefers the built
 `dist/cli.js`. Enter `.exit` to close the session.

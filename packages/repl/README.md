@@ -1,28 +1,23 @@
 # @nest-boot/repl
 
-Register `ReplCommand` in the application module that the [CLI](../command/README.md) loads. The CLI starts Nest once and keeps the same `command` request context active across evaluations.
+Pass `ReplModule` alongside `AppModule` to `CommandFactory.run()` in `src/cli.ts` to enable `nb repl` only in the [CLI](../command/README.md). The CLI starts Nest once and keeps the same `command` request context active across evaluations.
 
 ```sh
 pnpm add @nest-boot/repl @nest-boot/command @nest-boot/request-context @nest-boot/middleware
-```
-
-```ts
-// src/app/app.module.ts
-import { ReplCommand } from "@nest-boot/repl";
-import { Module } from "@nestjs/common";
-
-@Module({ providers: [ReplCommand] })
-export class AppModule {}
+pnpm add -D vite@^8.3.8
 ```
 
 ```ts
 // src/cli.ts
 import { CommandFactory } from "@nest-boot/command";
+import { ReplModule } from "@nest-boot/repl";
 
 import { AppModule } from "./app/app.module.js";
 
-await CommandFactory.run(AppModule);
+await CommandFactory.run([AppModule, ReplModule]);
 ```
+
+If you previously registered `ReplCommand` in `AppModule.providers`, remove it to avoid registering the command twice.
 
 Run `pnpm exec nb repl` from the application directory. The CLI prefers `src/cli.ts` in development and `dist/cli.js` with `NODE_ENV=production`. A compiled deployment can run `node dist/cli.js repl` directly. Use `nb repl --help` to check registration without opening a session.
 
