@@ -35,14 +35,12 @@ import { GraphQLError, GraphQLResolveInfo } from "graphql";
 import { SubscriptionOptions } from "../decorators/subscription.decorator.js";
 import { getUseFieldMiddleware } from "../decorators/use-field-middleware.decorator.js";
 import { createAsyncIterator } from "../utils/async-iterator.util.js";
-import { isObservable } from "rxjs";
 import { GqlParamtype } from "../enums/gql-paramtype.enum.js";
 import { Resolver } from "../enums/resolver.enum.js";
 import { GqlParamsFactory } from "../factories/params.factory.js";
 import {
   FIELD_RESOLVER_COMPOSITION_METADATA,
   FIELD_RESOLVER_MIDDLEWARE_METADATA,
-  FIELD_TYPENAME,
   GRAPHQL_MODULE_OPTIONS,
   PARAM_ARGS_METADATA,
   SUBSCRIPTION_OPTIONS_METADATA,
@@ -79,14 +77,6 @@ export class ResolversExplorerService extends BaseExplorerService {
   private readonly gqlParamsFactory = new GqlParamsFactory();
   private readonly injector = new Injector();
   private coreModuleRef: Module | null | undefined;
-
-  private fieldResolverEnhancersLookup: {
-    guards: boolean;
-    filters: boolean;
-    interceptors: boolean;
-  } | null = null;
-
-  private hasGlobalFieldMiddleware: boolean | null = null;
 
   constructor(
     private readonly modulesContainer: ModulesContainer,
@@ -200,7 +190,6 @@ export class ResolversExplorerService extends BaseExplorerService {
     const contextOptions = this.getContextOptions(resolver);
 
     if (isRequestScoped) {
-      const filtersEnabled = !contextOptions || contextOptions.filters;
       let creationErrorHandler: ExternalExceptionsHandler | null | undefined;
 
       const resolverCallback = async (...args: any[]) => {
@@ -240,7 +229,7 @@ export class ResolversExplorerService extends BaseExplorerService {
         } catch (err) {
           // Errors thrown by the handler pipeline were already routed
           // through the exception filters by the callback created above.
-          if (contextInstance || !filtersEnabled) {
+          if (contextInstance) {
             throw err;
           }
           // Otherwise, the resolver (or one of its request-scoped
@@ -290,27 +279,6 @@ export class ResolversExplorerService extends BaseExplorerService {
             resolver.methodName,
           )
         : this.resolverDecoratorHost.decorate(wrappedCallback);
-    }
-
-    if (
-      isPropertyResolver &&
-      this.canUseFastFieldResolver(
-        instance,
-        resolver.methodName,
-        contextOptions,
-      )
-    ) {
-      const resolverFn = prototype[resolver.methodName];
-      if (typeof resolverFn === "function") {
-        return (...args: unknown[]) => {
-          const result = resolverFn.apply(instance, args);
-          // What the external context creator does with the result of a
-          // handler: wait for an Observable and resolve to its last value
-          return isObservable(result)
-            ? this.externalContextCreator.transformToResult(result)
-            : result;
-        };
-      }
     }
 
     const resolverCallback = this.externalContextCreator.create<
@@ -612,76 +580,20 @@ export class ResolversExplorerService extends BaseExplorerService {
     );
   }
 
-  /**
-   * Determines if a field resolver can use the fast-path that bypasses
-   * ExternalContextCreator overhead. This is possible when:
-   * - No guards/filters/interceptors are enabled for field resolvers
-   * - No field middleware is registered (global or method-level)
-   * - No parameter decorators (@Parent, @Args, etc.) are used on the method
-   */
-  private canUseFastFieldResolver(
-    instance: object,
-    methodKey: string,
-    contextOptions?: {
-      guards: boolean;
-      filters: boolean;
-      interceptors: boolean;
-    },
-  ): boolean {
-    if (
-      contextOptions?.guards ||
-      contextOptions?.filters ||
-      contextOptions?.interceptors
-    ) {
-      return false;
-    }
-
-    if (this.getFieldResolverMiddleware(instance, methodKey).length > 0) {
-      return false;
-    }
-
-    if (this.hasGlobalFieldMiddleware === null) {
-      const globalMiddleware =
-        this.gqlOptions?.buildSchemaOptions?.fieldMiddleware;
-      this.hasGlobalFieldMiddleware = (globalMiddleware?.length ?? 0) > 0;
-    }
-    if (this.hasGlobalFieldMiddleware) {
-      return false;
-    }
-
-    const paramMetadata = Reflect.getMetadata(
-      PARAM_ARGS_METADATA,
-      instance.constructor,
-      methodKey,
-    );
-    if (paramMetadata && Object.keys(paramMetadata).length > 0) {
-      return false;
-    }
-
-    return true;
-  }
-
   private getContextOptions(resolver: ExtractedResolverMetadata) {
-    if (this.fieldResolverEnhancersLookup === null) {
-      const enhancers = this.gqlOptions?.fieldResolverEnhancers || [];
-      this.fieldResolverEnhancersLookup = {
-        guards: enhancers.includes("guards"),
-        filters: enhancers.includes("filters"),
-        interceptors: enhancers.includes("interceptors"),
-      };
-    }
-    if (resolver.methodName === FIELD_TYPENAME) {
-      return { guards: false, filters: false, interceptors: false };
-    }
-    if (!resolver.isPropertyResolver) {
+    // Root handlers and fields on root-named types keep all Nest enhancers.
+    if (
+      !resolver.isPropertyResolver ||
+      ROOT_RESOLVER_TYPES.has(resolver.type)
+    ) {
       return undefined;
     }
-    // The field resolvers of an object type named like a root type used to
-    // be bound as root handlers: keep all the enhancers on for them, so that
-    // a guard declared there keeps running, whatever "fieldResolverEnhancers"
-    return ROOT_RESOLVER_TYPES.has(resolver.type)
-      ? { guards: true, filters: true, interceptors: true }
-      : this.fieldResolverEnhancersLookup;
+    const enhancers = this.gqlOptions?.fieldResolverEnhancers ?? [];
+    return {
+      filters: true,
+      guards: enhancers.includes("guards"),
+      interceptors: enhancers.includes("interceptors"),
+    };
   }
 
   /**
@@ -723,8 +635,7 @@ export class ResolversExplorerService extends BaseExplorerService {
         (!contextOptions || contextOptions.guards) && GUARDS_METADATA,
         (!contextOptions || contextOptions.interceptors) &&
           INTERCEPTORS_METADATA,
-        (!contextOptions || contextOptions.filters) &&
-          EXCEPTION_FILTERS_METADATA,
+        EXCEPTION_FILTERS_METADATA,
         params.length > 0 && PIPES_METADATA,
       ].filter(Boolean) as string[];
 

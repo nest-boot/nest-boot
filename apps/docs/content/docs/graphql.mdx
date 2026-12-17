@@ -64,7 +64,7 @@ Nest Boot builds a code-first schema for Apollo Server on Express 5. Once the re
 
 Nest Boot discovers resolvers, scalars, Apollo plugins and GraphQL feature registrations across all modules in the current Nest application. Control which resolvers are exposed through module imports and provider registration. A plugin registered in the root module also applies to operations in feature modules.
 
-Nested `@ResolveField()` handlers run exception filters by default. Setting `fieldResolverEnhancers` replaces that list. Use `["filters", "guards"]` to enable guards and keep filters, or `[]` to disable both.
+Nested `@ResolveField()` handlers always use Nest exception filters, even with `fieldResolverEnhancers: []`. The list only controls guards and interceptors. Both are off by default. Set `fieldResolverEnhancers: ["guards"]` to enable guards.
 
 Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name.
 

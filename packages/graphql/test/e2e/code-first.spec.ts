@@ -90,7 +90,7 @@ describe("Code-first execution", () => {
       imports: [
         GraphQLModule.forRoot({
           autoSchemaFile: true,
-          fieldResolverEnhancers: ["guards", "filters"],
+          fieldResolverEnhancers: ["guards"],
         }),
       ],
       providers: [DocumentResolver, InvoiceResolver],

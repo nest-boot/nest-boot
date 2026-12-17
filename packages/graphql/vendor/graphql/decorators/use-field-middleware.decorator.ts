@@ -14,7 +14,7 @@ import { FieldMiddleware } from "../interfaces/field-middleware.interface.js";
  * When the decorator is stacked, the middleware of the lowest one runs first
  * (as with `@UseGuards()`). A subclass that decorates an inherited member
  * extends the inherited list. For field resolvers, field middleware runs before
- * the enhancers enabled through `fieldResolverEnhancers` (guards, interceptors, filters).
+ * the Nest handler pipeline, including its exception filters and any enabled guards or interceptors.
  *
  * @param middleware one or more field middleware functions
  *

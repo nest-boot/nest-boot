@@ -7,6 +7,9 @@ it("accepts code-first schema output and Apollo configuration", () => {
     string | true | undefined
   >();
   expectTypeOf<GraphQLModuleOptions>().toHaveProperty("transformSchema");
+  expectTypeOf<GraphQLModuleOptions["fieldResolverEnhancers"]>().toEqualTypeOf<
+    ("guards" | "interceptors")[] | undefined
+  >();
   expectTypeOf<GraphQLModuleOptions>().toHaveProperty("plugins");
   expectTypeOf<GraphQLModuleOptions>().toHaveProperty("debug");
   expectTypeOf<GraphQLModuleOptions>().not.toHaveProperty("include");

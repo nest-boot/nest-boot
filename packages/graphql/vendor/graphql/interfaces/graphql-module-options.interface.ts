@@ -3,7 +3,7 @@ import type { GraphQLSchema } from "graphql";
 import type { GraphiQLOptions } from "../../apollo/graphiql/interfaces/graphiql-options.interface.js";
 import type { BuildSchemaOptions } from "./build-schema-options.interface.js";
 
-export type Enhancer = "guards" | "interceptors" | "filters";
+export type Enhancer = "guards" | "interceptors";
 
 /** Code-first schema generation and Apollo Server options. */
 export interface GraphQLModuleOptions extends Omit<
@@ -15,7 +15,7 @@ export interface GraphQLModuleOptions extends Omit<
   /** Write the generated schema to this path, or use true to keep it in memory. */
   autoSchemaFile?: string | true;
   buildSchemaOptions?: BuildSchemaOptions;
-  /** Enhancers for nested field resolvers. Defaults to ["filters"]. */
+  /** Optional guards and interceptors for nested field resolvers. Exception filters always run. */
   fieldResolverEnhancers?: Enhancer[];
   transformSchema?: (
     schema: GraphQLSchema,

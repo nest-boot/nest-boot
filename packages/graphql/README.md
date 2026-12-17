@@ -54,4 +54,4 @@ export const { ConfigurableModuleClass } =
 
 When `decorators` is omitted or empty, `createDynamicResolver` returns `BaseResolver` unchanged. Otherwise, it creates an isolated subclass with the given decorators applied at module definition time so both `forRoot({ decorators })` and `forRootAsync({ decorators, useFactory: ... })` register standard NestJS resolver classes.
 
-Root handlers run guards, interceptors and exception filters. Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: ["filters"]`. An explicit list replaces the default. Set `fieldResolverEnhancers: ["guards", "filters"]` to also run guards.
+Root handlers run guards, interceptors and exception filters. Nested `@ResolveField()` handlers always use Nest exception filters, even with `fieldResolverEnhancers: []`. The list only controls guards and interceptors. Both are off by default. Set `fieldResolverEnhancers: ["guards"]` to enable guards.

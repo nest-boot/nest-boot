@@ -94,6 +94,7 @@ describe("Apollo requests", () => {
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           fieldResolverEnhancers: [],
+          debug: false,
           context: () => shared,
           includeStacktraceInErrorResponses: false,
           formatError: (error) => error,
@@ -166,18 +167,20 @@ describe("Apollo requests", () => {
     expect(await success.json()).toEqual({ data: { requestData: "next" } });
   });
 
-  it("translates field HTTP errors without exposing a wrapped upstream error", async () => {
+  it("keeps exception filters active with an empty enhancer list", async () => {
     const response = await post("{ account { identity profile } }");
     const body = (await response.json()) as unknown;
     expect(body).toMatchObject({
       errors: expect.arrayContaining([
         expect.objectContaining({
           message: "Sign in first",
-          extensions: expect.objectContaining({ code: "UNAUTHENTICATED" }),
+          extensions: expect.objectContaining({ code: "UNAUTHORIZED" }),
         }),
         expect.objectContaining({
-          message: "Internal Server Error",
-          extensions: expect.objectContaining({ status: 500 }),
+          message: "Internal server error",
+          extensions: expect.objectContaining({
+            code: "INTERNAL_SERVER_ERROR",
+          }),
         }),
       ]),
     });

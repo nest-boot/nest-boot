@@ -50,7 +50,6 @@ const graphqlOptionsModule = {
         useGlobalPrefix: true,
         graphiql: true,
         ...options,
-        fieldResolverEnhancers: options?.fieldResolverEnhancers ?? ["filters"],
         autoSchemaFile: options?.autoSchemaFile ?? "schema.gql",
         debug: options?.debug ?? configService.get("NODE_ENV") !== "production",
       }),

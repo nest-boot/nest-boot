@@ -35,7 +35,7 @@ export class AppModule {}
 - `autoSchemaFile`: `"schema.gql"`. Use `true` for in-memory builds. Nest Boot binds resolvers, transforms the schema once, and sorts it for both Apollo and SDL output.
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
 - Control resolver exposure through Nest imports and provider registration. Resolver, scalar, plugin and feature discovery covers the entire current application.
-- Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: ["filters"]`. Include `"filters"` when adding guards or interceptors to keep exception filtering.
+- Nested `@ResolveField()` handlers always use Nest exception filters. Add `"guards"` or `"interceptors"` to `fieldResolverEnhancers` to opt into either.
 - Singleton resolvers are shared. For `Scope.REQUEST` and `Scope.TRANSIENT`, the subscription method, `filter` and `resolve` share one resolver instance per subscription. GraphiQL 6 and `graphql-sse` clients use the same GraphQL path for subscriptions (JSON POST with `Accept: text/event-stream`, one connection per subscription). Errors from `resolve` affect one event. An error from the event source ends the stream after a final GraphQL error.
 - Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes, including subscription results.
 
