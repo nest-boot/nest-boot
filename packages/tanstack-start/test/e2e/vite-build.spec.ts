@@ -24,21 +24,21 @@ it.each([
       join(root, "http.ts"),
       `import { NestFactory } from "@nestjs/core";
 
-      export function createApp() {
-        return NestFactory.create(class AppModule {}, { logger: false, abortOnError: false });
-      }
-
-      export async function listen(app) {
-        await app.listen(0, "127.0.0.1");
-        try {
-          const url = await app.getUrl();
-          for (const path of ["/probe.txt", "/"]) {
-            const response = await fetch(url + path);
-            console.log(await response.text());
+      export async function createApp() {
+        const app = await NestFactory.create(class AppModule {}, { logger: false, abortOnError: false });
+        const server = app.getHttpServer();
+        server.once("listening", async () => {
+          try {
+            const url = "http://127.0.0.1:" + server.address().port;
+            for (const path of ["/probe.txt", "/"]) {
+              const response = await fetch(url + path);
+              console.log(await response.text());
+            }
+          } finally {
+            await app.close();
           }
-        } finally {
-          await app.close();
-        }
+        });
+        return app;
       }`,
     );
     const builder = await createBuilder({
@@ -58,7 +58,11 @@ it.each([
     const { stdout } = await promisify(execFile)(
       process.execPath,
       ["dist/server/server.js"],
-      { cwd: root, timeout: 10_000 },
+      {
+        cwd: root,
+        timeout: 10_000,
+        env: { ...process.env, PORT: "0", HOST: "127.0.0.1" },
+      },
     );
     expect(stdout.trim().split("\n")).toEqual([expected, "start"]);
   },
@@ -76,10 +80,7 @@ it.each([false, true])(
       join(directory, "server.ts"),
       'export default { fetch: () => new Response("start") };',
     );
-    await writeFile(
-      join(src, "main.ts"),
-      "export function createApp() {} export function listen() {}",
-    );
+    await writeFile(join(src, "main.ts"), "export function createApp() {}");
     await writeFile(
       join(src, "database/unused.ts"),
       'throw new Error("unused");',

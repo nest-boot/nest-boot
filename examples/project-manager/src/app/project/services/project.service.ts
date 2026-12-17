@@ -5,6 +5,7 @@ import {
   ConnectionManager,
   OrderDirection,
 } from '@nest-boot/graphql-connection';
+import { t } from '@nest-boot/i18n';
 import {
   BadRequestException,
   ConflictException,
@@ -279,7 +280,7 @@ export class ProjectService {
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );
     if (!project) {
-      throw new NotFoundException('Project not found');
+      throw new NotFoundException(t('project:not_found'));
     }
     return project;
   }

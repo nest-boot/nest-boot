@@ -35,28 +35,20 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-Export `createApp` and `listen` from `src/main.ts`. Configure global pipes, interceptors and CORS in `createApp` for both development and production. Return the application before initialization so the plugin can attach the Start handler. Set `rawBody: true` to preserve request bodies after Express parsing. CLI application contexts skip the web build.
+Export `createApp` from `src/main.ts`. Configure global pipes, interceptors and CORS in `createApp` for both development and production. Return the application before initialization so the plugin can attach the Start handler. Set `rawBody: true` to preserve request bodies after Express parsing. CLI application contexts skip the web build.
 
 ```ts title="src/main.ts"
-import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
 export async function createApp() {
-  return await NestFactory.create(AppModule, {
+  const app = await NestFactory.create(AppModule, {
     rawBody: true,
     abortOnError: false,
   });
-}
-
-export async function listen(app: INestApplication) {
   app.enableShutdownHooks();
-  await app.listen(
-    Number(process.env.PORT ?? 3101),
-    process.env.HOST ?? "127.0.0.1",
-  );
-  console.log(await app.getUrl());
+  return app;
 }
 ```
 
@@ -87,7 +79,7 @@ export default defineConfig({
 
 Run `vite` locally. Vite owns the HTTP listener and hot updates. Page edits keep Nest running. After a backend edit, the next request closes the previous app and calls `createApp` again. Modules with process-wide metadata may retain earlier definitions. Restart Vite if necessary. Use this mode only in a trusted development environment.
 
-For production run `vite build` once, then `node dist/server/server.js`. The generated entry calls `createApp` and `listen`. Nest owns the listener and serves assets from `dist/client`. The generated server imports `@nest-boot/tanstack-start/runtime`. Deploy the complete `dist` directory and keep `@nest-boot/tanstack-start` in production dependencies. Use `nestBoot({ clientDirectory: false })` for an external asset host. A custom directory resolves relative to the production process working directory.
+For production run `vite build` once, then `node dist/server/server.js`. The generated entry calls `createApp()`, mounts assets from `dist/client` and the Start handler, then calls `app.listen()`. Set `HOST` and `PORT` to override the default `127.0.0.1:3000`. For custom binding, export `listen(app)` from `src/main.ts`. The generated server imports `@nest-boot/tanstack-start/runtime`. Deploy the complete `dist` directory and keep `@nest-boot/tanstack-start` in production dependencies. Use `nestBoot({ clientDirectory: false })` for an external asset host. A custom directory resolves relative to the production process working directory.
 
 When `src/cli.ts` exists, `nestBoot()` builds it as `dist/cli.js`. Import the [generated migration index](/docs/database) in `src/cli.ts` and register it with `DatabaseModule.forFeature({ migrations })` to include migrations only in the CLI bundle. Keep external packages required by the CLI in production dependencies.
 

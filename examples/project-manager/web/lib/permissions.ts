@@ -3,9 +3,9 @@ import {
   UserPermission,
   WorkspaceApiKeyPermission,
   WorkspacePermission,
-} from "@/gql/graphql";
+} from "../gql/graphql.js";
 
-export type { UserPermission, WorkspacePermission } from "@/gql/graphql";
+export type { UserPermission, WorkspacePermission } from "../gql/graphql.js";
 
 export type AuthPermission = UserApiKeyPermission;
 
@@ -40,7 +40,7 @@ export function getDefaultApiKeyPermissions<Permission extends string>(
     .map((option) => option.permission);
 }
 
-function option<Permission extends string>(
+export function getPermissionOption<Permission extends string>(
   value: Permission,
 ): PermissionOption<Permission> {
   // Only translation keys are formatted; the transmitted enum value is unchanged.
@@ -57,7 +57,7 @@ export function getPermissionOptions<Permission extends string>(
   catalog: ReadonlyArray<{ permission: Permission; grantable: boolean }>,
 ): Array<PermissionOption<Permission>> {
   return catalog.map(({ permission, grantable }) => ({
-    ...option(permission),
+    ...getPermissionOption(permission),
     grantable,
   }));
 }

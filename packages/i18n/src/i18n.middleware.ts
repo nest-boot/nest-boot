@@ -1,17 +1,10 @@
 import { RequestContext } from "@nest-boot/request-context";
-import {
-  Inject,
-  Injectable,
-  type NestMiddleware,
-  Optional,
-} from "@nestjs/common";
+import { Inject, Injectable, type NestMiddleware } from "@nestjs/common";
 import type { Handler, Request, Response } from "express";
 import type { i18n } from "i18next";
-import i18next from "i18next";
 import * as middleware from "i18next-http-middleware";
 
-import { I18N, MODULE_OPTIONS_TOKEN } from "./i18n.constants.js";
-import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
+import { I18N } from "./i18n.constants.js";
 
 /**
  * Middleware that detects the request language and stores the i18n instance in the request context.
@@ -29,20 +22,11 @@ export class I18nMiddleware implements NestMiddleware {
   private readonly handler: Handler;
 
   /**
-   * Creates a new I18nMiddleware instance.
-   * @param options - Resolved i18next initialization and middleware options
-   * @param i18nInstance - Configured i18next instance for the current module container
+   * Creates a language detector for the module's i18next instance.
+   * @param instance - Configured i18next instance.
    */
-  constructor(
-    @Optional()
-    @Inject(MODULE_OPTIONS_TOKEN)
-    readonly options: I18nModuleOptions = {},
-    @Optional()
-    @Inject(I18N)
-    private readonly i18nInstance: i18n = i18next,
-  ) {
-    this.options = options ?? {};
-    this.handler = middleware.handle(this.i18nInstance, { ...this.options });
+  constructor(@Inject(I18N) instance: i18n) {
+    this.handler = middleware.handle(instance);
   }
 
   /**

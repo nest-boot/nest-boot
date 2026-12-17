@@ -2,6 +2,7 @@ import {
   HeadContent,
   Scripts,
   createRootRouteWithContext,
+  useHydrated,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { TanStackDevtools } from "@tanstack/react-devtools";
@@ -56,8 +57,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   const { i18n: translations } = useTranslation(undefined, {
     useSuspense: false,
   });
+  const language = useHydrated() ? translations.resolvedLanguage : "en";
   return (
-    <html lang={translations.resolvedLanguage ?? "en"} suppressHydrationWarning>
+    <html lang={language} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>

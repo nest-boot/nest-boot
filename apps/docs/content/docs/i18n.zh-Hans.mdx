@@ -3,21 +3,15 @@ title: "国际化 (i18n)"
 description: "基于 i18next 与 RequestContext 实现 HTTP 响应、GraphQL 错误、后台队列任务与 CLI 输出的多语言本地化。"
 ---
 
-`@nest-boot/i18n` 将 [`i18next`](https://www.i18next.com/) 与 NestJS 集成，支持从磁盘加载 JSON 语言包，借助[中间件 (Middleware)](/docs/middleware) 与[请求上下文 (Request Context)](/docs/request-context) 从 HTTP 请求头自动解析每个请求的语言环境，并提供可在 HTTP/GraphQL 请求、后台队列 Worker 与 CLI 命令中无缝复用的 `t()` 翻译函数。
+`@nest-boot/i18n` 将 [`i18next`](https://www.i18next.com/) 与 NestJS 集成，借助[中间件 (Middleware)](/docs/middleware) 与[请求上下文 (Request Context)](/docs/request-context) 从 HTTP 请求头自动解析每个请求的语言环境，并提供可在 HTTP/GraphQL 请求、后台队列 Worker 与 CLI 命令中无缝复用的 `t()` 翻译函数。
 
 ## 安装
 
 ```bash
-pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next
+pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next@^27
 ```
 
-<Callout type="info">
-  `@nest-boot/i18n` 同时将 `i18next-fs-backend`（`^2.0.0`）与
-  `i18next-http-middleware`（`^3.0.0`）声明为对等依赖（Peer
-  Dependencies）。`pnpm` 默认会自动安装对等依赖；若你的工作区配置了
-  `auto-install-peers=false`，请一并显式安装 `i18next-fs-backend
-  i18next-http-middleware`。
-</Callout>
+模块内置 HTTP 语言检测和 JSON 加载器。默认从应用工作目录下的 `locales/en/common.json` 加载英文翻译。将 `locales/` 放在应用根目录，与 `src/` 同级。通过 `forRoot({ languages: ["en", "zh"] })` 启用中文，保留英文作为回退语言。
 
 ## 模块配置与默认值
 
@@ -32,9 +26,7 @@ import { OrderModule } from "./order/order.module.js";
 @Module({
   imports: [
     I18nModule.forRoot({
-      fallbackLng: "en",
-      preload: ["en", "zh-Hans"],
-      supportedLngs: ["en", "zh-Hans"],
+      languages: ["en", "zh"],
     }),
     OrderModule,
   ],
@@ -42,41 +34,59 @@ import { OrderModule } from "./order/order.module.js";
 export class AppModule {}
 ```
 
-### 默认 `I18nModuleOptions` 配置表
+### 模块选项
 
-`I18nModuleOptions` 完整扩展自 `i18next` 的 `InitOptions`，并自动预设以下默认值：
+| 选项               | 默认值          | 说明                               |
+| ------------------ | --------------- | ---------------------------------- |
+| `languages`        | `["en"]`        | 应用支持并预加载的语言。           |
+| `namespaces`       | `["common"]`    | 每种语言需要加载的命名空间。       |
+| `defaultNamespace` | `namespaces[0]` | 翻译键没有指定命名空间时使用。     |
+| `fallbackLanguage` | `languages[0]`  | 请求语言不受支持或译文缺失时使用。 |
 
-| 选项               | 默认值                              | 说明                                                                                                                          |
-| ------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `backend.loadPath` | `<cwd>/locales/{{lng}}/{{ns}}.json` | `i18next-fs-backend` 加载 JSON 翻译文件的磁盘路径模板。                                                                       |
-| `backend.addPath`  | `<cwd>/locales/{{lng}}/{{ns}}.json` | 开启缺失翻译键自动写入时的目标文件路径模板。                                                                                  |
-| `fallbackLng`      | `"en"`                              | 当请求的语言未匹配或在非 HTTP 上下文中未显式指定 `{ lng }` 时使用的回退语言。                                                 |
-| `keySeparator`     | `false`                             | 默认禁用 `.` 键路径拆分，使扁平键名或包含句号的自然语言键名可按原样精确查找。                                                 |
-| `interpolation`    | `{ escapeValue: false }`            | 插值结果不做 HTML 二次转义，适合直接返回 JSON API 与 GraphQL 响应（HTML 模板由视图层如 `@nest-boot/view` 负责默认输出转义）。 |
+未指定默认值时，数组顺序决定回退语言和默认命名空间。例如，`languages: ["zh", "en"]` 和 `namespaces: ["orders", "common"]` 会让无语言偏好的请求使用 `zh`，并让 `t("title")` 在 `orders` 中查找。显式设置 `fallbackLanguage` 和 `defaultNamespace` 可覆盖这一行为。空数组按未配置处理。
 
-### 语言资源文件示例
+服务端在初始化时加载配置的语言和命名空间，随后可同步调用 `t()`。同时配置 `de-AT` 和 `de` 时，`de-AT` 请求优先使用对应的地区译文。只配置 `de` 时，同一请求会使用 `de`。
 
-将多语言字典按 `locales/<lng>/<ns>.json` 目录存放（`i18next` 默认命名空间为 `translation`）：
+### 语言资源文件
 
-```json title="locales/en/translation.json"
+按 `locales/<语言>/<命名空间>.json` 存放翻译。服务端运行时从工作目录加载 JSON。使用 Vite、`tsc` 或 `nest build` 时，部署目录都需要保留与 `dist/` 同级的 `locales/`。在应用根目录启动 HTTP 服务和 CLI。
+
+Project Manager 的浏览器端通过 Vite 动态导入同一目录的资源，按路由加载命名空间。浏览器构建会包含匹配的资源，请只在共享目录中存放可公开的文案。
+
+```json title="locales/en/common.json"
 {
   "Order confirmed": "Order #{{orderNumber}} has been confirmed.",
   "Order not found": "Order could not be found."
 }
 ```
 
-```json title="locales/zh-Hans/translation.json"
+```json title="locales/zh/common.json"
 {
   "Order confirmed": "订单 #{{orderNumber}} 已确认。",
   "Order not found": "未找到对应的订单。"
 }
 ```
 
+### 提取动态翻译键
+
+Project Manager 使用 `i18next-cli` 扫描 `src/` 和 `web/`。提取器可以识别 `t("project:not_found")` 这样的字面量。对于 `t(option.name)`，实际的键要到运行时才能确定，自动清理可能会误删页面仍在使用的翻译。
+
+保持自动清理开启，在 `i18next.config.ts` 中通过 `extract.preservePatterns` 保护动态键。Project Manager 遍历 `authPermissionValues`，用页面同样的 `getPermissionOption()` 生成权限名称和描述的键。例如，`PROJECT__MANAGE` 对应 `permission:project_manage.name` 和 `permission:project_manage.description`。移除权限并重新生成 GraphQL 类型后，旧键就可以被自动清理。
+
+邀请状态和成员资料字段也使用这项配置。负责业务判断的映射可以保留直接的 `t()` 调用，例如只翻译项目状态的默认名称，让用户自定义的名称保持原样。
+
+保护规则只保留已有条目。新增键时仍需补齐各语言的译文。在 `examples/project-manager` 下运行以下命令预览变化，确认正在使用的键不会被删除后再执行清理。
+
+```bash
+pnpm exec i18next-cli status --unused
+pnpm exec i18next-cli extract --dry-run
+```
+
 ## 请求语言自动检测
 
 `I18nModule` 初始化时，`I18nCoreModule` 会通过 `@nest-boot/middleware` 的 `MiddlewareManager` 在所有 HTTP 路径（包括全局前缀以外的路径）上将 `I18nMiddleware` 注册在 `RequestContextMiddleware` 之后：
 
-1. `i18next-http-middleware` 的 `LanguageDetector` 自动解析当前 HTTP 请求的 `Accept-Language` 请求头（以及在 `detection` 选项中配置的可选查询参数或 Cookie）。
+1. `i18next-http-middleware` 的 `LanguageDetector` 依次检查 `lng` 查询参数、`i18next` Cookie 和 `Accept-Language` 请求头。
 2. 绑定了协商后语言环境的请求级克隆实例 `req.i18n` 会以 `I18N` Symbol 令牌存入当前活跃的 `RequestContext`。
 3. 并发请求之间完全隔离，不会修改模块根单例的默认语言状态。
 
@@ -84,8 +94,9 @@ export class AppModule {}
 
 从 `@nest-boot/i18n` 导入 `t`（或其完整别名 `translation`）即可配合插值或复数选项翻译键名：
 
-- **HTTP 与 GraphQL 请求**：`t()` 自动从当前活跃的 `RequestContext` 读取请求级 `I18N` 克隆实例，直接使用根据 `Accept-Language` 协商出的客户端语言。
-- **后台队列任务与 CLI 命令**：在 `@nest-boot/queue` 队列处理器、`@nest-boot/schedule` 定时任务以及 `@nest-boot/command` CLI 命令等未经过 `I18nMiddleware` 的上下文中，`t()` 会安全回退至模块初始化完成的单例 `i18next` 实例（并在 `OnApplicationShutdown` 时自动清理引用），只需传入 `{ lng }` 即可按目标用户的偏好语言输出：
+- **HTTP 和 GraphQL** 请求使用当前 `RequestContext` 中的请求级实例，语言由 HTTP 中间件检测。
+- **CLI 命令和队列任务** 使用上下文关联的 `ModuleRef` 解析当前 Nest 应用的 `I18N` 实例。可传入 `{ lng }` 指定收件人的语言。自行创建独立 Worker 上下文时，通过 `RequestContext.run(callback, { moduleRef })` 关联应用。
+- **没有可用的上下文实例时**，`t()` 使用 i18next 自带的默认实例。独立脚本需要自行初始化该实例。应用启动代码如需使用 Nest 配置的翻译，请使用 `@InjectI18n()` 或 `app.get(I18N)`。
 
 ```ts title="src/app/order/services/order-notification.service.ts"
 import { t } from "@nest-boot/i18n";

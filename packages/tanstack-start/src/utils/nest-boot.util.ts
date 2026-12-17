@@ -118,7 +118,11 @@ export function nestBoot(options: NestBootOptions = {}): PluginOption[] {
           const app = await createApp();
           const assets = ${JSON.stringify(clientDirectory)} ?? resolve(import.meta.dirname, ${JSON.stringify(clientOutput)});
           configureStart(app, handler, assets);
-          await listen(app);
+          if (listen) {
+            await listen(app);
+          } else {
+            await app.listen(Number(process.env.PORT ?? 3000), process.env.HOST ?? "127.0.0.1");
+          }
         }
       `;
     },

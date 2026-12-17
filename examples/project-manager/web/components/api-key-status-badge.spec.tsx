@@ -4,7 +4,7 @@ import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import en from "../public/locales/en/api-key.json";
+import en from "../../locales/en/api-key.json";
 import { ApiKeyStatusBadge } from "./api-key-status-badge";
 import type { ReactNode } from "react";
 

@@ -7,5 +7,5 @@
       "@web/*": ["./web/*"]
     }
   },
-  "include": ["src", "test", "*.config.ts", "codegen.ts"]
+  "include": ["src", "test", "*.config.ts", "codegen.ts", "i18n.ts"]
 }

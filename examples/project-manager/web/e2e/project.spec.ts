@@ -4,6 +4,36 @@ import { signInAsE2eAdministrator } from "./utils/auth";
 import { graphqlRequest } from "./utils/graphql";
 import { createWorkspaceByApi } from "./utils/workspace";
 
+test("uses the selected language for missing projects in the UI and GraphQL", async ({
+  page,
+}) => {
+  await signInAsE2eAdministrator(page);
+  const workspace = await createWorkspaceByApi(page, "Project translations");
+  const id = crypto.randomUUID();
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "zh"));
+  const query = page.waitForRequest(
+    (request) =>
+      request.url().endsWith("/graphql") &&
+      request.postDataJSON()?.operationName === "WorkspaceProject",
+  );
+  await page.goto(`/workspaces/${workspace.slug}/projects/${id}`);
+  const language = (await query).headers()["accept-language"];
+  expect(language).toBe("zh");
+  await expect(page.locator("html")).toHaveAttribute("lang", "zh");
+  await expect(page.getByText("找不到项目。", { exact: true })).toBeVisible();
+
+  const response = await page.request.post("/graphql", {
+    headers: { "x-workspace": workspace.slug, "accept-language": language },
+    data: {
+      query: "mutation ($id: ID!) { archiveProject(id: $id) { id } }",
+      variables: { id },
+    },
+  });
+  expect(await response.json()).toMatchObject({
+    errors: [{ message: "找不到项目。" }],
+  });
+});
+
 test("sets planned dates and evaluates overdue using the workspace day", async ({
   page,
 }) => {

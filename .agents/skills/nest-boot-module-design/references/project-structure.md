@@ -146,10 +146,14 @@ Publishable `@nest-boot/*` or internal library packages use `@nest-boot/eslint/l
   - `factories/<kebab>.factory.ts` (exported PascalCase class/type factories)
   - `entities/*.{entity,entity-schema}.ts`, `repositories/*.repository.ts`, `services/*.service.ts`, `dtos/`, `connections/*.connection-definition.ts`, `schemas/*.schema.ts`.
 
+## Shared translations
+
+For `@nest-boot/i18n`, keep `locales/` beside `src/` at the application root. See `nest-boot-i18n` for request and worker language selection, dynamic key extraction and deployment.
+
 ## Optional TanStack Start application
 
 Follow `examples/tanstack-start` to build Nest and TanStack Start together with Vite. Import `RequestContextModule` in `src/app/app.module.ts` to resolve Nest services during Start requests.
-Export `createApp()` and `listen(app)` from `src/main.ts`. Import `NestFactory` from `@nestjs/core`. Enable `rawBody` and return the configured app before initialization. Only `listen` binds the production port.
+Export `createApp()` from `src/main.ts`. Import `NestFactory` from `@nestjs/core`. Enable `rawBody`, call `app.enableShutdownHooks()` and return the configured app before initialization. The production entry uses `HOST` and `PORT` (defaults `127.0.0.1` and `3000`). Export `listen(app)` only for custom binding.
 Use `nestBoot()` from `@nest-boot/tanstack-start` before `react()`. It registers `tanstackStart()` internally, defaults to `web/`, enables TypeScript paths, and externalizes `@nest-boot/request-context`. Pass Start options directly to `nestBoot()`. Keep Nest imports in `web/**/*.server.ts` and call these helpers from `createServerFn` handlers.
 Run `vite` for development. Vite handles assets before Nest. Backend edits rebuild Nest in the same process, so restart Vite if process-wide metadata becomes stale.
 Run `vite build` once and launch `node dist/server/server.js`. Static files take priority over Nest routes in both modes and bypass managed middleware. Set `clientDirectory` on `nestBoot()`. Unmatched paths, including unknown API URLs, reach Start. Keep catch-all controllers scoped to paths the backend owns. Use `web/server.ts` with `RequestContext` for a custom Start context.

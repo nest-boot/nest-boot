@@ -44,7 +44,7 @@ export const Route = createFileRoute("/_authenticated/oauth/consent/")({
 });
 
 function ConsentPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { currentUser, currentSession } = Route.useRouteContext();
   const { oauth_query } = Route.useSearch();
   const query = new URLSearchParams(oauth_query);
@@ -74,6 +74,7 @@ function ConsentPage() {
       const response = await fetch("/api/auth/oauth2/consent", {
         method: "POST",
         headers: {
+          "accept-language": i18n.resolvedLanguage ?? i18n.language,
           "content-type": "application/json",
           "x-workspace": workspace,
         },

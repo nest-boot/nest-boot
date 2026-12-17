@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import english from "../public/locales/en/permission.json";
-import chinese from "../public/locales/zh/permission.json";
+import english from "../../locales/en/permission.json";
+import chinese from "../../locales/zh/permission.json";
 
 import {
   authPermissionValues,

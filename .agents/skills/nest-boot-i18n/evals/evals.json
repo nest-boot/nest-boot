@@ -1,0 +1,37 @@
+{
+  "skill_name": "nest-boot-i18n",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "In Nest Boot Project Manager, extracting translations deletes permission labels that still appear in the checkbox group. How can we keep those labels and still prune translations for removed permissions?",
+      "expected_output": "Diagnose static extraction of runtime keys and scope preservation to active permissions.",
+      "files": [],
+      "expectations": [
+        "Explains why t(option.name) hides the concrete key from the extractor",
+        "Derives name and description preservePatterns from active permission values and their key builder without disabling unused-key removal",
+        "Checks active and obsolete keys with a preview or isolated extraction"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our Nest Boot app sends order emails in a queue job. HTTP responses are translated, but production emails contain raw keys after deploying only dist. What should we change for recipients who prefer different languages?",
+      "expected_output": "Diagnose deployment, preloading and per-recipient language selection.",
+      "files": [],
+      "expectations": [
+        "Deploys locales beside dist and checks the worker's working directory",
+        "Registers the languages and mail namespace and passes lng per recipient",
+        "Distinguishes the application's queue context from an independently created context"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Our Nest Boot resolver propagates NotFoundException. How can the GraphQL client get PROJECT_NOT_FOUND in extensions.code without translating the message?",
+      "expected_output": "Use the GraphQL exception filter contract.",
+      "files": [],
+      "expectations": [
+        "Routes the task to GraphQL error handling",
+        "Uses the Nest errorCode option and leaves translation configuration alone"
+      ]
+    }
+  ]
+}

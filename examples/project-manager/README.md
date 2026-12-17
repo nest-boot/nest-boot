@@ -26,6 +26,16 @@ an operation file, run `pnpm codegen` in the example directory to refresh
 The UI uses client-side rendering. Static files take priority, followed by
 Nest routes and then the TanStack Start handler.
 
+## Translations
+
+Nest, the browser and the translation CLI share the language list in [i18n.ts](i18n.ts).
+Store translations in `locales/{en,zh}/<namespace>.json`.
+Keep these messages public. Vite bundles matching JSON files for the browser.
+The browser starts with `common`, then loads route namespaces before rendering.
+Nest preloads `common` and `project` from [locales/](locales/) in both languages for synchronous `t()` calls.
+Add any new server namespaces to `I18nModule.forRoot()` in `src/app/app.module.ts`.
+Run `pnpm i18next:status` in this directory to check both source trees.
+
 ## Production
 
 `pnpm --filter @nest-boot/example-project-manager build` runs Vite and checks
@@ -36,8 +46,8 @@ plugin builds `src/cli.ts` as `dist/cli.js`, including the
 Only the CLI imports migration classes. Commit the regenerated index with
 each new migration and rebuild the CLI.
 MikroORM uses explicit entity metadata, so the image needs no application
-source or TypeScript declarations. Deploy the entire `dist/` directory with
-`package.json` and production dependencies.
+source or TypeScript declarations. Deploy `dist/` and `locales/` side by side with
+`package.json` and production dependencies. Start the server and CLI from that directory.
 
 From the example directory, set `NODE_ENV=production`, configure the external
 services and run `node dist/cli.js database migration up`. Start the HTTP

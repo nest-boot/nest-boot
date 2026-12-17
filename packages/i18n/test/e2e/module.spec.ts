@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { RequestContext } from "@nest-boot/request-context";
 import {
   Controller,
@@ -7,8 +9,9 @@ import {
   Module,
   type Type,
 } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import type { i18n } from "i18next";
+import i18next, { type i18n } from "i18next";
 import request from "supertest";
 
 import { I18N, I18nModule, InjectI18n, translation } from "../../src/index.js";
@@ -42,52 +45,127 @@ class FeatureModule {}
 describe("I18nModule - e2e", () => {
   const apps: INestApplication[] = [];
 
+  beforeEach(() => {
+    vi.spyOn(process, "cwd").mockReturnValue(
+      join(import.meta.dirname, "../fixtures"),
+    );
+  });
+
   afterEach(async () => {
+    vi.restoreAllMocks();
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
-  it("isolates bare I18nModule from resources configured by an earlier or concurrent application", async () => {
-    const configuredApp = await createApp(I18nModule.forRoot(createOptions()));
-    const defaultApp = await createApp(I18nModule);
+  it("isolates the default English application from a multilingual application", async () => {
+    const multilingual = await createApp(
+      I18nModule.forRoot({ languages: ["en", "de"] }),
+    );
+    const english = await createApp(I18nModule);
 
-    const configuredResponse = await request(configuredApp.getHttpServer())
-      .get("/translations")
-      .set("accept-language", "de")
-      .expect(200);
-    const defaultGermanResponse = await request(defaultApp.getHttpServer())
-      .get("/translations")
-      .set("accept-language", "de")
-      .expect(200);
-    const defaultFallbackResponse = await request(defaultApp.getHttpServer())
-      .get("/translations")
-      .expect(200);
+    expect(english.get<i18n>(I18N).hasResourceBundle("de", "common")).toBe(
+      false,
+    );
+    expect(multilingual.get<i18n>(I18N).t("greeting", { lng: "de" })).toBe(
+      "Hallo",
+    );
 
-    expect(configuredResponse.body).toEqual({
+    const response = await request(multilingual.getHttpServer())
+      .get("/translations")
+      .set("accept-language", "de-DE")
+      .expect(200);
+    expect(response.body).toMatchObject({
       injected: "Hello",
-      language: "de",
       requestScoped: "Hallo",
     });
-    expect(defaultGermanResponse.body).toEqual({
-      injected: "greeting",
-      language: "de",
-      requestScoped: "greeting",
-    });
-    expect(defaultFallbackResponse.body).toEqual({
-      injected: "greeting",
+
+    const fallback = await request(english.getHttpServer())
+      .get("/translations")
+      .set("accept-language", "de")
+      .expect(200);
+    expect(fallback.body).toEqual({
+      injected: "Hello",
       language: "en",
-      requestScoped: "greeting",
+      requestScoped: "Hello",
     });
   });
 
-  it("initializes an asynchronously registered module", async () => {
-    const useFactory = vi.fn(() => Promise.resolve(createOptions()));
-    const app = await createApp(I18nModule.forRootAsync({ useFactory }));
+  it("uses a configured regional translation before the base language", async () => {
+    const app = await createApp(
+      I18nModule.forRoot({ languages: ["en", "de", "de-AT"] }),
+    );
 
+    const [austrian, german] = await Promise.all(
+      ["de-AT", "de-DE"].map((language) =>
+        request(app.getHttpServer())
+          .get("/translations")
+          .set("accept-language", language)
+          .expect(200),
+      ),
+    );
+
+    expect(austrian.body).toMatchObject({ requestScoped: "Grüß Gott" });
+    expect(german.body).toMatchObject({ requestScoped: "Hallo" });
+  });
+
+  it("resolves command and queue translations per application without replacing the global instance", async () => {
+    await i18next.init({
+      lng: "en",
+      resources: { en: { translation: { greeting: "Standalone" } } },
+    });
+    const english = await createApp(I18nModule.forRoot());
+    const german = await createApp(I18nModule.forRoot({ languages: ["de"] }));
+
+    const messages = await Promise.all([
+      RequestContext.run(() => translation("greeting"), {
+        type: "command",
+        moduleRef: english.get(ModuleRef),
+      }),
+      RequestContext.run(() => translation("greeting"), {
+        type: "queue",
+        moduleRef: german.get(ModuleRef),
+      }),
+    ]);
+
+    expect(messages).toEqual(["Hello", "Hallo"]);
+    expect(translation("greeting")).toBe("Standalone");
+  });
+
+  it("uses the first language and namespace when no defaults are supplied", async () => {
+    const app = await createApp(
+      I18nModule.forRoot({
+        languages: ["de", "en"],
+        namespaces: ["account", "common"],
+      }),
+    );
+
+    const response = await request(app.getHttpServer())
+      .get("/translations")
+      .set("accept-language", "fr")
+      .expect(200);
+
+    expect(response.body).toEqual({
+      injected: "Willkommen",
+      language: "de",
+      requestScoped: "Willkommen",
+    });
+  });
+
+  it("honors explicit defaults in an asynchronously registered module", async () => {
+    const app = await createApp(
+      I18nModule.forRootAsync({
+        useFactory: () =>
+          Promise.resolve({
+            languages: ["de", "en"],
+            namespaces: ["account", "common"],
+            fallbackLanguage: "en",
+            defaultNamespace: "common",
+          }),
+      }),
+    );
     const response = await request(app.getHttpServer())
       .get("/translations")
       .expect(200);
 
-    expect(useFactory).toHaveBeenCalledOnce();
     expect(response.body).toEqual({
       injected: "Hello",
       language: "en",
@@ -113,22 +191,3 @@ describe("I18nModule - e2e", () => {
     return app;
   }
 });
-
-/**
- * Returns options configured for the test.
- * @returns Options configured for the test.
- */
-function createOptions() {
-  return {
-    detection: {
-      caches: [],
-      order: ["header"],
-    },
-    fallbackLng: "en",
-    lng: "en",
-    resources: {
-      de: { translation: { greeting: "Hallo" } },
-      en: { translation: { greeting: "Hello" } },
-    },
-  };
-}

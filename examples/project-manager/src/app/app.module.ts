@@ -8,6 +8,7 @@ import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLLoggerModule } from '@nest-boot/graphql-logger';
 import { GraphQLRateLimitModule } from '@nest-boot/graphql-rate-limit';
 import { HealthCheckModule } from '@nest-boot/health-check';
+import { I18nModule } from '@nest-boot/i18n';
 import { JwtModule } from '@nest-boot/jwt';
 import { LoggerModule } from '@nest-boot/logger';
 import { type AnyMastraTool, MastraModule } from '@nest-boot/mastra';
@@ -73,6 +74,8 @@ import { ListFilesTool } from '@/app/workspace-file-tools/tools/list-files.tool.
 import { UpdateFileTool } from '@/app/workspace-file-tools/tools/update-file.tool.js';
 import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-file-tools.module.js';
 
+import { languages } from '../../i18n.js';
+
 /** Root application composition module for the example server. */
 @Module({
   imports: [
@@ -113,6 +116,10 @@ import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-f
           : {},
     }),
     HealthCheckModule.forRoot(),
+    I18nModule.forRoot({
+      languages,
+      namespaces: ['common', 'project'],
+    }),
     JwtModule.forRoot(),
     MetricsModule.forRoot(),
     MastraModule.forRoot(),

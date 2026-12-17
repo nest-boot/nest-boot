@@ -47,21 +47,24 @@ export const Route = createFileRoute(
   "/_authenticated/workspaces/$workspaceSlug",
 )({
   component: WorkspaceLayout,
-  beforeLoad: async ({ context: { apolloClient }, params }) => {
+  beforeLoad: async ({ context: { apolloClient, i18n }, params }) => {
     const { workspaceSlug } = params;
     const slug = workspaceSlugSchema.safeParse(workspaceSlug);
     if (!slug.success || slug.data !== workspaceSlug) {
       throw redirect({ to: "/workspaces" });
     }
-    const { data, error } = await apolloClient.query({
-      query: GET_CURRENT_WORKSPACE_FROM_WORKSPACE_LAYOUT,
-      variables: {
-        workspaceSlug,
-      },
-      context: { headers: { "x-workspace": workspaceSlug } },
-      errorPolicy: "all",
-      fetchPolicy: "network-only",
-    });
+    const [{ data, error }] = await Promise.all([
+      apolloClient.query({
+        query: GET_CURRENT_WORKSPACE_FROM_WORKSPACE_LAYOUT,
+        variables: {
+          workspaceSlug,
+        },
+        context: { headers: { "x-workspace": workspaceSlug } },
+        errorPolicy: "all",
+        fetchPolicy: "network-only",
+      }),
+      i18n.loadNamespaces(["agent", "file", "issue", "label", "project"]),
+    ]);
 
     if (error && !isAccessDenied(error)) throw error;
     if (error || !data?.workspace || !data.currentWorkspaceMember) {

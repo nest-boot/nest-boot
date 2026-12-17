@@ -22,6 +22,7 @@ ENV PATH="/app/node_modules/.bin:${PATH}"
 COPY --from=build /out/package.json ./
 COPY --from=build /out/node_modules ./node_modules
 COPY --from=build /workspace/examples/project-manager/dist ./dist
+COPY --from=build /workspace/examples/project-manager/locales ./locales
 USER node
 EXPOSE 3000
 CMD ["node", "dist/server/server.js"]

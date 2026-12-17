@@ -10,7 +10,9 @@
 | Authorization (CASL)      | Permission strings (`<new>:read`, `<new>:write`), `buildAbility` subject classes, `@PreAuthorize` / `@GuardAuthorize` / `authorize` calls                                                                                                   |
 | GraphQL & Connections     | `@ObjectType()`, `@InputType()`, `@ArgsType()`, `registerEnumType`, `connections/<new>.connection-definition.ts` (`snake_case` fields), `schema.gql`                                                                                        |
 | Mastra & Background Jobs  | `tools/*.tool.ts`, `agents/*.agent.ts`, `@Queue()` and `@Job()` Redis names, `@Processor()` class names (`nest-boot/queue-processor-name`), `@Cron` scheduler IDs                                                                           |
-| Client & i18n             | Route directories, GraphQL documents + `codegen`, `public/locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                                                          |
+| Client & i18n             | Route directories, GraphQL documents + `codegen`, `locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                                                                 |
+
+When a rename changes translation keys built at runtime, follow `nest-boot-i18n`. Regenerate the GraphQL enum before checking `extract.preservePatterns`. Move the existing translations to the new keys in each language, then preview extraction to verify the old keys can be removed.
 
 ## 2. Data-Preserving Migration Pattern
 

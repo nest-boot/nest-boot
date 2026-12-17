@@ -8,10 +8,12 @@ import { AppModule } from "./app/app.module.js";
  * @returns The configured Nest application.
  */
 export async function createApp() {
-  return await NestFactory.create(AppModule, {
+  const app = await NestFactory.create(AppModule, {
     rawBody: true,
     abortOnError: false,
   });
+  app.enableShutdownHooks();
+  return app;
 }
 
 /**
@@ -19,7 +21,6 @@ export async function createApp() {
  * @param app - Configured Nest application.
  */
 export async function listen(app: INestApplication) {
-  app.enableShutdownHooks();
   await app.listen(
     Number(process.env.PORT ?? 3101),
     process.env.HOST ?? "127.0.0.1",

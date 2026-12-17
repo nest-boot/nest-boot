@@ -3,21 +3,15 @@ title: "Internationalization (i18n)"
 description: "Localize HTTP responses, GraphQL errors, background jobs, and CLI output with i18next and RequestContext."
 ---
 
-`@nest-boot/i18n` integrates [`i18next`](https://www.i18next.com/) with NestJS, loading JSON translation files from disk, resolving per-request locales automatically from HTTP headers via [Middleware](/docs/middleware) and [Request Context](/docs/request-context), and providing a `t()` helper that works seamlessly across HTTP/GraphQL requests, queue workers, and CLI commands.
+`@nest-boot/i18n` integrates [`i18next`](https://www.i18next.com/) with NestJS, resolving per-request locales automatically from HTTP headers via [Middleware](/docs/middleware) and [Request Context](/docs/request-context), and providing a `t()` helper that works seamlessly across HTTP/GraphQL requests, queue workers, and CLI commands.
 
 ## Installation
 
 ```bash
-pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next
+pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next@^27
 ```
 
-<Callout type="info">
-  `@nest-boot/i18n` also declares `i18next-fs-backend` (`^2.0.0`) and
-  `i18next-http-middleware` (`^3.0.0`) as peer dependencies. `pnpm` installs
-  peer dependencies automatically by default; if your workspace sets
-  `auto-install-peers=false`, add `i18next-fs-backend i18next-http-middleware`
-  explicitly.
-</Callout>
+The module includes HTTP language detection and a JSON backend. By default, it loads English translations from `locales/en/common.json` in the application working directory. Keep `locales/` at the application root alongside `src/`. Set `forRoot({ languages: ["en", "zh"] })` to enable Chinese and keep English as the fallback.
 
 ## Module Configuration & Defaults
 
@@ -32,9 +26,7 @@ import { OrderModule } from "./order/order.module.js";
 @Module({
   imports: [
     I18nModule.forRoot({
-      fallbackLng: "en",
-      preload: ["en", "zh-Hans"],
-      supportedLngs: ["en", "zh-Hans"],
+      languages: ["en", "zh"],
     }),
     OrderModule,
   ],
@@ -42,41 +34,59 @@ import { OrderModule } from "./order/order.module.js";
 export class AppModule {}
 ```
 
-### Default `I18nModuleOptions`
+### Module options
 
-`I18nModuleOptions` extends `i18next`'s `InitOptions` with the following defaults applied automatically:
+| Option             | Default         | Description                                                     |
+| ------------------ | --------------- | --------------------------------------------------------------- |
+| `languages`        | `["en"]`        | Languages the application supports and preloads.                |
+| `namespaces`       | `["common"]`    | Namespaces to load for each language.                           |
+| `defaultNamespace` | `namespaces[0]` | Namespace used for unqualified keys.                            |
+| `fallbackLanguage` | `languages[0]`  | Language used for unsupported requests or missing translations. |
 
-| Option             | Default                             | Description                                                                                                                                         |
-| ------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend.loadPath` | `<cwd>/locales/{{lng}}/{{ns}}.json` | File-system path pattern used by `i18next-fs-backend` to load translation JSON files.                                                               |
-| `backend.addPath`  | `<cwd>/locales/{{lng}}/{{ns}}.json` | File-system path pattern used when missing-key saving is enabled.                                                                                   |
-| `fallbackLng`      | `"en"`                              | Default language used when no requested locale matches or when running outside HTTP requests without an explicit `{ lng }` override.                |
-| `keySeparator`     | `false`                             | Disables dot-splitting so flat keys or natural-language keys containing `.` are looked up verbatim unless overridden.                               |
-| `interpolation`    | `{ escapeValue: false }`            | Returns unescaped strings suitable for JSON APIs and GraphQL responses (HTML templates escape output at the view layer, such as `@nest-boot/view`). |
+Order matters when defaults are omitted. For example, with `languages: ["zh", "en"]` and `namespaces: ["orders", "common"]`, requests without a language preference use `zh`, and `t("title")` looks in `orders`. Set `fallbackLanguage` and `defaultNamespace` to override those choices. Empty lists use the same defaults as omitted lists.
+
+The server preloads the configured languages and namespaces before synchronous `t()` calls. A configured `de-AT` takes precedence over `de`. If only `de` is configured, a request for `de-AT` uses `de`.
 
 ### Locale Resource Files
 
-Place JSON dictionaries under `locales/<lng>/<ns>.json` (the default `i18next` namespace is `translation`):
+Store translations in `locales/<language>/<namespace>.json`. The server loads JSON from its working directory at runtime. For Vite, `tsc`, and `nest build`, deploy `locales/` alongside `dist/` and start the HTTP server and CLI from the application root.
 
-```json title="locales/en/translation.json"
+Project Manager uses Vite dynamic imports to load the same resources by route in the browser. Only store public messages in the shared directory because matching files are included in the browser build.
+
+```json title="locales/en/common.json"
 {
   "Order confirmed": "Order #{{orderNumber}} has been confirmed.",
   "Order not found": "Order could not be found."
 }
 ```
 
-```json title="locales/zh-Hans/translation.json"
+```json title="locales/zh/common.json"
 {
   "Order confirmed": "订单 #{{orderNumber}} 已确认。",
   "Order not found": "未找到对应的订单。"
 }
 ```
 
+### Extracting dynamic translation keys
+
+Project Manager runs `i18next-cli` over `src/` and `web/`. It can find a literal such as `t("project:not_found")`. With `t(option.name)`, the final key only becomes available at runtime. Automatic cleanup can then remove translations that the UI still uses.
+
+Keep automatic cleanup enabled. In `i18next.config.ts`, use `extract.preservePatterns` for dynamic keys. Project Manager calls `getPermissionOption()` for each value in `authPermissionValues` to preserve its name and description. For example, `PROJECT__MANAGE` protects `permission:project_manage.name` and `permission:project_manage.description`. After a permission is removed and GraphQL types are regenerated, its keys become eligible for cleanup.
+
+The same configuration covers invitation statuses and member profile fields. Keep direct `t()` calls in mappings that choose messages according to application logic, such as translating only the default project status names.
+
+Preservation protects existing entries. Add new translations in each language. From `examples/project-manager`, preview the changes and check that active keys survive before applying cleanup.
+
+```bash
+pnpm exec i18next-cli status --unused
+pnpm exec i18next-cli extract --dry-run
+```
+
 ## Request Language Detection
 
 When `I18nModule` initializes, `I18nCoreModule` registers `I18nMiddleware` on all HTTP paths, including paths outside the Nest global prefix, ordered after `RequestContextMiddleware` through `@nest-boot/middleware`'s `MiddlewareManager`:
 
-1. `i18next-http-middleware`'s `LanguageDetector` inspects the incoming HTTP `Accept-Language` header (plus any optional query or cookie detectors configured in `detection` options).
+1. The `i18next-http-middleware` language detector checks the `lng` query parameter, the `i18next` cookie and the `Accept-Language` header in order.
 2. A request-scoped `i18n` clone (`req.i18n`) bound to the negotiated locale is stored in the active `RequestContext` under the `I18N` symbol token.
 3. Concurrent requests remain completely isolated from one another without mutating the root singleton's language.
 
@@ -84,8 +94,9 @@ When `I18nModule` initializes, `I18nCoreModule` registers `I18nMiddleware` on al
 
 Import `t` (or its full alias `translation`) from `@nest-boot/i18n` to translate keys with interpolation or pluralization options:
 
-- **HTTP & GraphQL requests**: `t()` reads the request-scoped `I18N` clone from the active `RequestContext`, automatically using the language negotiated from `Accept-Language`.
-- **Background jobs & CLI commands**: In `@nest-boot/queue` processors, `@nest-boot/schedule` cron handlers, and `@nest-boot/command` CLI commands where `I18nMiddleware` does not run, `t()` safely falls back to the module's initialized singleton `i18next` instance (cleaned up automatically on `OnApplicationShutdown`). Pass `{ lng }` to translate for a specific user's preferred locale:
+- **HTTP and GraphQL** requests use the request-scoped instance stored in `RequestContext` by the language detection middleware.
+- **CLI commands and queue jobs** resolve the owning Nest application's `I18N` instance through the context's `ModuleRef`. Pass `{ lng }` for a recipient's preferred language. When creating a standalone worker context, associate the application with `RequestContext.run(callback, { moduleRef })`.
+- **When the context cannot supply an instance**, `t()` uses i18next's default instance. Initialize it explicitly in standalone scripts. To use Nest translations during application startup, use `@InjectI18n()` or `app.get(I18N)`.
 
 ```ts title="src/app/order/services/order-notification.service.ts"
 import { t } from "@nest-boot/i18n";

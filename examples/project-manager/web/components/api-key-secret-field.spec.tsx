@@ -18,7 +18,7 @@ import {
   vi,
 } from "vitest";
 
-import en from "../public/locales/en/api-key.json";
+import en from "../../locales/en/api-key.json";
 import { ApiKeySecretField } from "./api-key-secret-field";
 import { toast } from "./thread-ui/toast";
 import type { ReactNode } from "react";
