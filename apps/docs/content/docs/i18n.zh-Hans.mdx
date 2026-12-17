@@ -84,7 +84,7 @@ pnpm exec i18next-cli extract --dry-run
 
 ## 请求语言自动检测
 
-`I18nModule` 初始化时，`I18nCoreModule` 会通过 `@nest-boot/middleware` 的 `MiddlewareManager` 在所有 HTTP 路径（包括全局前缀以外的路径）上将 `I18nMiddleware` 注册在 `RequestContextMiddleware` 之后：
+`I18nModule` 初始化时，`I18nCoreModule` 会通过 `@nest-boot/middleware` 的 `MiddlewareManager` 在所有 HTTP 路径（包括全局前缀以外的路径）上将内部语言检测中间件注册在 `RequestContextMiddleware` 之后：
 
 1. `i18next-http-middleware` 的 `LanguageDetector` 依次检查 `lng` 查询参数、`i18next` Cookie 和 `Accept-Language` 请求头。
 2. 绑定了协商后语言环境的请求级克隆实例 `req.i18n` 会以 `I18N` Symbol 令牌存入当前活跃的 `RequestContext`。
