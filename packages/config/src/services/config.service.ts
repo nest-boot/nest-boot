@@ -50,9 +50,9 @@ export class ConfigService {
    * @returns The environment string or its fallback.
    */
   get(key: string, defaultValue?: string): string | undefined {
-    const value = Object.hasOwn(process.env, key)
-      ? process.env[key]
-      : undefined;
+    // eslint-disable-next-line no-restricted-properties -- ConfigService owns process.env reads after loading .env.
+    const env = process.env;
+    const value = Object.hasOwn(env, key) ? env[key] : undefined;
     return value ?? defaultValue;
   }
 

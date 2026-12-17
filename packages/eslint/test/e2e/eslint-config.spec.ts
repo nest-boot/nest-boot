@@ -670,4 +670,145 @@ export { Query };
     );
     expect(results[1]?.messages).toEqual([]);
   });
+
+  it.each([
+    ["@nest-boot/eslint/app", app],
+    ["@nest-boot/eslint/library", library],
+  ])(
+    "restricts direct process.env access while allowing ConfigService, tests, bootstrap overrides, and options.env under %s",
+    async (_presetName, preset) => {
+      await Promise.all(
+        ["src/utils", "test/integration", "test/e2e"].map(async (directory) => {
+          await mkdir(join(fixtureDirectory, directory), { recursive: true });
+        }),
+      );
+
+      const files: Record<string, string> = {
+        "tsconfig.json": JSON.stringify({
+          compilerOptions: {
+            module: "NodeNext",
+            moduleResolution: "NodeNext",
+            strict: true,
+            target: "ES2023",
+          },
+          include: ["src/**/*.ts", "test/**/*.ts"],
+        }),
+        "src/utils/read-env.util.ts": [
+          "/**",
+          " * Reads and mutates process.env directly.",
+          " * @param key - Environment variable name.",
+          " * @param value - Value to assign.",
+          " * @returns Resolved port value.",
+          " */",
+          "export function readEnv(key: string, value: string): string {",
+          "  const direct = process.env.PORT;",
+          "  const indexed = process.env[key];",
+          "  const { PORT } = process.env;",
+          "  process.env.PORT = value;",
+          '  return direct ?? indexed ?? PORT ?? "";',
+          "}",
+          "",
+        ].join("\n"),
+        "src/utils/config-usage.util.ts": [
+          "interface ConfigServiceInstance {",
+          "  get(key: string): string | undefined;",
+          "  getOrThrow(key: string): string;",
+          "}",
+          "",
+          "interface ModuleOptions {",
+          "  env: string;",
+          "  port: string;",
+          "}",
+          "",
+          "declare const ConfigService: ConfigServiceInstance;",
+          "",
+          "/**",
+          " * Reads configuration via ConfigService and unrelated env properties.",
+          " * @param configService - Injected ConfigService instance.",
+          " * @param options - Resolved module options with an unrelated env property.",
+          " * @returns Combined configuration string.",
+          " */",
+          "export function configUsage(",
+          "  configService: ConfigServiceInstance,",
+          "  options: ModuleOptions,",
+          "): string {",
+          "  void process.cwd();",
+          "  return (",
+          '    configService.get("PORT") ??',
+          '    configService.getOrThrow("HOST") +',
+          '      (ConfigService.get("APP_URL") ?? ConfigService.getOrThrow("APP_NAME")) +',
+          "      options.port +",
+          "      options.env",
+          "  );",
+          "}",
+          "",
+        ].join("\n"),
+        "src/utils/bootstrap.util.ts": [
+          "/**",
+          " * Checks production mode before DI initializes.",
+          " * @returns True in production mode.",
+          " */",
+          "export function bootstrap(): boolean {",
+          "  // eslint-disable-next-line no-restricted-properties -- Bootstrap mode selection",
+          '  return process.env.NODE_ENV === "production";',
+          "}",
+          "",
+        ].join("\n"),
+        "src/utils/read-env.util.spec.ts":
+          'export const unitEnv = process.env.PORT ?? "4000";\n',
+        "src/utils/read-env.util.spec-d.ts":
+          "export const typeTestEnv = process.env.PORT;\n",
+        "test/integration/env.spec.ts":
+          'export const integrationEnv = process.env.PORT ?? "4000";\n',
+        "test/e2e/env.spec.ts":
+          'export const e2eEnv = process.env.PORT ?? "4000";\n',
+      };
+
+      await Promise.all(
+        Object.entries(files).map(async ([relativePath, content]) => {
+          await writeFile(join(fixtureDirectory, relativePath), content);
+        }),
+      );
+
+      const eslint = new ESLint({
+        cwd: fixtureDirectory,
+        overrideConfig: preset,
+        overrideConfigFile: true,
+      });
+
+      const targets = Object.keys(files).filter(
+        (key) => key !== "tsconfig.json",
+      );
+      const results = await eslint.lintFiles(
+        targets.map((target) => join(fixtureDirectory, target)),
+      );
+      const byFile = new Map(
+        results.map((result) => [result.filePath, result]),
+      );
+      const getResult = (relativePath: string) =>
+        byFile.get(join(fixtureDirectory, relativePath));
+
+      const violationMessages =
+        getResult("src/utils/read-env.util.ts")?.messages ?? [];
+      expect(violationMessages).toHaveLength(4);
+      for (const message of violationMessages) {
+        expect(message.ruleId).toBe("no-restricted-properties");
+        expect(message.severity).toBe(2);
+        expect(message.message).toContain("ConfigService.get()");
+        expect(message.message).toContain("ConfigService.getOrThrow()");
+        expect(message.message).toContain("explicit option");
+      }
+
+      for (const allowedFile of [
+        "src/utils/config-usage.util.ts",
+        "src/utils/bootstrap.util.ts",
+        "src/utils/read-env.util.spec.ts",
+        "src/utils/read-env.util.spec-d.ts",
+        "test/integration/env.spec.ts",
+        "test/e2e/env.spec.ts",
+      ]) {
+        expect(getResult(allowedFile)?.messages, allowedFile).toEqual([]);
+      }
+    },
+  );
 });

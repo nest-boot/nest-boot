@@ -14,6 +14,7 @@ export async function runCli(options: RunCliOptions = {}): Promise<void> {
   const cwd = options.cwd ?? process.cwd();
   const entry = resolveCliEntry(
     cwd,
+    // eslint-disable-next-line no-restricted-properties -- CLI bootstrap selects compiled vs TypeScript entry before loading the app.
     options.production ?? process.env.NODE_ENV === "production",
   );
   process.argv[1] = entry;
