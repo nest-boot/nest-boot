@@ -1,3 +1,6 @@
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
 import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
 import {
   RequestContextMiddleware,
@@ -12,6 +15,7 @@ import {
 import type { i18n } from "i18next";
 import i18next from "i18next";
 import { LanguageDetector } from "i18next-http-middleware";
+import resourcesToBackend from "i18next-resources-to-backend";
 
 import { I18N, MODULE_OPTIONS_TOKEN } from "./i18n.constants.js";
 import { I18nMiddleware } from "./i18n.middleware.js";
@@ -32,7 +36,17 @@ const i18nProvider: Provider<i18n> = {
   provide: I18N,
   inject: [MODULE_OPTIONS_TOKEN],
   useFactory: async ({ plugins = [], ...options }: I18nModuleOptions) => {
-    const instance = i18next.createInstance().use(LanguageDetector);
+    const locales = join(process.cwd(), "locales");
+    const backend = resourcesToBackend(
+      (language: string, namespace: string) => {
+        const file = join(locales, language, `${namespace}.json`);
+        return import(pathToFileURL(file).href, { with: { type: "json" } });
+      },
+    );
+    const instance = i18next
+      .createInstance()
+      .use(LanguageDetector)
+      .use(backend);
 
     for (const plugin of plugins) {
       instance.use(plugin);

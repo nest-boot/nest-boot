@@ -75,7 +75,7 @@ import { ListFilesTool } from '@/app/workspace-file-tools/tools/list-files.tool.
 import { UpdateFileTool } from '@/app/workspace-file-tools/tools/update-file.tool.js';
 import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-file-tools.module.js';
 
-import { backend, i18nOptions } from '../../i18n.js';
+import { supportedLngs } from '../../i18n.js';
 
 /** Root application composition module for the example server. */
 @Module({
@@ -118,9 +118,7 @@ import { backend, i18nOptions } from '../../i18n.js';
     }),
     HealthCheckModule.forRoot(),
     I18nModule.forRoot({
-      ...i18nOptions,
-      plugins: [backend],
-      preload: i18nOptions.supportedLngs,
+      supportedLngs,
       ns: ['common', 'project'],
     }),
     JwtModule.forRoot(),

@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { RequestContext } from "@nest-boot/request-context";
 import {
   Controller,
@@ -43,6 +45,7 @@ describe("I18nModule - e2e", () => {
   const apps: INestApplication[] = [];
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
@@ -69,13 +72,41 @@ describe("I18nModule - e2e", () => {
     });
     expect(defaultGermanResponse.body).toEqual({
       injected: "greeting",
-      language: "de",
+      language: "en",
       requestScoped: "greeting",
     });
     expect(defaultFallbackResponse.body).toEqual({
       injected: "greeting",
       language: "en",
       requestScoped: "greeting",
+    });
+  });
+
+  it("loads common.json from the application root and preloads only supported languages", async () => {
+    vi.spyOn(process, "cwd").mockReturnValue(
+      join(import.meta.dirname, "../fixtures"),
+    );
+    const english = await createApp(I18nModule.forRoot());
+    const multilingual = await createApp(
+      I18nModule.forRoot({ supportedLngs: ["en", "de"] }),
+    );
+
+    expect(english.get<i18n>(I18N).t("greeting")).toBe("Hello");
+    expect(english.get<i18n>(I18N).hasResourceBundle("de", "common")).toBe(
+      false,
+    );
+    expect(multilingual.get<i18n>(I18N).t("greeting", { lng: "de" })).toBe(
+      "Hallo",
+    );
+
+    const response = await request(multilingual.getHttpServer())
+      .get("/translations")
+      .set("accept-language", "de-DE")
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      injected: "Hello",
+      requestScoped: "Hallo",
     });
   });
 
@@ -90,7 +121,7 @@ describe("I18nModule - e2e", () => {
       },
     };
     const app = await createApp(
-      I18nModule.forRoot({ plugins: [backend], preload: ["de"] }),
+      I18nModule.forRoot({ plugins: [backend], supportedLngs: ["en", "de"] }),
     );
 
     expect(app.get<i18n>(I18N).t("greeting", { lng: "de" })).toBe("Hallo");
@@ -151,11 +182,11 @@ function createOptions() {
       caches: [],
       order: ["header"],
     },
-    fallbackLng: "en",
+    supportedLngs: ["en", "de"],
     lng: "en",
     resources: {
-      de: { translation: { greeting: "Hallo" } },
-      en: { translation: { greeting: "Hello" } },
+      de: { common: { greeting: "Hallo" } },
+      en: { common: { greeting: "Hello" } },
     },
   };
 }

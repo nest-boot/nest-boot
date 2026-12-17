@@ -1,15 +1,26 @@
 import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
+import resourcesToBackend from "i18next-resources-to-backend";
 import { initReactI18next } from "react-i18next";
 
-import { backend, i18nOptions } from "../../i18n.js";
+import { supportedLngs } from "../../i18n.js";
+
+const backend = resourcesToBackend(
+  (language: string, namespace: string) =>
+    import(`../../locales/${language}/${namespace}.json`, {
+      with: { type: "json" },
+    }),
+);
 
 await i18n
   .use(backend)
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    ...i18nOptions,
+    supportedLngs,
+    fallbackLng: "en",
+    load: "languageOnly",
+    interpolation: { escapeValue: false },
     ns: ["common"],
     detection: {
       order: ["localStorage", "navigator", "htmlTag"],

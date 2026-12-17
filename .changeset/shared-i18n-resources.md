@@ -2,4 +2,4 @@
 "@nest-boot/i18n": minor
 ---
 
-Require i18next 27 as a peer dependency. Register i18next plugins through `I18nModule.forRoot({ plugins })`. Applications that relied on automatic filesystem loading must now supply a backend plugin or inline `resources`. HTTP language detection is included as a runtime dependency.
+Require i18next 27 and load JSON asynchronously from `locales/<language>/<namespace>.json` in the application working directory. The default namespace is now `common`, with nested keys and English enabled by default. Set `supportedLngs` in `I18nModule.forRoot()` to enable and preload additional languages. Register custom plugins using `plugins`. The JSON backend and HTTP middleware are included as runtime dependencies.

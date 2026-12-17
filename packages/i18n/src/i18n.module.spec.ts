@@ -53,9 +53,11 @@ describe("I18nModule", () => {
     const plugin = { type: "3rdParty" as const, init: vi.fn() };
     const options: I18nModuleOptions = {
       plugins: [plugin],
+      supportedLngs: ["en", "de"],
+      preload: ["de"],
       lng: "de",
       resources: {
-        de: { translation: { greeting: "Hallo" } },
+        de: { common: { greeting: "Hallo" } },
       },
     };
     const optionsProvider = getProvider(MODULE_OPTIONS_TOKEN);
@@ -64,16 +66,20 @@ describe("I18nModule", () => {
     expect(
       Reflect.getMetadata(GLOBAL_MODULE_METADATA, I18nModule),
     ).toBeUndefined();
-    const resolvedDefaults = optionsProvider.useFactory();
+    const resolvedDefaults = await optionsProvider.useFactory();
     const firstInstance = (await provider.useFactory(
       resolvedDefaults,
     )) as unknown;
     expect(mocks.createInstance).toHaveBeenCalledOnce();
     expect(getDefaultI18nInstance()).toBe(firstInstance);
     expect(mocks.init).toHaveBeenCalledWith({
+      supportedLngs: ["en"],
+      preload: ["en"],
       fallbackLng: "en",
+      load: "languageOnly",
+      ns: ["common"],
       interpolation: { escapeValue: false },
-      keySeparator: false,
+      keySeparator: ".",
     });
 
     mocks.init.mockClear();
@@ -85,9 +91,9 @@ describe("I18nModule", () => {
     expect(mocks.use).toHaveBeenLastCalledWith(plugin);
     expect(getDefaultI18nInstance()).toBe(secondInstance);
     expect(mocks.init).toHaveBeenCalledWith({
-      fallbackLng: "en",
-      interpolation: { escapeValue: false },
-      keySeparator: false,
+      ...resolvedDefaults,
+      supportedLngs: ["en", "de"],
+      preload: ["de"],
       lng: "de",
       resources: options.resources,
     });

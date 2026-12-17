@@ -8,10 +8,16 @@ import type { I18nModuleOptions } from "../types/i18n-module-options.type.js";
 export function resolveI18nOptions(
   options?: I18nModuleOptions,
 ): I18nModuleOptions {
+  const { supportedLngs = ["en"], ...overrides } = options ?? {};
+
   return {
+    supportedLngs,
+    preload: supportedLngs,
     fallbackLng: "en",
-    keySeparator: false,
+    load: "languageOnly",
+    ns: ["common"],
+    keySeparator: ".",
     interpolation: { escapeValue: false },
-    ...options,
+    ...overrides,
   };
 }
