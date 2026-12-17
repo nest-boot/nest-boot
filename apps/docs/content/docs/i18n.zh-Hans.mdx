@@ -45,7 +45,7 @@ export class AppModule {}
 
 未指定默认值时，数组顺序决定回退语言和默认命名空间。例如，`languages: ["zh", "en"]` 和 `namespaces: ["orders", "common"]` 会让无语言偏好的请求使用 `zh`，并让 `t("title")` 在 `orders` 中查找。显式设置 `fallbackLanguage` 和 `defaultNamespace` 可覆盖这一行为。空数组按未配置处理。
 
-服务端在初始化时加载配置的语言和命名空间，随后可同步调用 `t()`。地区代码按语言匹配，例如 `zh-CN` 对应 `zh`。
+服务端在初始化时加载配置的语言和命名空间，随后可同步调用 `t()`。同时配置 `de-AT` 和 `de` 时，`de-AT` 请求优先使用对应的地区译文。只配置 `de` 时，同一请求会使用 `de`。
 
 ### 语言资源文件
 
@@ -65,6 +65,21 @@ Project Manager 的浏览器端通过 Vite 动态导入同一目录的资源，�
   "Order confirmed": "订单 #{{orderNumber}} 已确认。",
   "Order not found": "未找到对应的订单。"
 }
+```
+
+### 提取动态翻译键
+
+Project Manager 使用 `i18next-cli` 扫描 `src/` 和 `web/`。提取器可以识别 `t("project:not_found")` 这样的字面量。对于 `t(option.name)`，实际的键要到运行时才能确定，自动清理可能会误删页面仍在使用的翻译。
+
+保持自动清理开启，在 `i18next.config.ts` 中通过 `extract.preservePatterns` 保护动态键。Project Manager 遍历 `authPermissionValues`，用页面同样的 `getPermissionOption()` 生成权限名称和描述的键。例如，`PROJECT__MANAGE` 对应 `permission:project_manage.name` 和 `permission:project_manage.description`。移除权限并重新生成 GraphQL 类型后，旧键就可以被自动清理。
+
+邀请状态和成员资料字段也使用这项配置。负责业务判断的映射可以保留直接的 `t()` 调用，例如只翻译项目状态的默认名称，让用户自定义的名称保持原样。
+
+保护规则只保留已有条目。新增键时仍需补齐各语言的译文。在 `examples/project-manager` 下运行以下命令预览变化，确认正在使用的键不会被删除后再执行清理。
+
+```bash
+pnpm exec i18next-cli status --unused
+pnpm exec i18next-cli extract --dry-run
 ```
 
 ## 请求语言自动检测

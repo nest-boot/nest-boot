@@ -45,7 +45,7 @@ export class AppModule {}
 
 Order matters when defaults are omitted. For example, with `languages: ["zh", "en"]` and `namespaces: ["orders", "common"]`, requests without a language preference use `zh`, and `t("title")` looks in `orders`. Set `fallbackLanguage` and `defaultNamespace` to override those choices. Empty lists use the same defaults as omitted lists.
 
-The server preloads the configured languages and namespaces before synchronous `t()` calls. Regional codes such as `zh-CN` resolve to their language code, `zh`.
+The server preloads the configured languages and namespaces before synchronous `t()` calls. A configured `de-AT` takes precedence over `de`. If only `de` is configured, a request for `de-AT` uses `de`.
 
 ### Locale Resource Files
 
@@ -65,6 +65,21 @@ Project Manager uses Vite dynamic imports to load the same resources by route in
   "Order confirmed": "订单 #{{orderNumber}} 已确认。",
   "Order not found": "未找到对应的订单。"
 }
+```
+
+### Extracting dynamic translation keys
+
+Project Manager runs `i18next-cli` over `src/` and `web/`. It can find a literal such as `t("project:not_found")`. With `t(option.name)`, the final key only becomes available at runtime. Automatic cleanup can then remove translations that the UI still uses.
+
+Keep automatic cleanup enabled. In `i18next.config.ts`, use `extract.preservePatterns` for dynamic keys. Project Manager calls `getPermissionOption()` for each value in `authPermissionValues` to preserve its name and description. For example, `PROJECT__MANAGE` protects `permission:project_manage.name` and `permission:project_manage.description`. After a permission is removed and GraphQL types are regenerated, its keys become eligible for cleanup.
+
+The same configuration covers invitation statuses and member profile fields. Keep direct `t()` calls in mappings that choose messages according to application logic, such as translating only the default project status names.
+
+Preservation protects existing entries. Add new translations in each language. From `examples/project-manager`, preview the changes and check that active keys survive before applying cleanup.
+
+```bash
+pnpm exec i18next-cli status --unused
+pnpm exec i18next-cli extract --dry-run
 ```
 
 ## Request Language Detection

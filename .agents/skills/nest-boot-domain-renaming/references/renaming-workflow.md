@@ -12,6 +12,8 @@
 | Mastra & Background Jobs  | `tools/*.tool.ts`, `agents/*.agent.ts`, `@Queue()` and `@Job()` Redis names, `@Processor()` class names (`nest-boot/queue-processor-name`), `@Cron` scheduler IDs                                                                           |
 | Client & i18n             | Route directories, GraphQL documents + `codegen`, `locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                                                                 |
 
+When a rename changes translation keys built at runtime, follow `nest-boot-i18n`. Regenerate the GraphQL enum before checking `extract.preservePatterns`. Move the existing translations to the new keys in each language, then preview extraction to verify the old keys can be removed.
+
 ## 2. Data-Preserving Migration Pattern
 
 Never modify historical migration files that have already been applied to shared environments. Create a new incremental migration (`pnpm exec nb database migration create`), inspect the generated `up()` and `down()`, and replace any destructive drop/create pairs with in-place renames:

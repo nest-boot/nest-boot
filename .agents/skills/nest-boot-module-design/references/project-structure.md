@@ -146,6 +146,10 @@ Publishable `@nest-boot/*` or internal library packages use `@nest-boot/eslint/l
   - `factories/<kebab>.factory.ts` (exported PascalCase class/type factories)
   - `entities/*.{entity,entity-schema}.ts`, `repositories/*.repository.ts`, `services/*.service.ts`, `dtos/`, `connections/*.connection-definition.ts`, `schemas/*.schema.ts`.
 
+## Shared translations
+
+For `@nest-boot/i18n`, keep `locales/` beside `src/` at the application root. See `nest-boot-i18n` for request and worker language selection, dynamic key extraction and deployment.
+
 ## Optional TanStack Start application
 
 Follow `examples/tanstack-start` to build Nest and TanStack Start together with Vite. Import `RequestContextModule` in `src/app/app.module.ts` to resolve Nest services during Start requests.
