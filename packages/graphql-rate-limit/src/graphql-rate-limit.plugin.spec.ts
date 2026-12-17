@@ -55,7 +55,6 @@ describe("GraphQLRateLimitPlugin", () => {
     type Query {
       hello: String!
       item: Item
-      failedItem: Item
     }
 
     input SkillOwnerInput {
@@ -80,9 +79,6 @@ describe("GraphQLRateLimitPlugin", () => {
     query TestQuery {
       hello
       item {
-        name
-      }
-      failedItem {
         name
       }
     }
@@ -196,7 +192,7 @@ describe("GraphQLRateLimitPlugin", () => {
       document.definitions[0].kind === Kind.OPERATION_DEFINITION
         ? document.definitions[0].selectionSet.selections
         : [];
-    for (const fieldName of ["hello", "item", "failedItem"]) {
+    for (const fieldName of ["hello", "item"]) {
       const fieldNode = selections.find(
         (selection): selection is FieldNode =>
           selection.kind === Kind.FIELD && selection.name.value === fieldName,
@@ -213,7 +209,7 @@ describe("GraphQLRateLimitPlugin", () => {
           fieldNodes: [fieldNode],
         } as unknown as GraphQLResolveInfo,
       });
-      endField(fieldName === "failedItem" ? new Error("Item failed") : null);
+      endField(null);
     }
 
     await listener.willSendResponse(context);

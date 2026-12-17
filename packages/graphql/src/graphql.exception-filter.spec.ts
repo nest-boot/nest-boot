@@ -1,6 +1,7 @@
 import { ZodValidationException } from "@nest-boot/validator";
 import {
   type ArgumentsHost,
+  BadGatewayException,
   BadRequestException,
   ForbiddenException,
   HttpException,
@@ -8,6 +9,7 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
 import { BaseExceptionFilter } from "@nestjs/core";
@@ -213,6 +215,26 @@ describe("GraphQLExceptionFilter", () => {
     );
     expect(malformed.extensions).toMatchObject({ code: "BAD_REQUEST" });
     expect(malformed.extensions).not.toHaveProperty("validationErrors");
+  });
+
+  it("masks upstream failures in production and preserves their codes", () => {
+    for (const [err, code] of [
+      [new BadGatewayException(new Error("private upstream")), "BAD_GATEWAY"],
+      [
+        new ServiceUnavailableException("offline", {
+          errorCode: "SERVICE_DOWN",
+        }),
+        "SERVICE_DOWN",
+      ],
+    ] as const) {
+      expect(createFilter(false).filter.transform(err)).toMatchObject({
+        message: "Internal server error",
+        extensions: { code },
+      });
+      expect(createFilter(true).filter.transform(err).message).toBe(
+        err.message,
+      );
+    }
   });
 
   it("hides internal error details in production", () => {

@@ -107,7 +107,7 @@ function subscriptionResults(
       try {
         const event = await source.next();
         if (event.done === true || !hooks) return event;
-        const extensions = await hooks.onEventEnd();
+        const extensions = await hooks.onEventEnd(!!event.value.errors?.length);
         return {
           done: false,
           value: {

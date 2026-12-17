@@ -86,12 +86,8 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         : (resultCost ?? estimateFieldCost(fallbackEstimators, args) ?? 0);
     };
 
-    const cost: CostResponse = {
-      requestedQueryCost: 0,
-      actualQueryCost: 0,
-    };
+    let baseCost = 0;
     let deferredVariableError: GraphQLError | undefined;
-    let reserved = false;
     const childCosts = new Map<FieldNode | string, number>();
 
     const prepareReservation = (
@@ -143,9 +139,6 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
           if (budget.throttleStatus.blocked) {
             throw new GraphQLTooManyRequestsError();
           }
-          if (info.operation?.operation === OperationTypeNode.SUBSCRIPTION) {
-            budget.actualQueryCost += extra;
-          }
         } catch (error) {
           budget.requestedQueryCost -= extra;
           throw error;
@@ -154,6 +147,74 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
       };
       return { estimatorArgs, isRootMutation, reserve };
     };
+    // One execution owns one debit, all field expansions and a single settlement.
+    // A subscription starts a fresh execution for each accepted event.
+    const createExecution = (request: GraphQLRequestContext<BaseContext>) => {
+      const cost: CostResponse = {
+        requestedQueryCost: baseCost,
+        actualQueryCost: 0,
+      };
+      const pending: Promise<void>[] = [];
+      let closed = false;
+      let charged = false;
+      return {
+        start: async () => {
+          cost.throttleStatus = await this.storage.subPoint(request, baseCost);
+          if (cost.throttleStatus.blocked) {
+            throw new GraphQLTooManyRequestsError();
+          }
+          charged = true;
+        },
+        onField: (info: GraphQLResolveInfo, args: Record<string, unknown>) => {
+          const { estimatorArgs, isRootMutation, reserve } = prepareReservation(
+            request,
+            info,
+            args,
+            cost,
+          );
+          if (estimatorArgs.field?.extensions[PREPARED_ARGS_EXTENSION]) {
+            setFieldCostReservationHandler(info, async (expanded) => {
+              if (closed) {
+                return false;
+              }
+              if (expanded !== args) {
+                const reservation = reserve(expanded);
+                pending.push(reservation);
+                await reservation;
+              }
+              return !closed;
+            });
+          }
+          return (result: unknown) => {
+            if (!closed) {
+              cost.actualQueryCost += estimateCost(
+                { ...estimatorArgs, resolved: { result } },
+                isRootMutation,
+              );
+            }
+          };
+        },
+        settle: async (failed: boolean) => {
+          closed = true;
+          // A non-null error may finish execution while sibling debits are in flight.
+          // Wait for those writes only. A rejected initial debit spent no points.
+          if (pending.length) {
+            await Promise.allSettled(pending);
+          }
+          if (failed) {
+            cost.actualQueryCost = charged ? cost.requestedQueryCost : 0;
+          } else if (cost.requestedQueryCost !== cost.actualQueryCost) {
+            cost.throttleStatus = await this.storage.addPoint(
+              request,
+              cost.requestedQueryCost - cost.actualQueryCost,
+            );
+          }
+          return { cost };
+        },
+      };
+    };
+    type Execution = ReturnType<typeof createExecution>;
+    let execution: Execution | undefined;
     return {
       didResolveOperation: async (args) => {
         const { request, document, operation } = args;
@@ -185,7 +246,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
             mutationSelections = new Set(selections);
           }
 
-          cost.requestedQueryCost = getComplexity({
+          baseCost = getComplexity({
             schema,
             operationName: request.operationName,
             query,
@@ -220,81 +281,42 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
           throw error;
         }
 
-        if (cost.requestedQueryCost > maxComplexity) {
+        if (baseCost > maxComplexity) {
           throw new GraphQLTooManyRequestsError(
-            `Query is too complex: ${String(cost.requestedQueryCost)}. Maximum allowed complexity: ${String(maxComplexity)}`,
+            `Query is too complex: ${String(baseCost)}. Maximum allowed complexity: ${String(maxComplexity)}`,
           );
         }
 
         if (operation.operation === OperationTypeNode.SUBSCRIPTION) {
-          const base = cost.requestedQueryCost;
-          // graphql-js creates one variableValues object per execution. A non-null
-          // error can finish that execution while sibling transforms are still running.
-          let event:
-            | {
-                variables: GraphQLResolveInfo["variableValues"];
-                cost: CostResponse;
-                pending: Promise<void>[];
-              }
-            | undefined;
+          // graphql-js provides a distinct variableValues object per event.
+          let event: Execution | undefined;
+          let variables: GraphQLResolveInfo["variableValues"] | undefined;
           setSubscriptionExecutionHooks(args.contextValue, {
             onEvent: async (info) => {
-              const budget: CostResponse = {
-                requestedQueryCost: base,
-                actualQueryCost: 0,
-              };
-              event = {
-                variables: info.variableValues,
-                cost: budget,
-                pending: [],
-              };
-              budget.throttleStatus = await this.storage.subPoint(args, base);
-              if (budget.throttleStatus.blocked) {
-                throw new GraphQLTooManyRequestsError();
-              }
-              budget.actualQueryCost = base;
+              variables = info.variableValues;
+              event = createExecution(args);
+              await event.start();
             },
-            onArgsPrepared: async (info, original, expanded) => {
-              const current = event;
-              if (current?.variables !== info.variableValues) {
-                return false;
-              }
-              const reservation = prepareReservation(
-                args,
-                info,
-                original,
-                current.cost,
-              ).reserve(expanded);
-              current.pending.push(reservation);
-              await reservation;
-              return current === event;
-            },
-            onEventEnd: async () => {
+            onField: (info, original) =>
+              event && variables === info.variableValues
+                ? event.onField(info, original)
+                : false,
+            onEventEnd: async (failed) => {
               const completed = event;
               event = undefined;
-              if (!completed) {
-                return {};
-              }
-              await Promise.allSettled(completed.pending);
-              return { cost: completed.cost };
+              return completed ? await completed.settle(failed) : {};
             },
           });
           return;
         }
 
-        cost.throttleStatus = await this.storage.subPoint(
-          args,
-          cost.requestedQueryCost,
-        );
-
-        if (cost.throttleStatus.blocked) {
-          throw new GraphQLTooManyRequestsError();
-        }
-
-        reserved = true;
+        const current = createExecution(args);
+        await current.start();
+        execution = current;
       },
-      executionDidStart: async (request) => {
-        if (!reserved) {
+      executionDidStart: async () => {
+        const current = execution;
+        if (!current) {
           const error = deferredVariableError;
           return error
             ? {
@@ -304,42 +326,28 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
               }
             : undefined;
         }
-
         return {
           willResolveField: ({ args, info }) => {
-            const { estimatorArgs, isRootMutation, reserve } =
-              prepareReservation(request, info, args, cost);
-            if (estimatorArgs.field?.extensions[PREPARED_ARGS_EXTENSION]) {
-              setFieldCostReservationHandler(info, reserve);
-            }
+            const complete = current.onField(info, args);
             return (error, result: unknown) => {
               if (error === null) {
-                cost.actualQueryCost += estimateCost(
-                  {
-                    ...estimatorArgs,
-                    resolved: { result },
-                  },
-                  isRootMutation,
-                );
+                complete(result);
               }
             };
           },
         };
       },
-      willSendResponse: async (request): Promise<void> => {
+      willSendResponse: async (request) => {
+        const { body } = request.response;
         if (
-          reserved &&
-          request.response.body.kind === "single" &&
-          "data" in request.response.body.singleResult
+          execution &&
+          body.kind === "single" &&
+          "data" in body.singleResult
         ) {
-          cost.throttleStatus = await this.storage.addPoint(
-            request,
-            cost.requestedQueryCost - cost.actualQueryCost,
-          );
-
-          request.response.body.singleResult.extensions = {
-            ...request.response.body.singleResult.extensions,
-            cost,
+          const result = body.singleResult;
+          result.extensions = {
+            ...result.extensions,
+            ...(await execution.settle(!!result.errors?.length)),
           };
         }
       },

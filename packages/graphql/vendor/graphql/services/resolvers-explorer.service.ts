@@ -347,12 +347,6 @@ export class ResolversExplorerService extends BaseExplorerService {
     instanceRef: Record<string, any>,
   ) {
     const { filter, resolve } = subscriptionOptions ?? {};
-    if (!filter && !resolve) {
-      return {
-        ...resolverMetadata,
-        callback: { subscribe: createSubscribeContext() },
-      };
-    }
     // "filter" and "resolve" receive the arguments keyed the way the handler
     // receives them (see "createContextCallback()"). The schema-named keys
     // are kept as well, so that callbacks written against them keep working.
@@ -367,9 +361,13 @@ export class ResolversExplorerService extends BaseExplorerService {
       object,
       { key: string | number; instance: object }
     >();
-    const subscribe = createSubscribeContext((context, info, instance) => {
-      subscriptions.set(context, { key: info.path.key, instance });
-    });
+    const subscribe = createSubscribeContext(
+      filter || resolve
+        ? (context, info, instance) => {
+            subscriptions.set(context, { key: info.path.key, instance });
+          }
+        : undefined,
+    );
     const resolveFunc =
       resolve &&
       ((
@@ -397,17 +395,18 @@ export class ResolversExplorerService extends BaseExplorerService {
       ...resolverMetadata,
       callback: {
         resolve: resolveFunc,
-        subscribe: filter
-          ? (...args: any[]) =>
-              createAsyncIterator(subscribe(...args), (payload: unknown) =>
+        subscribe: (...args: any[]) =>
+          createAsyncIterator(
+            subscribe(...args),
+            filter &&
+              ((payload: unknown) =>
                 filter.call(
                   subscriptions.get(args[2]).instance,
                   payload,
                   mapArgs ? mapArgs(args[1]) : args[1],
                   args[2],
-                ),
-              )
-          : subscribe,
+                )),
+          ),
       },
     };
   }

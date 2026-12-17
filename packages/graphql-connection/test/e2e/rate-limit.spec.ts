@@ -240,10 +240,9 @@ describe("Connection complexity over GraphQL HTTP", () => {
           cost: { requestedQueryCost: requested, actualQueryCost: actual },
         },
       });
-      expect(update.mock.calls.map(([input]) => input.points)).toEqual([
-        requested,
-        -(requested - actual),
-      ]);
+      expect(update.mock.calls.map(([input]) => input.points)).toEqual(
+        requested === actual ? [requested] : [requested, actual - requested],
+      );
     }
 
     update.mockClear();

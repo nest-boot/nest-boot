@@ -4,14 +4,13 @@ import type { GraphQLResolveInfo } from "graphql";
 export interface SubscriptionExecutionHooks {
   /** Called after filtering and before executing the event's root field. */
   onEvent(info: GraphQLResolveInfo): Promise<void>;
-  /** Return false to skip work that outlived its event. */
-  onArgsPrepared(
+  /** Observe a field on the current event, including its prepared arguments. */
+  onField(
     info: GraphQLResolveInfo,
-    original: Record<string, unknown>,
-    prepared: Record<string, unknown>,
-  ): Promise<boolean>;
+    args: Record<string, unknown>,
+  ): ((result: unknown) => void) | false;
   /** Finalize this event and return its result extensions. */
-  onEventEnd(): Promise<Record<string, unknown>>;
+  onEventEnd(failed: boolean): Promise<Record<string, unknown>>;
 }
 
 // graphql-js executes subscription events outside Apollo's field hooks.

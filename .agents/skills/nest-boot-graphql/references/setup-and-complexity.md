@@ -57,9 +57,9 @@ Default budgets (modeled on Shopify's GraphQL Admin API):
   - Scalars, enums, and `__typename`: `0` points.
   - Composite object/interface/union fields: `1 + childComplexity`.
   - Root `@Mutation`: `10` base points (override via `@Mutation(() => ..., { mutationComplexity: 0 })`) + selection cost.
-  - `Connection`: reserves `(2 + filterCost) + limit * (1 + childComplexity)` before execution, then settles to `(2 + filterCost) + edges.length` and refunds unused points to the bucket.
+  - `Connection`: reserves `(2 + filterCost) + limit * (1 + childComplexity)` before execution, then on success settles to `(2 + filterCost) + edges.length` and refunds unused points to the bucket.
   - `Count`: `10 + filterCost`.
-- Opening a subscription checks the complexity limit without spending points. Each event that passes the filter pays the full selection cost plus any extra cost from expanded arguments. Apply `maxComplexity` separately to each event and use the same client bucket across events. Late argument transforms cannot charge the next event.
+- Opening a subscription checks the complexity limit without spending points. Each event that passes the filter reserves the full selection cost and settles independently, using the same client bucket. Queries, mutations and events reserve additional points for argument expansion, refund unused points on success and retain all successful debits on any execution error. Late transforms cannot charge a settled execution or start a resolver.
 - Successful queries, mutations and individual subscription events expose `extensions.cost` (`requestedQueryCost`, `actualQueryCost`, `throttleStatus`).
 - Custom field costs can be declared via `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`, `@Complexity({ value, multipliers })`, or `defineComplexity(ReturnType, estimator)`.
 

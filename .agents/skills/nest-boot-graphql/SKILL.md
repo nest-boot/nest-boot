@@ -25,7 +25,7 @@ Build code-first GraphQL APIs on `@nest-boot/graphql` (`^8.1.0`, Apollo Server 5
    - `ConnectionResult<T>` contains **only** `{ edges, pageInfo }`—there is no `totalCount` on `Connection` and no `{ info }` option on `cm.find`. Expose counts as separate `@Query(() => Count)` fields backed by `cm.count(ConnectionClass, args, { where })` (bounded at `10,000` with `CountPrecision.EXACT | AT_LEAST`).
 
 5. **Design schemas and client queries within `@nest-boot/graphql-rate-limit` budgets (`maxComplexity: 1000`).**
-   - Connections reserve `baseCost + limit * (1 + childComplexity)` points before execution and refund unused capacity after settlement.
+   - Connections reserve `baseCost + limit * (1 + childComplexity)` points before execution and refund unused capacity on success.
    - **Client query discipline**: Never nest 1:N connections (such as `children`, `comments`, `labels`, `relations`, `files`) inside list-page queries (`issues(first: 30)`), which multiplies child complexity by `30` and trips `maxComplexity: 1000` (`HTTP 429 TOO_MANY_REQUESTS`). Fetch 1:N sub-connections on detail views.
    - Programmatic client filters must use structured `filter: { ... }` variables; reserve `query: "..."` for human free-text / `search-syntax` search inputs.
 

@@ -1,5 +1,6 @@
 import {
   Field,
+  type FieldComplexityEstimatorArgs,
   GraphQLModule,
   Int,
   Mutation,
@@ -153,6 +154,81 @@ describe("subscription cost", () => {
       clock.mockRestore();
     }
   });
+});
+
+it("settles each event like an HTTP operation and retains the full debit on errors", async () => {
+  const complexity = ({ resolved }: FieldComplexityEstimatorArgs) =>
+    resolved ? 2 : 5;
+  const read = (value: number) => {
+    if (value < 0) {
+      throw new Error("failed after starting work");
+    }
+    return value;
+  };
+
+  @Resolver()
+  class SampleResolver {
+    @Query(() => Int, { complexity })
+    sample() {
+      return read(1);
+    }
+
+    @Mutation(() => Int, { complexity, mutationComplexity: 0 })
+    updateSample() {
+      return read(-1);
+    }
+
+    @Subscription(() => Int, { complexity, resolve: read })
+    async *samples() {
+      yield 1;
+      yield -1;
+      yield 2;
+    }
+  }
+
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const update = vi.spyOn(driver, "update");
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      GraphQLRateLimitModule.forRoot({ driver }),
+    ],
+    providers: [SampleResolver],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    const http = request(app.getHttpServer());
+    const query = await http.post("/graphql").send({ query: "{ sample }" });
+    const mutation = await http
+      .post("/graphql")
+      .send({ query: "mutation { updateSample }" });
+    const events = await http
+      .post("/graphql")
+      .set("Accept", "text/event-stream")
+      .send({ query: "subscription { samples }" });
+    const success = {
+      extensions: { cost: { requestedQueryCost: 5, actualQueryCost: 2 } },
+    };
+    const failure = {
+      extensions: { cost: { requestedQueryCost: 5, actualQueryCost: 5 } },
+    };
+    expect(query.body).toMatchObject({ ...success, data: { sample: 1 } });
+    expect(mutation.body).toMatchObject({
+      ...failure,
+      errors: [{ path: ["updateSample"] }],
+    });
+    expect(sseEvents(events.text)).toMatchObject([
+      { ...success, data: { samples: 1 } },
+      { ...failure, errors: [{ path: ["samples"] }] },
+      { ...success, data: { samples: 2 } },
+    ]);
+    expect(update.mock.calls.map(([input]) => input.points)).toEqual([
+      5, -3, 5, 5, -3, 5, 5, -3,
+    ]);
+  } finally {
+    await app.close();
+  }
 });
 
 it("keeps application plugins active when resolvers belong to a feature module", async () => {

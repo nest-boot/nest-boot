@@ -5,12 +5,12 @@ import { FIELD_COST_RESERVATION_HANDLERS } from "../graphql.constants.js";
 /**
  * Sets the cost reservation handler for one field execution.
  * @param info - Resolve info supplied to the Apollo field hook.
- * @param handler - Checks and reserves the cost of the final prepared arguments.
+ * @param handler - Reserves the prepared cost. Return false to cancel a field after settlement.
  * @internal
  */
 export function setFieldCostReservationHandler(
   info: GraphQLResolveInfo,
-  handler: (args: Record<string, unknown>) => Promise<void>,
+  handler: (args: Record<string, unknown>) => Promise<boolean> | Promise<void>,
 ): void {
   FIELD_COST_RESERVATION_HANDLERS.set(info, handler);
 }

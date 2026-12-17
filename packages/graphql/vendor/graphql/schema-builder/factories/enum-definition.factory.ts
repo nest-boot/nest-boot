@@ -20,7 +20,15 @@ export class EnumDefinitionFactory {
     const definitions = new Map<object, GraphQLEnumOptions>();
     for (const item of options) {
       const existing = definitions.get(item.type);
-      if (existing && !isDeepStrictEqual(existing, item)) {
+      // graphql-js serializes object-valued members by identity.
+      if (
+        existing &&
+        (!isDeepStrictEqual(existing, item) ||
+          Object.entries(item.values ?? {}).some(
+            ([name, member]) =>
+              !Object.is(member.value, existing.values?.[name]?.value),
+          ))
+      ) {
         throw new Error(
           `Conflicting GraphQL enum definitions for ${item.name}`,
         );

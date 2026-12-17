@@ -164,7 +164,9 @@ class GroupResolver {
       resolved ? 0 : (args.first as number) * childComplexity,
   })
   groups(@Args("first", { type: () => Int }) first: number) {
-    return Array.from({ length: Math.min(first, 2) }, () => ({}));
+    return Array.from({ length: Math.min(first, 2) }, () => ({
+      id: Promise.resolve(null),
+    }));
   }
 
   @ResolveField(() => Summary, { nullable: true })
@@ -230,14 +232,14 @@ it("reserves each nested expansion once per returned parent and enforces a share
     expect(resolvedSummary).toHaveBeenCalledTimes(2);
     expect(rejected.extensions.cost).toMatchObject({
       requestedQueryCost: 20,
-      actualQueryCost: 12,
+      actualQueryCost: 20,
     });
   } finally {
     await app.close();
   }
 });
 
-it("refunds the initial reservation when the expanded field exceeds the available points", async () => {
+it("keeps the initial reservation when the expanded field exceeds the available points", async () => {
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
@@ -265,8 +267,8 @@ it("refunds the initial reservation when the expanded field exceeds the availabl
     expect(resolvedSummary).not.toHaveBeenCalled();
     expect(response.body.extensions.cost).toMatchObject({
       requestedQueryCost: 2,
-      actualQueryCost: 0,
-      throttleStatus: { currentlyAvailable: 4 },
+      actualQueryCost: 2,
+      throttleStatus: { currentlyAvailable: 2, blocked: true },
     });
   } finally {
     await app.close();
@@ -308,13 +310,13 @@ it("checks expanded arguments before resolving each subscription event", async (
     update.mockClear();
     const expanded = await subscribe(3);
     expect(expanded).not.toContain("errors");
-    const full = { requestedQueryCost: 7, actualQueryCost: 7 };
+    const settled = { requestedQueryCost: 7, actualQueryCost: 6 };
     expect(sseEvents(expanded)).toMatchObject([
-      { extensions: { cost: full } },
-      { extensions: { cost: full } },
+      { extensions: { cost: settled } },
+      { extensions: { cost: settled } },
     ]);
     expect(update.mock.calls.map(([input]) => input.points)).toEqual([
-      3, 4, 3, 4,
+      3, 4, -1, 3, 4, -1,
     ]);
     expect(resolvedSummary).toHaveBeenCalledTimes(2);
     resolvedSummary.mockClear();
@@ -324,6 +326,52 @@ it("checks expanded arguments before resolving each subscription event", async (
     );
     expect(concurrent).toContain("TOO_MANY_REQUESTS");
     expect(resolvedSummary).toHaveBeenCalledTimes(2);
+  } finally {
+    await app.close();
+  }
+});
+
+it("keeps the reservation and cancels unstarted fields after a non-null query error", async () => {
+  const gate = new EventEmitter();
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const update = vi.spyOn(driver, "update");
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        transformSchema: (schema) =>
+          mapSchema(schema, {
+            [MapperKind.OBJECT_FIELD]: (field, name) =>
+              name === "summary"
+                ? withFieldArgsTransform(field, async (args) => {
+                    await once(gate, "release");
+                    return { ...args, factor: 3 };
+                  })
+                : undefined,
+          }),
+      }),
+      GraphQLRateLimitModule.forRoot({ driver }),
+    ],
+    providers: [GroupResolver],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    resolvedSummary.mockClear();
+    const response = await request(app.getHttpServer())
+      .post("/graphql")
+      .send({ query: "{groups(first: 1) { summary(factor: 1) { title } id }}" })
+      .expect(200);
+    expect(response.body.errors).toMatchObject([{ path: ["groups", 0, "id"] }]);
+    expect(response.body.extensions.cost).toMatchObject({
+      requestedQueryCost: 2,
+      actualQueryCost: 2,
+    });
+    expect(gate.listenerCount("release")).toBe(1);
+    gate.emit("release");
+    await setImmediate();
+    expect(update.mock.calls.map(([input]) => input.points)).toEqual([2]);
+    expect(resolvedSummary).not.toHaveBeenCalled();
   } finally {
     await app.close();
   }
@@ -380,10 +428,12 @@ it("discards late argument expansions after a non-null sibling ends an event", a
       },
       {
         data: { changed: { id: "2", summary: { title: "Summary" } } },
-        extensions: { cost: { requestedQueryCost: 7, actualQueryCost: 7 } },
+        extensions: { cost: { requestedQueryCost: 7, actualQueryCost: 6 } },
       },
     ]);
-    expect(update.mock.calls.map(([input]) => input.points)).toEqual([3, 3, 4]);
+    expect(update.mock.calls.map(([input]) => input.points)).toEqual([
+      3, 3, 4, -1,
+    ]);
     expect(resolvedSummary).toHaveBeenCalledOnce();
   } finally {
     await app.close();

@@ -66,6 +66,30 @@ it("uses native enum values for inputs and outputs without requiring member desc
   }
 });
 
+it("rejects structurally equal enum values with different identities", async () => {
+  const feature = (value: object) =>
+    GraphQLModule.forFeature({
+      enums: [
+        { type: OwnerType, name: "OwnerType", values: { ISSUE: { value } } },
+      ],
+    });
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      feature({ kind: "issue" }),
+      feature({ kind: "issue" }),
+    ],
+    providers: [OwnerResolver],
+  }).compile();
+  try {
+    await expect(module.init()).rejects.toThrow(
+      "Conflicting GraphQL enum definitions for OwnerType",
+    );
+  } finally {
+    await module.close();
+  }
+});
+
 it("preserves object-valued enum members in argument and nested list defaults", async () => {
   const issue = Object.freeze({ kind: "issue" });
   @InputType()

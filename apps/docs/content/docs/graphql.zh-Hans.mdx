@@ -64,7 +64,7 @@ Nest Boot 通过 Code First 构建 Schema，在 Express 5 上运行 Apollo Serve
 
 Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Apollo 插件和 GraphQL 功能注册项。通过模块导入和 Provider 注册控制暴露哪些 Resolver。根模块注册的插件同样作用于功能模块中的操作。
 
-嵌套的 `@ResolveField()` 始终启用 Nest 异常过滤器，即使设置了 `fieldResolverEnhancers: []` 也会生效。该列表只控制守卫和拦截器，两者默认关闭。设置 `fieldResolverEnhancers: ["guards"]` 即可启用守卫。
+嵌套的 `@ResolveField()` 始终启用 Nest 异常过滤器，即使设置了 `fieldResolverEnhancers: []` 也会生效。该列表只控制守卫和拦截器，两者默认关闭。设置 `fieldResolverEnhancers: ["guards"]` 即可启用守卫。字段中间件抛出的错误也会经过 GraphQL 错误格式化。设置 `debug: false` 后，HTTP 5xx 异常会保留错误码并返回通用错误消息。
 
 使用 `@Query`、`@Mutation` 和 `@Subscription` 时需要传入返回类型函数。例如，`@Query(() => Project, { name: "project" })` 同时指定了返回类型和字段名。
 
@@ -92,7 +92,7 @@ for await (const event of events) {
 
 订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，异常过滤器会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。
 
-启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。订阅默认使用返回类型的静态 `complexity`，可在字段上覆盖。每个通过订阅过滤器的事件都会在执行 Resolver 前扣除完整的查询成本，运行时参数展开产生的额外成本也计入该事件。若参数转换在事件结束后才完成，不会扣除后续事件的额度。各事件独立应用 `maxComplexity`，共享客户端的限流额度。额度不足时，当前事件返回 `TOO_MANY_REQUESTS`，订阅保持连接。每个事件都通过 `extensions.cost` 返回本次成本和扣费后的剩余额度。基础额度不足时，`actualQueryCost` 为 0。若参数展开时才超限，则保留已扣的成本。
+启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。订阅默认使用返回类型的静态 `complexity`，可在字段上覆盖。每个通过过滤器的事件都在执行前预扣完整复杂度，与查询和变更一样独立结算。各事件共享客户端额度。若初始预扣被拒绝，当前事件返回 `TOO_MANY_REQUESTS` 和 `actualQueryCost: 0`，订阅保持连接。取消订阅后，仍在等待事件源或过滤器的事件会被丢弃。
 
 ## Schema 建模规范
 
@@ -344,7 +344,9 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 `GraphQLRateLimitModule` 参考 Shopify GraphQL Admin API 模型，提供双重复杂度防护：
 
 1. **单次操作复杂度上限（`maxComplexity: 1000`）**：任何在执行前预估成本超过 `1000` 点的操作会被立即拒绝。
-2. **客户端漏桶配额（`maximumAvailable: 2000`，`restoreRate: 100`/秒）**：执行前先按最坏预估成本预扣额度，执行完成后按实际解析出的节点数结算并退还多余额度；当桶内余额不足时返回 HTTP `429`（`GraphQLTooManyRequestsError`，`extensions.code: "TOO_MANY_REQUESTS"`）。
+2. **客户端漏桶配额（`maximumAvailable: 2000`，`restoreRate: 100`/秒）** 在执行前按预估成本预扣额度。查询或变更的初始余额不足时返回 HTTP `429` 和 `TOO_MANY_REQUESTS`。
+
+每次查询、变更和每个订阅事件都独立结算一次。参数展开增加成本时，在执行对应的 Resolver 前追加预扣。成功时按实际解析的字段成本退还差额。执行出现错误时，即使返回了部分数据，也保留所有已成功预扣的额度，包括参数展开的增量。结算会等待已经发出的扣费请求完成。结算后才完成的参数转换不会再启动 Resolver，也不会扣除下一事件的额度。
 
 ### 配置选项表
 

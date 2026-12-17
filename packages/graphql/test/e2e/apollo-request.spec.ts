@@ -9,6 +9,8 @@ import {
   ResolveField,
   Resolver,
   ResolverDecoratorHost,
+  Subscription,
+  UseFieldMiddleware,
 } from "@nest-boot/graphql";
 import {
   Catch,
@@ -347,6 +349,19 @@ it("applies exception filters to nested fields by default", async () => {
       return {};
     }
 
+    @Subscription(() => Account)
+    async *changed() {
+      yield { changed: {} };
+    }
+
+    @ResolveField(() => String, { nullable: true })
+    @UseFieldMiddleware(() =>
+      Promise.reject(new Error("private middleware details")),
+    )
+    fromMiddleware() {
+      return "unused";
+    }
+
     @ResolveField(() => String, { nullable: true })
     privateField(): string {
       throw new Error("private details");
@@ -374,10 +389,26 @@ it("applies exception filters to nested fields by default", async () => {
     const response = await fetch((await app.getUrl()) + "/graphql", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query: "{account { privateField missing }}" }),
+      body: JSON.stringify({
+        query: "{account { privateField missing fromMiddleware }}",
+      }),
     });
     const body: unknown = await response.json();
     expect(JSON.stringify(body)).not.toContain("private details");
+    expect(JSON.stringify(body)).not.toContain("private middleware details");
+    const stream = await fetch((await app.getUrl()) + "/graphql", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "text/event-stream",
+      },
+      body: JSON.stringify({
+        query: "subscription { changed { fromMiddleware } }",
+      }),
+    });
+    const event = await stream.text();
+    expect(event).not.toContain("private middleware details");
+    expect(event).toContain("INTERNAL_SERVER_ERROR");
     expect(body).toMatchObject({
       errors: expect.arrayContaining([
         expect.objectContaining({ message: "Internal server error" }),

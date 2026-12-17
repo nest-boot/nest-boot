@@ -23,6 +23,7 @@ import {
 describe("GraphQL over SSE", () => {
   const source = new EventEmitter();
   const sourceStarts = vi.fn();
+  const lateResolve = vi.fn(() => 1);
   const logError = vi.fn();
   const mutate = vi.fn(() => 1);
   const canActivate = vi.fn(() => true);
@@ -76,6 +77,17 @@ describe("GraphQL over SSE", () => {
       yield 3;
     }
 
+    @Subscription(() => Int, { resolve: lateResolve })
+    async *delayed(@Context("req") req: Request) {
+      req.res?.once("close", () => source.emit("closed"));
+      try {
+        await once(source, "release");
+        yield 1;
+      } finally {
+        source.emit("disposed");
+      }
+    }
+
     @Subscription(() => Int)
     async *interrupted() {
       sourceStarts();
@@ -114,6 +126,7 @@ describe("GraphQL over SSE", () => {
           },
           graphiql: { headers: { "x-label": "</script>" } },
           context: ({ req }: { req: Request }) => ({
+            req,
             start: Number(req.headers["x-start"]),
           }),
           plugins: [
@@ -324,6 +337,28 @@ describe("GraphQL over SSE", () => {
       );
     });
     expect(source.listenerCount("cleanup")).toBe(0);
+  });
+
+  it("discards a late unfiltered event after cancellation", async () => {
+    const controller = new AbortController();
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "text/event-stream",
+      },
+      body: JSON.stringify({ query: "subscription { delayed }" }),
+      signal: controller.signal,
+    });
+    const disposed = once(source, "disposed");
+    const closed = once(source, "closed");
+    controller.abort();
+    await closed;
+    source.emit("release");
+    await disposed;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(response.status).toBe(200);
+    expect(lateResolve).not.toHaveBeenCalled();
   });
 
   it("releases the source iterator when the client cancels a subscription", async () => {
