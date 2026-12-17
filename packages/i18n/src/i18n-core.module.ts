@@ -17,25 +17,18 @@ import i18next from "i18next";
 import { LanguageDetector } from "i18next-http-middleware";
 import resourcesToBackend from "i18next-resources-to-backend";
 
-import { I18N, MODULE_OPTIONS_TOKEN } from "./i18n.constants.js";
+import { I18N } from "./i18n.constants.js";
 import { I18nMiddleware } from "./i18n.middleware.js";
-import { BASE_MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
-import type { I18nModuleOptions } from "./types/i18n-module-options.type.js";
+import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
+import type { I18nModuleOptions } from "./interfaces/i18n-module-options.interface.js";
 import { getDefaultI18nInstance } from "./utils/get-default-i18n-instance.util.js";
 import { resolveI18nOptions } from "./utils/resolve-i18n-options.util.js";
 import { setDefaultI18nInstance } from "./utils/set-default-i18n-instance.util.js";
 
-const i18nOptionsProvider: Provider<I18nModuleOptions> = {
-  provide: MODULE_OPTIONS_TOKEN,
-  inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: (options?: I18nModuleOptions): I18nModuleOptions =>
-    resolveI18nOptions(options),
-};
-
 const i18nProvider: Provider<i18n> = {
   provide: I18N,
-  inject: [MODULE_OPTIONS_TOKEN],
-  useFactory: async ({ plugins = [], ...options }: I18nModuleOptions) => {
+  inject: [{ token: MODULE_OPTIONS_TOKEN, optional: true }],
+  useFactory: async (options?: I18nModuleOptions) => {
     const locales = join(process.cwd(), "locales");
     const backend = resourcesToBackend(
       (language: string, namespace: string) => {
@@ -48,11 +41,7 @@ const i18nProvider: Provider<i18n> = {
       .use(LanguageDetector)
       .use(backend);
 
-    for (const plugin of plugins) {
-      instance.use(plugin);
-    }
-
-    await instance.init(options);
+    await instance.init(resolveI18nOptions(options));
 
     setDefaultI18nInstance(instance);
 
@@ -63,7 +52,7 @@ const i18nProvider: Provider<i18n> = {
 /** Internal singleton core module owning the i18next instance and request language middleware. */
 @Module({
   imports: [RequestContextModule, MiddlewareModule],
-  providers: [i18nOptionsProvider, I18nMiddleware, i18nProvider],
+  providers: [I18nMiddleware, i18nProvider],
   exports: [i18nProvider],
 })
 export class I18nCoreModule implements OnApplicationShutdown {

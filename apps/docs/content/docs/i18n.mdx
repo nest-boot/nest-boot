@@ -11,7 +11,7 @@ description: "Localize HTTP responses, GraphQL errors, background jobs, and CLI 
 pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next@^27
 ```
 
-The module includes HTTP language detection and a JSON backend. By default, it loads English translations from `locales/en/common.json` in the application working directory. Keep `locales/` at the application root alongside `src/`. Set `forRoot({ supportedLngs: ["en", "zh"] })` to enable Chinese and keep English as the fallback.
+The module includes HTTP language detection and a JSON backend. By default, it loads English translations from `locales/en/common.json` in the application working directory. Keep `locales/` at the application root alongside `src/`. Set `forRoot({ languages: ["en", "zh"] })` to enable Chinese and keep English as the fallback.
 
 ## Module Configuration & Defaults
 
@@ -26,7 +26,7 @@ import { OrderModule } from "./order/order.module.js";
 @Module({
   imports: [
     I18nModule.forRoot({
-      supportedLngs: ["en", "zh"],
+      languages: ["en", "zh"],
     }),
     OrderModule,
   ],
@@ -34,22 +34,18 @@ import { OrderModule } from "./order/order.module.js";
 export class AppModule {}
 ```
 
-### Default `I18nModuleOptions`
+### Module options
 
-`I18nModuleOptions` extends `i18next`'s `InitOptions` with the following defaults applied automatically:
+| Option             | Default         | Description                                                     |
+| ------------------ | --------------- | --------------------------------------------------------------- |
+| `languages`        | `["en"]`        | Languages the application supports and preloads.                |
+| `namespaces`       | `["common"]`    | Namespaces to load for each language.                           |
+| `defaultNamespace` | `namespaces[0]` | Namespace used for unqualified keys.                            |
+| `fallbackLanguage` | `languages[0]`  | Language used for unsupported requests or missing translations. |
 
-| Option          | Default                  | Description                                                              |
-| --------------- | ------------------------ | ------------------------------------------------------------------------ |
-| `supportedLngs` | `["en"]`                 | Supported languages. The supplied list replaces the default.             |
-| `preload`       | `supportedLngs`          | Languages loaded at startup. Override this separately if needed.         |
-| `fallbackLng`   | `"en"`                   | Fallback for unsupported languages or missing translations.              |
-| `load`          | `"languageOnly"`         | Maps regional codes such as `zh-CN` to `zh`.                             |
-| `ns`            | `["common"]`             | Namespaces used by the server.                                           |
-| `keySeparator`  | `"."`                    | Resolves dotted keys in nested JSON.                                     |
-| `interpolation` | `{ escapeValue: false }` | Returns unescaped strings for JSON APIs and GraphQL.                     |
-| `plugins`       | `[]`                     | Registers plugins after the built-in plugins, including custom backends. |
+Order matters when defaults are omitted. For example, with `languages: ["zh", "en"]` and `namespaces: ["orders", "common"]`, requests without a language preference use `zh`, and `t("title")` looks in `orders`. Set `fallbackLanguage` and `defaultNamespace` to override those choices. Empty lists use the same defaults as omitted lists.
 
-The server waits for preloading to finish before synchronous `t()` calls. You can also pass translations directly through `resources`.
+The server preloads the configured languages and namespaces before synchronous `t()` calls. Regional codes such as `zh-CN` resolve to their language code, `zh`.
 
 ### Locale Resource Files
 
@@ -75,7 +71,7 @@ Project Manager uses Vite dynamic imports to load the same resources by route in
 
 When `I18nModule` initializes, `I18nCoreModule` registers `I18nMiddleware` on all HTTP paths, including paths outside the Nest global prefix, ordered after `RequestContextMiddleware` through `@nest-boot/middleware`'s `MiddlewareManager`:
 
-1. `i18next-http-middleware`'s `LanguageDetector` inspects the incoming HTTP `Accept-Language` header (plus any optional query or cookie detectors configured in `detection` options).
+1. The `i18next-http-middleware` language detector checks the `lng` query parameter, the `i18next` cookie and the `Accept-Language` header in order.
 2. A request-scoped `i18n` clone (`req.i18n`) bound to the negotiated locale is stored in the active `RequestContext` under the `I18N` symbol token.
 3. Concurrent requests remain completely isolated from one another without mutating the root singleton's language.
 

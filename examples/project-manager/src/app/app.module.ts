@@ -75,7 +75,7 @@ import { ListFilesTool } from '@/app/workspace-file-tools/tools/list-files.tool.
 import { UpdateFileTool } from '@/app/workspace-file-tools/tools/update-file.tool.js';
 import { WorkspaceFileToolsModule } from '@/app/workspace-file-tools/workspace-file-tools.module.js';
 
-import { supportedLngs } from '../../i18n.js';
+import { languages } from '../../i18n.js';
 
 /** Root application composition module for the example server. */
 @Module({
@@ -118,8 +118,8 @@ import { supportedLngs } from '../../i18n.js';
     }),
     HealthCheckModule.forRoot(),
     I18nModule.forRoot({
-      supportedLngs,
-      ns: ['common', 'project'],
+      languages,
+      namespaces: ['common', 'project'],
     }),
     JwtModule.forRoot(),
     MetricsModule.forRoot(),

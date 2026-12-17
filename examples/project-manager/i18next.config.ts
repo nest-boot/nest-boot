@@ -1,9 +1,9 @@
 import { defineConfig } from 'i18next-cli';
 
-import { supportedLngs } from './i18n.js';
+import { languages } from './i18n.js';
 
 export default defineConfig({
-  locales: supportedLngs,
+  locales: languages,
   extract: {
     input: [
       'src/**/*.ts',

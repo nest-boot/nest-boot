@@ -3,7 +3,7 @@ import LanguageDetector from "i18next-browser-languagedetector";
 import resourcesToBackend from "i18next-resources-to-backend";
 import { initReactI18next } from "react-i18next";
 
-import { supportedLngs } from "../../i18n.js";
+import { languages } from "../../i18n.js";
 
 const backend = resourcesToBackend(
   (language: string, namespace: string) =>
@@ -17,8 +17,8 @@ await i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    supportedLngs,
-    fallbackLng: "en",
+    supportedLngs: languages,
+    fallbackLng: languages[0],
     load: "languageOnly",
     interpolation: { escapeValue: false },
     ns: ["common"],

@@ -11,7 +11,7 @@ description: "基于 i18next 与 RequestContext 实现 HTTP 响应、GraphQL 错
 pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next@^27
 ```
 
-模块内置 HTTP 语言检测和 JSON 加载器。默认从应用工作目录下的 `locales/en/common.json` 加载英文翻译。将 `locales/` 放在应用根目录，与 `src/` 同级。通过 `forRoot({ supportedLngs: ["en", "zh"] })` 启用中文，保留英文作为回退语言。
+模块内置 HTTP 语言检测和 JSON 加载器。默认从应用工作目录下的 `locales/en/common.json` 加载英文翻译。将 `locales/` 放在应用根目录，与 `src/` 同级。通过 `forRoot({ languages: ["en", "zh"] })` 启用中文，保留英文作为回退语言。
 
 ## 模块配置与默认值
 
@@ -26,7 +26,7 @@ import { OrderModule } from "./order/order.module.js";
 @Module({
   imports: [
     I18nModule.forRoot({
-      supportedLngs: ["en", "zh"],
+      languages: ["en", "zh"],
     }),
     OrderModule,
   ],
@@ -34,22 +34,18 @@ import { OrderModule } from "./order/order.module.js";
 export class AppModule {}
 ```
 
-### 默认 `I18nModuleOptions` 配置表
+### 模块选项
 
-`I18nModuleOptions` 完整扩展自 `i18next` 的 `InitOptions`，并自动预设以下默认值：
+| 选项               | 默认值          | 说明                               |
+| ------------------ | --------------- | ---------------------------------- |
+| `languages`        | `["en"]`        | 应用支持并预加载的语言。           |
+| `namespaces`       | `["common"]`    | 每种语言需要加载的命名空间。       |
+| `defaultNamespace` | `namespaces[0]` | 翻译键没有指定命名空间时使用。     |
+| `fallbackLanguage` | `languages[0]`  | 请求语言不受支持或译文缺失时使用。 |
 
-| 选项            | 默认值                   | 说明                                                   |
-| --------------- | ------------------------ | ------------------------------------------------------ |
-| `supportedLngs` | `["en"]`                 | 应用支持的语言。传入的列表会替换默认值。               |
-| `preload`       | `supportedLngs`          | 启动时预加载的语言，可单独覆盖。                       |
-| `fallbackLng`   | `"en"`                   | 请求语言不受支持或缺少译文时使用的语言。               |
-| `load`          | `"languageOnly"`         | 将 `zh-CN` 等地区语言映射到 `zh`。                     |
-| `ns`            | `["common"]`             | 服务端需要的命名空间。                                 |
-| `keySeparator`  | `"."`                    | 按点号查找嵌套 JSON 中的键。                           |
-| `interpolation` | `{ escapeValue: false }` | 返回适用于 JSON API 和 GraphQL 的未转义文本。          |
-| `plugins`       | `[]`                     | 在内置插件之后按顺序注册额外插件，可传入自定义加载器。 |
+未指定默认值时，数组顺序决定回退语言和默认命名空间。例如，`languages: ["zh", "en"]` 和 `namespaces: ["orders", "common"]` 会让无语言偏好的请求使用 `zh`，并让 `t("title")` 在 `orders` 中查找。显式设置 `fallbackLanguage` 和 `defaultNamespace` 可覆盖这一行为。空数组按未配置处理。
 
-服务端在初始化时等待预加载完成，随后可同步调用 `t()`。也可以用 `resources` 直接传入翻译。
+服务端在初始化时加载配置的语言和命名空间，随后可同步调用 `t()`。地区代码按语言匹配，例如 `zh-CN` 对应 `zh`。
 
 ### 语言资源文件
 
@@ -75,7 +71,7 @@ Project Manager 的浏览器端通过 Vite 动态导入同一目录的资源，�
 
 `I18nModule` 初始化时，`I18nCoreModule` 会通过 `@nest-boot/middleware` 的 `MiddlewareManager` 在所有 HTTP 路径（包括全局前缀以外的路径）上将 `I18nMiddleware` 注册在 `RequestContextMiddleware` 之后：
 
-1. `i18next-http-middleware` 的 `LanguageDetector` 自动解析当前 HTTP 请求的 `Accept-Language` 请求头（以及在 `detection` 选项中配置的可选查询参数或 Cookie）。
+1. `i18next-http-middleware` 的 `LanguageDetector` 依次检查 `lng` 查询参数、`i18next` Cookie 和 `Accept-Language` 请求头。
 2. 绑定了协商后语言环境的请求级克隆实例 `req.i18n` 会以 `I18N` Symbol 令牌存入当前活跃的 `RequestContext`。
 3. 并发请求之间完全隔离，不会修改模块根单例的默认语言状态。
 

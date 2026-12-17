@@ -1,1 +1,1 @@
-export const supportedLngs = ['en', 'zh'];
+export const languages = ['en', 'zh'];
