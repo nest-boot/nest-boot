@@ -11,6 +11,7 @@ import {
   Query,
   ResolveField,
   Resolver,
+  Subscription,
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
 import { Test } from "@nestjs/testing";
@@ -143,6 +144,12 @@ const resolvedSummary = vi.fn(() => ({ title: "Summary" }));
 
 @Resolver(() => Group)
 class GroupResolver {
+  @Subscription(() => Group)
+  async *changed() {
+    yield { changed: {} };
+    yield { changed: {} };
+  }
+
   @Query(() => [Group], {
     complexity: ({ args, childComplexity, resolved }) =>
       resolved ? 0 : (args.first as number) * childComplexity,
@@ -252,6 +259,44 @@ it("refunds the initial reservation when the expanded field exceeds the availabl
       actualQueryCost: 0,
       throttleStatus: { currentlyAvailable: 4 },
     });
+  } finally {
+    await app.close();
+  }
+});
+
+it("checks expanded arguments before resolving each subscription event", async () => {
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      GraphQLRateLimitModule.forRoot({ maxComplexity: 8 }),
+    ],
+    providers: [GroupResolver, SummaryTransformer],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    const subscribe = async (factor: number, sibling = "") => {
+      const response = await request(app.getHttpServer())
+        .post("/graphql")
+        .set("Accept", "text/event-stream")
+        .send({
+          query: `subscription { changed { summary(factor: 1, savedFactor: ${factor}) { title } ${sibling} } }`,
+        })
+        .expect(200);
+      return response.text;
+    };
+    resolvedSummary.mockClear();
+    expect(await subscribe(5)).toContain("TOO_MANY_REQUESTS");
+    expect(resolvedSummary).not.toHaveBeenCalled();
+    expect(await subscribe(3)).not.toContain("errors");
+    expect(resolvedSummary).toHaveBeenCalledTimes(2);
+    resolvedSummary.mockClear();
+    const concurrent = await subscribe(
+      2,
+      "other: summary(factor: 1, savedFactor: 3) { title }",
+    );
+    expect(concurrent).toContain("TOO_MANY_REQUESTS");
+    expect(resolvedSummary).toHaveBeenCalledTimes(2);
   } finally {
     await app.close();
   }

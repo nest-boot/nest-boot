@@ -82,7 +82,7 @@ for await (const event of events) {
 }
 ```
 
-Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens. With `GraphQLRateLimitModule`, complexity is charged once when the client subscribes. Later events incur no additional charge.
+Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens. With `GraphQLRateLimitModule`, the client pays the initial query cost once when subscribing. If a field expands its arguments at runtime, each event must fit within `maxComplexity`. The rate limiter reserves only the additional cost before running that field.
 
 ## Schema Modeling
 

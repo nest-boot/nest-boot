@@ -3,11 +3,13 @@ import {
   defaultFieldResolver,
   type GraphQLFieldConfig,
   type GraphQLSchema,
+  OperationTypeNode,
 } from "graphql";
 
 import {
   FIELD_COST_RESERVATION_HANDLERS,
   PREPARED_ARGS_EXTENSION,
+  SUBSCRIPTION_COST_HANDLERS,
 } from "../graphql.constants.js";
 import type { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
 import type { FieldArgsTransform } from "../types/field-args-transform.type.js";
@@ -44,7 +46,15 @@ export function prepareQuerySchema(
         try {
           expanded = await prepare(args, info, field);
           if (expanded !== args) {
-            await FIELD_COST_RESERVATION_HANDLERS.get(info)?.(expanded);
+            if (info.operation.operation === OperationTypeNode.SUBSCRIPTION) {
+              await SUBSCRIPTION_COST_HANDLERS.get(context as object)?.(
+                info,
+                args,
+                expanded,
+              );
+            } else {
+              await FIELD_COST_RESERVATION_HANDLERS.get(info)?.(expanded);
+            }
           }
         } catch (error) {
           throw exceptionFilter.transform(error as Error);

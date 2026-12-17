@@ -3,6 +3,7 @@
 import type {
   ApolloServerPlugin,
   BaseContext,
+  GraphQLRequestContext,
   GraphQLRequestListener,
 } from "@apollo/server";
 import {
@@ -11,6 +12,7 @@ import {
   GraphQLTooManyRequestsError,
   PREPARED_ARGS_EXTENSION,
   setFieldCostReservationHandler,
+  setSubscriptionCostReservationHandler,
 } from "@nest-boot/graphql";
 import { Plugin } from "@nest-boot/graphql";
 import { Inject } from "@nestjs/common";
@@ -18,6 +20,7 @@ import { ModuleRef } from "@nestjs/core";
 import {
   type FieldNode,
   GraphQLError,
+  type GraphQLResolveInfo,
   isInterfaceType,
   OperationTypeNode,
   TypeNameMetaFieldDef,
@@ -91,6 +94,63 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
     let reserved = false;
     const childCosts = new Map<FieldNode | string, number>();
 
+    const prepareReservation = (
+      request: GraphQLRequestContext<BaseContext>,
+      info: GraphQLResolveInfo,
+      args: Record<string, unknown>,
+      budget: Pick<CostResponse, "requestedQueryCost">,
+    ) => {
+      const parentTypeFields = info.parentType.getFields();
+      const field = parentTypeFields[info.fieldName];
+      const isRootMutation =
+        info.operation?.operation === OperationTypeNode.MUTATION &&
+        info.path?.prev === undefined;
+
+      const estimatorArgs: ComplexityEstimatorArgs = {
+        childComplexity: 0,
+        args,
+        field,
+        node: info.fieldNodes[0],
+        type: info.parentType,
+      };
+
+      const reserve = async (expanded: Record<string, unknown>) => {
+        // Reprice this invocation once, even when several selections merge or
+        // the same fragment executes for multiple parents.
+        const childComplexity = isRootMutation
+          ? (childCosts.get(String(info.path.key)) ?? 0)
+          : [...new Set(info.fieldNodes)].reduce(
+              (sum, node) => sum + (childCosts.get(node) ?? 0),
+              0,
+            );
+        const estimate = { ...estimatorArgs, childComplexity };
+        const extra =
+          estimateCost({ ...estimate, args: expanded }, isRootMutation) -
+          estimateCost(estimate, isRootMutation);
+        if (extra <= 0) {
+          estimatorArgs.args = expanded;
+          return;
+        }
+        if (budget.requestedQueryCost + extra > maxComplexity) {
+          throw new GraphQLTooManyRequestsError(
+            "Expanded query exceeds maximum complexity",
+          );
+        }
+        // Include in-flight reservations when sibling fields execute concurrently.
+        budget.requestedQueryCost += extra;
+        try {
+          const status = await this.storage.subPoint(request, extra);
+          if (status.blocked) {
+            throw new GraphQLTooManyRequestsError();
+          }
+        } catch (error) {
+          budget.requestedQueryCost -= extra;
+          throw error;
+        }
+        estimatorArgs.args = expanded;
+      };
+      return { estimatorArgs, isRootMutation, reserve };
+    };
     return {
       didResolveOperation: async (args) => {
         const { request, document, operation } = args;
@@ -178,6 +238,26 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         }
 
         reserved = true;
+        if (operation.operation === OperationTypeNode.SUBSCRIPTION) {
+          // Each execution has its own coerced variables, shared by sibling fields.
+          const budgets = new WeakMap<
+            object,
+            Pick<CostResponse, "requestedQueryCost">
+          >();
+          setSubscriptionCostReservationHandler(
+            args.contextValue,
+            async (info, original, expanded) => {
+              let budget = budgets.get(info.variableValues);
+              if (!budget) {
+                budget = { requestedQueryCost: cost.requestedQueryCost };
+                budgets.set(info.variableValues, budget);
+              }
+              await prepareReservation(args, info, original, budget).reserve(
+                expanded,
+              );
+            },
+          );
+        }
       },
       executionDidStart: async (request) => {
         if (!reserved) {
@@ -193,60 +273,11 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
 
         return {
           willResolveField: ({ args, info }) => {
-            const parentTypeFields = info.parentType.getFields();
-            const field = parentTypeFields[info.fieldName];
-            const isRootMutation =
-              info.operation?.operation === OperationTypeNode.MUTATION &&
-              info.path?.prev === undefined;
-
-            const estimatorArgs: ComplexityEstimatorArgs = {
-              childComplexity: 0,
-              args,
-              field,
-              node: info.fieldNodes[0],
-              type: info.parentType,
-            };
-
-            if (field?.extensions[PREPARED_ARGS_EXTENSION]) {
-              setFieldCostReservationHandler(info, async (expanded) => {
-                // Reprice this invocation once, even when several selections merge or
-                // the same fragment executes for multiple parents.
-                const childComplexity = isRootMutation
-                  ? (childCosts.get(String(info.path.key)) ?? 0)
-                  : [...new Set(info.fieldNodes)].reduce(
-                      (sum, node) => sum + (childCosts.get(node) ?? 0),
-                      0,
-                    );
-                const estimate = { ...estimatorArgs, childComplexity };
-                const extra =
-                  estimateCost(
-                    { ...estimate, args: expanded },
-                    isRootMutation,
-                  ) - estimateCost(estimate, isRootMutation);
-                if (extra <= 0) {
-                  estimatorArgs.args = expanded;
-                  return;
-                }
-                if (cost.requestedQueryCost + extra > maxComplexity) {
-                  throw new GraphQLTooManyRequestsError(
-                    "Expanded query exceeds maximum complexity",
-                  );
-                }
-                // Include in-flight reservations when sibling fields execute concurrently.
-                cost.requestedQueryCost += extra;
-                try {
-                  const status = await this.storage.subPoint(request, extra);
-                  if (status.blocked) {
-                    throw new GraphQLTooManyRequestsError();
-                  }
-                } catch (error) {
-                  cost.requestedQueryCost -= extra;
-                  throw error;
-                }
-                estimatorArgs.args = expanded;
-              });
+            const { estimatorArgs, isRootMutation, reserve } =
+              prepareReservation(request, info, args, cost);
+            if (estimatorArgs.field?.extensions[PREPARED_ARGS_EXTENSION]) {
+              setFieldCostReservationHandler(info, reserve);
             }
-
             return (error, result: unknown) => {
               if (error === null) {
                 cost.actualQueryCost += estimateCost(
