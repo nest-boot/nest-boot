@@ -3,7 +3,7 @@ import { Type } from "@nestjs/common";
 import { isUndefined } from "@nestjs/common/utils/shared.utils.js";
 import { RESOLVER_TYPE_METADATA } from "../../graphql.constants.js";
 import { createResolverHostLookup } from "../../utils/resolver-host-lookup.util.js";
-import { MetadataByTargetCollection } from "../collections/index.js";
+import { TargetMetadataCollection } from "../collections/target-metadata.collection.js";
 import { CannotDetermineHostTypeError } from "../errors/cannot-determine-host-type.error.js";
 import { UndefinedResolverTypeError } from "../errors/undefined-resolver-type.error.js";
 import { UndefinedTypeError } from "../errors/undefined-type.error.js";
@@ -47,8 +47,21 @@ export class TypeMetadataStorageHost {
     fieldName: string,
   ) => ClassMetadata | undefined;
   private readonly unions = new Array<UnionMetadata>();
-  private readonly metadataByTargetCollection =
-    new MetadataByTargetCollection();
+  private readonly objects = new Map<Function, ObjectTypeMetadata>();
+  private readonly interfaces = new Map<Function, InterfaceMetadata>();
+  private readonly inputs = new Map<Function, ClassMetadata>();
+  private readonly args = new Map<Function, ClassMetadata>();
+  private readonly resolvers = new Map<Function, ResolverClassMetadata>();
+  private readonly members = new Map<Function, TargetMetadataCollection>();
+
+  private membersOf(target: Function) {
+    let entry = this.members.get(target);
+    if (!entry) {
+      entry = new TargetMetadataCollection();
+      this.members.set(target, entry);
+    }
+    return entry;
+  }
 
   private readonly replayed = new WeakSet<Function>();
 
@@ -71,14 +84,17 @@ export class TypeMetadataStorageHost {
       }
       return;
     }
-    const entry = this.metadataByTargetCollection.get(target);
+    const entry = this.membersOf(target);
     const name = Reflect.getOwnMetadata(RESOLVER_TYPE_METADATA, target);
-    if (name) references.add(entry.resolver?.typeFn?.() ?? name);
+    if (name) references.add(this.resolvers.get(target)?.typeFn?.() ?? name);
     for (const parent of getInterfacesArray(
-      (entry.objectType ?? (entry.interface as InterfaceMetadata))?.interfaces,
+      (this.objects.get(target) ?? this.interfaces.get(target))?.interfaces,
     ))
       references.add(parent);
-    for (const field of [...entry.fields.getAll(), ...entry.params.getAll()]) {
+    for (const field of [
+      ...entry.fields.values(),
+      ...Array.from(entry.params.values()).flat(),
+    ]) {
       references.add(field.typeFn?.());
     }
     for (const handler of this.handlersByTarget.get(target) ?? []) {
@@ -134,33 +150,32 @@ export class TypeMetadataStorageHost {
   }
 
   addArgsMetadata(metadata: ClassMetadata) {
-    this.metadataByTargetCollection.get(metadata.target).argumentType =
-      metadata;
+    this.args.set(metadata.target, metadata);
   }
 
   getArgumentsMetadata(): ClassMetadata[] {
-    return this.metadataByTargetCollection.all.argumentType;
+    return Array.from(this.args.values());
   }
 
   getArgumentsMetadataByTarget(
     target: Type<unknown>,
   ): ClassMetadata | undefined {
-    return this.metadataByTargetCollection.peek(target)?.argumentType;
+    return this.args.get(target);
   }
 
   addInterfaceMetadata(metadata: InterfaceMetadata) {
-    this.metadataByTargetCollection.get(metadata.target).interface = metadata;
+    this.interfaces.set(metadata.target, metadata);
   }
 
   getInterfacesMetadata(): InterfaceMetadata[] {
-    return [...this.metadataByTargetCollection.all.interface.values()];
+    return [...this.interfaces.values()];
   }
 
   getInterfaceMetadataByTarget(
     target: Function,
   ): InterfaceMetadata | undefined {
     return (
-      this.metadataByTargetCollection.peek(target)?.interface ??
+      this.interfaces.get(target) ??
       (!metadataScope.getStore() && target
         ? Reflect.getOwnMetadata("graphql:interfaceDeclaration", target)
         : undefined)
@@ -168,32 +183,32 @@ export class TypeMetadataStorageHost {
   }
 
   addInputTypeMetadata(metadata: ClassMetadata) {
-    this.metadataByTargetCollection.get(metadata.target).inputType = metadata;
+    this.inputs.set(metadata.target, metadata);
   }
 
   getInputTypesMetadata(): ClassMetadata[] {
-    return this.metadataByTargetCollection.all.inputType;
+    return Array.from(this.inputs.values());
   }
 
   getInputTypeMetadataByTarget(
     target: Type<unknown>,
   ): ObjectTypeMetadata | undefined {
-    return this.metadataByTargetCollection.peek(target)?.inputType;
+    return this.inputs.get(target);
   }
 
   addObjectTypeMetadata(metadata: ObjectTypeMetadata) {
-    this.metadataByTargetCollection.get(metadata.target).objectType = metadata;
+    this.objects.set(metadata.target, metadata);
   }
 
   getObjectTypesMetadata(): ObjectTypeMetadata[] {
-    return this.metadataByTargetCollection.all.objectType;
+    return Array.from(this.objects.values());
   }
 
   getObjectTypeMetadataByTarget(
     target: Type<unknown>,
   ): ObjectTypeMetadata | undefined {
     return (
-      this.metadataByTargetCollection.peek(target)?.objectType ??
+      this.objects.get(target) ??
       (!metadataScope.getStore() && target
         ? Reflect.getOwnMetadata("graphql:objectDeclaration", target)
         : undefined)
@@ -209,10 +224,10 @@ export class TypeMetadataStorageHost {
   }
 
   addDirectiveMetadata(metadata: ClassDirectiveMetadata) {
-    const classMetadata = this.metadataByTargetCollection.get(metadata.target);
-    const isDuplicate = classMetadata.classDirectives
-      .getAll()
-      .some((directive) => directive.sdl === metadata.sdl);
+    const classMetadata = this.membersOf(metadata.target);
+    const isDuplicate = classMetadata.classDirectives.some(
+      (directive) => directive.sdl === metadata.sdl,
+    );
     if (!isDuplicate) {
       // Class decorators are applied bottom-up: prepend to keep source order.
       classMetadata.classDirectives.unshift(metadata);
@@ -220,32 +235,33 @@ export class TypeMetadataStorageHost {
   }
 
   addDirectivePropertyMetadata(metadata: PropertyDirectiveMetadata) {
-    this.metadataByTargetCollection
-      .get(metadata.target)
-      .fieldDirectives.add(metadata);
+    const directives = this.membersOf(metadata.target).fieldDirectives.forName(
+      metadata.fieldName,
+    );
+    if (!directives.some((directive) => directive.sdl === metadata.sdl)) {
+      directives.push(metadata);
+    }
   }
 
   addExtensionsMetadata(metadata: ClassExtensionsMetadata) {
     // Class decorators are applied bottom-up: prepend to keep source order.
-    this.metadataByTargetCollection
-      .get(metadata.target)
-      .classExtensions.unshift(metadata);
+    this.membersOf(metadata.target).classExtensions.unshift(metadata);
   }
 
   addExtensionsPropertyMetadata(metadata: PropertyExtensionsMetadata) {
-    this.metadataByTargetCollection
-      .get(metadata.target)
-      .fieldExtensions.add(metadata, metadata.fieldName);
+    this.membersOf(metadata.target)
+      .fieldExtensions.forName(metadata.fieldName)
+      .push(metadata);
   }
 
   addResolverMetadata(metadata: ResolverClassMetadata) {
-    this.metadataByTargetCollection.get(metadata.target).resolver = metadata;
+    this.resolvers.set(metadata.target, metadata);
   }
 
   addClassFieldMetadata(metadata: PropertyMetadata) {
-    const existingMetadata = this.metadataByTargetCollection
-      .get(metadata.target)
-      .fields.getByName(metadata.name);
+    const existingMetadata = this.membersOf(metadata.target).fields.get(
+      metadata.name,
+    );
 
     if (existingMetadata) {
       const options = existingMetadata.options;
@@ -255,16 +271,14 @@ export class TypeMetadataStorageHost {
       existingMetadata.description ??= metadata.description;
       existingMetadata.deprecationReason ??= metadata.deprecationReason;
     } else {
-      this.metadataByTargetCollection
-        .get(metadata.target)
-        .fields.add(metadata, metadata.name);
+      this.membersOf(metadata.target).fields.set(metadata.name, metadata);
     }
   }
 
   addMethodParamMetadata(metadata: MethodArgsMetadata) {
-    this.metadataByTargetCollection
-      .get(metadata.target)
-      .params.unshift(metadata, metadata.methodName);
+    this.membersOf(metadata.target)
+      .params.forName(metadata.methodName)
+      .unshift(metadata);
   }
 
   /**
@@ -276,13 +290,11 @@ export class TypeMetadataStorageHost {
    * `include`). Defaults to every registered resolver that is not abstract.
    */
   compile(resolvers?: Function[]) {
-    this.metadataByTargetCollection.compile();
-
     const classMetadata = [
-      ...this.metadataByTargetCollection.all.objectType,
-      ...this.metadataByTargetCollection.all.inputType,
-      ...this.metadataByTargetCollection.all.argumentType,
-      ...this.metadataByTargetCollection.all.interface.values(),
+      ...this.objects.values(),
+      ...this.inputs.values(),
+      ...this.args.values(),
+      ...this.interfaces.values(),
     ];
     this.compileClassMetadata(classMetadata);
     const servingResolvers = this.getServingResolvers(resolvers);
@@ -327,12 +339,10 @@ export class TypeMetadataStorageHost {
     }
     return classRefs.reduce(
       (extensions, classRef) =>
-        this.metadataByTargetCollection
-          .get(classRef)
-          .classExtensions.reduce(
-            (curr, acc) => ({ ...curr, ...acc.value }),
-            extensions,
-          ),
+        this.membersOf(classRef).classExtensions.reduce(
+          (curr, acc) => ({ ...curr, ...acc.value }),
+          extensions,
+        ),
       {} as Record<string, unknown>,
     );
   }
@@ -340,24 +350,19 @@ export class TypeMetadataStorageHost {
   private getInheritedClassDirectives(
     target: Function,
   ): ClassDirectiveMetadata[] {
-    const ownDirectives = this.metadataByTargetCollection
-      .get(target)
-      .classDirectives.getAll();
+    const ownDirectives = this.membersOf(target).classDirectives;
 
     const inherited: ClassDirectiveMetadata[] = [];
     const seenSdls = new Set<string>(ownDirectives.map((d) => d.sdl));
 
     let current: Function | null = Object.getPrototypeOf(target);
     while (current && current !== Function.prototype) {
-      this.metadataByTargetCollection
-        .get(current)
-        .classDirectives.getAll()
-        .forEach((directive) => {
-          if (!seenSdls.has(directive.sdl)) {
-            seenSdls.add(directive.sdl);
-            inherited.push(directive);
-          }
-        });
+      this.membersOf(current).classDirectives.forEach((directive) => {
+        if (!seenSdls.has(directive.sdl)) {
+          seenSdls.add(directive.sdl);
+          inherited.push(directive);
+        }
+      });
       current = Object.getPrototypeOf(current);
     }
 
@@ -376,42 +381,34 @@ export class TypeMetadataStorageHost {
   }
 
   private getClassFieldsByPredicate(item: ClassMetadata) {
-    const fields = this.metadataByTargetCollection
-      .get(item.target)
-      .fields.getAll();
+    const fields = Array.from(this.membersOf(item.target).fields.values());
     fields.forEach((field) => {
-      field.methodArgs = this.metadataByTargetCollection
-        .get(item.target)
-        .params.getByName(field.name);
-      field.directives = this.metadataByTargetCollection
-        .get(item.target)
-        .fieldDirectives.getByName(field.name);
-      field.extensions = this.metadataByTargetCollection
-        .get(item.target)
-        .fieldExtensions.getByName(field.name)
-        .reduce((curr, acc) => ({ ...curr, ...acc.value }), {});
+      field.methodArgs =
+        this.membersOf(item.target).params.get(field.name) ?? [];
+      field.directives =
+        this.membersOf(item.target).fieldDirectives.get(field.name) ?? [];
+      field.extensions = (
+        this.membersOf(item.target).fieldExtensions.get(field.name) ?? []
+      ).reduce((curr, acc) => ({ ...curr, ...acc.value }), {});
     });
     return fields;
   }
 
   private compileResolversMetadata(metadata: BaseResolverMetadata[]) {
     metadata.forEach((item) => {
-      item.classMetadata = this.metadataByTargetCollection.get(
-        item.target,
-      ).resolver;
+      item.classMetadata = this.resolvers.get(item.target);
       // With the "@Args()" an override inherits, as they stay bound at run time
-      item.methodArgs = getBoundArgs(item.target, item.methodName, (classRef) =>
-        this.metadataByTargetCollection
-          .get(classRef)
-          .params.getByName(item.methodName),
+      item.methodArgs = getBoundArgs(
+        item.target,
+        item.methodName,
+        (classRef) =>
+          this.membersOf(classRef).params.get(item.methodName) ?? [],
       );
-      item.directives = this.metadataByTargetCollection
-        .get(item.target)
-        .fieldDirectives.getByName(item.methodName);
-      item.extensions = this.metadataByTargetCollection
-        .get(item.target)
-        .fieldExtensions.getByName(item.methodName)
-        .reduce((curr, acc) => ({ ...curr, ...acc.value }), {});
+      item.directives =
+        this.membersOf(item.target).fieldDirectives.get(item.methodName) ?? [];
+      item.extensions = (
+        this.membersOf(item.target).fieldExtensions.get(item.methodName) ?? []
+      ).reduce((curr, acc) => ({ ...curr, ...acc.value }), {});
     });
   }
 
@@ -635,10 +632,9 @@ export class TypeMetadataStorageHost {
       if (!typeMetadata) {
         continue;
       }
-      const field = this.metadataByTargetCollection
-        .get(classRef)
-        .fields.getAll()
-        .find((property) => property.schemaName === schemaName);
+      const field = Array.from(this.membersOf(classRef).fields.values()).find(
+        (property) => property.schemaName === schemaName,
+      );
       if (field) {
         return field;
       }
@@ -685,8 +681,7 @@ export class TypeMetadataStorageHost {
     }
 
     // A resolver typed by name (e.g. `@Resolver('Cat')`) records no type function.
-    const typeFn =
-      this.metadataByTargetCollection.get(classRef).resolver?.typeFn;
+    const typeFn = this.resolvers.get(classRef)?.typeFn;
     const typeRef = typeFn?.();
     const typeMetadata = typeRef
       ? this.getObjectOrInterfaceMetadata(typeRef)
@@ -703,20 +698,17 @@ export class TypeMetadataStorageHost {
   private getObjectOrInterfaceMetadata(
     target: Function,
   ): ClassMetadata | undefined {
-    const metadata = this.metadataByTargetCollection.get(target);
-    return metadata.objectType || metadata.interface;
+    return this.objects.get(target) ?? this.interfaces.get(target);
   }
 
   private getObjectOrInterfaceMetadataByName(
     name: string,
   ): ClassMetadata | undefined {
     return (
-      this.metadataByTargetCollection.all.objectType.find(
+      this.getObjectTypesMetadata().find(
         (metadata) => metadata.name === name,
       ) ??
-      [...this.metadataByTargetCollection.all.interface.values()].find(
-        (metadata) => metadata.name === name,
-      )
+      this.getInterfacesMetadata().find((metadata) => metadata.name === name)
     );
   }
 
@@ -727,7 +719,7 @@ export class TypeMetadataStorageHost {
   private getServingResolvers(resolvers?: Function[]): Function[] {
     const classes =
       resolvers ??
-      this.metadataByTargetCollection.all.resolver
+      Array.from(this.resolvers.values())
         .filter((resolver) => !resolver.isAbstract)
         .map((resolver) => resolver.target);
     return [...new Set(classes.filter(Boolean))];
@@ -777,7 +769,7 @@ export class TypeMetadataStorageHost {
   private compileExtendedResolversMetadata(servingResolvers: Function[]) {
     const servingResolverSet = new Set(servingResolvers);
     const implementations = new ResolverImplementationMap(
-      this.metadataByTargetCollection.all.resolver.filter((resolver) =>
+      Array.from(this.resolvers.values()).filter((resolver) =>
         servingResolverSet.has(resolver.target),
       ),
       [this.queries, this.mutations, this.subscriptions, this.fieldResolvers],
@@ -811,8 +803,7 @@ export class TypeMetadataStorageHost {
               declaredOn: handler.target,
               target: resolver,
               // A resolver typed by name or not decorated has none
-              classMetadata:
-                this.metadataByTargetCollection.get(resolver).resolver,
+              classMetadata: this.resolvers.get(resolver),
             }
           : handler;
       });

@@ -125,10 +125,6 @@ export class TypeDefinitionsStorage {
     );
   }
 
-  getEnumByObject(obj: object): EnumDefinition {
-    return this.enumTypeDefinitions.get(obj);
-  }
-
   addUnions(unionDefs: UnionDefinition[]) {
     unionDefs.forEach((item) => this.unionTypeDefinitions.set(item.id, item));
   }

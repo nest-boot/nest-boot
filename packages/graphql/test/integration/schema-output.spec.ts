@@ -39,6 +39,15 @@ class Resource {
   @Field(() => String)
   @Directive(["@redact", "@audit"])
   label!: string;
+
+  // Both pairs used to produce the same concatenated key: @auditmetadata.
+  @Field(() => String)
+  @Directive("@audit")
+  metadata!: string;
+
+  @Field(() => String)
+  @Directive(["@auditmeta", "@auditmeta"])
+  data!: string;
 }
 
 @ObjectType()
@@ -105,6 +114,9 @@ it("writes the transformed schema once and preserves enum defaults and inherited
         .getFields()
         .label.astNode?.directives?.map((item) => item.name.value),
     ).toEqual(["redact", "audit"]);
+    expect(
+      article.getFields().data.astNode?.directives?.map((d) => d.name.value),
+    ).toEqual(["auditmeta"]);
     expect(status.astNode?.directives?.[0].name.value).toBe("catalog");
     expect(status.getValue("DRAFT")?.astNode?.directives?.[0].name.value).toBe(
       "internal",

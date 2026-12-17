@@ -4,6 +4,7 @@ import {
   Context,
   GraphQLModule,
   ObjectType,
+  Plugin,
   Query,
   ResolveField,
   Resolver,
@@ -198,6 +199,8 @@ describe("Apollo requests", () => {
     const end = vi.fn();
     host.setOnRequestStartHook(start);
     host.setOnRequestEndHook(end);
+    expect(host.getOnRequestStartHook()).toBe(start);
+    expect(host.getOnRequestEndHook()).toBe(end);
     await post("{ requestId }");
     await post("{ unknown }");
     expect(start).toHaveBeenCalledTimes(2);
@@ -214,4 +217,119 @@ describe("Apollo requests", () => {
       }),
     );
   });
+});
+
+@Plugin()
+class AuditPlugin {
+  readonly requestDidStart = vi.fn(() => Promise.resolve({}));
+}
+
+it("discovers a plugin once through aliases and respects custom HTTP status handling", async () => {
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        context: { tenant: "shared" },
+        path: "api/",
+        preserveHttpStatusForExecutionErrors: false,
+        autoTransformHttpErrors: false,
+      }),
+    ],
+    providers: [
+      RequestResolver,
+      AuditPlugin,
+      { provide: "AUDIT", useExisting: AuditPlugin },
+    ],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    const host = app.get(ResolverDecoratorHost);
+    const calls = vi.fn();
+    const decorate =
+      (handler: (...args: unknown[]) => unknown) =>
+      (...args: unknown[]) => {
+        calls();
+        return handler(...args);
+      };
+    host.setDecorator(decorate);
+    expect(host.getDecorator()).toBe(decorate);
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch((await app.getUrl()) + "/api", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "{ restricted }" }),
+    });
+    expect(response.status).toBe(403);
+    expect(app.get(AuditPlugin).requestDidStart).toHaveBeenCalledOnce();
+    expect(calls).toHaveBeenCalledOnce();
+  } finally {
+    await app.close();
+  }
+});
+
+it("rejects request-scoped plugins at startup", async () => {
+  const module = await Test.createTestingModule({
+    imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+    providers: [
+      RequestResolver,
+      { provide: AuditPlugin, useClass: AuditPlugin, scope: Scope.REQUEST },
+    ],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await expect(app.init()).rejects.toThrow(/AuditPlugin.*singleton/);
+  } finally {
+    await app.close();
+  }
+});
+
+@Catch(RequestFailure)
+class PublicFailureFilter {
+  catch() {
+    return new GraphQLError("service unavailable");
+  }
+}
+
+@Resolver()
+class ServiceResolver {
+  constructor(@Inject("SERVICE") private readonly service: string) {}
+  @Query(() => String)
+  status() {
+    return this.service;
+  }
+}
+
+it("reuses the global error filter when a request-scoped factory fails", async () => {
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true, context: () => undefined }),
+    ],
+    providers: [
+      ServiceResolver,
+      {
+        provide: "SERVICE",
+        scope: Scope.REQUEST,
+        useFactory: () => {
+          throw new RequestFailure();
+        },
+      },
+    ],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  app.useGlobalFilters(new PublicFailureFilter());
+  try {
+    await app.listen(0, "127.0.0.1");
+    for (let request = 0; request < 2; request++) {
+      const res = await fetch((await app.getUrl()) + "/graphql", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "{ status }" }),
+      });
+      expect(await res.json()).toMatchObject({
+        errors: [{ message: "service unavailable" }],
+      });
+    }
+  } finally {
+    await app.close();
+  }
 });

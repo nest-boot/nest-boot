@@ -1,20 +1,25 @@
 // Adapted from the Apollo code-first default values, renamed args and interface resolver suites.
 import {
   Args,
+  Directive,
   Field,
   GraphQLModule,
   GraphQLSchemaHost,
+  Info,
   InputType,
   Int,
   InterfaceType,
   ObjectType,
+  Parent,
   Query,
   ResolveField,
   Resolver,
+  UseFieldMiddleware,
 } from "@nest-boot/graphql";
 import { UseGuards } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
-import { graphql, type GraphQLSchema } from "graphql";
+import { graphql, type GraphQLResolveInfo, type GraphQLSchema } from "graphql";
+import { of } from "rxjs";
 
 @InputType()
 class Filter {
@@ -25,9 +30,11 @@ class Filter {
   limit!: number;
 }
 
+@Directive("@document")
 @InterfaceType()
 abstract class Document {
   @Field(() => String, { nullable: true })
+  @Directive("@private")
   owner!: string | null;
 }
 
@@ -38,13 +45,19 @@ class Invoice extends Document {}
 class DocumentResolver {
   @Query(() => Invoice)
   invoice() {
-    return { owner: "private" };
+    return { owner: "private", amount: 20 };
   }
 
   @ResolveField(() => String, { nullable: true })
+  @Directive("@private")
   @UseGuards({ canActivate: () => false })
   owner() {
     return "private";
+  }
+
+  @Query(() => [Int])
+  limits(@Args("filters", { type: () => [Filter] }) filters: Filter[]) {
+    return filters.map((filter) => filter.limit);
   }
 
   @Query(() => String)
@@ -53,6 +66,18 @@ class DocumentResolver {
   ) {
     filter.tags.push("temporary");
     return [filter.limit, filter.tags.length].join("/");
+  }
+}
+
+@Resolver("Invoice")
+class InvoiceResolver {
+  @ResolveField(() => String)
+  @UseFieldMiddleware(async (_ctx, next) => String(await next()).toUpperCase())
+  total(
+    @Parent() invoice: { amount: number },
+    @Info() info: GraphQLResolveInfo,
+  ) {
+    return of([info.fieldName, invoice.amount].join("/"));
   }
 }
 
@@ -68,7 +93,7 @@ describe("Code-first execution", () => {
           fieldResolverEnhancers: ["guards", "filters"],
         }),
       ],
-      providers: [DocumentResolver],
+      providers: [DocumentResolver, InvoiceResolver],
     })
       .setLogger({ log: vi.fn(), warn: vi.fn(), error: vi.fn() })
       .compile();
@@ -90,6 +115,22 @@ describe("Code-first execution", () => {
         data: { summarize: "2/1" },
       });
     }
+  });
+
+  it("maps every list element before invoking a resolver", async () => {
+    expect(
+      await graphql({ schema, source: "{ limits(filters:[{max:0},{}]) }" }),
+    ).toEqual({ data: { limits: [0, 2] } });
+  });
+
+  it("awaits observable fields before applying middleware on a named resolver", async () => {
+    expect(
+      await graphql({
+        schema,
+        source: "{ invoice { total } }",
+        contextValue: {},
+      }),
+    ).toEqual({ data: { invoice: { total: "TOTAL/20" } } });
   });
 
   it("maps renamed input fields without replacing explicit zeroes", async () => {

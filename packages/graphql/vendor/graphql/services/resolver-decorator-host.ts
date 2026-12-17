@@ -54,31 +54,28 @@ export type GqlRequestEndHook = (
   context: GqlRequestEndHookContext,
 ) => void | Promise<void>;
 
+type ResolverCallback = (...args: unknown[]) => unknown;
+type ResolverDecorator = (handler: ResolverCallback) => ResolverCallback;
+
 /**
  * @publicApi
  */
 @Injectable()
 export class ResolverDecoratorHost {
   private readonly logger = new Logger(ResolverDecoratorHost.name);
-  private decorator: (
-    fn: (...args: unknown[]) => void,
-  ) => (...args: unknown[]) => void;
+  private decorator?: ResolverDecorator;
   private onRequestStartHook: GqlRequestStartHook;
   private onRequestEndHook: GqlRequestEndHook;
 
-  setDecorator(
-    decorator: (
-      fn: (...args: unknown[]) => void,
-    ) => (...args: unknown[]) => void,
-  ): void {
+  setDecorator(decorator: ResolverDecorator): void {
     this.decorator = decorator;
   }
 
-  getDecorator(): (...args: unknown[]) => void {
+  getDecorator(): ResolverDecorator | undefined {
     return this.decorator;
   }
 
-  decorate(target: (...args: unknown[]) => void): (...args: unknown[]) => void {
+  decorate(target: ResolverCallback): ResolverCallback {
     if (!this.decorator) {
       return target;
     }

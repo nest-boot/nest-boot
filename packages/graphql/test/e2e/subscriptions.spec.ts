@@ -146,6 +146,21 @@ describe("GraphQL over SSE", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
+  it("rejects unsupported methods and media types before calling the resolver", async () => {
+    const headers = { accept: "text/event-stream" };
+    expect((await fetch(url, { headers })).status).toBe(406);
+    expect(
+      (
+        await fetch(url, {
+          headers,
+          method: "POST",
+          body: "subscription {watch}",
+        })
+      ).status,
+    ).toBe(415);
+    expect(source.listenerCount("change")).toBe(0);
+  });
+
   it("closes an opened iterator when an Apollo response hook fails", async () => {
     sendResponse.mockRejectedValueOnce(new Error("response hook failed"));
     const response = await fetch(url, {

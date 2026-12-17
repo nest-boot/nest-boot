@@ -121,3 +121,21 @@ it("resolves interfaces and unions to the most derived class after another build
     },
   });
 });
+
+it.each(["resource", "search"])(
+  "resolves %s from __typename and rejects unidentifiable results",
+  async (field) => {
+    const execute = (value: object) =>
+      graphql({
+        schema: editor,
+        source: `{ ${field} { __typename } }`,
+        rootValue: { [field]: value },
+      });
+    expect(await execute({ __typename: "Article" })).toEqual({
+      data: { [field]: { __typename: "Article" } },
+    });
+    expect((await execute({})).errors?.[0].message).toMatch(
+      /resolve|determine|instance/i,
+    );
+  },
+);
