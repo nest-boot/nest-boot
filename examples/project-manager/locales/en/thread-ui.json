@@ -3,38 +3,12 @@
     "cancel": "Cancel",
     "confirm": "Confirm"
   },
-  "complexFilter": {
-    "operators": {
-      "$eq": "Equals",
-      "$ne": "Not equal",
-      "$gt": "Greater than",
-      "$gte": "Greater than or equal",
-      "$lt": "Less than",
-      "$lte": "Less than or equal",
-      "$in": "Includes",
-      "$nin": "Excludes",
-      "$fulltext": "Contains"
-    },
-    "logicals": {
-      "$and": "AND",
-      "$or": "OR"
-    },
-    "addCondition": "Add condition",
-    "addGroup": "Add group",
-    "clearAll": "Clear all",
-    "selectField": "Select field",
-    "selectOperator": "Select operator",
-    "selectValue": "Select value",
-    "removeCondition": "Remove condition",
-    "removeGroup": "Remove group"
-  },
   "dataFilter": {
     "loading": "Loading",
     "loadFailed": "Failed to load options",
     "noOptions": "No options found",
     "addFilter": "Add Filter",
     "removeFilter": "Remove filter",
-    "empty": "empty",
     "isEmpty": "is empty",
     "isNotEmpty": "is not empty",
     "checked": "Checked",
@@ -212,26 +186,6 @@
       "weekNumberHeader": "Week Number"
     }
   },
-  "fileUpload": {
-    "title": "Upload files",
-    "browseFiles": "Browse files",
-    "placeholder": "Click to upload, drop files here, or paste files",
-    "removeFile": "Remove {{name}}",
-    "uploadFile": "Upload {{name}}",
-    "cancelFile": "Cancel upload of {{name}}",
-    "retryFile": "Retry upload of {{name}}",
-    "status": {
-      "idle": "Waiting to upload",
-      "queued": "Queued",
-      "uploading": "Uploading",
-      "done": "Uploaded",
-      "error": "Upload failed",
-      "canceled": "Canceled"
-    }
-  },
-  "common": {
-    "copy": "Copy"
-  },
   "page": {
     "pagination": "Item navigation",
     "previousItem": "Previous item",
@@ -240,12 +194,7 @@
     "parentPages": "Parent pages",
     "moreActions": "More actions"
   },
-  "codeBlock": {
-    "copy": "Copy code",
-    "selectLanguage": "Select code language"
-  },
   "layout": {
-    "navigation": "Navigation",
     "toggleNavigation": "Toggle navigation",
     "skipToContent": "Skip to content",
     "expandNavigation": "Expand navigation",
@@ -255,13 +204,10 @@
     "choose": "Choose workspace",
     "switch": "Switch workspace: {{name}}",
     "recentWorkspaces": "Recent workspaces",
-    "workspaces": "Workspaces",
     "userMenu": "Account: {{name}}",
     "accountMenu": "Workspace and account: {{name}}",
     "profile": "Open profile: {{name}}",
     "language": "Language",
-    "theme": "Theme",
-    "help": "Help center",
-    "signOut": "Sign out"
+    "theme": "Theme"
   }
 }

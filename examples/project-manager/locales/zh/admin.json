@@ -6,7 +6,6 @@
     "stop": "返回管理员身份"
   },
   "failed": "操作失败",
-  "title": "管理后台",
   "user": {
     "ban": {
       "action": "封禁用户",
@@ -19,7 +18,6 @@
       "unbanned": "用户封禁已解除"
     },
     "delete": {
-      "action": "删除用户",
       "confirm_description": "该用户及其认证记录将被永久删除。",
       "confirm_title": "删除此用户？",
       "success": "用户已删除"

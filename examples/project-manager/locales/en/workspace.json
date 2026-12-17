@@ -1,10 +1,4 @@
 {
-  "deleteWorkspace": {
-    "confirmHint": "Please type {{name}} to confirm.",
-    "confirmLabel": "Workspace Name",
-    "description": "Permanently delete workspace {{name}}, its memberships, invitations and member API keys? This cannot be undone. User accounts will be retained.",
-    "title": "Delete Workspace"
-  },
   "invite": {
     "description": "Please fill in your information to join the workspace",
     "error": {
@@ -21,14 +15,7 @@
     },
     "form": {
       "email": {
-        "invalid": "Please enter a valid email address",
-        "label": "Email",
-        "mismatch_error": "This invitation was limited to another email address. Please ask the inviter to send a new invitation.",
-        "required": "Email is required"
-      },
-      "name": {
-        "description": "Your display name in the workspace",
-        "label": "Name"
+        "mismatch_error": "This invitation was limited to another email address. Please ask the inviter to send a new invitation."
       },
       "submit": "Accept Invitation"
     },
@@ -81,10 +68,6 @@
       "name": {
         "label": "Name",
         "placeholder": "My Workspace"
-      },
-      "slug": {
-        "label": "Workspace slug",
-        "format": "Use 3–30 lowercase letters, digits, or single hyphens. Start with a letter and end with a letter or digit."
       }
     }
   }

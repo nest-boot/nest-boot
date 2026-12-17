@@ -6,8 +6,7 @@
   "description": "管理工作空间成员和邀请",
   "details": {
     "actions": {
-      "copy_invite_link": "复制邀请链接",
-      "delete_member": "删除"
+      "copy_invite_link": "复制邀请链接"
     },
     "form": {
       "email": {
@@ -19,8 +18,7 @@
         "description": "工作区成员可见，不影响个人姓名。"
       },
       "role": {
-        "label": "角色",
-        "placeholder": "选择角色"
+        "label": "角色"
       }
     },
     "title": "成员详情",
@@ -50,9 +48,6 @@
         "label": "名称",
         "placeholder": "搜索成员名称"
       },
-      "role": {
-        "label": "角色"
-      },
       "status": {
         "label": "状态"
       }
@@ -70,12 +65,9 @@
     "email_placeholder": "user@example.com",
     "email_required": "请输入受邀人的邮箱地址",
     "link_copied": "链接将自动复制到剪贴板",
-    "link_expires": "邀请将在 48 小时后过期",
     "link_generated": "邀请链接已生成",
     "link_generated_description": "请将该链接发送给受邀用户，也可以使用下面的按钮复制。",
-    "link_user_join": "邀请的用户可以通过点击链接加入工作空间",
     "role_label": "角色",
-    "select_role_placeholder": "选择角色",
     "title": "邀请工作空间成员",
     "form_title": "邀请信息",
     "form_description": "受邀用户可以通过链接加入此工作空间，邀请将在 48 小时后过期。",
@@ -103,11 +95,6 @@
     "type": "类型"
   },
   "title": "成员",
-  "toast": {
-    "deleted_success": "成员删除成功",
-    "disabled_success": "成员已禁用",
-    "enabled_success": "成员已启用"
-  },
   "type": {
     "user": "用户",
     "service_account": "服务账号"
