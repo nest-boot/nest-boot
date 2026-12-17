@@ -6,7 +6,7 @@ import { I18nCoreModule } from "./i18n-core.module.js";
 /**
  * Module that provides i18n (internationalization) support via i18next.
  *
- * Initializes an isolated i18next instance with file-system backend and HTTP
+ * Initializes an isolated i18next instance with application plugins and HTTP
  * language detection, and makes it available through dependency injection and
  * the request context.
  */

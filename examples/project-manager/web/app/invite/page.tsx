@@ -69,7 +69,7 @@ export const Route = createFileRoute("/invite/")({
 });
 
 function InviteComponent() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["common", "workspace"]);
   const navigate = useNavigate();
   const search = Route.useSearch();
 

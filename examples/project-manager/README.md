@@ -26,6 +26,16 @@ an operation file, run `pnpm codegen` in the example directory to refresh
 The UI uses client-side rendering. Static files take priority, followed by
 Nest routes and then the TanStack Start handler.
 
+## Translations
+
+The browser and Nest share [i18n.ts](i18n.ts) and [locales/](locales/) at the application root.
+Store translations in `locales/{en,zh}/<namespace>.json`.
+Keep these messages public. Vite bundles matching JSON files as async modules.
+The browser starts with `common`, then loads route namespaces before rendering.
+Nest preloads `common` and `project` in both languages for synchronous `t()` calls.
+Add any new server namespaces to `I18nModule.forRoot()` in `src/app/app.module.ts`.
+Run `pnpm i18next:status` in this directory to check both source trees.
+
 ## Production
 
 `pnpm --filter @nest-boot/example-project-manager build` runs Vite and checks

@@ -12,64 +12,32 @@ import { initReactI18next } from "react-i18next";
 import { afterEach } from "vitest";
 import { cleanup, render } from "vitest-browser-react";
 import { AppProvider } from "@/components/thread-ui/app-provider";
-import enAdmin from "../../public/locales/en/admin.json";
-import enApiKey from "../../public/locales/en/api-key.json";
-import enAuth from "../../public/locales/en/auth.json";
-import enCommon from "../../public/locales/en/common.json";
-import enPermission from "../../public/locales/en/permission.json";
-import enSidebar from "../../public/locales/en/sidebar.json";
-import enThreadUi from "../../public/locales/en/thread-ui.json";
-import enUser from "../../public/locales/en/user.json";
-import enWorkspaceMember from "../../public/locales/en/workspace-member.json";
-import enWorkspace from "../../public/locales/en/workspace.json";
-import zhAdmin from "../../public/locales/zh/admin.json";
-import zhApiKey from "../../public/locales/zh/api-key.json";
-import zhAuth from "../../public/locales/zh/auth.json";
-import zhCommon from "../../public/locales/zh/common.json";
-import zhPermission from "../../public/locales/zh/permission.json";
-import zhSidebar from "../../public/locales/zh/sidebar.json";
-import zhThreadUi from "../../public/locales/zh/thread-ui.json";
-import zhUser from "../../public/locales/zh/user.json";
-import zhWorkspaceMember from "../../public/locales/zh/workspace-member.json";
-import zhWorkspace from "../../public/locales/zh/workspace.json";
+import { backend, i18nOptions } from "../../../i18n.js";
 import type { ReactNode } from "react";
 
 let initialized = false;
 
 export async function ensureTestI18n(language: "en" | "zh" = "en") {
   if (!initialized) {
-    await i18n.use(initReactI18next).init({
-      lng: language,
-      fallbackLng: "en",
-      defaultNS: "common",
-      interpolation: { escapeValue: false },
-      resources: {
-        en: {
-          common: enCommon,
-          auth: enAuth,
-          admin: enAdmin,
-          sidebar: enSidebar,
-          "api-key": enApiKey,
-          permission: enPermission,
-          workspace: enWorkspace,
-          "workspace-member": enWorkspaceMember,
-          user: enUser,
-          "thread-ui": enThreadUi,
-        },
-        zh: {
-          common: zhCommon,
-          auth: zhAuth,
-          admin: zhAdmin,
-          sidebar: zhSidebar,
-          "api-key": zhApiKey,
-          permission: zhPermission,
-          workspace: zhWorkspace,
-          "workspace-member": zhWorkspaceMember,
-          user: zhUser,
-          "thread-ui": zhThreadUi,
-        },
-      },
-    });
+    await i18n
+      .use(backend)
+      .use(initReactI18next)
+      .init({
+        ...i18nOptions,
+        lng: language,
+        ns: [
+          "common",
+          "auth",
+          "admin",
+          "sidebar",
+          "api-key",
+          "permission",
+          "workspace",
+          "workspace-member",
+          "user",
+          "thread-ui",
+        ],
+      });
     initialized = true;
     return i18n;
   }

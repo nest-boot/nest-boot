@@ -9,8 +9,8 @@ import {
   FileImportStatusDocument,
   RequestTemporaryUploadDocument,
 } from "@/gql/graphql";
-import enFile from "../../public/locales/en/file.json";
-import zhFile from "../../public/locales/zh/file.json";
+import enFile from "../../../locales/en/file.json";
+import zhFile from "../../../locales/zh/file.json";
 import { renderWithRouter } from "./test-providers";
 
 afterEach(() => {

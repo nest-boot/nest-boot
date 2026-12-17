@@ -37,10 +37,6 @@ vi.mock("i18next", () => {
   };
 });
 
-vi.mock("i18next-fs-backend", () => ({
-  default: class TestBackend {},
-}));
-
 vi.mock("i18next-http-middleware", () => ({
   handle: vi.fn(),
   LanguageDetector: class TestLanguageDetector {},
@@ -54,7 +50,9 @@ describe("I18nModule", () => {
   });
 
   it("is non-global and initializes a fresh i18next instance with resolved defaults", async () => {
+    const plugin = { type: "3rdParty" as const, init: vi.fn() };
     const options: I18nModuleOptions = {
+      plugins: [plugin],
       lng: "de",
       resources: {
         de: { translation: { greeting: "Hallo" } },
@@ -73,10 +71,6 @@ describe("I18nModule", () => {
     expect(mocks.createInstance).toHaveBeenCalledOnce();
     expect(getDefaultI18nInstance()).toBe(firstInstance);
     expect(mocks.init).toHaveBeenCalledWith({
-      backend: {
-        addPath: expect.stringContaining("locales/{{lng}}/{{ns}}.json"),
-        loadPath: expect.stringContaining("locales/{{lng}}/{{ns}}.json"),
-      },
       fallbackLng: "en",
       interpolation: { escapeValue: false },
       keySeparator: false,
@@ -88,12 +82,9 @@ describe("I18nModule", () => {
       resolvedCustom,
     )) as unknown;
     expect(secondInstance).not.toBe(firstInstance);
+    expect(mocks.use).toHaveBeenLastCalledWith(plugin);
     expect(getDefaultI18nInstance()).toBe(secondInstance);
     expect(mocks.init).toHaveBeenCalledWith({
-      backend: {
-        addPath: expect.stringContaining("locales/{{lng}}/{{ns}}.json"),
-        loadPath: expect.stringContaining("locales/{{lng}}/{{ns}}.json"),
-      },
       fallbackLng: "en",
       interpolation: { escapeValue: false },
       keySeparator: false,

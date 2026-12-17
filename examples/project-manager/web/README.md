@@ -24,7 +24,7 @@ Follow the [project manager setup](../README.md#run-locally) to run the UI and b
 `components.json` selects the shadcn `base-rhea` style and the
 [Thread UI registry](https://thread-ui.vercel.app/r/registry.json). Components
 are checked into `web/components/ui` and `web/components/thread-ui`; Thread UI
-translations are in `web/public/locales/{en,zh}/thread-ui.json`.
+translations are in `locales/{en,zh}/thread-ui.json` under the [application root](../).
 
 Use `toast.add({ type: "success", title: "..." })` from
 `@/components/thread-ui/toast` for notifications. `AppProvider` mounts the

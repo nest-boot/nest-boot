@@ -1,3 +1,4 @@
+import { t } from '@nest-boot/i18n';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
@@ -40,7 +41,7 @@ export class ListProjectLabelsTool extends BaseTool({
       ? await this.projectService.get(workspace, projectId)
       : undefined;
     if (project === null) {
-      throw new NotFoundException('Project not found');
+      throw new NotFoundException(t('project:not_found'));
     }
     const page = await this.projectLabelService.list(workspace, args, project);
     return {

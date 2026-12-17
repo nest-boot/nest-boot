@@ -18,7 +18,7 @@ Treat domain renaming as a coordinated contract and persistence evolution—neve
    - Cross-domain `@/app/<domain>/.../<file>.js` imports and `src/app/app.module.ts`
    - MikroORM `@Entity`, `@Property`, `@Unique`, `@Index`, `@Check`, `@Entity({ policies })`, `UserFileModule.forFeature([Owner])` / `WorkspaceFileModule.forFeature([Owner])`, and `CustomFieldModule.forFeature([Owner])`
    - `ConnectionBuilder` `snake_case` filter/sort fields and `${EntityName}OrderField` enums
-   - Client GraphQL operations, routes, components, and i18n locale namespaces/keys (`public/locales/*/*.json`)
+   - Client GraphQL operations, routes, components, and i18n locale namespaces/keys (`locales/*/*.json`)
    - Colocated unit `*.spec.ts`, `test/integration/*.spec.ts`, `test/e2e/*.spec.ts`, and Playwright `e2e/*.spec.ts`.
 
 3. **Move and rename authoritative source definitions first (`git mv`).**

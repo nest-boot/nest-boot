@@ -1,5 +1,3 @@
-import path from "path";
-
 import type { I18nModuleOptions } from "../types/i18n-module-options.type.js";
 
 /**
@@ -10,16 +8,10 @@ import type { I18nModuleOptions } from "../types/i18n-module-options.type.js";
 export function resolveI18nOptions(
   options?: I18nModuleOptions,
 ): I18nModuleOptions {
-  const rawOptions = options ?? {};
-
   return {
-    backend: {
-      loadPath: path.join(process.cwd(), "locales/{{lng}}/{{ns}}.json"),
-      addPath: path.join(process.cwd(), "locales/{{lng}}/{{ns}}.json"),
-    },
     fallbackLng: "en",
     keySeparator: false,
     interpolation: { escapeValue: false },
-    ...rawOptions,
+    ...options,
   };
 }

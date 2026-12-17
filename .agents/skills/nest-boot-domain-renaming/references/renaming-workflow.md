@@ -10,7 +10,7 @@
 | Authorization (CASL)      | Permission strings (`<new>:read`, `<new>:write`), `buildAbility` subject classes, `@PreAuthorize` / `@GuardAuthorize` / `authorize` calls                                                                                                   |
 | GraphQL & Connections     | `@ObjectType()`, `@InputType()`, `@ArgsType()`, `registerEnumType`, `connections/<new>.connection-definition.ts` (`snake_case` fields), `schema.gql`                                                                                        |
 | Mastra & Background Jobs  | `tools/*.tool.ts`, `agents/*.agent.ts`, `@Queue()` and `@Job()` Redis names, `@Processor()` class names (`nest-boot/queue-processor-name`), `@Cron` scheduler IDs                                                                           |
-| Client & i18n             | Route directories, GraphQL documents + `codegen`, `public/locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                                                          |
+| Client & i18n             | Route directories, GraphQL documents + `codegen`, `locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                                                                 |
 
 ## 2. Data-Preserving Migration Pattern
 

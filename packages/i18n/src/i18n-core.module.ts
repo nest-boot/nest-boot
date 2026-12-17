@@ -11,7 +11,6 @@ import {
 } from "@nestjs/common";
 import type { i18n } from "i18next";
 import i18next from "i18next";
-import Backend from "i18next-fs-backend";
 import { LanguageDetector } from "i18next-http-middleware";
 
 import { I18N, MODULE_OPTIONS_TOKEN } from "./i18n.constants.js";
@@ -32,13 +31,14 @@ const i18nOptionsProvider: Provider<I18nModuleOptions> = {
 const i18nProvider: Provider<i18n> = {
   provide: I18N,
   inject: [MODULE_OPTIONS_TOKEN],
-  useFactory: async (moduleOptions: I18nModuleOptions) => {
-    const instance = i18next
-      .createInstance()
-      .use(Backend)
-      .use(LanguageDetector);
+  useFactory: async ({ plugins = [], ...options }: I18nModuleOptions) => {
+    const instance = i18next.createInstance().use(LanguageDetector);
 
-    await instance.init({ ...moduleOptions });
+    for (const plugin of plugins) {
+      instance.use(plugin);
+    }
+
+    await instance.init(options);
 
     setDefaultI18nInstance(instance);
 

@@ -10,7 +10,7 @@ import {
   CreateProjectDocument,
 } from "@/gql/graphql";
 import { createAbility } from "@/lib/ability";
-import enProject from "../../public/locales/en/project.json";
+import enProject from "../../../locales/en/project.json";
 import { ensureTestI18n, renderWithRouter } from "./test-providers";
 import type { CreateFormCustomFieldsQuery } from "@/gql/graphql";
 

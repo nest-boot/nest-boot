@@ -1,4 +1,5 @@
 import { OrderDirection } from '@nest-boot/graphql-connection';
+import { t } from '@nest-boot/i18n';
 import { BaseTool, MastraAuthorize } from '@nest-boot/mastra';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
@@ -120,7 +121,7 @@ export class ListIssuesTool extends BaseTool({
     } else {
       const project = await this.projectService.get(workspace, projectId);
       if (!project) {
-        throw new NotFoundException('Project not found');
+        throw new NotFoundException(t('project:not_found'));
       }
       page = await this.issueService.listProjectIssues(
         workspace,

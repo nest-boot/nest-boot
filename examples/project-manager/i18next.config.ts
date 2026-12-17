@@ -1,11 +1,15 @@
 import { defineConfig } from 'i18next-cli';
 
+import { i18nOptions } from './i18n.js';
+
 export default defineConfig({
-  locales: ['en', 'zh'],
+  locales: i18nOptions.supportedLngs,
   extract: {
-    input:
+    input: [
+      'src/**/*.ts',
       'web/{app,components,contexts,graphql,hooks,lib,schemas,utils}/**/*.{js,jsx,ts,tsx}',
-    output: 'web/public/locales/{{language}}/{{namespace}}.json',
-    defaultNS: 'common',
+    ],
+    output: 'locales/{{language}}/{{namespace}}.json',
+    defaultNS: i18nOptions.defaultNS,
   },
 });

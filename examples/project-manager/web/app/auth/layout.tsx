@@ -12,12 +12,15 @@ const GET_CURRENT_USER_FROM_AUTH_LAYOUT = graphql(`
 
 export const Route = createFileRoute("/auth")({
   component: () => <Outlet />,
-  beforeLoad: async ({ context: { apolloClient } }) => {
-    const { data } = await apolloClient.query({
-      query: GET_CURRENT_USER_FROM_AUTH_LAYOUT,
-      fetchPolicy: "network-only",
-      errorPolicy: "all",
-    });
+  beforeLoad: async ({ context: { apolloClient, i18n } }) => {
+    const [{ data }] = await Promise.all([
+      apolloClient.query({
+        query: GET_CURRENT_USER_FROM_AUTH_LAYOUT,
+        fetchPolicy: "network-only",
+        errorPolicy: "all",
+      }),
+      i18n.loadNamespaces("auth"),
+    ]);
 
     if (data?.currentUser) {
       throw redirect({

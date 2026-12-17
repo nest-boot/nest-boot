@@ -8,7 +8,7 @@ import {
   type Type,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import type { i18n } from "i18next";
+import type { BackendModule, i18n } from "i18next";
 import request from "supertest";
 
 import { I18N, I18nModule, InjectI18n, translation } from "../../src/index.js";
@@ -76,6 +76,33 @@ describe("I18nModule - e2e", () => {
       injected: "greeting",
       language: "en",
       requestScoped: "greeting",
+    });
+  });
+
+  it("preloads translations from an asynchronous backend before serving requests", async () => {
+    const backend: BackendModule = {
+      type: "backend",
+      init: vi.fn(),
+      read(language, _namespace, callback) {
+        queueMicrotask(() => {
+          callback(null, { greeting: language === "de" ? "Hallo" : "Hello" });
+        });
+      },
+    };
+    const app = await createApp(
+      I18nModule.forRoot({ plugins: [backend], preload: ["de"] }),
+    );
+
+    expect(app.get<i18n>(I18N).t("greeting", { lng: "de" })).toBe("Hallo");
+    const response = await request(app.getHttpServer())
+      .get("/translations")
+      .set("accept-language", "de")
+      .expect(200);
+
+    expect(response.body).toEqual({
+      injected: "Hello",
+      language: "de",
+      requestScoped: "Hallo",
     });
   });
 

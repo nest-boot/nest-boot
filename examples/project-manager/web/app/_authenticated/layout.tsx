@@ -46,7 +46,7 @@ const STOP_IMPERSONATING_FROM_AUTHENTICATED_ROUTE = graphql(`
 
 export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
-  beforeLoad: async ({ context: { apolloClient } }) => {
+  beforeLoad: async ({ context: { apolloClient, i18n } }) => {
     try {
       const { data } = await apolloClient.query({
         query: GET_CURRENT_USER_FROM_AUTHENTICATED_ROUTE,
@@ -59,6 +59,18 @@ export const Route = createFileRoute("/_authenticated")({
           search: { redirect: location.href },
         });
       }
+      await i18n.loadNamespaces([
+        "admin",
+        "auth",
+        "api-key",
+        "permission",
+        "sidebar",
+        "thread-ui",
+        "user",
+        "workspace",
+        "workspace-member",
+      ]);
+
       return {
         currentUser: data.currentUser,
         currentSession: data.currentSession,

@@ -3,7 +3,7 @@ title: "国际化 (i18n)"
 description: "基于 i18next 与 RequestContext 实现 HTTP 响应、GraphQL 错误、后台队列任务与 CLI 输出的多语言本地化。"
 ---
 
-`@nest-boot/i18n` 将 [`i18next`](https://www.i18next.com/) 与 NestJS 集成，支持从磁盘加载 JSON 语言包，借助[中间件 (Middleware)](/docs/middleware) 与[请求上下文 (Request Context)](/docs/request-context) 从 HTTP 请求头自动解析每个请求的语言环境，并提供可在 HTTP/GraphQL 请求、后台队列 Worker 与 CLI 命令中无缝复用的 `t()` 翻译函数。
+`@nest-boot/i18n` 将 [`i18next`](https://www.i18next.com/) 与 NestJS 集成，借助[中间件 (Middleware)](/docs/middleware) 与[请求上下文 (Request Context)](/docs/request-context) 从 HTTP 请求头自动解析每个请求的语言环境，并提供可在 HTTP/GraphQL 请求、后台队列 Worker 与 CLI 命令中无缝复用的 `t()` 翻译函数。
 
 ## 安装
 
@@ -11,13 +11,20 @@ description: "基于 i18next 与 RequestContext 实现 HTTP 响应、GraphQL 错
 pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next
 ```
 
-<Callout type="info">
-  `@nest-boot/i18n` 同时将 `i18next-fs-backend`（`^2.0.0`）与
-  `i18next-http-middleware`（`^3.0.0`）声明为对等依赖（Peer
-  Dependencies）。`pnpm` 默认会自动安装对等依赖；若你的工作区配置了
-  `auto-install-peers=false`，请一并显式安装 `i18next-fs-backend
-  i18next-http-middleware`。
-</Callout>
+模块内置 HTTP 语言检测。可通过 `resources` 直接传入翻译，也可以使用 `plugins` 注册资源加载器。升级时请显式配置资源来源，模块不会自动读取工作目录下的 `locales/`。
+
+约定将翻译文件放在应用根目录的 `locales/<语言>/<命名空间>.json`，与 `src/` 同级。前后端共用这份目录。下例使用 `pnpm add i18next-resources-to-backend` 安装的插件。
+
+```ts title="src/i18n.ts"
+import resourcesToBackend from "i18next-resources-to-backend";
+
+export const backend = resourcesToBackend(
+  (language: string, namespace: string) =>
+    import(`../locales/${language}/${namespace}.json`, {
+      with: { type: "json" },
+    }),
+);
+```
 
 ## 模块配置与默认值
 
@@ -27,11 +34,13 @@ pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18nex
 import { I18nModule } from "@nest-boot/i18n";
 import { Module } from "@nestjs/common";
 
+import { backend } from "../i18n.js";
 import { OrderModule } from "./order/order.module.js";
 
 @Module({
   imports: [
     I18nModule.forRoot({
+      plugins: [backend],
       fallbackLng: "en",
       preload: ["en", "zh-Hans"],
       supportedLngs: ["en", "zh-Hans"],
@@ -46,13 +55,17 @@ export class AppModule {}
 
 `I18nModuleOptions` 完整扩展自 `i18next` 的 `InitOptions`，并自动预设以下默认值：
 
-| 选项               | 默认值                              | 说明                                                                                                                          |
-| ------------------ | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `backend.loadPath` | `<cwd>/locales/{{lng}}/{{ns}}.json` | `i18next-fs-backend` 加载 JSON 翻译文件的磁盘路径模板。                                                                       |
-| `backend.addPath`  | `<cwd>/locales/{{lng}}/{{ns}}.json` | 开启缺失翻译键自动写入时的目标文件路径模板。                                                                                  |
-| `fallbackLng`      | `"en"`                              | 当请求的语言未匹配或在非 HTTP 上下文中未显式指定 `{ lng }` 时使用的回退语言。                                                 |
-| `keySeparator`     | `false`                             | 默认禁用 `.` 键路径拆分，使扁平键名或包含句号的自然语言键名可按原样精确查找。                                                 |
-| `interpolation`    | `{ escapeValue: false }`            | 插值结果不做 HTML 二次转义，适合直接返回 JSON API 与 GraphQL 响应（HTML 模板由视图层如 `@nest-boot/view` 负责默认输出转义）。 |
+| 选项            | 默认值                   | 说明                                                                                                                          |
+| --------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `plugins`       | `[]`                     | 初始化前按数组顺序调用 `i18next.use()` 注册插件。                                                                             |
+| `fallbackLng`   | `"en"`                   | 当请求的语言未匹配或在非 HTTP 上下文中未显式指定 `{ lng }` 时使用的回退语言。                                                 |
+| `keySeparator`  | `false`                  | 默认禁用 `.` 键路径拆分，使扁平键名或包含句号的自然语言键名可按原样精确查找。                                                 |
+| `interpolation` | `{ escapeValue: false }` | 插值结果不做 HTML 二次转义，适合直接返回 JSON API 与 GraphQL 响应（HTML 模板由视图层如 `@nest-boot/view` 负责默认输出转义）。 |
+
+服务端启动时会等待 `preload` 指定的语言和 `ns` 指定的命名空间加载完成，随后即可同步调用 `t()`。前端在自己的 i18next 实例上调用 `.use(backend)`，只初始化首屏需要的命名空间，其他页面可通过 `await i18n.loadNamespaces("orders")` 按需加载。嵌套 JSON 需要两端都使用 `keySeparator: "."`。
+
+- **tsc / nest build** 将 `src/i18n.ts` 编译为 `dist/i18n.js` 时，两个文件都通过 `../locales/` 访问同一目录。部署时保留与 `dist/` 同级的 `locales/`，构建时无需复制 JSON。
+- **Vite** 会将匹配的 JSON 打包成异步模块，部署时无需单独提供 `locales/`。Project Manager 将共享加载器 `i18n.ts` 放在应用根目录，因此使用 `./locales/`。浏览器构建包含匹配的资源，请只在共享目录中存放可公开的文案。
 
 ### 语言资源文件示例
 
