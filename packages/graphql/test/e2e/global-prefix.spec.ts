@@ -1,9 +1,12 @@
 // Exercise the published ESM entry; test:e2e builds it before running.
-import { GraphQLModule, Query, Resolver } from "@nest-boot/graphql";
+import {
+  GraphQLModule,
+  type GraphQLModuleOptions,
+  Query,
+  Resolver,
+} from "@nest-boot/graphql";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-
-import type { GraphQLModuleOptions } from "../../src/types/graphql-module-options.type.js";
 
 @Resolver()
 class PrefixResolver {
@@ -64,7 +67,7 @@ describe("GraphQL global prefix", () => {
   });
 
   /**
-   * Starts the real Apollo driver with the selected route options.
+   * Starts Apollo Server with the selected route options.
    * @param options - GraphQL route options
    * @param prefix - Optional Nest application prefix
    * @param async - Whether to register options asynchronously

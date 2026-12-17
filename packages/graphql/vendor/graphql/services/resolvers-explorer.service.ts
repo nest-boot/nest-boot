@@ -49,7 +49,7 @@ import {
   SUBSCRIPTION_OPTIONS_METADATA,
   SUBSCRIPTION_TYPE,
 } from "../graphql.constants.js";
-import { FieldMiddleware, GqlModuleOptions } from "../interfaces/index.js";
+import { FieldMiddleware, GraphQLModuleOptions } from "../interfaces/index.js";
 import { GqlEntrypointMetadata } from "../interfaces/gql-entrypoint-metadata.interface.js";
 import { ResolverMetadata } from "../interfaces/resolver-metadata.interface.js";
 import { decorateFieldResolverWithMiddleware } from "../utils/decorate-field-resolver.util.js";
@@ -92,7 +92,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     private readonly metadataScanner: MetadataScanner,
     private readonly externalContextCreator: ExternalContextCreator,
     @Inject(GRAPHQL_MODULE_OPTIONS)
-    private readonly gqlOptions: GqlModuleOptions,
+    private readonly gqlOptions: GraphQLModuleOptions | null,
     private readonly moduleRef: ModuleRef,
     private readonly serializedGraph: SerializedGraph,
     private readonly resolverDecoratorHost: ResolverDecoratorHost,
@@ -103,7 +103,7 @@ export class ResolversExplorerService extends BaseExplorerService {
   explore() {
     const modules = this.getModules(
       this.modulesContainer,
-      this.gqlOptions.include || [],
+      this.gqlOptions?.include || [],
       true,
     );
     const resolvers = this.flatMap(modules, (instance, moduleRef) =>
@@ -461,7 +461,7 @@ export class ResolversExplorerService extends BaseExplorerService {
   getAllCtors(): Function[] {
     const modules = this.getModules(
       this.modulesContainer,
-      this.gqlOptions.include || [],
+      this.gqlOptions?.include || [],
       true,
     );
 
@@ -684,7 +684,7 @@ export class ResolversExplorerService extends BaseExplorerService {
 
   private getContextOptions(resolver: ExtractedResolverMetadata) {
     if (this.fieldResolverEnhancersLookup === null) {
-      const enhancers = this.gqlOptions.fieldResolverEnhancers || [];
+      const enhancers = this.gqlOptions?.fieldResolverEnhancers || [];
       this.fieldResolverEnhancersLookup = {
         guards: enhancers.includes("guards"),
         filters: enhancers.includes("filters"),

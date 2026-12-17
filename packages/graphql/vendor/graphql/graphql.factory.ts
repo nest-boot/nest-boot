@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { lexicographicSortSchema, printSchema } from "graphql";
 import { GRAPHQL_SDL_FILE_HEADER } from "./graphql.constants.js";
-import type { GqlModuleOptions } from "./interfaces/index.js";
+import type { GraphQLModuleOptions } from "./interfaces/index.js";
 import { GraphQLSchemaFactory } from "./schema-builder/graphql-schema.factory.js";
 import { FileSystemHelper } from "./schema-builder/helpers/file-system.helper.js";
 import { withSchemaMetadata } from "./schema-builder/storages/type-metadata.storage.js";
@@ -20,7 +20,7 @@ export class GraphQLFactory {
     private readonly files: FileSystemHelper,
   ) {}
 
-  generateSchema(options: GqlModuleOptions) {
+  generateSchema(options: GraphQLModuleOptions) {
     return withSchemaMetadata(async () => {
       const handlers = this.resolvers.explore();
       const { scalarsMap = [], fieldMiddleware = [] } =

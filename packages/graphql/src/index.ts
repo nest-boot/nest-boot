@@ -15,7 +15,6 @@ export { calendarDateSchema } from "./schemas/calendar-date.schema.js";
 export type { FieldArgsTransform } from "./types/field-args-transform.type.js";
 export type { FieldComplexityEstimatorArgs } from "./types/field-complexity-estimator-args.type.js";
 export { type FieldOptions } from "./types/field-options.type.js";
-export type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 export { type MutationOptions } from "./types/mutation-options.type.js";
 export { type QueryOptions } from "./types/query-options.type.js";
 export { type ResolveFieldOptions } from "./types/resolve-field-options.type.js";
@@ -23,9 +22,5 @@ export { defineComplexity } from "./utils/define-complexity.util.js";
 export * from "./utils/index.js";
 export { setFieldCostReservationHandler } from "./utils/set-field-cost-reservation-handler.util.js";
 export { withFieldArgsTransform } from "./utils/with-field-args-transform.util.js";
-export {
-  ApolloDriver,
-  type ApolloDriverConfig,
-  Plugin,
-} from "#engine/apollo/index.js";
+export { Plugin } from "#engine/apollo/decorators/index.js";
 export * from "#engine/graphql/index.js";

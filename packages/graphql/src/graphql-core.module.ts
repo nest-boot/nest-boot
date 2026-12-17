@@ -8,10 +8,11 @@ import {
 } from "@nestjs/core";
 import { InitializeOnPreviewAllowlist } from "@nestjs/core/inspector/index.js";
 
-import { ApolloDriver, type ApolloDriverConfig } from "#engine/apollo/index.js";
+import { ApolloServerService } from "#engine/apollo/services/apollo-server.service.js";
 import {
   GRAPHQL_MODULE_OPTIONS,
   GraphQLFactory,
+  type GraphQLModuleOptions,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaHost,
   ResolverDecoratorHost,
@@ -22,11 +23,9 @@ import {
   ScalarsExplorerService,
 } from "#engine/graphql/services/index.js";
 
-import { MODULE_OPTIONS_TOKEN } from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./graphql.module-definition.js";
 import { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
-import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 import { configureQuerySchema } from "./utils/configure-query-schema.util.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
 
@@ -38,7 +37,7 @@ const graphqlOptionsModule = {
     Logger,
     GraphQLExceptionFilter,
     {
-      provide: MODULE_OPTIONS_TOKEN,
+      provide: GRAPHQL_MODULE_OPTIONS,
       inject: [
         { token: BASE_MODULE_OPTIONS_TOKEN, optional: true },
         ConfigService,
@@ -56,7 +55,7 @@ const graphqlOptionsModule = {
       }),
     },
   ],
-  exports: [MODULE_OPTIONS_TOKEN, GraphQLExceptionFilter],
+  exports: [GRAPHQL_MODULE_OPTIONS, GraphQLExceptionFilter],
 };
 
 /** Builds the application schema and starts Apollo once per Nest container. */
@@ -69,21 +68,7 @@ const graphqlOptionsModule = {
     ScalarsExplorerService,
     GraphQLSchemaHost,
     ResolverDecoratorHost,
-    ApolloDriver,
-    {
-      provide: GRAPHQL_MODULE_OPTIONS,
-      inject: [MODULE_OPTIONS_TOKEN],
-      useFactory: (
-        options: GraphQLModuleOptions | null,
-      ): ApolloDriverConfig => {
-        if (!options) {
-          return { autoSchemaFile: true };
-        }
-        const config = { ...options };
-        delete config.debug;
-        return config;
-      },
-    },
+    ApolloServerService,
     { provide: APP_FILTER, useExisting: GraphQLExceptionFilter },
   ],
   exports: [graphqlOptionsModule, GraphQLSchemaHost, ResolverDecoratorHost],
@@ -92,18 +77,18 @@ export class GraphQLCoreModule implements OnModuleInit {
   constructor(
     private readonly graphQLFactory: GraphQLFactory,
     private readonly graphQLSchemaHost: GraphQLSchemaHost,
-    private readonly apolloDriver: ApolloDriver,
+    private readonly apolloServerService: ApolloServerService,
     private readonly discoveryService: DiscoveryService,
     private readonly graphQLExceptionFilter: GraphQLExceptionFilter,
     @Inject(GRAPHQL_MODULE_OPTIONS)
-    private readonly options: ApolloDriverConfig,
-    @Inject(MODULE_OPTIONS_TOKEN)
     private readonly runtimeOptions: GraphQLModuleOptions | null,
   ) {}
 
   /** Applies application transforms once before publishing the executable schema. */
   async onModuleInit() {
-    const options = this.options;
+    const options: GraphQLModuleOptions = this.runtimeOptions ?? {
+      autoSchemaFile: true,
+    };
     const transformers = this.runtimeOptions ? this.discoverTransformers() : [];
     const schema = await this.graphQLFactory.generateSchema({
       ...options,
@@ -123,7 +108,10 @@ export class GraphQLCoreModule implements OnModuleInit {
       prepareQuerySchema(schema, this.graphQLExceptionFilter),
     );
     if (this.runtimeOptions) {
-      await this.apolloDriver.start(options, this.graphQLSchemaHost.schema);
+      await this.apolloServerService.start(
+        options,
+        this.graphQLSchemaHost.schema,
+      );
     }
   }
 

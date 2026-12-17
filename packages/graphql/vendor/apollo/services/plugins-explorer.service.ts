@@ -1,7 +1,10 @@
 import { isFunction } from "@nestjs/common/utils/shared.utils.js";
 import { InstanceWrapper } from "@nestjs/core/injector/instance-wrapper.js";
 import { ModulesContainer } from "@nestjs/core/injector/modules-container.js";
-import { BaseExplorerService, GqlModuleOptions } from "../../graphql/index.js";
+import {
+  BaseExplorerService,
+  GraphQLModuleOptions,
+} from "../../graphql/index.js";
 import { PLUGIN_METADATA } from "../constants/index.js";
 
 export class PluginsExplorerService extends BaseExplorerService {
@@ -9,7 +12,7 @@ export class PluginsExplorerService extends BaseExplorerService {
     super();
   }
 
-  explore(options: GqlModuleOptions) {
+  explore(options: GraphQLModuleOptions) {
     const modules = this.getModules(
       this.modulesContainer,
       options.include || [],

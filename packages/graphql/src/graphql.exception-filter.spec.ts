@@ -252,7 +252,7 @@ describe("GraphQLExceptionFilter", () => {
     expect(baseCatch).toHaveBeenCalledWith(httpError, httpHost);
   });
 
-  it("resolves via Nest DI when MODULE_OPTIONS_TOKEN is omitted", async () => {
+  it("resolves via Nest DI when module options are omitted", async () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         GraphQLExceptionFilter,

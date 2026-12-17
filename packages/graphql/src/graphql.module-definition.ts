@@ -1,6 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nest-boot/common";
 
-import { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
+import type { GraphQLModuleOptions } from "#engine/graphql/index.js";
 
 export const {
   ConfigurableModuleClass,

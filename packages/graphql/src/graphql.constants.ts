@@ -1,7 +1,5 @@
 import type { GraphQLResolveInfo } from "graphql";
 
-export const MODULE_OPTIONS_TOKEN = Symbol("GRAPHQL_MODULE_OPTIONS");
-
 // Apollo and the resolver share one info object per field execution, including aliases.
 export const FIELD_COST_RESERVATION_HANDLERS = new WeakMap<
   GraphQLResolveInfo,

@@ -1,14 +1,32 @@
-import { ApolloServerOptionsWithSchema } from "@apollo/server";
-import { GqlModuleOptions, SubscriptionConfig } from "../../graphql/index.js";
-import { GraphiQLOptions } from "../graphiql/interfaces/graphiql-options.interface.js";
+import type { ApolloServerOptionsWithSchema } from "@apollo/server";
+import type { GraphQLSchema } from "graphql";
+import type { GraphiQLOptions } from "../../apollo/graphiql/interfaces/graphiql-options.interface.js";
+import type { SubscriptionConfig } from "../services/gql-subscription.service.js";
+import type { BuildSchemaOptions } from "./build-schema-options.interface.js";
 
-export interface ApolloDriverConfig
-  extends
-    Omit<
-      ApolloServerOptionsWithSchema<any>,
-      "typeDefs" | "schema" | "resolvers" | "gateway"
-    >,
-    GqlModuleOptions {
+export type Enhancer = "guards" | "interceptors" | "filters";
+
+/** Code-first schema generation and Apollo Server options. */
+export interface GraphQLModuleOptions extends Omit<
+  ApolloServerOptionsWithSchema<any>,
+  "typeDefs" | "schema" | "resolvers" | "gateway"
+> {
+  path?: string;
+  useGlobalPrefix?: boolean;
+  /** Restrict resolver and feature discovery to the selected Nest modules. */
+  include?: Function[];
+  /** Write the generated schema to this path, or use true to keep it in memory. */
+  autoSchemaFile?: string | true;
+  buildSchemaOptions?: BuildSchemaOptions;
+  fieldResolverEnhancers?: Enhancer[];
+  transformSchema?: (
+    schema: GraphQLSchema,
+  ) => GraphQLSchema | Promise<GraphQLSchema>;
+  context?: any;
+
+  /** Include internal error details. Defaults to true outside production. */
+  debug?: boolean;
+
   /**
    * Subscriptions configuration.
    *
@@ -35,8 +53,7 @@ export interface ApolloDriverConfig
   graphiql?: boolean | GraphiQLOptions;
 
   /**
-   * If enabled, will register a global interceptor that automatically maps
-   * "HttpException" class instances to corresponding Apollo errors.
+   * Map Nest HTTP exceptions to Apollo errors in the response formatter.
    * @default true
    */
   autoTransformHttpErrors?: boolean;

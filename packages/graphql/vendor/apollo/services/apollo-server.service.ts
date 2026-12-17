@@ -1,4 +1,3 @@
-import { createSubscriptionConfig } from "../utils/subscription-config.util.js";
 import {
   ApolloServer,
   type ApolloServerPlugin,
@@ -15,6 +14,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  type OnModuleDestroy,
   Logger,
   RequestMethod,
 } from "@nestjs/common";
@@ -25,18 +25,19 @@ import {
   ModulesContainer,
 } from "@nestjs/core";
 import { ROUTE_MAPPED_MESSAGE } from "@nestjs/core/helpers/messages.js";
-import { PluginsExplorerService } from "../services/plugins-explorer.service.js";
 import { normalizeRoutePath } from "../../graphql/utils/normalize-route-path.util.js";
 import { isFunction } from "@nestjs/common/utils/shared.utils.js";
 import {
   GqlSubscriptionService,
+  type GraphQLModuleOptions,
   ResolverDecoratorHost,
 } from "../../graphql/index.js";
 import { GraphQLError, GraphQLFormattedError, GraphQLSchema } from "graphql";
 import { STATUS_CODES } from "http";
 import { GraphiQLPlaygroundPlugin } from "../graphiql/graphiql-playground.plugin.js";
 import { GraphiQLOptions } from "../graphiql/interfaces/graphiql-options.interface.js";
-import { ApolloDriverConfig } from "../interfaces/index.js";
+import { createSubscriptionConfig } from "../utils/subscription-config.util.js";
+import { PluginsExplorerService } from "./plugins-explorer.service.js";
 
 const apolloPredefinedExceptions: Partial<Record<HttpStatus, string>> = {
   [HttpStatus.BAD_REQUEST]: ApolloServerErrorCode.BAD_REQUEST,
@@ -46,7 +47,7 @@ const apolloPredefinedExceptions: Partial<Record<HttpStatus, string>> = {
 };
 
 @Injectable()
-export class ApolloDriver {
+export class ApolloServerService implements OnModuleDestroy {
   private apolloServer: ApolloServer<BaseContext>;
   private subscriptions?: GqlSubscriptionService;
   constructor(
@@ -56,18 +57,16 @@ export class ApolloDriver {
     private readonly modules: ModulesContainer,
   ) {}
 
-  get instance() {
-    return this.apolloServer;
-  }
-
-  async start(config: ApolloDriverConfig, schema: GraphQLSchema) {
+  async start(config: GraphQLModuleOptions, schema: GraphQLSchema) {
     const httpAdapter = this.httpAdapterHost.httpAdapter;
     if (!httpAdapter) return;
-    const options: ApolloDriverConfig = {
+    const options: GraphQLModuleOptions = {
       stopOnTerminationSignals: false,
       ...config,
       path: this.applyGlobalPrefix(config.path ?? "/graphql", config),
     };
+    // Only GraphQLExceptionFilter consumes the Nest Boot debug setting.
+    delete options.debug;
     const useGraphiQL = options.graphiql;
     let landingPagePlugin: ApolloServerPlugin;
     if (useGraphiQL) {
@@ -116,7 +115,7 @@ export class ApolloDriver {
     await this.apolloServer?.stop();
   }
 
-  private applyGlobalPrefix(path: string, options: ApolloDriverConfig) {
+  private applyGlobalPrefix(path: string, options: GraphQLModuleOptions) {
     const prefix =
       options.useGlobalPrefix && this.applicationConfig.getGlobalPrefix();
     return (
@@ -125,7 +124,7 @@ export class ApolloDriver {
   }
 
   private async registerExpress(
-    options: ApolloDriverConfig,
+    options: GraphQLModuleOptions,
     schema: GraphQLSchema,
   ) {
     const { path } = options;
@@ -320,7 +319,7 @@ export class ApolloDriver {
     };
   }
 
-  private wrapFormatErrorFn(options: ApolloDriverConfig) {
+  private wrapFormatErrorFn(options: GraphQLModuleOptions) {
     if (options.autoTransformHttpErrors === false) {
       return;
     }
@@ -396,8 +395,8 @@ export class ApolloDriver {
   }
 
   private wrapContextResolver(
-    targetOptions: ApolloDriverConfig,
-    originalOptions: ApolloDriverConfig = { ...targetOptions },
+    targetOptions: GraphQLModuleOptions,
+    originalOptions: GraphQLModuleOptions = { ...targetOptions },
   ) {
     if (!targetOptions.context) {
       targetOptions.context = async (contextOrRequest) => {

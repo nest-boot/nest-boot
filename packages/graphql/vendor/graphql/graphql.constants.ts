@@ -13,7 +13,7 @@ export const CLASS_TYPE_METADATA = "graphql:class_type";
 
 export const HIDE_FIELD_METADATA = "graphql:hide_field";
 export const FIELD_TYPENAME = "__resolveType";
-export const GRAPHQL_MODULE_OPTIONS = "GqlModuleOptions";
+export const GRAPHQL_MODULE_OPTIONS = Symbol("GRAPHQL_MODULE_OPTIONS");
 export const SUBSCRIPTION_TYPE = "Subscription";
 
 export const GRAPHQL_SDL_FILE_HEADER = `\

@@ -1,6 +1,6 @@
 # GraphQL runtime
 
-The GraphQL runtime and Apollo Server driver in `vendor` are adapted
+The GraphQL runtime and Apollo Server integration in `vendor` are adapted
 from [nestjs/graphql](https://github.com/nestjs/graphql/tree/c26cc050).
 The implementation incorporates changes from the local fork at `d20b0617`.
 It scopes metadata to schema builds, discovers types from resolvers and

@@ -8,7 +8,7 @@ import {
   SCALAR_TYPE_METADATA,
 } from "../graphql.constants.js";
 import { ScalarsTypeMap } from "../interfaces/index.js";
-import { GqlModuleOptions } from "../interfaces/gql-module-options.interface.js";
+import { GraphQLModuleOptions } from "../interfaces/graphql-module-options.interface.js";
 import { createScalarType } from "../utils/scalar-types.utils.js";
 import { BaseExplorerService } from "./base-explorer.service.js";
 
@@ -17,7 +17,7 @@ export class ScalarsExplorerService extends BaseExplorerService {
   constructor(
     private readonly modulesContainer: ModulesContainer,
     @Inject(GRAPHQL_MODULE_OPTIONS)
-    private readonly gqlOptions: GqlModuleOptions,
+    private readonly gqlOptions: GraphQLModuleOptions | null,
   ) {
     super();
   }
@@ -25,7 +25,7 @@ export class ScalarsExplorerService extends BaseExplorerService {
   getScalarsMap(): ScalarsTypeMap[] {
     const modules = this.getModules(
       this.modulesContainer,
-      this.gqlOptions.include || [],
+      this.gqlOptions?.include || [],
     );
     return this.flatMap<ScalarsTypeMap>(modules, (instance) =>
       this.filterScalar(instance),

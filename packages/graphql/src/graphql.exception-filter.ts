@@ -11,10 +11,12 @@ import {
 import { BaseExceptionFilter } from "@nestjs/core";
 import { GraphQLError } from "graphql";
 
-import { GqlExceptionFilter } from "#engine/graphql/index.js";
+import {
+  type GqlExceptionFilter,
+  GRAPHQL_MODULE_OPTIONS,
+  type GraphQLModuleOptions,
+} from "#engine/graphql/index.js";
 
-import { MODULE_OPTIONS_TOKEN } from "./graphql.constants.js";
-import type { GraphQLModuleOptions } from "./types/graphql-module-options.type.js";
 import { getExceptionMessage } from "./utils/get-exception-message.util.js";
 import { getValidationErrors } from "./utils/get-validation-errors.util.js";
 
@@ -41,7 +43,7 @@ export class GraphQLExceptionFilter
   constructor(
     private readonly logger: Logger,
     @Optional()
-    @Inject(MODULE_OPTIONS_TOKEN)
+    @Inject(GRAPHQL_MODULE_OPTIONS)
     options?: GraphQLModuleOptions | null,
   ) {
     super();

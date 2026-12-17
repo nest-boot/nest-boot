@@ -12,8 +12,10 @@ import {
   ValidationContext,
   ValidationRule,
 } from "graphql";
-import type { GraphQLWsSubscriptionsConfig } from "../../graphql/index.js";
-import type { ApolloDriverConfig } from "../interfaces/index.js";
+import type {
+  GraphQLModuleOptions,
+  GraphQLWsSubscriptionsConfig,
+} from "../../graphql/index.js";
 
 /**
  * The "graphql-ws" configuration, plus the graphql-ws server options it does
@@ -62,7 +64,7 @@ const NoIntrospection: ValidationRule = (context: ValidationContext) => ({
 
 /** Apply Apollo's validation and error settings to operations served by graphql-ws. */
 export function createSubscriptionConfig(
-  options: ApolloDriverConfig,
+  options: GraphQLModuleOptions,
   config: GraphQLWsServerConfig,
 ): GraphQLWsSubscriptionsConfig {
   const production = (options.nodeEnv ?? process.env.NODE_ENV) === "production";
@@ -80,7 +82,7 @@ export function createSubscriptionConfig(
 
 function createGraphQLWsValidation(
   introspectionEnabled: boolean,
-  validationRules: ApolloDriverConfig["validationRules"],
+  validationRules: GraphQLModuleOptions["validationRules"],
   config: GraphQLWsServerConfig,
 ): GraphQLWsServerConfig {
   const introspectionRules = introspectionEnabled ? [] : [NoIntrospection];
@@ -120,7 +122,7 @@ function createGraphQLWsValidation(
 }
 
 function createGraphQLWsErrorFormatting(
-  formatError: ApolloDriverConfig["formatError"],
+  formatError: GraphQLModuleOptions["formatError"],
   config: GraphQLWsServerConfig,
 ): GraphQLWsServerConfig {
   if (!formatError) {
