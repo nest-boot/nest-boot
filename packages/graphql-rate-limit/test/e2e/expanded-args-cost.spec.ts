@@ -20,6 +20,7 @@ import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
+import { sseEvents } from "../sse-events.fixture.js";
 
 @ObjectType()
 class Summary {
@@ -289,10 +290,22 @@ it("checks expanded arguments before resolving each subscription event", async (
       return response.text;
     };
     resolvedSummary.mockClear();
-    expect(await subscribe(5)).toContain("TOO_MANY_REQUESTS");
+    const rejected = await subscribe(5);
+    expect(rejected).toContain("TOO_MANY_REQUESTS");
+    const base = { requestedQueryCost: 3, actualQueryCost: 3 };
+    expect(sseEvents(rejected)).toMatchObject([
+      { extensions: { cost: base } },
+      { extensions: { cost: base } },
+    ]);
     expect(resolvedSummary).not.toHaveBeenCalled();
     update.mockClear();
-    expect(await subscribe(3)).not.toContain("errors");
+    const expanded = await subscribe(3);
+    expect(expanded).not.toContain("errors");
+    const full = { requestedQueryCost: 7, actualQueryCost: 7 };
+    expect(sseEvents(expanded)).toMatchObject([
+      { extensions: { cost: full } },
+      { extensions: { cost: full } },
+    ]);
     expect(update.mock.calls.map(([input]) => input.points)).toEqual([
       3, 4, 3, 4,
     ]);

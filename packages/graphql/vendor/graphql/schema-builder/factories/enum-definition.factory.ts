@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { Injectable } from "@nestjs/common";
 import { GraphQLEnumType, GraphQLEnumValueConfigMap } from "graphql";
 import { GraphQLEnumOptions } from "../../interfaces/graphql-feature-options.interface.js";
@@ -15,7 +16,21 @@ export class EnumDefinitionFactory {
     private readonly astDefinitionNodeFactory: AstDefinitionNodeFactory,
   ) {}
 
-  public create(options: GraphQLEnumOptions): EnumDefinition {
+  createAll(options: GraphQLEnumOptions[]): EnumDefinition[] {
+    const definitions = new Map<object, GraphQLEnumOptions>();
+    for (const item of options) {
+      const existing = definitions.get(item.type);
+      if (existing && !isDeepStrictEqual(existing, item)) {
+        throw new Error(
+          `Conflicting GraphQL enum definitions for ${item.name}`,
+        );
+      }
+      definitions.set(item.type, item);
+    }
+    return Array.from(definitions.values(), (item) => this.create(item));
+  }
+
+  private create(options: GraphQLEnumOptions): EnumDefinition {
     return {
       enumRef: options.type,
       type: new GraphQLEnumType({

@@ -55,10 +55,7 @@ const createGraphQLProject = async () => {
   await writeFile(
     join(root, "state.ts"),
     `
-    import { createDynamicEnumType } from "@nest-boot/graphql";
-    export const Status = createDynamicEnumType({
-      name: "Status", description: "Widget status."
-    });
+    export const Status = Object.freeze<Record<string, string>>({});
     export const events: string[] = [];
   `,
   );
@@ -67,13 +64,13 @@ const createGraphQLProject = async () => {
     `
     import { Module, SetMetadata } from "@nestjs/common";
     import { NestFactory } from "@nestjs/core";
-    import { DynamicEnumRegistry, GraphQLModule, createDynamicResolver } from "@nest-boot/graphql";
+    import { GraphQLModule, createDynamicResolver } from "@nest-boot/graphql";
     import { WidgetResolver } from "./resolver.js";
     import { statuses } from "./model.js";
     import { events, Status } from "./state.js";
 
     @Module({
-      imports: [GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false })],
+      imports: [GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }), GraphQLModule.forFeature({ enums: [{ type: Status, name: "Status", description: "Widget status.", values: statuses }] })],
       providers: [createDynamicResolver(WidgetResolver, [SetMetadata("fixture", true)])],
     })
     class AppModule {
@@ -82,9 +79,7 @@ const createGraphQLProject = async () => {
     }
 
     export async function createApp() {
-      const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
-      app.get(DynamicEnumRegistry).register(Status, statuses);
-      return app;
+      return NestFactory.create(AppModule, { logger: false, abortOnError: false });
     }
   `,
   );

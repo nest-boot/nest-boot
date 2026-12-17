@@ -5,10 +5,11 @@ import {
   type GraphQLSchema,
 } from "graphql";
 
+import { SUBSCRIPTION_EXECUTION_HOOKS } from "#engine/graphql/subscription-execution-hooks.js";
+
 import {
   FIELD_COST_RESERVATION_HANDLERS,
   PREPARED_ARGS_EXTENSION,
-  SUBSCRIPTION_EXECUTION_HOOKS,
 } from "../graphql.constants.js";
 import type { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
 import type { FieldArgsTransform } from "../types/field-args-transform.type.js";

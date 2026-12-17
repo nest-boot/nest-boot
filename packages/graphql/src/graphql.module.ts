@@ -2,7 +2,6 @@ import { Module } from "@nestjs/common";
 
 import { GraphQLFeatureModule } from "#engine/graphql/graphql-feature.module.js";
 
-import { DynamicEnumModule } from "./dynamic-enum.module.js";
 import { ConfigurableModuleClass } from "./graphql.module-definition.js";
 import { GraphQLCoreModule } from "./graphql-core.module.js";
 
@@ -12,8 +11,8 @@ import { GraphQLCoreModule } from "./graphql-core.module.js";
  * Provides code-first schema generation, GraphiQL support, and global exception filtering.
  */
 @Module({
-  imports: [GraphQLCoreModule, DynamicEnumModule],
-  exports: [GraphQLCoreModule, DynamicEnumModule],
+  imports: [GraphQLCoreModule],
+  exports: [GraphQLCoreModule],
 })
 export class GraphQLModule extends ConfigurableModuleClass {
   /** Declares additional schema types and enums in this feature. */

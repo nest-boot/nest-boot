@@ -82,11 +82,11 @@ for await (const event of events) {
 }
 ```
 
-退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Apollo 操作校验。启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。每个通过订阅过滤器的事件都会在执行 Resolver 前扣除完整的查询成本，运行时参数展开产生的额外成本也计入该事件。各事件独立应用 `maxComplexity`，共享客户端的限流额度。额度不足时，当前事件返回 `TOO_MANY_REQUESTS`，订阅保持连接。
+退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Apollo 操作校验。启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。每个通过订阅过滤器的事件都会在执行 Resolver 前扣除完整的查询成本，运行时参数展开产生的额外成本也计入该事件。各事件独立应用 `maxComplexity`，共享客户端的限流额度。额度不足时，当前事件返回 `TOO_MANY_REQUESTS`，订阅保持连接。每个事件都通过 `extensions.cost` 返回本次成本和扣费后的剩余额度。基础额度不足时，`actualQueryCost` 为 0。若参数展开时才超限，则保留已扣的成本。
 
 ## Schema 建模规范
 
-> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `GraphQLEnumOptions`。`@nest-boot/graphql` 重写的 `@Field`、`@Query`、`@Mutation` 与 `@ResolveField` 会自动根据返回类型挂载复杂度估算器；同时 `@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及枚举成员都必须提供非空的 `description`。
+> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `GraphQLEnumOptions`。`@nest-boot/graphql` 重写的 `@Field`、`@Query`、`@Mutation` 与 `@ResolveField` 会自动根据返回类型挂载复杂度估算器；同时 `@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及静态枚举成员都必须提供非空的 `description`。
 
 ### 注册枚举类型
 
@@ -130,30 +130,48 @@ export class IssueModule {}
 
 ### 动态枚举
 
-在模块顶层声明类型，在字段上使用 `@Field(() => OwnerType)`。负责收集成员的模块需要导入 `DynamicEnumModule`，并在生成 schema 前为每个应用注册一次完整的 `GraphQLEnumValueConfigMap`。枚举类型需要描述，成员描述可选。
+在模块顶层声明一个稳定的对象，供 `@Field(() => OwnerType)` 和枚举定义的 `type` 共同引用。通过 `forFeatureAsync()` 注入当前应用的成员目录，返回完整的 `values`。成员使用 `GraphQLEnumValueConfigMap`，描述可选。同一引用可以重复提供等价的定义，定义冲突时 schema 构建失败。
 
 ```typescript
-import {
-  createDynamicEnumType,
-  DynamicEnumModule,
-  DynamicEnumRegistry,
-} from "@nest-boot/graphql";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
+import type { GraphQLEnumValueConfigMap } from "graphql";
 
-export const OwnerType = createDynamicEnumType({
-  name: "OwnerType",
-  description: "Resources that can own a record.",
-});
+export const OwnerType = Object.freeze<Record<string, string>>({});
 
-@Module({ imports: [DynamicEnumModule] })
-export class OwnerModule {
-  constructor(dynamicEnumRegistry: DynamicEnumRegistry) {
-    dynamicEnumRegistry.register(OwnerType, {
-      ISSUE: { value: "Issue", description: "An issue." },
-      PROJECT: { value: "Project" },
-    });
-  }
-}
+@Module({
+  providers: [
+    {
+      provide: "OWNER_VALUES",
+      useValue: {
+        ISSUE: { value: "Issue", description: "An issue." },
+        PROJECT: { value: "Project" },
+      },
+    },
+  ],
+  exports: ["OWNER_VALUES"],
+})
+class OwnerCatalogModule {}
+
+@Module({
+  imports: [
+    GraphQLModule.forFeatureAsync({
+      imports: [OwnerCatalogModule],
+      inject: ["OWNER_VALUES"],
+      useFactory: (values: GraphQLEnumValueConfigMap) => ({
+        enums: [
+          {
+            type: OwnerType,
+            name: "OwnerType",
+            description: "Resources that can own a record.",
+            values,
+          },
+        ],
+      }),
+    }),
+  ],
+})
+export class OwnerModule {}
 ```
 
 每个应用独立保存成员，同一进程中的多个应用可以使用不同的成员集合。GraphQL 将 `ISSUE` 解析为 `"Issue"`，并在输出时转回 `ISSUE`。TypeScript 属性使用 `string`。Service 直接调用时，按当前应用的业务目录校验成员。若 schema 引用了没有成员的枚举，构建会失败。
@@ -350,7 +368,7 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 
 ### `extensions.cost` 响应结构
 
-每次 GraphQL 响应都会在 `extensions.cost` 中返回本次请求的预估成本、实际结算成本与当前漏桶水位：
+启用 `GraphQLRateLimitModule` 后，返回数据的查询和变更以及每个执行的订阅事件都会携带 `extensions.cost`。在执行前被拒绝的操作（例如未通过校验的请求）可能没有该字段。下面是查询的响应示例。
 
 ```json
 {

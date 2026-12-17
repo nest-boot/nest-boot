@@ -1,11 +1,12 @@
 /** Filter subscription events while forwarding cancellation to the source iterator. */
 export async function createAsyncIterator<T>(
-  source: Promise<AsyncIterableIterator<T> | Error>,
+  source: Promise<AsyncIterable<T> | Error>,
   filter: (payload: T) => boolean | Promise<boolean>,
 ): Promise<AsyncIterableIterator<T>> {
-  const iterator = await source;
+  const iterable = await source;
   // Preserve errors returned by Nest exception filters before wrapping the stream.
-  if (iterator instanceof Error) throw iterator;
+  if (iterable instanceof Error) throw iterable;
+  const iterator = iterable[Symbol.asyncIterator]();
   return {
     async next() {
       for (;;) {

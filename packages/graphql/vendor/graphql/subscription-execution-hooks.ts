@@ -10,4 +10,12 @@ export interface SubscriptionExecutionHooks {
     original: Record<string, unknown>,
     prepared: Record<string, unknown>,
   ): Promise<void>;
+  /** Returns the extensions for the event just executed. */
+  extensions(): Record<string, unknown>;
 }
+
+// graphql-js executes subscription events outside Apollo's field hooks.
+export const SUBSCRIPTION_EXECUTION_HOOKS = new WeakMap<
+  object,
+  SubscriptionExecutionHooks
+>();

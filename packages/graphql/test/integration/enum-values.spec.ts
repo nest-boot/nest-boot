@@ -3,18 +3,13 @@ import { graphql, isEnumType } from "graphql";
 
 import {
   Args,
-  createDynamicEnumType,
-  DynamicEnumRegistry,
   GraphQLModule,
   GraphQLSchemaHost,
   Query,
   Resolver,
 } from "../../src/index.js";
 
-const OwnerType = createDynamicEnumType({
-  name: "OwnerType",
-  description: "Resources that can own a record.",
-});
+const OwnerType = Object.freeze<Record<string, string>>({});
 
 @Resolver()
 class OwnerResolver {
@@ -29,15 +24,26 @@ class OwnerResolver {
 
 it("uses native enum values for inputs and outputs without requiring member descriptions", async () => {
   const module = await Test.createTestingModule({
-    imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      GraphQLModule.forFeature({
+        enums: [
+          {
+            type: OwnerType,
+            name: "OwnerType",
+            description: "Resources that can own a record.",
+            values: {
+              ISSUE: { value: "Issue", description: "An issue." },
+              PROJECT: { deprecationReason: "Use ISSUE." },
+            },
+          },
+        ],
+      }),
+    ],
     providers: [OwnerResolver],
   }).compile();
   const app = module.createNestApplication();
   try {
-    app.get(DynamicEnumRegistry).register(OwnerType, {
-      ISSUE: { value: "Issue", description: "An issue." },
-      PROJECT: { deprecationReason: "Use ISSUE." },
-    });
     await app.init();
     const schema = app.get(GraphQLSchemaHost).schema;
     const type = schema.getType("OwnerType");
@@ -56,12 +62,4 @@ it("uses native enum values for inputs and outputs without requiring member desc
   } finally {
     await app.close();
   }
-});
-
-it("rejects duplicate registrations", () => {
-  const registry = new DynamicEnumRegistry();
-  registry.register(OwnerType, { PROJECT: {} });
-  expect(() => {
-    registry.register(OwnerType, { ISSUE: {} });
-  }).toThrow("Duplicate dynamic enum registration: OwnerType");
 });

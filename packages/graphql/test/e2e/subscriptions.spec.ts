@@ -1,4 +1,4 @@
-import { EventEmitter, on } from "node:events";
+import { EventEmitter, on, once } from "node:events";
 
 import { type INestApplication, UseGuards } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -42,9 +42,13 @@ describe("GraphQL over SSE", () => {
       filter: (value: number) => value > 1,
       resolve: (value: number) => value * 2,
     })
-    async *updated(@Context("start") start: number) {
-      yield 1;
-      yield start;
+    updated(@Context("start") start: number): AsyncIterable<number> {
+      return {
+        async *[Symbol.asyncIterator]() {
+          yield 1;
+          yield start;
+        },
+      };
     }
 
     @Subscription(() => Int, { resolve: ([value]: [number]) => value })
@@ -97,7 +101,7 @@ describe("GraphQL over SSE", () => {
     expect(page).toContain("\\u003c/script>");
   });
 
-  it("runs Apollo hooks, Nest guards and filters with the HTTP context", async () => {
+  it("runs hooks, guards and filters on an AsyncIterable without a next method", async () => {
     canActivate.mockClear();
     const client = createClient({
       url,
@@ -146,6 +150,31 @@ describe("GraphQL over SSE", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
+  it("negotiates the SSE charset and respects the preferred media type", async () => {
+    const post = (accept: string, query: string) =>
+      fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-start": "2", accept },
+        body: JSON.stringify({ query }),
+      });
+    const streamed = await post(
+      "Text/Event-Stream; charset=UTF-8",
+      "subscription { updated }",
+    );
+    expect(await streamed.text()).toContain('"updated":4');
+    const json = await post(
+      "application/json, text/event-stream;q=0.1",
+      "{ count }",
+    );
+    expect(await json.json()).toEqual({ data: { count: 0 } });
+    const rejected = await post(
+      "text/event-stream;q=0",
+      "mutation { increment }",
+    );
+    expect(rejected.status).toBe(406);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
   it("rejects unsupported methods and media types before calling the resolver", async () => {
     const headers = { accept: "text/event-stream" };
     expect((await fetch(url, { headers })).status).toBe(406);
@@ -191,5 +220,49 @@ describe("GraphQL over SSE", () => {
     await vi.waitFor(() => {
       expect(source.listenerCount("change")).toBe(0);
     });
+  });
+});
+
+it("closes a source that opens after application shutdown", async () => {
+  const source = new EventEmitter();
+  const started = once(source, "started");
+  const opened = once(source, "opened");
+  @Resolver()
+  class DeferredResolver {
+    @Query(() => Int)
+    count() {
+      return 0;
+    }
+
+    @Subscription(() => Int)
+    async watch() {
+      source.emit("started");
+      await once(source, "release");
+      const stream = on(source, "change");
+      source.emit("opened");
+      return stream;
+    }
+  }
+  const module = await Test.createTestingModule({
+    imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+    providers: [DeferredResolver],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  await app.listen(0, "127.0.0.1");
+  const response = fetch((await app.getUrl()) + "/graphql", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "text/event-stream",
+    },
+    body: JSON.stringify({ query: "subscription { watch }" }),
+  });
+  await started;
+  await app.close();
+  source.emit("release");
+  await opened;
+  await (await response).text();
+  await vi.waitFor(() => {
+    expect(source.listenerCount("change")).toBe(0);
   });
 });

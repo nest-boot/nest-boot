@@ -51,15 +51,28 @@ class CatalogResolver {
  * Compiles one application sharing the resolver and interface.
  * @param implementation - Concrete type for this application.
  * @param permission - GraphQL name of the read permission.
+ * @param shared - Optional name registered by a second feature.
  * @returns Independent GraphQL schema.
  */
-async function build(implementation: typeof Article, permission: string) {
+async function build(
+  implementation: typeof Article,
+  permission: string,
+  shared?: string,
+) {
   const ref = await Test.createTestingModule({
     imports: [
       GraphQLSchemaBuilderModule,
       GraphQLModule.forFeature({
         types: [implementation],
-        enums: [{ type: unused, name: "Unused" }],
+        enums: shared
+          ? [
+              {
+                type: access,
+                name: "Access",
+                values: { [shared]: { value: "read" } },
+              },
+            ]
+          : [{ type: unused, name: "Unused" }],
       }),
       GraphQLModule.forFeatureAsync({
         useFactory: async () => ({
@@ -101,3 +114,20 @@ it("isolates registrations when two applications compile shared declarations con
     expect(schema.getType("Unused")).toBeUndefined();
   }
 });
+
+it("allows equivalent enum definitions across features", async () => {
+  const schema = await build(Article, "READ", "READ");
+  expect(schema.getType("Access")).toBeDefined();
+});
+
+it.each([
+  ["READ", "VIEW"],
+  ["VIEW", "READ"],
+])(
+  "rejects conflicting members %s and %s for a shared enum",
+  async (first, second) => {
+    await expect(build(Article, first, second)).rejects.toThrow(
+      "Conflicting GraphQL enum definitions for Access",
+    );
+  },
+);

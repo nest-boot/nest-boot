@@ -1,15 +1,19 @@
-import { mixinUser } from "@nest-boot/auth";
+import { AuthModule, mixinUser } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import {
-  DynamicEnumModule,
-  DynamicEnumRegistry,
+  GraphQLModule,
+  GraphQLSchemaBuilderModule,
+  GraphQLSchemaFactory,
   ObjectType,
+  Query,
+  Resolver,
 } from "@nest-boot/graphql";
 import { ConnectionBuilder } from "@nest-boot/graphql-connection";
-import { DiscoveryModule } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
+import { type GraphQLSchema, isEnumType } from "graphql";
 
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "../../src/custom-view.constants.js";
+import { CustomViewModule } from "../../src/custom-view.module.js";
 import {
   CustomViewResourceType,
   UserCustomViewResourceType,
@@ -35,14 +39,32 @@ class OtherTaskConnection extends definition.Connection {}
 const task = describeViewResource(TaskConnection);
 const archive = describeViewResource(ArchiveConnection);
 
+@Resolver()
+class ResourceResolver {
+  @Query(() => CustomViewResourceType)
+  resource() {
+    return "TASK";
+  }
+}
+
 const compile = (...resources: (typeof task)[]) =>
   Test.createTestingModule({
-    imports: [DiscoveryModule, DynamicEnumModule],
+    imports: [
+      CustomViewModule,
+      GraphQLSchemaBuilderModule,
+      GraphQLModule.forFeature({
+        types: resources.some((resource) => resource.scope === "workspace")
+          ? [UserCustomViewResourceType, WorkspaceCustomViewResourceType]
+          : [UserCustomViewResourceType],
+      }),
+    ],
     providers: [
-      CustomViewRegistryService,
       { provide: CUSTOM_VIEW_FEATURE_RESOURCES, useValue: resources },
     ],
-  }).compile();
+  })
+    .overrideModule(AuthModule)
+    .useModule(class MockAuthModule {})
+    .compile();
 
 it("rejects distinct connections with the same resource key", async () => {
   await expect(
@@ -54,22 +76,18 @@ it("isolates user and workspace resource enums across applications", async () =>
   const first = await compile(task, { ...archive, scope: "workspace" });
   const second = await compile(archive);
   try {
-    const members = (
-      app: typeof first,
-      type: typeof CustomViewResourceType,
-    ) => {
-      const definition = app
-        .get(DynamicEnumRegistry)
-        .enums.find((item) => item.type === type);
-      assert(definition?.values);
-      return Object.keys(definition.values);
+    const members = (schema: GraphQLSchema, name: string) => {
+      const type = schema.getType(name);
+      assert(isEnumType(type));
+      return type.getValues().map((member) => member.name);
     };
-    expect(members(first, CustomViewResourceType)).toEqual(["ARCHIVE", "TASK"]);
-    expect(members(first, UserCustomViewResourceType)).toEqual(["TASK"]);
-    expect(members(first, WorkspaceCustomViewResourceType)).toEqual([
-      "ARCHIVE",
-    ]);
-    expect(members(second, UserCustomViewResourceType)).toEqual(["ARCHIVE"]);
+    const a = await first.get(GraphQLSchemaFactory).create([ResourceResolver]);
+    const b = await second.get(GraphQLSchemaFactory).create([ResourceResolver]);
+    expect(members(a, "CustomViewResourceType")).toEqual(["ARCHIVE", "TASK"]);
+    expect(members(a, "UserCustomViewResourceType")).toEqual(["TASK"]);
+    expect(members(a, "WorkspaceCustomViewResourceType")).toEqual(["ARCHIVE"]);
+    expect(members(b, "UserCustomViewResourceType")).toEqual(["ARCHIVE"]);
+    expect(b.getType("WorkspaceCustomViewResourceType")).toBeUndefined();
     expect(() =>
       second.get(CustomViewRegistryService).require("workspace", "ARCHIVE"),
     ).toThrow("Unknown custom view resource");

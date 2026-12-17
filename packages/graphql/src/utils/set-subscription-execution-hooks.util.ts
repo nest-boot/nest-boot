@@ -1,5 +1,7 @@
-import { SUBSCRIPTION_EXECUTION_HOOKS } from "../graphql.constants.js";
-import type { SubscriptionExecutionHooks } from "../interfaces/subscription-execution-hooks.interface.js";
+import {
+  SUBSCRIPTION_EXECUTION_HOOKS,
+  type SubscriptionExecutionHooks,
+} from "#engine/graphql/subscription-execution-hooks.js";
 
 /**
  * Attaches execution hooks to a subscription during Apollo operation setup.

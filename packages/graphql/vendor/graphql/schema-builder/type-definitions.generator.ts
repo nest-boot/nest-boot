@@ -27,9 +27,7 @@ export class TypeDefinitionsGenerator {
   ) {
     const storage = this.typeDefinitionsStorage;
     storage.clear();
-    storage.addEnums(
-      enums.map((item) => this.enumDefinitionFactory.create(item)),
-    );
+    storage.addEnums(this.enumDefinitionFactory.createAll(enums));
     storage.addUnions(
       TypeMetadataStorage.getUnionsMetadata().map((item) =>
         this.unionDefinitionFactory.create(item),

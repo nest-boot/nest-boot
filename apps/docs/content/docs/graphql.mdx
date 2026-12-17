@@ -82,11 +82,11 @@ for await (const event of events) {
 }
 ```
 
-Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens. With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without consuming points. Each event that passes the subscription filter consumes the full selection cost before its resolver runs. Argument expansion adds to that event’s cost. Events share the client’s rate limit bucket and each has its own `maxComplexity` limit. If the bucket cannot cover an event, the stream reports `TOO_MANY_REQUESTS` for that event and stays open.
+Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens. With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without consuming points. Each event that passes the subscription filter consumes the full selection cost before its resolver runs. Argument expansion adds to that event’s cost. Events share the client’s rate limit bucket and each has its own `maxComplexity` limit. If the bucket cannot cover an event, the stream reports `TOO_MANY_REQUESTS` for that event and stays open. Each event reports its own `extensions.cost` and remaining balance. If the initial charge is rejected, `actualQueryCost` is zero. A rejected argument expansion retains any points already spent on the event.
 
 ## Schema Modeling
 
-> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and enum member.
+> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and static enum member.
 
 ### Registering Enums
 
@@ -130,30 +130,48 @@ export class IssueModule {}
 
 ### Dynamic enums
 
-Declare the type once at module scope and use it in `@Field(() => OwnerType)`. Import `DynamicEnumModule` in the module that collects members. Before schema generation, register the complete `GraphQLEnumValueConfigMap` once per application. The enum needs a description. Member descriptions are optional.
+Use one object as the reference for both `@Field(() => OwnerType)` and the enum definition’s `type`. Inject the current application’s catalog with `forFeatureAsync()` and return its complete `values` map. Member descriptions in `GraphQLEnumValueConfigMap` are optional. Repeated definitions for the same reference must agree or schema generation fails.
 
 ```typescript
-import {
-  createDynamicEnumType,
-  DynamicEnumModule,
-  DynamicEnumRegistry,
-} from "@nest-boot/graphql";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
+import type { GraphQLEnumValueConfigMap } from "graphql";
 
-export const OwnerType = createDynamicEnumType({
-  name: "OwnerType",
-  description: "Resources that can own a record.",
-});
+export const OwnerType = Object.freeze<Record<string, string>>({});
 
-@Module({ imports: [DynamicEnumModule] })
-export class OwnerModule {
-  constructor(dynamicEnumRegistry: DynamicEnumRegistry) {
-    dynamicEnumRegistry.register(OwnerType, {
-      ISSUE: { value: "Issue", description: "An issue." },
-      PROJECT: { value: "Project" },
-    });
-  }
-}
+@Module({
+  providers: [
+    {
+      provide: "OWNER_VALUES",
+      useValue: {
+        ISSUE: { value: "Issue", description: "An issue." },
+        PROJECT: { value: "Project" },
+      },
+    },
+  ],
+  exports: ["OWNER_VALUES"],
+})
+class OwnerCatalogModule {}
+
+@Module({
+  imports: [
+    GraphQLModule.forFeatureAsync({
+      imports: [OwnerCatalogModule],
+      inject: ["OWNER_VALUES"],
+      useFactory: (values: GraphQLEnumValueConfigMap) => ({
+        enums: [
+          {
+            type: OwnerType,
+            name: "OwnerType",
+            description: "Resources that can own a record.",
+            values,
+          },
+        ],
+      }),
+    }),
+  ],
+})
+export class OwnerModule {}
 ```
 
 Each application owns its members, so applications in the same process can expose different values. GraphQL parses `ISSUE` as `"Issue"` and serializes it back to `ISSUE`. Use `string` for the TypeScript property. Check membership in application services against the domain catalog. A schema that references an enum with no members fails to build.
@@ -350,7 +368,7 @@ You can customize costs on non-connection fields with `@Field(() => ..., { compl
 
 ### `extensions.cost` Response Envelope
 
-Every GraphQL response includes the calculated query cost and remaining leaky-bucket capacity under `extensions.cost`:
+With `GraphQLRateLimitModule` enabled, queries and mutations that return data and each executed subscription event include `extensions.cost`. Operations rejected before execution, such as validation failures, can omit it. This example shows a query response.
 
 ```json
 {

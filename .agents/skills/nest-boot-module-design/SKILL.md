@@ -44,11 +44,11 @@ Application and library controllers, resolvers, processors, schedulers, commands
 
 Import `NestFactory` from `@nestjs/core` for HTTP applications. HTTP and CLI entry points can use the same `AppModule`. To enable `nb repl`, import `ReplModule` from `@nest-boot/repl` in `src/cli.ts` and call `await CommandFactory.run([AppModule, ReplModule])`.
 
-- **Schema fixed at startup.** For an owner enum, collect the owners contributed by modules actually registered through `forFeature`, deduplicate repeated registrations, and reject distinct names that map to the same GraphQL member. Before schema generation, call `DynamicEnumRegistry.register` with the shared reference and the application’s final member map. Fields must use the same reference. See the [GraphQL enum guide](../nest-boot-graphql/references/inputs-enums-and-relations.md).
+- **Schema fixed at startup.** For an owner enum, collect the owners contributed by modules actually registered through `forFeature`, deduplicate repeated registrations, and reject distinct names that map to the same GraphQL member. Return the shared reference and the application’s complete `values` map in `GraphQLModule.forFeatureAsync()`. Fields must use the same reference. See the [GraphQL enum guide](../nest-boot-graphql/references/inputs-enums-and-relations.md).
 - **Resolver registration.** Register the original resolver class by default. If one registration needs additional class decorators, decorate a subclass before Nest scans it. When only authorization policy varies, a fixed guard can inject the policy and evaluate it for the current request.
 - **Runtime state.** One app can serve many requests, workspaces and database connections. Keep permission decisions, loaders and transactions in their respective scopes. The component owning a stream or connection still closes it on shutdown.
 
-Use Nest testing modules for isolated DI graphs. Use fresh processes when testing different code-first schemas because GraphQL metadata can outlive the Nest container.
+Use Nest testing modules for isolated DI graphs. Compile independent code-first schemas in the same process to verify that features and enum members stay scoped to each application.
 
 ## Test Organization
 

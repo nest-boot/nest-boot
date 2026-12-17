@@ -58,7 +58,7 @@ Default budgets (modeled on Shopify's GraphQL Admin API):
   - `Connection`: reserves `(2 + filterCost) + limit * (1 + childComplexity)` before execution, then settles to `(2 + filterCost) + edges.length` and refunds unused points to the bucket.
   - `Count`: `10 + filterCost`.
 - Opening a subscription checks the complexity limit without spending points. Each event that passes the filter pays the full selection cost plus any extra cost from expanded arguments. Apply `maxComplexity` separately to each event and use the same client bucket across events.
-- Successful queries and mutations expose `extensions.cost` (`requestedQueryCost`, `actualQueryCost`, `throttleStatus`).
+- Successful queries, mutations and individual subscription events expose `extensions.cost` (`requestedQueryCost`, `actualQueryCost`, `throttleStatus`).
 - Custom field costs can be declared via `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`, `@Complexity({ value, multipliers })`, or `defineComplexity(ReturnType, estimator)`.
 
 ## Operation Logging (`@nest-boot/graphql-logger`)

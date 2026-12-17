@@ -1,16 +1,21 @@
 import {
   GraphQLModule,
   Int,
+  Mutation,
   Query,
   Resolver,
   Subscription,
 } from "@nest-boot/graphql";
+import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
+import { sseEvents } from "../sse-events.fixture.js";
 
+const mutate = vi.fn(() => 1);
+const refill = vi.fn();
 const resolve = vi.fn((value: number) => value);
 
 @Resolver()
@@ -18,6 +23,11 @@ class CounterResolver {
   @Query(() => Int)
   count() {
     return 0;
+  }
+
+  @Mutation(() => Int, { mutationComplexity: 1 })
+  increment() {
+    return mutate();
   }
 
   @Subscription(() => Int, {
@@ -29,39 +39,87 @@ class CounterResolver {
     yield 1;
     yield 2;
     yield 3;
+    refill();
+    yield 4;
   }
 }
 
-it("charges each delivered event before resolving it and skips filtered events", async () => {
+describe("subscription cost", () => {
   const driver = new MemoryGraphQLRateLimitDriver();
   const update = vi.spyOn(driver, "update");
-  const module = await Test.createTestingModule({
-    imports: [
-      GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLRateLimitModule.forRoot({
-        driver,
-        defaultComplexity: 5,
-        maxComplexity: 5,
-        maximumAvailable: 10,
-        restoreRate: 0.01,
-      }),
-    ],
-    providers: [CounterResolver],
-  }).compile();
-  const app = module.createNestApplication({ logger: false });
-  try {
+  let app: INestApplication;
+  beforeEach(() => {
+    update.mockClear();
+  });
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({ autoSchemaFile: true }),
+        GraphQLRateLimitModule.forRoot({
+          driver,
+          defaultComplexity: 5,
+          maxComplexity: 10,
+          maximumAvailable: 10,
+          restoreRate: 5,
+        }),
+      ],
+      providers: [CounterResolver],
+    }).compile();
+    app = module.createNestApplication({ logger: false });
     await app.init();
+  });
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it("rejects a mutation over SSE before spending points or executing it", async () => {
     const response = await request(app.getHttpServer())
       .post("/graphql")
-      .set("Accept", "text/event-stream")
-      .send({ query: "subscription { changed }" })
+      .set("Accept", "text/event-stream; charset=utf-8")
+      .send({ query: "mutation { increment }" })
       .expect(200);
-    expect(update.mock.calls.map(([input]) => input.points)).toEqual([5, 5, 5]);
-    expect(resolve.mock.calls.map(([value]) => value)).toEqual([1, 2]);
-    expect(response.text).toContain('"changed":1');
-    expect(response.text).toContain('"changed":2');
-    expect(response.text).toContain("TOO_MANY_REQUESTS");
-  } finally {
-    await app.close();
-  }
+    expect(response.text).toContain("BAD_REQUEST");
+    expect(mutate).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("reports independent costs for delivered, throttled and resumed events", async () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    refill.mockImplementationOnce(() => clock.mockReturnValue(now + 1000));
+    try {
+      const response = await request(app.getHttpServer())
+        .post("/graphql")
+        .set("Accept", "text/event-stream")
+        .send({ query: "subscription { changed }" })
+        .expect(200);
+      const events = sseEvents(response.text);
+      const cost = (currentlyAvailable: number, blocked = false) => ({
+        requestedQueryCost: 5,
+        actualQueryCost: blocked ? 0 : 5,
+        throttleStatus: {
+          currentlyAvailable,
+          maximumAvailable: 10,
+          restoreRate: 5,
+          blocked,
+        },
+      });
+      expect(events).toMatchObject([
+        { data: { changed: 1 }, extensions: { cost: cost(5) } },
+        { data: { changed: 2 }, extensions: { cost: cost(0) } },
+        {
+          errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }],
+          extensions: { cost: cost(0, true) },
+        },
+        { data: { changed: 4 }, extensions: { cost: cost(0) } },
+      ]);
+      expect(update.mock.calls.map(([input]) => input.points)).toEqual([
+        5, 5, 5, 5,
+      ]);
+      expect(resolve.mock.calls.map(([value]) => value)).toEqual([1, 2, 4]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
 });

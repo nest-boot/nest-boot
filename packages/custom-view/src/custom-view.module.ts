@@ -1,14 +1,43 @@
+import { GraphQLModule } from "@nest-boot/graphql";
 import type { ConnectionClass } from "@nest-boot/graphql-connection";
 import { type DynamicModule, Module } from "@nestjs/common";
 
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "./custom-view.constants.js";
 import { ConfigurableModuleClass } from "./custom-view.module-definition.js";
 import { CustomViewCoreModule } from "./custom-view-core.module.js";
+import {
+  customViewResourceTypeEnum,
+  userCustomViewResourceTypeEnum,
+  workspaceCustomViewResourceTypeEnum,
+} from "./enums/custom-view-resource-type.enum.js";
+import { CustomViewRegistryService } from "./services/custom-view-registry.service.js";
 import { UserCustomViewModule } from "./user-custom-view.module.js";
 import { describeViewResource } from "./utils/describe-view-resource.util.js";
 import { WorkspaceCustomViewModule } from "./workspace-custom-view.module.js";
 
-@Module({ imports: [CustomViewCoreModule], exports: [CustomViewCoreModule] })
+@Module({
+  imports: [
+    CustomViewCoreModule,
+    GraphQLModule.forFeatureAsync({
+      imports: [CustomViewCoreModule],
+      inject: [CustomViewRegistryService],
+      useFactory: (registry: CustomViewRegistryService) => ({
+        enums: [
+          { ...customViewResourceTypeEnum, values: registry.enumMembers() },
+          {
+            ...userCustomViewResourceTypeEnum,
+            values: registry.enumMembers("user"),
+          },
+          {
+            ...workspaceCustomViewResourceTypeEnum,
+            values: registry.enumMembers("workspace"),
+          },
+        ],
+      }),
+    }),
+  ],
+  exports: [CustomViewCoreModule],
+})
 export class CustomViewModule extends ConfigurableModuleClass {
   /**
    * Enables saved views for the supplied public list connections.

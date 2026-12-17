@@ -4,7 +4,7 @@ import {
   WorkspaceMemberService,
   WorkspaceRole,
 } from "@nest-boot/auth";
-import { DynamicEnumModule, DynamicEnumRegistry } from "@nest-boot/graphql";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module, type ModuleMetadata } from "@nestjs/common";
 import { Test, type TestingModuleOptions } from "@nestjs/testing";
@@ -15,7 +15,18 @@ import { CustomFieldDefinitionRepository } from "../src/repositories/custom-fiel
 class MockInfrastructureModule {}
 
 @Module({
-  imports: [DynamicEnumModule],
+  imports: [
+    GraphQLModule.forFeature({
+      enums: [
+        {
+          type: WorkspaceRole,
+          name: "WorkspaceRole",
+          description: "Workspace roles.",
+          values: { ADMIN: { value: "admin" } },
+        },
+      ],
+    }),
+  ],
   providers: [
     {
       provide: WorkspaceMemberService,
@@ -24,11 +35,7 @@ class MockInfrastructureModule {}
   ],
   exports: [WorkspaceMemberService],
 })
-class MockAuthModule {
-  constructor(dynamicEnumRegistry: DynamicEnumRegistry) {
-    dynamicEnumRegistry.register(WorkspaceRole, { ADMIN: { value: "admin" } });
-  }
-}
+class MockAuthModule {}
 
 /**
  * @param imports - Static or dynamic modules under test.

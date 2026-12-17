@@ -126,9 +126,10 @@ export class ApolloServerService implements OnModuleDestroy {
       ...options,
       schema,
       plugins: [
+        // Check the transport before operation hooks can reserve a budget.
+        subscriptionPlugin,
         ...(options.plugins ?? []),
         drainHttpServerPlugin,
-        subscriptionPlugin,
       ],
     });
 
@@ -141,12 +142,28 @@ export class ApolloServerService implements OnModuleDestroy {
 
     // Only match the exact path covered by the application's route middleware.
     app.all(path, (req, res, next) => {
-      if (req.headers.accept === "text/event-stream") {
+      const eventStream = "text/event-stream; charset=utf-8";
+      const accepted = req.headers.accept
+        ?.toLowerCase()
+        .includes("text/event-stream")
+        ? req.accepts(
+            "application/json",
+            "application/graphql-response+json",
+            eventStream,
+          )
+        : undefined;
+      if (accepted === false) {
+        res.sendStatus(406);
+        return;
+      }
+      if (accepted === eventStream) {
         // Apollo checks Accept after execution, which is too late for mutations.
         if (!handleSubscription || req.method !== "POST") {
           res.sendStatus(406);
           return;
         }
+        // graphql-sse expects the exact media type after negotiation.
+        req.headers.accept = "text/event-stream";
         return handleSubscription(req, res);
       }
 

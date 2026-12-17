@@ -98,7 +98,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
       request: GraphQLRequestContext<BaseContext>,
       info: GraphQLResolveInfo,
       args: Record<string, unknown>,
-      budget: Pick<CostResponse, "requestedQueryCost">,
+      budget: CostResponse,
     ) => {
       const parentTypeFields = info.parentType.getFields();
       const field = parentTypeFields[info.fieldName];
@@ -139,9 +139,12 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         // Include in-flight reservations when sibling fields execute concurrently.
         budget.requestedQueryCost += extra;
         try {
-          const status = await this.storage.subPoint(request, extra);
-          if (status.blocked) {
+          budget.throttleStatus = await this.storage.subPoint(request, extra);
+          if (budget.throttleStatus.blocked) {
             throw new GraphQLTooManyRequestsError();
+          }
+          if (info.operation?.operation === OperationTypeNode.SUBSCRIPTION) {
+            budget.actualQueryCost += extra;
           }
         } catch (error) {
           budget.requestedQueryCost -= extra;
@@ -224,44 +227,32 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         }
 
         if (operation.operation === OperationTypeNode.SUBSCRIPTION) {
-          // Each event has its own coerced variables shared by its sibling fields.
-          const budgets = new WeakMap<
-            object,
-            Pick<CostResponse, "requestedQueryCost">
-          >();
+          // SSE consumes results serially. Each event starts a fresh budget
+          // shared by that event's concurrently resolved sibling fields.
           const base = cost.requestedQueryCost;
+          let event: CostResponse;
           setSubscriptionExecutionHooks(args.contextValue, {
             onEvent: async () => {
-              const status = await this.storage.subPoint(args, base);
-              if (status.blocked) {
+              event = { requestedQueryCost: base, actualQueryCost: 0 };
+              event.throttleStatus = await this.storage.subPoint(args, base);
+              if (event.throttleStatus.blocked) {
                 throw new GraphQLTooManyRequestsError();
               }
+              event.actualQueryCost = base;
             },
-            onArgsPrepared: (info, original, expanded) => {
-              let budget = budgets.get(info.variableValues);
-              if (!budget) {
-                budget = { requestedQueryCost: base };
-                budgets.set(info.variableValues, budget);
-              }
-              return prepareReservation(args, info, original, budget).reserve(
-                expanded,
-              );
-            },
+            onArgsPrepared: (info, original, expanded) =>
+              prepareReservation(args, info, original, event).reserve(expanded),
+            extensions: () => ({ cost: event }),
           });
           return;
         }
 
-        const { blocked, currentlyAvailable, maximumAvailable, restoreRate } =
-          await this.storage.subPoint(args, cost.requestedQueryCost);
+        cost.throttleStatus = await this.storage.subPoint(
+          args,
+          cost.requestedQueryCost,
+        );
 
-        cost.throttleStatus = {
-          blocked,
-          maximumAvailable,
-          currentlyAvailable,
-          restoreRate,
-        };
-
-        if (blocked) {
+        if (cost.throttleStatus.blocked) {
           throw new GraphQLTooManyRequestsError();
         }
 
@@ -306,18 +297,10 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
           request.response.body.kind === "single" &&
           "data" in request.response.body.singleResult
         ) {
-          const { blocked, currentlyAvailable, maximumAvailable, restoreRate } =
-            await this.storage.addPoint(
-              request,
-              cost.requestedQueryCost - cost.actualQueryCost,
-            );
-
-          cost.throttleStatus = {
-            blocked,
-            maximumAvailable,
-            currentlyAvailable,
-            restoreRate,
-          };
+          cost.throttleStatus = await this.storage.addPoint(
+            request,
+            cost.requestedQueryCost - cost.actualQueryCost,
+          );
 
           request.response.body.singleResult.extensions = {
             ...request.response.body.singleResult.extensions,

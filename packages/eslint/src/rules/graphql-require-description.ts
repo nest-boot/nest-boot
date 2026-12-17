@@ -462,7 +462,7 @@ export default createRule<[], GraphqlRequireDescriptionMessageId>({
             checkEnum(entry);
           }
         }
-        if (name === "createUnionType" || name === "createDynamicEnumType") {
+        if (name === "createUnionType") {
           checkOptionsDescription(node, node.arguments[0], name);
         }
       },
