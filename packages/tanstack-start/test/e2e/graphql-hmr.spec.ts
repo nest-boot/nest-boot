@@ -18,8 +18,8 @@ const createGraphQLProject = async () => {
       join(root, "model.ts"),
       `
       import { Field, ObjectType } from "@nest-boot/graphql";
-      import { Status, setStatuses } from "./state.js";
-      setStatuses([{ name: "${status}", value: "current", description: "Current status." }]);
+      import { Status } from "./state.js";
+      export const statuses = { ${status}: { value: "current", description: "Current status." } };
 
       @ObjectType({ description: "A widget." })
       export class Widget {
@@ -56,7 +56,7 @@ const createGraphQLProject = async () => {
     join(root, "state.ts"),
     `
     import { createDynamicEnumType } from "@nest-boot/graphql";
-    export const [Status, setStatuses] = createDynamicEnumType({
+    export const Status = createDynamicEnumType({
       name: "Status", description: "Widget status."
     });
     export const events: string[] = [];
@@ -67,9 +67,10 @@ const createGraphQLProject = async () => {
     `
     import { Module, SetMetadata } from "@nestjs/common";
     import { NestFactory } from "@nestjs/core";
-    import { GraphQLModule, createDynamicResolver } from "@nest-boot/graphql";
+    import { DynamicEnumRegistry, GraphQLModule, createDynamicResolver } from "@nest-boot/graphql";
     import { WidgetResolver } from "./resolver.js";
-    import { events } from "./state.js";
+    import { statuses } from "./model.js";
+    import { events, Status } from "./state.js";
 
     @Module({
       imports: [GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false })],
@@ -80,8 +81,10 @@ const createGraphQLProject = async () => {
       onModuleDestroy() { events.push("destroy"); }
     }
 
-    export function createApp() {
-      return NestFactory.create(AppModule, { logger: false, abortOnError: false });
+    export async function createApp() {
+      const app = await NestFactory.create(AppModule, { logger: false, abortOnError: false });
+      app.get(DynamicEnumRegistry).register(Status, statuses);
+      return app;
     }
   `,
   );

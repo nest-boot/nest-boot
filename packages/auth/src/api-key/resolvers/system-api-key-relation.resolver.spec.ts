@@ -1,4 +1,5 @@
 import { ref } from "@mikro-orm/core";
+import { GraphQLEnumType } from "graphql";
 
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { mockAuthorization } from "../../../test/mock-authorization.js";
@@ -8,7 +9,6 @@ import type { UserService } from "../../core/services/user.service.js";
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
 import { SystemApiKeyRelationResolver } from "./system-api-key-relation.resolver.js";
 
 describe("SystemApiKeyRelationResolver", () => {
@@ -40,9 +40,11 @@ describe("SystemApiKeyRelationResolver", () => {
     });
     const view = new SystemApiKey(entity);
 
-    expect(resolver.permissions(view)).toEqual([
-      SystemApiKeyPermission.USER__READ,
-    ]);
+    const returnType = new GraphQLEnumType({
+      name: "SystemApiKeyPermission",
+      values: { READ: { value: "user:read" } },
+    });
+    expect(resolver.permissions(view, { returnType })).toEqual(["user:read"]);
     await expect(resolver.systemAccount(view)).resolves.toBe(account);
     await expect(resolver.createdBy(view)).resolves.toBe(creator);
     await expect(resolver.lastModifiedBy(view)).resolves.toBe(modifier);

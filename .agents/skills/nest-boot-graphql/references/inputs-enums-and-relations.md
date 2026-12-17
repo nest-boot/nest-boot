@@ -2,7 +2,7 @@
 
 ## 1. Enum Registration (`enums/*.enum.ts`)
 
-For a fixed enum, declare it in `enums/<kebab>.enum.ts` and register it in the same file. Keep the GraphQL name identical to the TypeScript identifier. If membership depends on feature registration, declare `const [OwnerType, setOwnerTypeMembers] = createDynamicEnumType({ name: "OwnerType", description: "Resources that can own a record." })` once at module scope. Use `@Field(() => OwnerType)` and call `setOwnerTypeMembers` with the full list of `{ name, value, description }` entries before each sequential schema build. Only pass an empty list when the schema omits that enum.
+For a fixed enum, declare it in `enums/<kebab>.enum.ts` and register it in the same file. Keep the GraphQL name identical to the TypeScript identifier. If membership depends on feature registration, declare `const OwnerType = createDynamicEnumType({ name: "OwnerType", description: "Resources that can own a record." })` at module scope and use `@Field(() => OwnerType)` on a `string` property. Import `DynamicEnumModule` and inject `DynamicEnumRegistry`. Call `dynamicEnumRegistry.register(OwnerType, { ISSUE: { value: "Issue" } })` once before schema generation with the application's complete `GraphQLEnumValueConfigMap`. Member descriptions are optional. Referenced enums require at least one member. Validate domain values against application services, since the declaration itself holds no members.
 
 ```ts
 import { registerEnumType } from "@nest-boot/graphql";

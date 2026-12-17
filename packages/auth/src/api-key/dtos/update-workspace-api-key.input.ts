@@ -35,5 +35,5 @@ export class UpdateWorkspaceApiKeyInput {
     description:
       "Replacement scoped workspace permissions for this API key, or null to inherit all allowed permissions of the owning member.",
   })
-  permissions?: WorkspaceApiKeyPermission[] | null;
+  permissions?: string[] | null;
 }

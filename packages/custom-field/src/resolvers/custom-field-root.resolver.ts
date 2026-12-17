@@ -16,7 +16,6 @@ import { UpdateCustomFieldDefinitionInput } from "../dtos/update-custom-field-de
 import { CustomFieldDefinition } from "../entities/custom-field-definition.entity.js";
 import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { CustomFieldService } from "../services/custom-field.service.js";
-import { getActiveWorkspaceRoles } from "../utils/get-active-workspace-roles.util.js";
 
 @Resolver(() => CustomFieldDefinition)
 export class CustomFieldRootResolver {
@@ -36,7 +35,7 @@ export class CustomFieldRootResolver {
       "Workspace roles permitted to read values of this custom field, or null when readable by all workspace roles.",
   })
   readRoles(@Parent() definition: CustomFieldDefinition) {
-    return getActiveWorkspaceRoles(definition.readRoles);
+    return this.customFieldService.activeRoles(definition.readRoles);
   }
 
   @ResolveField(() => [WorkspaceRole], {
@@ -45,7 +44,7 @@ export class CustomFieldRootResolver {
       "Workspace roles permitted to modify values of this custom field (must be a subset of `readRoles`), or null when writable by all workspace roles.",
   })
   writeRoles(@Parent() definition: CustomFieldDefinition) {
-    return getActiveWorkspaceRoles(definition.writeRoles);
+    return this.customFieldService.activeRoles(definition.writeRoles);
   }
 
   @Query(() => CustomFieldDefinition, {

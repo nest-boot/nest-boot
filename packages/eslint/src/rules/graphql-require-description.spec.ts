@@ -9,7 +9,7 @@ ruleTester.run("graphql-require-description", rule, {
     /* typescript */ `
       import { createDynamicEnumType } from "@nest-boot/graphql";
 
-      const [Owner, setMembers] = createDynamicEnumType({
+      const Owner = createDynamicEnumType({
         name: "Owner",
         description: "Registered resource owners.",
       });

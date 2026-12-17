@@ -17,7 +17,6 @@ import {
   Workspace,
   workspaceEntities,
   WorkspaceMember,
-  WorkspaceRole,
 } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import { ConnectionManager } from "@nest-boot/graphql-connection";
@@ -104,10 +103,12 @@ async function createFixture() {
     }
   };
   const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
+  const roles = new Set(["owner", "admin", "member"]);
   const service = new CustomFieldService(
     new CustomFieldDefinitionRepository(orm.em, CustomFieldDefinition),
     new ConnectionManager(em),
     orm.em,
+    { isRoleDefined: (role) => roles.has(role) },
     owners,
   );
   const definitionInput = {
@@ -125,6 +126,7 @@ async function createFixture() {
       setWorkspace,
       setMember,
       owners,
+      roles,
       ability,
       service,
       definitionInput,
@@ -629,11 +631,15 @@ it("validates the resulting role policy before storing a new definition or patch
       service.createDefinition({ ...input, readRoles: [] }),
     ).rejects.toMatchObject({ status: 400 });
     await expect(
-      service.createDefinition({ ...input, writeRoles: ["unknown"] }),
+      service.createDefinition({
+        ...input,
+        readRoles: ["unknown"],
+        writeRoles: ["unknown"],
+      }),
     ).rejects.toMatchObject({ status: 400 });
     for (const policy of [
-      { readRoles: Object.values(WorkspaceRole) },
-      { writeRoles: Object.values(WorkspaceRole) },
+      { readRoles: ["owner", "admin", "member"] },
+      { writeRoles: ["owner", "admin", "member"] },
     ]) {
       await expect(
         service.createDefinition({
@@ -726,47 +732,43 @@ it("enforces field roles on writes and owner read permission on reads", async ()
 
 it("revokes stored role grants until the same workspace role is registered again", async () => {
   await withFixture(
-    async ({ em, setMember, issue, service, definitionInput }) => {
+    async ({ em, setMember, issue, service, definitionInput, roles }) => {
       const actor = Object.assign(new WorkspaceMember(), {
         roles: ["member", "finance"],
       });
       setMember(actor);
-      WorkspaceRole.FINANCE = "finance";
-      try {
-        const field = await service.createDefinition({
-          ...definitionInput,
-          readRoles: ["admin", "finance"],
-          writeRoles: ["finance"],
-        });
-        const write = (value: number) =>
-          em.transactional(() =>
-            service.applyValueChanges(issue, [
-              { key: field.key, value: String(value) },
-            ]),
-          );
-        await write(7);
-        delete WorkspaceRole.FINANCE;
-        await expect(service.read(issue, [field.key])).resolves.toEqual([null]);
-        await expect(write(8)).rejects.toMatchObject({ status: 403 });
+      roles.add("finance");
+      const field = await service.createDefinition({
+        ...definitionInput,
+        readRoles: ["admin", "finance"],
+        writeRoles: ["finance"],
+      });
+      const write = (value: number) =>
+        em.transactional(() =>
+          service.applyValueChanges(issue, [
+            { key: field.key, value: String(value) },
+          ]),
+        );
+      await write(7);
+      roles.delete("finance");
+      await expect(service.read(issue, [field.key])).resolves.toEqual([null]);
+      await expect(write(8)).rejects.toMatchObject({ status: 403 });
 
-        actor.roles.push("admin");
-        await expect(service.read(issue, [field.key])).resolves.toMatchObject([
-          { jsonValue: 7 },
-        ]);
-        await expect(write(8)).rejects.toMatchObject({ status: 403 });
-        actor.roles = ["member", "finance"];
+      actor.roles.push("admin");
+      await expect(service.read(issue, [field.key])).resolves.toMatchObject([
+        { jsonValue: 7 },
+      ]);
+      await expect(write(8)).rejects.toMatchObject({ status: 403 });
+      actor.roles = ["member", "finance"];
 
-        WorkspaceRole.FINANCE = "finance";
-        await expect(service.read(issue, [field.key])).resolves.toMatchObject([
-          { jsonValue: 7 },
-        ]);
-        await write(9);
-        expect(
-          (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
-        ).toEqual({ [field.id]: 9 });
-      } finally {
-        delete WorkspaceRole.FINANCE;
-      }
+      roles.add("finance");
+      await expect(service.read(issue, [field.key])).resolves.toMatchObject([
+        { jsonValue: 7 },
+      ]);
+      await write(9);
+      expect(
+        (await em.fork().findOneOrFail(Issue, issue.id)).customFields,
+      ).toEqual({ [field.id]: 9 });
     },
   );
 });

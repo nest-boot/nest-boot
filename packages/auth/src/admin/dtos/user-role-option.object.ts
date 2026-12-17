@@ -12,7 +12,7 @@ export class UserRoleOption {
   @Field(() => UserRole, {
     description: "Platform user role represented by this option.",
   })
-  role!: UserRole;
+  role!: string;
 
   /** Whether the role is within the current principal's grant ceiling, not target authorization. */
   @Field(() => Boolean, {

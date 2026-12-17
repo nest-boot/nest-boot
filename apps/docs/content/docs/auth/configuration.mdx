@@ -254,6 +254,10 @@ export function createAuthProviders(
 
 ## Role & Permission Catalog Merging
 
+Each Nest application builds its GraphQL enums from its own Auth configuration. Applications in the same process can expose different roles and permissions under the same GraphQL type names. If they write SDL files, give each application a separate `autoSchemaFile` path.
+
+Use `@Field(() => WorkspaceRole)` on a `string` property. The exported `WorkspaceRole` is a GraphQL type reference. To check whether the current application defines a role, inject `WorkspaceMemberService` and call `isRoleDefined(role)`. This checks catalog membership only. Authorization still depends on the current principal.
+
 ### Permission & Role Shape (`AuthModuleRoles`)
 
 Role names and both parts of a permission follow `KebabCaseIdentifier`. Start with a lowercase ASCII letter and use lowercase ASCII letters or digits, with single hyphens only between groups. Role names also exclude `true`, `false` and `null`.

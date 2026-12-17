@@ -6,7 +6,6 @@ import { BaseEntity } from "@nest-boot/database";
 import {
   Field,
   GraphQLModule,
-  GraphQLSchemaFactory,
   GraphQLSchemaHost,
   ID,
   ObjectType,
@@ -21,7 +20,6 @@ import { CustomFieldModule } from "../../src/custom-field.module.js";
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import type { CustomFieldOwner } from "../../src/interfaces/custom-field-owner.interface.js";
 import { HasCustomFields } from "../../src/interfaces/has-custom-fields.interface.js";
-import { CustomFieldRootResolver } from "../../src/resolvers/custom-field-root.resolver.js";
 import { CustomFieldService } from "../../src/services/custom-field.service.js";
 import { mixinCustomFields } from "../../src/utils/mixin-custom-fields.util.js";
 import { compileCustomFieldModule } from "../custom-field-module.fixture.js";
@@ -94,23 +92,14 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
     ]);
     const app = module.createNestApplication();
     try {
-      const raw = await module
-        .get(GraphQLSchemaFactory)
-        .create([CustomFieldRootResolver]);
-      const rawType = raw.getType("CustomFieldOwnerType");
-      assert(isEnumType(rawType));
-      expect(
-        rawType.getValues().map(({ name, value }) => [name, value]),
-      ).toEqual([
-        ["ISSUE", "Issue"],
-        ["PROJECT", "Project"],
-      ]);
-
       await app.init();
       const schema = app.get(GraphQLSchemaHost).schema;
       const type = schema.getType("CustomFieldOwnerType");
       assert(isEnumType(type));
-      expect(type.getValues()).toEqual(rawType.getValues());
+      expect(type.getValues().map(({ name, value }) => [name, value])).toEqual([
+        ["ISSUE", "Issue"],
+        ["PROJECT", "Project"],
+      ]);
       expect(type.getValue("ISSUE")?.description).toContain("`Issue`");
       expect(await readFile(path, "utf8")).toContain(printType(type));
       const query =
@@ -235,15 +224,16 @@ it("uses the same owner enum in generated schemas and guarded GraphQL operations
     }
 
     class Task extends Owner {}
-    const next = await compileCustomFieldModule([
-      GraphQLModule.forRoot({ autoSchemaFile: true }),
-      IssueModule,
-      CustomFieldModule.forFeature([Task]),
-    ]);
+    const next = (
+      await compileCustomFieldModule([
+        GraphQLModule.forRoot({ autoSchemaFile: true }),
+        IssueModule,
+        CustomFieldModule.forFeature([Task]),
+      ])
+    ).createNestApplication();
     try {
-      const schema = await next
-        .get(GraphQLSchemaFactory)
-        .create([CustomFieldRootResolver]);
+      await next.init();
+      const schema = next.get(GraphQLSchemaHost).schema;
       const type = schema.getType("CustomFieldOwnerType");
       assert(isEnumType(type));
       expect(type.getValues().map(({ name }) => name)).toEqual([

@@ -14,5 +14,5 @@ export class SetUserRolesInput {
   @Field(() => [UserRole], {
     description: "Complete list of platform roles to assign to the user.",
   })
-  roles!: UserRole[];
+  roles!: string[];
 }

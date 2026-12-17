@@ -1,6 +1,7 @@
 import { MikroORM } from "@mikro-orm/core";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { DatabaseModule } from "@nest-boot/database";
+import { DynamicEnumModule, DynamicEnumRegistry } from "@nest-boot/graphql";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { HashModule, HashService } from "@nest-boot/hash";
 import { Mailer, MailerModule } from "@nest-boot/mailer";
@@ -35,7 +36,6 @@ import {
   BASE_MODULE_OPTIONS_TOKEN,
   MODULE_OPTIONS_TOKEN,
 } from "./auth.constants.js";
-import { AuthEnumRegistry } from "./core/auth-enum-registry.js";
 import { authServiceProviders } from "./core/auth-service.providers.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
 import { Account } from "./core/entities/account.entity.js";
@@ -60,6 +60,7 @@ import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
 import type { ResolvedAuthModuleOptions } from "./core/types/resolved-auth-module-options.type.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
+import { registerAuthEnums } from "./core/utils/register-auth-enums.util.js";
 import { resolveAuthFeatures } from "./core/utils/resolve-auth-features.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
 import {
@@ -85,6 +86,7 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
 @Module({
   imports: [
     ConfigModule,
+    DynamicEnumModule,
     DiscoveryModule,
     RequestContextModule,
     MiddlewareModule,
@@ -165,11 +167,6 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
           applicationConfig,
         ),
     },
-    {
-      provide: AuthEnumRegistry,
-      inject: [MODULE_OPTIONS_TOKEN, AUTH_TOKEN],
-      useFactory: (options: AuthModuleOptions) => new AuthEnumRegistry(options),
-    },
     AuthResolver,
     UserResolver,
     SessionResolver,
@@ -234,6 +231,7 @@ export class AuthCoreModule {
   /**
    * Creates a new AuthCoreModule instance and mounts auth middlewares.
    * @param options - Resolved auth module configuration options
+   * @param dynamicEnumRegistry - Application GraphQL enum definitions.
    * @param middlewareManager - Middleware manager for registering auth middleware
    * @param authHandlerMiddleware - The dependency-injected auth endpoint handler
    * @param authMiddleware - The auth middleware instance
@@ -241,10 +239,12 @@ export class AuthCoreModule {
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
     options: ResolvedAuthModuleOptions,
+    dynamicEnumRegistry: DynamicEnumRegistry,
     middlewareManager: MiddlewareManager,
     authHandlerMiddleware: AuthHandlerMiddleware,
     authMiddleware: AuthMiddleware,
   ) {
+    registerAuthEnums(dynamicEnumRegistry, options);
     const routes = [options.basePath];
     if (options.features?.oauthProvider) {
       routes.push(

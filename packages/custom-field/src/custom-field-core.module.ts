@@ -1,5 +1,6 @@
 import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
+import { DynamicEnumModule, DynamicEnumRegistry } from "@nest-boot/graphql";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { ValidatorModule } from "@nest-boot/validator";
@@ -18,6 +19,7 @@ import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.ut
 @Module({
   imports: [
     DiscoveryModule,
+    DynamicEnumModule,
     AuthModule,
     GraphQLConnectionModule,
     ScheduleModule,
@@ -28,7 +30,7 @@ import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.ut
     CustomFieldDefinitionRepository,
     {
       provide: CUSTOM_FIELD_OWNERS,
-      inject: [DiscoveryService],
+      inject: [DiscoveryService, DynamicEnumRegistry],
       useFactory: collectCustomFieldOwners,
     },
     CustomFieldRetentionScheduler,

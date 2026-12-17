@@ -1,5 +1,10 @@
 import { MikroORM } from "@mikro-orm/core";
-import { AuthModule } from "@nest-boot/auth";
+import {
+  AuthModule,
+  WorkspaceMemberService,
+  WorkspaceRole,
+} from "@nest-boot/auth";
+import { DynamicEnumModule, DynamicEnumRegistry } from "@nest-boot/graphql";
 import { ScheduleModule } from "@nest-boot/schedule";
 import { Module, type ModuleMetadata } from "@nestjs/common";
 import { Test, type TestingModuleOptions } from "@nestjs/testing";
@@ -8,6 +13,22 @@ import { CustomFieldDefinitionRepository } from "../src/repositories/custom-fiel
 
 @Module({})
 class MockInfrastructureModule {}
+
+@Module({
+  imports: [DynamicEnumModule],
+  providers: [
+    {
+      provide: WorkspaceMemberService,
+      useValue: { isRoleDefined: (role: string) => role === "admin" },
+    },
+  ],
+  exports: [WorkspaceMemberService],
+})
+class MockAuthModule {
+  constructor(dynamicEnumRegistry: DynamicEnumRegistry) {
+    dynamicEnumRegistry.register(WorkspaceRole, { ADMIN: { value: "admin" } });
+  }
+}
 
 /**
  * @param imports - Static or dynamic modules under test.
@@ -31,7 +52,7 @@ export function compileCustomFieldModule(
       close: vi.fn(),
     })
     .overrideModule(AuthModule)
-    .useModule(MockInfrastructureModule)
+    .useModule(MockAuthModule)
     .overrideModule(ScheduleModule)
     .useModule(MockInfrastructureModule)
     .compile();

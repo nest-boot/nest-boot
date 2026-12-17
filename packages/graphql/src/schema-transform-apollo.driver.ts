@@ -36,7 +36,10 @@ export class SchemaTransformApolloDriver extends ApolloDriver {
       async transformSchema(source) {
         let configured = configureQuerySchema(source);
         for (const transformer of transformers) {
-          configured = await transformer.transform(configured);
+          configured = await transformer.transform(
+            configured,
+            options.buildSchemaOptions,
+          );
         }
         return (await options.transformSchema?.(configured)) ?? configured;
       },

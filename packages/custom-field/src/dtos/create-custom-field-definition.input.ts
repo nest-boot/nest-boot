@@ -40,13 +40,13 @@ export class CreateCustomFieldDefinitionInput {
     description:
       "Workspace roles allowed to read this custom field, or null to allow all workspace roles.",
   })
-  readRoles?: WorkspaceRole[] | null;
+  readRoles?: string[] | null;
   @Field(() => [WorkspaceRole], {
     nullable: true,
     description:
       "Workspace roles allowed to write this custom field (must be a subset of `readRoles`), or null to allow all workspace roles.",
   })
-  writeRoles?: WorkspaceRole[] | null;
+  writeRoles?: string[] | null;
   @Field(() => String, {
     nullable: true,
     description:

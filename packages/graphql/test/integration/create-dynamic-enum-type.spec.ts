@@ -1,78 +1,79 @@
 import { Test } from "@nestjs/testing";
-import { isEnumType } from "graphql";
+import { graphql, GraphQLObjectType, GraphQLSchema, isEnumType } from "graphql";
 
 import {
+  Args,
   createDynamicEnumType,
-  GraphQLSchemaBuilderModule,
-  GraphQLSchemaFactory,
+  DynamicEnumRegistry,
+  GraphQLModule,
+  GraphQLSchemaHost,
   Query,
   Resolver,
-  TypeMetadataStorage,
 } from "../../src/index.js";
 
-const [OwnerType, setOwnerTypeMembers] = createDynamicEnumType({
+const OwnerType = createDynamicEnumType({
   name: "OwnerType",
   description: "Resources that can own a record.",
 });
-const issue = { name: "ISSUE", value: "Issue", description: "An issue." };
-const project = {
-  name: "PROJECT",
-  value: "Project",
-  description: "A project.",
-};
 
 @Resolver()
 class OwnerResolver {
   @Query(() => OwnerType, { description: "Owner of the record." })
-  owner() {
-    return "Issue";
+  owner(
+    @Args("type", { type: () => OwnerType, description: "Resource type." })
+    type: string,
+  ) {
+    return type;
   }
 }
 
-it("replaces members and descriptions for later schemas with one registration", async () => {
+it("uses native enum values for inputs and outputs without requiring member descriptions", async () => {
   const module = await Test.createTestingModule({
-    imports: [GraphQLSchemaBuilderModule],
+    imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+    providers: [OwnerResolver],
   }).compile();
+  const app = module.createNestApplication();
   try {
-    const factory = module.get(GraphQLSchemaFactory);
-    const build = async () => {
-      const schema = await factory.create([OwnerResolver]);
-      const type = schema.getType("OwnerType");
-      assert(isEnumType(type));
-      return type;
-    };
-    setOwnerTypeMembers([issue, project]);
-    const first = await build();
-    setOwnerTypeMembers([{ ...issue, description: "Updated." }]);
-    const second = await build();
-    expect(second.getValue("ISSUE")?.description).toBe("Updated.");
-    expect(() => second.parseValue("PROJECT")).toThrow();
-    expect(first.parseValue("PROJECT")).toBe("Project");
-    expect(first.getValue("ISSUE")?.description).toBe("An issue.");
-
-    setOwnerTypeMembers([]);
-    expect(Object.keys(OwnerType)).toEqual([]);
-    setOwnerTypeMembers([project]);
-    expect((await build()).serialize("Project")).toBe("PROJECT");
+    app.get(DynamicEnumRegistry).register(OwnerType, {
+      ISSUE: { value: "Issue", description: "An issue." },
+      PROJECT: { deprecationReason: "Use ISSUE." },
+    });
+    await app.init();
+    const schema = app.get(GraphQLSchemaHost).schema;
+    const type = schema.getType("OwnerType");
+    assert(isEnumType(type));
+    expect(type.parseValue("ISSUE")).toBe("Issue");
+    expect(type.getValue("ISSUE")?.description).toBe("An issue.");
+    expect(type.serialize("PROJECT")).toBe("PROJECT");
+    expect(type.getValue("PROJECT")?.deprecationReason).toBe("Use ISSUE.");
+    expect(await graphql({ schema, source: "{owner(type:ISSUE)}" })).toEqual({
+      data: { owner: "ISSUE" },
+    });
     expect(
-      TypeMetadataStorage.getEnumsMetadata().filter(
-        ({ ref }) => ref === OwnerType,
-      ),
-    ).toHaveLength(1);
+      (await graphql({ schema, source: "{owner(type:INVALID)}" })).errors?.[0]
+        .message,
+    ).toContain("INVALID");
   } finally {
-    await module.close();
+    await app.close();
   }
 });
 
-it("keeps the previous members if a replacement is invalid", () => {
-  setOwnerTypeMembers([issue]);
+it("rejects duplicate registrations and refuses to expose an unconfigured scalar", () => {
+  const registry = new DynamicEnumRegistry();
+  const schema = new GraphQLSchema({
+    query: new GraphQLObjectType({
+      name: "Query",
+      fields: { owner: { type: OwnerType } },
+    }),
+  });
+  expect(() => registry.transform(schema)).toThrow(
+    "No members registered for dynamic enum OwnerType",
+  );
+  registry.register(OwnerType, {});
+  expect(() => registry.transform(schema)).toThrow(
+    "No members registered for dynamic enum OwnerType",
+  );
   expect(() => {
-    setOwnerTypeMembers([project, project]);
-  }).toThrow("Duplicate OwnerType enum value: PROJECT");
-  for (const name of ["bad-key", "null", "__reserved"]) {
-    expect(() => {
-      setOwnerTypeMembers([project, { ...issue, name }]);
-    }).toThrow();
-  }
-  expect(OwnerType).toEqual({ ISSUE: "Issue" });
+    registry.register(OwnerType, { ISSUE: {} });
+  }).toThrow("Duplicate dynamic enum registration: OwnerType");
 });

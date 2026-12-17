@@ -15,7 +15,7 @@ export class CreateWorkspaceInvitationInput {
     description:
       "Non-empty list of workspace roles granted to the invitee upon accepting.",
   })
-  roles!: WorkspaceRole[];
+  roles!: string[];
 
   /** Email address authorized to accept the invitation. */
   @ZodField((z) => z.email().max(255))

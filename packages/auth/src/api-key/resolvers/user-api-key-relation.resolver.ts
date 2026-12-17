@@ -1,4 +1,5 @@
-import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+import { Info, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+import type { GraphQLResolveInfo } from "graphql";
 
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -13,14 +14,18 @@ export class UserApiKeyRelationResolver {
   /**
    * Resolves grants supported by the current GraphQL permission catalog.
    * @param key - Identity or credential whose stored grants are being presented.
+   * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
   @ResolveField(() => [UserApiKeyPermission], {
     description:
       "Scoped permissions granted to this personal API key (an empty list inherits the owner's allowed permissions).",
   })
-  permissions(@Parent() key: UserApiKey): UserApiKeyPermission[] {
-    return filterPermissionValues(key.permissions, UserApiKeyPermission);
+  permissions(
+    @Parent() key: UserApiKey,
+    @Info() info: Pick<GraphQLResolveInfo, "returnType">,
+  ): string[] {
+    return filterPermissionValues(key.permissions, info.returnType);
   }
 
   constructor(private readonly userService: UserService) {}

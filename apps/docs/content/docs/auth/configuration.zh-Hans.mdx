@@ -254,6 +254,10 @@ export function createAuthProviders(
 
 ## 角色与权限目录合并机制
 
+每个 Nest 应用根据自己的 Auth 配置生成 GraphQL 枚举。同一进程中的多个应用可以沿用相同的 GraphQL 类型名，各自暴露不同的角色与权限。若要输出 SDL 文件，请为每个应用指定不同的 `autoSchemaFile` 路径。
+
+在 `string` 属性上使用 `@Field(() => WorkspaceRole)`。导出的 `WorkspaceRole` 是 GraphQL 类型引用。要检查当前应用是否定义了某个角色，可以注入 `WorkspaceMemberService` 并调用 `isRoleDefined(role)`。这个方法只检查角色是否存在，授权仍需根据当前身份判断。
+
 ### 权限命名与角色结构（`AuthModuleRoles`）
 
 角色名和权限的两部分都遵循 `KebabCaseIdentifier`。首字符必须是小写 ASCII 字母，其余字符可以是小写 ASCII 字母或数字，单个短横线只能用于分隔非空片段。角色名还须避开 `true`、`false` 和 `null`。

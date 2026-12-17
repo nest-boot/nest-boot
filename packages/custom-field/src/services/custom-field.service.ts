@@ -8,7 +8,7 @@ import {
   getAuthAbility,
   Workspace,
   WorkspaceMember,
-  type WorkspaceRole,
+  WorkspaceMemberService,
 } from "@nest-boot/auth";
 import {
   ConnectionManager,
@@ -34,12 +34,11 @@ import { CustomFieldDefinition } from "../entities/custom-field-definition.entit
 import type { CustomFieldOwner } from "../interfaces/custom-field-owner.interface.js";
 import { CustomFieldDefinitionRepository } from "../repositories/custom-field-definition.repository.js";
 import { changesSchema } from "../schemas/custom-field-changes.schema.js";
-import { customFieldDefinitionSchema } from "../schemas/custom-field-definition.schema.js";
 import { customFieldKeysSchema } from "../schemas/custom-field-key.schema.js";
 import type { CustomFieldChange } from "../types/custom-field-change.type.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
+import { createCustomFieldDefinitionSchema } from "../utils/create-custom-field-definition-schema.util.js";
 import { describeCustomField } from "../utils/describe-custom-field.util.js";
-import { getActiveWorkspaceRoles } from "../utils/get-active-workspace-roles.util.js";
 import { getCustomFieldRuleViolation } from "../utils/get-custom-field-rule-violation.util.js";
 import { parseCustomFieldInput } from "../utils/parse-custom-field-input.util.js";
 import { parseValidations } from "../utils/parse-validations.util.js";
@@ -47,10 +46,19 @@ import { validateValue } from "../utils/validate-value.util.js";
 
 @Injectable()
 export class CustomFieldService {
+  private readonly definitionSchema = createCustomFieldDefinitionSchema(
+    (role) => this.workspaceMemberService.isRoleDefined(role),
+  );
+
   constructor(
     private readonly customFieldDefinitionRepository: CustomFieldDefinitionRepository,
     private readonly cm: ConnectionManager,
     private readonly em: EntityManager,
+    @Inject(WorkspaceMemberService)
+    private readonly workspaceMemberService: Pick<
+      WorkspaceMemberService,
+      "isRoleDefined"
+    >,
     @Inject(CUSTOM_FIELD_OWNERS)
     private readonly owners: ReadonlyMap<string, CustomFieldOwnerClass>,
   ) {}
@@ -130,7 +138,7 @@ export class CustomFieldService {
       this.registration(ownerType),
     );
     const data = {
-      ...parseCustomFieldInput(customFieldDefinitionSchema, {
+      ...parseCustomFieldInput(this.definitionSchema, {
         key,
         name,
         description,
@@ -158,8 +166,8 @@ export class CustomFieldService {
     writeRoles,
     validations,
   }: {
-    readRoles?: WorkspaceRole[] | null;
-    writeRoles?: WorkspaceRole[] | null;
+    readRoles?: string[] | null;
+    writeRoles?: string[] | null;
     validations: CustomFieldDefinition["validations"];
   }) {
     if (readRoles && writeRoles?.some((role) => !readRoles.includes(role))) {
@@ -191,7 +199,7 @@ export class CustomFieldService {
         const d = await this.lockManagedDefinition(id);
         const patch = {
           ...parseCustomFieldInput(
-            customFieldDefinitionSchema.partial(),
+            this.definitionSchema.partial(),
             Object.fromEntries(
               Object.entries(fields).filter(([, value]) => value !== undefined),
             ),
@@ -226,11 +234,20 @@ export class CustomFieldService {
     }
     return type;
   }
-  private matchesRoles(
-    allowed: WorkspaceRole[] | null,
-    roles: WorkspaceRole[],
-  ) {
-    const active = getActiveWorkspaceRoles(allowed);
+  /**
+   * @param roles - Stored role restriction, or null for unrestricted access.
+   * @returns Only active roles, preserving empty restrictions.
+   */
+  activeRoles(roles: readonly string[] | null) {
+    return (
+      roles?.filter((role) =>
+        this.workspaceMemberService.isRoleDefined(role),
+      ) ?? null
+    );
+  }
+
+  private matchesRoles(allowed: string[] | null, roles: string[]) {
+    const active = this.activeRoles(allowed);
     return active === null || active.some((role) => roles.includes(role));
   }
 
