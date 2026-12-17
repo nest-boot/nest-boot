@@ -12,7 +12,7 @@ import {
   GraphQLTooManyRequestsError,
   PREPARED_ARGS_EXTENSION,
   setFieldCostReservationHandler,
-  setSubscriptionCostReservationHandler,
+  setSubscriptionExecutionHooks,
 } from "@nest-boot/graphql";
 import { Plugin } from "@nest-boot/graphql";
 import { Inject } from "@nestjs/common";
@@ -224,21 +224,29 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         }
 
         if (operation.operation === OperationTypeNode.SUBSCRIPTION) {
-          // The selection and variables are fixed. Charge the full estimate for
-          // every event that passes the source filter, then reprice its fields.
-          setSubscriptionCostReservationHandler(args.contextValue, async () => {
-            const budget = { requestedQueryCost: cost.requestedQueryCost };
-            const status = await this.storage.subPoint(
-              args,
-              budget.requestedQueryCost,
-            );
-            if (status.blocked) {
-              throw new GraphQLTooManyRequestsError();
-            }
-            return (info, original, expanded) =>
-              prepareReservation(args, info, original, budget).reserve(
+          // Each event has its own coerced variables shared by its sibling fields.
+          const budgets = new WeakMap<
+            object,
+            Pick<CostResponse, "requestedQueryCost">
+          >();
+          const base = cost.requestedQueryCost;
+          setSubscriptionExecutionHooks(args.contextValue, {
+            onEvent: async () => {
+              const status = await this.storage.subPoint(args, base);
+              if (status.blocked) {
+                throw new GraphQLTooManyRequestsError();
+              }
+            },
+            onArgsPrepared: (info, original, expanded) => {
+              let budget = budgets.get(info.variableValues);
+              if (!budget) {
+                budget = { requestedQueryCost: base };
+                budgets.set(info.variableValues, budget);
+              }
+              return prepareReservation(args, info, original, budget).reserve(
                 expanded,
               );
+            },
           });
           return;
         }

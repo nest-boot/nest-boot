@@ -8,14 +8,13 @@ import {
 import {
   FIELD_COST_RESERVATION_HANDLERS,
   PREPARED_ARGS_EXTENSION,
-  SUBSCRIPTION_COST_HANDLERS,
+  SUBSCRIPTION_EXECUTION_HOOKS,
 } from "../graphql.constants.js";
 import type { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
 import type { FieldArgsTransform } from "../types/field-args-transform.type.js";
-import type { SubscriptionFieldReservation } from "../types/subscription-field-reservation.type.js";
 
 /**
- * Applies event cost checks and argument preparation before executing resolvers.
+ * Runs subscription hooks and argument transforms before executing resolvers.
  * @param schema - Executable schema after application transforms.
  * @param exceptionFilter - Maps argument preparation errors to GraphQL errors.
  * @returns The executable schema with argument preparation.
@@ -24,9 +23,6 @@ export function prepareQuerySchema(
   schema: GraphQLSchema,
   exceptionFilter: GraphQLExceptionFilter,
 ): GraphQLSchema {
-  // graphql-js creates a fresh set of coerced variables per event, shared by its fields.
-  const eventReservations = new WeakMap<object, SubscriptionFieldReservation>();
-
   /**
    * Composes argument preparation around the final resolver for a single field.
    * @param field - Field configuration from the active schema.
@@ -49,24 +45,16 @@ export function prepareQuerySchema(
       async resolve(source, args, context, info) {
         let expanded: Record<string, unknown> = args;
         try {
+          const hooks = SUBSCRIPTION_EXECUTION_HOOKS.get(context as object);
           if (subscriptionRoot && !info.path.prev) {
-            const reserveEvent = SUBSCRIPTION_COST_HANDLERS.get(
-              context as object,
-            );
-            if (reserveEvent) {
-              eventReservations.set(info.variableValues, await reserveEvent());
-            }
+            await hooks?.onEvent();
           }
           if (prepare) {
             expanded = await prepare(args, info, field);
           }
           if (expanded !== args) {
-            const reserveField = eventReservations.get(info.variableValues);
-            if (reserveField) {
-              await reserveField(info, args, expanded);
-            } else {
-              await FIELD_COST_RESERVATION_HANDLERS.get(info)?.(expanded);
-            }
+            await hooks?.onArgsPrepared(info, args, expanded);
+            await FIELD_COST_RESERVATION_HANDLERS.get(info)?.(expanded);
           }
         } catch (error) {
           throw exceptionFilter.transform(error as Error);
