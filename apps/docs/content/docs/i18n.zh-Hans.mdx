@@ -8,7 +8,7 @@ description: "基于 i18next 与 RequestContext 实现 HTTP 响应、GraphQL 错
 ## 安装
 
 ```bash
-pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next
+pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next@^27
 ```
 
 模块内置 HTTP 语言检测。可通过 `resources` 直接传入翻译，也可以使用 `plugins` 注册资源加载器。升级时请显式配置资源来源，模块不会自动读取工作目录下的 `locales/`。

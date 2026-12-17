@@ -67,7 +67,7 @@
     "@nest-boot/request-context": "workspace:^",
     "@nestjs/common": "^12.0.0",
     "@nestjs/core": "^12.0.0",
-    "i18next": "^23.0.0 || ^24.0.0 || ^25.0.0 || ^26.0.0 || ^27.0.0",
+    "i18next": "^27.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.0.0"
   },

@@ -8,7 +8,7 @@ description: "Localize HTTP responses, GraphQL errors, background jobs, and CLI 
 ## Installation
 
 ```bash
-pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next
+pnpm add @nest-boot/i18n @nest-boot/middleware @nest-boot/request-context i18next@^27
 ```
 
 HTTP language detection is included. Pass translations as `resources` or register a backend via `plugins`. When upgrading, configure the resource source explicitly. The module no longer reads `locales/` from the working directory automatically.
