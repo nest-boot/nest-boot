@@ -1,3 +1,9 @@
+## 8.5.0
+
+### Minor Changes
+
+- 4c69138: Stop exporting internal `I18nMiddleware` from `@nest-boot/i18n` so the public type declarations no longer reference `express` types. `I18nCoreModule` continues to register request language detection automatically through `MiddlewareManager`.
+
 ## 8.4.0
 
 ### Minor Changes

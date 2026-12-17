@@ -1,5 +1,11 @@
 # @nest-boot/eslint
 
+## 8.4.0
+
+### Minor Changes
+
+- f7e636b: Disallow direct `process.env` reads and writes in production TypeScript source files under `@nest-boot/eslint/app` and `@nest-boot/eslint/library` via ESLint's `no-restricted-properties` rule, recommending `ConfigService` / resolved module options for reads and explicit options for writes while exempting test files (`*.spec.*`, `*.spec-d.*`, `test/**`).
+
 ## 8.3.0
 
 ### Minor Changes
