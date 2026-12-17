@@ -15,6 +15,7 @@ export interface GraphQLModuleOptions extends Omit<
   /** Write the generated schema to this path, or use true to keep it in memory. */
   autoSchemaFile?: string | true;
   buildSchemaOptions?: BuildSchemaOptions;
+  /** Enhancers for nested field resolvers. Defaults to ["filters"]. */
   fieldResolverEnhancers?: Enhancer[];
   transformSchema?: (
     schema: GraphQLSchema,

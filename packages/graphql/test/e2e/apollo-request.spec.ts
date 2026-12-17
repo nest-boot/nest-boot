@@ -15,6 +15,7 @@ import {
   type INestApplication,
   Inject,
   InternalServerErrorException,
+  NotFoundException,
   Scope,
   UnauthorizedException,
   UseFilters,
@@ -92,6 +93,7 @@ describe("Apollo requests", () => {
       imports: [
         GraphQLModule.forRoot({
           autoSchemaFile: true,
+          fieldResolverEnhancers: [],
           context: () => shared,
           includeStacktraceInErrorResponses: false,
           formatError: (error) => error,
@@ -329,6 +331,58 @@ it("reuses the global error filter when a request-scoped factory fails", async (
         errors: [{ message: "service unavailable" }],
       });
     }
+  } finally {
+    await app.close();
+  }
+});
+
+it("applies exception filters to nested fields by default", async () => {
+  @Resolver(() => Account)
+  class NestedResolver {
+    @Query(() => Account)
+    account() {
+      return {};
+    }
+
+    @ResolveField(() => String, { nullable: true })
+    privateField(): string {
+      throw new Error("private details");
+    }
+
+    @ResolveField(() => String, { nullable: true })
+    missing(): string {
+      throw new NotFoundException("Missing", { errorCode: "ITEM_MISSING" });
+    }
+  }
+
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        debug: false,
+        includeStacktraceInErrorResponses: false,
+      }),
+    ],
+    providers: [NestedResolver],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch((await app.getUrl()) + "/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "{account { privateField missing }}" }),
+    });
+    const body: unknown = await response.json();
+    expect(JSON.stringify(body)).not.toContain("private details");
+    expect(body).toMatchObject({
+      errors: expect.arrayContaining([
+        expect.objectContaining({ message: "Internal server error" }),
+        expect.objectContaining({
+          extensions: expect.objectContaining({ code: "ITEM_MISSING" }),
+        }),
+      ]),
+    });
   } finally {
     await app.close();
   }

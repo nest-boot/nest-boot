@@ -23,6 +23,7 @@ import {
 describe("GraphQL over SSE", () => {
   const source = new EventEmitter();
   const sourceStarts = vi.fn();
+  const logError = vi.fn();
   const mutate = vi.fn(() => 1);
   const canActivate = vi.fn(() => true);
   const operation = vi.fn();
@@ -82,6 +83,17 @@ describe("GraphQL over SSE", () => {
       throw new Error("source details");
     }
 
+    @Subscription(() => Int)
+    cleanup() {
+      const events = on(source, "cleanup");
+      const close = events.return?.bind(events);
+      events.return = async () => {
+        await close?.();
+        throw new Error("source cleanup failure");
+      };
+      return events;
+    }
+
     @Subscription(() => Int, { resolve: ([value]: [number]) => value })
     watch() {
       return on(source, "change");
@@ -94,6 +106,12 @@ describe("GraphQL over SSE", () => {
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           debug: false,
+          logger: {
+            debug: vi.fn(),
+            info: vi.fn(),
+            warn: vi.fn(),
+            error: logError,
+          },
           graphiql: { headers: { "x-label": "</script>" } },
           context: ({ req }: { req: Request }) => ({
             start: Number(req.headers["x-start"]),
@@ -285,6 +303,27 @@ describe("GraphQL over SSE", () => {
     });
     expect(response.status).toBe(500);
     expect(source.listenerCount("change")).toBe(0);
+  });
+
+  it("logs failed source cleanup when a client disconnects", async () => {
+    const client = createClient({ url, retryAttempts: 0 });
+    const events = client.iterate({ query: "subscription { cleanup }" });
+    try {
+      const pending = events.next();
+      await vi.waitFor(() => {
+        expect(source.listenerCount("cleanup")).toBe(1);
+      });
+      source.emit("cleanup", { cleanup: 1 });
+      await pending;
+    } finally {
+      client.dispose();
+    }
+    await vi.waitFor(() => {
+      expect(logError).toHaveBeenCalledWith(
+        expect.stringContaining("source cleanup failure"),
+      );
+    });
+    expect(source.listenerCount("cleanup")).toBe(0);
   });
 
   it("releases the source iterator when the client cancels a subscription", async () => {

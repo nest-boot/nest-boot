@@ -1,6 +1,8 @@
 import {
   type ApolloServer,
   type ApolloServerPlugin,
+  type BaseContext,
+  type GraphQLRequestContext,
   HeaderMap,
   type HTTPGraphQLRequest,
 } from "@apollo/server";
@@ -59,6 +61,7 @@ export function createSubscriptionPlugin(
           document,
           schema,
           contextValue,
+          logger,
         }) {
           const http = request.http;
           if (!(http instanceof SubscriptionRequest)) return null;
@@ -75,6 +78,7 @@ export function createSubscriptionPlugin(
             http.stream = subscriptionResults(
               result,
               transformError,
+              logger,
               SUBSCRIPTION_EXECUTION_HOOKS.get(contextValue),
             );
           }
@@ -93,6 +97,7 @@ export function createSubscriptionPlugin(
 function subscriptionResults(
   source: AsyncGenerator<ExecutionResult, void, void>,
   transformError: (error: Error) => GraphQLError,
+  logger: GraphQLRequestContext<BaseContext>["logger"],
   hooks?: SubscriptionExecutionHooks,
 ): AsyncIterableIterator<ExecutionResult> {
   let failed = false;
@@ -118,7 +123,15 @@ function subscriptionResults(
         };
       }
     },
-    return: source.return.bind(source),
+    async return() {
+      // graphql-sse does not await cancellation from the response close listener.
+      try {
+        return await source.return();
+      } catch (error) {
+        logger.error(`Subscription cleanup failed: ${String(error)}`);
+        return { done: true, value: undefined };
+      }
+    },
     throw: source.throw.bind(source),
     [Symbol.asyncIterator]() {
       return this;

@@ -64,13 +64,17 @@ Nest Boot builds a code-first schema for Apollo Server on Express 5. Once the re
 
 Nest Boot discovers resolvers, scalars, Apollo plugins and GraphQL feature registrations across all modules in the current Nest application. Control which resolvers are exposed through module imports and provider registration. A plugin registered in the root module also applies to operations in feature modules.
 
+Nested `@ResolveField()` handlers run exception filters by default. Setting `fieldResolverEnhancers` replaces that list. Use `["filters", "guards"]` to enable guards and keep filters, or `[]` to disable both.
+
 Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name.
 
 Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives a shallowly read-only argument object. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
 
 ### Subscriptions over SSE
 
-Declare a `@Subscription()` on a singleton resolver to enable subscriptions automatically. Queries, mutations, and subscriptions share the same path (`/graphql` by default) and respect `path` and `useGlobalPrefix`. Run subscriptions directly in the built-in GraphiQL 6 editor. Setting `graphiql: false` disables only the editor.
+Declare `@Subscription()` on a resolver to enable subscriptions automatically. Queries, mutations, and subscriptions share the same path (`/graphql` by default) and respect `path` and `useGlobalPrefix`. Run subscriptions directly in the built-in GraphiQL 6 editor. Setting `graphiql: false` disables only the editor.
+
+Singleton resolvers are shared across subscriptions. With `Scope.REQUEST` or `Scope.TRANSIENT`, Nest resolves a separate instance for each subscription. The subscription method, `filter` and `resolve` share that instance across all its events. Use method syntax for callbacks that access `this`. Keep per-subscription state small because the connection can stay open for a long time. Keep user-specific state out of singleton fields. If permissions can change while connected, check current access before sending each protected event.
 
 Install `graphql-sse` in the client and use its default distinct connection mode. Each subscription sends a JSON `POST` with `Accept: text/event-stream`. This example assumes a `projectUpdated` field on your subscription type.
 
@@ -88,11 +92,11 @@ Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apo
 
 If a subscription’s `resolve` callback throws or rejects, the exception filter formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream.
 
-With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without consuming points. Each event that passes the subscription filter consumes the full selection cost before its resolver runs. Argument expansion adds to that event’s cost. A transform that finishes after its event has ended cannot charge a later event. Events share the client’s rate limit bucket and each has its own `maxComplexity` limit. If the bucket cannot cover an event, the stream reports `TOO_MANY_REQUESTS` for that event and stays open. Each event reports its own `extensions.cost` and remaining balance. If the initial charge is rejected, `actualQueryCost` is zero. A rejected argument expansion retains any points already spent on the event.
+With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without consuming points. The subscription uses the return type’s static `complexity` unless the field overrides it. Each event that passes the subscription filter consumes the full selection cost before its resolver runs. Argument expansion adds to that event’s cost. A transform that finishes after its event has ended cannot charge a later event. Events share the client’s rate limit bucket and each has its own `maxComplexity` limit. If the bucket cannot cover an event, the stream reports `TOO_MANY_REQUESTS` for that event and stays open. Each event reports its own `extensions.cost` and remaining balance. If the initial charge is rejected, `actualQueryCost` is zero. A rejected argument expansion retains any points already spent on the event.
 
 ## Schema Modeling
 
-> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and static enum member.
+> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, `@Subscription`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and static enum member.
 
 ### Registering Enums
 

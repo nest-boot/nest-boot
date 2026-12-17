@@ -1,7 +1,9 @@
 import {
+  Field,
   GraphQLModule,
   Int,
   Mutation,
+  ObjectType,
   Query,
   Resolver,
   Subscription,
@@ -18,11 +20,27 @@ const mutate = vi.fn(() => 1);
 const refill = vi.fn();
 const resolve = vi.fn((value: number) => value);
 
+@ObjectType()
+class Report {
+  static readonly complexity = 17;
+
+  @Field(() => String)
+  title!: string;
+}
+
+const opened = vi.fn();
+
 @Resolver()
 class CounterResolver {
   @Query(() => Int)
   count() {
     return 0;
+  }
+
+  @Subscription(() => Report)
+  async *report() {
+    opened();
+    yield { report: { title: "Sample" } };
   }
 
   @Mutation(() => Int, { mutationComplexity: 1 })
@@ -71,6 +89,19 @@ describe("subscription cost", () => {
   });
   afterAll(async () => {
     await app.close();
+  });
+
+  it("checks the return type's static cost before opening a subscription", async () => {
+    const response = await request(app.getHttpServer())
+      .post("/graphql")
+      .set("Accept", "text/event-stream")
+      .send({ query: "subscription { report { title } }" })
+      .expect(200);
+    expect(sseEvents(response.text)).toMatchObject([
+      { errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }] },
+    ]);
+    expect(opened).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("rejects a mutation over SSE before spending points or executing it", async () => {

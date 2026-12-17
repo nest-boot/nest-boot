@@ -139,6 +139,7 @@ export class ObjectTypeDefinitionFactory {
           field,
           options,
           metadata.target,
+          type,
         );
 
         fields[field.schemaName] = {

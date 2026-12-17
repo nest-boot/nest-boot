@@ -227,6 +227,7 @@ export class InterfaceDefinitionFactory {
             field,
             options,
             metadata.target,
+            type,
           ),
           deprecationReason: field.deprecationReason,
           /**

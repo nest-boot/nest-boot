@@ -2,6 +2,7 @@ export { Field } from "./decorators/field.decorator.js";
 export { Mutation } from "./decorators/mutation.decorator.js";
 export { Query } from "./decorators/query.decorator.js";
 export { ResolveField } from "./decorators/resolve-field.decorator.js";
+export { Subscription } from "./decorators/subscription.decorator.js";
 export * from "./errors/index.js";
 export { PREPARED_ARGS_EXTENSION } from "./graphql.constants.js";
 export { GraphQLExceptionFilter } from "./graphql.exception-filter.js";

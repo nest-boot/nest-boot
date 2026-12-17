@@ -6,6 +6,7 @@ import {
   GraphQLInputObjectType,
   GraphQLInterfaceType,
   GraphQLObjectType,
+  GraphQLOutputType,
 } from "graphql";
 import { BuildSchemaOptions } from "../../interfaces/index.js";
 import { decorateFieldResolverWithMiddleware } from "../../utils/decorate-field-resolver.util.js";
@@ -103,6 +104,7 @@ export class TypeFieldsAccessor {
           field,
           options,
           host,
+          fieldsConfig[key].type,
         );
       }
     }
@@ -158,11 +160,16 @@ export class TypeFieldsAccessor {
     TContext = {},
     TArgs = { [argName: string]: any },
     TOutput = any,
-  >(field: PropertyMetadata, options: BuildSchemaOptions, host: Function) {
+  >(
+    field: PropertyMetadata,
+    options: BuildSchemaOptions,
+    host: Function,
+    type: GraphQLOutputType,
+  ) {
     const rootFieldResolver = (root: object) => {
       const value = root[field.name];
       return typeof value === "undefined"
-        ? cloneDefaultValue(field.options.defaultValue)
+        ? cloneDefaultValue(field.options.defaultValue, type)
         : value;
     };
     const middlewareFunctions = (options.fieldMiddleware || []).concat(

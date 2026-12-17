@@ -97,7 +97,7 @@ function completeDefaultValue(
       // A copy for every place the field default is put in (as a client value
       // gets), so that sibling inputs do not share one array or object
       completedFieldValue = completeDefaultValue(
-        cloneDefaultValue(field.defaultValue),
+        cloneDefaultValue(field.defaultValue, field.type),
         field.type,
         expandedFields,
       );

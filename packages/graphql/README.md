@@ -14,7 +14,9 @@ Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definiti
 
 ## Subscriptions
 
-A singleton resolver with `@Subscription()` enables GraphQL over SSE on the same endpoint as queries and mutations. Use GraphiQL 6 or the `graphql-sse` client in its default distinct connection mode with `createClient({ url: "/graphql" })`. Include the application prefix in the URL when configured. Each subscription uses a JSON POST with `Accept: text/event-stream`. The `graphiql` option controls only the editor.
+Declaring `@Subscription()` enables GraphQL over SSE on the same endpoint as queries and mutations. Use GraphiQL 6 or the `graphql-sse` client in its default distinct connection mode with `createClient({ url: "/graphql" })`. Include the application prefix in the URL when configured. Each subscription uses a JSON POST with `Accept: text/event-stream`. The `graphiql` option controls only the editor.
+
+With `Scope.REQUEST` or `Scope.TRANSIENT`, each subscription gets its own resolver instance. Its subscription method, `filter` and `resolve` callbacks share the instance for the lifetime of the stream. Singleton resolvers remain shared.
 
 A `resolve` callback error affects only the current event. An error from the event source produces a final GraphQL error and completes the stream.
 
@@ -52,4 +54,4 @@ export const { ConfigurableModuleClass } =
 
 When `decorators` is omitted or empty, `createDynamicResolver` returns `BaseResolver` unchanged. Otherwise, it creates an isolated subclass with the given decorators applied at module definition time so both `forRoot({ decorators })` and `forRootAsync({ decorators, useFactory: ... })` register standard NestJS resolver classes.
 
-Note that Nest GraphQL runs guards, interceptors, and exception filters (`@UseGuards()`, `@UseInterceptors()`, and `@UseFilters()`) on root `@Query()`, `@Mutation()`, and `@Subscription()` handlers by default (`@UsePipes()` runs automatically during `@Args()` resolution); to also run guards, interceptors, or filters on nested `@ResolveField()` handlers, enable `fieldResolverEnhancers` (for example, `fieldResolverEnhancers: ["guards"]`) in your `GraphQLModule` options.
+Root handlers run guards, interceptors and exception filters. Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: ["filters"]`. An explicit list replaces the default. Set `fieldResolverEnhancers: ["guards", "filters"]` to also run guards.

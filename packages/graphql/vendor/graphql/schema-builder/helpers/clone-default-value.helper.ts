@@ -2,6 +2,10 @@ import {
   GraphQLArgument,
   GraphQLInputField,
   GraphQLSchema,
+  GraphQLType,
+  isEnumType,
+  isListType,
+  isNonNullType,
   isInputObjectType,
   isInterfaceType,
   isObjectType,
@@ -17,12 +21,18 @@ import { CLASS_TYPE_METADATA } from "../../graphql.constants.js";
  * together with the ones they hold. Other class instances (e.g., the internal
  * value of a custom scalar) and primitives are returned as they are.
  */
-export function cloneDefaultValue<T>(value: T): T {
-  return cloneValue(value, new Map());
+export function cloneDefaultValue<T>(value: T, type: GraphQLType): T {
+  return cloneValue(value, type, new Map());
 }
 
-function cloneValue<T>(value: T, copies: Map<unknown, unknown>): T {
-  if (!isCopiedValue(value)) {
+function cloneValue<T>(
+  value: T,
+  type: GraphQLType | undefined,
+  copies: Map<unknown, unknown>,
+): T {
+  const nullable = isNonNullType(type) ? type.ofType : type;
+  // GraphQL serializes object-valued enum members by reference.
+  if (isEnumType(nullable) || !isCopiedValue(value)) {
     return value;
   }
   if (copies.has(value)) {
@@ -36,13 +46,15 @@ function cloneValue<T>(value: T, copies: Map<unknown, unknown>): T {
   if (Array.isArray(value)) {
     const copy: unknown[] = [];
     copies.set(value, copy);
-    value.forEach((item) => copy.push(cloneValue(item, copies)));
+    const itemType = isListType(nullable) ? nullable.ofType : undefined;
+    value.forEach((item) => copy.push(cloneValue(item, itemType, copies)));
     return copy as T;
   }
   const copy = Object.create(Object.getPrototypeOf(value));
   copies.set(value, copy);
+  const fields = isInputObjectType(nullable) ? nullable.getFields() : undefined;
   for (const key of Object.keys(value)) {
-    copy[key] = cloneValue(value[key], copies);
+    copy[key] = cloneValue(value[key], fields?.[key]?.type, copies);
   }
   return copy;
 }
@@ -76,7 +88,7 @@ function isolateDefaultValue(element: GraphQLArgument | GraphQLInputField) {
     Object.defineProperty(element, "defaultValue", {
       configurable: true,
       enumerable: true,
-      get: () => cloneDefaultValue(defaultValue),
+      get: () => cloneDefaultValue(defaultValue, element.type),
       set: (value: unknown) => {
         defaultValue = value;
       },

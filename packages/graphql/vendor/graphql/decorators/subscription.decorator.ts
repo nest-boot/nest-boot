@@ -2,11 +2,12 @@ import { SetMetadata, Type } from "@nestjs/common";
 import "reflect-metadata";
 import { Resolver } from "../enums/resolver.enum.js";
 import { SUBSCRIPTION_OPTIONS_METADATA } from "../graphql.constants.js";
-import { BaseTypeOptions, ReturnTypeFunc } from "../interfaces/index.js";
+import { ReturnTypeFunc } from "../interfaces/index.js";
 import { ResolverTypeMetadata } from "../schema-builder/metadata/index.js";
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
 import { reflectTypeFromMetadata } from "../utils/reflection.utilts.js";
+import type { QueryOptions } from "./query.decorator.js";
 import { addResolverMetadata } from "./resolvers.utils.js";
 
 /**
@@ -14,19 +15,7 @@ import { addResolverMetadata } from "./resolvers.utils.js";
  *
  * @publicApi
  */
-export type SubscriptionOptions<T = any> = BaseTypeOptions<T> & {
-  /**
-   * Name of the subscription.
-   */
-  name?: string;
-  /**
-   * Description of the subscription.
-   */
-  description?: string;
-  /**
-   * Subscription deprecation reason (if deprecated).
-   */
-  deprecationReason?: string;
+export type SubscriptionOptions<T = any> = QueryOptions<T> & {
   /**
    * Filter messages function.
    */
@@ -85,6 +74,7 @@ export function Subscription(
         returnTypeOptions: typeOptions,
         description: options.description,
         deprecationReason: options.deprecationReason,
+        complexity: options.complexity,
       };
       TypeMetadataStorage.addSubscriptionMetadata(metadata);
     });

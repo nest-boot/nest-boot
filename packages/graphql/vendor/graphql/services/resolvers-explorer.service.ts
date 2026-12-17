@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, Type } from "@nestjs/common";
+import { Inject, Injectable, Type } from "@nestjs/common";
 import {
   EXCEPTION_FILTERS_METADATA,
   GUARDS_METADATA,
@@ -31,7 +31,6 @@ import { InternalCoreModule } from "@nestjs/core/injector/internal-core-module/i
 import { Module } from "@nestjs/core/injector/module.js";
 import { Entrypoint } from "@nestjs/core/inspector/interfaces/entrypoint.interface.js";
 import { SerializedGraph } from "@nestjs/core/inspector/serialized-graph.js";
-import { identity } from "es-toolkit";
 import { GraphQLError, GraphQLResolveInfo } from "graphql";
 import { SubscriptionOptions } from "../decorators/subscription.decorator.js";
 import { getUseFieldMiddleware } from "../decorators/use-field-middleware.decorator.js";
@@ -69,12 +68,14 @@ const ROOT_RESOLVER_TYPES = new Set<string>([
   Resolver.SUBSCRIPTION,
 ]);
 
-const isObjectLike = (value: unknown): value is object =>
-  typeof value === "object" && value !== null;
+type OnSubscribe = (
+  context: object,
+  info: GraphQLResolveInfo,
+  instance: object,
+) => void;
 
 @Injectable()
 export class ResolversExplorerService extends BaseExplorerService {
-  private readonly logger = new Logger(ResolversExplorerService.name);
   private readonly gqlParamsFactory = new GqlParamsFactory();
   private readonly injector = new Injector();
   private coreModuleRef: Module | null | undefined;
@@ -136,7 +137,8 @@ export class ResolversExplorerService extends BaseExplorerService {
       );
     }
 
-    const isRequestScoped = !wrapper.isDependencyTreeStatic();
+    const isRequestScoped =
+      !wrapper.isDependencyTreeStatic() || wrapper.isTransient;
     return resolvers.map((resolver) => {
       this.assignResolverConstructorUniqueId(instance.constructor, moduleRef);
 
@@ -154,7 +156,7 @@ export class ResolversExplorerService extends BaseExplorerService {
 
       this.serializedGraph.insertEntrypoint(entrypointDefinition, wrapper.id);
 
-      const createContext = (transform?: Function) =>
+      const createContext = (onSubscribe?: OnSubscribe) =>
         this.createContextCallback(
           instance,
           prototype,
@@ -162,16 +164,9 @@ export class ResolversExplorerService extends BaseExplorerService {
           moduleRef,
           resolver,
           isRequestScoped,
-          transform,
+          onSubscribe,
         );
       if (resolver.type === SUBSCRIPTION_TYPE && !resolver.isPropertyResolver) {
-        if (!wrapper.isDependencyTreeStatic()) {
-          // Note: We don't throw an exception here for backward
-          // compatibility reasons.
-          this.logger.error(
-            `"${wrapper.metatype.name}" resolver is request or transient-scoped. Resolvers that register subscriptions with the "@Subscription()" decorator must be static (singleton).`,
-          );
-        }
         const subscriptionOptions = Reflect.getMetadata(
           SUBSCRIPTION_OPTIONS_METADATA,
           prototype[resolver.methodName],
@@ -197,7 +192,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     moduleRef: Module,
     resolver: ExtractedResolverMetadata,
     isRequestScoped: boolean,
-    transform: Function = identity,
+    onSubscribe?: OnSubscribe,
   ) {
     const paramsFactory = this.gqlParamsFactory;
     const isPropertyResolver = resolver.isPropertyResolver;
@@ -230,7 +225,7 @@ export class ResolversExplorerService extends BaseExplorerService {
           // metadata (guards, pipes, ...)
           const callback = this.externalContextCreator.create(
             contextInstance,
-            transform(prototype[resolver.methodName]),
+            prototype[resolver.methodName],
             resolver.methodName,
             PARAM_ARGS_METADATA,
             paramsFactory,
@@ -239,7 +234,9 @@ export class ResolversExplorerService extends BaseExplorerService {
             contextOptions,
             "graphql",
           );
-          return await callback(...args);
+          const result = await callback(...args);
+          onSubscribe?.(gqlContext, args[3], contextInstance);
+          return result;
         } catch (err) {
           // Errors thrown by the handler pipeline were already routed
           // through the exception filters by the callback created above.
@@ -331,7 +328,13 @@ export class ResolversExplorerService extends BaseExplorerService {
       "graphql",
     );
     const wrappedCallback = this.withMappedArgs(resolverCallback, mapArgs);
-
+    if (onSubscribe) {
+      return this.resolverDecoratorHost.decorate(async (...args: any[]) => {
+        const result = await wrappedCallback(...args);
+        onSubscribe(args[2], args[3], instance);
+        return result;
+      });
+    }
     return isPropertyResolver
       ? this.registerFieldMiddlewareIfExists(
           wrappedCallback,
@@ -370,11 +373,18 @@ export class ResolversExplorerService extends BaseExplorerService {
   }
 
   createSubscriptionMetadata(
-    createSubscribeContext: Function,
+    createSubscribeContext: (onSubscribe?: OnSubscribe) => Function,
     subscriptionOptions: SubscriptionOptions,
     resolverMetadata: ResolverMetadata,
     instanceRef: Record<string, any>,
   ) {
+    const { filter, resolve } = subscriptionOptions ?? {};
+    if (!filter && !resolve) {
+      return {
+        ...resolverMetadata,
+        callback: { subscribe: createSubscribeContext() },
+      };
+    }
     // "filter" and "resolve" receive the arguments keyed the way the handler
     // receives them (see "createContextCallback()"). The schema-named keys
     // are kept as well, so that callbacks written against them keep working.
@@ -383,31 +393,15 @@ export class ResolversExplorerService extends BaseExplorerService {
       resolverMetadata.methodName,
       { keepSchemaNames: true },
     );
-    // "resolve" becomes the resolver of the subscription field. graphql-js
-    // "execute()" calls it for a subscription operation sent as a plain
-    // request (e.g., an HTTP POST) without ever calling "subscribe", so
-    // without the guards (and other enhancers) of the handler. The events of
-    // a subscription are resolved with the context passed to "subscribe":
-    // only resolve those of an operation whose "subscribe" completed, and only
-    // for the root field it completed for. graphql-js "subscribe()" calls
-    // "subscribe" for the first root field alone, but resolves every root
-    // field of the document for each event, and not every transport rejects
-    // a document with several of them.
-    const subscribedFields = new WeakMap<object, Set<string | number>>();
-    const createTrackedSubscribeContext = () => {
-      const subscribe = createSubscribeContext();
-      return async (...args: unknown[]) => {
-        const eventStream = await subscribe(...args);
-        const context = args[2];
-        if (isObjectLike(context)) {
-          const fields = subscribedFields.get(context) ?? new Set();
-          fields.add((args[3] as GraphQLResolveInfo | undefined)?.path?.key);
-          subscribedFields.set(context, fields);
-        }
-        return eventStream;
-      };
-    };
-    const resolve = subscriptionOptions?.resolve;
+    // Each subscription shares its context across events. Keep the actual Nest
+    // instance for that operation, and reject resolve calls without a matching subscribe.
+    const subscriptions = new WeakMap<
+      object,
+      { key: string | number; instance: object }
+    >();
+    const subscribe = createSubscribeContext((context, info, instance) => {
+      subscriptions.set(context, { key: info.path.key, instance });
+    });
     const resolveFunc =
       resolve &&
       ((
@@ -416,25 +410,21 @@ export class ResolversExplorerService extends BaseExplorerService {
         context: unknown,
         info: GraphQLResolveInfo,
       ) => {
-        if (
-          !isObjectLike(context) ||
-          !subscribedFields.get(context)?.has(info?.path?.key)
-        ) {
+        const subscription = subscriptions.get(context as object);
+        if (!subscription || subscription.key !== info.path.key) {
           throw new GraphQLError(
             `"${resolverMetadata.name}" can only be resolved for the events of an active subscription.`,
             { extensions: { code: "BAD_REQUEST" } },
           );
         }
         return resolve.call(
-          instanceRef,
+          subscription.instance,
           payload,
           mapArgs ? mapArgs(args) : args,
           context,
           info,
         );
       });
-    const subscribe = createTrackedSubscribeContext();
-    const filter = subscriptionOptions?.filter;
     return {
       ...resolverMetadata,
       callback: {
@@ -443,7 +433,7 @@ export class ResolversExplorerService extends BaseExplorerService {
           ? (...args: any[]) =>
               createAsyncIterator(subscribe(...args), (payload: unknown) =>
                 filter.call(
-                  instanceRef,
+                  subscriptions.get(args[2]).instance,
                   payload,
                   mapArgs ? mapArgs(args[1]) : args[1],
                   args[2],
