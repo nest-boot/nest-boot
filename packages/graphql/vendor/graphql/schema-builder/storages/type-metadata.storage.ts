@@ -521,15 +521,9 @@ export class TypeMetadataStorageHost {
   }
 
   /** Bind the same handler whose metadata was used to compile this field. */
-  getFieldResolverBinding(target: Function, fieldName: string) {
+  getFieldResolverHost(target: Function, fieldName: string) {
     const type = this.getObjectOrInterfaceMetadata(target);
-    const host = type && this.findFieldResolverHost?.(type, fieldName);
-    if (host) {
-      return {
-        host: host.name,
-        field: this.findDeclaredField(target, fieldName),
-      };
-    }
+    return type && this.findFieldResolverHost?.(type, fieldName)?.name;
   }
 
   private getSupertypesMetadata(type: ClassMetadata): ClassMetadata[] {

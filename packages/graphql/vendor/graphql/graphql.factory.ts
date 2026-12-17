@@ -23,8 +23,7 @@ export class GraphQLFactory {
   generateSchema(options: GraphQLModuleOptions) {
     return withSchemaMetadata(async () => {
       const handlers = this.resolvers.explore();
-      const { scalarsMap = [], fieldMiddleware = [] } =
-        options.buildSchemaOptions ?? {};
+      const { scalarsMap = [] } = options.buildSchemaOptions ?? {};
       const buildOptions = {
         ...options.buildSchemaOptions,
         scalarsMap: [
@@ -40,7 +39,7 @@ export class GraphQLFactory {
         this.resolvers.getAllCtors(),
         buildOptions,
       );
-      bindResolvers(schema, handlers, fieldMiddleware);
+      bindResolvers(schema, handlers);
       const transformed = (await options.transformSchema?.(schema)) ?? schema;
       const sorted = lexicographicSortSchema(transformed);
       if (typeof options.autoSchemaFile === "string") {

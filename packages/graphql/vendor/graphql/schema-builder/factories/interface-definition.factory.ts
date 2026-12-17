@@ -223,12 +223,7 @@ export class InterfaceDefinitionFactory {
           description: field.description,
           type,
           args: this.argsFactory.create(field.methodArgs, options),
-          resolve: this.typeFieldsAccessor.createFieldResolver(
-            field,
-            options,
-            metadata.target,
-            type,
-          ),
+          resolve: this.typeFieldsAccessor.createFieldResolver(field, type),
           deprecationReason: field.deprecationReason,
           /**
            * AST node has to be manually created in order to define directives
@@ -249,13 +244,8 @@ export class InterfaceDefinitionFactory {
       if (!isUndefined(prototype.prototype)) {
         const parentClassRef = getParentType();
         if (parentClassRef) {
-          const parentFields = this.typeFieldsAccessor.extractInheritedFields(
-            parentClassRef,
-            metadata.target,
-            options,
-          );
           fields = {
-            ...parentFields,
+            ...parentClassRef.toConfig().fields,
             ...fields,
           };
         }

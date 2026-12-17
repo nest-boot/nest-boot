@@ -51,7 +51,7 @@ export function PickType<T, K extends keyof T>(
         PickObjectType.prototype,
         item.name,
       );
-      applyFieldDecorators(PickObjectType, item, classRef);
+      applyFieldDecorators(PickObjectType, item);
     });
   return PickObjectType as Type<Pick<T, (typeof keys)[number]>>;
 }

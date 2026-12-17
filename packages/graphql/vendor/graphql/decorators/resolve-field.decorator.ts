@@ -5,11 +5,10 @@ import {
   isString,
 } from "@nestjs/common/utils/shared.utils.js";
 import {
-  FIELD_RESOLVER_MIDDLEWARE_METADATA,
   RESOLVER_NAME_METADATA,
   RESOLVER_PROPERTY_METADATA,
 } from "../graphql.constants.js";
-import { Complexity, FieldMiddleware } from "../interfaces/index.js";
+import { Complexity } from "../interfaces/index.js";
 import { BaseTypeOptions } from "../interfaces/base-type-options.interface.js";
 import {
   GqlTypeReference,
@@ -42,10 +41,6 @@ export type ResolveFieldOptions<T = any> = BaseTypeOptions<T> & {
    * Field complexity options.
    */
   complexity?: Complexity;
-  /**
-   * Array of middleware to apply.
-   */
-  middleware?: FieldMiddleware[];
 };
 
 /**
@@ -109,11 +104,6 @@ export function ResolveField(
 
     SetMetadata(RESOLVER_NAME_METADATA, propertyName)(target, key, descriptor);
     SetMetadata(RESOLVER_PROPERTY_METADATA, true)(target, key, descriptor);
-    SetMetadata(
-      FIELD_RESOLVER_MIDDLEWARE_METADATA,
-      (options as ResolveFieldOptions)?.middleware,
-    )(target, key, descriptor);
-
     options = isObject(options)
       ? {
           ...options,

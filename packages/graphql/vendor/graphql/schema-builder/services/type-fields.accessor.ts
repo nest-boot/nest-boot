@@ -1,34 +1,20 @@
 import { Injectable } from "@nestjs/common";
 import {
-  GraphQLFieldConfigArgumentMap,
-  GraphQLFieldConfigMap,
   GraphQLInputFieldConfigMap,
   GraphQLInputObjectType,
   GraphQLInterfaceType,
   GraphQLObjectType,
   GraphQLOutputType,
 } from "graphql";
-import { BuildSchemaOptions } from "../../interfaces/index.js";
-import { decorateFieldResolverWithMiddleware } from "../../utils/decorate-field-resolver.util.js";
 import { PropertyMetadata } from "../metadata/index.js";
 import { InterfaceMetadata } from "../metadata/interface.metadata.js";
 import { cloneDefaultValue } from "../helpers/clone-default-value.helper.js";
 import { ObjectTypeMetadata } from "../metadata/object-type.metadata.js";
 import { TypeMetadataStorage } from "../storages/type-metadata.storage.js";
 import { getInterfacesArray } from "../utils/get-interfaces-array.util.js";
-import { getTypeFieldMiddleware } from "../utils/get-type-field-middleware.util.js";
 
 @Injectable()
 export class TypeFieldsAccessor {
-  /**
-   * The property each resolver returned by `createFieldResolver()` reads, so
-   * that a type can rebuild the resolver of a field it inherits.
-   */
-  private readonly resolverProperties = new WeakMap<
-    Function,
-    PropertyMetadata
-  >();
-
   extractFromInputType(
     gqlType: GraphQLInputObjectType,
   ): GraphQLInputFieldConfigMap {
@@ -45,68 +31,6 @@ export class TypeFieldsAccessor {
         astNode: targetField.astNode,
         extensions: targetField.extensions,
       };
-    }
-    return fieldsConfig;
-  }
-
-  extractFromInterfaceOrObjectType<T = any, U = any>(
-    type: GraphQLInterfaceType | GraphQLObjectType,
-  ): GraphQLFieldConfigMap<T, U> {
-    const fieldsMap = type.getFields();
-    const fieldsConfig: GraphQLFieldConfigMap<T, U> = {};
-
-    for (const key in fieldsMap) {
-      const targetField = fieldsMap[key];
-      const args: GraphQLFieldConfigArgumentMap = {};
-      targetField.args.forEach((item) => {
-        args[item.name] = {
-          type: item.type,
-          defaultValue: item.defaultValue,
-          description: item.description,
-          deprecationReason: item.deprecationReason,
-          astNode: item.astNode,
-          extensions: item.extensions,
-        };
-      });
-
-      fieldsConfig[key] = {
-        type: targetField.type,
-        description: targetField.description,
-        deprecationReason: targetField.deprecationReason,
-        extensions: targetField.extensions,
-        astNode: targetField.astNode,
-        resolve: targetField.resolve,
-        args,
-      };
-    }
-
-    return fieldsConfig;
-  }
-
-  /**
-   * Returns the fields that `host` inherits from its parent type. A property
-   * field gets a resolver built for `host`, so that the middleware that `host`,
-   * or an interface it implements, adds to the member with
-   * `@UseFieldMiddleware()` (without declaring it again with `@Field()`) runs
-   * as well.
-   */
-  extractInheritedFields(
-    parent: GraphQLInterfaceType | GraphQLObjectType,
-    host: Function,
-    options: BuildSchemaOptions,
-  ): GraphQLFieldConfigMap<any, any> {
-    const fieldsConfig = this.extractFromInterfaceOrObjectType(parent);
-
-    for (const key in fieldsConfig) {
-      const field = this.resolverProperties.get(fieldsConfig[key].resolve);
-      if (field) {
-        fieldsConfig[key].resolve = this.createFieldResolver(
-          field,
-          options,
-          host,
-          fieldsConfig[key].type,
-        );
-      }
     }
     return fieldsConfig;
   }
@@ -149,48 +73,13 @@ export class TypeFieldsAccessor {
     return inheritedProperties.concat(properties);
   }
 
-  /**
-   * Returns the resolver of a property field of the `host` type. It runs the
-   * global middleware, the middleware passed through the `middleware` option
-   * of `@Field()`, and the middleware applied with `@UseFieldMiddleware()`,
-   * in this order.
-   */
-  createFieldResolver<
-    TSource extends object = any,
-    TContext = {},
-    TArgs = { [argName: string]: any },
-    TOutput = any,
-  >(
-    field: PropertyMetadata,
-    options: BuildSchemaOptions,
-    host: Function,
-    type: GraphQLOutputType,
-  ) {
-    const rootFieldResolver = (root: object) => {
+  createFieldResolver(field: PropertyMetadata, type: GraphQLOutputType) {
+    return (root: Record<string, unknown>) => {
       const value = root[field.name];
-      return typeof value === "undefined"
+      return value === undefined
         ? cloneDefaultValue(field.options.defaultValue, type)
         : value;
     };
-    const middlewareFunctions = (options.fieldMiddleware || []).concat(
-      field.middleware || [],
-      getTypeFieldMiddleware(field, host),
-    );
-    const rootResolveFnFactory = (root: TSource) => () =>
-      rootFieldResolver(root);
-
-    const resolve =
-      middlewareFunctions.length === 0
-        ? rootFieldResolver
-        : decorateFieldResolverWithMiddleware<
-            TSource,
-            TContext,
-            TArgs,
-            TOutput
-          >(rootResolveFnFactory, middlewareFunctions);
-
-    this.resolverProperties.set(resolve, field);
-    return resolve;
   }
 
   /**

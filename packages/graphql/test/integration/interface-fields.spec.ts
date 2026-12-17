@@ -8,7 +8,6 @@ import {
   ObjectType,
   Query,
   Resolver,
-  UseFieldMiddleware,
 } from "@nest-boot/graphql";
 import { Test } from "@nestjs/testing";
 import { graphql, isObjectType } from "graphql";
@@ -26,7 +25,6 @@ abstract class Document {
 @Directive("@resource")
 abstract class Restricted extends Document {
   @Extensions({ role: "admin" })
-  @UseFieldMiddleware(() => "masked")
   @Field(() => String, { description: "Restricted author" })
   declare author: string;
 }
@@ -42,12 +40,12 @@ class DocumentsResolver {
   @Query(() => [Restricted])
   documents() {
     return [new Invoice(), new Receipt()].map((item) =>
-      Object.assign(item, { author: "private" }),
+      Object.assign(item, { author: "Ada" }),
     );
   }
 }
 
-it("uses the stricter interface field and middleware in either declaration order", async () => {
+it("uses the more specific interface field metadata in either declaration order", async () => {
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
@@ -81,8 +79,8 @@ it("uses the stricter interface field and middleware in either declaration order
     expect(result).toEqual({
       data: {
         documents: [
-          { __typename: "Invoice", author: "masked" },
-          { __typename: "Receipt", author: "masked" },
+          { __typename: "Invoice", author: "Ada" },
+          { __typename: "Receipt", author: "Ada" },
         ],
       },
     });

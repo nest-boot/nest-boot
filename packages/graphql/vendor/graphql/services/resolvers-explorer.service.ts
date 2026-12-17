@@ -33,23 +33,19 @@ import { Entrypoint } from "@nestjs/core/inspector/interfaces/entrypoint.interfa
 import { SerializedGraph } from "@nestjs/core/inspector/serialized-graph.js";
 import { GraphQLError, GraphQLResolveInfo } from "graphql";
 import { SubscriptionOptions } from "../decorators/subscription.decorator.js";
-import { getUseFieldMiddleware } from "../decorators/use-field-middleware.decorator.js";
 import { createAsyncIterator } from "../utils/async-iterator.util.js";
 import { GqlParamtype } from "../enums/gql-paramtype.enum.js";
 import { Resolver } from "../enums/resolver.enum.js";
 import { GqlParamsFactory } from "../factories/params.factory.js";
 import {
-  FIELD_RESOLVER_COMPOSITION_METADATA,
-  FIELD_RESOLVER_MIDDLEWARE_METADATA,
   GRAPHQL_MODULE_OPTIONS,
   PARAM_ARGS_METADATA,
   SUBSCRIPTION_OPTIONS_METADATA,
   SUBSCRIPTION_TYPE,
 } from "../graphql.constants.js";
-import { FieldMiddleware, GraphQLModuleOptions } from "../interfaces/index.js";
+import { GraphQLModuleOptions } from "../interfaces/index.js";
 import { GqlEntrypointMetadata } from "../interfaces/gql-entrypoint-metadata.interface.js";
 import { ResolverMetadata } from "../interfaces/resolver-metadata.interface.js";
-import { decorateFieldResolverWithMiddleware } from "../utils/decorate-field-resolver.util.js";
 import {
   ExtractedResolverMetadata,
   extractMetadata,
@@ -273,11 +269,7 @@ export class ResolversExplorerService extends BaseExplorerService {
       };
       const wrappedCallback = this.withMappedArgs(resolverCallback, mapArgs);
       return isPropertyResolver
-        ? this.registerFieldMiddlewareIfExists(
-            wrappedCallback,
-            instance,
-            resolver.methodName,
-          )
+        ? wrappedCallback
         : this.resolverDecoratorHost.decorate(wrappedCallback);
     }
 
@@ -304,11 +296,7 @@ export class ResolversExplorerService extends BaseExplorerService {
       });
     }
     return isPropertyResolver
-      ? this.registerFieldMiddlewareIfExists(
-          wrappedCallback,
-          instance,
-          resolver.methodName,
-        )
+      ? wrappedCallback
       : this.resolverDecoratorHost.decorate(wrappedCallback);
   }
 
@@ -517,66 +505,6 @@ export class ResolversExplorerService extends BaseExplorerService {
       instance: contextId.getParent ? contextId.payload : request,
       isResolved: true,
     });
-  }
-
-  private registerFieldMiddlewareIfExists<
-    TSource extends object = any,
-    TContext = {},
-    TArgs = { [argName: string]: any },
-    TOutput = any,
-  >(resolverFn: Function, instance: object, methodKey: string) {
-    const fieldMiddleware = this.getFieldResolverMiddleware(
-      instance,
-      methodKey,
-    );
-    const middlewareFunctions = (
-      this.gqlOptions?.buildSchemaOptions?.fieldMiddleware || []
-    ).concat(fieldMiddleware);
-
-    if (middlewareFunctions?.length === 0) {
-      return resolverFn;
-    }
-
-    const originalResolveFnFactory =
-      (...args: [TSource, TArgs, TContext, GraphQLResolveInfo]) =>
-      () =>
-        resolverFn(...args);
-
-    const decorated = decorateFieldResolverWithMiddleware<
-      TSource,
-      TContext,
-      TArgs,
-      TOutput
-    >(originalResolveFnFactory, middlewareFunctions);
-    // Lets the middleware of the model field run between the global
-    // middleware and the handler's own (see "withModelFieldMiddleware()")
-    Reflect.defineMetadata(
-      FIELD_RESOLVER_COMPOSITION_METADATA,
-      { resolve: resolverFn, middleware: fieldMiddleware },
-      decorated,
-    );
-    return decorated;
-  }
-
-  /**
-   * Middleware of a field resolver method: the `middleware` option of
-   * `@ResolveField()` followed by the middleware applied with `@UseFieldMiddleware()`.
-   */
-  private getFieldResolverMiddleware(
-    instance: object,
-    methodKey: string,
-  ): FieldMiddleware[] {
-    // The decorated method (see "createContextCallback()")
-    const handler =
-      Object.getPrototypeOf(instance)?.[methodKey] ??
-      instance[methodKey as keyof typeof instance];
-    const optionMiddleware: FieldMiddleware[] | undefined = Reflect.getMetadata(
-      FIELD_RESOLVER_MIDDLEWARE_METADATA,
-      handler,
-    );
-    return (optionMiddleware ?? []).concat(
-      getUseFieldMiddleware(instance, methodKey),
-    );
   }
 
   private getContextOptions(resolver: ExtractedResolverMetadata) {

@@ -19,7 +19,6 @@ import {
   Query,
   ResolveField,
   Resolver,
-  UseFieldMiddleware,
 } from "@nest-boot/graphql";
 import { Test, type TestingModule } from "@nestjs/testing";
 import {
@@ -130,7 +129,6 @@ class Label {
   @Field(() => String, { nullable: true })
   @Directive("@hidden")
   @Extensions({ sensitive: true })
-  @UseFieldMiddleware(() => "hidden")
   title!: string | null;
 }
 
@@ -146,7 +144,7 @@ class EntryLabel extends PickType(Entry, ["title"], ObjectType) {}
 @ObjectType()
 class VisibleLabel extends IntersectionType(EntryLabel, Label, ObjectType) {}
 
-it("retains inherited policies in mapped output types", async () => {
+it("retains inherited field metadata and uses the mapped type resolver", async () => {
   @Resolver(() => VisibleLabel)
   class LabelResolver {
     @Query(() => VisibleLabel)
@@ -155,7 +153,7 @@ it("retains inherited policies in mapped output types", async () => {
     }
     @ResolveField(() => String, { nullable: true })
     title() {
-      return "secret";
+      return "hidden";
     }
   }
   const module = await Test.createTestingModule({

@@ -49,7 +49,7 @@ export function OmitType<T, K extends keyof T>(
         OmitObjectType.prototype,
         item.name,
       );
-      applyFieldDecorators(OmitObjectType, item, classRef);
+      applyFieldDecorators(OmitObjectType, item);
     });
   return OmitObjectType as Type<Omit<T, (typeof keys)[number]>>;
 }

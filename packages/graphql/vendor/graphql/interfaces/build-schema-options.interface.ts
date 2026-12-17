@@ -1,5 +1,4 @@
 import { GraphQLDirective, GraphQLScalarType } from "graphql";
-import { FieldMiddleware } from "./field-middleware.interface.js";
 
 export type DateScalarMode = "isoDate" | "timestamp";
 export type NumberScalarMode = "float" | "integer";
@@ -36,11 +35,6 @@ export interface BuildSchemaOptions {
    * GraphQL directives
    */
   directives?: GraphQLDirective[];
-
-  /**
-   * Array of global field middleware functions
-   */
-  fieldMiddleware?: FieldMiddleware[];
 
   /**
    * Set to true if it should throw an error when the same Query / Mutation field is defined more than once

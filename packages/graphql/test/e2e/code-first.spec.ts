@@ -14,7 +14,6 @@ import {
   Query,
   ResolveField,
   Resolver,
-  UseFieldMiddleware,
 } from "@nest-boot/graphql";
 import { UseGuards } from "@nestjs/common";
 import { Test, type TestingModule } from "@nestjs/testing";
@@ -72,7 +71,6 @@ class DocumentResolver {
 @Resolver("Invoice")
 class InvoiceResolver {
   @ResolveField(() => String)
-  @UseFieldMiddleware(async (_ctx, next) => String(await next()).toUpperCase())
   total(
     @Parent() invoice: { amount: number },
     @Info() info: GraphQLResolveInfo,
@@ -123,14 +121,14 @@ describe("Code-first execution", () => {
     ).toEqual({ data: { limits: [0, 2] } });
   });
 
-  it("awaits observable fields before applying middleware on a named resolver", async () => {
+  it("awaits observable fields on a named resolver", async () => {
     expect(
       await graphql({
         schema,
         source: "{ invoice { total } }",
         contextValue: {},
       }),
-    ).toEqual({ data: { invoice: { total: "TOTAL/20" } } });
+    ).toEqual({ data: { invoice: { total: "total/20" } } });
   });
 
   it("maps renamed input fields without replacing explicit zeroes", async () => {

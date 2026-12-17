@@ -6,20 +6,14 @@ import {
   inheritValidationMetadata,
 } from "@nestjs/mapped-types";
 import { Field, FieldOptions, InputType } from "../decorators/index.js";
-import { FIELD_MIDDLEWARE_METADATA } from "../graphql.constants.js";
 import { ClassDecoratorFactory } from "../interfaces/class-decorator-factory.interface.js";
-import { PropertyMetadata } from "../schema-builder/metadata/index.js";
 import { getFieldsAndDecoratorForType } from "../schema-builder/utils/get-fields-and-decorator.util.js";
-import {
-  applyFieldDecorators,
-  getSourceFieldMiddleware,
-} from "./type-helpers.utils.js";
+import { applyFieldDecorators } from "./type-helpers.utils.js";
 
 /**
  * Options of a property declared by both classes. The result is typed
  * "A & B", so the property must satisfy both declarations: it (or its list
- * items) is nullable only if both declare it so, and the middleware of both
- * runs. Its type and other options are those of the first class.
+ * items) is nullable only if both declare it so. Its type and other options are those of the first class.
  */
 function intersectFieldOptions(
   optionsA: FieldOptions,
@@ -48,12 +42,6 @@ function intersectFieldOptions(
       ? undefined
       : optionsA.defaultValue;
 
-  const middleware = [
-    ...new Set([
-      ...(optionsA.middleware ?? []),
-      ...(optionsB.middleware ?? []),
-    ]),
-  ];
   return {
     ...optionsA,
     description: optionsA.description ?? optionsB.description,
@@ -64,29 +52,7 @@ function intersectFieldOptions(
         : (optionsA.deprecationReason ?? optionsB.deprecationReason),
     nullable,
     defaultValue,
-    ...(middleware.length > 0 && { middleware }),
   };
-}
-
-function intersectFieldMiddleware(
-  targetClass: Function,
-  itemA: PropertyMetadata,
-  itemB: PropertyMetadata,
-  classARef: Function,
-  classBRef: Function,
-) {
-  const middleware = new Set([
-    ...getSourceFieldMiddleware(itemA, classARef),
-    ...getSourceFieldMiddleware(itemB, classBRef),
-  ]);
-  if (middleware.size > 0) {
-    Reflect.defineMetadata(
-      FIELD_MIDDLEWARE_METADATA,
-      [...middleware],
-      targetClass.prototype,
-      itemA.name,
-    );
-  }
 }
 
 export function IntersectionType<A, B>(
@@ -139,17 +105,10 @@ export function IntersectionType<A, B>(
           )
         : { ...item.options },
     )(IntersectionObjectType.prototype, item.name);
-    applyFieldDecorators(IntersectionObjectType, item, classARef);
+    applyFieldDecorators(IntersectionObjectType, item);
 
     if (sharedItem) {
-      applyFieldDecorators(IntersectionObjectType, sharedItem, classBRef);
-      intersectFieldMiddleware(
-        IntersectionObjectType,
-        item,
-        sharedItem,
-        classARef,
-        classBRef,
-      );
+      applyFieldDecorators(IntersectionObjectType, sharedItem);
     }
   });
   fieldsB
@@ -159,7 +118,7 @@ export function IntersectionType<A, B>(
         IntersectionObjectType.prototype,
         item.name,
       );
-      applyFieldDecorators(IntersectionObjectType, item, classBRef);
+      applyFieldDecorators(IntersectionObjectType, item);
     });
   Object.defineProperty(IntersectionObjectType, "name", {
     value: `Intersection${classARef.name}${classBRef.name}`,

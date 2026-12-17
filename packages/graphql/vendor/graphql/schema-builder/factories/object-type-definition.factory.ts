@@ -137,8 +137,6 @@ export class ObjectTypeDefinitionFactory {
         );
         const resolve = this.typeFieldsAccessor.createFieldResolver(
           field,
-          options,
-          metadata.target,
           type,
         );
 
@@ -166,13 +164,8 @@ export class ObjectTypeDefinitionFactory {
       if (!isUndefined(prototype)) {
         const parent = getParentType();
         if (parent) {
-          const parentFields = this.typeFieldsAccessor.extractInheritedFields(
-            parent,
-            metadata.target,
-            options,
-          );
           fields = {
-            ...parentFields,
+            ...parent.toConfig().fields,
             ...fields,
           };
         }

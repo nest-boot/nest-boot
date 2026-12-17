@@ -6,7 +6,7 @@ import { HIDE_FIELD_METADATA } from "../graphql.constants.js";
 
 import { Type } from "@nestjs/common";
 import { isFunction } from "@nestjs/common/utils/shared.utils.js";
-import { Complexity, FieldMiddleware } from "../interfaces/index.js";
+import { Complexity } from "../interfaces/index.js";
 import { BaseTypeOptions } from "../interfaces/base-type-options.interface.js";
 import {
   GqlTypeReference,
@@ -39,10 +39,6 @@ export type FieldOptions<T = any> = BaseTypeOptions<T> & {
    * Field complexity options.
    */
   complexity?: Complexity;
-  /**
-   * Array of middleware to apply.
-   */
-  middleware?: FieldMiddleware[];
 };
 
 type FieldOptionsExtractor<T> = T extends [GqlTypeReference<infer P>]
@@ -138,7 +134,6 @@ function addFieldMetadata<T extends ReturnTypeFuncValue>(
       description: options.description,
       deprecationReason: options.deprecationReason,
       complexity: options.complexity,
-      middleware: options.middleware,
     });
 
     if (isResolver) {

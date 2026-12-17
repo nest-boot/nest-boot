@@ -86,7 +86,7 @@ export function PartialType<T>(
       defaultValue: omitDefaultValues ? undefined : item.options.defaultValue,
     })(PartialObjectType.prototype, item.name);
     applyPartialDecoratorFn(PartialObjectType, item.name);
-    applyFieldDecorators(PartialObjectType, item, classRef);
+    applyFieldDecorators(PartialObjectType, item);
   });
   Object.defineProperty(PartialObjectType, "name", {
     value: `Partial${classRef.name}`,

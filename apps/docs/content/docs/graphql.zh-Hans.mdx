@@ -64,7 +64,7 @@ Nest Boot 通过 Code First 构建 Schema，在 Express 5 上运行 Apollo Serve
 
 Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Apollo 插件和 GraphQL 功能注册项。通过模块导入和 Provider 注册控制暴露哪些 Resolver。根模块注册的插件同样作用于功能模块中的操作。
 
-嵌套的 `@ResolveField()` 始终启用 Nest 异常过滤器，即使设置了 `fieldResolverEnhancers: []` 也会生效。该列表只控制守卫和拦截器，两者默认关闭。设置 `fieldResolverEnhancers: ["guards"]` 即可启用守卫。字段中间件抛出的错误也会经过 GraphQL 错误格式化。设置 `debug: false` 后，HTTP 5xx 异常会保留错误码并返回通用错误消息。
+嵌套的 `@ResolveField()` 始终启用 Nest 异常过滤器，即使设置了 `fieldResolverEnhancers: []` 也会生效。该列表只控制守卫和拦截器，两者默认关闭。设置 `fieldResolverEnhancers: ["guards"]` 即可启用守卫。字段计算和格式化可以在 `@ResolveField()` 中完成，所需服务通过 Resolver 构造函数注入。设置 `debug: false` 后，HTTP 5xx 异常会保留错误码并返回通用错误消息。
 
 使用 `@Query`、`@Mutation` 和 `@Subscription` 时需要传入返回类型函数。例如，`@Query(() => Project, { name: "project" })` 同时指定了返回类型和字段名。
 

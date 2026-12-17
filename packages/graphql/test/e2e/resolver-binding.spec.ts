@@ -1,4 +1,4 @@
-import { UseGuards } from "@nestjs/common";
+import { Inject, UseGuards } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { graphql } from "graphql/index.js";
 
@@ -7,28 +7,20 @@ import {
   ArgsType,
   Context,
   Field,
-  type FieldMiddleware,
   GraphQLModule,
   GraphQLSchemaHost,
   HideField,
   ObjectType,
+  Parent,
   Query,
   ResolveField,
   Resolver,
 } from "../../src/index.js";
 
-it("binds inherited field resolvers and runs each middleware once in order", async () => {
-  const calls: string[] = [];
-  const record =
-    (name: string): FieldMiddleware =>
-    (_, next) => {
-      calls.push(name);
-      return next();
-    };
-
+it("binds inherited field resolvers while keeping hidden fields private", async () => {
   @ObjectType({ isAbstract: true })
   class Account {
-    @Field(() => String, { middleware: [record("model")] })
+    @Field(() => String)
     label!: string;
 
     @HideField()
@@ -38,35 +30,38 @@ it("binds inherited field resolvers and runs each middleware once in order", asy
   @ObjectType()
   class Member extends Account {}
 
+  class LabelFormatter {
+    format(label: string) {
+      return label.toUpperCase();
+    }
+  }
+
   @Resolver(() => Account)
   class AccountResolver {
+    constructor(
+      @Inject(LabelFormatter) private readonly labelFormatter: LabelFormatter,
+    ) {}
+
     @Query(() => Member)
     member() {
       return { label: "stored", token: "internal" };
     }
 
-    @ResolveField(() => String, { middleware: [record("handler")] })
-    label() {
-      calls.push("resolve");
-      return "public";
+    @ResolveField(() => String)
+    label(@Parent() account: Account) {
+      return this.labelFormatter.format(account.label);
     }
   }
 
   const module = await Test.createTestingModule({
-    imports: [
-      GraphQLModule.forRoot({
-        autoSchemaFile: true,
-        buildSchemaOptions: { fieldMiddleware: [record("global")] },
-      }),
-    ],
-    providers: [AccountResolver],
+    imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+    providers: [AccountResolver, LabelFormatter],
   }).compile();
   try {
     await module.init();
     const schema = module.get(GraphQLSchemaHost).schema;
     const result = await graphql({ schema, source: "{ member { label } }" });
-    expect(result).toEqual({ data: { member: { label: "public" } } });
-    expect(calls).toEqual(["global", "model", "handler", "resolve"]);
+    expect(result).toEqual({ data: { member: { label: "STORED" } } });
     expect(
       (await graphql({ schema, source: "{ member { token } }" })).errors?.[0]
         ?.message,
