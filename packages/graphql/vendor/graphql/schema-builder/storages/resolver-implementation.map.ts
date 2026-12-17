@@ -2,11 +2,8 @@ import { Logger } from "@nestjs/common";
 
 import {
   BaseResolverMetadata,
-  FieldResolverMetadata,
   ResolverClassMetadata,
-  ResolverTypeMetadata,
 } from "../metadata/index.js";
-import { isThrowing } from "../utils/is-throwing.util.js";
 
 /**
  * Resolves which resolver class implements the handlers declared on a base class.
@@ -40,11 +37,6 @@ export class ResolverImplementationMap {
     this.collectExtendedResolversMap(resolvers);
   }
 
-  /** True when no resolver extends anything, so there is nothing to reassign. */
-  get isEmpty() {
-    return this.resolverByBaseClass.size === 0;
-  }
-
   /**
    * The resolver that ends up serving handlers declared on `baseClass`, following the full chain.
    * `resolverByBaseClass` is keyed by base class and holds the resolver extending it, so a lookup
@@ -61,50 +53,6 @@ export class ResolverImplementationMap {
       resolver = this.resolverByBaseClass.get(resolver.target);
     }
     return resolver;
-  }
-
-  /** Rewrites every metadata entry to target the resolver class that implements it, if any. */
-  collectAllMetadata(baseMetadatas: ResolverTypeMetadata[]) {
-    return baseMetadatas.map((baseMetadata) =>
-      this.getImplementationMetadataForBaseClass(baseMetadata),
-    );
-  }
-
-  /**
-   * Rewrites every field resolver metadata entry to target the resolver class that implements it,
-   * if any. A field resolver whose own `objectTypeFn` cannot resolve its host type falls back to
-   * the `typeFn` of the resolver that now owns it.
-   */
-  collectFieldResolversMetadata(fieldResolvers: FieldResolverMetadata[]) {
-    return fieldResolvers.map((metadata) => {
-      const classMetadata = this.getResolverImplementationForBaseClass(
-        metadata.target,
-      );
-      if (!classMetadata) {
-        return metadata;
-      }
-      return {
-        ...metadata,
-        target: classMetadata.target,
-        classMetadata,
-        objectTypeFn: isThrowing(metadata.objectTypeFn)
-          ? classMetadata.typeFn
-          : metadata.objectTypeFn,
-      };
-    });
-  }
-
-  /** The same handler, reattributed to the resolver class that implements it. */
-  private getImplementationMetadataForBaseClass(
-    baseClassMetadata: ResolverTypeMetadata,
-  ): ResolverTypeMetadata {
-    const classMetadata = this.getResolverImplementationForBaseClass(
-      baseClassMetadata.target,
-    );
-
-    return classMetadata
-      ? { ...baseClassMetadata, target: classMetadata.target, classMetadata }
-      : baseClassMetadata;
   }
 
   /** Maps every base class to the resolver that inherits its handlers. First registration wins. */

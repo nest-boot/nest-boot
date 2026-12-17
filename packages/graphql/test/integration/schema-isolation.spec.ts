@@ -32,8 +32,19 @@ const SearchResult = createUnionType({
   types: () => [Article, Draft] as const,
 });
 
+const Featured = createUnionType({
+  name: "Featured",
+  types: () => [Article, Draft] as const,
+  resolveType: () => Promise.resolve(Article),
+});
+
 @Resolver(() => Article)
 class EditorResolver {
+  @Query(() => Featured)
+  featured() {
+    return { title: "featured" };
+  }
+
   @Query(() => Resource)
   resource() {
     return new Draft();
@@ -98,12 +109,14 @@ it("keeps field resolvers and argument nullability local to each schema", () => 
 it("resolves interfaces and unions to the most derived class after another build", async () => {
   const result = await graphql({
     schema: editor,
-    source: "{ resource { __typename } search { __typename } }",
+    source:
+      "{ resource { __typename } search { __typename } featured { __typename } }",
     rootValue: new EditorResolver(),
   });
   expect(result).toEqual({
     data: {
       resource: { __typename: "Draft" },
+      featured: { __typename: "Article" },
       search: { __typename: "Draft" },
     },
   });

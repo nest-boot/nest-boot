@@ -1,9 +1,10 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { Injectable } from "@nestjs/common";
 import { lexicographicSortSchema, printSchema } from "graphql";
 import { GRAPHQL_SDL_FILE_HEADER } from "./graphql.constants.js";
 import type { GraphQLModuleOptions } from "./interfaces/index.js";
 import { GraphQLSchemaFactory } from "./schema-builder/graphql-schema.factory.js";
-import { FileSystemHelper } from "./schema-builder/helpers/file-system.helper.js";
 import { withSchemaMetadata } from "./schema-builder/storages/type-metadata.storage.js";
 import {
   ResolversExplorerService,
@@ -17,7 +18,6 @@ export class GraphQLFactory {
     private readonly resolvers: ResolversExplorerService,
     private readonly scalars: ScalarsExplorerService,
     private readonly schemaFactory: GraphQLSchemaFactory,
-    private readonly files: FileSystemHelper,
   ) {}
 
   generateSchema(options: GraphQLModuleOptions) {
@@ -46,7 +46,8 @@ export class GraphQLFactory {
       const sorted = lexicographicSortSchema(transformed);
       if (typeof options.autoSchemaFile === "string") {
         const newline = buildOptions.addNewlineAtEnd ? "\n" : "";
-        await this.files.writeFile(
+        await mkdir(dirname(options.autoSchemaFile), { recursive: true });
+        await writeFile(
           options.autoSchemaFile,
           GRAPHQL_SDL_FILE_HEADER + printSchema(sorted) + newline,
         );

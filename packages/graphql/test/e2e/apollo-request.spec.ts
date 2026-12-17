@@ -1,18 +1,73 @@
 // Adapted from nestjs/graphql's Apollo shared-context, lifecycle and HTTP status tests.
 import {
+  CONTEXT,
   Context,
   GraphQLModule,
+  ObjectType,
   Query,
+  ResolveField,
   Resolver,
   ResolverDecoratorHost,
 } from "@nest-boot/graphql";
-import type { INestApplication } from "@nestjs/common";
+import {
+  Catch,
+  type INestApplication,
+  Inject,
+  InternalServerErrorException,
+  Scope,
+  UnauthorizedException,
+  UseFilters,
+} from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { Request } from "express";
 import { GraphQLError } from "graphql";
 
+class RequestFailure extends Error {}
+
+@Catch(RequestFailure)
+class RequestFailureFilter {
+  constructor(@Inject(CONTEXT) private readonly context: { req: Request }) {}
+
+  catch() {
+    return new GraphQLError("provider failed", {
+      extensions: { requestId: this.context.req.headers["x-request-id"] },
+    });
+  }
+}
+
 @Resolver()
+@UseFilters(RequestFailureFilter)
+class ScopedResolver {
+  constructor(@Inject("REQUEST_DATA") private readonly data: string) {}
+
+  @Query(() => String)
+  requestData() {
+    return this.data;
+  }
+}
+
+@ObjectType()
+class Account {}
+
+@Resolver(() => Account)
 class RequestResolver {
+  @Query(() => Account)
+  account() {
+    return {};
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  identity(): string {
+    throw new UnauthorizedException("Sign in first");
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  profile(): string {
+    throw new InternalServerErrorException(
+      new Error("private upstream details"),
+    );
+  }
+
   @Query(() => String)
   requestId(@Context("req") req: Request) {
     return req.headers["x-request-id"];
@@ -34,9 +89,29 @@ describe("Apollo requests", () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [
-        GraphQLModule.forRoot({ autoSchemaFile: true, context: () => shared }),
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          context: () => shared,
+          includeStacktraceInErrorResponses: false,
+          formatError: (error) => error,
+        }),
       ],
-      providers: [RequestResolver],
+      providers: [
+        RequestResolver,
+        ScopedResolver,
+        {
+          provide: "REQUEST_DATA",
+          scope: Scope.REQUEST,
+          inject: [CONTEXT],
+          useFactory: ({ req }: { req: Request }) => {
+            const id = req.headers["x-request-id"];
+            if (id === "failed") {
+              throw new RequestFailure();
+            }
+            return id;
+          },
+        },
+      ],
     }).compile();
     app = module.createNestApplication({ logger: false });
     await app.listen(0, "127.0.0.1");
@@ -75,6 +150,35 @@ describe("Apollo requests", () => {
       errors: [{ extensions: { code: "FORBIDDEN" } }],
     });
     expect((await post("{ unknown }")).status).toBe(400);
+  });
+
+  it("routes request-scoped provider failures through the matching request filter", async () => {
+    const failure = await post("{ requestData }", "failed");
+    expect(await failure.json()).toMatchObject({
+      errors: [
+        { message: "provider failed", extensions: { requestId: "failed" } },
+      ],
+    });
+    const success = await post("{ requestData }", "next");
+    expect(await success.json()).toEqual({ data: { requestData: "next" } });
+  });
+
+  it("translates field HTTP errors without exposing a wrapped upstream error", async () => {
+    const response = await post("{ account { identity profile } }");
+    const body = (await response.json()) as unknown;
+    expect(body).toMatchObject({
+      errors: expect.arrayContaining([
+        expect.objectContaining({
+          message: "Sign in first",
+          extensions: expect.objectContaining({ code: "UNAUTHENTICATED" }),
+        }),
+        expect.objectContaining({
+          message: "Internal Server Error",
+          extensions: expect.objectContaining({ status: 500 }),
+        }),
+      ]),
+    });
+    expect(JSON.stringify(body)).not.toContain("private upstream details");
   });
 
   it("does not serve GraphQL below the endpoint path", async () => {
