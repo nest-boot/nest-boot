@@ -37,7 +37,7 @@ Import the static `ConfigModule` directly in modules that inject `ConfigService`
 
 ## Application startup
 
-Import `NestFactory` from `@nestjs/core` for HTTP apps, standalone contexts and microservices. For an interactive session, register `ReplCommand` from `@nest-boot/repl` in `AppModule.providers` and run `nb repl`. The CLI owns the application and one `command` request context for the session.
+Import `NestFactory` from `@nestjs/core` for HTTP apps, standalone contexts and microservices. For an interactive session, import `ReplModule` from `@nest-boot/repl` in `src/cli.ts`, call `await CommandFactory.run([AppModule, ReplModule])` and run `nb repl`. The CLI owns the application and one `command` request context for the session.
 
 ## CLI Commands (`@nest-boot/command`)
 

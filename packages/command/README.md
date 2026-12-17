@@ -75,7 +75,7 @@ Use `CommandFactory.run(AppModule, { args })` for programmatic command execution
 
 `RequestContext.get(token)` falls back to Nest singleton providers; unavailable or scoped providers return `undefined`.
 
-`this.context.app` gives commands access to the running Nest application. The factory closes it after request middleware finishes. A long-running command handling termination can set `this.context.shutdown.signal` for Nest shutdown hooks. Register [`ReplCommand`](../repl/README.md) as a provider to enable `nb repl`.
+`this.context.app` gives commands access to the running Nest application. The factory closes it after request middleware finishes. A long-running command handling termination can set `this.context.shutdown.signal` for Nest shutdown hooks. To enable `nb repl`, pass [`ReplModule`](../repl/README.md) alongside `AppModule` to `CommandFactory.run()` in `src/cli.ts`.
 
 After publication, `npm install -g @nest-boot/command` provides a global `nb` executable. Run it from the application directory; the project still installs this package and its peers and provides its own CLI entry and module registration.
 

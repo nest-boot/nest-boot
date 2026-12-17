@@ -7,7 +7,7 @@ const fixture = `
   import nodeRepl from "node:repl";
   import { mock } from "node:test";
   import { CommandFactory } from "@nest-boot/command";
-  import { ReplCommand } from "@nest-boot/repl";
+  import { ReplModule } from "@nest-boot/repl";
   import { RequestContext, RequestContextMiddlewareManager, RequestContextModule } from "@nest-boot/request-context";
   import { Module } from "@nestjs/common";
   const probe = async (ctx, next) => {
@@ -16,7 +16,7 @@ const fixture = `
     try { return await next(); } finally { console.log("MIDDLEWARE_DONE"); }
   };
   class Root {}
-  Module({imports: [RequestContextModule], providers: [ReplCommand, {
+  Module({imports: [RequestContextModule], providers: [{
     provide: "probe", inject: [RequestContextMiddlewareManager],
     useFactory(manager) {
       manager.use("probe", probe);
@@ -36,7 +36,7 @@ const fixture = `
     const start = mock.method(nodeRepl, "start");
     syncBuiltinESMExports();
     const ready = once(process.stdin, "resume");
-    running = CommandFactory.run(Root, {args: ["repl"]});
+    running = CommandFactory.run([Root, ReplModule], {args: ["repl"]});
     await ready;
     return start.mock.calls[0].result;
   }
@@ -128,7 +128,7 @@ it.each([["--help"], ["repl", "--help"]].map((args) => [args]))(
   "shows help for %j without starting a session",
   async (args) => {
     const { code, output } = await run(`
-      await CommandFactory.run(Root, {args: ${JSON.stringify(args)}});
+      await CommandFactory.run([Root, ReplModule], {args: ${JSON.stringify(args)}});
     `);
     expect(code, output).toBe(0);
     expect(output).toContain("nb repl");
@@ -158,7 +158,7 @@ it("closes the terminal and Nest if connecting stdin fails during startup", asyn
     process.stdin.on("newListener", (event) => {
       if (event === "data") throw new Error("cannot attach stdin");
     });
-    await CommandFactory.run(Root, {args:["repl"]});
+    await CommandFactory.run([Root, ReplModule], {args:["repl"]});
   `);
   expect(code).toBe(1);
   expect(output).toContain("cannot attach stdin");
