@@ -82,7 +82,7 @@ for await (const event of events) {
 }
 ```
 
-退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Apollo 操作校验。启用 `GraphQLRateLimitModule` 后，建立订阅时只扣一次初始查询成本。如果字段在运行时展开参数，每个事件展开后的总成本都必须满足 `maxComplexity` 限制。限流器在执行字段前只为增加的成本预留额度。
+退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Apollo 操作校验。启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。每个通过订阅过滤器的事件都会在执行 Resolver 前扣除完整的查询成本，运行时参数展开产生的额外成本也计入该事件。各事件独立应用 `maxComplexity`，共享客户端的限流额度。额度不足时，当前事件返回 `TOO_MANY_REQUESTS`，订阅保持连接。
 
 ## Schema 建模规范
 

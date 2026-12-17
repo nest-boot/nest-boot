@@ -18,6 +18,7 @@ import { Test } from "@nestjs/testing";
 import type { GraphQLSchema } from "graphql";
 import request from "supertest";
 
+import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 
 @ObjectType()
@@ -265,10 +266,12 @@ it("refunds the initial reservation when the expanded field exceeds the availabl
 });
 
 it("checks expanded arguments before resolving each subscription event", async () => {
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const update = vi.spyOn(driver, "update");
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLRateLimitModule.forRoot({ maxComplexity: 8 }),
+      GraphQLRateLimitModule.forRoot({ driver, maxComplexity: 8 }),
     ],
     providers: [GroupResolver, SummaryTransformer],
   }).compile();
@@ -288,7 +291,11 @@ it("checks expanded arguments before resolving each subscription event", async (
     resolvedSummary.mockClear();
     expect(await subscribe(5)).toContain("TOO_MANY_REQUESTS");
     expect(resolvedSummary).not.toHaveBeenCalled();
+    update.mockClear();
     expect(await subscribe(3)).not.toContain("errors");
+    expect(update.mock.calls.map(([input]) => input.points)).toEqual([
+      3, 4, 3, 4,
+    ]);
     expect(resolvedSummary).toHaveBeenCalledTimes(2);
     resolvedSummary.mockClear();
     const concurrent = await subscribe(

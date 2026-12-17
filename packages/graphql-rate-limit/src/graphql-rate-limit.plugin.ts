@@ -223,6 +223,26 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
           );
         }
 
+        if (operation.operation === OperationTypeNode.SUBSCRIPTION) {
+          // The selection and variables are fixed. Charge the full estimate for
+          // every event that passes the source filter, then reprice its fields.
+          setSubscriptionCostReservationHandler(args.contextValue, async () => {
+            const budget = { requestedQueryCost: cost.requestedQueryCost };
+            const status = await this.storage.subPoint(
+              args,
+              budget.requestedQueryCost,
+            );
+            if (status.blocked) {
+              throw new GraphQLTooManyRequestsError();
+            }
+            return (info, original, expanded) =>
+              prepareReservation(args, info, original, budget).reserve(
+                expanded,
+              );
+          });
+          return;
+        }
+
         const { blocked, currentlyAvailable, maximumAvailable, restoreRate } =
           await this.storage.subPoint(args, cost.requestedQueryCost);
 
@@ -238,26 +258,6 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         }
 
         reserved = true;
-        if (operation.operation === OperationTypeNode.SUBSCRIPTION) {
-          // Each execution has its own coerced variables, shared by sibling fields.
-          const budgets = new WeakMap<
-            object,
-            Pick<CostResponse, "requestedQueryCost">
-          >();
-          setSubscriptionCostReservationHandler(
-            args.contextValue,
-            async (info, original, expanded) => {
-              let budget = budgets.get(info.variableValues);
-              if (!budget) {
-                budget = { requestedQueryCost: cost.requestedQueryCost };
-                budgets.set(info.variableValues, budget);
-              }
-              await prepareReservation(args, info, original, budget).reserve(
-                expanded,
-              );
-            },
-          );
-        }
       },
       executionDidStart: async (request) => {
         if (!reserved) {
