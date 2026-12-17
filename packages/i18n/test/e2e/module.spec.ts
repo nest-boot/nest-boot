@@ -9,8 +9,9 @@ import {
   Module,
   type Type,
 } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import type { i18n } from "i18next";
+import i18next, { type i18n } from "i18next";
 import request from "supertest";
 
 import { I18N, I18nModule, InjectI18n, translation } from "../../src/index.js";
@@ -86,6 +87,29 @@ describe("I18nModule - e2e", () => {
       language: "en",
       requestScoped: "Hello",
     });
+  });
+
+  it("resolves command and queue translations per application without replacing the global instance", async () => {
+    await i18next.init({
+      lng: "en",
+      resources: { en: { translation: { greeting: "Standalone" } } },
+    });
+    const english = await createApp(I18nModule.forRoot());
+    const german = await createApp(I18nModule.forRoot({ languages: ["de"] }));
+
+    const messages = await Promise.all([
+      RequestContext.run(() => translation("greeting"), {
+        type: "command",
+        moduleRef: english.get(ModuleRef),
+      }),
+      RequestContext.run(() => translation("greeting"), {
+        type: "queue",
+        moduleRef: german.get(ModuleRef),
+      }),
+    ]);
+
+    expect(messages).toEqual(["Hello", "Hallo"]);
+    expect(translation("greeting")).toBe("Standalone");
   });
 
   it("uses the first language and namespace when no defaults are supplied", async () => {

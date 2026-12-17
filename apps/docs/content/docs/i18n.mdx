@@ -79,8 +79,9 @@ When `I18nModule` initializes, `I18nCoreModule` registers `I18nMiddleware` on al
 
 Import `t` (or its full alias `translation`) from `@nest-boot/i18n` to translate keys with interpolation or pluralization options:
 
-- **HTTP & GraphQL requests**: `t()` reads the request-scoped `I18N` clone from the active `RequestContext`, automatically using the language negotiated from `Accept-Language`.
-- **Background jobs & CLI commands**: In `@nest-boot/queue` processors, `@nest-boot/schedule` cron handlers, and `@nest-boot/command` CLI commands where `I18nMiddleware` does not run, `t()` safely falls back to the module's initialized singleton `i18next` instance (cleaned up automatically on `OnApplicationShutdown`). Pass `{ lng }` to translate for a specific user's preferred locale:
+- **HTTP and GraphQL** requests use the request-scoped instance stored in `RequestContext` by the language detection middleware.
+- **CLI commands and queue jobs** resolve the owning Nest application's `I18N` instance through the context's `ModuleRef`. Pass `{ lng }` for a recipient's preferred language. When creating a standalone worker context, associate the application with `RequestContext.run(callback, { moduleRef })`.
+- **When the context cannot supply an instance**, `t()` uses i18next's default instance. Initialize it explicitly in standalone scripts. To use Nest translations during application startup, use `@InjectI18n()` or `app.get(I18N)`.
 
 ```ts title="src/app/order/services/order-notification.service.ts"
 import { t } from "@nest-boot/i18n";

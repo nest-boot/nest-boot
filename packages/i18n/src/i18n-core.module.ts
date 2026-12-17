@@ -6,12 +6,7 @@ import {
   RequestContextMiddleware,
   RequestContextModule,
 } from "@nest-boot/request-context";
-import {
-  Inject,
-  Module,
-  type OnApplicationShutdown,
-  type Provider,
-} from "@nestjs/common";
+import { Module, type Provider } from "@nestjs/common";
 import type { i18n } from "i18next";
 import i18next from "i18next";
 import { LanguageDetector } from "i18next-http-middleware";
@@ -21,9 +16,7 @@ import { I18N } from "./i18n.constants.js";
 import { I18nMiddleware } from "./i18n.middleware.js";
 import { MODULE_OPTIONS_TOKEN } from "./i18n.module-definition.js";
 import type { I18nModuleOptions } from "./interfaces/i18n-module-options.interface.js";
-import { getDefaultI18nInstance } from "./utils/get-default-i18n-instance.util.js";
 import { resolveI18nOptions } from "./utils/resolve-i18n-options.util.js";
-import { setDefaultI18nInstance } from "./utils/set-default-i18n-instance.util.js";
 
 const i18nProvider: Provider<i18n> = {
   provide: I18N,
@@ -43,8 +36,6 @@ const i18nProvider: Provider<i18n> = {
 
     await instance.init(resolveI18nOptions(options));
 
-    setDefaultI18nInstance(instance);
-
     return instance;
   },
 };
@@ -55,28 +46,18 @@ const i18nProvider: Provider<i18n> = {
   providers: [I18nMiddleware, i18nProvider],
   exports: [i18nProvider],
 })
-export class I18nCoreModule implements OnApplicationShutdown {
+export class I18nCoreModule {
   /**
    * Registers i18n middleware after request context initialization.
    * @param middlewareManager - Manager that registers request middleware.
    * @param i18nMiddleware - Middleware that resolves the request language.
-   * @param i18nInstance - Module-owned i18next instance.
    */
   constructor(
     middlewareManager: MiddlewareManager,
     i18nMiddleware: I18nMiddleware,
-    @Inject(I18N)
-    private readonly i18nInstance: i18n,
   ) {
     middlewareManager.use(i18nMiddleware, {
       dependencies: [RequestContextMiddleware],
     });
-  }
-
-  /** Clears the module-level fallback reference when the owning application shuts down. */
-  onApplicationShutdown(): void {
-    if (getDefaultI18nInstance() === this.i18nInstance) {
-      setDefaultI18nInstance(undefined);
-    }
   }
 }
