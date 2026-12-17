@@ -1,3 +1,4 @@
+import { UseGuards } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { graphql } from "graphql/index.js";
 
@@ -71,3 +72,53 @@ it("binds inherited field resolvers and runs each middleware once in order", asy
     await module.close();
   }
 });
+
+@Resolver()
+class BaseResolver {
+  @Query(() => String)
+  record() {
+    return "private";
+  }
+}
+
+@Resolver()
+class SecuredResolver extends BaseResolver {
+  @UseGuards({ canActivate: () => false })
+  @Query(() => String, { description: "Requires login" })
+  override record() {
+    return super.record();
+  }
+}
+
+it.each([
+  [BaseResolver, SecuredResolver],
+  [SecuredResolver, BaseResolver],
+])(
+  "applies the guarded override when %s is registered first",
+  async (first, second) => {
+    const module = await Test.createTestingModule({
+      imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+      providers: [first, second],
+    })
+      .setLogger({ log: vi.fn(), error: vi.fn(), warn: vi.fn() })
+      .compile();
+    try {
+      await module.init();
+      const schema = module.get(GraphQLSchemaHost).schema;
+      expect(schema.getQueryType()?.getFields().record.description).toBe(
+        "Requires login",
+      );
+      const result = await graphql({
+        schema,
+        source: "{ record }",
+        contextValue: {},
+      });
+      expect(result.data).toBeNull();
+      expect(result.errors).toMatchObject([
+        { extensions: { code: "FORBIDDEN" } },
+      ]);
+    } finally {
+      await module.close();
+    }
+  },
+);

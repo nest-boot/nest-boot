@@ -5,22 +5,17 @@ import {
   type HTTPGraphQLRequest,
 } from "@apollo/server";
 import type { Request, Response } from "express";
-import {
-  type ExecutionArgs,
-  type ExecutionResult,
-  GraphQLError,
-  subscribe,
-} from "graphql";
+import { type ExecutionResult, GraphQLError, subscribe } from "graphql";
 import { createHandler } from "graphql-sse/lib/use/express";
 import type { GraphQLModuleOptions } from "../../graphql/interfaces/graphql-module-options.interface.js";
 
-/** Carries the validated document and Apollo context back to this SSE request. */
+/** Carries the accepted stream from Apollo to the SSE handler. */
 class SubscriptionRequest implements HTTPGraphQLRequest {
   readonly method = "POST";
   readonly headers = new HeaderMap();
   readonly search: string;
   readonly body: unknown;
-  args?: ExecutionArgs;
+  stream?: AsyncGenerator<ExecutionResult, void, void>;
 
   constructor(req: Request) {
     const query = req.url.indexOf("?");
@@ -53,16 +48,19 @@ export const subscriptionPlugin: ApolloServerPlugin = {
               "Only subscriptions can use text/event-stream.",
             );
           }
-          http.args = {
+          // Resolve guards and arguments before Apollo runs its response hooks.
+          const result = await subscribe({
             schema,
             document,
             contextValue,
             operationName: request.operationName,
             variableValues: request.variables,
-          };
+          });
+          const streaming = Symbol.asyncIterator in result;
+          if (streaming) http.stream = result;
           return {
             http: { headers: new HeaderMap() },
-            body: { kind: "single", singleResult: {} },
+            body: { kind: "single", singleResult: streaming ? {} : result },
           };
         }
         if (operation?.operation === "subscription") {
@@ -99,16 +97,26 @@ export function createSubscriptionHandler(
     async onSubscribe({ raw: req, context: { res } }, params) {
       const http = new SubscriptionRequest(req);
       const contextValue = await options.context({ req, res });
-      const { body } = await server.executeOperation(
-        { ...params, http },
-        { contextValue },
-      );
-      if (body.kind === "single" && body.singleResult.errors) {
-        return body.singleResult as ExecutionResult;
+      try {
+        const { body } = await server.executeOperation(
+          { ...params, http },
+          { contextValue },
+        );
+        if (body.kind === "single" && body.singleResult.errors) {
+          return body.singleResult as ExecutionResult;
+        }
+        if (!http.stream) {
+          return {
+            errors: [new GraphQLError("Subscription was not accepted.")],
+          };
+        }
+        const stream = http.stream;
+        http.stream = undefined;
+        return stream;
+      } finally {
+        // A response hook may reject after subscribe() opened the source.
+        await http.stream?.return();
       }
-      if (!http.args)
-        return { errors: [new GraphQLError("Subscription was not accepted.")] };
-      return subscribe(http.args);
     },
     onNext(_ctx, _req, result) {
       if (!result.errors || !options.formatError) return;

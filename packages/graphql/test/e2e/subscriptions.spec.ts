@@ -12,6 +12,7 @@ import {
   Mutation,
   Query,
   Resolver,
+  ResolverDecoratorHost,
   Subscription,
 } from "../../src/index.js";
 
@@ -20,6 +21,7 @@ describe("GraphQL over SSE", () => {
   const mutate = vi.fn(() => 1);
   const canActivate = vi.fn(() => true);
   const operation = vi.fn();
+  const sendResponse = vi.fn(() => Promise.resolve());
   let app: INestApplication;
   let url: string;
 
@@ -64,6 +66,7 @@ describe("GraphQL over SSE", () => {
             {
               requestDidStart: () =>
                 Promise.resolve({
+                  willSendResponse: sendResponse,
                   didResolveOperation: ({ operationName }) => {
                     operation(operationName);
                     return Promise.resolve();
@@ -116,11 +119,16 @@ describe("GraphQL over SSE", () => {
     expect((await invalid.next()).value).toMatchObject({
       errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }],
     });
+    const end = vi.fn();
+    app.get(ResolverDecoratorHost).setOnRequestEndHook(end);
     canActivate.mockReturnValueOnce(false);
     const denied = client.iterate({ query: "subscription { updated }" });
     expect((await denied.next()).value).toMatchObject({
       errors: [{ extensions: { code: "FORBIDDEN" } }],
     });
+    expect(end.mock.calls).toMatchObject([
+      [{ errors: [{ extensions: { code: "FORBIDDEN" } }] }],
+    ]);
   });
 
   it("rejects subscriptions over plain HTTP and mutations over SSE", async () => {
@@ -136,6 +144,20 @@ describe("GraphQL over SSE", () => {
       errors: [{ extensions: { code: "BAD_REQUEST" } }],
     });
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("closes an opened iterator when an Apollo response hook fails", async () => {
+    sendResponse.mockRejectedValueOnce(new Error("response hook failed"));
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "text/event-stream",
+      },
+      body: JSON.stringify({ query: "subscription { watch }" }),
+    });
+    expect(response.status).toBe(500);
+    expect(source.listenerCount("change")).toBe(0);
   });
 
   it("releases the source iterator when the client cancels a subscription", async () => {

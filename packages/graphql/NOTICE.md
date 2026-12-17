@@ -6,6 +6,12 @@ The implementation incorporates changes from the local fork at `d20b0617`.
 It scopes metadata to schema builds, discovers types from resolvers and
 module features, and uses ESM imports.
 
+The schema isolation, mapped types, date scalars, resolver binding, code-first
+execution and request lifecycle tests adapt scenarios from the
+[GraphQL](https://github.com/nestjs/graphql/tree/c26cc050/packages/graphql/tests)
+and [Apollo](https://github.com/nestjs/graphql/tree/c26cc050/packages/apollo/tests/e2e)
+test suites at the same revision.
+
 (The MIT License)
 
 Copyright (c) 2017-2024 Kamil Mysliwiec

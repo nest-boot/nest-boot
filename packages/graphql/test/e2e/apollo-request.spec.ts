@@ -1,0 +1,113 @@
+// Adapted from nestjs/graphql's Apollo shared-context, lifecycle and HTTP status tests.
+import {
+  Context,
+  GraphQLModule,
+  Query,
+  Resolver,
+  ResolverDecoratorHost,
+} from "@nest-boot/graphql";
+import type { INestApplication } from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import type { Request } from "express";
+import { GraphQLError } from "graphql";
+
+@Resolver()
+class RequestResolver {
+  @Query(() => String)
+  requestId(@Context("req") req: Request) {
+    return req.headers["x-request-id"];
+  }
+
+  @Query(() => String)
+  restricted(): string {
+    throw new GraphQLError("denied", {
+      extensions: { code: "FORBIDDEN", http: { status: 403 } },
+    });
+  }
+}
+
+describe("Apollo requests", () => {
+  const shared = { tenant: "shared" };
+  let app: INestApplication;
+  let url: string;
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({ autoSchemaFile: true, context: () => shared }),
+      ],
+      providers: [RequestResolver],
+    }).compile();
+    app = module.createNestApplication({ logger: false });
+    await app.listen(0, "127.0.0.1");
+    url = (await app.getUrl()) + "/graphql";
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const post = async (query: string, id = "test") =>
+    await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-request-id": id },
+      body: JSON.stringify({ query }),
+    });
+
+  it("gives concurrent requests independent contexts when the factory returns one object", async () => {
+    const ids = ["one", "two", "three"];
+    const responses = await Promise.all(
+      ids.map(async (id) => {
+        const response = await post("{ requestId }", id);
+        return (await response.json()) as unknown;
+      }),
+    );
+    expect(responses).toEqual(
+      ids.map((requestId) => ({ data: { requestId } })),
+    );
+    expect(Reflect.ownKeys(shared)).toEqual(["tenant"]);
+  });
+
+  it("keeps execution errors at 200 and reports request errors at 400", async () => {
+    const execution = await post("{ restricted }");
+    expect(execution.status).toBe(200);
+    expect(await execution.json()).toMatchObject({
+      errors: [{ extensions: { code: "FORBIDDEN" } }],
+    });
+    expect((await post("{ unknown }")).status).toBe(400);
+  });
+
+  it("does not serve GraphQL below the endpoint path", async () => {
+    const response = await fetch(url + "/extra", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "{ requestId }" }),
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it("pairs start and end hooks once per operation, including validation failures", async () => {
+    const host = app.get(ResolverDecoratorHost);
+    const start = vi.fn(({ query }: { query?: string }) =>
+      Promise.resolve(query),
+    );
+    const end = vi.fn();
+    host.setOnRequestStartHook(start);
+    host.setOnRequestEndHook(end);
+    await post("{ requestId }");
+    await post("{ unknown }");
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(end).toHaveBeenCalledTimes(2);
+    expect(end).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ state: "{ requestId }", errors: undefined }),
+    );
+    expect(end).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        state: "{ unknown }",
+        errors: [expect.any(GraphQLError)],
+      }),
+    );
+  });
+});
