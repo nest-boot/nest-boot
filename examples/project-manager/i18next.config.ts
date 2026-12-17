@@ -11,5 +11,7 @@ export default defineConfig({
     ],
     output: 'locales/{{language}}/{{namespace}}.json',
     defaultNS: 'common',
+    // Permission labels and other dynamic keys are resolved at runtime.
+    removeUnusedKeys: false,
   },
 });
