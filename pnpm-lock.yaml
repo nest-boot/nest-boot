@@ -3014,6 +3014,9 @@ importers:
       '@nest-boot/eslint':
         specifier: workspace:^
         version: link:../eslint
+      '@nest-boot/graphql':
+        specifier: workspace:^
+        version: link:../graphql
       '@nest-boot/request-context':
         specifier: workspace:^
         version: link:../request-context
