@@ -34,6 +34,7 @@ export class AppModule {}
 - `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
 - `autoSchemaFile`: `"schema.gql"`. Use `true` for in-memory builds. Nest Boot binds resolvers, transforms the schema once, and sorts it for both Apollo and SDL output.
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
+- Declare `@Subscription()` on a singleton resolver. GraphiQL 6 and `graphql-sse` clients use the same GraphQL path for subscriptions (JSON POST with `Accept: text/event-stream`, one connection per subscription). No subscription option is required.
 - Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes.
 
 For a domain error, throw a Nest exception such as `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` in the service. The filter exposes `errorCode` as `extensions.code`. Omit it to keep the HTTP status name (e.g. `UNAUTHORIZED` or `FORBIDDEN`). Structured validation failures keep `BAD_USER_INPUT`.

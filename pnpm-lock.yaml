@@ -1566,12 +1566,9 @@ importers:
       es-toolkit:
         specifier: ^1.53.2
         version: 1.53.2
-      graphql-ws:
-        specifier: ^6.4.3
-        version: 6.5.0
-      ws:
-        specifier: ^8.23.1
-        version: 8.23.2
+      graphql-sse:
+        specifier: ^2.6.4
+        version: 2.6.4
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -1606,9 +1603,6 @@ importers:
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
-      '@types/ws':
-        specifier: ^8.5.13
-        version: 8.18.2
       '@vitest/coverage-v8':
         specifier: ^5.1.1
         version: 5.1.1
@@ -8671,6 +8665,10 @@ packages:
 
   graphql-query-complexity@2.0.0:
     resolution: {integrity: sha512-gmdNp8Lq3KbJcWeX9mpIqpIxD2oDEVO5QgZtw7eiDB7Q1RYMlqDFQnGq6ZcaDclBNcwTnyOCHUtEr3qAjnUDVg==}
+
+  graphql-sse@2.6.4:
+    resolution: {integrity: sha512-5FJucErfubgQGXXmu6kQiIZ5/pp6eeIXmr+ypqhIjJx0H/xA1koD+xLu3Z0ptSRWp/w9N8Ua9Qnc9+mnWSj0bA==}
+    engines: {node: '>=12'}
 
   graphql-tag@2.12.7:
     resolution: {integrity: sha512-xnE/NFzy+0eIesvAsREJZ284zTl/wYuBAvpsFSDhRGRdRHdnE90M21Q3xAWyYInb0J756c6x0pIQ62+vtvOs1Q==}
@@ -18252,6 +18250,8 @@ snapshots:
   graphql-query-complexity@2.0.0:
     dependencies:
       lodash.get: 4.4.2
+
+  graphql-sse@2.6.4: {}
 
   graphql-tag@2.12.7:
     dependencies:

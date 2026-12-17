@@ -1,7 +1,6 @@
 import type { ApolloServerOptionsWithSchema } from "@apollo/server";
 import type { GraphQLSchema } from "graphql";
 import type { GraphiQLOptions } from "../../apollo/graphiql/interfaces/graphiql-options.interface.js";
-import type { SubscriptionConfig } from "../services/gql-subscription.service.js";
 import type { BuildSchemaOptions } from "./build-schema-options.interface.js";
 
 export type Enhancer = "guards" | "interceptors" | "filters";
@@ -26,25 +25,6 @@ export interface GraphQLModuleOptions extends Omit<
 
   /** Include internal error details. Defaults to true outside production. */
   debug?: boolean;
-
-  /**
-   * Subscriptions configuration.
-   *
-   * The graphql-ws server executes every operation it receives (queries and
-   * mutations too, not only subscriptions) outside of Apollo Server. Guards,
-   * interceptors, pipes and filters run as they do over HTTP, and so do the
-   * `introspection` (with its production default), `validationRules` and
-   * `formatError` options, but Apollo Server plugins (the `plugins` option
-   * and `@Plugin()` providers) and Apollo Server's other request settings
-   * (e.g. `maxRecursiveSelections`) do not. Don't rely on a plugin for checks
-   * that WebSocket clients must not get around.
-   *
-   * An error thrown outside of execution (e.g. by `context` or by a
-   * graphql-ws hook) closes the socket with the code 4500. Its message is
-   * the close reason unless the environment (`nodeEnv`, else `NODE_ENV`) is
-   * production; then the reason is "Internal server error".
-   */
-  subscriptions?: SubscriptionConfig;
 
   /**
    * GraphiQL options, or a boolean to enable GraphiQL with default options.

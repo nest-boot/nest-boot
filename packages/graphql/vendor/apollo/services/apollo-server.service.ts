@@ -2,7 +2,6 @@ import {
   ApolloServer,
   type ApolloServerPlugin,
   type BaseContext,
-  HeaderMap,
 } from "@apollo/server";
 import {
   ApolloServerErrorCode,
@@ -28,15 +27,18 @@ import { ROUTE_MAPPED_MESSAGE } from "@nestjs/core/helpers/messages.js";
 import { normalizeRoutePath } from "../../graphql/utils/normalize-route-path.util.js";
 import { isFunction } from "@nestjs/common/utils/shared.utils.js";
 import {
-  GqlSubscriptionService,
   type GraphQLModuleOptions,
   ResolverDecoratorHost,
 } from "../../graphql/index.js";
 import { GraphQLError, GraphQLFormattedError, GraphQLSchema } from "graphql";
-import { STATUS_CODES } from "http";
+import type { Express, Response } from "express";
+import { STATUS_CODES } from "node:http";
 import { GraphiQLPlaygroundPlugin } from "../graphiql/graphiql-playground.plugin.js";
 import { GraphiQLOptions } from "../graphiql/interfaces/graphiql-options.interface.js";
-import { createSubscriptionConfig } from "../utils/subscription-config.util.js";
+import {
+  createSubscriptionHandler,
+  subscriptionPlugin,
+} from "./subscription.js";
 import { PluginsExplorerService } from "./plugins-explorer.service.js";
 
 const apolloPredefinedExceptions: Partial<Record<HttpStatus, string>> = {
@@ -49,7 +51,7 @@ const apolloPredefinedExceptions: Partial<Record<HttpStatus, string>> = {
 @Injectable()
 export class ApolloServerService implements OnModuleDestroy {
   private apolloServer: ApolloServer<BaseContext>;
-  private subscriptions?: GqlSubscriptionService;
+  private readonly streams = new Set<Response>();
   constructor(
     private readonly httpAdapterHost: HttpAdapterHost,
     private readonly applicationConfig: ApplicationConfig,
@@ -89,21 +91,6 @@ export class ApolloServerService implements OnModuleDestroy {
     );
     options.plugins = plugins;
     await this.registerExpress(options, schema);
-    const ws = options.subscriptions?.["graphql-ws"];
-    if (ws) {
-      const config = createSubscriptionConfig(options, ws === true ? {} : ws);
-      if (config.path)
-        config.path = this.applyGlobalPrefix(config.path, options);
-      this.subscriptions = new GqlSubscriptionService(
-        {
-          schema,
-          path: options.path,
-          context: options.context,
-          "graphql-ws": config,
-        },
-        httpAdapter.getHttpServer(),
-      );
-    }
     Logger.log(
       ROUTE_MAPPED_MESSAGE(options.path, RequestMethod.POST),
       "GraphQLModule",
@@ -111,7 +98,7 @@ export class ApolloServerService implements OnModuleDestroy {
   }
 
   async onModuleDestroy() {
-    await this.subscriptions?.stop();
+    for (const stream of this.streams) stream.end();
     await this.apolloServer?.stop();
   }
 
@@ -130,17 +117,7 @@ export class ApolloServerService implements OnModuleDestroy {
     const { path } = options;
     const httpAdapter = this.httpAdapterHost.httpAdapter;
 
-    // Workaround: the landing page requires body to be present
-    // otherwise, it shows the "req.body is not set; this probably means you forgot to set up the json middleware before the Apollo Server middleware." error.
-    // The latest version of "body-parser" does not set the body if there is no payload.
-    // @see https://github.com/nestjs/graphql/issues/3451
-    // @see https://github.com/nestjs/nest/pull/14443
-    httpAdapter.use(path, (req: any, _: any, next: () => void) => {
-      req.body = req.body ?? {};
-      next();
-    });
-
-    const app = httpAdapter.getInstance();
+    const app: Express = httpAdapter.getInstance();
     const drainHttpServerPlugin = ApolloServerPluginDrainHttpServer({
       httpServer: httpAdapter.getHttpServer(),
     });
@@ -151,21 +128,32 @@ export class ApolloServerService implements OnModuleDestroy {
       plugins: [
         ...(options.plugins ?? []),
         drainHttpServerPlugin,
-        this.createRejectSubscriptionsPlugin(),
+        subscriptionPlugin,
       ],
     });
 
     await server.start();
 
-    // Register an exact route like Nest. "app.use(path, ...)" would also serve
-    // "/graphql/<anything>", out of reach of the middleware the application
-    // binds to "path" with "MiddlewareConsumer#forRoutes({ path, method })".
-    app.all(
-      path,
-      expressMiddleware(server, {
-        context: options.context,
-      }),
-    );
+    const handleSubscription = schema.getSubscriptionType()
+      ? createSubscriptionHandler(server, options, this.streams)
+      : undefined;
+    const handleHttp = expressMiddleware(server, { context: options.context });
+
+    // Only match the exact path covered by the application's route middleware.
+    app.all(path, (req, res, next) => {
+      if (req.headers.accept === "text/event-stream") {
+        // Apollo checks Accept after execution, which is too late for mutations.
+        if (!handleSubscription || req.method !== "POST") {
+          res.sendStatus(406);
+          return;
+        }
+        return handleSubscription(req, res);
+      }
+
+      // Apollo's Express integration expects a body even for the GraphiQL page.
+      req.body ??= {};
+      return handleHttp(req, res, next);
+    });
 
     this.apolloServer = server;
   }
@@ -248,45 +236,6 @@ export class ApolloServerService implements OnModuleDestroy {
           // the error of the hook would be sent to the client in its place
           requestContext.logger?.error(`The "request end" hook failed: ${err}`);
         }
-      },
-    };
-  }
-
-  private createRejectSubscriptionsPlugin(): ApolloServerPlugin {
-    // graphql-js executes a subscription operation it is handed like a query:
-    // it calls the "resolve" function of the root field, never "subscribe",
-    // which is where Nest runs the guards, interceptors and filters of the
-    // handler. Subscriptions are served over WebSocket, so refuse them here.
-    // This plugin is registered last and answers through
-    // "responseForOperation", so that a plugin serving subscriptions over
-    // HTTP itself (e.g. the subscription callback plugin) still answers first.
-    return {
-      async requestDidStart() {
-        return {
-          async responseForOperation({ operation }) {
-            if (operation?.operation !== "subscription") {
-              return null;
-            }
-            return {
-              http: {
-                status: HttpStatus.BAD_REQUEST,
-                headers: new HeaderMap(),
-              },
-              body: {
-                kind: "single",
-                singleResult: {
-                  errors: [
-                    {
-                      message:
-                        "Subscription operations are not supported over HTTP. Use a WebSocket connection instead.",
-                      extensions: { code: ApolloServerErrorCode.BAD_REQUEST },
-                    },
-                  ],
-                },
-              },
-            };
-          },
-        };
       },
     };
   }
@@ -435,10 +384,7 @@ export class ApolloServerService implements OnModuleDestroy {
     if (typeof ctx !== "object") {
       return ctx;
     }
-    // Never hand out `ctx` itself: when the same object is returned for every
-    // request, all of them would see the `req` of the first one, and (over
-    // graphql-ws, which unlike Apollo Server does not copy the context) the
-    // per-request state Nest assigns onto it, e.g. the context id.
+    // Give each request its own context even when the application reuses an object.
     return ctx.req && typeof ctx.req === "object"
       ? this.cloneContext(ctx)
       : this.cloneContext(ctx, { req });

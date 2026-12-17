@@ -2,14 +2,22 @@
 import {
   GraphQLModule,
   type GraphQLModuleOptions,
+  Mutation,
   Query,
   Resolver,
 } from "@nest-boot/graphql";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
+const increment = vi.fn(() => 1);
+
 @Resolver()
 class PrefixResolver {
+  @Mutation(() => Number)
+  increment() {
+    return increment();
+  }
+
   @Query(() => String)
   prefixTest(): string {
     return "ok";
@@ -37,6 +45,20 @@ describe("GraphQL global prefix", () => {
     const url = await createApp({});
     await expectQuery(`${url}/graphql`);
     expect((await fetch(`${url}/api/graphql`)).status).toBe(404);
+  });
+
+  it("rejects SSE before execution when the schema has no subscriptions", async () => {
+    const url = await createApp({});
+    const response = await fetch(url + "/graphql", {
+      method: "POST",
+      headers: {
+        accept: "text/event-stream",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ query: "mutation { increment }" }),
+    });
+    expect(response.status).toBe(406);
+    expect(increment).not.toHaveBeenCalled();
   });
 
   it("allows disabling the global prefix", async () => {

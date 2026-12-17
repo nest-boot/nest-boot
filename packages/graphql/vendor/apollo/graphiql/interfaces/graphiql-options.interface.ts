@@ -1,15 +1,7 @@
-/**
- * @ref https://github.com/graphql/graphiql/blob/main/packages/graphiql/src/GraphiQL.tsx#L97
- * @ref https://github.com/graphql/graphiql/blob/main/packages/graphiql/src/GraphiQL.tsx#L192
- */
 export interface GraphiQLOptions {
+  /** GraphQL endpoint. Defaults to the application's configured GraphQL path. */
   url?: string;
-  /**
-   * Headers you can provide statically.
-   *
-   * If you enable the headers editor and the user provides
-   * A header you set statically here, it will be overridden by their value.
-   */
+  /** Default request headers. Values in the editor take precedence. */
   headers?: Record<string, string>;
   /**
    * This prop toggles if the contents of the headers editor are persisted in

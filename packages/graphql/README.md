@@ -12,6 +12,10 @@ Each schema starts with the application's resolvers and follows field and argume
 
 Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definitions. For feature flags, use `GraphQLModule.forFeatureAsync({ inject, useFactory })` to provide only the enabled catalogs. A definition supplies the mapping for a field. To expose an otherwise unused enum through introspection, include its type reference in `types` as well.
 
+## Subscriptions
+
+A singleton resolver with `@Subscription()` enables GraphQL over SSE on the same endpoint as queries and mutations. Use GraphiQL 6 or the `graphql-sse` client in its default distinct connection mode with `createClient({ url: "/graphql" })`. Include the application prefix in the URL when configured. Each subscription uses a JSON POST with `Accept: text/event-stream`. The `graphiql` option controls only the editor.
+
 ## Calendar Dates
 
 Use `@Field(() => GraphQLDate, { description: "The planned start date." })` to expose a date-only field. The GraphQL `Date` scalar accepts and returns valid `YYYY-MM-DD` strings. `calendarDateSchema` validates the same format in Zod inputs and non-GraphQL callers.

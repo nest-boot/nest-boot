@@ -62,9 +62,27 @@ Pass options to `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(
 
 Nest Boot builds a code-first schema for Apollo Server on Express 5. Once the resolvers are bound, the framework runs each schema transformer and the application’s `transformSchema` callback once per build. It sorts the result and uses it for both Apollo and the generated SDL file. Set `autoSchemaFile: true` to keep the schema in memory.
 
-Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name. Use `graphiql` for the IDE and `subscriptions: { "graphql-ws": true }` for WebSocket subscriptions.
+Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name.
 
 Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives a shallowly read-only argument object. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
+
+### Subscriptions over SSE
+
+Declare a `@Subscription()` on a singleton resolver to enable subscriptions automatically. Queries, mutations, and subscriptions share the same path (`/graphql` by default) and respect `path` and `useGlobalPrefix`. Run subscriptions directly in the built-in GraphiQL 6 editor. Setting `graphiql: false` disables only the editor.
+
+Install `graphql-sse` in the client and use its default distinct connection mode. Each subscription sends a JSON `POST` with `Accept: text/event-stream`. This example assumes a `projectUpdated` field on your subscription type.
+
+```ts
+import { createClient } from "graphql-sse";
+
+const client = createClient({ url: "/graphql" });
+const events = client.iterate({ query: "subscription { projectUpdated { id } }" });
+for await (const event of events) {
+  console.log(event);
+}
+```
+
+Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens. With `GraphQLRateLimitModule`, complexity is charged once when the client subscribes. Later events incur no additional charge.
 
 ## Schema Modeling
 

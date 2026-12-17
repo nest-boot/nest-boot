@@ -62,9 +62,27 @@ export class AppModule {}
 
 Nest Boot 通过 Code First 构建 Schema，在 Express 5 上运行 Apollo Server。绑定解析器后，框架依次执行各个 Schema 转换器和应用的 `transformSchema` 回调，每次构建各执行一次。排序后的结果同时用于 Apollo 和 SDL 文件。设置 `autoSchemaFile: true` 可仅在内存中生成 Schema。
 
-使用 `@Query`、`@Mutation` 和 `@Subscription` 时需要传入返回类型函数。例如，`@Query(() => Project, { name: "project" })` 同时指定了返回类型和字段名。用 `graphiql` 配置调试界面，用 `subscriptions: { "graphql-ws": true }` 开启 WebSocket 订阅。
+使用 `@Query`、`@Mutation` 和 `@Subscription` 时需要传入返回类型函数。例如，`@Query(() => Project, { name: "project" })` 同时指定了返回类型和字段名。
 
 功能模块可以在自己的 `providers` 中注册继承 `GraphQLSchemaTransformer` 的单例。实现 `transform(schema: GraphQLSchema)` 并返回 schema 或 Promise。框架按 Nest 发现 provider 的顺序执行，将每次转换的结果传给下一个 transformer，最后调用应用的 `transformSchema`。若要在最终 resolver 执行前处理参数，可以在 `mapSchema` 中用 `withFieldArgsTransform(field, prepare)` 返回字段配置。回调收到的参数对象在类型上是浅只读的。参数相同时返回原对象。修改嵌套值时，复制要修改的值并返回新的参数对象。
+
+### 通过 SSE 订阅
+
+在单例 Resolver 上声明 `@Subscription()` 后，框架会自动启用订阅。查询、变更和订阅共用同一路径（默认 `/graphql`），都遵循 `path` 和 `useGlobalPrefix` 配置。内置的 GraphiQL 6 可以直接调试订阅。设置 `graphiql: false` 只会关闭调试页面。
+
+客户端安装 `graphql-sse` 后，默认会为每个订阅建立独立连接。它通过 `POST` 发送 JSON，并设置 `Accept: text/event-stream`。下面的示例假设 Schema 中已有 `projectUpdated` 订阅字段。
+
+```ts
+import { createClient } from "graphql-sse";
+
+const client = createClient({ url: "/graphql" });
+const events = client.iterate({ query: "subscription { projectUpdated { id } }" });
+for await (const event of events) {
+  console.log(event);
+}
+```
+
+退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Apollo 操作校验。启用 `GraphQLRateLimitModule` 后，复杂度按订阅请求计算一次，后续事件不重复计费。
 
 ## Schema 建模规范
 
