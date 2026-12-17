@@ -4,7 +4,7 @@ import type { tanstackStart } from "@tanstack/react-start/plugin/vite";
 export type NestBootOptions = NonNullable<
   Parameters<typeof tanstackStart>[0]
 > & {
-  /** Nest entry exporting createApp and listen, relative to the Vite root. Defaults to src/main.ts. */
+  /** Nest entry exporting createApp and an optional production listen function, relative to the Vite root. Defaults to src/main.ts. */
   entry?: string;
   /** Production static root relative to the working directory. Defaults to Vite's client output. Use false for external hosting. */
   clientDirectory?: string | false;
