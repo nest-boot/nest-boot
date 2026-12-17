@@ -9,12 +9,6 @@ import {
 } from "@nestjs/mapped-types";
 import { Field } from "../decorators/index.js";
 import { ClassDecoratorFactory } from "../interfaces/class-decorator-factory.interface.js";
-import { MetadataLoader } from "../plugin/metadata-loader.js";
-import {
-  MAPPED_TYPE_METADATA,
-  METADATA_FACTORY_NAME,
-} from "../plugin/plugin-constants.js";
-import { PropertyMetadata } from "../schema-builder/metadata/index.js";
 import { getFieldsAndDecoratorForType } from "../schema-builder/utils/get-fields-and-decorator.util.js";
 import { applyFieldDecorators } from "./type-helpers.utils.js";
 
@@ -72,53 +66,28 @@ export function PartialType<T>(
 
   (decorator ?? decoratorFactory)({ isAbstract: true })(PartialObjectType);
 
-  Reflect.defineMetadata(MAPPED_TYPE_METADATA, true, PartialObjectType);
   inheritValidationMetadata(classRef, PartialObjectType);
   inheritTransformationMetadata(classRef, PartialObjectType);
 
-  function applyFields(fields: PropertyMetadata[]) {
-    fields.forEach((item) => {
-      fieldNames.add(item.name);
-      if (isFunction(item.typeFn)) {
-        // Execute type function eagerly to update the type options object (before "clone" operation)
-        // when the passed function (e.g., @Field(() => Type)) lazily returns an array.
-        item.typeFn();
-      }
-      Field(item.typeFn, {
-        ...item.options,
-        nullable:
-          item.options.nullable === "items" ||
-          item.options.nullable === "itemsAndList"
-            ? "itemsAndList"
-            : true,
-        defaultValue: omitDefaultValues ? undefined : item.options.defaultValue,
-      })(PartialObjectType.prototype, item.name);
-      applyPartialDecoratorFn(PartialObjectType, item.name);
-      applyFieldDecorators(PartialObjectType, item, classRef);
-    });
-  }
-  applyFields(fields);
-
-  // Register a refresh hook to update the fields when the serialized metadata
-  // is loaded from file.
-  MetadataLoader.addRefreshHook(() => {
-    const { fields } = getFieldsAndDecoratorForType(classRef, {
-      overrideFields: true,
-      decorator,
-    });
-    applyFields(fields);
-  }, PartialObjectType);
-
-  if (PartialObjectType[METADATA_FACTORY_NAME]) {
-    const pluginFields = Object.keys(
-      PartialObjectType[METADATA_FACTORY_NAME](),
-    );
-    pluginFields.forEach((key) => {
-      fieldNames.add(key);
-      applyPartialDecoratorFn(PartialObjectType, key);
-    });
-  }
-
+  fields.forEach((item) => {
+    fieldNames.add(item.name);
+    if (isFunction(item.typeFn)) {
+      // Execute type function eagerly to update the type options object (before "clone" operation)
+      // when the passed function (e.g., @Field(() => Type)) lazily returns an array.
+      item.typeFn();
+    }
+    Field(item.typeFn, {
+      ...item.options,
+      nullable:
+        item.options.nullable === "items" ||
+        item.options.nullable === "itemsAndList"
+          ? "itemsAndList"
+          : true,
+      defaultValue: omitDefaultValues ? undefined : item.options.defaultValue,
+    })(PartialObjectType.prototype, item.name);
+    applyPartialDecoratorFn(PartialObjectType, item.name);
+    applyFieldDecorators(PartialObjectType, item, classRef);
+  });
   Object.defineProperty(PartialObjectType, "name", {
     value: `Partial${classRef.name}`,
   });

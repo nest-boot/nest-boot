@@ -13,8 +13,6 @@ export * from "./object-type.decorator.js";
 export * from "./parent.decorator.js";
 export * from "./query.decorator.js";
 export * from "./resolve-field.decorator.js";
-export * from "./resolve-property.decorator.js";
-export * from "./resolve-reference.decorator.js";
 export * from "./resolver.decorator.js";
 export * from "./root.decorator.js";
 export * from "./scalar.decorator.js";

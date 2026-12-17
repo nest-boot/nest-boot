@@ -5,7 +5,7 @@ import {
   INTERCEPTORS_METADATA,
   PIPES_METADATA,
 } from "@nestjs/common/constants.js";
-import { isFunction, isUndefined } from "@nestjs/common/utils/shared.utils.js";
+import { isFunction } from "@nestjs/common/utils/shared.utils.js";
 import {
   ApplicationConfig,
   MetadataScanner,
@@ -35,7 +35,8 @@ import { identity } from "es-toolkit";
 import { GraphQLError, GraphQLResolveInfo } from "graphql";
 import { SubscriptionOptions } from "../decorators/subscription.decorator.js";
 import { getUseFieldMiddleware } from "../decorators/use-field-middleware.decorator.js";
-import { AbstractGraphQLDriver } from "../drivers/abstract-graphql.driver.js";
+import { createAsyncIterator } from "../utils/async-iterator.util.js";
+import { isObservable } from "rxjs";
 import { GqlParamtype } from "../enums/gql-paramtype.enum.js";
 import { Resolver } from "../enums/resolver.enum.js";
 import { GqlParamsFactory } from "../factories/params.factory.js";
@@ -71,15 +72,6 @@ const ROOT_RESOLVER_TYPES = new Set<string>([
 const isObjectLike = (value: unknown): value is object =>
   typeof value === "object" && value !== null;
 
-/**
- * Same check as RxJS' `isObservable()`, which this package does not import
- * (it does not declare `rxjs` as a peer dependency).
- */
-const isObservable = (value: any): boolean =>
-  isObjectLike(value) &&
-  isFunction((value as any).lift) &&
-  isFunction((value as any).subscribe);
-
 @Injectable()
 export class ResolversExplorerService extends BaseExplorerService {
   private readonly logger = new Logger(ResolversExplorerService.name);
@@ -114,39 +106,26 @@ export class ResolversExplorerService extends BaseExplorerService {
       this.gqlOptions.include || [],
       true,
     );
-    const gqlAdapter = this.moduleRef.get(AbstractGraphQLDriver);
     const resolvers = this.flatMap(modules, (instance, moduleRef) =>
-      this.filterResolvers(gqlAdapter, instance, moduleRef),
+      this.filterResolvers(instance, moduleRef),
     );
     return this.groupMetadata(resolvers);
   }
 
   filterResolvers(
-    gqlAdapter: AbstractGraphQLDriver,
     wrapper: InstanceWrapper,
     moduleRef: Module,
   ): ResolverMetadata[] {
     const { instance } = wrapper;
-    const predicate = (
-      resolverType: string,
-      isReferenceResolver: boolean,
-      isPropertyResolver: boolean,
-      isTypeReference: boolean,
-    ) =>
-      isUndefined(resolverType) ||
-      (!isReferenceResolver &&
-        !isPropertyResolver &&
-        (isTypeReference || !ROOT_RESOLVER_TYPES.has(resolverType)));
-
     if (!instance) {
-      this.assertHandlersCanBeBound(wrapper, moduleRef, predicate);
+      this.assertHandlersCanBeBound(wrapper, moduleRef);
       return undefined;
     }
     const prototype = Object.getPrototypeOf(instance);
 
     const resolvers = this.metadataScanner
       .getAllMethodNames(prototype)
-      .map((name) => extractMetadata(instance, prototype, name, predicate))
+      .map((name) => extractMetadata(instance, prototype, name))
       .filter((resolver) => !!resolver);
 
     // An alias ("useExisting") exposes the instance of the provider it points
@@ -189,7 +168,7 @@ export class ResolversExplorerService extends BaseExplorerService {
           isRequestScoped,
           transform,
         );
-      if (this.isSubscriptionHandler(resolver)) {
+      if (resolver.type === SUBSCRIPTION_TYPE && !resolver.isPropertyResolver) {
         if (!wrapper.isDependencyTreeStatic()) {
           // Note: We don't throw an exception here for backward
           // compatibility reasons.
@@ -202,7 +181,6 @@ export class ResolversExplorerService extends BaseExplorerService {
           prototype[resolver.methodName],
         );
         return this.createSubscriptionMetadata(
-          gqlAdapter,
           createContext,
           subscriptionOptions,
           resolver,
@@ -221,12 +199,12 @@ export class ResolversExplorerService extends BaseExplorerService {
     prototype: any,
     wrapper: InstanceWrapper,
     moduleRef: Module,
-    resolver: ResolverMetadata,
+    resolver: ExtractedResolverMetadata,
     isRequestScoped: boolean,
     transform: Function = identity,
   ) {
     const paramsFactory = this.gqlParamsFactory;
-    const isPropertyResolver = !this.isRootTypeHandler(resolver);
+    const isPropertyResolver = resolver.isPropertyResolver;
     const mapArgs = createArgsMapper(instance.constructor, resolver.methodName);
     const contextOptions = this.getContextOptions(resolver);
 
@@ -380,7 +358,7 @@ export class ResolversExplorerService extends BaseExplorerService {
       return resolverFn;
     }
     return ((...args: any[]) => {
-      // Reference resolvers and "resolveType" callbacks receive no arguments
+      // "resolveType" callbacks receive no arguments
       // object, which is exactly what normalizeResolverArgs() detects.
       if (args.length < 2 || normalizeResolverArgs(args) !== args) {
         return resolverFn(...args);
@@ -396,7 +374,6 @@ export class ResolversExplorerService extends BaseExplorerService {
   }
 
   createSubscriptionMetadata(
-    gqlAdapter: AbstractGraphQLDriver,
     createSubscribeContext: Function,
     subscriptionOptions: SubscriptionOptions,
     resolverMetadata: ResolverMetadata,
@@ -419,7 +396,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     // for the root field it completed for. graphql-js "subscribe()" calls
     // "subscribe" for the first root field alone, but resolves every root
     // field of the document for each event, and not every transport rejects
-    // a document with several of them (e.g., Mercurius over WebSocket).
+    // a document with several of them.
     const subscribedFields = new WeakMap<object, Set<string | number>>();
     const createTrackedSubscribeContext = () => {
       const subscribe = createSubscribeContext();
@@ -460,37 +437,23 @@ export class ResolversExplorerService extends BaseExplorerService {
           info,
         );
       });
-    const baseCallbackMetadata = {
-      resolve: resolveFunc,
-    };
-    if (subscriptionOptions && subscriptionOptions.filter) {
-      const filter = subscriptionOptions.filter;
-      return {
-        ...resolverMetadata,
-        callback: {
-          ...baseCallbackMetadata,
-          subscribe: gqlAdapter.subscriptionWithFilter(
-            instanceRef,
-            mapArgs
-              ? function (this: unknown, payload, variables, context) {
-                  return filter.call(
-                    this,
-                    payload,
-                    mapArgs(variables),
-                    context,
-                  );
-                }
-              : filter,
-            createTrackedSubscribeContext,
-          ),
-        },
-      };
-    }
+    const subscribe = createTrackedSubscribeContext();
+    const filter = subscriptionOptions?.filter;
     return {
       ...resolverMetadata,
       callback: {
-        ...baseCallbackMetadata,
-        subscribe: createTrackedSubscribeContext(),
+        resolve: resolveFunc,
+        subscribe: filter
+          ? (...args: any[]) =>
+              createAsyncIterator(subscribe(...args), (payload: unknown) =>
+                filter.call(
+                  instanceRef,
+                  payload,
+                  mapArgs ? mapArgs(args[1]) : args[1],
+                  args[2],
+                ),
+              )
+          : subscribe,
       },
     };
   }
@@ -719,32 +682,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     return true;
   }
 
-  /**
-   * Whether the handler resolves a field of a root operation type rather than
-   * one of an object or interface type. The name of the type is not enough to
-   * tell: a code first object type can be named like a root type (e.g., a
-   * billing "Subscription"), and its resolver then declares it with a class.
-   */
-  private isRootTypeHandler(
-    resolver: ResolverMetadata | ExtractedResolverMetadata,
-  ): boolean {
-    return (
-      ROOT_RESOLVER_TYPES.has(resolver.type) &&
-      !(resolver as ExtractedResolverMetadata).isTypeReference
-    );
-  }
-
-  /**
-   * A "@Subscription()" handler or, in a schema first resolver of the
-   * "Subscription" type, any handler.
-   */
-  private isSubscriptionHandler(resolver: ResolverMetadata): boolean {
-    return (
-      resolver.type === SUBSCRIPTION_TYPE && this.isRootTypeHandler(resolver)
-    );
-  }
-
-  private getContextOptions(resolver: ResolverMetadata) {
+  private getContextOptions(resolver: ExtractedResolverMetadata) {
     if (this.fieldResolverEnhancersLookup === null) {
       const enhancers = this.gqlOptions.fieldResolverEnhancers || [];
       this.fieldResolverEnhancersLookup = {
@@ -756,7 +694,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     if (resolver.methodName === FIELD_TYPENAME) {
       return { guards: false, filters: false, interceptors: false };
     }
-    if (this.isRootTypeHandler(resolver)) {
+    if (!resolver.isPropertyResolver) {
       return undefined;
     }
     // The field resolvers of an object type named like a root type used to
@@ -785,7 +723,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     prototype: any,
     wrapper: InstanceWrapper,
     moduleRef: Module,
-    resolvers: ResolverMetadata[],
+    resolvers: ExtractedResolverMetadata[],
   ) {
     const providerName = String(wrapper.name);
     const className = instance.constructor.name;
@@ -887,7 +825,6 @@ export class ResolversExplorerService extends BaseExplorerService {
   private assertHandlersCanBeBound(
     wrapper: InstanceWrapper,
     moduleRef: Module,
-    predicate: Parameters<typeof extractMetadata>[3],
   ) {
     const { token } = wrapper;
     if (
@@ -904,7 +841,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     const { prototype } = token;
     const methodName = this.metadataScanner
       .getAllMethodNames(prototype)
-      .find((name) => extractMetadata(prototype, prototype, name, predicate));
+      .find((name) => extractMetadata(prototype, prototype, name));
     if (methodName) {
       throw new Error(
         `The "${String(wrapper.name)}" provider of the "${

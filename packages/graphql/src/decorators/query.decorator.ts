@@ -4,10 +4,10 @@ import {
   type ReturnTypeFunc,
 } from "#engine/graphql/index.js";
 
-import type { RootResolverDecorator } from "../interfaces/root-resolver-decorator.interface.js";
+import type { RootResolverDecorator } from "../types/root-resolver-decorator.type.js";
 import { rootFieldWithDefaultComplexity } from "../utils/root-field-with-default-complexity.util.js";
 
 export const Query: RootResolverDecorator<NestQueryOptions> = (
-  nameOrType?: string | ReturnTypeFunc,
+  typeFunc: ReturnTypeFunc,
   options?: NestQueryOptions,
-) => rootFieldWithDefaultComplexity(NestQuery, nameOrType, options);
+) => rootFieldWithDefaultComplexity(NestQuery, typeFunc, options);

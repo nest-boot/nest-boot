@@ -4,7 +4,6 @@ import { isFunction, isString } from "@nestjs/common/utils/shared.utils.js";
 import "reflect-metadata";
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
-import { RESOLVER_TYPE_REFERENCE_METADATA } from "../utils/extract-metadata.util.js";
 import {
   addResolverMetadata,
   getClassName,
@@ -131,11 +130,6 @@ export function Resolver(
       // Without a type, the one inherited from a parent resolver class (if
       // any) must remain in effect rather than be shadowed by "undefined"
       addResolverMetadata(undefined, name, target, key, descriptor);
-      SetMetadata(RESOLVER_TYPE_REFERENCE_METADATA, isFunction(nameOrType))(
-        target,
-        key,
-        descriptor,
-      );
     }
 
     if (!isString(nameOrType)) {

@@ -22,53 +22,17 @@ export class ScalarsExplorerService extends BaseExplorerService {
     super();
   }
 
-  explore() {
-    const modules = this.getModules(
-      this.modulesContainer,
-      this.gqlOptions.include || [],
-    );
-    return this.flatMap<unknown>(modules, (instance) =>
-      this.filterSchemaFirstScalar(instance),
-    );
-  }
-
-  filterSchemaFirstScalar<T extends Record<string, Function | string> = any>(
-    wrapper: InstanceWrapper<T>,
-  ) {
-    // An alias ("useExisting") exposes the instance of the provider it points
-    // to, which is listed on its own
-    if (wrapper.isAlias) {
-      return undefined;
-    }
-    this.assertScalarIsStatic(wrapper);
-    const { instance } = wrapper;
-    // A value without a prototype (a module namespace object) has no class
-    if (!instance || !isFunction(instance.constructor)) {
-      return undefined;
-    }
-    const scalarName: string = Reflect.getMetadata(
-      SCALAR_NAME_METADATA,
-      instance.constructor,
-    );
-    if (!scalarName) {
-      return;
-    }
-    return {
-      [scalarName]: createScalarType(scalarName, instance),
-    };
-  }
-
   getScalarsMap(): ScalarsTypeMap[] {
     const modules = this.getModules(
       this.modulesContainer,
       this.gqlOptions.include || [],
     );
     return this.flatMap<ScalarsTypeMap>(modules, (instance) =>
-      this.filterCodeFirstScalar(instance),
+      this.filterScalar(instance),
     );
   }
 
-  filterCodeFirstScalar<T extends Record<string, Function | string> = any>(
+  filterScalar<T extends Record<string, Function | string> = any>(
     wrapper: InstanceWrapper<T>,
   ) {
     // An alias ("useExisting") exposes the instance of the provider it points

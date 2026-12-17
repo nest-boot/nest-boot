@@ -108,25 +108,6 @@ class ReportOwnerResolver {
 }
 
 describe("field complexity defaults", () => {
-  it("keeps explicitly undefined autoSchemaFile in schema-first mode", async () => {
-    const module = await Test.createTestingModule({
-      imports: [
-        GraphQLModule.forRoot({
-          autoSchemaFile: undefined,
-          typeDefs: "type Query { greeting: String }",
-        }),
-      ],
-    }).compile();
-    const app = module.createNestApplication({ logger: false });
-    try {
-      await app.init();
-      expect(
-        app.get(GraphQLSchemaHost).schema.getQueryType()?.getFields().greeting,
-      ).toBeDefined();
-    } finally {
-      await app.close();
-    }
-  });
   it.each(["file", "memory"] as const)(
     "applies discovered schema transformers and application transforms before sorting in %s mode",
     async (mode) => {
@@ -198,7 +179,6 @@ describe("field complexity defaults", () => {
         imports: [
           GraphQLModule.forRoot({
             autoSchemaFile: mode === "file" ? schemaFile : true,
-            transformResolvers: () => ({}),
             graphiql: false,
             transformSchema,
           }),
@@ -229,11 +209,10 @@ describe("field complexity defaults", () => {
           complexity: BaseReport.complexity,
           mutationComplexity: 7,
         });
-        expect(transformSchema).toHaveBeenCalledTimes(mode === "file" ? 2 : 1);
+        expect(transformSchema).toHaveBeenCalledOnce();
         expect(
           await graphql({
             schema,
-            rootValue: { owner: {} },
             source: "{ published { title } owner { latest { title } } }",
           }),
         ).toEqual({
@@ -285,11 +264,10 @@ it.each([Scope.REQUEST, Scope.TRANSIENT])(
     const module = await Test.createTestingModule({
       imports: [
         GraphQLModule.forRoot({
-          autoSchemaFile: undefined,
-          typeDefs: "type Query { greeting: String }",
+          autoSchemaFile: true,
         }),
       ],
-      providers: [ScopedTransformer],
+      providers: [ReportQueries, ScopedTransformer],
     }).compile();
     const app = module.createNestApplication({ logger: false });
     try {

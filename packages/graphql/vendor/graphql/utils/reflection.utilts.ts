@@ -15,7 +15,6 @@ export interface ReflectTypeOptions {
   explicitTypeFn?: ReturnTypeFunc;
   typeOptions?: TypeOptions;
   index?: number;
-  ignoreOnUndefinedType?: boolean;
 }
 
 export interface TypeMetadata {
@@ -43,21 +42,12 @@ export function reflectTypeFromMetadata(
   );
   const implicitType = extractTypeIfArray(metadataKey, reflectedType, index);
   const isNotAllowed = implicitType && NOT_ALLOWED_TYPES.includes(implicitType);
-  const hasNoImplicitNorExplicitType = !implicitType && !explicitTypeFn;
-  const hasNoExplicitAndImplicitIsNotAllowed =
-    !explicitTypeFn && (!implicitType || isNotAllowed);
-
-  if (hasNoExplicitAndImplicitIsNotAllowed || hasNoImplicitNorExplicitType) {
-    if (!reflectOptions.ignoreOnUndefinedType) {
-      throw new UndefinedTypeError(
-        (prototype as { constructor?: { name?: string } }).constructor?.name,
-        propertyKey,
-        index,
-      );
-    }
-    return {
-      options,
-    };
+  if (!explicitTypeFn && (!implicitType || isNotAllowed)) {
+    throw new UndefinedTypeError(
+      (prototype as { constructor?: { name?: string } }).constructor?.name,
+      propertyKey,
+      index,
+    );
   }
   if (explicitTypeFn) {
     return {

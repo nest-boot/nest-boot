@@ -28,9 +28,6 @@ import {
  * metadata is compiled independently of application schemas.
  *
  * @param objType the GraphQL type class
- * @param options.overrideFields recompile the field metadata of the class
- * instead of reusing the cached list (the built-in helpers pass it when the
- * plugin metadata is refreshed). Usually omitted.
  * @param options.decorator the class decorator of the type the fields are
  * collected for. A class registered as that kind of type too (e.g., decorated
  * with both `@ObjectType()` and `@InputType()`) is read as that kind.
@@ -41,14 +38,14 @@ import {
  */
 export function getFieldsAndDecoratorForType<T>(
   objType: Type<T>,
-  options?: { overrideFields?: boolean; decorator?: ClassDecoratorFactory },
+  options?: { decorator?: ClassDecoratorFactory },
 ) {
   return withSchemaMetadata(() => readFields(objType, options));
 }
 
 function readFields<T>(
   objType: Type<T>,
-  options?: { overrideFields?: boolean; decorator?: ClassDecoratorFactory },
+  options?: { decorator?: ClassDecoratorFactory },
 ) {
   const classType = Reflect.getMetadata(CLASS_TYPE_METADATA, objType);
   if (!classType) {
@@ -82,8 +79,7 @@ function readFields<T>(
     ...getParentClassesMetadata(objType, fieldsClassType),
     classMetadata,
   ];
-  TypeMetadataStorage.loadClassPluginMetadata(inheritanceChain);
-  TypeMetadataStorage.compileClassMetadata(inheritanceChain, options);
+  TypeMetadataStorage.compileClassMetadata(inheritanceChain);
 
   if (!classMetadata.properties) {
     throw new UnableToFindFieldsError(objType.name);

@@ -1,3 +1,4 @@
+import { HIDE_FIELD_METADATA } from "../graphql.constants.js";
 /**
  * The API surface of this module has been heavily inspired by the "type-graphql" library (https://github.com/MichalLytek/type-graphql), originally designed & released by Michal Lytek.
  * To avoid numerous breaking changes, the public API is backward-compatible and may resemble "type-graphql".
@@ -102,13 +103,12 @@ export function Field<T extends ReturnTypeFuncValue>(
   };
 }
 
-export function addFieldMetadata<T extends ReturnTypeFuncValue>(
+function addFieldMetadata<T extends ReturnTypeFuncValue>(
   typeOrOptions: ReturnTypeFunc<T> | FieldOptionsExtractor<T>,
   fieldOptions: FieldOptionsExtractor<T>,
   prototype: object,
   propertyKey?: string,
   descriptor?: TypedPropertyDescriptor<any>,
-  loadEagerly?: boolean,
 ) {
   const [typeFunc, options = {}] = isFunction(typeOrOptions)
     ? [typeOrOptions, fieldOptions]
@@ -116,6 +116,8 @@ export function addFieldMetadata<T extends ReturnTypeFuncValue>(
       [undefined, (typeOrOptions ?? fieldOptions) as any];
 
   const applyMetadataFn = () => {
+    if (Reflect.getOwnMetadata(HIDE_FIELD_METADATA, prototype, propertyKey))
+      return;
     const isResolver = !!descriptor;
     const isResolverMethod = !!(descriptor && descriptor.value);
 
@@ -125,7 +127,6 @@ export function addFieldMetadata<T extends ReturnTypeFuncValue>(
       propertyKey,
       explicitTypeFn: typeFunc,
       typeOptions: options,
-      ignoreOnUndefinedType: loadEagerly,
     });
 
     TypeMetadataStorage.addClassFieldMetadata({
@@ -150,12 +151,8 @@ export function addFieldMetadata<T extends ReturnTypeFuncValue>(
       });
     }
   };
-  if (loadEagerly) {
-    applyMetadataFn();
-  } else {
-    LazyMetadataStorage.store(
-      prototype.constructor as Type<unknown>,
-      applyMetadataFn,
-    );
-  }
+  LazyMetadataStorage.store(
+    prototype.constructor as Type<unknown>,
+    applyMetadataFn,
+  );
 }

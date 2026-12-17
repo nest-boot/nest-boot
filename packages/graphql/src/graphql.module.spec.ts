@@ -20,8 +20,6 @@ describe("GraphQLModule", () => {
           autoSchemaFile: "schema.gql",
           graphiql: true,
           path: "/graphql",
-          sortSchema: true,
-          transformAutoSchemaFile: true,
           useGlobalPrefix: true,
         });
       } finally {
@@ -30,13 +28,10 @@ describe("GraphQLModule", () => {
     },
   );
 
-  it("enforces schema options for both registration methods", async () => {
-    // JavaScript callers can still supply options omitted from the public type.
+  it("applies Apollo options for both registration methods", async () => {
     const options = {
       path: "/gql",
       graphiql: false,
-      sortSchema: false,
-      transformAutoSchemaFile: false,
     };
     for (const registration of [
       GraphQLModule.forRoot(options),
@@ -53,8 +48,6 @@ describe("GraphQLModule", () => {
           autoSchemaFile: "schema.gql",
           graphiql: false,
           path: "/gql",
-          sortSchema: true,
-          transformAutoSchemaFile: true,
         });
       } finally {
         await moduleRef.close();

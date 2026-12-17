@@ -1,10 +1,8 @@
 import { SetMetadata, Type } from "@nestjs/common";
-import { isString } from "@nestjs/common/utils/shared.utils.js";
 import "reflect-metadata";
 import { Resolver } from "../enums/resolver.enum.js";
 import { SUBSCRIPTION_OPTIONS_METADATA } from "../graphql.constants.js";
 import { BaseTypeOptions, ReturnTypeFunc } from "../interfaces/index.js";
-import { UndefinedReturnTypeError } from "../schema-builder/errors/undefined-return-type.error.js";
 import { ResolverTypeMetadata } from "../schema-builder/metadata/index.js";
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
@@ -49,43 +47,8 @@ export type SubscriptionOptions<T = any> = BaseTypeOptions<T> & {
   ) => any | Promise<any>;
 };
 
-/**
- * Subscription handler (method) Decorator. Routes subscriptions to this method.
- *
- * @publicApi
- */
-export function Subscription(): MethodDecorator;
-/**
- * Subscription handler (method) Decorator. Routes subscriptions to this method.
- *
- * @publicApi
- */
-export function Subscription(name: string): MethodDecorator;
-/**
- * Subscription handler (method) Decorator. Routes subscriptions to this method.
- *
- * @publicApi
- */
-export function Subscription(
-  name: string,
-  options: Pick<SubscriptionOptions, "filter" | "resolve">,
-): MethodDecorator;
-/**
- * Subscription handler (method) Decorator. Routes subscriptions to this method.
- *
- * @publicApi
- */
 export function Subscription(
   typeFunc: ReturnTypeFunc,
-  options?: SubscriptionOptions,
-): MethodDecorator;
-/**
- * Subscription handler (method) Decorator. Routes subscriptions to this method.
- *
- * @publicApi
- */
-export function Subscription(
-  nameOrType?: string | ReturnTypeFunc,
   options: SubscriptionOptions = {},
 ): MethodDecorator {
   return (
@@ -93,11 +56,13 @@ export function Subscription(
     key?: string,
     descriptor?: any,
   ) => {
-    const name = isString(nameOrType)
-      ? nameOrType
-      : (options && options.name) || undefined;
-
-    addResolverMetadata(Resolver.SUBSCRIPTION, name, target, key, descriptor);
+    addResolverMetadata(
+      Resolver.SUBSCRIPTION,
+      options.name,
+      target,
+      key,
+      descriptor,
+    );
     SetMetadata(SUBSCRIPTION_OPTIONS_METADATA, options)(
       target,
       key,
@@ -105,15 +70,11 @@ export function Subscription(
     );
 
     LazyMetadataStorage.store(target.constructor as Type<unknown>, () => {
-      if (!nameOrType || isString(nameOrType)) {
-        throw new UndefinedReturnTypeError(Subscription.name, key);
-      }
-
       const { typeFn, options: typeOptions } = reflectTypeFromMetadata({
         metadataKey: "design:returntype",
         prototype: target,
         propertyKey: key,
-        explicitTypeFn: nameOrType,
+        explicitTypeFn: typeFunc,
         typeOptions: options,
       });
       const metadata: ResolverTypeMetadata = {

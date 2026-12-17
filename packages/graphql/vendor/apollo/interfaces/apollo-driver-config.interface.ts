@@ -1,39 +1,14 @@
-import { ApolloServerOptionsWithTypeDefs } from "@apollo/server";
-import {
-  GqlModuleAsyncOptions,
-  GqlModuleOptions,
-  GqlOptionsFactory,
-  SubscriptionConfig,
-} from "../../graphql/index.js";
+import { ApolloServerOptionsWithSchema } from "@apollo/server";
+import { GqlModuleOptions, SubscriptionConfig } from "../../graphql/index.js";
 import { GraphiQLOptions } from "../graphiql/interfaces/graphiql-options.interface.js";
 
-/**
- *  @publicApi
- */
-export interface ServerRegistration {
-  /**
-   * Path to mount GraphQL API
-   */
-  path?: string;
-}
-
-/**
- *  @publicApi
- */
 export interface ApolloDriverConfig
   extends
     Omit<
-      ApolloServerOptionsWithTypeDefs<any>,
+      ApolloServerOptionsWithSchema<any>,
       "typeDefs" | "schema" | "resolvers" | "gateway"
     >,
-    ServerRegistration,
     GqlModuleOptions {
-  /**
-   * If enabled, graphql-ws will be automatically registered.
-   * @see subscriptions for what applies to the operations it serves.
-   */
-  installSubscriptionHandlers?: boolean;
-
   /**
    * Subscriptions configuration.
    *
@@ -54,14 +29,8 @@ export interface ApolloDriverConfig
   subscriptions?: SubscriptionConfig;
 
   /**
-   * Deprecated boolean alias for GraphiQL.
-   * Set to `true` to enable GraphiQL, or `false` to disable the landing page.
-   */
-  playground?: boolean;
-
-  /**
    * GraphiQL options, or a boolean to enable GraphiQL with default options.
-   * GraphiQL is enabled by default in non-production when neither landing page option is configured.
+   * Enabled by default.
    */
   graphiql?: boolean | GraphiQLOptions;
 
@@ -87,6 +56,3 @@ export interface ApolloDriverConfig
    */
   preserveHttpStatusForExecutionErrors?: boolean;
 }
-
-export type ApolloDriverConfigFactory = GqlOptionsFactory<ApolloDriverConfig>;
-export type ApolloDriverAsyncConfig = GqlModuleAsyncOptions<ApolloDriverConfig>;

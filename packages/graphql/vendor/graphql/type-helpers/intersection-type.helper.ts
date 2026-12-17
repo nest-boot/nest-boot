@@ -8,8 +8,6 @@ import {
 import { Field, FieldOptions, InputType } from "../decorators/index.js";
 import { FIELD_MIDDLEWARE_METADATA } from "../graphql.constants.js";
 import { ClassDecoratorFactory } from "../interfaces/class-decorator-factory.interface.js";
-import { MetadataLoader } from "../plugin/metadata-loader.js";
-import { MAPPED_TYPE_METADATA } from "../plugin/plugin-constants.js";
 import { PropertyMetadata } from "../schema-builder/metadata/index.js";
 import { getFieldsAndDecoratorForType } from "../schema-builder/utils/get-fields-and-decorator.util.js";
 import {
@@ -114,78 +112,55 @@ export function IntersectionType<A, B>(
   }
   (decorator ?? decoratorFactory)({ isAbstract: true })(IntersectionObjectType);
 
-  Reflect.defineMetadata(MAPPED_TYPE_METADATA, true, IntersectionObjectType);
   inheritValidationMetadata(classARef, IntersectionObjectType);
   inheritTransformationMetadata(classARef, IntersectionObjectType);
   inheritValidationMetadata(classBRef, IntersectionObjectType);
   inheritTransformationMetadata(classBRef, IntersectionObjectType);
 
-  function applyFields(
-    fieldsA: PropertyMetadata[],
-    fieldsB: PropertyMetadata[],
-  ) {
-    [...fieldsA, ...fieldsB].forEach((item) => {
-      if (isFunction(item.typeFn)) {
-        // Execute type function eagerly to update the type options object (before "clone" operation)
-        // when the passed function (e.g., @Field(() => Type)) lazily returns an array.
-        item.typeFn();
-      }
+  [...fieldsA, ...fieldsB].forEach((item) => {
+    if (isFunction(item.typeFn)) {
+      // Execute type function eagerly to update the type options object (before "clone" operation)
+      // when the passed function (e.g., @Field(() => Type)) lazily returns an array.
+      item.typeFn();
+    }
+  });
+  const fieldsBByName = new Map(fieldsB.map((item) => [item.name, item]));
+  const fieldsAByName = new Map(fieldsA.map((item) => [item.name, item]));
+
+  fieldsA.forEach((item) => {
+    const sharedItem = fieldsBByName.get(item.name);
+    Field(
+      item.typeFn,
+      sharedItem
+        ? intersectFieldOptions(
+            item.options,
+            sharedItem.options,
+            decoratorB === InputType,
+          )
+        : { ...item.options },
+    )(IntersectionObjectType.prototype, item.name);
+    applyFieldDecorators(IntersectionObjectType, item, classARef);
+
+    if (sharedItem) {
+      applyFieldDecorators(IntersectionObjectType, sharedItem, classBRef);
+      intersectFieldMiddleware(
+        IntersectionObjectType,
+        item,
+        sharedItem,
+        classARef,
+        classBRef,
+      );
+    }
+  });
+  fieldsB
+    .filter((item) => !fieldsAByName.has(item.name))
+    .forEach((item) => {
+      Field(item.typeFn, { ...item.options })(
+        IntersectionObjectType.prototype,
+        item.name,
+      );
+      applyFieldDecorators(IntersectionObjectType, item, classBRef);
     });
-    const fieldsBByName = new Map(fieldsB.map((item) => [item.name, item]));
-    const fieldsAByName = new Map(fieldsA.map((item) => [item.name, item]));
-
-    fieldsA.forEach((item) => {
-      const sharedItem = fieldsBByName.get(item.name);
-      Field(
-        item.typeFn,
-        sharedItem
-          ? intersectFieldOptions(
-              item.options,
-              sharedItem.options,
-              decoratorB === InputType,
-            )
-          : { ...item.options },
-      )(IntersectionObjectType.prototype, item.name);
-      applyFieldDecorators(IntersectionObjectType, item, classARef);
-
-      if (sharedItem) {
-        applyFieldDecorators(IntersectionObjectType, sharedItem, classBRef);
-        intersectFieldMiddleware(
-          IntersectionObjectType,
-          item,
-          sharedItem,
-          classARef,
-          classBRef,
-        );
-      }
-    });
-    fieldsB
-      .filter((item) => !fieldsAByName.has(item.name))
-      .forEach((item) => {
-        Field(item.typeFn, { ...item.options })(
-          IntersectionObjectType.prototype,
-          item.name,
-        );
-        applyFieldDecorators(IntersectionObjectType, item, classBRef);
-      });
-  }
-  applyFields(fieldsA, fieldsB);
-
-  // Register a refresh hook to update the fields when the serialized metadata
-  // is loaded from file.
-  MetadataLoader.addRefreshHook(() => {
-    const { fields: fieldsA } = getFieldsAndDecoratorForType(classARef, {
-      overrideFields: true,
-      decorator,
-    });
-    const { fields: fieldsB } = getFieldsAndDecoratorForType(classBRef, {
-      overrideFields: true,
-      decorator: decoratorB,
-    });
-
-    applyFields(fieldsA, fieldsB);
-  }, IntersectionObjectType);
-
   Object.defineProperty(IntersectionObjectType, "name", {
     value: `Intersection${classARef.name}${classBRef.name}`,
   });

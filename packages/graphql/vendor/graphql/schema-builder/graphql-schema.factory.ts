@@ -4,10 +4,8 @@ import { isEmpty, isFunction } from "@nestjs/common/utils/shared.utils.js";
 import {
   getIntrospectionQuery,
   graphql,
-  GraphQLError,
   GraphQLSchema,
   specifiedDirectives,
-  version as GraphQLPackageVersion,
 } from "graphql";
 import {
   SCALAR_NAME_METADATA,
@@ -31,7 +29,7 @@ import { TypeDefinitionsGenerator } from "./type-definitions.generator.js";
 
 /**
  * Internal options interface that extends BuildSchemaOptions with includeModules.
- * This is used internally by GraphQLSchemaBuilder to pass module filtering options.
+ * This is used internally by GraphQLFactory to pass module filtering options.
  * @internal
  */
 interface InternalBuildSchemaOptions extends BuildSchemaOptions {

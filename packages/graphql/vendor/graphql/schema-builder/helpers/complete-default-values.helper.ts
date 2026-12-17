@@ -11,18 +11,13 @@ import {
 } from "graphql";
 import { cloneDefaultValue } from "./clone-default-value.helper.js";
 
-type DefaultValueHolder = (GraphQLArgument | GraphQLInputField) & {
-  default?: { value?: unknown };
-};
-
 /**
  * graphql-js hands the default value of an argument or input field to the
  * resolver as it is, while a value sent by the client is coerced against its
  * type: the input fields it leaves out take their own default values, and a
  * single item given for a list becomes a list. A declared default such as
  * `filter: PostFilter = {}` would then reach the resolver without the field
- * defaults the same `{}` gets when a client sends it (or when the schema is
- * rebuilt from its SDL, as the federation drivers do).
+ * defaults the same `{}` gets when a client sends it.
  *
  * Completes the declared default values the same way, once the schema is
  * built (the input types a default refers to cannot be read while the fields
@@ -49,16 +44,7 @@ function completeElementDefaultValue(
     element.type,
     new Set(),
   );
-  if (completedValue === element.defaultValue) {
-    return;
-  }
   element.defaultValue = completedValue;
-
-  // graphql v17 reads the default from "default" (see "backfillDefaultValues")
-  const holder = element as DefaultValueHolder;
-  if (holder.default && "value" in holder.default) {
-    holder.default = { value: completedValue };
-  }
 }
 
 /**

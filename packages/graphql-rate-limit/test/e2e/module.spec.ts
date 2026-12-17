@@ -429,23 +429,31 @@ describe("GraphQLRateLimitModule - e2e", () => {
   });
 
   it("charges a mutation base only at the operation root", async () => {
+    @Resolver()
+    class NestedMutationResolver {
+      @Query(() => Boolean)
+      mutationFields() {
+        return { update: true };
+      }
+      @Mutation(() => Boolean)
+      update() {
+        return true;
+      }
+    }
     const module = await Test.createTestingModule({
+      providers: [NestedMutationResolver],
       imports: [
         GraphQLModule.forRoot({
-          autoSchemaFile: false,
+          autoSchemaFile: true,
           graphiql: false,
-          typeDefs: /* GraphQL */ `
-            type Query {
-              mutationFields: Mutation!
+          transformSchema(schema) {
+            // Exercise the mutation root type as a nested selection of a query.
+            const query = schema.getQueryType();
+            const mutation = schema.getMutationType();
+            if (query && mutation) {
+              query.getFields().mutationFields.type = mutation;
             }
-
-            type Mutation {
-              update: Boolean!
-            }
-          `,
-          resolvers: {
-            Query: { mutationFields: () => ({ update: true }) },
-            Mutation: { update: () => true },
+            return schema;
           },
         }),
         GraphQLRateLimitModule.forRoot({}),

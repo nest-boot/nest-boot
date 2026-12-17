@@ -1,4 +1,3 @@
-export * from "./field-type.helper.js";
 export * from "./intersection-type.helper.js";
 export * from "./omit-type.helper.js";
 export * from "./partial-type.helper.js";

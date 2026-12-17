@@ -4,9 +4,11 @@ Apollo-backed `GraphQLModule`, field complexity defaults, standard GraphQL error
 
 ## Schema registration
 
-The package includes the schema builder and the Apollo Server driver. Install the HTTP runtime with `pnpm add @nest-boot/graphql graphql @apollo/server @as-integrations/express5 express`.
+Nest Boot builds a code-first schema and serves it with Apollo Server 5 on Express 5. Install the HTTP runtime with `pnpm add @nest-boot/graphql graphql @apollo/server @as-integrations/express5 express`.
 
-Register `GraphQLModule.forRoot()` once. Each schema starts with the application's resolvers and follows field and argument types. Use `GraphQLModule.forFeature({ types: [Article] })` for additional roots, such as concrete implementations returned through an interface.
+Register `GraphQLModule.forRoot()` once. The framework binds the resolvers, runs the schema transforms once per build, and sorts the schema before serving it and writing `schema.gql`. Set `autoSchemaFile: true` for an in-memory schema.
+
+Each schema starts with the application's resolvers and follows field and argument types. Use `GraphQLModule.forFeature({ types: [Article] })` for additional roots, such as concrete implementations returned through an interface.
 
 Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definitions. For feature flags, use `GraphQLModule.forFeatureAsync({ inject, useFactory })` to provide only the enabled catalogs. A definition supplies the mapping for a field. To expose an otherwise unused enum through introspection, include its type reference in `types` as well.
 

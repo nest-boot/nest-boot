@@ -11,20 +11,17 @@ import { defaultComplexityForField } from "./default-complexity-for-field.util.j
 /**
  * Decorates a root resolver and records its return type for default complexity.
  * @param decorator - The native Nest root field decorator.
- * @param nameOrType - The root field name or return type function.
+ * @param typeFunc - The root field return type function.
  * @param options - The native field options.
  * @returns The decorated root resolver.
  */
 export function rootFieldWithDefaultComplexity(
   decorator: typeof NestQuery,
-  nameOrType?: string | ReturnTypeFunc,
+  typeFunc: ReturnTypeFunc,
   options?: NestQueryOptions,
 ): MethodDecorator {
-  if (typeof nameOrType === "function") {
-    return applyDecorators(
-      decorator(nameOrType, options),
-      defaultComplexityForField(nameOrType),
-    );
-  }
-  return nameOrType === undefined ? decorator() : decorator(nameOrType);
+  return applyDecorators(
+    decorator(typeFunc, options),
+    defaultComplexityForField(typeFunc),
+  );
 }

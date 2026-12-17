@@ -1,15 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Type } from "@nestjs/common";
 import { isUndefined } from "@nestjs/common/utils/shared.utils.js";
-import { addFieldMetadata } from "../../decorators/index.js";
-import {
-  HIDE_FIELD_METADATA,
-  RESOLVER_TYPE_METADATA,
-} from "../../graphql.constants.js";
-import {
-  MAPPED_TYPE_METADATA,
-  METADATA_FACTORY_NAME,
-} from "../../plugin/plugin-constants.js";
+import { RESOLVER_TYPE_METADATA } from "../../graphql.constants.js";
 import { createResolverHostLookup } from "../../utils/resolver-host-lookup.util.js";
 import { MetadataByTargetCollection } from "../collections/index.js";
 import { CannotDetermineHostTypeError } from "../errors/cannot-determine-host-type.error.js";
@@ -58,7 +50,6 @@ export class TypeMetadataStorageHost {
   private readonly metadataByTargetCollection =
     new MetadataByTargetCollection();
 
-  private readonly discoveredPluginClasses = new Set<Function>();
   private readonly replayed = new WeakSet<Function>();
 
   hasCompiledSchema() {
@@ -83,14 +74,6 @@ export class TypeMetadataStorageHost {
     const entry = this.metadataByTargetCollection.get(target);
     const name = Reflect.getOwnMetadata(RESOLVER_TYPE_METADATA, target);
     if (name) references.add(entry.resolver?.typeFn?.() ?? name);
-    if (
-      entry.objectType ||
-      entry.interface ||
-      entry.inputType ||
-      entry.argumentType
-    ) {
-      this.applyPluginMetadata(target.prototype, this.discoveredPluginClasses);
-    }
     for (const parent of getInterfacesArray(
       (entry.objectType ?? (entry.interface as InterfaceMetadata))?.interfaces,
     ))
@@ -264,15 +247,7 @@ export class TypeMetadataStorageHost {
       .get(metadata.target)
       .fields.getByName(metadata.name);
 
-    if (
-      existingMetadata &&
-      Reflect.hasOwnMetadata(MAPPED_TYPE_METADATA, metadata.target)
-    ) {
-      // A mapped type helper registers its fields again when the serialized
-      // plugin metadata is loaded (refresh hook): the latest registration is
-      // the current one. Updated in place, as compiled metadata refers to it.
-      Object.assign(existingMetadata, metadata);
-    } else if (existingMetadata) {
+    if (existingMetadata) {
       const options = existingMetadata.options;
       if (isUndefined(options.nullable) && isUndefined(options.defaultValue)) {
         options.nullable = metadata.options.nullable;
@@ -309,11 +284,7 @@ export class TypeMetadataStorageHost {
       ...this.metadataByTargetCollection.all.argumentType,
       ...this.metadataByTargetCollection.all.interface.values(),
     ];
-    this.loadClassPluginMetadata(classMetadata, this.discoveredPluginClasses);
-    // The fields are rebuilt from the declarations on every call, so the field resolvers placed
-    // for a previous schema do not carry over to this one.
-    this.compileClassMetadata(classMetadata, { overrideFields: true });
-
+    this.compileClassMetadata(classMetadata);
     const servingResolvers = this.getServingResolvers(resolvers);
     this.compileFieldResolverMetadata(this.fieldResolvers, servingResolvers);
 
@@ -325,75 +296,11 @@ export class TypeMetadataStorageHost {
     this.compileResolversMetadata(resolversMetadata);
     this.compiledResolvers =
       this.compileExtendedResolversMetadata(servingResolvers);
-
-    this.discoveredPluginClasses.clear();
   }
 
-  loadClassPluginMetadata(
-    metadata: ClassMetadata[],
-    loadedClasses = new Set<Function>(),
-  ) {
-    metadata
-      .filter((item) => item?.target)
-      .forEach((item) =>
-        this.applyPluginMetadata(item.target.prototype, loadedClasses),
-      );
-  }
-
-  applyPluginMetadata(
-    prototype: Function,
-    loadedClasses = new Set<Function>(),
-  ) {
-    do {
-      if (!prototype.constructor) {
-        return;
-      }
-      // Skip redundant metadata merges for common parents.
-      if (loadedClasses.has(prototype.constructor)) {
-        return;
-      }
-      loadedClasses.add(prototype.constructor);
-
-      const metadata = Object.getOwnPropertyDescriptor(
-        prototype.constructor,
-        METADATA_FACTORY_NAME,
-      )?.value?.();
-      if (!metadata) {
-        continue;
-      }
-      const properties = Object.keys(metadata).filter(
-        (key) => !Reflect.getOwnMetadata(HIDE_FIELD_METADATA, prototype, key),
-      );
-      properties.forEach((key) => {
-        if (metadata[key].type) {
-          const { type, ...options } = metadata[key];
-          addFieldMetadata(type, options, prototype, key, undefined, true);
-        } else {
-          addFieldMetadata(
-            metadata[key],
-            undefined,
-            prototype,
-            key,
-            undefined,
-            true,
-          );
-        }
-      });
-    } while (
-      (prototype = Reflect.getPrototypeOf(prototype) as Type<any>) &&
-      prototype !== Object.prototype &&
-      prototype
-    );
-  }
-
-  compileClassMetadata(
-    metadata: ClassMetadata[],
-    options?: { overrideFields?: boolean },
-  ) {
+  compileClassMetadata(metadata: ClassMetadata[]) {
     metadata.forEach((item) => {
-      if (!item.properties || options?.overrideFields) {
-        item.properties = this.getClassFieldsByPredicate(item);
-      }
+      item.properties = this.getClassFieldsByPredicate(item);
       if (!item.directives) {
         item.directives = this.getInheritedClassDirectives(item.target);
       }
@@ -618,34 +525,37 @@ export class TypeMetadataStorageHost {
     };
   }
 
-  /**
-   * The interfaces `type` implements and the object or interface type its class extends, in the
-   * order the field resolver binder reads them.
-   */
-  private getSupertypesMetadata(type: ClassMetadata): ClassMetadata[] {
-    const getInterfaces = (metadata: ClassMetadata) =>
-      getInterfacesArray((metadata as ObjectTypeMetadata).interfaces)
-        .map((interfaceRef) => this.getObjectOrInterfaceMetadata(interfaceRef))
-        .filter(Boolean);
+  /** Bind the same handler whose metadata was used to compile this field. */
+  getFieldResolverBinding(target: Function, fieldName: string) {
+    const type = this.getObjectOrInterfaceMetadata(target);
+    const host = type && this.findFieldResolverHost?.(type, fieldName);
+    if (host) {
+      return {
+        host: host.name,
+        field: this.findDeclaredField(target, fieldName),
+      };
+    }
+  }
 
-    const supertypes = getInterfaces(type);
+  private getSupertypesMetadata(type: ClassMetadata): ClassMetadata[] {
+    const supertypes = getInterfacesArray(
+      (type as ObjectTypeMetadata).interfaces,
+    )
+      .map((ref) => this.getObjectOrInterfaceMetadata(ref))
+      .filter(Boolean);
+    // Abstract parents can own handlers even though they have no schema type.
     for (
-      let classRef = Object.getPrototypeOf(type.target);
-      classRef?.prototype;
-      classRef = Object.getPrototypeOf(classRef)
+      let parent = Object.getPrototypeOf(type.target);
+      parent?.prototype;
+      parent = Object.getPrototypeOf(parent)
     ) {
-      const parent = this.getObjectOrInterfaceMetadata(classRef);
-      if (!parent) {
-        continue;
-      }
-      if (!parent.isAbstract) {
-        supertypes.push(parent);
+      const metadata = this.getObjectOrInterfaceMetadata(parent);
+      if (metadata) {
+        supertypes.push(metadata);
         break;
       }
-      // An abstract type is not in the schema, its interfaces are
-      supertypes.push(...getInterfaces(parent));
     }
-    return [...new Set(supertypes)];
+    return supertypes;
   }
 
   /**

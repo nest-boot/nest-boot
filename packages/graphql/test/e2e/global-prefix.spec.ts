@@ -75,7 +75,11 @@ describe("GraphQL global prefix", () => {
     prefix?: string,
     async = false,
   ) {
-    const config = { ...options, autoSchemaFile: true, graphiql: false };
+    const config: GraphQLModuleOptions = {
+      ...options,
+      autoSchemaFile: true,
+      graphiql: false,
+    };
     const module = await Test.createTestingModule({
       imports: [
         async

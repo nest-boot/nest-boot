@@ -135,14 +135,14 @@ export class BaseExplorerService {
     >((grouped, metadata) => {
       const key = `${metadata.type}.${metadata.name}`;
       const previous = registered.get(key);
-      grouped[metadata.type] ??= {};
+      grouped[metadata.type] ??= Object.create(null);
       if (previous && this.keepsPrecedence(previous, metadata)) {
         return grouped;
       }
       grouped[metadata.type][metadata.name] = metadata.callback;
       registered.set(key, metadata);
       return grouped;
-    }, {});
+    }, Object.create(null));
   }
 
   /**
@@ -150,11 +150,7 @@ export class BaseExplorerService {
    * one Nest middleware assigned to it, if any) and pins it on the context.
    */
   getContextId(gqlContext: Record<string | symbol, any>): ContextId {
-    // Nest middleware tags the request it is handed: on Fastify, that is the
-    // raw Node request, which "getByRequest()" does not reach through "req"
-    const contextId: ContextId =
-      gqlContext?.req?.raw?.[REQUEST_CONTEXT_ID] ??
-      ContextIdFactory.getByRequest(gqlContext, ["req"]);
+    const contextId = ContextIdFactory.getByRequest(gqlContext, ["req"]);
     if (!gqlContext[REQUEST_CONTEXT_ID as any]) {
       Object.defineProperty(gqlContext, REQUEST_CONTEXT_ID, {
         value: contextId,

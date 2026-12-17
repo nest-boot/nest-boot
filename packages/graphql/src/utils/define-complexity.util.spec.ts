@@ -148,8 +148,6 @@ describe("decorator complexity types", () => {
       },
     });
     ResolveField("books", { complexity: 0 });
-    Query("books");
-    Mutation();
     Field();
   });
 });

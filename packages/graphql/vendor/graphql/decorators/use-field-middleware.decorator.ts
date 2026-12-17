@@ -44,11 +44,6 @@ export function UseFieldMiddleware(
 /**
  * Returns the middleware applied with `@UseFieldMiddleware()` to the given
  * member: the middleware of the parent classes first, then the class's own.
- *
- * The lists are combined on every call, rather than once when a subclass is
- * decorated, because the list of a parent class can change afterwards: a mapped
- * type (`PickType()`, etc.) receives the middleware of a field declared by the
- * CLI plugin only when the plugin metadata is loaded.
  */
 export function getUseFieldMiddleware(
   target: object | undefined,
@@ -70,18 +65,4 @@ export function getUseFieldMiddleware(
     }
   }
   return middleware;
-}
-
-/**
- * Returns `true` if `@UseFieldMiddleware()` was applied to the given member
- * on this very prototype, rather than inherited from a parent class.
- */
-export function hasOwnUseFieldMiddleware(
-  target: object | undefined,
-  propertyKey: string | symbol,
-): boolean {
-  return (
-    !!target &&
-    Reflect.hasOwnMetadata(FIELD_MIDDLEWARE_METADATA, target, propertyKey)
-  );
 }

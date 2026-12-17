@@ -70,12 +70,9 @@ export function isolateDefaultValues(schema: GraphQLSchema): GraphQLSchema {
   return schema;
 }
 
-function isolateDefaultValue(
-  element: (GraphQLArgument | GraphQLInputField) & { default?: unknown },
-) {
+function isolateDefaultValue(element: GraphQLArgument | GraphQLInputField) {
   let defaultValue = element.defaultValue;
-  const copiesDefaultValue = isCopiedValue(defaultValue);
-  if (copiesDefaultValue) {
+  if (isCopiedValue(defaultValue)) {
     Object.defineProperty(element, "defaultValue", {
       configurable: true,
       enumerable: true,
@@ -83,17 +80,6 @@ function isolateDefaultValue(
       set: (value: unknown) => {
         defaultValue = value;
       },
-    });
-  }
-  // graphql 17 keeps the first default an operation reads (from `defaultValue`,
-  // or coerced from `default`, where an SDL default is) and hands that same
-  // value to every later operation. Keep graphql 17 from storing it, so each
-  // operation reads `defaultValue` or coerces `default` again.
-  if (copiesDefaultValue || element.default !== undefined) {
-    Object.defineProperty(element, "_memoizedCoercedDefaultValue", {
-      configurable: true,
-      get: () => undefined,
-      set: () => {},
     });
   }
 }

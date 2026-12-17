@@ -31,9 +31,8 @@ export class AppModule {}
 
 ### `GraphQLModule` Defaults
 
-- `driver`: `ApolloDriver`
 - `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
-- `autoSchemaFile`: `"schema.gql"`. The framework fixes `sortSchema` and `transformAutoSchemaFile` at `true`. A file build runs the application transform on the SDL schema and the executable schema before sorting each one. An in-memory build runs it once.
+- `autoSchemaFile`: `"schema.gql"`. Use `true` for in-memory builds. Nest Boot binds resolvers, transforms the schema once, and sorts it for both Apollo and SDL output.
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
 - Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes.
 
