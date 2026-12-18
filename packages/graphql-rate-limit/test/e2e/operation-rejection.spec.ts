@@ -158,3 +158,57 @@ it("leaves cached responses alone and formats a rejected reservation", async () 
     await app.close();
   }
 });
+
+it.each([
+  { maxRecursiveSelections: undefined, spreads: 100 },
+  { maxRecursiveSelections: 200, spreads: 2 },
+])(
+  "checks the recursive selection limit before operation hooks ($maxRecursiveSelections)",
+  async ({ maxRecursiveSelections, spreads }) => {
+    const accepted = vi.fn(async () => undefined);
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          maxRecursiveSelections,
+          plugins: [
+            {
+              requestDidStart: async () => ({ didResolveOperation: accepted }),
+            },
+          ],
+        }),
+        GraphQLRateLimitModule.forRoot(),
+      ],
+      providers: [Counter],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await app.init();
+      // Each spread counts once plus its 99 selections. Execution merges them.
+      const fields = Array.from({ length: 99 }, (_, i) => `v${i}:count`).join(
+        " ",
+      );
+      const run = (extra: string) =>
+        request(app.getHttpServer())
+          .post("/graphql")
+          .send({
+            query: `{ ${"...Part ".repeat(spreads)} ${extra} } fragment Part on Query { ${fields} }`,
+          });
+      const result = await run("").expect(200);
+      expect(result.body).toMatchObject({ data: { v0: 0 } });
+      const rejected = await run("__typename").expect(400);
+      expect(rejected.body).toMatchObject({
+        errors: [
+          {
+            extensions: {
+              validationErrorCode: "MAX_RECURSIVE_SELECTIONS_EXCEEDED",
+            },
+          },
+        ],
+      });
+      expect(accepted).toHaveBeenCalledOnce();
+    } finally {
+      await app.close();
+    }
+  },
+);

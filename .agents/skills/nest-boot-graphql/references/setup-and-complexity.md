@@ -32,6 +32,7 @@ export class AppModule {}
 ### `GraphQLModule` Defaults
 
 - `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
+- `maxRecursiveSelections` defaults to `10_000`. Apollo counts recursive selections per operation during validation (HTTP 400). The rate limiter separately caps analysis at 10,000 field visits across concrete types (HTTP 429).
 - `autoSchemaFile`: `"schema.gql"`. Use `true` for in-memory builds. Nest Boot binds resolvers, transforms the schema once, and sorts it for both Apollo and SDL output.
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
 - Control resolver exposure through Nest imports and provider registration. Resolver, scalar, plugin and feature discovery covers the entire current application.

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  GraphQLFieldResolver,
   GraphQLInputFieldConfigMap,
   GraphQLInputObjectType,
   GraphQLInterfaceType,
@@ -8,7 +9,7 @@ import {
 } from "graphql";
 import { PropertyMetadata } from "../metadata/index.js";
 import { InterfaceMetadata } from "../metadata/interface.metadata.js";
-import { cloneDefaultValue } from "../helpers/clone-default-value.helper.js";
+import { cloneGraphQLValue } from "../helpers/clone-graphql-value.helper.js";
 import { ObjectTypeMetadata } from "../metadata/object-type.metadata.js";
 import { TypeMetadataStorage } from "../storages/type-metadata.storage.js";
 import { getInterfacesArray } from "../utils/get-interfaces-array.util.js";
@@ -73,11 +74,21 @@ export class TypeFieldsAccessor {
     return inheritedProperties.concat(properties);
   }
 
-  createFieldResolver(field: PropertyMetadata, type: GraphQLOutputType) {
-    return (root: Record<string, unknown>) => {
-      const value = root[field.name];
+  createFieldResolver(
+    field: PropertyMetadata,
+    type: GraphQLOutputType,
+  ): GraphQLFieldResolver<Record<string, unknown>, unknown> | undefined {
+    const { name, schemaName, options } = field;
+    if (name === schemaName && options.defaultValue === undefined) {
+      return undefined;
+    }
+    return (source, args, context, info) => {
+      const value = source[name];
+      if (typeof value === "function") {
+        return value.call(source, args, context, info);
+      }
       return value === undefined
-        ? cloneDefaultValue(field.options.defaultValue, type)
+        ? cloneGraphQLValue(options.defaultValue, type)
         : value;
     };
   }

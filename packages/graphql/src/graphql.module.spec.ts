@@ -19,6 +19,7 @@ describe("GraphQLModule", () => {
         expect(moduleRef.get(GRAPHQL_MODULE_OPTIONS)).toMatchObject({
           autoSchemaFile: "schema.gql",
           graphiql: true,
+          maxRecursiveSelections: 10_000,
           path: "/graphql",
           useGlobalPrefix: true,
         });
@@ -32,6 +33,7 @@ describe("GraphQLModule", () => {
     const options = {
       path: "/gql",
       graphiql: false,
+      maxRecursiveSelections: false,
     };
     for (const registration of [
       GraphQLModule.forRoot(options),
@@ -47,6 +49,7 @@ describe("GraphQLModule", () => {
         expect(moduleRef.get(GRAPHQL_MODULE_OPTIONS)).toMatchObject({
           autoSchemaFile: "schema.gql",
           graphiql: false,
+          maxRecursiveSelections: false,
           path: "/gql",
         });
       } finally {

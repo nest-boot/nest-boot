@@ -5,6 +5,7 @@ import {
   type GraphQLResolveInfo,
 } from "graphql";
 
+import { cloneFieldArguments } from "#engine/graphql/schema-builder/helpers/clone-graphql-value.helper.js";
 import { SUBSCRIPTION_EXECUTIONS } from "#engine/graphql/subscription-execution-hooks.js";
 
 import {
@@ -96,19 +97,18 @@ export class OperationArguments {
   }
 
   /**
-   * Shares the same values between field hooks and the resolver.
+   * Binds a private copy for the resolver and keeps the pricing snapshot intact.
    * @param info - Concrete invocation.
    * @param args - Original GraphQL arguments.
-   * @returns Effective arguments for this invocation.
+   * @returns Effective arguments for cost settlement.
    */
   bind(info: GraphQLResolveInfo, args: Args): Args {
-    const prepared = this.selections
-      .get(info.fieldNodes[0])
-      ?.get(info.parentType.getFields()[info.fieldName])?.args;
+    const field = info.parentType.getFields()[info.fieldName];
+    const prepared = this.selections.get(info.fieldNodes[0])?.get(field)?.args;
     if (!prepared) {
       return args;
     }
-    PREPARED_FIELD_ARGS.set(info, prepared);
+    PREPARED_FIELD_ARGS.set(info, cloneFieldArguments(prepared, field.args));
     return prepared;
   }
 }

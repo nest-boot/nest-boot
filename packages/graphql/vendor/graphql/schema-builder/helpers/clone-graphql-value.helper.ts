@@ -14,15 +14,29 @@ import "reflect-metadata";
 import { CLASS_TYPE_METADATA } from "../../graphql.constants.js";
 
 /**
- * Returns a copy of a default value, so that what one request does to it
- * cannot change it for the next ones. Plain arrays, plain objects, instances
+ * Copies mutable GraphQL values for a single resolver invocation.
+ * Plain arrays, plain objects, instances
  * of the classes of the schema (e.g., of an `@InputType()` class, they keep
  * their prototype; their constructor is not run) and `Date`s are copied,
  * together with the ones they hold. Other class instances (e.g., the internal
  * value of a custom scalar) and primitives are returned as they are.
  */
-export function cloneDefaultValue<T>(value: T, type: GraphQLType): T {
+export function cloneGraphQLValue<T>(value: T, type: GraphQLType): T {
   return cloneValue(value, type, new Map());
+}
+
+/** Give each resolver its own arguments while preserving object-valued enum identities. */
+export function cloneFieldArguments(
+  args: Record<string, unknown>,
+  definitions: readonly GraphQLArgument[],
+) {
+  const result = { ...args };
+  const copies = new Map<unknown, unknown>();
+  for (const name of Object.keys(args)) {
+    const type = definitions.find((arg) => arg.name === name)?.type;
+    result[name] = cloneValue(args[name], type, copies);
+  }
+  return result;
 }
 
 function cloneValue<T>(
@@ -64,7 +78,7 @@ function cloneValue<T>(
  * operation that omits it by reference, so a resolver that changes such an
  * array or object in place (e.g., `input.tags.push(...)`) would change the
  * default of all later requests. Makes every default of the schema that
- * `cloneDefaultValue()` copies a getter that returns a copy of it.
+ * `cloneGraphQLValue()` copies a getter that returns a copy of it.
  */
 export function isolateDefaultValues(schema: GraphQLSchema): GraphQLSchema {
   for (const directive of schema.getDirectives()) {
@@ -88,7 +102,7 @@ function isolateDefaultValue(element: GraphQLArgument | GraphQLInputField) {
     Object.defineProperty(element, "defaultValue", {
       configurable: true,
       enumerable: true,
-      get: () => cloneDefaultValue(defaultValue, element.type),
+      get: () => cloneGraphQLValue(defaultValue, element.type),
       set: (value: unknown) => {
         defaultValue = value;
       },

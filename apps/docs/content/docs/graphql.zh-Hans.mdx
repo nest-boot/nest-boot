@@ -51,14 +51,15 @@ export class AppModule {}
 
 ### `GraphQLModule` 内置默认项
 
-| 配置项            | 默认值                      | 行为说明                                                                                                             |
-| ----------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `path`            | `"/graphql"`                | GraphQL HTTP 基础路由路径。                                                                                          |
-| `useGlobalPrefix` | `true`                      | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
-| `autoSchemaFile`  | `"schema.gql"`              | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
-| `graphiql`        | `true`                      | 默认启用内置的 GraphiQL 交互式调试界面。                                                                             |
-| `debug`           | `NODE_ENV !== "production"` | 自动通过 `ConfigService` 解析，在生产环境下隐藏内部堆栈信息。                                                        |
-| `APP_FILTER`      | `GraphQLExceptionFilter`    | 自动将 Nest `HttpException` 与 `ZodValidationException` 映射为规范的 GraphQL 错误码。                                |
+| 配置项                   | 默认值                      | 行为说明                                                                                                             |
+| ------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `path`                   | `"/graphql"`                | GraphQL HTTP 基础路由路径。                                                                                          |
+| `useGlobalPrefix`        | `true`                      | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
+| `autoSchemaFile`         | `"schema.gql"`              | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
+| `maxRecursiveSelections` | `10_000`                    | Apollo 在校验阶段按操作统计递归展开片段后的选择数。超限返回 HTTP 400。设为 `false` 可关闭此项校验。                  |
+| `graphiql`               | `true`                      | 默认启用内置的 GraphiQL 交互式调试界面。                                                                             |
+| `debug`                  | `NODE_ENV !== "production"` | 自动通过 `ConfigService` 解析，在生产环境下隐藏内部堆栈信息。                                                        |
+| `APP_FILTER`             | `GraphQLExceptionFilter`    | 自动将 Nest `HttpException` 与 `ZodValidationException` 映射为规范的 GraphQL 错误码。                                |
 
 Nest Boot 通过 Code First 构建 Schema，在 Express 5 上运行 Apollo Server。绑定解析器后，框架依次执行各个 Schema 转换器和应用的 `transformSchema` 回调，每次构建各执行一次。排序后的结果同时用于 Apollo 和 SDL 文件。设置 `autoSchemaFile: true` 可仅在内存中生成 Schema。
 
@@ -351,7 +352,9 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 1. **单次操作复杂度上限（`maxComplexity: 1000`）**：任何在执行前预估成本超过 `1000` 点的操作会被立即拒绝。
 2. **客户端漏桶配额（`maximumAvailable: 2000`，`restoreRate: 100`/秒）** 在执行前按预估成本预扣额度。查询或变更的初始余额不足时返回 HTTP `429` 和 `TOO_MANY_REQUESTS`。
 
-限流插件先用原始参数检查 `maxComplexity`，超限时不会读取已保存的视图。若选中的字段需要转换参数，插件会异步准备参数，再检查最终复杂度。估算器与 resolver 复用同一份生效参数。多个父对象复用同一片段时，只需准备一次。每个通过过滤的订阅事件都会重新准备参数。
+限流插件在每轮复杂度分析中最多访问 10,000 个字段，所有具体类型的字段访问次数合并计算。即使调高或关闭 Apollo 的 `maxRecursiveSelections`，此上限仍然有效，超限返回 HTTP 429。
+
+限流插件先用原始参数检查 `maxComplexity`，超限时不会读取已保存的视图。若选中的字段需要转换参数，插件会异步准备参数，再检查最终复杂度。多个父对象复用同一片段时，只需准备一次。每次调用 resolver 都会复制可变输入，修改某一行的参数不会影响其他行或费用结算。每个通过过滤的订阅事件都会重新准备参数。
 
 查询和变更需先通过所有 Apollo `didResolveOperation` 钩子的检查。插件在执行查询、变更或事件的字段前一次性预扣完整的预估成本。准备失败或额度不足时不扣费，变更中的第一项写入也不会执行。执行成功后退还差额。执行出错时，即使只返回了部分错误，也保留预扣额度。未启用限流时，参数转换仍在解析对应字段时执行。
 

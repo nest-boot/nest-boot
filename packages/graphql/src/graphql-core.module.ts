@@ -17,7 +17,7 @@ import {
   GraphQLSchemaHost,
   ResolverDecoratorHost,
 } from "#engine/graphql/index.js";
-import { isolateDefaultValues } from "#engine/graphql/schema-builder/helpers/clone-default-value.helper.js";
+import { isolateDefaultValues } from "#engine/graphql/schema-builder/helpers/clone-graphql-value.helper.js";
 import {
   ResolversExplorerService,
   ScalarsExplorerService,
@@ -50,6 +50,7 @@ const graphqlOptionsModule = {
         useGlobalPrefix: true,
         graphiql: true,
         ...options,
+        maxRecursiveSelections: options?.maxRecursiveSelections ?? 10_000,
         autoSchemaFile: options?.autoSchemaFile ?? "schema.gql",
         debug: options?.debug ?? configService.get("NODE_ENV") !== "production",
       }),

@@ -51,14 +51,15 @@ Pass options to `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(
 
 ### `GraphQLModule` Built-In Defaults
 
-| Option            | Default                     | Behavior                                                                                                         |
-| ----------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `path`            | `"/graphql"`                | Base GraphQL HTTP route.                                                                                         |
-| `useGlobalPrefix` | `true`                      | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`). |
-| `autoSchemaFile`  | `"schema.gql"`              | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).           |
-| `graphiql`        | `true`                      | Enables the built-in GraphiQL IDE endpoint.                                                                      |
-| `debug`           | `NODE_ENV !== "production"` | Resolved automatically through `ConfigService`; hides stack traces in production.                                |
-| `APP_FILTER`      | `GraphQLExceptionFilter`    | Maps Nest `HttpException` and `ZodValidationException` instances to typed GraphQL errors.                        |
+| Option                   | Default                     | Behavior                                                                                                                                                                         |
+| ------------------------ | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                   | `"/graphql"`                | Base GraphQL HTTP route.                                                                                                                                                         |
+| `useGlobalPrefix`        | `true`                      | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`).                                                                 |
+| `autoSchemaFile`         | `"schema.gql"`              | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).                                                                           |
+| `maxRecursiveSelections` | `10_000`                    | Apollo counts selections per operation with fragment spreads recursively expanded. Exceeding the limit returns HTTP 400 during validation. Set to `false` to disable this check. |
+| `graphiql`               | `true`                      | Enables the built-in GraphiQL IDE endpoint.                                                                                                                                      |
+| `debug`                  | `NODE_ENV !== "production"` | Resolved automatically through `ConfigService`; hides stack traces in production.                                                                                                |
+| `APP_FILTER`             | `GraphQLExceptionFilter`    | Maps Nest `HttpException` and `ZodValidationException` instances to typed GraphQL errors.                                                                                        |
 
 Nest Boot builds a code-first schema for Apollo Server on Express 5. Once the resolvers are bound, the framework runs each schema transformer and the application’s `transformSchema` callback once per build. It sorts the result and uses it for both Apollo and the generated SDL file. Set `autoSchemaFile: true` to keep the schema in memory.
 
@@ -351,7 +352,9 @@ For Relay-style cursor pagination (`first` / `after` / `last` / `before`), `snak
 1. **Per-query complexity ceiling (`maxComplexity: 1000`)**: Rejects any single operation whose estimated pre-execution cost exceeds `1000` points.
 2. **Leaky-bucket client budget (`maximumAvailable: 2000`, `restoreRate: 100`/s)** reserves the estimated cost before execution. Insufficient points at the start of a query or mutation return HTTP `429` with `TOO_MANY_REQUESTS`.
 
-The limiter checks the original selection against `maxComplexity` before loading saved views. For selected fields with argument transforms, it prepares the arguments asynchronously and checks the final cost again. The estimator and resolver share those values. A repeated fragment can reuse one preparation across parent rows. Each accepted subscription event prepares fresh arguments.
+The limiter also caps each analysis at 10,000 field visits across concrete types. This separate limit applies even if you raise or disable Apollo’s `maxRecursiveSelections`. Exceeding it returns HTTP 429.
+
+The limiter checks the original selection against `maxComplexity` before loading saved views. For selected fields with argument transforms, it prepares the arguments asynchronously and checks the final cost again. A repeated fragment can reuse one preparation across parent rows. Each resolver gets its own copy of mutable inputs so changes in one row cannot affect another row or cost settlement. Each accepted subscription event prepares fresh arguments.
 
 Queries and mutations reserve points only after all Apollo `didResolveOperation` hooks succeed. The limiter reserves the full estimate once before any operation or event field resolves. Failed preparation or admission spends no points and prevents even the first write in a mutation. A successful execution refunds unused points. Execution errors, including partial failures, retain the reservation. Without the limiter, transforms run when their fields resolve.
 

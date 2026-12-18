@@ -38,13 +38,38 @@ abstract class Document {
 }
 
 @ObjectType({ implements: [Document] })
-class Invoice extends Document {}
+class Invoice extends Document {
+  @Field(() => Int, { name: "value" })
+  amount = 20;
+
+  @Field(() => String)
+  label() {
+    return String(this.amount);
+  }
+
+  @Field(() => String, { name: "display" })
+  formatted(
+    args: object,
+    context: { currency: string },
+    info: GraphQLResolveInfo,
+  ) {
+    return [
+      info.fieldName,
+      context.currency,
+      this.amount,
+      Object.keys(args).length,
+    ].join("/");
+  }
+
+  @Field(() => String, { defaultValue: "draft" })
+  status!: string;
+}
 
 @Resolver(() => Document)
 class DocumentResolver {
   @Query(() => Invoice)
   invoice() {
-    return { owner: "private", amount: 20 };
+    return Object.assign(new Invoice(), { owner: "private" });
   }
 
   @ResolveField(() => String, { nullable: true })
@@ -119,6 +144,24 @@ describe("Code-first execution", () => {
     expect(
       await graphql({ schema, source: "{ limits(filters:[{max:0},{}]) }" }),
     ).toEqual({ data: { limits: [0, 2] } });
+  });
+
+  it("calls ordinary and renamed methods on their source and preserves field defaults", async () => {
+    const result = await graphql({
+      schema,
+      source: "{ invoice { label value alias: display status } }",
+      contextValue: { currency: "EUR" },
+    });
+    expect(result).toEqual({
+      data: {
+        invoice: {
+          label: "20",
+          value: 20,
+          alias: "display/EUR/20/0",
+          status: "draft",
+        },
+      },
+    });
   });
 
   it("awaits observable fields on a named resolver", async () => {

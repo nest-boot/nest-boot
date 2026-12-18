@@ -5,12 +5,17 @@ import {
   type FieldNode,
   type GraphQLResolveInfo,
   isObjectType,
+  Kind,
   parse,
   visit,
 } from "graphql";
 
 import { SUBSCRIPTION_EXECUTIONS } from "#engine/graphql/subscription-execution-hooks.js";
 
+import {
+  PREPARED_ARGS_EXTENSION,
+  PREPARED_FIELD_ARGS,
+} from "./graphql.constants.js";
 import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import { OperationArguments } from "./operation-arguments.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
@@ -82,4 +87,35 @@ it("shares a transform across repeated selections but isolates concrete fields a
   expect(plan.bind(info, {})).toEqual({ size: 10 });
   SUBSCRIPTION_EXECUTIONS.set(context, { cancelled: true });
   expect(await load(6)).toBe(false);
+});
+
+it("copies nested input lists for a resolver without cloning object-valued enum members", async () => {
+  const schema = buildSchema(`
+    enum Owner { USER }
+    input Filter { owners: [Owner!]! }
+    type Query { search(filter: Filter!): String }
+  `);
+  const parentType = schema.getQueryType();
+  assert(parentType);
+  const field = parentType.getFields().search;
+  const node = parse("{ search(filter: { owners: [USER] }) }").definitions[0];
+  assert(node.kind === Kind.OPERATION_DEFINITION);
+  const selection = node.selectionSet.selections[0];
+  assert(selection.kind === Kind.FIELD);
+  const owner = { name: "user" };
+  const filter = { owners: [owner] };
+  field.extensions = { [PREPARED_ARGS_EXTENSION]: async () => ({ filter }) };
+  const plan = new OperationArguments();
+  plan.get(field, [selection], {});
+  await plan.prepare({}, {});
+  const info = {
+    fieldNodes: [selection],
+    fieldName: "search",
+    parentType,
+  } as unknown as GraphQLResolveInfo;
+  const priced = plan.bind(info, {});
+  const input = PREPARED_FIELD_ARGS.get(info)?.filter as typeof filter;
+  expect(input.owners[0]).toBe(owner);
+  input.owners.pop();
+  expect(priced.filter).toEqual({ owners: [owner] });
 });

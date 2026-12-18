@@ -22,6 +22,8 @@ import { getFieldDef } from "graphql/execution/execute.js";
 
 import { estimateFieldCost } from "./estimate-field-cost.util.js";
 
+const MAX_ANALYSIS_FIELDS = 10_000;
+
 /**
  * Prices a validated operation using the same response keys as GraphQL execution.
  * @param schema - Executable schema.
@@ -62,7 +64,7 @@ export function calculateComplexity(
     }
     return ids.get(node);
   };
-  let remaining = 10_000;
+  let remaining = MAX_ANALYSIS_FIELDS;
 
   /**
    * Sums fields that execute together, including all fragments for this type.
