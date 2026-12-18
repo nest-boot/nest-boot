@@ -17,9 +17,16 @@ Standalone scripts can read the same singleton directly.
 ```ts
 import { ConfigService } from "@nest-boot/config";
 
-const port = Number(ConfigService.get("PORT", "3000"));
+const port = ConfigService.getNumber("PORT", 3000);
+const secure = ConfigService.getBoolean("SMTP_SECURE", false);
 const databaseUrl = ConfigService.getOrThrow("DATABASE_URL");
 ```
+
+The static methods and the injected service follow the same rules.
+
+- `getNumber` accepts nonblank strings that convert to finite numbers with `Number()`. Leading and trailing whitespace, a sign and scientific notation are supported. For example, `" +42 "` yields `42` and `"-1e3"` yields `-1000`. Blank values, `"1 2"`, `NaN` and infinities are invalid. Validate domain limits such as port ranges at the call site.
+- Both `getBoolean` and `getBooleanOrThrow` ignore case and surrounding whitespace. They accept `true`, `1`, `false` and `0`. For example, `" TrUe "` yields `true`. Values such as `"yes"`, `"off"` and `"tr ue"` are invalid.
+- Missing or invalid settings use the supplied fallback of the same type. Without a fallback, the optional readers return `undefined` and `getNumberOrThrow` and `getBooleanOrThrow` throw a `TypeError` naming the key.
 
 ## Environment flags
 

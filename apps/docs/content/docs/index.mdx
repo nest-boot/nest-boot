@@ -86,7 +86,7 @@ app.useLogger(await app.resolve(Logger));
 app.enableShutdownHooks();
 
 const configService = app.get(ConfigService);
-await app.listen(Number(configService.get("PORT", "3000")));
+await app.listen(configService.getNumber("PORT", 3000));
 ```
 
 ## Package Catalog

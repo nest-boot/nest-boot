@@ -22,14 +22,21 @@ PAYMENT_WEBHOOK_SECRET=whsec_local_dev_secret
 
 直接调用静态方法即可读取配置，无需启动 Nest 应用。Nest 注入的对象与 `ConfigService.instance` 是同一个实例。
 
-读取环境变量时无需传泛型参数。数值配置由调用方显式转换。默认值也必须是字符串，只有变量缺失时才会使用。
+使用 `get` 和 `getOrThrow` 读取字符串。只有变量缺失时才使用字符串默认值。数值和布尔配置可直接使用对应的读取方法。
 
 ```ts
 import { ConfigService } from "@nest-boot/config";
 
-const port = Number(ConfigService.get("PORT", "3000"));
+const port = ConfigService.getNumber("PORT", 3000);
+const secure = ConfigService.getBoolean("SMTP_SECURE", false);
 const databaseUrl = ConfigService.getOrThrow("DATABASE_URL");
 ```
+
+静态方法和注入实例遵循相同规则。
+
+- `getNumber` 接受可以用 `Number()` 转换为有限数的非空字符串。支持首尾空白、正负号和科学计数法。例如 `" +42 "` 返回 `42`，`"-1e3"` 返回 `-1000`。纯空白、`"1 2"`、`NaN` 和正负无穷都视为无效。端口范围等业务限制由调用方检查。
+- `getBoolean` 和 `getBooleanOrThrow` 忽略大小写和首尾空白，只接受 `true`、`1`、`false` 和 `0`。例如 `" TrUe "` 返回 `true`，`"yes"`、`"off"` 和 `"tr ue"` 都视为无效。
+- 缺失或无效时使用传入的同类型默认值。没有默认值时，普通方法返回 `undefined`，`getNumberOrThrow` 和 `getBooleanOrThrow` 抛出包含配置键名的 `TypeError`。
 
 ## 环境标志
 

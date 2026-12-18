@@ -12,6 +12,25 @@ describe("ConfigService environment value types", () => {
     }
   });
 
+  it("narrows typed reads with a fallback or OrThrow", () => {
+    for (const config of [ConfigService, ConfigService.instance]) {
+      expectTypeOf(config.getNumber("PORT")).toEqualTypeOf<
+        number | undefined
+      >();
+      expectTypeOf(config.getNumber("PORT", 3000)).toEqualTypeOf<number>();
+      expectTypeOf(config.getNumberOrThrow("PORT")).toEqualTypeOf<number>();
+      expectTypeOf(config.getBoolean("FLAG")).toEqualTypeOf<
+        boolean | undefined
+      >();
+      expectTypeOf(config.getBoolean("FLAG", false)).toEqualTypeOf<boolean>();
+      expectTypeOf(config.getBooleanOrThrow("FLAG")).toEqualTypeOf<boolean>();
+      // @ts-expect-error Numeric settings require numeric defaults.
+      config.getNumber("PORT", "3000");
+      // @ts-expect-error Boolean settings require boolean defaults.
+      config.getBooleanOrThrow("FLAG", 0);
+    }
+  });
+
   it("reads strings and accepts only string fallbacks", () => {
     expectTypeOf(ConfigService.get("PORT")).toEqualTypeOf<string | undefined>();
     expectTypeOf(ConfigService.getOrThrow("PORT")).toEqualTypeOf<string>();
