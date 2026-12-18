@@ -36,6 +36,7 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "vitest run --project e2e",
     "test:cov": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "test:watch": "vitest",
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
@@ -53,15 +54,15 @@
     "@nest-boot/redis": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
     "@nestjs/apollo": "^14.2.1",
-    "@nestjs/common": "^12.6.2",
-    "@nestjs/core": "^12.6.2",
+    "@nestjs/common": "catalog:dev",
+    "@nestjs/core": "catalog:dev",
     "@nestjs/graphql": "^14.2.1",
-    "@nestjs/platform-express": "^12.6.2",
-    "@nestjs/testing": "^12.6.2",
+    "@nestjs/platform-express": "catalog:dev",
+    "@nestjs/testing": "catalog:dev",
     "@types/express": "^5.0.3",
     "@types/node": "^24.0.0",
     "@types/supertest": "^6.0.3",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/coverage-v8": "catalog:dev",
     "eslint": "^9.39.3",
     "express": "^5.3.0",
     "graphql": "^16.11.0",
@@ -71,20 +72,20 @@
     "supertest": "^7.1.4",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vitest": "catalog:dev"
   },
   "peerDependencies": {
-    "@apollo/server": "^5.5.1",
+    "@apollo/server": "catalog:peer",
     "@nest-boot/graphql": "workspace:^",
     "@nestjs/apollo": "^14.0.0",
-    "@nestjs/common": "^12.0.0",
-    "@nestjs/core": "^12.0.0",
+    "@nestjs/common": "catalog:peer",
+    "@nestjs/core": "catalog:peer",
     "@nestjs/graphql": "^14.0.3",
-    "express": "^5.3.0",
-    "graphql": "^16.6.0",
-    "ioredis": "^5.0.0",
-    "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.0.0"
+    "express": "catalog:peer",
+    "graphql": "catalog:peer",
+    "ioredis": "catalog:peer",
+    "reflect-metadata": "catalog:peer",
+    "rxjs": "catalog:peer"
   },
   "publishConfig": {
     "access": "public"

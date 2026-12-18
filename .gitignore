@@ -219,6 +219,10 @@ web_modules/
 .next
 out
 
+# StrykerJS
+.stryker-tmp/
+packages/*/reports/
+
 # Turborepo
 .turbo
 

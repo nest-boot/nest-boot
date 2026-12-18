@@ -5,7 +5,7 @@ description: Validate HTTP and GraphQL DTOs, inputs, args, and mapped types with
 
 # Nest Boot v8 Zod DTO Validation (`@nest-boot/validator`)
 
-`@nest-boot/validator` (`^8.1.0`) provides decorator-driven Zod v4 (`^4.0.0`) validation for NestJS HTTP controllers, GraphQL inputs/args, and Mastra tool schemas—completely replacing `class-validator`, `class-transformer`, and Nest's `ValidationPipe`.
+`@nest-boot/validator` (`^8.1.0`) provides decorator-driven Zod v4 (`^4.2.0`) validation for NestJS HTTP controllers, GraphQL inputs/args, and Mastra tool schemas—completely replacing `class-validator`, `class-transformer`, and Nest's `ValidationPipe`.
 
 ## Core Principles
 
