@@ -68,6 +68,8 @@ Root operations run Nest guards, interceptors and exception filters. Nested `@Re
 
 Use `@ResolveField()` with injected services for computed values and field-level formatting. Singleton fields without parameter decorators or enabled enhancers run directly. With `debug: false`, HTTP 5xx exceptions keep their error codes and return a generic message.
 
+Explicit field resolvers take precedence over the application’s `fieldResolver`. Other fields use that fallback or GraphQL’s default resolver. Adding a subscription does not change this order.
+
 Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name.
 
 Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives shallowly read-only arguments, selection information (`fieldNodes` and `variableValues`) and the field configuration. It can run before the parent resolves. Keep it independent of the parent, path and resolver guards. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
@@ -95,6 +97,10 @@ for await (const event of events) {
 Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens.
 
 If a subscription’s `resolve` callback throws or rejects, the GraphQL runtime formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream.
+
+An Apollo plugin can return a response from `responseForOperation` before the subscription opens. The SSE endpoint sends that response once and completes without starting the event source.
+
+The `ResolverDecoratorHost` request end hook runs once when the stream completes, fails or is cancelled. A terminal source error reaches the hook. An error confined to one event does not end the operation.
 
 With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. The subscription uses its return type’s static `complexity` unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
 
@@ -298,6 +304,10 @@ export class IssueResolver {
 
 `GraphQLModule` does not install a global Nest exception filter. Application filters registered with `@UseFilters()` or `APP_FILTER` can handle root operation failures first. For nested fields, enable `"filters"` in `fieldResolverEnhancers`. The executable schema converts unhandled errors, including when you call `graphql()` directly. With `debug: false`, plain errors return `INTERNAL_SERVER_ERROR` and a generic message.
 
+The same error mapping applies to property getters and the `context` factory. If context creation fails, HTTP uses the exception status and SSE sends an error followed by a completion frame.
+
+With `debug: false`, the HTTP and SSE formatters hide internal operation hook and serialization failures. Explicit GraphQL errors from resolvers and request validation messages remain visible.
+
 The built-in mapper translates a Nest `HttpException`'s `errorCode` to `extensions.code`. For example, when a service throws `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })`, the client receives `extensions.code: "PROJECT_NOT_FOUND"`. Resolvers can let the exception propagate.
 
 Omit `errorCode` to use the HTTP status name. For example, `UnauthorizedException` maps to `UNAUTHORIZED` and `ForbiddenException` maps to `FORBIDDEN`. Keep these defaults when clients use them for authentication or authorization. A 400 exception with valid `validationErrors` always uses `BAD_USER_INPUT` and retains its field details.
@@ -359,7 +369,9 @@ The limiter also caps each analysis at 10,000 field visits across concrete types
 
 The limiter checks the original selection against `maxComplexity` before loading saved views. For selected fields with argument transforms, it prepares the arguments asynchronously and checks the final cost again. A repeated fragment can reuse one preparation across parent rows. Each resolver gets its own copy of mutable inputs so changes in one row cannot affect another row or cost settlement. Each accepted subscription event prepares fresh arguments.
 
-Queries and mutations reserve points only after all Apollo `didResolveOperation` hooks succeed. The limiter reserves the full estimate once before any operation or event field resolves. Failed preparation or admission spends no points and prevents even the first write in a mutation. A successful execution refunds unused points. Execution errors, including partial failures, retain the reservation. Without the limiter, transforms run when their fields resolve.
+Queries and mutations reserve points only after all Apollo `didResolveOperation` hooks succeed. The limiter reserves the full estimate once before any operation or event field resolves. Failed preparation or admission spends no points and prevents even the first write in a mutation. A successful execution refunds unused points. Execution errors, including partial failures, retain the reservation. Without the limiter, transforms run when their fields resolve. If an estimator or storage update fails during settlement, the limiter logs the failure and reports the reserved cost. It does not retry the adjustment, discard the result or interrupt the subscription.
+
+The limiter uses `@Plugin({ order: "last" })` so regular `@Plugin()` handlers can reject a request or serve cached data before any debit, regardless of module import order.
 
 ### Configuration Options
 

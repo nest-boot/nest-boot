@@ -1,4 +1,5 @@
 import { OperationArguments } from "@nest-boot/graphql";
+import * as fc from "fast-check";
 import {
   buildSchema,
   getOperationAST,
@@ -93,6 +94,63 @@ it("keeps distinct merged children when a shared fragment supplies the first fie
     fragment shared on Entry { next { name } }
   `);
   expect(cost).toBe(1 + 1 + 7 + (1 + 1 + 7 + 3));
+});
+
+it("charges each active alias once for the most expensive concrete selection", async () => {
+  const aliases = ["a", "b", "c"] as const;
+  const selection = fc.record({
+    alias: fc.constantFrom(...aliases),
+    field: fc.constantFrom("name", "text", "pages"),
+    include: fc.boolean(),
+  });
+  await fc.assert(
+    fc.property(
+      fc.array(selection, { minLength: 1, maxLength: 12 }),
+      (selections) => {
+        const fields = selections.map(({ alias, field, include }) => {
+          const fragment =
+            field === "name" ? "Entry" : field === "text" ? "Note" : "Book";
+          return `${alias}: entry @include(if: ${String(include)}) { ... on ${fragment} { ${field} } }`;
+        });
+
+        // Compute the two concrete costs independently of GraphQL field collection.
+        let expected = 0;
+        for (const key of aliases) {
+          const selected = selections
+            .filter((s) => s.include && s.alias === key)
+            .map((s) => s.field);
+          if (!selected.length) {
+            continue;
+          }
+          const note =
+            (selected.includes("name") ? 2 : 0) +
+            (selected.includes("text") ? 6 : 0);
+          const book =
+            (selected.includes("name") ? 7 : 0) +
+            (selected.includes("pages") ? 3 : 0);
+          expected += 1 + Math.max(note, book);
+        }
+        expect(estimate(`{ ${fields.join(" ")} }`)).toBe(expected);
+      },
+    ),
+  );
+});
+
+it("prices nested directive multipliers equally for variables and literals", async () => {
+  await fc.assert(
+    fc.property(
+      fc.integer({ min: 0, max: 12 }),
+      fc.array(fc.integer({ min: 0, max: 100 }), { maxLength: 12 }),
+      (copies, ids) => {
+        const literal = `{ print(filter: { copies: ${String(copies)}, ids: ${JSON.stringify(ids)} }) { name } }`;
+        const variable =
+          "query ($filter: Filter!) { print(filter: $filter) { name } }";
+        const expected = (3 + 7) * copies * ids.length;
+        expect(estimate(literal)).toBe(expected);
+        expect(estimate(variable, { filter: { copies, ids } })).toBe(expected);
+      },
+    ),
+  );
 });
 
 it("uses defaulted nested arguments and array lengths in directive multipliers", () => {

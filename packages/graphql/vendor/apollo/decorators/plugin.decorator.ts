@@ -4,10 +4,9 @@ import { PLUGIN_METADATA } from "../constants/index.js";
 /**
  * Decorator that marks a class as an Apollo plugin.
  *
+ * Application plugins run before plugins marked last, regardless of module order.
  * @publicApi
  */
-export function Plugin(): ClassDecorator {
-  return (target: Function) => {
-    SetMetadata(PLUGIN_METADATA, true)(target);
-  };
+export function Plugin(options?: { order?: "last" }): ClassDecorator {
+  return SetMetadata(PLUGIN_METADATA, options?.order ?? "default");
 }

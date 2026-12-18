@@ -6,6 +6,7 @@ import {
   MetadataScanner,
 } from "@nestjs/core";
 import { InitializeOnPreviewAllowlist } from "@nestjs/core/inspector/index.js";
+import type { GraphQLError } from "graphql";
 
 import { ApolloServerService } from "#engine/apollo/services/apollo-server.service.js";
 import {
@@ -25,8 +26,10 @@ import {
 import { BASE_MODULE_OPTIONS_TOKEN } from "./graphql.module-definition.js";
 import { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
 import { configureQuerySchema } from "./utils/configure-query-schema.util.js";
+import { createErrorFormatter } from "./utils/create-error-formatter.util.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
 import { toGraphQLError } from "./utils/to-graphql-error.util.js";
+import { toGraphQLRequestError } from "./utils/to-graphql-request-error.util.js";
 
 // Nest skips these providers in Nest preview mode. The schema still builds in memory.
 const graphqlOptionsModule = {
@@ -100,14 +103,24 @@ export class GraphQLCoreModule implements OnModuleInit {
       },
     });
 
+    const resolverErrors = new WeakSet<GraphQLError>();
     this.graphQLSchemaHost.schema = isolateDefaultValues(
-      prepareQuerySchema(schema, options.debug),
+      prepareQuerySchema(
+        schema,
+        options.debug,
+        options.fieldResolver,
+        resolverErrors,
+      ),
     );
     if (this.runtimeOptions) {
       await this.apolloServerService.start(
-        options,
+        {
+          ...options,
+          formatError: createErrorFormatter(options, resolverErrors),
+        },
         this.graphQLSchemaHost.schema,
         (error) => toGraphQLError(error, options.debug),
+        (error) => toGraphQLRequestError(error, options.debug),
       );
     }
   }

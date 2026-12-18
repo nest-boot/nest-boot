@@ -1,12 +1,14 @@
 import { isPromise, MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
   defaultFieldResolver,
+  type GraphQLError,
   type GraphQLFieldConfig,
   type GraphQLFieldResolver,
   type GraphQLSchema,
   OperationTypeNode,
 } from "graphql";
 
+import { cloneFieldArguments } from "#engine/graphql/schema-builder/helpers/clone-graphql-value.helper.js";
 import { SUBSCRIPTION_EXECUTIONS } from "#engine/graphql/subscription-execution-hooks.js";
 
 import {
@@ -23,28 +25,40 @@ type Resolver = GraphQLFieldResolver<unknown, unknown>;
  * Adds error mapping, argument preparation and subscription hooks to the schema.
  * @param schema - Executable schema after application transforms.
  * @param debug - Whether to include internal error details.
+ * @param fieldResolver - Application fallback for fields without an explicit resolver.
+ * @param resolverErrors - Application errors to distinguish from serialization failures.
  * @returns The executable schema with argument preparation.
  */
 export function prepareQuerySchema(
   schema: GraphQLSchema,
   debug = true,
+  fieldResolver: Resolver = defaultFieldResolver,
+  resolverErrors?: WeakSet<GraphQLError>,
 ): GraphQLSchema {
   const hasSubscriptions = !!schema.getSubscriptionType();
 
   // Nest applies application filters inside the resolver before errors reach here.
   const fail = (error: unknown): never => {
-    throw toGraphQLError(error, debug);
+    const exposed = toGraphQLError(error, debug);
+    resolverErrors?.add(exposed);
+    throw exposed;
   };
+  // A Nest exception filter can also return an error as its result.
+  const completed = (result: unknown) =>
+    result instanceof Error ? fail(result) : result;
   const withErrors =
     (resolver: Resolver): Resolver =>
     (...args) => {
+      let result: unknown;
       try {
-        // Keep plain fields synchronous, including Nest's fast field resolvers.
-        const result: unknown = resolver(...args);
-        return isPromise(result) ? Promise.resolve(result).catch(fail) : result;
+        result = resolver(...args);
       } catch (error) {
         return fail(error);
       }
+      // Keep plain fields synchronous, including Nest's fast field resolvers.
+      return isPromise(result)
+        ? Promise.resolve(result).then(completed, fail)
+        : completed(result);
     };
 
   /**
@@ -57,14 +71,25 @@ export function prepareQuerySchema(
     field: GraphQLFieldConfig<unknown, unknown>,
     subscriptionRoot = false,
   ): GraphQLFieldConfig<unknown, unknown> {
-    const resolve = field.resolve ?? defaultFieldResolver;
+    const handler = field.resolve ?? fieldResolver;
     const prepare = field.extensions?.[PREPARED_ARGS_EXTENSION] as
       | FieldArgsTransform
       | undefined;
+    // graphql-js shares variables across aliases and rows. Give the resolver a
+    // private copy without changing the arguments used for cost settlement.
+    const definitions = field.args ?? {};
+    const resolve: Resolver =
+      prepare || Object.keys(definitions).length
+        ? (source, args, context, info) =>
+            handler(
+              source,
+              cloneFieldArguments(args, definitions),
+              context,
+              info,
+            )
+        : handler;
     if (!prepare && !hasSubscriptions) {
-      return field.resolve
-        ? { ...field, resolve: withErrors(field.resolve) }
-        : field;
+      return { ...field, resolve: withErrors(resolve) };
     }
     const execute = withErrors(async (source, args, context, info) => {
       const subscription = SUBSCRIPTION_EXECUTIONS.get(context as object);
@@ -115,9 +140,7 @@ export function prepareQuerySchema(
       return { ...field, resolve: execute };
     }
     // Only subscription events need field hooks outside Apollo's execution pipeline.
-    const ordinary = field.resolve
-      ? withErrors(field.resolve)
-      : defaultFieldResolver;
+    const ordinary = withErrors(resolve);
     return {
       ...field,
       resolve(source, args, context, info) {

@@ -10,9 +10,14 @@ export class PluginsExplorerService extends BaseExplorerService {
   }
 
   explore() {
-    return this.flatMap(this.modulesContainer.values(), (instance) =>
+    const plugins = this.flatMap(this.modulesContainer.values(), (instance) =>
       this.filterPlugins(instance),
     );
+    const last = (plugin: object) =>
+      Number(
+        Reflect.getMetadata(PLUGIN_METADATA, plugin.constructor) === "last",
+      );
+    return plugins.sort((a, b) => last(a) - last(b));
   }
 
   filterPlugins<T = any>(wrapper: InstanceWrapper<T>) {

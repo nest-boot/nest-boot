@@ -18,7 +18,7 @@ Declaring `@Subscription()` enables GraphQL over SSE on the same endpoint as que
 
 With `Scope.REQUEST` or `Scope.TRANSIENT`, each subscription gets its own resolver instance. Its subscription method, `filter` and `resolve` callbacks share the instance for the lifetime of the stream. Singleton resolvers remain shared.
 
-With `GraphQLRateLimitModule`, queries, mutations and subscription events each reserve the full estimated cost before execution. Success refunds unused points. Execution errors retain all successful debits. Cancelling a subscription discards events still awaiting a source value or filter.
+With `GraphQLRateLimitModule`, queries, mutations and subscription events each reserve the full estimated cost before execution. Success refunds unused points. Execution errors retain all successful debits. If an estimator or storage update fails during settlement, the limiter logs the failure and reports the reserved cost. It does not retry the adjustment, discard the result or interrupt the subscription. Cancelling a subscription discards events still awaiting a source value or filter.
 
 A `resolve` callback error affects only the current event. An error from the event source produces a final GraphQL error and completes the stream.
 

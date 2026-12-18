@@ -280,3 +280,69 @@ it("keeps application plugins active when resolvers belong to a feature module",
     await app.close();
   }
 });
+
+it("retains the reservation when actual pricing fails without losing results or poisoning later events", async () => {
+  const complexity = ({ resolved }: FieldComplexityEstimatorArgs) => {
+    if (!resolved) {
+      return 5;
+    }
+    if (resolved.result === 1) {
+      return -1;
+    }
+    if (resolved.result === 2) {
+      throw new Error("estimator failed");
+    }
+    return 2;
+  };
+  @Resolver()
+  class PriceResolver {
+    @Query(() => Int, { complexity })
+    async value() {
+      return 1;
+    }
+
+    @Subscription(() => Int, { complexity })
+    async *values() {
+      yield { values: 2 };
+      yield { values: 3 };
+    }
+  }
+
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const update = vi.spyOn(driver, "update");
+  const error = vi.fn();
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        logger: { error, warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+      }),
+      GraphQLRateLimitModule.forRoot({ driver }),
+    ],
+    providers: [PriceResolver],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    const http = request(app.getHttpServer());
+    const query = await http.post("/graphql").send({ query: "{ value }" });
+    const events = await http
+      .post("/graphql")
+      .set("Accept", "text/event-stream")
+      .send({ query: "subscription { values }" });
+    expect(query.body).toMatchObject({
+      data: { value: 1 },
+      extensions: { cost: { actualQueryCost: 5 } },
+    });
+    expect(sseEvents(events.text)).toMatchObject([
+      { data: { values: 2 }, extensions: { cost: { actualQueryCost: 5 } } },
+      { data: { values: 3 }, extensions: { cost: { actualQueryCost: 2 } } },
+    ]);
+    expect(error).toHaveBeenCalledTimes(2);
+    expect(update.mock.calls.map(([input]) => input.points)).toEqual([
+      5, 5, 5, -3,
+    ]);
+  } finally {
+    await app.close();
+  }
+});

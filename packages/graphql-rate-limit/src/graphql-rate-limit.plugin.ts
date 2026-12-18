@@ -34,7 +34,8 @@ import type {
 import { calculateComplexity } from "./utils/calculate-complexity.util.js";
 import { estimateFieldCost } from "./utils/estimate-field-cost.util.js";
 
-@Plugin()
+// Apollo stops at the first response. Let application plugins reject or serve a cache hit first.
+@Plugin({ order: "last" })
 export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
   constructor(
     private readonly storage: GraphQLRateLimitStorage,
@@ -65,6 +66,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         actualQueryCost: 0,
       };
       let closed = false;
+      let pricingFailed = false;
       const hasReservation = () => cost.throttleStatus?.blocked === false;
       return {
         hasReservation,
@@ -91,7 +93,11 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
             info.operation?.operation === OperationTypeNode.MUTATION &&
             !info.path.prev;
           return (result: unknown) => {
-            if (!closed) {
+            // Apollo does not await the completion hook for asynchronous fields.
+            if (closed || pricingFailed) {
+              return;
+            }
+            try {
               cost.actualQueryCost += estimateFieldCost(
                 {
                   field: info.parentType.getFields()[info.fieldName],
@@ -103,20 +109,34 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
                 isRootMutation,
                 defaultComplexity,
               );
+            } catch (error) {
+              pricingFailed = true;
+              request.logger.error(
+                `Failed to settle ${info.parentType.name}.${info.fieldName}, keeping the reservation: ${String(error)}`,
+              );
             }
           };
         },
         settle: async (failed: boolean) => {
           closed = true;
-          if (failed) {
+          if (failed || pricingFailed) {
             cost.actualQueryCost = hasReservation()
               ? cost.requestedQueryCost
               : 0;
           } else if (cost.requestedQueryCost !== cost.actualQueryCost) {
-            cost.throttleStatus = await this.storage.update(
-              clientId,
-              cost.actualQueryCost - cost.requestedQueryCost,
-            );
+            // The result may already be committed. A failed adjustment must not
+            // turn it into a retryable request or terminate a subscription.
+            try {
+              cost.throttleStatus = await this.storage.update(
+                clientId,
+                cost.actualQueryCost - cost.requestedQueryCost,
+              );
+            } catch (error) {
+              cost.actualQueryCost = cost.requestedQueryCost;
+              request.logger.error(
+                `Failed to adjust GraphQL cost: ${String(error)}`,
+              );
+            }
           }
           return { cost };
         },

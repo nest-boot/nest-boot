@@ -12,10 +12,7 @@ import {
 
 import { SUBSCRIPTION_EXECUTIONS } from "#engine/graphql/subscription-execution-hooks.js";
 
-import {
-  PREPARED_ARGS_EXTENSION,
-  PREPARED_FIELD_ARGS,
-} from "./graphql.constants.js";
+import { PREPARED_ARGS_EXTENSION } from "./graphql.constants.js";
 import { OperationArguments } from "./operation-arguments.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
 import { withFieldArgsTransform } from "./utils/with-field-args-transform.util.js";
@@ -94,16 +91,25 @@ it("copies nested input lists for a resolver without cloning object-valued enum 
     input Filter { owners: [Owner!]! }
     type Query { search(filter: Filter!): String }
   `);
-  const parentType = schema.getQueryType();
+  const query = schema.getQueryType();
+  assert(query);
+  const owner = { name: "user" };
+  const filter = { owners: [owner] };
+  const search = query.getFields().search;
+  search.extensions = { [PREPARED_ARGS_EXTENSION]: async () => ({ filter }) };
+  search.resolve = (_, args) => {
+    const input = args.filter as typeof filter;
+    expect(input.owners[0]).toBe(owner);
+    input.owners.pop();
+    return "ok";
+  };
+  const parentType = prepareQuerySchema(schema).getQueryType();
   assert(parentType);
   const field = parentType.getFields().search;
   const node = parse("{ search(filter: { owners: [USER] }) }").definitions[0];
   assert(node.kind === Kind.OPERATION_DEFINITION);
   const selection = node.selectionSet.selections[0];
   assert(selection.kind === Kind.FIELD);
-  const owner = { name: "user" };
-  const filter = { owners: [owner] };
-  field.extensions = { [PREPARED_ARGS_EXTENSION]: async () => ({ filter }) };
   const plan = new OperationArguments();
   plan.get(field, [selection], {});
   await plan.prepare({}, {});
@@ -113,8 +119,7 @@ it("copies nested input lists for a resolver without cloning object-valued enum 
     parentType,
   } as unknown as GraphQLResolveInfo;
   const priced = plan.bind(info, {});
-  const input = PREPARED_FIELD_ARGS.get(info)?.filter as typeof filter;
-  expect(input.owners[0]).toBe(owner);
-  input.owners.pop();
+  assert(field.resolve);
+  expect(await field.resolve(null, {}, {}, info)).toBe("ok");
   expect(priced.filter).toEqual({ owners: [owner] });
 });

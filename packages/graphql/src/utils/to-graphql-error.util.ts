@@ -1,3 +1,5 @@
+import { STATUS_CODES } from "node:http";
+
 import { HttpException, HttpStatus } from "@nestjs/common";
 import { GraphQLError } from "graphql";
 
@@ -18,7 +20,11 @@ export function toGraphQLError(error: unknown, debug = true): GraphQLError {
   if (error instanceof HttpException) {
     const status = error.getStatus();
     const response: unknown = error.getResponse();
-    const message = getExceptionMessage(response);
+    // An upstream Error used as the HTTP response can contain private details.
+    const message =
+      response instanceof Error
+        ? (STATUS_CODES[status] ?? "Error")
+        : getExceptionMessage(response);
     const validationErrors =
       status === 400 ? getValidationErrors(response) : undefined;
 
@@ -30,7 +36,9 @@ export function toGraphQLError(error: unknown, debug = true): GraphQLError {
             ? "BAD_USER_INPUT"
             : (error.errorCode ?? HttpStatus[status]),
           ...(validationErrors ? { validationErrors } : {}),
-          ...(debug ? { stack: error.stack } : {}),
+          ...(debug && !(response instanceof Error)
+            ? { stack: error.stack }
+            : {}),
         },
       },
     );

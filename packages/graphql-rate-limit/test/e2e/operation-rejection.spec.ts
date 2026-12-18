@@ -10,10 +10,12 @@ import {
   GraphQLUnauthenticatedError,
   Int,
   Mutation,
+  Plugin,
   Query,
   Resolver,
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
+import { Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { GraphQLError } from "graphql";
 import request from "supertest";
@@ -257,6 +259,55 @@ it.each([
       });
       expect(update).not.toHaveBeenCalled();
       expect(write).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+@Plugin()
+class DenyPlugin {
+  async requestDidStart() {
+    return {
+      async responseForOperation() {
+        return {
+          http: { status: 403, headers: new HeaderMap() },
+          body: {
+            kind: "single",
+            singleResult: { errors: [{ message: "Denied" }] },
+          },
+        };
+      },
+    };
+  }
+}
+
+@Module({ providers: [DenyPlugin] })
+class AccessModule {}
+
+it.each([true, false])(
+  "does not debit a plugin response regardless of module order (limiter first=%s)",
+  async (first) => {
+    const driver = new MemoryGraphQLRateLimitDriver();
+    const update = vi.spyOn(driver, "update");
+    const limiter = GraphQLRateLimitModule.forRoot({ driver });
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({ autoSchemaFile: true }),
+        ...(first ? [limiter, AccessModule] : [AccessModule, limiter]),
+      ],
+      providers: [Counter],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await app.init();
+      write.mockClear();
+      await request(app.getHttpServer())
+        .post("/graphql")
+        .send({ query: "mutation { increment }" })
+        .expect(403);
+      expect(write).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
     } finally {
       await app.close();
     }

@@ -1,3 +1,5 @@
+import * as fc from "fast-check";
+
 import type { GraphQLRateLimitDriverInput } from "../index.js";
 import {
   GraphQLRateLimitDriver,
@@ -16,6 +18,45 @@ describe("MemoryGraphQLRateLimitDriver", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  it("keeps independent balances through debits, refunds and elapsed time", async () => {
+    const step = fc.record({
+      client: fc.constantFrom("alice", "bob"),
+      points: fc.integer({ min: -12, max: 12 }),
+      seconds: fc.integer({ min: 0, max: 5 }),
+    });
+    await fc.assert(
+      fc.property(
+        fc.array(step, { minLength: 1, maxLength: 40 }),
+        async (steps) => {
+          const driver = new MemoryGraphQLRateLimitDriver();
+          const balances = { alice: 10, bob: 10 };
+          try {
+            for (const { client, points, seconds } of steps) {
+              // Advance both clients, even when only one bucket is accessed.
+              vi.advanceTimersByTime(seconds * 1000);
+              balances.alice = Math.min(10, balances.alice + seconds * 2);
+              balances.bob = Math.min(10, balances.bob + seconds * 2);
+              const blocked = points > balances[client];
+              if (!blocked) {
+                balances[client] = Math.min(10, balances[client] - points);
+              }
+              expect(
+                await driver.update({
+                  key: client,
+                  maximumAvailable: 10,
+                  restoreRate: 2,
+                  points,
+                }),
+              ).toEqual({ blocked, currentlyAvailable: balances[client] });
+            }
+          } finally {
+            driver.close();
+          }
+        },
+      ),
+    );
   });
 
   it("consumes points and leaves the bucket unchanged when blocked", async () => {

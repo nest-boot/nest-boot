@@ -229,7 +229,7 @@ describe("Apollo requests", () => {
         expect.objectContaining({
           message: "Please sign in",
           path: ["account", "owner"],
-          extensions: expect.objectContaining({ code: "UNAUTHENTICATED" }),
+          extensions: expect.objectContaining({ code: "UNAUTHORIZED" }),
         }),
       ]),
     });
@@ -487,8 +487,7 @@ it("omits upstream Error objects from HTTP exception responses even in debug mod
           path: ["account", "gateway"],
           message: "Bad Gateway",
           extensions: {
-            status: 502,
-            originalError: { statusCode: 502, message: "Bad Gateway" },
+            code: "BAD_GATEWAY",
           },
         },
       ],

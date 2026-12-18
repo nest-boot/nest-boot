@@ -13,6 +13,7 @@ import {
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
 import { Test } from "@nestjs/testing";
+import * as fc from "fast-check";
 import request from "supertest";
 
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
@@ -56,40 +57,70 @@ class RowResolver {
   }
 }
 
-it("prepares the field once and isolates each row from the other row and settlement", async () => {
-  const prepare = vi.fn(async (args: Readonly<Record<string, unknown>>) => ({
-    ...args,
-    factor: 3,
-  }));
-  const module = await Test.createTestingModule({
-    imports: [
-      GraphQLModule.forRoot({
-        autoSchemaFile: true,
-        transformSchema: (schema) =>
-          mapSchema(schema, {
-            [MapperKind.OBJECT_FIELD]: (field, name) =>
-              name === "score"
-                ? withFieldArgsTransform(field, prepare)
-                : undefined,
-          }),
-      }),
-      GraphQLRateLimitModule.forRoot(),
-    ],
-    providers: [RowResolver],
-  }).compile();
-  const app = module.createNestApplication({ logger: false });
-  try {
-    await app.init();
-    const response = await request(app.getHttpServer())
-      .post("/graphql")
-      .send({ query: "{ rows { score(factor: 1, values: [1, 2]) } }" })
-      .expect(200);
-    expect(prepare).toHaveBeenCalledOnce();
-    expect(response.body).toMatchObject({
-      data: { rows: [{ score: 6 }, { score: 6 }] },
-      extensions: { cost: { requestedQueryCost: 12, actualQueryCost: 12 } },
-    });
-  } finally {
-    await app.close();
-  }
-});
+it.each([true, false])(
+  "isolates row arguments and settlement (prepared=%s)",
+  async (prepared) => {
+    const prepare = vi.fn(async (args: Readonly<Record<string, unknown>>) => ({
+      ...args,
+      factor: 3,
+    }));
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          transformSchema: (schema) =>
+            mapSchema(schema, {
+              [MapperKind.OBJECT_FIELD]: (field, name) =>
+                prepared && name === "score"
+                  ? withFieldArgsTransform(field, prepare)
+                  : undefined,
+            }),
+        }),
+        GraphQLRateLimitModule.forRoot({ getId: () => crypto.randomUUID() }),
+      ],
+      providers: [RowResolver],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await app.init();
+      const http = request(app.getHttpServer());
+      await fc.assert(
+        fc.property(
+          fc.array(fc.integer({ min: 0, max: 100 }), { maxLength: 10 }),
+          async (values) => {
+            const score = (prepared ? 3 : 1) * values.length;
+            for (const body of [
+              {
+                query: `{ rows { score(factor: 1, values: ${JSON.stringify(values)}) } }`,
+              },
+              {
+                query:
+                  "query ($values: [Int!]!) { rows { score(factor: 1, values: $values) } }",
+                variables: { values },
+              },
+            ]) {
+              prepare.mockClear();
+              const response = await http
+                .post("/graphql")
+                .send(body)
+                .expect(200);
+              expect(prepare).toHaveBeenCalledTimes(prepared ? 1 : 0);
+              expect(response.body).toMatchObject({
+                data: { rows: [{ score }, { score }] },
+                extensions: {
+                  cost: {
+                    requestedQueryCost: 2 * score,
+                    actualQueryCost: 2 * score,
+                  },
+                },
+              });
+            }
+          },
+        ),
+        { numRuns: 25, examples: [[[]], [[0]], [[1, 2]]] },
+      );
+    } finally {
+      await app.close();
+    }
+  },
+);

@@ -173,20 +173,25 @@ describe("toGraphQLError", () => {
   });
 
   it("masks upstream failures in production and preserves their codes", () => {
-    for (const [err, code] of [
-      [new BadGatewayException(new Error("private upstream")), "BAD_GATEWAY"],
+    for (const [err, code, message] of [
+      [
+        new BadGatewayException(new Error("private upstream")),
+        "BAD_GATEWAY",
+        "Bad Gateway",
+      ],
       [
         new ServiceUnavailableException("offline", {
           errorCode: "SERVICE_DOWN",
         }),
         "SERVICE_DOWN",
+        "offline",
       ],
     ] as const) {
       expect(toGraphQLError(err, false)).toMatchObject({
         message: "Internal server error",
         extensions: { code },
       });
-      expect(toGraphQLError(err, true).message).toBe(err.message);
+      expect(toGraphQLError(err, true).message).toBe(message);
     }
   });
 

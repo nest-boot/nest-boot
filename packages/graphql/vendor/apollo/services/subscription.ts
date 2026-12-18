@@ -13,12 +13,13 @@ import type { GraphQLModuleOptions } from "../../graphql/interfaces/graphql-modu
 import { SUBSCRIPTION_EXECUTIONS } from "../../graphql/subscription-execution-hooks.js";
 
 /** Carries the accepted stream from Apollo to the SSE handler. */
-class SubscriptionRequest implements HTTPGraphQLRequest {
+export class SubscriptionRequest implements HTTPGraphQLRequest {
   readonly method = "POST";
   readonly headers = new HeaderMap();
   readonly search: string;
   readonly body: unknown;
   stream?: AsyncIterableIterator<ExecutionResult>;
+  onEnd?: (errors?: readonly GraphQLError[]) => void;
 
   constructor(req: Request) {
     const query = req.url.indexOf("?");
@@ -31,28 +32,35 @@ class SubscriptionRequest implements HTTPGraphQLRequest {
   }
 }
 
-// Run Apollo validation and didResolveOperation hooks (including cost limits)
-// before handing the operation to subscribe(). Normal execution would call
-// resolve() without invoking the subscription handler or its Nest guards.
+// Reject a mismatched transport before any application operation hooks run.
+export const subscriptionTransportPlugin: ApolloServerPlugin = {
+  async requestDidStart() {
+    return {
+      didResolveOperation({ request, operation }) {
+        // Throw synchronously before Apollo starts the remaining operation hooks.
+        const sse = request.http instanceof SubscriptionRequest;
+        if (sse !== (operation?.operation === "subscription")) {
+          throw new GraphQLError(
+            sse
+              ? "Only subscriptions can use text/event-stream."
+              : "Subscriptions require POST with Accept: text/event-stream.",
+            { extensions: { code: "BAD_REQUEST", http: { status: 400 } } },
+          );
+        }
+        return Promise.resolve();
+      },
+    };
+  },
+};
+
+// Apollo stops at the first response. Allow application plugins to respond before
+// opening the source, but never fall through to ordinary query execution.
 export function createSubscriptionPlugin(
   transformError: (error: Error) => GraphQLError,
 ): ApolloServerPlugin {
   return {
     async requestDidStart() {
       return {
-        didResolveOperation({ request, operation }) {
-          // Throw synchronously before Apollo starts the remaining operation hooks.
-          const sse = request.http instanceof SubscriptionRequest;
-          if (sse !== (operation?.operation === "subscription")) {
-            throw new GraphQLError(
-              sse
-                ? "Only subscriptions can use text/event-stream."
-                : "Subscriptions require POST with Accept: text/event-stream.",
-              { extensions: { code: "BAD_REQUEST", http: { status: 400 } } },
-            );
-          }
-          return Promise.resolve();
-        },
         async responseForOperation({
           request,
           document,
@@ -77,6 +85,7 @@ export function createSubscriptionPlugin(
               transformError,
               logger,
               contextValue,
+              http,
             );
           }
           return {
@@ -96,17 +105,31 @@ function subscriptionResults(
   transformError: (error: Error) => GraphQLError,
   logger: GraphQLRequestContext<BaseContext>["logger"],
   context: BaseContext,
+  http: SubscriptionRequest,
 ): AsyncIterableIterator<ExecutionResult> {
   const execution = SUBSCRIPTION_EXECUTIONS.get(context) ?? {};
   SUBSCRIPTION_EXECUTIONS.set(context, execution);
   const { hooks } = execution;
+  const finish = (errors?: readonly GraphQLError[]) => {
+    const onEnd = http.onEnd;
+    http.onEnd = undefined;
+    try {
+      onEnd?.(errors);
+    } catch (error) {
+      logger.error(`The "request end" hook failed: ${String(error)}`);
+    }
+  };
   let failed = false;
   return {
     async next() {
       if (failed) return { done: true, value: undefined };
       try {
         const event = await source.next();
-        if (event.done === true || !hooks) return event;
+        if (event.done === true) {
+          finish();
+          return event;
+        }
+        if (!hooks) return event;
         const extensions = await hooks.onEventEnd(
           execution.cancelled || !!event.value.errors?.length,
         );
@@ -119,14 +142,14 @@ function subscriptionResults(
         };
       } catch (error) {
         failed = true;
-        return {
-          done: false,
-          value: { errors: [transformError(error as Error)] },
-        };
+        const errors = [transformError(error as Error)];
+        finish(errors);
+        return { done: false, value: { errors } };
       }
     },
     async return() {
       execution.cancelled = true;
+      finish();
       // graphql-sse does not await cancellation from the response close listener.
       try {
         return await source.return();
@@ -153,7 +176,13 @@ export function createSubscriptionHandler(
     authenticate: () => null,
     async onSubscribe({ raw: req, context: { res } }, params) {
       const http = new SubscriptionRequest(req);
-      const contextValue = await options.context({ req, res });
+      let contextValue: BaseContext;
+      try {
+        contextValue = await options.context({ req, res });
+      } catch (error) {
+        if (error instanceof GraphQLError) return { errors: [error] };
+        throw error;
+      }
       try {
         const { body } = await server.executeOperation(
           { ...params, http },
@@ -161,7 +190,10 @@ export function createSubscriptionHandler(
         );
         // Shutdown or disconnect can race an asynchronous subscription resolver.
         if (res.writableEnded || res.destroyed) throw closed;
-        if (body.kind === "single" && body.singleResult.errors) {
+        if (
+          body.kind === "single" &&
+          (body.singleResult.errors || !http.stream)
+        ) {
           return body.singleResult as ExecutionResult;
         }
         if (!http.stream) {
@@ -181,11 +213,16 @@ export function createSubscriptionHandler(
       if (!result.errors || !options.formatError) return;
       return {
         ...result,
-        errors: result.errors.map((error) =>
-          error instanceof GraphQLError
-            ? (options.formatError(error.toJSON(), error) as GraphQLError)
-            : error,
-        ),
+        errors: result.errors.map((error) => {
+          if (!(error instanceof GraphQLError)) return error;
+          // Transport metadata such as response headers does not belong in an event.
+          const formatted = error.toJSON();
+          const { http, ...extensions } = formatted.extensions ?? {};
+          return options.formatError(
+            http ? { ...formatted, extensions } : formatted,
+            error,
+          ) as GraphQLError;
+        }),
       };
     },
   });

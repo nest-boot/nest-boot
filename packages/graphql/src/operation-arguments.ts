@@ -5,7 +5,6 @@ import {
   type GraphQLResolveInfo,
 } from "graphql";
 
-import { cloneFieldArguments } from "#engine/graphql/schema-builder/helpers/clone-graphql-value.helper.js";
 import { SUBSCRIPTION_EXECUTIONS } from "#engine/graphql/subscription-execution-hooks.js";
 
 import {
@@ -97,7 +96,7 @@ export class OperationArguments {
   }
 
   /**
-   * Binds a private copy for the resolver and keeps the pricing snapshot intact.
+   * Shares the prepared snapshot with the resolver wrapper before it copies inputs.
    * @param info - Concrete invocation.
    * @param args - Original GraphQL arguments.
    * @returns Effective arguments for cost settlement.
@@ -108,7 +107,7 @@ export class OperationArguments {
     if (!prepared) {
       return args;
     }
-    PREPARED_FIELD_ARGS.set(info, cloneFieldArguments(prepared, field.args));
+    PREPARED_FIELD_ARGS.set(info, prepared);
     return prepared;
   }
 }

@@ -12,16 +12,16 @@ const requestStatus = new Map<unknown, number>([
 ]);
 
 /**
- * Supplies the HTTP status for argument failures before Apollo starts execution.
- * @param error - Argument preparation failure.
+ * Supplies the HTTP status for failures before Apollo starts execution.
+ * @param error - Context creation or argument preparation failure.
  * @param debug - Whether to include internal error details.
  * @param nodes - Selections that triggered the argument transform.
  * @returns The request error with any explicit HTTP options preserved.
  */
 export function toGraphQLRequestError(
   error: unknown,
-  debug: boolean,
-  nodes: readonly FieldNode[],
+  debug = true,
+  nodes?: readonly FieldNode[],
 ): GraphQLError {
   const failure = toGraphQLError(error, debug);
   const status =

@@ -3,15 +3,9 @@ import {
   type ApolloServerPlugin,
   type BaseContext,
 } from "@apollo/server";
-import {
-  ApolloServerErrorCode,
-  unwrapResolverError,
-} from "@apollo/server/errors";
 import { ApolloServerPluginLandingPageDisabled } from "@apollo/server/plugin/disabled";
 import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
 import {
-  HttpException,
-  HttpStatus,
   Injectable,
   type OnModuleDestroy,
   Logger,
@@ -30,23 +24,17 @@ import {
   type GraphQLModuleOptions,
   ResolverDecoratorHost,
 } from "../../graphql/index.js";
-import { GraphQLError, GraphQLFormattedError, GraphQLSchema } from "graphql";
+import { GraphQLError, GraphQLSchema } from "graphql";
 import type { Express, Response } from "express";
-import { STATUS_CODES } from "node:http";
 import { GraphiQLPlaygroundPlugin } from "../graphiql/graphiql-playground.plugin.js";
 import { GraphiQLOptions } from "../graphiql/interfaces/graphiql-options.interface.js";
 import {
   createSubscriptionHandler,
   createSubscriptionPlugin,
+  SubscriptionRequest,
+  subscriptionTransportPlugin,
 } from "./subscription.js";
 import { PluginsExplorerService } from "./plugins-explorer.service.js";
-
-const apolloPredefinedExceptions: Partial<Record<HttpStatus, string>> = {
-  [HttpStatus.BAD_REQUEST]: ApolloServerErrorCode.BAD_REQUEST,
-  [HttpStatus.UNPROCESSABLE_ENTITY]: ApolloServerErrorCode.BAD_USER_INPUT,
-  [HttpStatus.UNAUTHORIZED]: "UNAUTHENTICATED",
-  [HttpStatus.FORBIDDEN]: "FORBIDDEN",
-};
 
 @Injectable()
 export class ApolloServerService implements OnModuleDestroy {
@@ -63,6 +51,7 @@ export class ApolloServerService implements OnModuleDestroy {
     config: GraphQLModuleOptions,
     schema: GraphQLSchema,
     transformError: (error: Error) => GraphQLError,
+    transformRequestError: (error: unknown) => GraphQLError,
   ) {
     const httpAdapter = this.httpAdapterHost.httpAdapter;
     if (!httpAdapter) return;
@@ -84,11 +73,9 @@ export class ApolloServerService implements OnModuleDestroy {
       landingPagePlugin = ApolloServerPluginLandingPageDisabled();
     }
 
-    this.wrapContextResolver(options);
-    this.wrapFormatErrorFn(options, config.debug === false, transformError);
+    this.wrapContextResolver(options, transformRequestError);
     const plugins = [
-      // Check the transport before operation hooks can reserve a budget.
-      createSubscriptionPlugin(transformError),
+      subscriptionTransportPlugin,
       ...(options.plugins ?? []),
       landingPagePlugin,
     ];
@@ -97,6 +84,7 @@ export class ApolloServerService implements OnModuleDestroy {
     plugins.push(
       this.createRequestLifecycleHooksPlugin(),
       ...new PluginsExplorerService(this.modules).explore(),
+      createSubscriptionPlugin(transformError),
     );
     options.plugins = plugins;
     await this.registerExpress(options, schema);
@@ -231,6 +219,13 @@ export class ApolloServerService implements OnModuleDestroy {
               endRequestContext.errors ??
               (body?.kind === "single" ? body.singleResult?.errors : undefined);
 
+            // Apollo finishes the handshake while the SSE operation is still active.
+            const http = requestContext.request.http;
+            if (http instanceof SubscriptionRequest && http.stream && !errors) {
+              http.onEnd = (terminalErrors) =>
+                endRequest(requestContext, endRequestContext, terminalErrors);
+              return;
+            }
             endRequest(requestContext, endRequestContext, errors);
           },
         };
@@ -286,106 +281,19 @@ export class ApolloServerService implements OnModuleDestroy {
     };
   }
 
-  private wrapFormatErrorFn(
-    options: GraphQLModuleOptions,
-    maskErrors: boolean,
-    transformError: (error: Error) => GraphQLError,
-  ) {
-    const format = options.formatError;
-    options.formatError = (formatted, original) => {
-      const cause = unwrapResolverError(original);
-      // Property getters and promises can fail outside Nest's resolver pipeline.
-      // Preserve explicit GraphQL errors and request validation errors.
-      if (
-        maskErrors &&
-        formatted.path &&
-        cause instanceof Error &&
-        !(cause instanceof GraphQLError) &&
-        (!(cause instanceof HttpException) || cause.getStatus() >= 500)
-      ) {
-        const { message, extensions } = transformError(cause);
-        formatted = { ...formatted, message, extensions };
-      } else if (
-        options.autoTransformHttpErrors !== false &&
-        cause instanceof HttpException
-      ) {
-        formatted = this.transformHttpError(formatted, cause);
-      }
-      return format ? format(formatted, original) : formatted;
-    };
-  }
-
-  private transformHttpError(
-    formattedError: GraphQLFormattedError,
-    exceptionRef: HttpException,
-  ): GraphQLFormattedError {
-    let error: GraphQLError;
-
-    const httpStatus = exceptionRef.getStatus();
-    let message = exceptionRef.message;
-    let response = exceptionRef.getResponse();
-    // An Error given as the response (e.g. "new BadGatewayException(err)")
-    // is not meant for the client: its properties may hold, for instance,
-    // the outbound request of an HTTP client error. As the HTTP adapters
-    // do, send the standard message and body of the status instead.
-    if (response instanceof Error) {
-      message = STATUS_CODES[httpStatus] ?? "Error";
-      response = { statusCode: httpStatus, message };
-    }
-    if (httpStatus in apolloPredefinedExceptions) {
-      error = new GraphQLError(message, {
-        path: formattedError.path,
-        extensions: {
-          ...formattedError.extensions,
-          code: apolloPredefinedExceptions[httpStatus],
-        },
-      });
-    } else {
-      error = new GraphQLError(message, {
-        path: formattedError.path,
-        extensions: {
-          ...formattedError.extensions,
-          code: ApolloServerErrorCode.INTERNAL_SERVER_ERROR,
-          status: httpStatus,
-        },
-      });
-    }
-    if (response) {
-      error.extensions["originalError"] = response;
-    }
-    (error as any).locations = formattedError.locations;
-    return error;
-  }
-
   private wrapContextResolver(
-    targetOptions: GraphQLModuleOptions,
-    originalOptions: GraphQLModuleOptions = { ...targetOptions },
+    options: GraphQLModuleOptions,
+    transformRequestError: (error: unknown) => GraphQLError,
   ) {
-    if (!targetOptions.context) {
-      targetOptions.context = async (contextOrRequest) => {
-        return {
-          req: contextOrRequest.req ?? contextOrRequest,
-        };
-      };
-    } else if (isFunction(targetOptions.context)) {
-      targetOptions.context = async (...args: unknown[]) => {
-        const ctx = await (originalOptions.context as Function)(...args);
-        const contextOrRequest = args[0] as Record<string, unknown>;
-        return this.assignReqProperty(
-          ctx,
-          contextOrRequest.req ?? contextOrRequest,
-        );
-      };
-    } else {
-      targetOptions.context = async (contextOrRequest) => {
-        // The object is shared by all requests, so each one gets its own copy
-        // (made by "assignReqProperty")
-        return this.assignReqProperty(
-          originalOptions.context,
-          contextOrRequest.req ?? contextOrRequest,
-        );
-      };
-    }
+    const context = options.context;
+    options.context = async (request) => {
+      try {
+        const value = isFunction(context) ? await context(request) : context;
+        return this.assignReqProperty(value, request.req ?? request);
+      } catch (error) {
+        throw transformRequestError(error);
+      }
+    };
   }
 
   private assignReqProperty(

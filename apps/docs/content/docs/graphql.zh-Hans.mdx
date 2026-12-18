@@ -68,6 +68,8 @@ Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Apol
 
 字段计算和格式化可以在 `@ResolveField()` 中完成，所需服务通过 Resolver 构造函数注入。单例字段 Resolver 在没有参数装饰器且未启用增强器时会直接执行。设置 `debug: false` 后，HTTP 5xx 异常会保留错误码并返回通用错误消息。
 
+显式字段 Resolver 优先于应用配置的 `fieldResolver`。其余字段使用该配置或 GraphQL 默认解析函数。注册订阅不会改变这个顺序。
+
 使用 `@Query`、`@Mutation` 和 `@Subscription` 时需要传入返回类型函数。例如，`@Query(() => Project, { name: "project" })` 同时指定了返回类型和字段名。
 
 功能模块可以在自己的 `providers` 中注册继承 `GraphQLSchemaTransformer` 的单例。实现 `transform(schema: GraphQLSchema)` 并返回 schema 或 Promise。框架按 Nest 发现 provider 的顺序执行，将每次转换的结果传给下一个 transformer，最后调用应用的 `transformSchema`。若要在最终 resolver 执行前处理参数，可以在 `mapSchema` 中用 `withFieldArgsTransform(field, prepare)` 返回字段配置。回调接收浅只读参数、所选字段和变量信息（`fieldNodes`、`variableValues`）以及字段配置。准备参数时父对象可能尚未解析，回调不能依赖父对象、执行路径或 resolver 的 guard。参数相同时返回原对象。修改嵌套值时，复制要修改的值并返回新的参数对象。
@@ -95,6 +97,10 @@ for await (const event of events) {
 退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Apollo 操作校验。
 
 订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，GraphQL 运行时会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。
+
+订阅建立前，Apollo 插件可以通过 `responseForOperation` 直接返回响应。SSE 端点发送一次该响应后结束连接，不启动事件源。
+
+订阅正常完成、事件源失败或客户端取消时，`ResolverDecoratorHost` 的请求结束钩子只执行一次。事件源抛出的终止错误会传给该钩子。单个事件的解析错误不会结束订阅。
 
 启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。订阅默认使用返回类型的静态 `complexity`，可在字段上覆盖。每个通过过滤器的事件都在执行前预扣完整复杂度，与查询和变更一样独立结算。每次操作或事件只确定一次客户端 ID，退款沿用该 ID。若初始预扣被拒绝，当前事件返回 `TOO_MANY_REQUESTS` 和 `actualQueryCost: 0`，订阅保持连接。取消订阅后，服务端会丢弃等待中的事件。即使扣费或参数转换随后完成，也不会启动新的字段解析。已经执行中的 Resolver 可以完成，已成功扣除的额度会保留。
 
@@ -298,6 +304,10 @@ export class IssueResolver {
 
 `GraphQLModule` 不会注册全局 Nest 异常过滤器。应用通过 `@UseFilters()` 或 `APP_FILTER` 注册的过滤器可以优先处理根操作异常。嵌套字段需要在 `fieldResolverEnhancers` 中启用 `"filters"`。可执行 Schema 会转换未处理的异常，直接调用 `graphql()` 时同样生效。设置 `debug: false` 后，普通错误返回 `INTERNAL_SERVER_ERROR` 和通用消息。
 
+属性 getter 和 `context` 工厂抛出的异常也遵循相同的转换规则。上下文创建失败时，HTTP 使用异常对应的状态码，SSE 依次发送错误和结束帧。
+
+设置 `debug: false` 后，HTTP 和 SSE 在格式化响应时会隐藏操作钩子和序列化过程中的内部错误。Resolver 主动返回或抛出的 GraphQL 错误以及请求校验消息仍然可见。
+
 内置转换逻辑将 Nest `HttpException` 的 `errorCode` 映射为 `extensions.code`。例如，Service 抛出 `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` 后，客户端会收到 `extensions.code: "PROJECT_NOT_FOUND"`。Resolver 无需捕获并转换异常。
 
 省略 `errorCode` 时，GraphQL 使用 HTTP 状态名称。例如，`UnauthorizedException` 对应 `UNAUTHORIZED`，`ForbiddenException` 对应 `FORBIDDEN`。若客户端依赖这些通用码处理登录或权限，请省略自定义码。带有有效 `validationErrors` 的 400 异常始终使用 `BAD_USER_INPUT`，并保留字段错误详情。
@@ -359,7 +369,9 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 
 限流插件先用原始参数检查 `maxComplexity`，超限时不会读取已保存的视图。若选中的字段需要转换参数，插件会异步准备参数，再检查最终复杂度。多个父对象复用同一片段时，只需准备一次。每次调用 resolver 都会复制可变输入，修改某一行的参数不会影响其他行或费用结算。每个通过过滤的订阅事件都会重新准备参数。
 
-查询和变更需先通过所有 Apollo `didResolveOperation` 钩子的检查。插件在执行查询、变更或事件的字段前一次性预扣完整的预估成本。准备失败或额度不足时不扣费，变更中的第一项写入也不会执行。执行成功后退还差额。执行出错时，即使只返回了部分错误，也保留预扣额度。未启用限流时，参数转换仍在解析对应字段时执行。
+查询和变更需先通过所有 Apollo `didResolveOperation` 钩子的检查。插件在执行查询、变更或事件的字段前一次性预扣完整的预估成本。准备失败或额度不足时不扣费，变更中的第一项写入也不会执行。执行成功后退还差额。执行出错时，即使只返回了部分错误，也保留预扣额度。未启用限流时，参数转换仍在解析对应字段时执行。如果结算时估算器出错或存储更新失败，限流器会记录错误，按预扣额度报告成本。此时不会重试调整额度、丢弃业务结果或中断订阅。
+
+限流器使用 `@Plugin({ order: "last" })`，普通 `@Plugin()` 可以在预扣前拒绝请求或直接返回缓存结果，不受模块导入顺序影响。
 
 ### 配置选项表
 

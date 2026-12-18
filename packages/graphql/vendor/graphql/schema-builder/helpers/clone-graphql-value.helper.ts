@@ -1,5 +1,6 @@
 import {
   GraphQLArgument,
+  GraphQLFieldConfigArgumentMap,
   GraphQLInputField,
   GraphQLSchema,
   GraphQLType,
@@ -28,12 +29,12 @@ export function cloneGraphQLValue<T>(value: T, type: GraphQLType): T {
 /** Give each resolver its own arguments while preserving object-valued enum identities. */
 export function cloneFieldArguments(
   args: Record<string, unknown>,
-  definitions: readonly GraphQLArgument[],
+  definitions: GraphQLFieldConfigArgumentMap,
 ) {
   const result = { ...args };
   const copies = new Map<unknown, unknown>();
   for (const name of Object.keys(args)) {
-    const type = definitions.find((arg) => arg.name === name)?.type;
+    const type = definitions[name]?.type;
     result[name] = cloneValue(args[name], type, copies);
   }
   return result;
