@@ -20,12 +20,24 @@ export class ConfigService {
     return (ConfigService.sharedInstance ??= new ConfigService());
   }
 
-  /**
-   * Reads debug mode without Nest injection.
-   * @returns The shared service's current debug flag.
-   */
-  static get debug(): boolean {
-    return ConfigService.instance.debug;
+  /** @returns Whether the shared service is running in production. */
+  static get isProduction(): boolean {
+    return ConfigService.instance.isProduction;
+  }
+
+  /** @returns Whether the shared service is running in development. */
+  static get isDevelopment(): boolean {
+    return ConfigService.instance.isDevelopment;
+  }
+
+  /** @returns Whether the shared service is running in the testing environment. */
+  static get isTesting(): boolean {
+    return ConfigService.instance.isTesting;
+  }
+
+  /** @returns Whether debug mode is enabled on the shared service. */
+  static get isDebug(): boolean {
+    return ConfigService.instance.isDebug;
   }
 
   /** Reads an environment string with a fallback, without Nest injection. */
@@ -47,14 +59,32 @@ export class ConfigService {
     return ConfigService.instance.getOrThrow(key, defaultValue);
   }
 
-  /**
-   * Reads the current debug mode.
-   * @returns True outside production or when DEBUG is exactly "true".
-   */
-  get debug(): boolean {
-    return (
-      this.get("DEBUG") === "true" || this.get("NODE_ENV") !== "production"
-    );
+  /** @returns True when NODE_ENV is "production". */
+  get isProduction(): boolean {
+    return this.get("NODE_ENV") === "production";
+  }
+
+  /** @returns True when NODE_ENV is "development", empty or unset. */
+  get isDevelopment(): boolean {
+    const env = this.get("NODE_ENV");
+    return !env || env === "development";
+  }
+
+  /** @returns True when NODE_ENV is "testing". */
+  get isTesting(): boolean {
+    return this.get("NODE_ENV") === "testing";
+  }
+
+  /** @returns The explicit DEBUG boolean or, by default, true outside production. */
+  get isDebug(): boolean {
+    const debug = this.get("DEBUG");
+    if (debug === "true") {
+      return true;
+    }
+    if (debug === "false") {
+      return false;
+    }
+    return !this.isProduction;
   }
 
   /** Reads an environment string with a fallback for a missing key. */

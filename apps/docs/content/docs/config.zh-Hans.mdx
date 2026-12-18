@@ -31,9 +31,20 @@ const port = Number(ConfigService.get("PORT", "3000"));
 const databaseUrl = ConfigService.getOrThrow("DATABASE_URL");
 ```
 
-## 调试模式
+## 环境标志
 
-静态属性 `ConfigService.debug` 和注入实例的 `configService.debug` 都是只读布尔值。只有 `DEBUG` 的值恰好为字符串 `"true"` 时，才会强制开启调试。其他情况由 `NODE_ENV` 决定，仅在 `production` 下关闭。未设置 `NODE_ENV` 时默认开启，设置 `DEBUG=false` 也不会强制关闭。
+注入实例和类都提供相同的只读布尔属性，例如 `configService.isDebug` 和 `ConfigService.isDebug`。每次访问都会读取当前环境变量。
+
+| 属性 | 返回 `true` 的条件 |
+| --- | --- |
+| `isProduction` | `NODE_ENV` 为 `production`。 |
+| `isDevelopment` | `NODE_ENV` 为 `development`、空字符串或未设置。 |
+| `isTesting` | `NODE_ENV` 为 `testing`。 |
+| `isDebug` | 设置了 `DEBUG=true`，或没有显式覆盖调试开关且处于非生产环境。 |
+
+只有小写字符串 `"true"` 和 `"false"` 可以覆盖调试默认值。设置 `DEBUG=false` 后，即使在开发环境也会关闭调试。设置 `DEBUG=true` 后，即使在生产环境也会开启调试。未设置 `DEBUG` 或使用其他值时，`isDebug` 默认为 `!isProduction`。
+
+`DEBUG` 不影响前三个环境标志。例如，`NODE_ENV` 为 `test` 或 `staging` 时，前三个属性均为 `false`。
 
 ## 注入 `ConfigService`
 
