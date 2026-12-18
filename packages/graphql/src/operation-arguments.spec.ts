@@ -4,7 +4,6 @@ import {
   buildSchema,
   type FieldNode,
   type GraphQLResolveInfo,
-  isInterfaceType,
   isObjectType,
   parse,
   visit,
@@ -39,9 +38,9 @@ it("shares a transform across repeated selections but isolates concrete fields a
     ),
     new GraphQLExceptionFilter(new Logger(), { debug: false }),
   );
-  const type = schema.getType("Report");
+  const simple = schema.getType("Simple");
   const parentType = schema.getType("Detailed");
-  assert(isInterfaceType(type) && isObjectType(parentType));
+  assert(isObjectType(simple) && isObjectType(parentType));
   const nodes: FieldNode[] = [];
   visit(parse("query($size: Int) { report { rows(size: $size) } }"), {
     Field: (node) => {
@@ -49,16 +48,13 @@ it("shares a transform across repeated selections but isolates concrete fields a
     },
   });
   const node = nodes[1];
-  const plan = new OperationArguments(schema);
-  const original = {
-    node,
-    type,
-    field: type.getFields().rows,
-    args: { size: 1 },
-  };
+  const plan = new OperationArguments();
+  const get = (type: typeof parentType) =>
+    plan.get(type.getFields().rows, [node], { size: 3 });
+  expect(get(simple)).toEqual({ size: 3 });
   expect(plan.required).toBe(false);
-  expect(plan.variants(original)).toEqual([original]);
-  expect(plan.variants(original)).toEqual([original]);
+  expect(get(parentType)).toEqual({ size: 3 });
+  expect(get(parentType)).toEqual({ size: 3 });
   expect(plan.required).toBe(true);
 
   const context = {};
@@ -70,12 +66,8 @@ it("shares a transform across repeated selections but isolates concrete fields a
   const load = async (size: number) => await plan.prepare(context, { size });
   expect(await load(3)).toBe(true);
   expect(transform).toHaveBeenCalledOnce();
-  expect(
-    plan
-      .variants(original)
-      .map(({ args }) => args.size)
-      .sort(),
-  ).toEqual([3, 6]);
+  expect(get(simple)).toEqual({ size: 3 });
+  expect(get(parentType)).toEqual({ size: 6 });
   expect(plan.bind(info, {})).toEqual({ size: 6 });
   expect(plan.bind({ ...info, fieldNodes: [nodes[0]] }, { size: 1 })).toEqual({
     size: 1,

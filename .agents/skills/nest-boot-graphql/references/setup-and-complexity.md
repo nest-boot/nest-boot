@@ -55,8 +55,9 @@ Default budgets (modeled on Shopify's GraphQL Admin API):
 - Bucket capacity `maximumAvailable`: `2000` points, `restoreRate`: `100` points/second per client IP (`getId` customizable).
 - Single-operation ceiling `maxComplexity`: **`1000` points** (`HTTP 429` + GraphQL `TOO_MANY_REQUESTS` when exceeded).
 - Field costs:
-  - Scalars, enums, and `__typename`: `0` points.
+  - Scalars and enums use `defaultComplexity` (default `0`). `__typename` always costs zero.
   - Composite object/interface/union fields: `1 + childComplexity`.
+  - For an interface or union, sum the selected fields for each concrete type and reserve the largest total. Overlapping fragments merge by response key. Distinct aliases are charged separately.
   - Root `@Mutation`: `10` base points (override via `@Mutation(() => ..., { mutationComplexity: 0 })`) + selection cost.
   - `Connection`: reserves `(2 + filterCost) + limit * (1 + childComplexity)` before execution, then on success settles to `(2 + filterCost) + edges.length` and refunds unused points to the bucket.
   - `Count`: `10 + filterCost`.

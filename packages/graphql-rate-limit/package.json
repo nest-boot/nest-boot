@@ -42,7 +42,7 @@
   "dependencies": {
     "@isaacs/ttlcache": "^2.1.5",
     "@nest-boot/common": "workspace:^",
-    "graphql-query-complexity": "^2.0.0"
+    "es-toolkit": "^1.53.2"
   },
   "devDependencies": {
     "@graphql-tools/utils": "^12.1.0",

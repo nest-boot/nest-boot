@@ -317,6 +317,16 @@ describe("GraphQLRateLimitModule - e2e", () => {
     });
   });
 
+  it("rejects negative directive costs before adding the mutation base", async () => {
+    const response = await request(defaultApp.getHttpServer())
+      .post("/graphql")
+      .send({ query: "mutation { updateWithDirective(weight: -1) }" })
+      .expect(400);
+    expect(response.body).toMatchObject({
+      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+    });
+  });
+
   it("uses numeric and callback defaults from field complexity metadata", async () => {
     const http = request(defaultApp.getHttpServer());
 

@@ -1,12 +1,8 @@
 import {
   type FieldNode,
   getArgumentValues,
-  type GraphQLCompositeType,
   type GraphQLField,
   type GraphQLResolveInfo,
-  type GraphQLSchema,
-  isInterfaceType,
-  type NameNode,
 } from "graphql";
 
 import { SUBSCRIPTION_EXECUTIONS } from "#engine/graphql/subscription-execution-hooks.js";
@@ -19,32 +15,23 @@ import type { FieldArgsTransform } from "./types/field-args-transform.type.js";
 
 type Args = Record<string, unknown>;
 type Field = GraphQLField<unknown, unknown>;
-interface Selection {
-  args: Args;
-  node: FieldNode;
-  field: Field;
-  type: GraphQLCompositeType;
-}
 type Prepare = (
   args: Args,
   info: Parameters<FieldArgsTransform>[1],
 ) => Promise<Args>;
-interface Variant {
-  node: FieldNode;
+interface Selection {
+  nodes: readonly FieldNode[];
   field: Field;
-  prepare?: Prepare;
+  prepare: Prepare;
   args?: Args;
 }
 
 /**
- * Collects transforms during the initial operation traversal. A merged mutation
- * preserves the original name node, shared fragments reuse it, and aliases differ.
+ * Tracks transforms by original selection and concrete field for one operation.
  * @internal
  */
 export class OperationArguments {
-  private readonly selections = new Map<NameNode, Variant[]>();
-
-  constructor(private readonly schema: GraphQLSchema) {}
+  private readonly selections = new Map<FieldNode, Map<Field, Selection>>();
 
   /** @returns Whether any selected field needs argument preparation. */
   get required() {
@@ -52,40 +39,31 @@ export class OperationArguments {
   }
 
   /**
-   * Records selected fields on the first pass. Subsequent passes see the prepared
-   * arguments for each possible concrete implementation of an interface.
-   * @param selection - Field visited after evaluating directives and variables.
-   * @returns The applicable variants, or the original selection if unchanged.
+   * Registers a transform on the initial estimate and reads its result on later passes.
+   * @param field - Concrete field selected for this branch.
+   * @param nodes - Selections merged under one response key.
+   * @param variables - Coerced variables for this execution.
+   * @returns Arguments for pricing the field.
    */
-  variants<T extends Selection>(selection: T): T[] {
-    const { node, type, field } = selection;
-    const entries = this.selections.get(node.name);
-    if (entries) {
-      // During the initial traversal a reused fragment has no results yet.
-      if (!entries[0].args) {
-        return [selection];
+  get(field: Field, nodes: readonly FieldNode[], variables: Args): Args {
+    const node = nodes[0];
+    const prepare = field.extensions[PREPARED_ARGS_EXTENSION] as
+      | Prepare
+      | undefined;
+    if (prepare) {
+      let fields = this.selections.get(node);
+      if (!fields) {
+        fields = new Map();
+        this.selections.set(node, fields);
       }
-      return entries.map(({ field, args }) => ({ ...selection, field, args }));
-    }
-    if (isInterfaceType(type) || field.extensions[PREPARED_ARGS_EXTENSION]) {
-      const fields = isInterfaceType(type)
-        ? this.schema
-            .getPossibleTypes(type)
-            .map((object) => object.getFields()[node.name.value])
-            .filter(Boolean)
-        : [field];
-      const variants = fields.map((concrete) => ({
-        node,
-        field: concrete,
-        prepare: concrete.extensions[PREPARED_ARGS_EXTENSION] as
-          | Prepare
-          | undefined,
-      }));
-      if (variants.some((variant) => variant.prepare)) {
-        this.selections.set(node.name, variants);
+      const entry = fields.get(field);
+      if (!entry) {
+        fields.set(field, { nodes, field, prepare });
+      } else if (entry.args) {
+        return entry.args;
       }
     }
-    return [selection];
+    return getArgumentValues(field, node, variables);
   }
 
   /**
@@ -99,13 +77,13 @@ export class OperationArguments {
     context: object,
     variableValues: GraphQLResolveInfo["variableValues"],
   ) {
-    const entries = [...this.selections.values()].flat();
+    const entries = [...this.selections.values()].flatMap((fields) => [
+      ...fields.values(),
+    ]);
     const values = await Promise.all(
-      entries.map(async ({ node, field, prepare }) => {
-        const args = getArgumentValues(field, node, variableValues);
-        return prepare
-          ? await prepare(args, { fieldNodes: [node], variableValues })
-          : args;
+      entries.map(({ nodes, field, prepare }) => {
+        const args = getArgumentValues(field, nodes[0], variableValues);
+        return prepare(args, { fieldNodes: nodes, variableValues });
       }),
     );
     if (SUBSCRIPTION_EXECUTIONS.get(context)?.cancelled) {
@@ -125,10 +103,8 @@ export class OperationArguments {
    */
   bind(info: GraphQLResolveInfo, args: Args): Args {
     const prepared = this.selections
-      .get(info.fieldNodes[0].name)
-      ?.find(
-        ({ field }) => field === info.parentType.getFields()[info.fieldName],
-      )?.args;
+      .get(info.fieldNodes[0])
+      ?.get(info.parentType.getFields()[info.fieldName])?.args;
     if (!prepared) {
       return args;
     }

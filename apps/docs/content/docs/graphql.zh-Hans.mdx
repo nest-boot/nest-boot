@@ -372,11 +372,13 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 
 | Schema 元素                                        | 执行前预扣成本（Estimated）                                           | 执行后结算成本（Actual）                             |
 | -------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
-| 标量、枚举与 `__typename`                          | `0`                                                                   | `0`                                                  |
+| 标量与枚举（`__typename` 恒为零）                  | `defaultComplexity`                                                   | `defaultComplexity`                                  |
 | 复合 `@ObjectType`、`@InterfaceType` 或 Union 字段 | `1 + childComplexity`                                                 | 每个实际解析的对象计 `1` 点 + 已解析子字段           |
 | 根级 `@Mutation`                                   | `10 + resultComplexity`（可通过 `{ mutationComplexity }` 覆盖基础分） | `10` + 实际解析的返回字段                            |
 | `Connection`（`@nest-boot/graphql-connection`）    | `(2 + filterCost) + limit * (1 + childComplexity)`                    | `(2 + filterCost) + edges.length` + 实际边节点子字段 |
 | `Count`（`@nest-boot/graphql-connection`）         | `10 + filterCost`                                                     | `10 + filterCost`                                    |
+
+限流器按 GraphQL 执行规则合并响应键相同的选中字段。重复片段只计费一次，不同别名分别计费。`@skip` 和 `@include` 使用本次请求的变量值及默认值。对于接口和联合类型，限流器分别计算每种具体实现的完整选择集成本，按最高总额预扣。例如，两种实现的两个字段分别耗费 20、5 分和 5、20 分，子字段预扣 25 分。执行成功后按实际返回的类型和已解析字段结算。
 
 对于非 `Connection` 的普通字段，可通过 `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`、`@nest-boot/graphql-rate-limit` 的 `@Complexity({ value: 5, multipliers: ["limit"] })` 指令装饰器，或 `@nest-boot/graphql` 的 `defineComplexity(ReturnTypeClass, estimator)` 自定义计费逻辑。
 

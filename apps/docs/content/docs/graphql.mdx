@@ -372,11 +372,13 @@ Queries and mutations reserve points only after all Apollo `didResolveOperation`
 
 | Schema Element                                            | Pre-Execution Estimated Cost                                         | Post-Execution Settled Cost                                |
 | --------------------------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Scalar, enum, or `__typename`                             | `0`                                                                  | `0`                                                        |
+| Scalar or enum (`__typename` always costs zero)           | `defaultComplexity`                                                  | `defaultComplexity`                                        |
 | Composite `@ObjectType`, `@InterfaceType`, or Union field | `1 + childComplexity`                                                | `1` per resolved object + resolved children                |
 | Root `@Mutation`                                          | `10 + resultComplexity` (override base via `{ mutationComplexity }`) | `10` + resolved result fields                              |
 | `Connection` (`@nest-boot/graphql-connection`)            | `(2 + filterCost) + limit * (1 + childComplexity)`                   | `(2 + filterCost) + edges.length` + resolved edge children |
 | `Count` (`@nest-boot/graphql-connection`)                 | `10 + filterCost`                                                    | `10 + filterCost`                                          |
+
+The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 
 You can customize costs on non-connection fields with `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`, the `@Complexity({ value: 5, multipliers: ["limit"] })` directive decorator from `@nest-boot/graphql-rate-limit`, or `defineComplexity(ReturnTypeClass, estimator)` from `@nest-boot/graphql`.
 
