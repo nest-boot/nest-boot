@@ -1,5 +1,7 @@
 import {
+  Configuration,
   DataloaderType,
+  DefaultLogger,
   EntityManager,
   MetadataProvider,
   MikroORM,
@@ -52,6 +54,67 @@ async function runResolveDatabaseOptions(
 describe("DatabaseModule", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    { options: {}, env: "1", expected: true },
+    {
+      options: { clientUrl: "postgresql://localhost/explicit" },
+      env: "1",
+      expected: true,
+    },
+    { options: { debug: false }, env: "1", expected: false },
+    { options: { debug: true }, env: "0", expected: true },
+  ])(
+    "defaults debug to DEBUG=$env unless overridden by $options",
+    async ({ options, env, expected }) => {
+      const config = await runResolveDatabaseOptions(
+        options,
+        createConfigStub({ DEBUG: env, DATABASE_URL: "memory://" }),
+      );
+      expect(config.debug).toBe(expected);
+      expect(config.slowQueryThreshold).toBe(500);
+    },
+  );
+
+  it("keeps logging defaults when optional settings are undefined", async () => {
+    const config = createConfigStub({ DEBUG: "1" });
+    const options = await runResolveDatabaseOptions(
+      {
+        debug: config.getBoolean("DATABASE_DEBUG"),
+        slowQueryThreshold: config.getNumber("SLOW_QUERY_THRESHOLD"),
+      },
+      config,
+    );
+    expect(options).toMatchObject({ debug: true, slowQueryThreshold: 500 });
+  });
+
+  it("tracks slow queries independently of debug and respects an explicit threshold", async () => {
+    await expect(runResolveDatabaseOptions({})).resolves.toMatchObject({
+      debug: false,
+      slowQueryThreshold: 500,
+    });
+    const config = await runResolveDatabaseOptions({ slowQueryThreshold: 0 });
+    expect(config.slowQueryThreshold).toBe(0);
+  });
+
+  it("respects custom MikroORM writers and logger factories", async () => {
+    const writer = vi.fn();
+    const options = await runResolveDatabaseOptions({
+      driver: PostgreSqlDriver,
+      logger: writer,
+      debug: true,
+    });
+    const config = new Configuration(options, false);
+    config.getLogger().logQuery({ query: "select 1" });
+    expect(writer).toHaveBeenCalledWith(expect.stringContaining("select 1"));
+
+    const custom = await runResolveDatabaseOptions({
+      loggerFactory: DefaultLogger.create,
+      slowQueryLoggerFactory: DefaultLogger.create,
+    });
+    expect(custom.loggerFactory).toBe(DefaultLogger.create);
+    expect(custom.slowQueryLoggerFactory).toBe(DefaultLogger.create);
   });
 
   it("uses explicit entity metadata by default and honors a custom provider", async () => {

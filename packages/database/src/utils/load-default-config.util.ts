@@ -9,13 +9,15 @@ import type { DatabaseModuleOptions } from "../types/database-module-options.typ
 
 /**
  * Loads the framework defaults that do not select a database connection.
+ * @param isDebug - Whether to log entity discovery and ordinary queries.
  * @returns Shared ORM defaults and the migration source directory.
  */
-export function loadDefaultConfig() {
+export function loadDefaultConfig(isDebug: boolean) {
   return {
     extensions: [Migrator],
     colors: false,
-    debug: false,
+    debug: isDebug,
+    slowQueryThreshold: 500,
     dataloader: DataloaderType.ALL,
     entityRepository: EntityRepository,
     findOneOrFailHandler: (entityName: string) =>

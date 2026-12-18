@@ -81,6 +81,8 @@ export class AppModule {}
 
 | Option                         | Default                                                | Behavior                                                                                                                                                                                            |
 | ------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `debug` | `configService.isDebug` | Accepts a boolean. Set to `true` to log an entity discovery summary and ordinary queries. With `false`, the built-in logger records only SQL that reaches the slow query threshold. |
+| `slowQueryThreshold` | `500` | Queries that reach the threshold in milliseconds produce a separate slow query log with bound values even when `debug: false`. |
 | `dataloader`                   | `DataloaderType.ALL`                                   | Batches concurrent `Ref.load()` and `Collection.load()` calls automatically per contextual `EntityManager`.                                                                                         |
 | `entityRepository`             | `EntityRepository`                                     | Base SQL repository providing DataLoader `load` / `loadOrFail`, `findOneOrFail`, and `chunkById`.                                                                                                   |
 | `findOneOrFailHandler`         | `NotFoundException`                                    | Throws NestJS HTTP `404` (`"<Entity> not found"`) on missing records.                                                                                                                               |
@@ -93,6 +95,40 @@ export class AppModule {}
 | `healthCheck`                  | `true`                                                 | Registers a database connectivity probe into `HealthCheckRegistry` unless `healthCheck: false` is passed (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`).               |
 
 MikroORM can load bundled entities without TypeScript sources or declaration files. Specify column types, nullability and relation targets in the decorators. For to-one relations typed as `Ref<T>`, run `eslint --fix` to add `ref: true`. If existing entities rely on source inference, install `@mikro-orm/reflection`, set `metadataProvider: TsMorphMetadataProvider` in `DatabaseModule.forRoot()` and keep the corresponding entity sources or declarations available.
+
+### Entity discovery logs
+
+With `debug: true`, the built-in logger emits one summary when entity discovery completes. `entityCount` is the number of registered entities and `entities` lists their class names. Set `bufferLogs: true` at startup and register [`@nest-boot/logger`](/docs/logger) via `app.useLogger()` to capture this record in Pino.
+
+```json
+{
+  "level": 30,
+  "context": "Database",
+  "msg": "Entity discovery completed",
+  "entityCount": 2,
+  "entities": ["Invoice", "Order"]
+}
+```
+
+### Structured query logs
+
+`DatabaseModule` sends records through the native NestJS `Logger` with the `Database` context. When the application registers [`@nest-boot/logger`](/docs/logger) via `app.useLogger()`, Pino writes SQL, bindings and execution statistics as separate JSON fields. A slow query includes these fields.
+
+```json
+{
+  "level": 40,
+  "context": "Database",
+  "msg": "Slow query",
+  "query": "select * from orders where id = ?",
+  "params": [42],
+  "took": 551,
+  "results": 1
+}
+```
+
+`took` is elapsed time in milliseconds. The driver supplies `results` for returned rows and `affected` for modified rows when available. Ordinary queries use `Query` (`info`) and slow queries use `Slow query` (`warn`). Failures use `Query failed` or `Slow query failed` (`error`). With ordinary query logging enabled, a slow query produces two records. Filter on `select(.context == "Database" and (.msg == "Slow query" or .msg == "Slow query failed"))` to count each slow query once.
+
+**All query logs include available bound values in `params`, including slow queries in production with debugging off.** Values may contain personal data or credentials. Redact `params` at the logging destination as needed. Literal values in raw SQL remain visible in `query`. A custom `logger` or `loggerFactory` replaces the default logging behavior. Use `slowQueryLoggerFactory` to handle slow queries separately.
 
 ## Modeling Entities with `BaseEntity`
 

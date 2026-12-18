@@ -22,6 +22,10 @@ Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRoot(options)` / `for
 
 Set scalar types, nullable columns and relation targets explicitly. The default provider reads decorator metadata directly. Use `eslint --fix` to align supported decorators and enable `ref: true` on to-one relations typed as `Ref<T>`.
 
+Database logs go through NestJS `Logger("Database")`. Register [`@nest-boot/logger`](../../nest-boot-logger/SKILL.md) with `app.useLogger()` for Pino JSON and request correlation. Inspect `query`, `params`, `took` (ms), `results` and `affected` as separate fields. `DatabaseModuleOptions.debug` accepts only a boolean and defaults to `configService.isDebug`. Set `debug: true` to log ordinary queries and a single `Entity discovery completed` record at info level. For startup diagnostics, enable `bufferLogs: true` and filter on `select(.context == "Database" and .msg == "Entity discovery completed")` to inspect `entityCount` and the `entities` class names. Every query record includes available bindings in `params`.
+
+Slow queries (at least `slowQueryThreshold`, default 500 ms) emit `Slow query` at warn level with available `params` even with `debug: false`. Failures use `Query failed` or `Slow query failed` at error level. Filter on `select(.context == "Database" and (.msg == "Slow query" or .msg == "Slow query failed"))` to avoid counting both records while debugging. Redact sensitive `params` at the destination and keep secrets out of raw SQL literals. Custom `logger` or `loggerFactory` options replace the default adapter. Use `slowQueryLoggerFactory` for a separate slow query destination.
+
 Built-in defaults include `dataloader: DataloaderType.ALL`, `entityRepository: EntityRepository`, `findOneOrFailHandler` throwing NestJS `NotFoundException`, `timezone: "UTC"`, `metadataProvider: MetadataProvider`, `metadataCache: { enabled: false }` (required when using RLS `policies` callbacks), `autoLoadEntities: true`, and `healthCheck: true`.
 
 When customizing root options asynchronously (for example, configuring RLS `session` callbacks), pass `driver` at the top level of `forRootAsync`:

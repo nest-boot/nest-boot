@@ -12,6 +12,19 @@ import type { IdOrEntity } from "./types/id-or-entity.type.js";
 class TestEntityRepository extends EntityRepository<TestEntity> {}
 
 describe("DatabaseModule feature type contracts", () => {
+  it("accepts only a boolean debug flag for sync and async registration", () => {
+    DatabaseModule.forRoot({ debug: true });
+    DatabaseModule.forRootAsync({ useFactory: () => ({ debug: false }) });
+    DatabaseModule.forRoot({
+      // @ts-expect-error DatabaseModule owns the query logging policy
+      debug: ["query"],
+    });
+    DatabaseModule.forRootAsync({
+      // @ts-expect-error the async factory also accepts only a boolean
+      useFactory: () => ({ debug: ["query"] }),
+    });
+  });
+
   it("disallows subscribers in DatabaseModule.forRoot and forRootAsync options", () => {
     DatabaseModule.forRoot({
       entities: [],

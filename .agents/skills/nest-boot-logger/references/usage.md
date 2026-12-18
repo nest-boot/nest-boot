@@ -97,3 +97,5 @@ pnpm exec vite | jq -Rrc --unbuffered '
 ```
 
 Use `jq` with `select` to filter whole records. If a log is missing, inspect the raw stream first. Neither `DEBUG=true` nor a downstream filter lowers Pino's default `info` threshold.
+
+For [database logs](../../nest-boot-database/references/install-and-cli.md), filter Pino records with `select(.context == "Database" and (.msg == "Slow query" or .msg == "Slow query failed"))`. This includes slow failures at error level. The `params` field can contain sensitive values even with `DEBUG=false`. Hiding it with `--ignore` only affects the local display. When configuring Pino redaction for `params`, preserve the default credential paths.
