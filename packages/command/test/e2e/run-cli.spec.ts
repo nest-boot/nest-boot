@@ -73,6 +73,8 @@ function run(args: string[] = [], production = false) {
     timeout: 15_000,
     env: {
       ...process.env,
+      // Keep pnpm’s Vitest binary from exposing its own Vite to the fixture.
+      NODE_PATH: undefined,
       NODE_ENV: production ? "production" : "development",
     },
   });

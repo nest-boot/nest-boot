@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { useQuery } from "@apollo/client/react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -69,7 +68,7 @@ const GET_USERS_FROM_USERS_ROUTE = graphql(`
 export const Route = createFileRoute("/_authenticated/admin/users/")({
   component: AdminUsersPage,
   beforeLoad: () => ({ title: t("admin:users.title") }),
-  validateSearch: zodValidator(adminUserSearchSchema),
+  validateSearch: adminUserSearchSchema,
 });
 
 function AdminUsersPage() {

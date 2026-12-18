@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useMutation, useQuery } from "@apollo/client/react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { Loader2 } from "lucide-react";
 import z from "zod";
 import { useTranslation } from "react-i18next";
@@ -61,11 +60,9 @@ const ACCEPT_WORKSPACE_INVITATION_FROM_INVITE_ROUTE = graphql(`
 
 export const Route = createFileRoute("/invite/")({
   component: InviteComponent,
-  validateSearch: zodValidator(
-    z.object({
-      invitationId: z.string().optional(),
-    }),
-  ),
+  validateSearch: z.object({
+    invitationId: z.string().optional(),
+  }),
 });
 
 function InviteComponent() {

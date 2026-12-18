@@ -1,6 +1,5 @@
 import { useQuery } from "@apollo/client/react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { useTranslation } from "react-i18next";
 import { graphql } from "@/gql";
 import { Page } from "@/components/thread-ui/page";
@@ -59,7 +58,7 @@ const LIST = graphql(`
 `);
 export const Route = createFileRoute("/_authenticated/admin/system-accounts/")({
   component: Accounts,
-  validateSearch: zodValidator(systemAccountSearchSchema),
+  validateSearch: systemAccountSearchSchema,
 });
 function Accounts() {
   const { t, i18n } = useTranslation();

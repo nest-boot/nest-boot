@@ -5,7 +5,6 @@ import { Link, createFileRoute, useSearch } from "@tanstack/react-router";
 import { CircleCheck, CircleX } from "lucide-react";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 
 import { defaultFormOptions, handleFieldBlur, submitForm } from "@/lib/form";
@@ -37,12 +36,10 @@ const RESET_PASSWORD_FROM_RESET_PASSWORD = graphql(`
 
 export const Route = createFileRoute("/auth/reset-password/")({
   component: ResetPasswordComponent,
-  validateSearch: zodValidator(
-    z.object({
-      error: z.string().optional(),
-      token: z.string().optional(),
-    }),
-  ),
+  validateSearch: z.object({
+    error: z.string().optional(),
+    token: z.string().optional(),
+  }),
 });
 
 function ResetPasswordComponent() {

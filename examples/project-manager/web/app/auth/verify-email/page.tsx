@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { CircleCheck, CircleX, MailCheck, RotateCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -30,14 +29,12 @@ const SEND_VERIFICATION_EMAIL_FROM_VERIFY_EMAIL = graphql(`
 
 export const Route = createFileRoute("/auth/verify-email/")({
   component: VerifyEmailComponent,
-  validateSearch: zodValidator(
-    z.object({
-      email: z.string().optional(),
-      error: z.string().optional(),
-      redirect: z.string().optional(),
-      verified: z.union([z.literal(true), z.literal("true")]).optional(),
-    }),
-  ),
+  validateSearch: z.object({
+    email: z.string().optional(),
+    error: z.string().optional(),
+    redirect: z.string().optional(),
+    verified: z.union([z.literal(true), z.literal("true")]).optional(),
+  }),
 });
 
 function VerifyEmailComponent() {

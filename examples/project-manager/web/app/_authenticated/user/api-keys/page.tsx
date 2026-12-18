@@ -1,6 +1,5 @@
 import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { useTranslation } from "react-i18next";
 import { graphql } from "@/gql";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
@@ -57,7 +56,7 @@ const GET_USER_API_KEYS = graphql(`
 
 export const Route = createFileRoute("/_authenticated/user/api-keys/")({
   component: ApiKeysComponent,
-  validateSearch: zodValidator(apiKeySearchSchema),
+  validateSearch: apiKeySearchSchema,
 });
 
 function ApiKeysComponent() {

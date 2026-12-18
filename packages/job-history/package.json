@@ -66,7 +66,7 @@
     "bullmq": "catalog:prod",
     "eslint": "^9.39.3",
     "graphql": "catalog:dev",
-    "pg": "^8.16.3",
+    "pg": "catalog:dev",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "supertest": "^7.0.0",
