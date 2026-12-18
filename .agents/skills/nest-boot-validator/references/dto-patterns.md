@@ -109,5 +109,5 @@ const updateIssueToolInputSchema = z.strictObject({
 ## 4. Error Contract (`ZodValidationException`)
 
 - **HTTP REST**: Returns status `400` with `{ statusCode: 400, message: "Validation failed", error: "Bad Request", validationErrors: [{ code, field, message }] }`.
-- **GraphQL**: `GraphQLExceptionFilter` converts `ZodValidationException` into a `GraphQLError` with `extensions.code = "BAD_USER_INPUT"` and `extensions.validationErrors`.
+- **GraphQL**: `@nest-boot/graphql` converts `ZodValidationException` into a `GraphQLError` with `extensions.code = "BAD_USER_INPUT"` and `extensions.validationErrors`.
 - Customize exception shaping globally via `ValidatorModule.forRoot({ createValidationException: (zodError) => ... })` when integrating legacy REST error envelopes.

@@ -4,7 +4,6 @@ export { Query } from "./decorators/query.decorator.js";
 export { ResolveField } from "./decorators/resolve-field.decorator.js";
 export { Subscription } from "./decorators/subscription.decorator.js";
 export * from "./errors/index.js";
-export { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 export { GraphQLModule } from "./graphql.module.js";
 export { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
 export { OperationArguments } from "./operation-arguments.js";

@@ -8,7 +8,7 @@ import { GraphQLCoreModule } from "./graphql-core.module.js";
 /**
  * GraphQL module powered by Apollo Server.
  *
- * Provides code-first schema generation, GraphiQL support, and global exception filtering.
+ * Provides code-first schema generation, GraphiQL support, and built-in GraphQL error mapping.
  */
 @Module({
   imports: [GraphQLCoreModule],

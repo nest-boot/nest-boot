@@ -265,7 +265,7 @@ When validation fails, the pipe throws `ZodValidationException` (a subclass of N
     ]
   }
   ```
-- **GraphQL (`BAD_USER_INPUT`)**: [`@nest-boot/graphql`](/docs/graphql)'s `GraphQLExceptionFilter` automatically translates `ZodValidationException` into a `GraphQLError` with `extensions.code: "BAD_USER_INPUT"` and `extensions.validationErrors`.
+- **GraphQL (`BAD_USER_INPUT`)**: [`@nest-boot/graphql`](/docs/graphql) automatically translates `ZodValidationException` into a `GraphQLError` with `extensions.code: "BAD_USER_INPUT"` and `extensions.validationErrors`.
 
 ## Extracting Schemas (`toZodSchema` vs `getZodSchema`)
 

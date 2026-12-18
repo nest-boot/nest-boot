@@ -37,11 +37,12 @@ export class AppModule {}
 - `graphiql`: `true`, `debug`: `NODE_ENV !== "production"`
 - Control resolver exposure through Nest imports and provider registration. Resolver, scalar, plugin and feature discovery covers the entire current application.
 - Use `@ResolveField()` and inject services into the resolver for computed fields or masking.
-- Nested `@ResolveField()` handlers always use Nest exception filters. Add `"guards"` or `"interceptors"` to `fieldResolverEnhancers` to opt into either.
+- Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: []`. Opt into `"guards"`, `"interceptors"` and `"filters"` independently. Root operations keep all three.
 - Singleton resolvers are shared. For `Scope.REQUEST` and `Scope.TRANSIENT`, the subscription method, `filter` and `resolve` share one resolver instance per subscription. GraphiQL 6 and `graphql-sse` clients use the same GraphQL path for subscriptions (JSON POST with `Accept: text/event-stream`, one connection per subscription). Errors from `resolve` affect one event. An error from the event source ends the stream after a final GraphQL error.
-- Registers global `GraphQLExceptionFilter` and auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes, including subscription results.
+- Maps unhandled resolver errors after application filters without installing an `APP_FILTER`.
+- Auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes, including subscription results.
 
-For a domain error, throw a Nest exception such as `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` in the service. The filter exposes `errorCode` as `extensions.code`. Omit it to keep the HTTP status name (e.g. `UNAUTHORIZED` or `FORBIDDEN`). Structured validation failures keep `BAD_USER_INPUT`.
+For a domain error, throw a Nest exception such as `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` in the service. GraphQL exposes `errorCode` as `extensions.code`. Omit it to keep the HTTP status name (e.g. `UNAUTHORIZED` or `FORBIDDEN`). Structured validation failures keep `BAD_USER_INPUT`.
 
 To extend the schema from a feature module, register a singleton provider extending `GraphQLSchemaTransformer`. Its `transform(schema)` method returns a schema or a promise. The framework awaits each transformer before calling the application’s `transformSchema`. Use `withFieldArgsTransform` on a mapped field to prepare arguments before its final resolver.
 

@@ -190,7 +190,7 @@ describe("Apollo requests", () => {
     expect(await success.json()).toEqual({ data: { requestData: "next" } });
   });
 
-  it("keeps exception filters active with an empty enhancer list", async () => {
+  it("maps nested failures with an empty enhancer list", async () => {
     const response = await post("{ account { identity profile } }");
     const body = (await response.json()) as unknown;
     expect(body).toMatchObject({
@@ -388,7 +388,7 @@ it("reuses the global error filter when a request-scoped factory fails", async (
   }
 });
 
-it("applies exception filters to nested fields by default", async () => {
+it("maps unhandled nested field errors in queries and subscription events", async () => {
   @Resolver(() => Account)
   class NestedResolver {
     @Query(() => Account)

@@ -1,5 +1,5 @@
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
-import { Logger, NotFoundException } from "@nestjs/common";
+import { NotFoundException } from "@nestjs/common";
 import {
   buildSchema,
   type FieldNode,
@@ -16,7 +16,6 @@ import {
   PREPARED_ARGS_EXTENSION,
   PREPARED_FIELD_ARGS,
 } from "./graphql.constants.js";
-import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import { OperationArguments } from "./operation-arguments.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
 import { withFieldArgsTransform } from "./utils/with-field-args-transform.util.js";
@@ -41,7 +40,7 @@ it("shares a transform across repeated selections but isolates concrete fields a
             : undefined,
       },
     ),
-    new GraphQLExceptionFilter(new Logger(), { debug: false }),
+    false,
   );
   const simple = schema.getType("Simple");
   const parentType = schema.getType("Detailed");

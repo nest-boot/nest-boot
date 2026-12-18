@@ -3,7 +3,7 @@ title: "GraphQL"
 description: "基于 Apollo Server 5 与 Express 5 构建代码优先（Code-First）的 GraphQL API，内置静态复杂度估算、漏桶速率限制与结构化操作日志。"
 ---
 
-`@nest-boot/graphql` 以代码优先的方式构建 Schema，并通过 Express 5 上的 Apollo Server 5 提供服务。模块支持自动返回类型复杂度估算、结构化异常转换过滤器（`GraphQLExceptionFilter`）以及用于隔离修饰 Resolver 的 `createDynamicResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
+`@nest-boot/graphql` 以代码优先的方式构建 Schema，并通过 Express 5 上的 Apollo Server 5 提供服务。模块支持自动返回类型复杂度估算、内置异常转换以及用于隔离修饰 Resolver 的 `createDynamicResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
 
 ## 安装
 
@@ -59,13 +59,14 @@ export class AppModule {}
 | `maxRecursiveSelections` | `10_000`                    | Apollo 在校验阶段按操作统计递归展开片段后的选择数。超限返回 HTTP 400。设为 `false` 可关闭此项校验。                  |
 | `graphiql`               | `true`                      | 默认启用内置的 GraphiQL 交互式调试界面。                                                                             |
 | `debug`                  | `NODE_ENV !== "production"` | 自动通过 `ConfigService` 解析，在生产环境下隐藏内部堆栈信息。                                                        |
-| `APP_FILTER`             | `GraphQLExceptionFilter`    | 自动将 Nest `HttpException` 与 `ZodValidationException` 映射为规范的 GraphQL 错误码。                                |
 
 Nest Boot 通过 Code First 构建 Schema，在 Express 5 上运行 Apollo Server。绑定解析器后，框架依次执行各个 Schema 转换器和应用的 `transformSchema` 回调，每次构建各执行一次。排序后的结果同时用于 Apollo 和 SDL 文件。设置 `autoSchemaFile: true` 可仅在内存中生成 Schema。
 
 Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Apollo 插件和 GraphQL 功能注册项。通过模块导入和 Provider 注册控制暴露哪些 Resolver。根模块注册的插件同样作用于功能模块中的操作。
 
-嵌套的 `@ResolveField()` 始终启用 Nest 异常过滤器，即使设置了 `fieldResolverEnhancers: []` 也会生效。该列表只控制守卫和拦截器，两者默认关闭。设置 `fieldResolverEnhancers: ["guards"]` 即可启用守卫。字段计算和格式化可以在 `@ResolveField()` 中完成，所需服务通过 Resolver 构造函数注入。设置 `debug: false` 后，HTTP 5xx 异常会保留错误码并返回通用错误消息。
+根操作会运行 Nest 守卫、拦截器和异常过滤器。嵌套的 `@ResolveField()` 通过 `fieldResolverEnhancers` 按需启用这些功能，默认为 `[]`。例如，设置 `fieldResolverEnhancers: ["guards", "filters"]` 可启用守卫和应用注册的异常过滤器。请求作用域的字段 Resolver 初始化失败时也遵循此配置。GraphQL 始终会转换未处理的 Resolver 异常。
+
+字段计算和格式化可以在 `@ResolveField()` 中完成，所需服务通过 Resolver 构造函数注入。单例字段 Resolver 在没有参数装饰器且未启用增强器时会直接执行。设置 `debug: false` 后，HTTP 5xx 异常会保留错误码并返回通用错误消息。
 
 使用 `@Query`、`@Mutation` 和 `@Subscription` 时需要传入返回类型函数。例如，`@Query(() => Project, { name: "project" })` 同时指定了返回类型和字段名。
 
@@ -93,7 +94,7 @@ for await (const event of events) {
 
 退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Apollo 操作校验。
 
-订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，异常过滤器会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。
+订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，GraphQL 运行时会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。
 
 启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。订阅默认使用返回类型的静态 `complexity`，可在字段上覆盖。每个通过过滤器的事件都在执行前预扣完整复杂度，与查询和变更一样独立结算。每次操作或事件只确定一次客户端 ID，退款沿用该 ID。若初始预扣被拒绝，当前事件返回 `TOO_MANY_REQUESTS` 和 `actualQueryCost: 0`，订阅保持连接。取消订阅后，服务端会丢弃等待中的事件。即使扣费或参数转换随后完成，也不会启动新的字段解析。已经执行中的 Resolver 可以完成，已成功扣除的额度会保留。
 
@@ -295,11 +296,13 @@ export class IssueResolver {
 
 ### 异常处理与内置错误类
 
-`GraphQLExceptionFilter` 将 Nest `HttpException` 的 `errorCode` 映射为 `extensions.code`。例如，Service 抛出 `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` 后，客户端会收到 `extensions.code: "PROJECT_NOT_FOUND"`。Resolver 无需捕获并转换异常。
+`GraphQLModule` 不会注册全局 Nest 异常过滤器。应用通过 `@UseFilters()` 或 `APP_FILTER` 注册的过滤器可以优先处理根操作异常。嵌套字段需要在 `fieldResolverEnhancers` 中启用 `"filters"`。可执行 Schema 会转换未处理的异常，直接调用 `graphql()` 时同样生效。设置 `debug: false` 后，普通错误返回 `INTERNAL_SERVER_ERROR` 和通用消息。
 
-省略 `errorCode` 时，过滤器使用 HTTP 状态名称。例如，`UnauthorizedException` 对应 `UNAUTHORIZED`，`ForbiddenException` 对应 `FORBIDDEN`。若客户端依赖这些通用码处理登录或权限，请省略自定义码。带有有效 `validationErrors` 的 400 异常始终使用 `BAD_USER_INPUT`，并保留字段错误详情。
+内置转换逻辑将 Nest `HttpException` 的 `errorCode` 映射为 `extensions.code`。例如，Service 抛出 `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` 后，客户端会收到 `extensions.code: "PROJECT_NOT_FOUND"`。Resolver 无需捕获并转换异常。
 
-过滤器会原样返回 `GraphQLError`。`@nest-boot/graphql` 提供以下错误类。
+省略 `errorCode` 时，GraphQL 使用 HTTP 状态名称。例如，`UnauthorizedException` 对应 `UNAUTHORIZED`，`ForbiddenException` 对应 `FORBIDDEN`。若客户端依赖这些通用码处理登录或权限，请省略自定义码。带有有效 `validationErrors` 的 400 异常始终使用 `BAD_USER_INPUT`，并保留字段错误详情。
+
+Resolver 抛出的 `GraphQLError` 会原样保留。执行阶段出现错误时，HTTP 状态码默认为 200。如果参数准备阶段在执行前拒绝请求，则使用下表中的状态码，错误显式指定的状态码优先。`@nest-boot/graphql` 提供以下错误类。
 
 | 错误类                        | `extensions.code`     | 对应 HTTP 语义                       |
 | ----------------------------- | --------------------- | ------------------------------------ |

@@ -5,7 +5,9 @@ import { setImmediate } from "node:timers/promises";
 import { HeaderMap } from "@apollo/server";
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
+  GraphQLForbiddenError,
   GraphQLModule,
+  GraphQLUnauthenticatedError,
   Int,
   Mutation,
   Query,
@@ -207,6 +209,54 @@ it.each([
         ],
       });
       expect(accepted).toHaveBeenCalledOnce();
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+it.each([
+  [new GraphQLUnauthenticatedError(), 401],
+  [new GraphQLForbiddenError(), 403],
+  [
+    new GraphQLError("Denied", {
+      extensions: { code: "FORBIDDEN", http: { status: 409 } },
+    }),
+    409,
+  ],
+] as const)(
+  "preserves the rejection status before execution for %s",
+  async (error, status) => {
+    const driver = new MemoryGraphQLRateLimitDriver();
+    const update = vi.spyOn(driver, "update");
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          transformSchema: (schema) =>
+            mapSchema(schema, {
+              [MapperKind.MUTATION_ROOT_FIELD]: (field) =>
+                withFieldArgsTransform(field, () => {
+                  throw error;
+                }),
+            }),
+        }),
+        GraphQLRateLimitModule.forRoot({ driver }),
+      ],
+      providers: [Counter],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await app.init();
+      const response = await request(app.getHttpServer())
+        .post("/graphql")
+        .send({ query: "mutation { increment }" })
+        .expect(status);
+      expect(response.body).toMatchObject({
+        errors: [{ extensions: { code: error.extensions.code } }],
+      });
+      expect(update).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
     } finally {
       await app.close();
     }

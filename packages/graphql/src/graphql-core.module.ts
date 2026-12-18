@@ -1,7 +1,6 @@
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { Inject, Logger, Module, type OnModuleInit } from "@nestjs/common";
+import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import {
-  APP_FILTER,
   DiscoveryModule,
   DiscoveryService,
   MetadataScanner,
@@ -23,19 +22,17 @@ import {
   ScalarsExplorerService,
 } from "#engine/graphql/services/index.js";
 
-import { GraphQLExceptionFilter } from "./graphql.exception-filter.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./graphql.module-definition.js";
 import { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
 import { configureQuerySchema } from "./utils/configure-query-schema.util.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
+import { toGraphQLError } from "./utils/to-graphql-error.util.js";
 
 // Nest skips these providers in Nest preview mode. The schema still builds in memory.
 const graphqlOptionsModule = {
   module: class GraphQLOptionsModule {},
   imports: [ConfigModule],
   providers: [
-    Logger,
-    GraphQLExceptionFilter,
     {
       provide: GRAPHQL_MODULE_OPTIONS,
       inject: [
@@ -56,7 +53,7 @@ const graphqlOptionsModule = {
       }),
     },
   ],
-  exports: [GRAPHQL_MODULE_OPTIONS, GraphQLExceptionFilter],
+  exports: [GRAPHQL_MODULE_OPTIONS],
 };
 
 /** Builds the application schema and starts Apollo once per Nest container. */
@@ -70,7 +67,6 @@ const graphqlOptionsModule = {
     GraphQLSchemaHost,
     ResolverDecoratorHost,
     ApolloServerService,
-    { provide: APP_FILTER, useExisting: GraphQLExceptionFilter },
   ],
   exports: [graphqlOptionsModule, GraphQLSchemaHost, ResolverDecoratorHost],
 })
@@ -80,7 +76,6 @@ export class GraphQLCoreModule implements OnModuleInit {
     private readonly graphQLSchemaHost: GraphQLSchemaHost,
     private readonly apolloServerService: ApolloServerService,
     private readonly discoveryService: DiscoveryService,
-    private readonly graphQLExceptionFilter: GraphQLExceptionFilter,
     @Inject(GRAPHQL_MODULE_OPTIONS)
     private readonly runtimeOptions: GraphQLModuleOptions | null,
   ) {}
@@ -106,13 +101,13 @@ export class GraphQLCoreModule implements OnModuleInit {
     });
 
     this.graphQLSchemaHost.schema = isolateDefaultValues(
-      prepareQuerySchema(schema, this.graphQLExceptionFilter),
+      prepareQuerySchema(schema, options.debug),
     );
     if (this.runtimeOptions) {
       await this.apolloServerService.start(
         options,
         this.graphQLSchemaHost.schema,
-        (error) => this.graphQLExceptionFilter.transform(error),
+        (error) => toGraphQLError(error, options.debug),
       );
     }
   }

@@ -16,7 +16,10 @@ import {
 import type { ExternalExceptionFilterContext } from "@nestjs/core/exceptions/external-exception-filter-context.js";
 import type { ExternalExceptionsHandler } from "@nestjs/core/exceptions/external-exceptions-handler.js";
 import { ExecutionContextHost } from "@nestjs/core/helpers/execution-context-host.js";
-import { ExternalContextCreator } from "@nestjs/core/helpers/external-context-creator.js";
+import {
+  ExternalContextCreator,
+  type ExternalContextOptions,
+} from "@nestjs/core/helpers/external-context-creator.js";
 import { ParamMetadata } from "@nestjs/core/helpers/interfaces/params-metadata.interface.js";
 import {
   CONTROLLER_ID_KEY,
@@ -32,6 +35,7 @@ import { Module } from "@nestjs/core/injector/module.js";
 import { Entrypoint } from "@nestjs/core/inspector/interfaces/entrypoint.interface.js";
 import { SerializedGraph } from "@nestjs/core/inspector/serialized-graph.js";
 import { GraphQLError, GraphQLResolveInfo } from "graphql";
+import { isObservable } from "rxjs";
 import { SubscriptionOptions } from "../decorators/subscription.decorator.js";
 import { createAsyncIterator } from "../utils/async-iterator.util.js";
 import { GqlParamtype } from "../enums/gql-paramtype.enum.js";
@@ -186,6 +190,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     const contextOptions = this.getContextOptions(resolver);
 
     if (isRequestScoped) {
+      const filtersEnabled = !contextOptions || contextOptions.filters;
       let creationErrorHandler: ExternalExceptionsHandler | null | undefined;
 
       const resolverCallback = async (...args: any[]) => {
@@ -225,7 +230,7 @@ export class ResolversExplorerService extends BaseExplorerService {
         } catch (err) {
           // Errors thrown by the handler pipeline were already routed
           // through the exception filters by the callback created above.
-          if (contextInstance) {
+          if (contextInstance || !filtersEnabled) {
             throw err;
           }
           // Otherwise, the resolver (or one of its request-scoped
@@ -271,6 +276,23 @@ export class ResolversExplorerService extends BaseExplorerService {
       return isPropertyResolver
         ? wrappedCallback
         : this.resolverDecoratorHost.decorate(wrappedCallback);
+    }
+
+    if (
+      this.canUseFastFieldResolver(
+        instance,
+        resolver.methodName,
+        contextOptions,
+      )
+    ) {
+      const resolverFn = prototype[resolver.methodName];
+      return (...args: unknown[]) => {
+        const result = resolverFn.apply(instance, args);
+        // Match Nest's handling of Observables without wrapping plain values.
+        return isObservable(result)
+          ? this.externalContextCreator.transformToResult(result)
+          : result;
+      };
     }
 
     const resolverCallback = this.externalContextCreator.create<
@@ -507,6 +529,24 @@ export class ResolversExplorerService extends BaseExplorerService {
     });
   }
 
+  /** Only singleton fields without Nest enhancers or decorated parameters can run directly. */
+  private canUseFastFieldResolver(
+    instance: object,
+    methodName: string,
+    options?: ExternalContextOptions,
+  ): boolean {
+    // An undefined options object keeps all Nest enhancers on for root handlers.
+    if (!options || options.guards || options.filters || options.interceptors) {
+      return false;
+    }
+    const params = Reflect.getMetadata(
+      PARAM_ARGS_METADATA,
+      instance.constructor,
+      methodName,
+    );
+    return !params || Object.keys(params).length === 0;
+  }
+
   private getContextOptions(resolver: ExtractedResolverMetadata) {
     // Root handlers and fields on root-named types keep all Nest enhancers.
     if (
@@ -517,7 +557,7 @@ export class ResolversExplorerService extends BaseExplorerService {
     }
     const enhancers = this.gqlOptions?.fieldResolverEnhancers ?? [];
     return {
-      filters: true,
+      filters: enhancers.includes("filters"),
       guards: enhancers.includes("guards"),
       interceptors: enhancers.includes("interceptors"),
     };
@@ -562,7 +602,8 @@ export class ResolversExplorerService extends BaseExplorerService {
         (!contextOptions || contextOptions.guards) && GUARDS_METADATA,
         (!contextOptions || contextOptions.interceptors) &&
           INTERCEPTORS_METADATA,
-        EXCEPTION_FILTERS_METADATA,
+        (!contextOptions || contextOptions.filters) &&
+          EXCEPTION_FILTERS_METADATA,
         params.length > 0 && PIPES_METADATA,
       ].filter(Boolean) as string[];
 

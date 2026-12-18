@@ -71,7 +71,7 @@ export class ApolloServerService implements OnModuleDestroy {
       ...config,
       path: this.applyGlobalPrefix(config.path ?? "/graphql", config),
     };
-    // Only GraphQLExceptionFilter consumes the Nest Boot debug setting.
+    // The debug setting belongs to Nest Boot error mapping.
     delete options.debug;
     const useGraphiQL = options.graphiql;
     let landingPagePlugin: ApolloServerPlugin;

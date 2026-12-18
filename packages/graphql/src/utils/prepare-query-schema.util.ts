@@ -1,8 +1,6 @@
-import { MapperKind, mapSchema } from "@graphql-tools/utils";
-import { HttpException } from "@nestjs/common";
+import { isPromise, MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
   defaultFieldResolver,
-  GraphQLError,
   type GraphQLFieldConfig,
   type GraphQLFieldResolver,
   type GraphQLSchema,
@@ -15,20 +13,39 @@ import {
   PREPARED_ARGS_EXTENSION,
   PREPARED_FIELD_ARGS,
 } from "../graphql.constants.js";
-import type { GraphQLExceptionFilter } from "../graphql.exception-filter.js";
 import type { FieldArgsTransform } from "../types/field-args-transform.type.js";
+import { toGraphQLError } from "./to-graphql-error.util.js";
+import { toGraphQLRequestError } from "./to-graphql-request-error.util.js";
+
+type Resolver = GraphQLFieldResolver<unknown, unknown>;
 
 /**
- * Runs subscription hooks and argument transforms before executing resolvers.
+ * Adds error mapping, argument preparation and subscription hooks to the schema.
  * @param schema - Executable schema after application transforms.
- * @param exceptionFilter - Maps field execution errors to GraphQL errors.
+ * @param debug - Whether to include internal error details.
  * @returns The executable schema with argument preparation.
  */
 export function prepareQuerySchema(
   schema: GraphQLSchema,
-  exceptionFilter: GraphQLExceptionFilter,
+  debug = true,
 ): GraphQLSchema {
   const hasSubscriptions = !!schema.getSubscriptionType();
+
+  // Nest applies application filters inside the resolver before errors reach here.
+  const fail = (error: unknown): never => {
+    throw toGraphQLError(error, debug);
+  };
+  const withErrors =
+    (resolver: Resolver): Resolver =>
+    (...args) => {
+      try {
+        // Keep plain fields synchronous, including Nest's fast field resolvers.
+        const result: unknown = resolver(...args);
+        return isPromise(result) ? Promise.resolve(result).catch(fail) : result;
+      } catch (error) {
+        return fail(error);
+      }
+    };
 
   /**
    * Composes argument preparation around the final resolver for a single field.
@@ -45,43 +62,36 @@ export function prepareQuerySchema(
       | FieldArgsTransform
       | undefined;
     if (!prepare && !hasSubscriptions) {
-      return field;
+      return field.resolve
+        ? { ...field, resolve: withErrors(field.resolve) }
+        : field;
     }
-    const execute: GraphQLFieldResolver<unknown, unknown> = async (
-      source,
-      args,
-      context,
-      info,
-    ) => {
-      try {
-        const subscription = SUBSCRIPTION_EXECUTIONS.get(context as object);
+    const execute = withErrors(async (source, args, context, info) => {
+      const subscription = SUBSCRIPTION_EXECUTIONS.get(context as object);
+      if (subscription?.cancelled) {
+        return null;
+      }
+      const hooks = subscription?.hooks;
+      if (hooks && subscriptionRoot && !info.path.prev) {
+        await hooks.onEvent(info);
         if (subscription?.cancelled) {
           return null;
         }
-        const hooks = subscription?.hooks;
-        if (hooks && subscriptionRoot && !info.path.prev) {
-          await hooks.onEvent(info);
-          if (subscription?.cancelled) {
-            return null;
-          }
-        }
-        const complete = hooks?.onField(info, args);
-        if (complete === false) {
-          return null;
-        }
-        const expanded =
-          PREPARED_FIELD_ARGS.get(info) ??
-          (prepare ? await prepare(args, info, field) : args);
-        if (prepare && subscription?.cancelled) {
-          return null;
-        }
-        const result: unknown = await resolve(source, expanded, context, info);
-        complete?.(result);
-        return result;
-      } catch (error) {
-        throw exceptionFilter.transform(error as Error);
       }
-    };
+      const complete = hooks?.onField(info, args);
+      if (complete === false) {
+        return null;
+      }
+      const expanded =
+        PREPARED_FIELD_ARGS.get(info) ??
+        (prepare ? await prepare(args, info, field) : args);
+      if (prepare && subscription?.cancelled) {
+        return null;
+      }
+      const result: unknown = await resolve(source, expanded, context, info);
+      complete?.(result);
+      return result;
+    });
     if (prepare) {
       return {
         ...field,
@@ -95,20 +105,7 @@ export function prepareQuerySchema(
             try {
               return await prepare(args, info, field);
             } catch (error) {
-              // Apollo defaults errors before execution to HTTP 500.
-              const failure = exceptionFilter.transform(error as Error);
-              if (
-                error instanceof HttpException ||
-                failure.extensions.code === "BAD_USER_INPUT"
-              ) {
-                const status =
-                  error instanceof HttpException ? error.getStatus() : 400;
-                throw new GraphQLError(failure.message, {
-                  nodes: info.fieldNodes,
-                  extensions: { http: { status }, ...failure.extensions },
-                });
-              }
-              throw failure;
+              throw toGraphQLRequestError(error, debug, info.fieldNodes);
             }
           },
         },
@@ -118,18 +115,24 @@ export function prepareQuerySchema(
       return { ...field, resolve: execute };
     }
     // Only subscription events need field hooks outside Apollo's execution pipeline.
+    const ordinary = field.resolve
+      ? withErrors(field.resolve)
+      : defaultFieldResolver;
     return {
       ...field,
       resolve(source, args, context, info) {
         return info.operation.operation === OperationTypeNode.SUBSCRIPTION
           ? execute(source, args, context, info)
-          : resolve(source, args, context, info);
+          : ordinary(source, args, context, info);
       },
     };
   }
 
   return mapSchema(schema, {
     [MapperKind.OBJECT_FIELD]: (field) => prepareField(field),
-    [MapperKind.SUBSCRIPTION_ROOT_FIELD]: (field) => prepareField(field, true),
+    [MapperKind.SUBSCRIPTION_ROOT_FIELD]: (field) => ({
+      ...prepareField(field, true),
+      subscribe: field.subscribe && withErrors(field.subscribe),
+    }),
   });
 }

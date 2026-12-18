@@ -26,7 +26,7 @@
     {
       "id": 3,
       "prompt": "Our Nest Boot resolver propagates NotFoundException. How can the GraphQL client get PROJECT_NOT_FOUND in extensions.code without translating the message?",
-      "expected_output": "Use the GraphQL exception filter contract.",
+      "expected_output": "Use the built-in GraphQL error mapping.",
       "files": [],
       "expectations": [
         "Routes the task to GraphQL error handling",
