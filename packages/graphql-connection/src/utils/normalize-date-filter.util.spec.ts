@@ -1,5 +1,5 @@
 import { REQUEST, RequestContext } from "@nest-boot/request-context";
-import { parseValue } from "graphql";
+import { parseConstValue } from "graphql";
 
 import type { ConnectionFieldOptions } from "../interfaces/index.js";
 import { createFilter } from "./create-filter.util.js";
@@ -59,16 +59,18 @@ describe("connection date-only filters", () => {
       $lt: "2026-09-24T16:00:00.000Z",
     };
     await withTimezoneOffset("-480", () => {
-      expect(Filter.parseValue(input)).toEqual({
+      expect(Filter.coerceInputValue(input)).toEqual({
         createdAt: expectedRange,
         updatedAt: expectedRange,
       });
-      expect(Filter.parseValue(JSON.stringify(input))).toEqual({
+      expect(Filter.coerceInputValue(JSON.stringify(input))).toEqual({
         createdAt: expectedRange,
         updatedAt: expectedRange,
       });
       expect(
-        Filter.parseLiteral(parseValue('{birthday: "2026-09-24"}')),
+        Filter.coerceInputLiteral?.(
+          parseConstValue('{birthday: "2026-09-24"}'),
+        ),
       ).toEqual({ owner: { birthday: expectedRange } });
     });
   });
@@ -82,7 +84,7 @@ describe("connection date-only filters", () => {
     async (offset, next) => {
       await withTimezoneOffset(offset, () => {
         expect(
-          Filter.parseValue({ updatedAt: { $lte: "2026-03-08" } }),
+          Filter.coerceInputValue({ updatedAt: { $lte: "2026-03-08" } }),
         ).toEqual({ updatedAt: { $lt: next } });
       });
     },
@@ -96,7 +98,7 @@ describe("connection date-only filters", () => {
     ["0000-02-29", "0000-03-01"],
     ["0099-12-31", "0100-01-01"],
   ])("preserves calendar boundaries and the year for %s", (date, next) => {
-    expect(Filter.parseValue({ updatedAt: date })).toEqual({
+    expect(Filter.coerceInputValue({ updatedAt: date })).toEqual({
       updatedAt: {
         $gte: `${date}T00:00:00.000Z`,
         $lt: `${next}T00:00:00.000Z`,
@@ -113,7 +115,7 @@ describe("connection date-only filters", () => {
     "keeps minute offsets exact across year boundaries: %s",
     async (offset, start, next) => {
       await withTimezoneOffset(offset, () => {
-        expect(Filter.parseValue({ updatedAt: "2026-01-01" })).toEqual({
+        expect(Filter.coerceInputValue({ updatedAt: "2026-01-01" })).toEqual({
           updatedAt: { $gte: start, $lt: next },
         });
       });
@@ -139,7 +141,7 @@ describe("connection date-only filters", () => {
   it("expands range end dates without overwriting compound constraints", async () => {
     await withTimezoneOffset("-480", () => {
       expect(
-        Filter.parseValue({
+        Filter.coerceInputValue({
           created_at: { $between: ["2026-09-01", "2026-09-24"] },
         }),
       ).toEqual({
@@ -149,7 +151,7 @@ describe("connection date-only filters", () => {
         ],
       });
       expect(
-        Filter.parseValue({
+        Filter.coerceInputValue({
           updatedAt: { $gt: "2026-09-24", $gte: "2026-09-01" },
         }),
       ).toEqual({
@@ -164,7 +166,7 @@ describe("connection date-only filters", () => {
   it("retains timestamp precision and leaves non-date fields and nulls unchanged", () => {
     const timestamp = "2026-09-24T14:30:00+08:00";
     expect(
-      Filter.parseValue({
+      Filter.coerceInputValue({
         updatedAt: { $lte: timestamp },
         name: "2026-09-24",
         count: { $between: [1, 2] },
@@ -177,7 +179,9 @@ describe("connection date-only filters", () => {
       createdAt: { $eq: null },
     });
     expect(
-      Filter.parseValue({ updatedAt: { $between: [timestamp, timestamp] } }),
+      Filter.coerceInputValue({
+        updatedAt: { $between: [timestamp, timestamp] },
+      }),
     ).toEqual({ updatedAt: { $gte: timestamp, $lte: timestamp } });
   });
 
@@ -187,20 +191,20 @@ describe("connection date-only filters", () => {
       $lt: "2026-09-25T00:00:00.000Z",
     };
     expect(
-      Filter.parseValue({
+      Filter.coerceInputValue({
         $or: [{ updatedAt: { $ne: "2026-09-24" } }, { name: "example" }],
       }),
     ).toEqual({ $or: [{ $not: { updatedAt: range } }, { name: "example" }] });
     expect(
-      Filter.parseValue({ updatedAt: { $in: ["2026-09-24", null] } }),
+      Filter.coerceInputValue({ updatedAt: { $in: ["2026-09-24", null] } }),
     ).toEqual({ $or: [{ updatedAt: range }, { updatedAt: { $eq: null } }] });
     expect(
-      Filter.parseValue({ $not: { birthday: { $nin: ["2026-09-24"] } } }),
+      Filter.coerceInputValue({ $not: { birthday: { $nin: ["2026-09-24"] } } }),
     ).toEqual({ $not: { owner: { $not: { $or: [{ birthday: range }] } } } });
   });
 
   it("uses UTC only without a timezone and isolates concurrent request contexts", async () => {
-    const parse = () => Filter.parseValue({ updatedAt: "2026-09-24" });
+    const parse = () => Filter.coerceInputValue({ updatedAt: "2026-09-24" });
     expect(parse()).toEqual({
       updatedAt: {
         $gte: "2026-09-24T00:00:00.000Z",
@@ -243,7 +247,7 @@ describe("connection date-only filters", () => {
       { $between: ["2026-09-01", "2026-09-24"], $gte: "2026-09-01" },
       { $unknown: "2026-09-24" },
     ]) {
-      expect(() => Filter.parseValue({ updatedAt: value })).toThrow();
+      expect(() => Filter.coerceInputValue({ updatedAt: value })).toThrow();
     }
   });
 
@@ -258,7 +262,7 @@ describe("connection date-only filters", () => {
   ])("rejects invalid timezone headers: %j", async (timezoneOffset) => {
     await expect(
       withTimezoneOffset(timezoneOffset, () =>
-        Filter.parseValue({ updatedAt: "2026-09-24" }),
+        Filter.coerceInputValue({ updatedAt: "2026-09-24" }),
       ),
     ).rejects.toThrow("Invalid X-Timezone-Offset header");
   });

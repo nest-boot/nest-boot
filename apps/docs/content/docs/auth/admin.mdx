@@ -3,7 +3,7 @@ title: "Administration"
 description: "Platform user administration, role and permission assignment, bans, session revocation, user impersonation, and cross-tenant workspace management."
 ---
 
-Setting `features: { admin: true }` in [`AuthModule`](/docs/auth/configuration) enables platform user administration (`AdminUserService`, `AdminUserResolver`), administrative session control and user impersonation (`AdminSessionResolver`), and independent [`SystemAccount`](/docs/auth/api-keys) management (`SystemAccountService`, `SystemAccountResolver`).
+Setting `features: { admin: { enabled: true } }` in [`AuthModule`](/docs/auth/configuration) enables platform user administration (`AdminUserService`, `AdminUserResolver`), administrative session control and user impersonation (`AdminSessionResolver`), and independent [`SystemAccount`](/docs/auth/api-keys) management (`SystemAccountService`, `SystemAccountResolver`).
 
 ```ts title="src/app/app.module.ts"
 import { Module } from "@nestjs/common";
@@ -13,7 +13,7 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 @Module({
   imports: [
     AuthModule.forRootAsync({
-      features: { admin: true, workspace: true },
+      features: { admin: { enabled: true }, workspace: { enabled: true } },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -25,7 +25,7 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 export class AppModule {}
 ```
 
-By default, users assigned the `admin` role (`user.adminRoles`, defaulting to `["admin"]`) receive all 23 built-in platform user permissions. You can also define narrower administrative roles (such as `support` with `["user:read", "session:read", "user:impersonate"]`) via `user.roles`.
+By default, users assigned the `admin` role (`features.user.adminRoles`, defaulting to `["admin"]`) receive all 23 built-in platform user permissions. You can also define narrower administrative roles (such as `support` with `["user:read", "session:read", "user:impersonate"]`) via `user.roles`.
 
 ## User CRUD, Roles, Permissions & Passwords
 
@@ -92,7 +92,7 @@ mutation StopImpersonation {
 
 1. **Required permissions**:
    - The caller must authenticate via an **active Cookie user session** holding `user:impersonate`.
-   - If the target user holds any role classified in `user.adminRoles` (default `["admin"]`), the caller **must also hold `user:impersonate-admin`**.
+   - If the target user holds any role classified in `features.user.adminRoles` (default `["admin"]`), the caller **must also hold `user:impersonate-admin`**.
    - Banned users cannot be impersonated (`ForbiddenException("Banned users cannot be impersonated")`).
 2. **Immediate request & cookie adoption**: `impersonateUser(id)` (`AdminUserService.impersonateUserSession(id)`) persists a dedicated `Session` for the target user with `Session.impersonatedBy` referencing the acting administrator, writes the new signed session cookie to the HTTP response, and immediately refreshes `RequestContext` (`@AuthUser()`, `@AuthSession()`, workspace membership, `AuthAbility`, and PostgreSQL RLS `app.auth.*` variables).
 3. **Audit visibility**: During impersonation, `currentSession { impersonatedById impersonatedBy { id name } }` exposes the acting administrator.
@@ -100,7 +100,7 @@ mutation StopImpersonation {
 
 ## Platform Workspace Administration
 
-When `features: { workspace: true }` is active, `WorkspaceResolver` and `WorkspaceService` expose cross-tenant platform workspace operations gated by `workspace:read-any`, `workspace:update-any`, and `workspace:delete-any`—usable by both human administrators and [`SystemApiKey`](/docs/auth/api-keys) credentials without requiring membership or an `X-Workspace` header:
+When `features: { workspace: { enabled: true } }` is active, `WorkspaceResolver` and `WorkspaceService` expose cross-tenant platform workspace operations gated by `workspace:read-any`, `workspace:update-any`, and `workspace:delete-any`—usable by both human administrators and [`SystemApiKey`](/docs/auth/api-keys) credentials without requiring membership or an `X-Workspace` header:
 
 ```graphql
 query ListAllPlatformWorkspaces {
@@ -160,7 +160,7 @@ query ListAllPlatformWorkspaces {
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `UserService.getUser` / `getUserByEmail`                               | `(idOrEmail: string) => Promise<User \| null>`                                    | Fetches a `User` within the caller's RLS and `user:read` scope.                         |
 | `UserService.getUserConnection` / `getUserCount`                       | `(args) => Promise<ConnectionResult<User> \| Count>`                              | Paginates or counts `User` records (`user:read`).                                       |
-| `UserService.isAdmin`                                                  | `(user: User) => boolean`                                                         | Returns `true` when `user.roles` intersects `user.adminRoles`.                          |
+| `UserService.isAdmin`                                                  | `(user: User) => boolean`                                                         | Returns `true` when `user.roles` intersects `features.user.adminRoles`.                          |
 | `AdminUserService.listRoles` / `listPermissions`                       | `() => UserRoleOption[] \| UserPermissionOption[]`                                | Lists platform roles or permissions with `{ grantable }` status.                        |
 | `AdminUserService.createUser`                                          | `(input: CreateUserOptions) => Promise<User>`                                     | Atomically creates a `User` and Argon2id credential `Account`.                          |
 | `AdminUserService.updateUser`                                          | `(user: User \| string, input: UpdateUserOptions) => Promise<User>`               | Updates `name`, `image`, `email`, or `emailVerified`.                                   |

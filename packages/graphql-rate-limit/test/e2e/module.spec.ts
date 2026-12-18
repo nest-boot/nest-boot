@@ -1,23 +1,11 @@
-import {
-  Args,
-  Field,
-  type FieldComplexityEstimatorArgs,
-  GraphQLModule,
-  ID,
-  InputType,
-  Int,
-  Mutation,
-  ObjectType,
-  Query,
-  Resolver,
-} from "@nest-boot/graphql";
-import { type DynamicModule, type INestApplication } from "@nestjs/common";
+import { GraphQLModule, Mutation, Query, Resolver } from "@nest-boot/graphql";
+import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
 
-import { Complexity } from "../../src/decorators/index.js";
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
+import { createApp } from "../rate-limit-app.fixture.js";
 
 interface GraphQLResponse {
   data?: { hello: string };
@@ -28,179 +16,6 @@ interface GraphQLResponse {
       actualQueryCost: number;
     };
   };
-}
-
-@InputType()
-class SkillOwnerInput {
-  @Field(() => String)
-  type!: string;
-}
-
-@InputType()
-class CreateSkillInput {
-  @Field(() => SkillOwnerInput)
-  owner!: SkillOwnerInput;
-}
-
-@InputType()
-class CreateDetailedSkillInput {
-  @Field(() => SkillOwnerInput)
-  owner!: SkillOwnerInput;
-
-  @Field(() => String)
-  name!: string;
-}
-
-const createSkillResolver = vi.fn(() => "skill-1");
-
-@ObjectType()
-class MutationDetails {
-  @Field(() => String)
-  message!: string;
-}
-
-@ObjectType()
-class MutationPayload {
-  @Field(() => String)
-  status!: string;
-
-  @Field(() => MutationDetails, { complexity: 2 })
-  details!: MutationDetails;
-}
-
-@ObjectType()
-class ReportSummary {
-  static readonly complexity = 5;
-
-  @Field(() => String, { complexity: 2 })
-  title!: string;
-}
-
-@ObjectType()
-class WeightedSummary {
-  @Field(() => String, { complexity: 2 })
-  title!: string;
-
-  static complexity({
-    args,
-    childComplexity,
-    resolved,
-  }: FieldComplexityEstimatorArgs<WeightedSummary>): number | undefined {
-    if (args.weighted === true) {
-      return resolved
-        ? (resolved.result?.title.length ?? 0)
-        : 5 + childComplexity;
-    }
-  }
-}
-
-@Resolver()
-class TestResolver {
-  @Query(() => String)
-  hello(): string {
-    return "world";
-  }
-
-  @Query(() => String, {
-    complexity: ({ args, childComplexity, resolved }) => {
-      const weight = (args.weight as number | undefined) ?? 0;
-      return resolved
-        ? Math.min(weight, resolved.result?.length ?? 0)
-        : weight + childComplexity;
-    },
-  })
-  weighted(@Args("weight", { type: () => Int }) weight: number): string {
-    return String(weight);
-  }
-
-  @Query(() => ReportSummary)
-  reportSummary(): ReportSummary {
-    return { title: "Summary" };
-  }
-
-  @Query(() => [ReportSummary])
-  reportSummaries(): ReportSummary[] {
-    return [this.reportSummary()];
-  }
-
-  @Query(() => WeightedSummary)
-  weightedSummary(
-    @Args("weighted", { type: () => Boolean }) _weighted: boolean,
-  ): WeightedSummary {
-    return { title: "abc" };
-  }
-
-  @Mutation(() => ReportSummary)
-  refreshSummary(): ReportSummary {
-    return this.reportSummary();
-  }
-
-  @Mutation(() => ReportSummary, { mutationComplexity: 4 })
-  refreshSummaryWithCustomBase(): ReportSummary {
-    return this.reportSummary();
-  }
-
-  @Mutation(() => WeightedSummary)
-  refreshWeightedSummary(
-    @Args("weighted", { type: () => Boolean }) weighted: boolean,
-  ): WeightedSummary {
-    return this.weightedSummary(weighted);
-  }
-
-  @Mutation(() => Boolean)
-  updateStatus(): boolean {
-    return true;
-  }
-
-  @Mutation(() => MutationPayload)
-  updateRecord(): MutationPayload {
-    return { status: "updated", details: { message: "saved" } };
-  }
-
-  @Mutation(() => Boolean, { complexity: 3 })
-  updateWithExplicitCost(): boolean {
-    return true;
-  }
-
-  @Mutation(() => Boolean, { mutationComplexity: 0, complexity: 3 })
-  updateWithZeroBase(): boolean {
-    return true;
-  }
-
-  @Mutation(() => Boolean, { complexity: 9 })
-  @Complexity({ value: 2, multipliers: ["weight"] })
-  updateWithDirective(
-    @Args("weight", { type: () => Int }) _weight: number,
-  ): boolean {
-    return true;
-  }
-
-  @Mutation(() => Int, {
-    complexity: ({ resolved }) => {
-      if (!resolved) {
-        return 7;
-      }
-      return typeof resolved.result === "number" ? resolved.result : 0;
-    },
-  })
-  updateWithResolvedCost(): number {
-    return 3;
-  }
-
-  @Mutation(() => ID)
-  createSkill(
-    @Args("input", { type: () => CreateSkillInput }) _input: CreateSkillInput,
-  ): string {
-    return createSkillResolver();
-  }
-
-  @Mutation(() => ID)
-  createDetailedSkill(
-    @Args("input", { type: () => CreateDetailedSkillInput })
-    _input: CreateDetailedSkillInput,
-  ): string {
-    return createSkillResolver();
-  }
 }
 
 describe("GraphQLRateLimitModule - e2e", () => {
@@ -317,6 +132,16 @@ describe("GraphQLRateLimitModule - e2e", () => {
     });
   });
 
+  it("rejects negative directive costs before adding the mutation base", async () => {
+    const response = await request(defaultApp.getHttpServer())
+      .post("/graphql")
+      .send({ query: "mutation { updateWithDirective(weight: -1) }" })
+      .expect(400);
+    expect(response.body).toMatchObject({
+      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+    });
+  });
+
   it("uses numeric and callback defaults from field complexity metadata", async () => {
     const http = request(defaultApp.getHttpServer());
 
@@ -429,23 +254,31 @@ describe("GraphQLRateLimitModule - e2e", () => {
   });
 
   it("charges a mutation base only at the operation root", async () => {
+    @Resolver()
+    class NestedMutationResolver {
+      @Query(() => Boolean)
+      mutationFields() {
+        return { update: true };
+      }
+      @Mutation(() => Boolean)
+      update() {
+        return true;
+      }
+    }
     const module = await Test.createTestingModule({
+      providers: [NestedMutationResolver],
       imports: [
         GraphQLModule.forRoot({
-          autoSchemaFile: false,
+          autoSchemaFile: true,
           graphiql: false,
-          typeDefs: /* GraphQL */ `
-            type Query {
-              mutationFields: Mutation!
+          transformSchema(schema) {
+            // Exercise the mutation root type as a nested selection of a query.
+            const query = schema.getQueryType();
+            const mutation = schema.getMutationType();
+            if (query && mutation) {
+              query.getFields().mutationFields.type = mutation;
             }
-
-            type Mutation {
-              update: Boolean!
-            }
-          `,
-          resolvers: {
-            Query: { mutationFields: () => ({ update: true }) },
-            Mutation: { update: () => true },
+            return schema;
           },
         }),
         GraphQLRateLimitModule.forRoot({}),
@@ -495,118 +328,4 @@ describe("GraphQLRateLimitModule - e2e", () => {
       extensions: { code: "TOO_MANY_REQUESTS" },
     });
   });
-
-  it("preserves Apollo responses for invalid variables and unresolved operations without calling resolvers or charging points", async () => {
-    createSkillResolver.mockClear();
-    const baselineApp = await createApp();
-    const rateLimitedApp = await createApp(
-      GraphQLRateLimitModule.forRoot({
-        maxComplexity: 10,
-        defaultComplexity: 10,
-        maximumAvailable: 10,
-        restoreRate: 1,
-        getId: () => "client",
-      }),
-    );
-    apps.push(baselineApp, rateLimitedApp);
-    const baselineHttp = request(baselineApp.getHttpServer());
-    const rateLimitedHttp = request(rateLimitedApp.getHttpServer());
-    const createSkillMutation = /* GraphQL */ `
-      mutation CreateSkill($input: CreateSkillInput!) {
-        createSkill(input: $input)
-      }
-    `;
-    const createDetailedSkillMutation = /* GraphQL */ `
-      mutation CreateDetailedSkill($input: CreateDetailedSkillInput!) {
-        createDetailedSkill(input: $input)
-      }
-    `;
-
-    for (const payload of [
-      { query: createSkillMutation, variables: { input: {} } },
-      { query: createDetailedSkillMutation, variables: { input: {} } },
-      { query: createSkillMutation, variables: {} },
-      { query: createSkillMutation, variables: { input: null } },
-      {
-        query:
-          "query ($first: Int!, $second: Int!) { a: weighted(weight: $first) b: weighted(weight: $second) }",
-        variables: {},
-      },
-      {
-        query:
-          "mutation Update($include: Boolean!) { updateStatus @include(if: $include) }",
-        variables: { include: null },
-      },
-      { query: "query First { hello } query Second { hello }" },
-      { query: "query First { hello }", operationName: "Missing" },
-    ]) {
-      const [baseline, rateLimited] = await Promise.all([
-        baselineHttp.post("/graphql").send(payload),
-        rateLimitedHttp.post("/graphql").send(payload),
-      ]);
-
-      expect(rateLimited.status).toBe(400);
-      expect(rateLimited.status).toBe(baseline.status);
-      expect(rateLimited.body).toEqual(baseline.body);
-    }
-
-    const multiErrorResponse = await rateLimitedHttp
-      .post("/graphql")
-      .send({ query: createDetailedSkillMutation, variables: { input: {} } })
-      .expect(400);
-    expect((multiErrorResponse.body as GraphQLResponse).errors).toMatchObject([
-      {
-        message:
-          'Variable "$input" got invalid value {}; Field "name" of required type "String!" was not provided.',
-        extensions: { code: "BAD_USER_INPUT" },
-      },
-      {
-        message:
-          'Variable "$input" got invalid value {}; Field "owner" of required type "SkillOwnerInput!" was not provided.',
-        extensions: { code: "BAD_USER_INPUT" },
-      },
-    ]);
-
-    expect(createSkillResolver).not.toHaveBeenCalled();
-
-    const validResponse = await rateLimitedHttp
-      .post("/graphql")
-      .send({ query: "{ hello }" })
-      .expect(200);
-    expect(validResponse.body).toMatchObject({
-      data: { hello: "world" },
-      extensions: {
-        cost: {
-          requestedQueryCost: 10,
-          actualQueryCost: 10,
-        },
-      },
-    });
-  });
-
-  /**
-   * Returns initialized test application and its exposed dependencies.
-   * @param rateLimitModule - Optional GraphQL rate-limit module registration to test.
-   * @returns Initialized test application and its exposed dependencies.
-   */
-  async function createApp(
-    rateLimitModule?: DynamicModule,
-  ): Promise<INestApplication> {
-    const imports: DynamicModule[] = [
-      GraphQLModule.forRoot({
-        autoSchemaFile: true,
-        graphiql: false,
-      }),
-    ];
-    if (rateLimitModule) {
-      imports.push(rateLimitModule);
-    }
-    const moduleRef = await Test.createTestingModule({
-      imports,
-      providers: [TestResolver],
-    }).compile();
-    const app = moduleRef.createNestApplication();
-    await app.init();
-    return app;
-  }
 });

@@ -9,7 +9,7 @@ export function assertAuthPermissionSubset(
   permissions: readonly string[],
   allowedPermissions: readonly string[],
   option: string,
-  allowedOption = "apiKey.allowedPermissions",
+  allowedOption: string,
 ): void {
   const allowedPermissionSet = new Set(allowedPermissions);
   const disallowedPermissions = permissions.filter(

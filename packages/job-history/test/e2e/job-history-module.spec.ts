@@ -181,6 +181,12 @@ it.each([true, false])(
         );
       }
       expect(schema.getType("Job")).toBeDefined();
+      const status = schema.getType("JobStatus");
+      assert(isEnumType(status));
+      expect(status.coerceOutputValue("waiting-children")).toBe(
+        "WAITING_CHILDREN",
+      );
+      expect(status.coerceOutputValue("unknown")).toBe("UNKNOWN");
       const orderField = schema.getType("JobOrderField");
       expect(
         orderField && isEnumType(orderField)
@@ -283,7 +289,6 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       GraphQLModule.forRoot({
         autoSchemaFile: true,
         graphiql: false,
-        include: [JobHistoryModule],
       }),
       ReExportedJobHistoryModule,
     ],

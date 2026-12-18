@@ -35,6 +35,6 @@ import { collectCustomFieldOwners } from "./utils/collect-custom-field-owners.ut
     CustomFieldRetentionService,
     CustomFieldService,
   ],
-  exports: [CustomFieldService],
+  exports: [CustomFieldService, CUSTOM_FIELD_OWNERS],
 })
 export class CustomFieldCoreModule {}

@@ -1,0 +1,118 @@
+import type { Abstract } from "@nestjs/common";
+import { Injectable } from "@nestjs/common";
+import { isUndefined } from "@nestjs/common/utils/shared.utils.js";
+import {
+  GraphQLBoolean,
+  GraphQLEnumType,
+  GraphQLFloat,
+  GraphQLInt,
+  GraphQLList,
+  GraphQLNonNull,
+  GraphQLNullableType,
+  GraphQLScalarType,
+  GraphQLString,
+  GraphQLType,
+} from "graphql";
+
+import type { ScalarsTypeMap } from "../../interfaces/scalars-type-map.interface.js";
+import { GraphQLISODateTime } from "../../scalars/iso-date.scalar.js";
+import { GraphQLTimestamp } from "../../scalars/timestamp.scalar.js";
+import type { DateScalarMode } from "../../types/date-scalar-mode.type.js";
+import type { GqlTypeReference } from "../../types/gql-type-reference.type.js";
+import type { NumberScalarMode } from "../../types/number-scalar-mode.type.js";
+import type { TypeOptions } from "../../types/type-options.type.js";
+import { DefaultNullableConflictError } from "../errors/default-nullable-conflict.error.js";
+import { InvalidNullableOptionError } from "../errors/invalid-nullable-option.error.js";
+
+@Injectable()
+export class TypeMapperService {
+  mapToLeafType(
+    typeRef: GqlTypeReference,
+    scalarsMap: ScalarsTypeMap[] = [],
+    dateScalarMode: DateScalarMode = "isoDate",
+    numberScalarMode: NumberScalarMode = "float",
+  ): GraphQLScalarType | GraphQLEnumType | undefined {
+    if (
+      typeRef instanceof GraphQLScalarType ||
+      typeRef instanceof GraphQLEnumType
+    ) {
+      return typeRef;
+    }
+    const scalarHost = scalarsMap.find((item) => item.type === typeRef);
+    if (scalarHost) {
+      return scalarHost.scalar;
+    }
+    const dateScalar =
+      dateScalarMode === "timestamp" ? GraphQLTimestamp : GraphQLISODateTime;
+    const numberScalar =
+      numberScalarMode === "float" ? GraphQLFloat : GraphQLInt;
+
+    const typeScalarMapping = new Map<Abstract<object>, GraphQLScalarType>([
+      [String, GraphQLString],
+      [Number, numberScalar],
+      [Boolean, GraphQLBoolean],
+      [Date, dateScalar],
+    ]);
+    return typeScalarMapping.get(typeRef as Abstract<object>);
+  }
+
+  mapToGqlType<T extends GraphQLType = GraphQLType>(
+    hostType: string,
+    typeRef: T,
+    options: TypeOptions,
+  ): T {
+    this.validateTypeOptions(hostType, options);
+    let graphqlType: GraphQLType = typeRef;
+
+    if (options.isArray) {
+      graphqlType = this.mapToGqlList(
+        graphqlType,
+        options.arrayDepth ?? 1,
+        this.hasArrayOptions(options),
+      );
+    }
+
+    const isNotNullable = !options.nullable || options.nullable === "items";
+    return isNotNullable
+      ? (new GraphQLNonNull(graphqlType as GraphQLNullableType) as unknown as T)
+      : (graphqlType as T);
+  }
+
+  private validateTypeOptions(hostType: string, options: TypeOptions) {
+    if (!options.isArray && this.hasArrayOptions(options)) {
+      throw new InvalidNullableOptionError(hostType, options.nullable);
+    }
+
+    if (!isUndefined(options.defaultValue) && options.nullable === "items") {
+      throw new DefaultNullableConflictError(
+        hostType,
+        options.defaultValue,
+        options.nullable,
+      );
+    }
+    return true;
+  }
+
+  private mapToGqlList<T extends GraphQLType = GraphQLType>(
+    targetType: T,
+    depth: number,
+    nullable: boolean,
+  ): GraphQLList<T> {
+    const targetTypeNonNull = nullable
+      ? targetType
+      : new GraphQLNonNull(targetType as GraphQLNullableType);
+
+    if (depth === 0) {
+      return targetType as GraphQLList<T>;
+    }
+    return this.mapToGqlList<T>(
+      new GraphQLList(targetTypeNonNull) as unknown as T,
+      depth - 1,
+      nullable,
+    );
+  }
+
+  private hasArrayOptions(options: TypeOptions) {
+    return options.nullable === "items" || options.nullable === "itemsAndList";
+  }
+}

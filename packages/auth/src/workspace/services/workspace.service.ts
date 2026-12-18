@@ -569,7 +569,8 @@ export class WorkspaceService {
 
   private get creatorRole(): string {
     return (
-      this.authOptions.workspace?.creatorRole ?? DEFAULT_WORKSPACE_CREATOR_ROLE
+      this.authOptions.features?.workspace?.creatorRole ??
+      DEFAULT_WORKSPACE_CREATOR_ROLE
     );
   }
 }

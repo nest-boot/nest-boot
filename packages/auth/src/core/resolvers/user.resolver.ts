@@ -1,5 +1,6 @@
-import { Args, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+import { Args, Info, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
 import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
+import type { GraphQLResolveInfo } from "graphql";
 
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { AccountConnection } from "../dtos/account.connection.js";
@@ -19,14 +20,18 @@ export class UserResolver {
   /**
    * Resolves grants supported by the current GraphQL permission catalog.
    * @param user - Identity or credential whose stored grants are being presented.
+   * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
   @ResolveField(() => [UserPermission], {
     description:
       "Explicit platform permission grants stored on this user account.",
   })
-  permissions(@Parent() user: User): UserPermission[] {
-    return filterPermissionValues(user.permissions, UserPermission);
+  permissions(
+    @Parent() user: User,
+    @Info() info: Pick<GraphQLResolveInfo, "returnType">,
+  ): string[] {
+    return filterPermissionValues(user.permissions, info.returnType);
   }
 
   /**

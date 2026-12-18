@@ -12,7 +12,6 @@ import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-op
 import * as assertCurrentUserUtil from "../../src/core/utils/assert-current-user.util.js";
 import * as assertCurrentWorkspaceUtil from "../../src/core/utils/assert-current-workspace.util.js";
 import * as assertCurrentWorkspaceMemberUtil from "../../src/core/utils/assert-current-workspace-member.util.js";
-import { resolveApiKeyOptions } from "../../src/core/utils/resolve-api-key-options.util.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { createTestAuthContext } from "./auth-context.fixture.js";
@@ -111,10 +110,7 @@ export function apiKeyTest(
  * @returns Test service and its mocked dependencies.
  */
 export function createService(
-  configuration: Pick<
-    AuthModuleOptions,
-    "features" | "apiKey" | "user" | "workspace" | "buildAbility"
-  > = {},
+  configuration: Pick<AuthModuleOptions, "features" | "buildAbility"> = {},
 ) {
   const writeQuery: Record<"update" | "where" | "returning" | "execute", Mock> =
     {
@@ -153,10 +149,10 @@ export function createService(
   } as unknown as Mocked<EntityManager>;
   em.persist.mockReturnValue(em);
   em.transactional.mockImplementation(async (callback) => await callback(em));
-  const options = {
+  const options: AuthModuleOptions = {
     ...configuration,
-    features: { workspace: true, ...configuration.features },
-  } as unknown as AuthModuleOptions;
+    features: { workspace: { enabled: true }, ...configuration.features },
+  };
   const authorization = {
     assertCurrentUser: vi
       .spyOn(assertCurrentUserUtil, "assertCurrentUser")
@@ -173,11 +169,7 @@ export function createService(
       .spyOn(abilityHelpers, "authorize")
       .mockImplementation(vi.fn()),
   };
-  const featureOptions = withAuthTestFeatures(options);
-  const resolvedOptions: AuthModuleOptions = {
-    ...featureOptions,
-    apiKey: resolveApiKeyOptions(featureOptions.apiKey),
-  };
+  const resolvedOptions = withAuthTestFeatures(options);
   const userService = new UserApiKeyService(
     testRepositories(em).apiKey,
     em,

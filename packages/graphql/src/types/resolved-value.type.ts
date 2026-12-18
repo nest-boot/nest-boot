@@ -1,6 +1,5 @@
-import type { ReturnTypeFuncValue } from "@nestjs/graphql";
-
-import type { NativeFieldOptions } from "./native-field-options.type.js";
+import type { FieldOptionsExtractor } from "./field-options-extractor.type.js";
+import type { ReturnTypeFuncValue } from "./return-type-func-value.type.js";
 
 export type ResolvedValue<T extends ReturnTypeFuncValue> =
-  NativeFieldOptions<T>["defaultValue"];
+  FieldOptionsExtractor<T>["defaultValue"];

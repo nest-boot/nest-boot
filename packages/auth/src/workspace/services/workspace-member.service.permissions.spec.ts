@@ -255,14 +255,16 @@ describe("permission management", () => {
       "workspace:delete",
     ];
     const options = {
-      features: { workspace: true },
-      workspace: {
-        permissions,
-        creatorRole: "founder",
-        roles: {
-          founder: permissions,
-          admin: ["workspace-member:write", "workspace:update"],
-          custom: [],
+      features: {
+        workspace: {
+          enabled: true,
+          permissions,
+          creatorRole: "founder",
+          roles: {
+            founder: permissions,
+            admin: ["workspace-member:write", "workspace:update"],
+            custom: [],
+          },
         },
       },
     };
@@ -355,8 +357,8 @@ describe("permission management", () => {
                   ? DEFAULT_WORKSPACE_ROLES[
                       role as keyof typeof DEFAULT_WORKSPACE_ROLES
                     ]
-                  : options.workspace.roles[
-                      role as keyof typeof options.workspace.roles
+                  : options.features.workspace.roles[
+                      role as keyof typeof options.features.workspace.roles
                     ];
               expect(() => {
                 assertCanGrantPermissions(

@@ -48,33 +48,37 @@ Core runtime coordination lives directly under `core`, including provider regist
 
 ## Optional administration and credentials
 
-Administration, workspaces and API keys are independent startup features, all disabled by default. User and workspace key scopes also require explicit activation:
+Register `AuthModule.forRoot()` or `AuthModule.forRootAsync()` once in the application root, including when using the default GraphQL enums. Feature modules import the static `AuthModule` to inject services. Declare roles, permissions and OAuth scopes in `features` so Auth can register entities and enums before the runtime settings factory runs.
 
 ```typescript
 AuthModule.forRoot({
   features: {
-    admin: true,
-    workspace: true,
-    apiKey: { enabled: true, user: true, system: true, workspace: true },
+    user: {
+      roles: { user: ["user-api-key:read", "user-api-key:write"] },
+    },
+    admin: { enabled: true },
+    workspace: { enabled: true },
+    apiKey: {
+      user: { enabled: true },
+      workspace: { enabled: true },
+      system: { enabled: true },
+    },
   },
 });
 ```
 
-`features.admin` registers user/session administration and independent system accounts. `features.apiKey.enabled` is the master switch. User keys require `features.apiKey.user: true`; workspace keys additionally require `features.workspace` and `features.apiKey.workspace: true`. System-account authentication requires the master switch and `features.apiKey.system: true`, and defaults to false independently of `features.admin`. System-account/key management APIs additionally require administration. Enabling APIs does not grant actor permissions: configure roles as before. The example explicitly enables its features and grants ordinary users personal key read/write permissions.
+User identity is always enabled. Each API-key owner has an independent switch. Workspace keys require workspace support. System keys can authenticate without administration, while system account and key management require `features.admin.enabled`. Grant permissions separately through roles or direct assignments.
 
 System-only applications register SystemAccount and ApiKey for authentication without exposing system-account GraphQL types or management endpoints. Provision credentials through a trusted application command and use them on application-owned APIs; built-in user/system management APIs stay disabled until administration is enabled.
 
 Disabled features register no corresponding services, GraphQL operations or persistence tables. Basic registration, sign-in, user self-service and sessions remain available. AuthModule registers the enabled entity classes and API-key schema; direct ORM consumers select the required models explicitly.
 
-The former `apiKey.member.*` configuration is removed; use `apiKey.workspace.*`. System credential configuration uses `apiKey.system.*` in place of `apiKey.systemAccount.*`. WorkspaceMember credential services and mutation names retain `WorkspaceApiKey` naming.
-
 ## Optional workspaces
 
 Workspace features are disabled by default. Enable them with
-`AuthModule.forRoot({ features: { workspace: true } })`, or pass the same `features` object alongside `useFactory` in `forRootAsync()`.
+`AuthModule.forRoot({ features: { workspace: { enabled: true } } })`, or pass the same `features` object alongside `useFactory` in `forRootAsync()`.
 
-This is a startup setting. Use a fresh process when changing feature modes,
-because Nest GraphQL retains type and resolver metadata for the process lifetime.
+Each Nest application builds its own schema and permission catalogs at startup.
 
 AuthModule automatically registers its enabled entities through `DatabaseModule`.
 Use `nb database migration` and `nb database schema`
@@ -85,10 +89,10 @@ For direct ORM consumers, `entities` and `workspaceEntities` contain the complet
 Disabled applications expose no workspace/member/invitation/member-key GraphQL APIs
 or user workspace/invitation relation fields. Their middleware ignores workspace
 selectors and grants no workspace permissions. Independently enabled user or system-account keys remain available.
-`apiKey.workspace` configuration requires workspace features. Workspace services resolve
+`features.apiKey.workspace` configuration requires workspace features. Workspace services resolve
 to `null` when disabled and should only be injected by applications enabling the feature.
 
-Existing applications must set `features.workspace: true` before generating migrations
+Existing applications must set `features.workspace.enabled` before generating migrations
 to retain workspace tables. `User.members` was removed to prevent automatic discovery
 of optional entities; use `WorkspaceMemberService` for membership queries.
 
@@ -127,7 +131,7 @@ each with its own permission enum and concrete identity field. They do not
 inherit ORM state or expose stored credential hashes.
 
 `AuthModule` registers the core entities through `DatabaseModule` automatically and
-includes workspace models when `features.workspace` is true. Use the application's
+includes workspace models when `features.workspace.enabled` is true. Use the application's
 `nb database` commands for schema and migration operations. No separate
 `mikro-orm.config.ts` is needed. Direct MikroORM consumers register the required entity classes and native API-key schema explicitly. All Auth models share the application database schema; Auth does not read database environment configuration or configure SQL search paths.
 
@@ -263,9 +267,9 @@ connection definition is required. Its GraphQL transport exposes these connectio
       direct service injection cannot bypass Resolver or Controller metadata.
       Authentication middleware primitives remain internal identity-resolution
       paths rather than privileged business operations.
-- [x] Make lifecycle roles explicit with `user.defaultRole`,
-      `user.adminRoles`, `workspace.defaultRole`, and
-      `workspace.creatorRole`. Validate every configured lifecycle role at
+- [x] Make lifecycle roles explicit with `features.user.defaultRole`,
+      `features.user.adminRoles`, `features.workspace.defaultRole`, and
+      `features.workspace.creatorRole`. Validate every configured lifecycle role at
       startup and use it throughout User, Workspace, API Key, guard, and adapter
       paths.
 - [x] Add the remaining regression tests for over-privileged API-key creation
@@ -315,7 +319,7 @@ the authenticated `{ user, session }` pair; `listCurrentUserSessions()` replaces
 Better Auth API names, configuration keys, and input properties are unchanged.
 
 User creation, profile/password/role/permission administration, bans, and identity
-impersonation live in `AdminUserService` (registered only when `features.admin` is true),
+impersonation live in `AdminUserService` (registered only when `features.admin.enabled` is true),
 while `UserService` retains core RLS-scoped user queries, password policy, and
 effective permission inspection.
 `WorkspaceMemberService` owns member lookups, pagination, profile updates, roles,
@@ -661,11 +665,10 @@ creating, and canceling workspace invitations; it does not grant member writes.
 Accepting or rejecting one's own invitation requires the recipient's user session,
 not invitation management permission.
 
-Configure these independently with `apiKey.user` and `apiKey.workspace`, each
+Configure these independently with `features.apiKey.user` and `features.apiKey.workspace`, each
 containing `defaultPermissions` and `allowedPermissions`. Defaults are empty;
 omitted allowlists permit the scope's catalog, while `allowedPermissions: []` permits no explicit selections. Empty key `permissions` inherit the owner's complete grants.
 User keys support both catalogs; member keys only support workspace grants.
-The former flat API-key settings are rejected with a migration message.
 
 Module permission catalogs and role maps extend built-in defaults. Same-name
 role grants are merged; custom permissions are not automatically granted to
@@ -900,7 +903,7 @@ mutation {
 }
 ```
 
-Create its credential with `createSystemApiKey(input: { systemAccountId, name, permissions })` and send the returned plaintext as `Authorization: Bearer <key>`. The plaintext is returned once; metadata queries never return its hash or plaintext. The default prefix is `sys_`, configurable through `apiKey.system.defaultPrefix`. Its `allowedPermissions` and `defaultPermissions` follow the existing scoped configuration shape.
+Create its credential with `createSystemApiKey(input: { systemAccountId, name, permissions })` and send the returned plaintext as `Authorization: Bearer <key>`. The plaintext is returned once; metadata queries never return its hash or plaintext. The default prefix is `sys_`, configurable through `features.apiKey.system.defaultPrefix`. Its `allowedPermissions` and `defaultPermissions` follow the existing scoped configuration shape.
 
 Omitting `systemAccountId` creates an account with the key's name and normalized
 grants in the same transaction. This requires both `system-account:write` and

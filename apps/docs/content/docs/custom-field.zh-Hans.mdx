@@ -23,7 +23,7 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 
 `CustomFieldModule` 提供字段定义的查询和变更操作，并为 `HasCustomFields` 提供共享的字段解析器。GraphQL 宿主实体使用 `mixinCustomFields` 后，即可查询 `customField` 和 `customFields`。所有宿主共享核心模块中的服务、`CustomFieldDefinition` 实体注册和定时清理任务。
 
-Nest Boot 在生成 schema 前，根据各模块通过 `forFeature()` 注册的宿主设置 `CustomFieldOwnerType` 的成员。例如，`Issue` 和 `Project` 对应 `ISSUE` 和 `PROJECT`。生成的 SDL 和直接调用 `GraphQLSchemaFactory.create()` 得到的 schema 都反映当前注册结果。
+Nest Boot 在生成 schema 前，根据各模块通过 `forFeature()` 注册的宿主设置 `CustomFieldOwnerType` 的成员。例如，`Issue` 和 `Project` 对应 `ISSUE` 和 `PROJECT`。生成的 SDL 和运行时 schema 都反映当前应用的注册结果。
 
 ```typescript title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";

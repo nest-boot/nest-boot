@@ -1,5 +1,6 @@
 import { AuthModule } from "@nest-boot/auth";
 import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { QueueModule } from "@nest-boot/queue";
 import { RequestContextModule } from "@nest-boot/request-context";
@@ -7,6 +8,7 @@ import { Module } from "@nestjs/common";
 import { DiscoveryModule } from "@nestjs/core";
 
 import { Job } from "./entities/job.entity.js";
+import { jobStatusEnum } from "./enums/job-status.enum.js";
 import { CleanupJob } from "./jobs/cleanup.job.js";
 import { SyncJob } from "./jobs/sync.job.js";
 import { CleanupProcessor } from "./processors/cleanup.processor.js";
@@ -20,6 +22,7 @@ import { JobVisibilityService } from "./services/job-visibility.service.js";
 /** Singleton core module hosting job queue, processor, and service. */
 @Module({
   imports: [
+    GraphQLModule.forFeature({ enums: [jobStatusEnum] }),
     DiscoveryModule,
     QueueModule,
     AuthModule,

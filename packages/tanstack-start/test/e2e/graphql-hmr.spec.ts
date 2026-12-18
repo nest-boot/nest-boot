@@ -13,13 +13,14 @@ const createGraphQLProject = async () => {
       join(directory, "server.ts"),
       `export default { fetch: () => new Response("${page}") };`,
     );
-  const writeModel = (field: string, status: string) =>
+  const writeModel = (field: string, status: string, archive = true) =>
     writeFile(
       join(root, "model.ts"),
       `
       import { Field, ObjectType } from "@nest-boot/graphql";
-      import { Status, setStatuses } from "./state.js";
-      setStatuses([{ name: "${status}", value: "current", description: "Current status." }]);
+      import { Status } from "./state.js";
+      export const archiveEnabled = ${String(archive)};
+      export const statuses = { ${status}: { value: "current", description: "Current status." } };
 
       @ObjectType({ description: "A widget." })
       export class Widget {
@@ -55,10 +56,7 @@ const createGraphQLProject = async () => {
   await writeFile(
     join(root, "state.ts"),
     `
-    import { createDynamicEnumType } from "@nest-boot/graphql";
-    export const [Status, setStatuses] = createDynamicEnumType({
-      name: "Status", description: "Widget status."
-    });
+    export const Status = Object.freeze<Record<string, string>>({});
     export const events: string[] = [];
   `,
   );
@@ -69,10 +67,18 @@ const createGraphQLProject = async () => {
     import { NestFactory } from "@nestjs/core";
     import { GraphQLModule, createDynamicResolver } from "@nest-boot/graphql";
     import { WidgetResolver } from "./resolver.js";
-    import { events } from "./state.js";
+    import { archiveEnabled, statuses } from "./model.js";
+    import { events, Status } from "./state.js";
 
+    const status = { type: Status, name: "Status", description: "Widget status." };
     @Module({
-      imports: [GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false })],
+      imports: [
+        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+        ...(archiveEnabled ? [
+          GraphQLModule.forFeature({ enums: [{ ...status, values: { ARCHIVED: {} } }] }),
+        ] : []),
+        GraphQLModule.forFeature({ enums: [{ ...status, values: statuses }] }),
+      ],
       providers: [createDynamicResolver(WidgetResolver, [SetMetadata("fixture", true)])],
     })
     class AppModule {
@@ -80,7 +86,7 @@ const createGraphQLProject = async () => {
       onModuleDestroy() { events.push("destroy"); }
     }
 
-    export function createApp() {
+    export async function createApp() {
       return NestFactory.create(AppModule, { logger: false, abortOnError: false });
     }
   `,
@@ -137,11 +143,20 @@ it("rebuilds the live GraphQL schema when Vite reloads a resolver or model", asy
       });
     };
 
+    const expectStatuses = async (...names: string[]) => {
+      expect(
+        await query('{ __type(name: "Status") { enumValues { name } } }'),
+      ).toEqual({
+        data: { __type: { enumValues: names.map((name) => ({ name })) } },
+      });
+    };
+
     const original = "{ widget { title label status } }";
     const first = {
       data: { widget: { title: "sample", label: "label", status: "DRAFT" } },
     };
     expect(await query(original)).toEqual(first);
+    await expectStatuses("ARCHIVED", "DRAFT");
 
     const page = async () => await (await fetch(url)).text();
     expect(await page()).toBe("before");
@@ -161,18 +176,14 @@ it("rebuilds the live GraphQL schema when Vite reloads a resolver or model", asy
     await expectMissing(original, "widget");
     await expectMissing("{ item { label } }", "label");
 
-    await writeModel("name", "READY");
+    await writeModel("name", "READY", false);
     await expect
       .poll(() => query("{ item { name caption status } }"), reload)
       .toEqual({
         data: { item: { name: "sample", caption: "caption", status: "READY" } },
       });
     await expectMissing(renamed, "title");
-    expect(
-      await query('{ __type(name: "Status") { enumValues { name } } }'),
-    ).toEqual({
-      data: { __type: { enumValues: [{ name: "READY" }] } },
-    });
+    await expectStatuses("READY");
 
     await writeResolver("item");
     await vi.waitFor(
@@ -192,6 +203,7 @@ it("rebuilds the live GraphQL schema when Vite reloads a resolver or model", asy
     await writeResolver("widget", "label");
     await expect.poll(() => query(original), reload).toEqual(first);
     await expectMissing(renamed, "item");
+    await expectStatuses("ARCHIVED", "DRAFT");
   } finally {
     await server.close();
   }

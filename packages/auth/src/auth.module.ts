@@ -100,7 +100,14 @@ export class AuthModule extends ConfigurableModuleClass {
         >,
         "features"
       >
-    > & { features?: AuthFeatureOptions },
+    > & {
+      features?: AuthFeatureOptions<
+        UserPermission,
+        WorkspacePermission,
+        UserRole,
+        WorkspaceRole
+      >;
+    },
   ): DynamicModule {
     return super.forRootAsync(options as unknown as typeof ASYNC_OPTIONS_TYPE);
   }

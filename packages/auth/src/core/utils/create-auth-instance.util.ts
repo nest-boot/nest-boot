@@ -82,7 +82,7 @@ export function createAuthInstance(
       return getInstance().$Infer;
     },
     async onModuleInit() {
-      if (options.features?.oauthProvider) {
+      if (options.features?.oauthProvider?.enabled) {
         instance = undefined;
       }
       await getInstance().$context;

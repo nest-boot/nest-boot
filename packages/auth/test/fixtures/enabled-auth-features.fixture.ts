@@ -3,7 +3,7 @@ import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-op
 const snapshots = new WeakMap<AuthModuleOptions, AuthModuleOptions>();
 
 /**
- * Explicitly opts legacy behavior tests into their administrative and credential features.
+ * Explicitly opts service tests into their administrative and credential features.
  * @param options - Test-specific authentication options and overrides.
  * @returns Options with the required features enabled, preserving explicit opt-outs.
  */
@@ -17,13 +17,12 @@ export function withAuthTestFeatures<Options extends AuthModuleOptions>(
   const enabled = {
     ...options,
     features: {
-      admin: true,
+      admin: { enabled: true },
       ...options.features,
       apiKey: {
-        enabled: true,
-        system: true,
-        user: true,
-        workspace: options.features?.workspace === true,
+        system: { enabled: true },
+        user: { enabled: true },
+        workspace: { enabled: options.features?.workspace?.enabled === true },
         ...options.features?.apiKey,
       },
     },

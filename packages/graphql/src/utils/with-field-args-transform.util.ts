@@ -7,9 +7,9 @@ type Field = GraphQLFieldConfig<unknown, unknown>;
 
 /**
  * Appends an argument transform that runs before the final field resolver.
- * Return the original arguments when unchanged, or a new object to recalculate cost.
+ * Return the original arguments when unchanged. Prepared values may serve multiple parent rows.
  * @param field - The field to configure.
- * @param transform - Receives the current arguments, execution info and final field configuration.
+ * @param transform - Receives the current arguments, selected field nodes, coerced variables and field configuration.
  * @returns A new configuration with the transform registered.
  */
 export function withFieldArgsTransform(

@@ -19,7 +19,7 @@ const copy = {
       },
       {
         title: "Code-First GraphQL & Connections",
-        body: "Apollo Server 5, Zod v4 DTO validation, snake_case cursor pagination, standalone bounded counts, and leaky-bucket query-complexity rate limiting.",
+        body: "Apollo Server 6, Zod v4 DTO validation, snake_case cursor pagination, standalone bounded counts, and leaky-bucket query-complexity rate limiting.",
         href: "/en/docs/graphql",
       },
       {
@@ -52,7 +52,7 @@ const copy = {
       },
       {
         title: "Code-First GraphQL 与游标分页",
-        body: "Apollo Server 5、Zod v4 输入校验、snake_case ConnectionBuilder 游标分页、独立有界计数与漏桶复杂度限流。",
+        body: "Apollo Server 6、Zod v4 输入校验、snake_case ConnectionBuilder 游标分页、独立有界计数与漏桶复杂度限流。",
         href: "/zh-Hans/docs/graphql",
       },
       {

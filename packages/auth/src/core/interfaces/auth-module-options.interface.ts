@@ -1,14 +1,7 @@
-import type { AuthModuleApiKeyOptions } from "../../api-key/interfaces/auth-module-api-key-options.interface.js";
 import type { OAuthResourceOptions } from "../../oauth-provider/interfaces/oauth-resource-options.interface.js";
-import type {
-  DEFAULT_WORKSPACE_PERMISSIONS,
-  DEFAULT_WORKSPACE_ROLES,
-} from "../../workspace/constants/workspace.constants.js";
+import type { DEFAULT_WORKSPACE_PERMISSIONS } from "../../workspace/constants/workspace.constants.js";
 import type { AuthModuleWorkspaceOptions } from "../../workspace/interfaces/auth-module-workspace-options.interface.js";
-import type {
-  DEFAULT_USER_PERMISSIONS,
-  DEFAULT_USER_ROLES,
-} from "../constants/user.constants.js";
+import type { DEFAULT_USER_PERMISSIONS } from "../constants/user.constants.js";
 import type { AuthMaybePromise } from "../types/auth-maybe-promise.type.js";
 import type { AuthModuleProvider } from "../types/auth-module-provider.type.js";
 import type { BuildAbilityCallback } from "../types/build-ability-callback.type.js";
@@ -49,8 +42,13 @@ export interface AuthModuleOptions<
 
   /** OAuth account persistence and state-validation options. */
   account?: AuthModuleAccountOptions;
-  /** Optional features selected at module registration. */
-  features?: AuthFeatureOptions;
+  /** Static feature declarations shared by persistence, GraphQL and authorization. */
+  features?: AuthFeatureOptions<
+    UserPermission,
+    WorkspacePermission,
+    UserRole,
+    WorkspaceRole
+  >;
 
   /** Session lifecycle and Cookie cache options. */
   session?: AuthModuleSessionOptions;
@@ -58,20 +56,14 @@ export interface AuthModuleOptions<
   /** Email and password authentication options. */
   emailAndPassword?: AuthModuleEmailAndPasswordOptions;
 
-  /** User lifecycle, roles, permissions, and authorization ability. */
-  user?: AuthModuleUserOptions<
-    UserPermission | (typeof DEFAULT_USER_PERMISSIONS)[number],
-    UserRole | keyof typeof DEFAULT_USER_ROLES
-  >;
+  /** User lifecycle callbacks. */
+  user?: AuthModuleUserOptions;
 
   /** Email verification delivery and lifecycle options. */
   emailVerification?: AuthModuleEmailVerificationOptions;
 
-  /** Workspace roles, permissions, and invitation settings. */
-  workspace?: AuthModuleWorkspaceOptions<
-    WorkspacePermission | (typeof DEFAULT_WORKSPACE_PERMISSIONS)[number],
-    WorkspaceRole | keyof typeof DEFAULT_WORKSPACE_ROLES
-  >;
+  /** Workspace invitation delivery. */
+  workspace?: AuthModuleWorkspaceOptions;
 
   /** Issue OAuth access tokens for a workspace resource. */
   oauthProvider?: {
@@ -79,19 +71,7 @@ export interface AuthModuleOptions<
     resources?: readonly (string | OAuthResourceOptions)[];
     /** Consent page. Defaults to /oauth/consent on APP_URL or the auth origin. */
     consentPage?: string;
-    /** Only these workspace permissions can be delegated. */
-    allowedPermissions: readonly NoInfer<WorkspacePermission>[];
-    /** Permissions advertised in the initial challenge. */
-    defaultPermissions?: readonly NoInfer<WorkspacePermission>[];
   };
-
-  /** API-key prefix and permission defaults and grant limits. */
-  apiKey?: AuthModuleApiKeyOptions<
-    NoInfer<UserPermission | (typeof DEFAULT_USER_PERMISSIONS)[number]>,
-    NoInfer<
-      WorkspacePermission | (typeof DEFAULT_WORKSPACE_PERMISSIONS)[number]
-    >
-  >;
 
   /** Built-in social and custom OAuth providers, identified by `id`. */
   providers?: readonly AuthModuleProvider[];

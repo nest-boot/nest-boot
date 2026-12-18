@@ -1,4 +1,5 @@
-import { Field, InputType, registerEnumType } from "@nest-boot/graphql";
+import { Field, InputType } from "@nest-boot/graphql";
+import { GraphQLEnumType, type GraphQLEnumValueConfigMap } from "graphql";
 import { humanize, pluralize, underscore } from "inflection";
 
 import { OrderDirection } from "../enums/index.js";
@@ -53,32 +54,34 @@ export function createOrder<Entity extends object>(
       : { ID: "id" }) as OrderFieldType<Entity>,
   );
 
-  const valuesMap: Record<string, { description: string }> =
+  const values: GraphQLEnumValueConfigMap =
     fieldOptionsMap.get("id")?.sortable === false
       ? {}
       : {
           ID: {
+            value: "id",
             description: `Order ${humanizeAndPluralizeEntityName} by unique identifier.`,
           },
         };
   for (const fieldOptions of sortableFields) {
     const key = underscore(fieldOptions.field).toUpperCase();
-    valuesMap[key] = {
+    values[key] = {
+      value: (OrderField as Record<string, string>)[key],
       description: `Order ${humanizeAndPluralizeEntityName} by \`${fieldOptions.field}\`.`,
     };
   }
 
-  registerEnumType(OrderField as Record<string, string>, {
+  const orderFieldType = new GraphQLEnumType({
     name: `${entityName}OrderField`,
     description: `Properties by which ${humanizeEntityName} connections can be ordered.`,
-    valuesMap,
+    values,
   });
 
   @InputType(`${entityName}Order`, {
     description: `Ordering options for ${humanizeEntityName} connections.`,
   })
   class Order implements OrderInterface<Entity> {
-    @Field(() => OrderField as object, {
+    @Field(() => orderFieldType, {
       description: `The field to order ${humanizeAndPluralizeEntityName} by.`,
     })
     field!: OrderFieldValue<Entity>;

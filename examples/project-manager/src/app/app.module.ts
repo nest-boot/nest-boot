@@ -27,6 +27,7 @@ import { CreateCommentTool } from '@/app/comment/tools/create-comment.tool.js';
 import { GetCommentTool } from '@/app/comment/tools/get-comment.tool.js';
 import { ListCommentsTool } from '@/app/comment/tools/list-comments.tool.js';
 import { UpdateCommentTool } from '@/app/comment/tools/update-comment.tool.js';
+import { authFeatures } from '@/app/common/constants/auth.constants.js';
 import { createAuthOptions } from '@/app/common/utils/create-auth-options.util.js';
 import { createSessionContext } from '@/app/common/utils/create-session-context.util.js';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
@@ -88,12 +89,7 @@ import { languages } from '../../i18n.js';
       session: createSessionContext,
     }),
     AuthModule.forRootAsync({
-      features: {
-        workspace: true,
-        oauthProvider: true,
-        admin: true,
-        apiKey: { enabled: true, user: true, workspace: true, system: true },
-      },
+      features: authFeatures,
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: createAuthOptions,

@@ -26,7 +26,7 @@ Upgrade core dependencies together:
 pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nestjs/platform-express@^12.6.0"
 ```
 
-- GraphQL apps also upgrade to `@nestjs/graphql@^14.2.0`, `@nestjs/apollo@^14.2.0`, `@apollo/server@^5`, and `@as-integrations/express5`.
+- GraphQL applications can remove `@nestjs/graphql` and `@nestjs/apollo`. Upgrade `@apollo/server@^6`, `graphql@^17.1.0` and `@as-integrations/express5@^2` together. Read coerced variables from `info.variableValues.coerced` in custom field transforms. Import decorators from `@nest-boot/graphql` and register enums and additional types in the owning module with `GraphQLModule.forFeature({ enums, types })`.
 - Mailer apps upgrade to `nodemailer@^10.0.16` and remove `@types/nodemailer` (types are now bundled).
 - View apps replace Handlebars templates with LiquidJS (`.liquid`) via [`ViewModule`](/docs/view).
 - Test suites migrate from Jest to **Vitest 5**.
@@ -63,15 +63,16 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 
 ## 5. Unified `@nest-boot/auth` & Three-Tier API Keys
 
-- **Opt-in features**: `features.workspace`, `features.admin`, `features.apiKey.enabled`, `features.apiKey.user`, `features.apiKey.workspace`, and `features.apiKey.system` all default to `false`. Enable the scopes your application uses; `AuthModule` registers enabled entities with `DatabaseModule` automatically (`withAuthDatabaseConfig`, `AuthModuleOptions.entities`, `AuthModuleOptions.secondaryStorage`, and `Base*` auth entity classes are removed).
-- **Service split**: `AdminUserService` (active when `features.admin: true`) now owns administrative user CRUD, role/permission updates, password resets, `banUser`/`unbanUser`, and `impersonateUser`/`stopImpersonating`. `UserService` retains core user queries, password policy, effective permissions, and `isAdmin()`. `User.members` is removed—query memberships through `WorkspaceMemberService`.
+- **Opt-in features**: `features.workspace.enabled`, `features.admin.enabled`, `features.apiKey.user.enabled`, `features.apiKey.workspace.enabled`, and `features.apiKey.system.enabled` all default to `false`. Enable the scopes your application uses; `AuthModule` registers enabled entities with `DatabaseModule` automatically (`withAuthDatabaseConfig`, `AuthModuleOptions.entities`, `AuthModuleOptions.secondaryStorage`, and `Base*` auth entity classes are removed).
+- Move user and workspace permissions, roles and role defaults to `features.user` and `features.workspace`. Declare delegable permissions in `features.oauthProvider`. With `forRootAsync()`, keep these declarations outside `useFactory`.
+- **Service split**: `AdminUserService` (active when `features.admin.enabled`) now owns administrative user CRUD, role/permission updates, password resets, `banUser`/`unbanUser`, and `impersonateUser`/`stopImpersonating`. `UserService` retains core user queries, password policy, effective permissions, and `isAdmin()`. `User.members` is removed—query memberships through `WorkspaceMemberService`.
 - **Permanent workspace deletion**: Workspace deletion is now permanent (`Workspace.deletedAt` and `app.operation` soft-delete policies are removed), cascading to memberships, member API keys, and invitations via foreign keys. Write a data-preserving migration to reconcile any legacy soft-deleted workspaces before upgrading existing databases.
 - **Permission catalogs & native CASL `buildAbility`**:
   - Built-in permission prefixes are `user:*`, `session:*`, `user-api-key:*`, `workspace:*`, `workspace-member:*` (including `workspace-member:invite`), `workspace-api-key:*`, `system-account:*`, and `system-account-api-key:*`.
   - User/workspace `permissions` and `roles` extend built-in defaults (merging same-name role grants).
   - Update `buildAbility` to the single-context signature `buildAbility: ({ builder, user, workspace, systemAccount, selectedWorkspace, permissions }) => { ... }`. Replace removed `assertCan` / `getAbility` helpers with `authorize()`, `can()`, `@PreAuthorize()`, or `@GuardAuthorize()`.
 - **Three-tier API keys**:
-  - Move flat `defaultPermissions` / `allowedPermissions` under `apiKey.user`, `apiKey.workspace`, and `apiKey.system` (and configure `defaultPrefix` per scope instead of the removed `API_KEY_PREFIX` env var).
+  - Move flat `defaultPermissions` / `allowedPermissions` under `features.apiKey.user`, `features.apiKey.workspace`, and `features.apiKey.system` (and configure `defaultPrefix` per scope instead of the removed `API_KEY_PREFIX` env var).
   - GraphQL exposes distinct `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` views backed by the shared `ApiKey` persistence entity (polymorphic `owner` + `ON DELETE CASCADE` foreign keys to `User`, `WorkspaceMember`, and `SystemAccount`).
 - **Mutation payloads**:
   - `signUp` returns `SignUpPayload { id, token }` (query `currentUser` after sign-in).

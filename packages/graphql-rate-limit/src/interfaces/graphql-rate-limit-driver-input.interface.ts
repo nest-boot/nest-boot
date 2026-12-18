@@ -1,4 +1,4 @@
-/** Input for one atomic rate limit bucket update. */
+/** Input for one atomic rate limit bucket adjustment. */
 export interface GraphQLRateLimitDriverInput {
   /** Fully qualified bucket key. */
   key: string;
@@ -6,6 +6,6 @@ export interface GraphQLRateLimitDriverInput {
   maximumAvailable: number;
   /** Number of points restored per second. */
   restoreRate: number;
-  /** Points to consume; negative values restore points. */
+  /** Signed change in available points. Negative values debit, positive values refund. */
   points: number;
 }

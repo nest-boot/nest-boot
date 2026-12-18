@@ -1,4 +1,3 @@
-import type { BaseContext, GraphQLRequestContext } from "@apollo/server";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { GraphQLRateLimitDriver } from "./drivers/index.js";
@@ -16,43 +15,32 @@ export class GraphQLRateLimitStorage {
     private readonly options: GraphQLRateLimitOptions,
   ) {}
 
-  async addPoint(
-    args: GraphQLRequestContext<BaseContext>,
-    point: number,
-  ): Promise<CostThrottleStatus> {
-    const { blocked, currentlyAvailable } =
-      await this.graphQLRateLimitDriver.update({
-        key: `${this.options.keyPrefix}:${this.options.getId(args)}`,
-        maximumAvailable: this.options.maximumAvailable,
-        restoreRate: this.options.restoreRate,
-        points: -point,
-      });
-
-    return {
-      blocked,
-      currentlyAvailable,
-      maximumAvailable: this.options.maximumAvailable,
-      restoreRate: this.options.restoreRate,
-    };
+  reserve(clientId: string, points: number): Promise<CostThrottleStatus> {
+    return this.adjust(clientId, points, "reserve");
   }
 
-  async subPoint(
-    args: GraphQLRequestContext<BaseContext>,
-    point: number,
-  ): Promise<CostThrottleStatus> {
-    const { blocked, currentlyAvailable } =
-      await this.graphQLRateLimitDriver.update({
-        key: `${this.options.keyPrefix}:${this.options.getId(args)}`,
-        maximumAvailable: this.options.maximumAvailable,
-        restoreRate: this.options.restoreRate,
-        points: point,
-      });
+  refund(clientId: string, points: number): Promise<CostThrottleStatus> {
+    return this.adjust(clientId, points, "refund");
+  }
 
-    return {
-      blocked,
-      currentlyAvailable,
-      maximumAvailable: this.options.maximumAvailable,
-      restoreRate: this.options.restoreRate,
-    };
+  private async adjust(
+    clientId: string,
+    points: number,
+    operation: "reserve" | "refund",
+  ): Promise<CostThrottleStatus> {
+    if (!Number.isFinite(points) || points < 0) {
+      throw new RangeError(
+        "Rate limit points must be finite and non-negative.",
+      );
+    }
+
+    const { keyPrefix, maximumAvailable, restoreRate } = this.options;
+    const status = await this.graphQLRateLimitDriver.adjust({
+      key: `${keyPrefix}:${clientId}`,
+      maximumAvailable,
+      restoreRate,
+      points: operation === "reserve" ? -points : points,
+    });
+    return { ...status, maximumAvailable, restoreRate };
   }
 }

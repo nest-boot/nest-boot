@@ -76,7 +76,8 @@ export class WorkspaceInvitationLifecycleService {
     assertCurrentUser(inviter);
     const email = input.email.trim().toLowerCase();
     const defaultRole =
-      this.authOptions.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE;
+      this.authOptions.features?.workspace?.defaultRole ??
+      DEFAULT_WORKSPACE_ROLE;
     const roles = normalizeWorkspaceGrantedRoles(
       this.authOptions,
       input.roles ?? [defaultRole],

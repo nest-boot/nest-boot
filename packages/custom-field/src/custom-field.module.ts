@@ -1,11 +1,14 @@
+import { GraphQLModule } from "@nest-boot/graphql";
 import { type DynamicModule, Module } from "@nestjs/common";
 
 import { CUSTOM_FIELD_FEATURE_OWNERS } from "./custom-field.constants.js";
 import { ConfigurableModuleClass } from "./custom-field.module-definition.js";
 import { CustomFieldCoreModule } from "./custom-field-core.module.js";
+import { customFieldTypeEnum } from "./enums/custom-field-type.enum.js";
 import { CustomFieldOwnerResolver } from "./resolvers/custom-field-owner.resolver.js";
 import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.js";
 import type { CustomFieldOwnerClass } from "./types/custom-field-owner-class.type.js";
+import { customFieldOwnerEnum } from "./utils/custom-field-owner-enum.util.js";
 
 /**
  * Registers workspace custom field persistence, services, and GraphQL resolvers.
@@ -13,7 +16,10 @@ import type { CustomFieldOwnerClass } from "./types/custom-field-owner-class.typ
  * supports custom fields. Service-only consumers can import `CustomFieldModule` directly.
  */
 @Module({
-  imports: [CustomFieldCoreModule],
+  imports: [
+    CustomFieldCoreModule,
+    GraphQLModule.forFeature({ enums: [customFieldTypeEnum] }),
+  ],
   providers: [CustomFieldOwnerResolver, CustomFieldRootResolver],
   exports: [CustomFieldCoreModule],
 })
@@ -30,7 +36,10 @@ export class CustomFieldModule extends ConfigurableModuleClass {
 
     return {
       module: CustomFieldFeatureModule,
-      imports: [CustomFieldModule],
+      imports: [
+        CustomFieldModule,
+        GraphQLModule.forFeature({ enums: owners.map(customFieldOwnerEnum) }),
+      ],
       providers: [{ provide: CUSTOM_FIELD_FEATURE_OWNERS, useValue: owners }],
       exports: [CustomFieldModule],
     };

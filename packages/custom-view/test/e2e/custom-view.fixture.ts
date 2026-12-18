@@ -158,7 +158,7 @@ export async function compile(
         entities: workspaces ? [Note, Issue] : [Note],
       }),
       AuthModule.forRoot({
-        features: { workspace: workspaces },
+        features: { workspace: { enabled: workspaces } },
         baseURL: "http://localhost",
       }),
       // Both features contribute NoteConnection when workspace support is enabled.

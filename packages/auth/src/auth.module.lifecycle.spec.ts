@@ -151,7 +151,7 @@ describe("AuthModule lifecycle", () => {
     const request = new Request("https://app.example.com/api/auth/delete-user");
     authProvider.useFactory(
       {
-        features: { workspace: true },
+        features: { workspace: { enabled: true } },
         secret,
         user: {
           deleteUser: { beforeDelete, enabled: true },
@@ -174,7 +174,7 @@ describe("AuthModule lifecycle", () => {
           },
         }?.em,
         {
-          features: { workspace: true },
+          features: { workspace: { enabled: true } },
           secret,
           user: {
             deleteUser: { beforeDelete, enabled: true },
@@ -201,7 +201,7 @@ describe("AuthModule lifecycle", () => {
       }
       getAuthProvider().useFactory(
         {
-          features: { workspace: true },
+          features: { workspace: { enabled: true } },
           secret,
           user: { deleteUser: { enabled: true } },
         },
@@ -222,7 +222,7 @@ describe("AuthModule lifecycle", () => {
             },
           }?.em,
           {
-            features: { workspace: true },
+            features: { workspace: { enabled: true } },
             secret,
             user: { deleteUser: { enabled: true } },
           },
@@ -254,7 +254,7 @@ describe("AuthModule lifecycle", () => {
     const sendMail = vi.fn().mockResolvedValue(undefined);
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { features: { workspace: true }, secret },
+      { features: { workspace: { enabled: true } }, secret },
       {
         em: {
           getContext: vi.fn().mockReturnThis(),
@@ -271,7 +271,7 @@ describe("AuthModule lifecycle", () => {
             getSessionContext: vi.fn(),
           },
         }?.em,
-        { features: { workspace: true }, secret },
+        { features: { workspace: { enabled: true } }, secret },
       ),
     );
     await mockBetterAuth.mock.calls[0]?.[0].emailVerification.sendVerificationEmail(
@@ -294,18 +294,22 @@ describe("AuthModule lifecycle", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        features: { workspace: true },
-        buildAbility: vi.fn(),
-        apiKey: {
-          user: {
-            allowedPermissions: ["user:read"],
-            defaultPermissions: [],
-          },
-          workspace: {
-            allowedPermissions: [],
-            defaultPermissions: [],
+        features: {
+          workspace: { enabled: true },
+          apiKey: {
+            user: {
+              enabled: true,
+              allowedPermissions: ["user:read"],
+              defaultPermissions: [],
+            },
+            workspace: {
+              enabled: true,
+              allowedPermissions: [],
+              defaultPermissions: [],
+            },
           },
         },
+        buildAbility: vi.fn(),
         entities: {},
         middleware: { excludeRoutes: ["/public"] },
         secondaryStorage: { get: vi.fn() },
@@ -331,18 +335,22 @@ describe("AuthModule lifecycle", () => {
           },
         }?.em,
         {
-          features: { workspace: true },
-          buildAbility: vi.fn(),
-          apiKey: {
-            user: {
-              allowedPermissions: ["user:read"],
-              defaultPermissions: [],
-            },
-            workspace: {
-              allowedPermissions: [],
-              defaultPermissions: [],
+          features: {
+            workspace: { enabled: true },
+            apiKey: {
+              user: {
+                enabled: true,
+                allowedPermissions: ["user:read"],
+                defaultPermissions: [],
+              },
+              workspace: {
+                enabled: true,
+                allowedPermissions: [],
+                defaultPermissions: [],
+              },
             },
           },
+          buildAbility: vi.fn(),
           entities: {},
           middleware: { excludeRoutes: ["/public"] },
           secondaryStorage: { get: vi.fn() },
@@ -376,13 +384,13 @@ describe("AuthModule lifecycle", () => {
     } as unknown as MikroORM;
     const authProvider = getAuthProvider();
     authProvider.useFactory(
-      { features: { workspace: true }, secret },
+      { features: { workspace: { enabled: true } }, secret },
       orm,
       undefined,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        features: { workspace: true },
+        features: { workspace: { enabled: true } },
         secret,
       }),
     );
@@ -411,7 +419,7 @@ describe("AuthModule lifecycle", () => {
     const authProvider = getAuthProvider();
     authProvider.useFactory(
       {
-        features: { workspace: true },
+        features: { workspace: { enabled: true } },
         emailAndPassword: {
           enabled: true,
           maxPasswordLength: 128,
@@ -423,7 +431,7 @@ describe("AuthModule lifecycle", () => {
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        features: { workspace: true },
+        features: { workspace: { enabled: true } },
         emailAndPassword: {
           enabled: true,
           maxPasswordLength: 128,
@@ -454,13 +462,13 @@ describe("AuthModule lifecycle", () => {
 
     expect(() =>
       authProvider.useFactory(
-        { features: { workspace: true }, secret: "short" },
+        { features: { workspace: { enabled: true } }, secret: "short" },
         orm,
         undefined,
         undefined,
         undefined,
         createTestAuthContext(orm?.em, {
-          features: { workspace: true },
+          features: { workspace: { enabled: true } },
           secret: "short",
         }),
       ),

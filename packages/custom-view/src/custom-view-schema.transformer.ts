@@ -107,7 +107,7 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
 
   private async expand(
     args: Record<string, unknown>,
-    info: GraphQLResolveInfo,
+    info: Pick<GraphQLResolveInfo, "fieldNodes" | "variableValues">,
     field: Readonly<GraphQLFieldConfig<unknown, unknown>>,
     resource: Resource,
     count: boolean,
@@ -164,15 +164,13 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
       const explicit =
         supplied &&
         (supplied.kind !== Kind.VARIABLE ||
-          Object.hasOwn(info.variableValues, supplied.name.value));
+          Object.hasOwn(info.variableValues.coerced, supplied.name.value));
       if (order && (!explicit || args.orderBy == null)) {
-        expanded.orderBy = coerceInputValue(
-          definition.orderBy,
-          order.type,
-          () => {
-            throw new BadRequestException("Invalid saved view orderBy");
-          },
-        );
+        const orderBy = coerceInputValue(definition.orderBy, order.type);
+        if (orderBy === undefined) {
+          throw new BadRequestException("Invalid saved view orderBy");
+        }
+        expanded.orderBy = orderBy;
       }
     }
     return expanded;

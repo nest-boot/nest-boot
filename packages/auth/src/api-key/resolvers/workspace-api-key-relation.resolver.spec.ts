@@ -1,4 +1,5 @@
 import { ref } from "@mikro-orm/core";
+import { GraphQLEnumType } from "graphql";
 
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { mockAuthorization } from "../../../test/mock-authorization.js";
@@ -6,7 +7,6 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import type { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission.enum.js";
 import { WorkspaceApiKeyRelationResolver } from "./workspace-api-key-relation.resolver.js";
 
 describe("WorkspaceApiKeyRelationResolver", () => {
@@ -38,8 +38,12 @@ describe("WorkspaceApiKeyRelationResolver", () => {
     });
     const view = new WorkspaceApiKey(entity);
 
-    expect(resolver.permissions(view)).toEqual([
-      WorkspaceApiKeyPermission.WORKSPACE__READ,
+    const returnType = new GraphQLEnumType({
+      name: "WorkspaceApiKeyPermission",
+      values: { READ: { value: "workspace:read" } },
+    });
+    expect(resolver.permissions(view, { returnType })).toEqual([
+      "workspace:read",
     ]);
     await expect(resolver.member(view)).resolves.toBe(owner);
     await expect(resolver.createdBy(view)).resolves.toBe(creator);

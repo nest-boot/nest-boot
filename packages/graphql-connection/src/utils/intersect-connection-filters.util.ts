@@ -9,18 +9,21 @@ import { CONNECTION_FILTER_INPUTS } from "../graphql-connection.constants.js";
  * @param input - Additional criteria in the connection's public input format.
  * @param filter - The optional filter argument already coerced by GraphQL.
  * @returns The coerced filter ready for the resolver.
+ * @throws {Error} If the saved or combined filter cannot be coerced.
  */
 export function intersectConnectionFilters(
   type: GraphQLInputType,
   input: Record<string, unknown>,
   filter?: unknown,
 ): unknown {
-  if (filter == null) {
-    return coerceInputValue(input, type);
-  }
   const original =
-    typeof filter === "object"
+    filter && typeof filter === "object"
       ? (CONNECTION_FILTER_INPUTS.get(filter) ?? filter)
       : filter;
-  return coerceInputValue({ $and: [input, original] }, type);
+  const combined = original == null ? input : { $and: [input, original] };
+  const result = coerceInputValue(combined, type);
+  if (result === undefined) {
+    throw new Error("Invalid connection filter");
+  }
+  return result;
 }

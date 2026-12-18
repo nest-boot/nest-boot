@@ -17,7 +17,9 @@ export function resolveWorkspaceMemberPermissions(
   member: WorkspaceMember,
 ): string[] {
   return resolveAuthPermissions(
-    member.roles ?? [options.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE],
+    member.roles ?? [
+      options.features?.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE,
+    ],
     member.permissions ?? [],
     resolveAuthCatalog(options, "workspace").roles,
   ).filter((permission) =>

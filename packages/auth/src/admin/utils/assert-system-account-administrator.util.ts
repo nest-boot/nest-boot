@@ -15,13 +15,15 @@ import { assertUserSession } from "../../core/utils/assert-user-session.util.js"
 export function assertSystemAccountAdministrator(
   options: AuthModuleOptions,
 ): User {
-  if (options.features?.admin !== true) {
+  if (options.features?.admin?.enabled !== true) {
     throw new ForbiddenException("Administration is disabled");
   }
   const user = RequestContext.isActive() ? RequestContext.get(User) : null;
   if (
     !user?.roles.some((role) =>
-      (options.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES).includes(role),
+      (options.features?.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES).includes(
+        role,
+      ),
     )
   ) {
     throw new ForbiddenException("A user administrator session is required");

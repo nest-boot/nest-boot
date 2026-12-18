@@ -39,7 +39,9 @@ async function createMiddleware(
   getCurrentAuthenticatedSession: Mock,
   findOne: Mock,
   validate = vi.fn(),
-  options: Partial<AuthModuleOptions> = { features: { workspace: true } },
+  options: Partial<AuthModuleOptions> = {
+    features: { workspace: { enabled: true } },
+  },
 ) {
   const sessionService = {
     getCurrentAuthenticatedSession,
@@ -62,7 +64,7 @@ async function createMiddleware(
         provide: MODULE_OPTIONS_TOKEN,
         useValue: withAuthTestFeatures({
           ...options,
-          features: { workspace: true, ...options.features },
+          features: { workspace: { enabled: true }, ...options.features },
         }),
       },
       {
@@ -112,7 +114,7 @@ describe("AuthMiddleware", () => {
       vi.fn().mockResolvedValue(null),
       findOne,
       vi.fn(),
-      { features: { workspace: false } },
+      { features: { workspace: { enabled: false } } },
     );
     const request = {
       headers: {
@@ -252,9 +254,13 @@ describe("AuthMiddleware", () => {
         vi.fn().mockResolvedValueOnce(workspace).mockResolvedValueOnce(member),
         vi.fn().mockResolvedValue({ apiKey, user, ownerType: "user" }),
         {
-          features: { workspace: true },
-          user: { roles: { editor: ["User:READ"] } },
-          workspace: { roles: { manager: ["Workspace:UPDATE"] } },
+          features: {
+            workspace: {
+              enabled: true,
+              roles: { manager: ["Workspace:UPDATE"] },
+            },
+            user: { roles: { editor: ["User:READ"] } },
+          },
         },
       );
       const request = {
@@ -338,10 +344,14 @@ describe("AuthMiddleware", () => {
           ownerType: kind === "member-key" ? "workspace_member" : "user",
         }),
         {
-          features: { workspace: true },
-          user: { roles: { editor: ["user:read", "user:update"] } },
-          workspace: {
-            roles: { manager: ["workspace-member:read", "workspace:update"] },
+          features: {
+            workspace: {
+              enabled: true,
+              roles: { manager: ["workspace-member:read", "workspace:update"] },
+            },
+            user: {
+              roles: { editor: ["user:read", "user:update"] },
+            },
           },
         },
       );

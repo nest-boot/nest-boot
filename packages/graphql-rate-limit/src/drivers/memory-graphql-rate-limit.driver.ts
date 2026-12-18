@@ -20,11 +20,11 @@ export class MemoryGraphQLRateLimitDriver extends GraphQLRateLimitDriver {
   });
 
   /**
-   * Applies an atomic in-process bucket update.
-   * @param input - Bucket key, limits, and points to consume or restore
-   * @returns The bucket state after the update
+   * Applies an atomic in-process bucket adjustment.
+   * @param input - Bucket key, limits, and signed change in available points
+   * @returns The bucket state after the adjustment
    */
-  update(
+  adjust(
     input: GraphQLRateLimitDriverInput,
   ): Promise<GraphQLRateLimitDriverResult> {
     const now = Math.floor(Date.now() / 1000);
@@ -47,7 +47,7 @@ export class MemoryGraphQLRateLimitDriver extends GraphQLRateLimitDriver {
 
     bucket.updatedAt = now;
 
-    const nextAvailable = bucket.currentlyAvailable - input.points;
+    const nextAvailable = bucket.currentlyAvailable + input.points;
     const blocked = nextAvailable < 0;
     if (!blocked) {
       bucket.currentlyAvailable = Math.min(

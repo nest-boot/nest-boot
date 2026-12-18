@@ -1,16 +1,29 @@
 import "reflect-metadata";
 
 import { BaseEntity } from "@nest-boot/database";
-import type { FieldComplexityEstimatorArgs } from "@nest-boot/graphql";
-import { LazyMetadataStorage } from "@nestjs/graphql/dist/schema-builder/storages/lazy-metadata.storage.js";
-import { TypeMetadataStorage } from "@nestjs/graphql/dist/schema-builder/storages/type-metadata.storage.js";
-import { GraphQLInt, GraphQLNonNull, GraphQLObjectType, Kind } from "graphql";
+import {
+  type FieldComplexityEstimatorArgs,
+  getFieldsAndDecoratorForType,
+} from "@nest-boot/graphql";
+import type { Type } from "@nestjs/common";
+import * as fc from "fast-check";
+import {
+  GraphQLInt,
+  GraphQLNonNull,
+  GraphQLObjectType,
+  isEnumType,
+  Kind,
+} from "graphql";
 import { expectTypeOf } from "vitest";
 
 import { ConnectionBuilder } from "./connection.builder.js";
 import { GRAPHQL_CONNECTION_METADATA } from "./graphql-connection.constants.js";
-import type { ConnectionMetadata } from "./interfaces/index.js";
+import type {
+  ConnectionFieldOptions,
+  ConnectionMetadata,
+} from "./interfaces/index.js";
 import { Count, PageInfo } from "./objects/index.js";
+import { createOrder } from "./utils/create-order.util.js";
 
 interface BuilderBook {
   id: string;
@@ -34,18 +47,12 @@ class BuilderBookEntity extends BaseEntity implements BuilderBook {
 
 /**
  * Returns field names after evaluating their lazy type functions.
- * @param metadata - Metadata to attach or inspect.
- * @returns Field names after evaluating their lazy type functions.
+ * @param type - GraphQL model to inspect.
+ * @returns Declared field names.
  */
-function fieldNamesAndInvokeTypeFns(
-  metadata:
-    | { properties?: { name: string; typeFn?: () => unknown }[] }
-    | undefined,
-) {
-  expect(metadata).toBeDefined();
-
-  return metadata?.properties?.map((field) => {
-    field.typeFn?.();
+function fieldNamesAndInvokeTypeFns(type: Type) {
+  return getFieldsAndDecoratorForType(type).fields.map((field) => {
+    field.typeFn();
     return field.name;
   });
 }
@@ -191,12 +198,14 @@ describe("ConnectionBuilder", () => {
       searchableTitle: { $fulltext: "你好 世界 hello" },
     });
     expect(
-      result.Filter.parseValue(JSON.stringify({ author_name: { $eq: "Ada" } })),
+      result.Filter.coerceInputValue(
+        JSON.stringify({ author_name: { $eq: "Ada" } }),
+      ),
     ).toEqual({
       author: { name: { $eq: "Ada" } },
     });
     expect(
-      result.Filter.parseLiteral({
+      result.Filter.coerceInputLiteral?.({
         kind: Kind.OBJECT,
         fields: [
           {
@@ -219,42 +228,34 @@ describe("ConnectionBuilder", () => {
       title: { $eq: "GraphQL" },
     });
 
-    LazyMetadataStorage.load();
-    TypeMetadataStorage.compile();
-
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getObjectTypeMetadataByTarget(result.Connection),
-      ),
-    ).toEqual(["edges", "pageInfo"]);
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getObjectTypeMetadataByTarget(result.Edge),
-      ),
-    ).toEqual(["node", "cursor"]);
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getObjectTypeMetadataByTarget(PageInfo),
-      ),
-    ).toEqual(["hasNextPage", "hasPreviousPage", "startCursor", "endCursor"]);
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getArgumentsMetadataByTarget(result.ConnectionArgs),
-      ),
-    ).toEqual(["first", "last", "after", "before", "orderBy"]);
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getArgumentsMetadataByTarget(result.CountArgs),
-      ),
-    ).toEqual(["query", "filter"]);
-    expect(
-      TypeMetadataStorage.getArgumentsMetadataByTarget(result.ConnectionArgs),
-    ).toMatchObject({ name: "BuilderBookEntityConnectionArgs" });
-    expect(
-      fieldNamesAndInvokeTypeFns(
-        TypeMetadataStorage.getInputTypeMetadataByTarget(result.Order),
-      ),
-    ).toEqual(["field", "direction"]);
+    expect(fieldNamesAndInvokeTypeFns(result.Connection)).toEqual([
+      "edges",
+      "pageInfo",
+    ]);
+    expect(fieldNamesAndInvokeTypeFns(result.Edge)).toEqual(["node", "cursor"]);
+    expect(fieldNamesAndInvokeTypeFns(PageInfo)).toEqual([
+      "hasNextPage",
+      "hasPreviousPage",
+      "startCursor",
+      "endCursor",
+    ]);
+    expect(fieldNamesAndInvokeTypeFns(result.ConnectionArgs)).toEqual([
+      "query",
+      "filter",
+      "first",
+      "last",
+      "after",
+      "before",
+      "orderBy",
+    ]);
+    expect(fieldNamesAndInvokeTypeFns(result.CountArgs)).toEqual([
+      "query",
+      "filter",
+    ]);
+    expect(fieldNamesAndInvokeTypeFns(result.Order)).toEqual([
+      "field",
+      "direction",
+    ]);
   });
 });
 
@@ -296,4 +297,68 @@ it("preserves calendar dates for equality and range filters", () => {
     dueDate: { $gte: "2027-03-14", $lte: "2027-03-15" },
   });
   expect(OrderField).toMatchObject({ DUE_DATE: "dueDate" });
+});
+
+const getOrderField = (order: Type) => {
+  const field = getFieldsAndDecoratorForType(order).fields.find(
+    ({ name }) => name === "field",
+  );
+  const type = field?.typeFn();
+  assert(isEnumType(type));
+  return type;
+};
+
+it("isolates same-name order enums and parses replacements for each connection", () => {
+  class Report extends BaseEntity {}
+  const byDate = new ConnectionBuilder(Report)
+    .addField({ field: "id", type: "string", sortable: false })
+    .addField({
+      field: "created_at",
+      replacement: "createdAt",
+      type: "date",
+      sortable: true,
+    })
+    .build();
+  const byId = new ConnectionBuilder(Report).build();
+
+  const date = getOrderField(byDate.Order);
+  const id = getOrderField(byId.Order);
+  expect(date.name).toBe(id.name);
+  expect(date.coerceInputValue("CREATED_AT")).toBe("createdAt");
+  expect(date.getValue("ID")).toBeUndefined();
+  expect(id.coerceInputValue("ID")).toBe("id");
+  expect(id.getValue("CREATED_AT")).toBeUndefined();
+});
+
+it("round-trips exactly the sortable fields and their replacement paths", async () => {
+  const fields = fc.uniqueArray(
+    fc.record({
+      id: fc.integer({ min: 1, max: 12 }),
+      sortable: fc.boolean(),
+      replace: fc.boolean(),
+    }),
+    { selector: ({ id }) => id, maxLength: 8 },
+  );
+  await fc.assert(
+    fc.property(fields, (entries) => {
+      const options = new Map<string, ConnectionFieldOptions<BuilderBook>>();
+      const expected: Record<string, string> = { ID: "id" };
+      for (const { id, sortable, replace } of entries) {
+        const field = `field_${id}`;
+        const replacement = replace ? `record.prop${id}` : undefined;
+        options.set(field, { field, type: "string", sortable, replacement });
+        if (sortable) {
+          expected[`FIELD_${id}`] = replacement ?? field;
+        }
+      }
+      const { Order, OrderField } = createOrder("Report", options);
+      const type = getOrderField(Order);
+      expect(OrderField).toEqual(expected);
+      expect(type.getValues()).toHaveLength(Object.keys(expected).length);
+      for (const [key, value] of Object.entries(expected)) {
+        expect(type.coerceInputValue(key)).toBe(value);
+        expect(type.coerceOutputValue(value)).toBe(key);
+      }
+    }),
+  );
 });

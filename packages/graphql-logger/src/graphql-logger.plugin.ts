@@ -5,8 +5,8 @@ import {
   type BaseContext,
   type GraphQLRequestListener,
 } from "@apollo/server";
+import { Plugin } from "@nest-boot/graphql";
 import { Logger } from "@nest-boot/logger";
-import { Plugin } from "@nestjs/apollo";
 
 /**
  * Apollo Server plugin that logs GraphQL operation metadata.

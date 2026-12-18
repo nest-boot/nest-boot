@@ -1,6 +1,6 @@
 import { FilterQuery } from "@mikro-orm/core";
 import { tokenizer } from "@nest-boot/database";
-import { GraphQLScalarType } from "graphql";
+import { GraphQLScalarType, valueFromASTUntyped } from "graphql";
 import {
   FieldOptions as FilterFieldOptions,
   FieldType,
@@ -19,7 +19,6 @@ import { createCountComplexity } from "./create-count-complexity.util.js";
 import { getTimezoneOffset } from "./get-timezone-offset.util.js";
 import { normalizeDateFilter } from "./normalize-date-filter.util.js";
 import { parseJson } from "./parse-json.util.js";
-import { parseLiteralValue } from "./parse-literal-value.util.js";
 
 /**
  * Creates a GraphQL Filter scalar type and validation schema.
@@ -108,15 +107,9 @@ export function createFilter<Entity extends object>(
       filterableFields.length > 0
         ? `${description}\nSupported fields: ${filterableFields.join(", ")}`
         : description,
-    serialize: (value) => value as FilterQuery<Entity>,
-    parseValue: (value) => {
-      const parsed = parseJson(value);
-      return coerce(parsed);
-    },
-    parseLiteral: (ast) => {
-      const parsed = parseLiteralValue(ast);
-      return coerce(parsed);
-    },
+    coerceOutputValue: (value) => value as FilterQuery<Entity>,
+    coerceInputValue: (value) => coerce(parseJson(value)),
+    coerceInputLiteral: (ast) => coerce(valueFromASTUntyped(ast)),
   });
 
   return { Filter, filterQuerySchema };

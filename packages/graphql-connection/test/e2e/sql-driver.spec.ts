@@ -571,7 +571,9 @@ describe("GraphQL connection and official SQL driver integration", () => {
 
     const filtered = await manager.find(Connection, {
       first: 10,
-      filter: Filter.parseValue({ title: { $fulltext: "你好世界, HELLO!" } }),
+      filter: Filter.coerceInputValue({
+        title: { $fulltext: "你好世界, HELLO!" },
+      }),
     });
     expect(filtered.edges.map(({ node }) => node.id)).toEqual(
       [1].map(fixtureId),
@@ -579,7 +581,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
 
     const constrained = await manager.find(Connection, {
       first: 10,
-      filter: Filter.parseValue({
+      filter: Filter.coerceInputValue({
         $or: [
           { title: { $fulltext: "你好上海" } },
           { title: { $fulltext: "GOODBYE" } },
@@ -608,7 +610,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
 
     const search = {
       query: "title:你好世界",
-      filter: Filter.parseValue({ title: { $fulltext: "HELLO!" } }),
+      filter: Filter.coerceInputValue({ title: { $fulltext: "HELLO!" } }),
     };
     const scope = { where: { title: { $eq: "你好世界 HELLO" } } };
     const combined = await manager.find(
@@ -648,7 +650,7 @@ describe("GraphQL connection and official SQL driver integration", () => {
 
     const empty = await manager.find(Connection, {
       first: 10,
-      filter: Filter.parseValue({ title: { $fulltext: "!!!" } }),
+      filter: Filter.coerceInputValue({ title: { $fulltext: "!!!" } }),
     });
     expect(empty.edges).toEqual([]);
   });

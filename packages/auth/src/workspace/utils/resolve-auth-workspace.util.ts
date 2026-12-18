@@ -18,7 +18,10 @@ export function resolveAuthWorkspace(
   options: AuthModuleOptions,
   resolvedMember?: WorkspaceMember | null,
 ): Workspace | null {
-  if (!RequestContext.isActive() || options.features?.workspace !== true) {
+  if (
+    !RequestContext.isActive() ||
+    options.features?.workspace?.enabled !== true
+  ) {
     return null;
   }
   const workspace = RequestContext.get<Workspace | null>(SELECTED_WORKSPACE);

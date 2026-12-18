@@ -16,9 +16,31 @@ import { Project } from "@/app/project/entities/project.entity.js";
   imports: [
     AuthModule.forRootAsync({
       features: {
-        workspace: true,
-        admin: true,
-        apiKey: { enabled: true, user: true, workspace: true, system: true },
+        workspace: {
+          enabled: true,
+          permissions: [
+            "project-management:read",
+            "project-management:write",
+            "issue:manage",
+            "project:manage",
+          ] as const,
+          roles: {
+            // Same-name roles extend DEFAULT_WORKSPACE_ROLES ("owner" and "member")
+            owner: [
+              "project-management:read",
+              "project-management:write",
+              "issue:manage",
+              "project:manage",
+            ],
+            member: ["project-management:read", "project-management:write"],
+          },
+        },
+        admin: { enabled: true },
+        apiKey: {
+          user: { enabled: true },
+          workspace: { enabled: true },
+          system: { enabled: true },
+        },
       },
       imports: [ConfigModule, MailerModule],
       inject: [ConfigService, Mailer],
@@ -28,22 +50,6 @@ import { Project } from "@/app/project/entities/project.entity.js";
         return {
           baseURL,
           workspace: {
-            permissions: [
-              "project-management:read",
-              "project-management:write",
-              "issue:manage",
-              "project:manage",
-            ] as const,
-            roles: {
-              // Same-name roles extend DEFAULT_WORKSPACE_ROLES ("owner" and "member")
-              owner: [
-                "project-management:read",
-                "project-management:write",
-                "issue:manage",
-                "project:manage",
-              ],
-              member: ["project-management:read", "project-management:write"],
-            },
             sendWorkspaceInvitationEmail: async ({ id, email, workspace }) => {
               const acceptUrl = new URL(
                 `/invitations/${id}`,

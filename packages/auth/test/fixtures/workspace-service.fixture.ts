@@ -71,6 +71,7 @@ export function createTestWorkspaceInvitation(): WorkspaceInvitation {
  */
 export function createWorkspaceServices(
   workspace: NonNullable<AuthModuleOptions["workspace"]> &
+    Partial<NonNullable<AuthModuleOptions["features"]>["workspace"]> &
     Pick<AuthModuleOptions, "buildAbility"> = {},
 ) {
   const em = {
@@ -114,11 +115,12 @@ export function createWorkspaceServices(
   em.nativeUpdate.mockResolvedValue(1);
   em.nativeDelete.mockResolvedValue(1);
   em.transactional.mockImplementation(async (callback) => await callback(em));
-  const options = {
-    features: { workspace: true },
-    workspace: { ...workspace },
-    buildAbility: workspace.buildAbility,
-  } as unknown as AuthModuleOptions;
+  const { sendWorkspaceInvitationEmail, buildAbility, ...catalog } = workspace;
+  const options: AuthModuleOptions = {
+    features: { workspace: { enabled: true, ...catalog } },
+    workspace: { sendWorkspaceInvitationEmail },
+    buildAbility,
+  };
   const authorization = mockAuthorization();
   const authContext = createTestAuthContext(em, options);
   return {

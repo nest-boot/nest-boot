@@ -23,7 +23,7 @@ pnpm add @nest-boot/custom-field graphql-type-json \
 
 `CustomFieldModule` provides the definition queries and mutations and a shared resolver for `HasCustomFields`. Compose `mixinCustomFields` on each GraphQL owner to expose `customField` and `customFields`. The core module shares the service, the `CustomFieldDefinition` entity registration and the retention scheduler across all owners.
 
-Before schema generation, Nest Boot sets the members of `CustomFieldOwnerType` from all owners registered through `forFeature()`. For example, `Issue` and `Project` become `ISSUE` and `PROJECT`. The generated SDL and `GraphQLSchemaFactory.create()` both reflect the current registrations.
+Before schema generation, Nest Boot sets the members of `CustomFieldOwnerType` from all owners registered through `forFeature()`. For example, `Issue` and `Project` become `ISSUE` and `PROJECT`. The generated SDL and the executable schema reflect the current application’s registrations.
 
 ```typescript title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";

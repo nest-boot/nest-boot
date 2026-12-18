@@ -70,7 +70,7 @@
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "catalog:dev",
     "eslint": "^9.39.3",
-    "graphql": "^16.11.0",
+    "graphql": "catalog:dev",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typescript": "^6.0.3",

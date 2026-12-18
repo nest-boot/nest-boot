@@ -341,14 +341,17 @@ describe("independent system accounts with real persistence and authentication",
     });
     const configuration: AuthModuleOptions = {
       ...options,
-      user: {
-        adminRoles: ["operator"],
-        roles: {
-          operator: [
-            "system-account:write",
-            "system-account-api-key:write",
-            "user:read",
-          ],
+      features: {
+        ...options.features,
+        user: {
+          adminRoles: ["operator"],
+          roles: {
+            operator: [
+              "system-account:write",
+              "system-account-api-key:write",
+              "user:read",
+            ],
+          },
         },
       },
     };
@@ -565,12 +568,12 @@ describe("independent system accounts with real persistence and authentication",
           testRepositories(em).apiKey,
           testRepositories(em).systemAccount,
           em,
-          { features: { apiKey: { enabled: true, system: true } } },
+          { features: { apiKey: { system: { enabled: true } } } },
           createTestApiKeyService(em, {
-            features: { apiKey: { enabled: true, system: true } },
+            features: { apiKey: { system: { enabled: true } } },
           }),
           new SystemAccountService(testRepositories(em).systemAccount, em, {
-            features: { apiKey: { enabled: true, system: true } },
+            features: { apiKey: { system: { enabled: true } } },
           }),
         ).getSystemApiKeyPermissions(),
       ).rejects.toThrow("Administration is disabled");

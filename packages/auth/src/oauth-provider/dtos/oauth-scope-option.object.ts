@@ -7,7 +7,7 @@ import { OAuthScope } from "../enums/oauth-scope.enum.js";
 export class OAuthScopeOption {
   /** Typed scope identifier for GraphQL clients. */
   @Field(() => OAuthScope, { description: "GraphQL identifier for the scope." })
-  scope!: OAuthScope;
+  scope!: string;
 
   /** Original string used in the space-delimited OAuth scope parameter. */
   @Field(() => String, {

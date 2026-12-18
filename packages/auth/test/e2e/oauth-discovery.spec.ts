@@ -32,9 +32,12 @@ async function createApp(...features: Type[]) {
       AuthModule.forRoot({
         baseURL,
         secret,
-        features: { workspace: true, oauthProvider: true },
-        oauthProvider: {
-          allowedPermissions: ["workspace:read", "workspace:update"],
+        features: {
+          workspace: { enabled: true },
+          oauthProvider: {
+            enabled: true,
+            allowedPermissions: ["workspace:read", "workspace:update"],
+          },
         },
       }),
       ...features,

@@ -17,7 +17,7 @@ export function resolveUserPermissions(
   user: User,
 ): string[] {
   return resolveAuthPermissions(
-    user.roles ?? [options.user?.defaultRole ?? DEFAULT_USER_ROLE],
+    user.roles ?? [options.features?.user?.defaultRole ?? DEFAULT_USER_ROLE],
     user.permissions ?? [],
     resolveAuthCatalog(options, "user").roles,
   ).filter((permission) =>

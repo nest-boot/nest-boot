@@ -1,0 +1,61 @@
+import * as fc from "fast-check";
+import { Redis } from "ioredis";
+
+import {
+  MemoryGraphQLRateLimitDriver,
+  RedisGraphQLRateLimitDriver,
+} from "../../src/drivers/index.js";
+
+const redisUrl = process.env.REDIS_URL;
+
+describe.each(["memory", "redis"])("%s rate limit driver", (backend) => {
+  it.skipIf(backend === "redis" && !redisUrl)(
+    "admits only the reservations that fit and restores the balance on refund",
+    async () => {
+      const redis =
+        backend === "redis" && redisUrl ? new Redis(redisUrl) : undefined;
+      const driver = redis
+        ? new RedisGraphQLRateLimitDriver(redis)
+        : new MemoryGraphQLRateLimitDriver();
+      const keys: string[] = [];
+      try {
+        await fc.assert(
+          fc.property(
+            fc.integer({ min: 1, max: 8 }),
+            fc.integer({ min: 1, max: 5 }),
+            async (capacity, excess) => {
+              // The bucket cannot refill a whole reservation during this test.
+              const points = 1000;
+              const maximumAvailable = points * capacity;
+              const key = `graphql-rate-limit:contract:${crypto.randomUUID()}`;
+              keys.push(key);
+              const input = { key, maximumAvailable, restoreRate: 1 };
+              const results = await Promise.all(
+                Array.from({ length: capacity + excess }, () =>
+                  driver.adjust({ ...input, points: -points }),
+                ),
+              );
+              expect(results.filter((result) => !result.blocked)).toHaveLength(
+                capacity,
+              );
+              const refunded = await driver.adjust({
+                ...input,
+                points: maximumAvailable,
+              });
+              expect(refunded).toEqual({
+                blocked: false,
+                currentlyAvailable: maximumAvailable,
+              });
+            },
+          ),
+          { numRuns: 25 },
+        );
+      } finally {
+        if (keys.length) {
+          await redis?.del(...keys);
+        }
+        await driver.close();
+      }
+    },
+  );
+});

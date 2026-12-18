@@ -14,17 +14,19 @@ describe("resolveAuthFeatures", () => {
         systemApiKey: false,
         systemApiKeyManagement: false,
         apiKey: false,
-        apiKeyGraphQL: false,
       },
     },
     {
-      label:
-        "keeps scope credentials off when features.apiKey.enabled is false or scopes are omitted",
+      label: "keeps scope credentials off when all owners are disabled",
       options: {
         features: {
-          admin: false,
-          workspace: true,
-          apiKey: { enabled: false, user: true, workspace: true, system: true },
+          admin: { enabled: false },
+          workspace: { enabled: true },
+          apiKey: {
+            user: { enabled: false },
+            workspace: { enabled: false },
+            system: { enabled: false },
+          },
         },
       },
       expected: {
@@ -36,14 +38,16 @@ describe("resolveAuthFeatures", () => {
         systemApiKey: false,
         systemApiKeyManagement: false,
         apiKey: false,
-        apiKeyGraphQL: false,
       },
     },
     {
       label:
-        "keeps apiKey persistence and GraphQL off when features.apiKey.enabled has no active scope",
+        "keeps apiKey persistence and GraphQL off when the only configured owner is disabled",
       options: {
-        features: { admin: true, apiKey: { enabled: true, system: false } },
+        features: {
+          admin: { enabled: true },
+          apiKey: { system: { enabled: false } },
+        },
       },
       expected: {
         admin: true,
@@ -54,15 +58,14 @@ describe("resolveAuthFeatures", () => {
         systemApiKey: false,
         systemApiKeyManagement: false,
         apiKey: false,
-        apiKeyGraphQL: false,
       },
     },
     {
       label: "requires features.workspace for workspaceApiKey",
       options: {
         features: {
-          workspace: false,
-          apiKey: { enabled: true, workspace: true },
+          workspace: { enabled: false },
+          apiKey: { workspace: { enabled: true } },
         },
       },
       expected: {
@@ -74,7 +77,6 @@ describe("resolveAuthFeatures", () => {
         systemApiKey: false,
         systemApiKeyManagement: false,
         apiKey: false,
-        apiKeyGraphQL: false,
       },
     },
     {
@@ -82,8 +84,8 @@ describe("resolveAuthFeatures", () => {
         "enables user and workspace API keys independently of administration",
       options: {
         features: {
-          workspace: true,
-          apiKey: { enabled: true, user: true, workspace: true },
+          workspace: { enabled: true },
+          apiKey: { user: { enabled: true }, workspace: { enabled: true } },
         },
       },
       expected: {
@@ -95,14 +97,16 @@ describe("resolveAuthFeatures", () => {
         systemApiKey: false,
         systemApiKeyManagement: false,
         apiKey: true,
-        apiKeyGraphQL: true,
       },
     },
     {
       label:
         "enables system API-key authentication without GraphQL management when admin is disabled",
       options: {
-        features: { admin: false, apiKey: { enabled: true, system: true } },
+        features: {
+          admin: { enabled: false },
+          apiKey: { system: { enabled: true } },
+        },
       },
       expected: {
         admin: false,
@@ -113,14 +117,16 @@ describe("resolveAuthFeatures", () => {
         systemApiKey: true,
         systemApiKeyManagement: false,
         apiKey: true,
-        apiKeyGraphQL: false,
       },
     },
     {
       label:
         "enables system API-key management when both admin and system keys are enabled",
       options: {
-        features: { admin: true, apiKey: { enabled: true, system: true } },
+        features: {
+          admin: { enabled: true },
+          apiKey: { system: { enabled: true } },
+        },
       },
       expected: {
         admin: true,
@@ -131,7 +137,6 @@ describe("resolveAuthFeatures", () => {
         systemApiKey: true,
         systemApiKeyManagement: true,
         apiKey: true,
-        apiKeyGraphQL: true,
       },
     },
   ])("$label", ({ options, expected }) => {

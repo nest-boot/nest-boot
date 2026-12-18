@@ -5,7 +5,7 @@ description: "配置 AuthModule.forRoot 与 forRootAsync、按需功能开关、
 
 在应用根部调用一次 `AuthModule.forRoot(options)` 或 `AuthModule.forRootAsync(options)`。在 `forRootAsync` 中请始终注入 [`ConfigService`](/docs/config) 读取配置，切勿直接访问 `process.env`。
 
-两种注册方式都在顶层 `features` 中设置功能开关。密钥、角色和邮件回调由 `useFactory` 返回。
+两种入口都在顶层 `features` 声明功能、角色、权限和 OAuth Scope。Auth 在 Nest 执行 `useFactory` 前同步向 `DatabaseModule.forFeature()` 和 `GraphQLModule.forFeature()` 注册实体和枚举。将密钥、地址、邮件回调和 `buildAbility` 留在工厂中。
 
 ## `AuthModule.forRootAsync` 完整配置示例
 
@@ -36,9 +36,22 @@ const managerPermissions = [
   imports: [
     AuthModule.forRootAsync({
       features: {
-        workspace: true,
-        admin: true,
-        apiKey: { enabled: true, user: true, workspace: true, system: true },
+        user: {
+          roles: {
+            user: ["user-api-key:read", "user-api-key:write"] as const,
+          },
+        },
+        workspace: {
+          enabled: true,
+          permissions: managerPermissions,
+          roles: {
+            owner: managerPermissions,
+            admin: managerPermissions,
+            member: memberPermissions,
+          },
+        },
+        admin: { enabled: true },
+        apiKey: { user: { enabled: true }, workspace: { enabled: true }, system: { enabled: true } },
       },
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -50,19 +63,10 @@ const managerPermissions = [
           baseURL: appUrl,
           trustedOrigins: [appUrl],
           user: {
-            roles: {
-              user: ["user-api-key:read", "user-api-key:write"] as const,
-            },
             changeEmail: { enabled: true },
             deleteUser: { enabled: true },
           },
           workspace: {
-            permissions: managerPermissions,
-            roles: {
-              owner: managerPermissions,
-              admin: managerPermissions,
-              member: memberPermissions,
-            },
             sendWorkspaceInvitationEmail: async ({
               id,
               email,
@@ -134,28 +138,30 @@ export class AppModule {}
 
 ## 功能开关与按需实体注册
 
+用户身份始终启用，省略 `features.user` 时使用内置角色和权限。其他功能只有显式指定 `enabled: true` 才会开启。三类 API Key 独立启用。
+
 `AuthModule` 仅根据已开启的功能开关动态注册对应的 MikroORM 实体、GraphQL 类型/枚举/Resolver 与领域服务：
 
 | 功能开关                                                | 默认值   | 自动注册的实体                                        | 解锁的能力                                                                                                                                         |
 | ------------------------------------------------------- | -------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| _（核心模块）_                                          | 始终开启 | `User`、`Account`、`Session`、`Verification`          | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                              |
-| `features.workspace`                                    | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation` | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。 |
-| `features.oauthProvider`                                | `false`  | `jwk`, `oauth_*`                                      | 依赖 `features.workspace`，启用工作区 OAuth 授权和 CIMD。                                                                                          |
-| `features.admin`                                        | `false`  | `SystemAccount`                                       | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                  |
-| `features.apiKey.enabled` + `features.apiKey.user`      | `false`  | `ApiKey`                                              | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                           |
-| `features.apiKey.enabled` + `features.apiKey.workspace` | `false`  | `ApiKey`（要求同时开启 `features.workspace: true`）   | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                            |
-| `features.apiKey.enabled` + `features.apiKey.system`    | `false`  | `ApiKey`、`SystemAccount`                             | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin: true`。  |
+| `features.user`                                          | 始终开启 | `User`、`Account`、`Session`、`Verification`          | `AuthResolver`、`UserResolver`、`SessionResolver`、`AuthService`、`UserService`、`SessionService`、`AccountService`。                              |
+| `features.workspace.enabled`                                    | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation` | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。 |
+| `features.oauthProvider.enabled`                                | `false`  | `jwk`, `oauth_*`                                      | 依赖 `features.workspace.enabled`，启用工作区 OAuth 授权和 CIMD。                                                                                          |
+| `features.admin.enabled`                                        | `false`  | `SystemAccount`                                       | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                  |
+| `features.apiKey.user.enabled`      | `false`  | `ApiKey`                                              | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                           |
+| `features.apiKey.workspace.enabled` | `false`  | `ApiKey`（要求同时开启 `features.workspace.enabled`）   | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                            |
+| `features.apiKey.system.enabled`    | `false`  | `ApiKey`、`SystemAccount`                             | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。  |
 
 ## 工作区 OAuth 授权（`oauthProvider`）
 
-开启 `features.workspace` 和 `features.oauthProvider` 后，应用可签发工作区访问令牌。`providers` 仍用于通过外部身份提供商登录。
+开启 `features.workspace.enabled` 和 `features.oauthProvider.enabled` 后，应用可签发工作区访问令牌。`providers` 仍用于通过外部身份提供商登录。
 
 - `oauthProvider.resources` 默认为 `[]`。资源列表为空时服务仍能启动，授权请求会返回 `invalid_target`。在项目管理示例中，`MastraMcpModule` 自动注册唯一的资源 `${APP_URL}/mcp`。该资源的访问令牌不能用于 GraphQL 或 Agent 请求。功能模块通过 `AuthModule.forFeature({ oauthProvider: { resources } })` 追加资源。导入该功能模块后即可注入共享的认证服务。功能模块也可以传入 `/tools` 这样的控制器路径。Auth 会应用 Nest 全局前缀和排除规则，再结合应用源地址生成公开地址。
 - 每项可以是完整 URL 或 `OAuthResourceOptions` 对象。对象必须提供 `identifier`，可选 `name`、`accessTokenTtl`、`refreshTokenTtl` 和 `allowedScopes`。有效期以秒为单位，只能缩短全局上限。资源范围只能取自可委托权限和 `offline_access`。显式限制范围时，若需刷新令牌，请包含 `offline_access`。
 - 每个资源使用独立路径。除本机回环地址外，请使用 HTTPS。请求按最长匹配的路径段选择资源，每次授权仅请求一个资源。例如，注册 `https://app.example/api/mcp` 后，客户端通过 `/.well-known/oauth-protected-resource/api/mcp` 获取元数据。应用根资源的令牌不能访问该路径。
 - 客户端必须在授权请求中传入匹配的 `resource` 参数。缺失时服务端返回 `invalid_target`。如需用户重新登录，可传入 `prompt=login` 或 `max_age=0`。
 - `oauthProvider.consentPage` 默认指向 `APP_URL` 下的 `/oauth/consent`。未设置 `APP_URL` 时使用认证服务的源地址。也可以显式指定工作区授权页的完整 URL。
-- 用 `oauthProvider.allowedPermissions` 限定可委托的工作区权限。`oauthProvider.defaultPermissions` 可指定首次请求授权时建议的权限子集。
+- 用 `features.oauthProvider.allowedPermissions` 限定可委托的工作区权限。`features.oauthProvider.defaultPermissions` 可指定首次请求授权时建议的权限子集。
 
 在根模块注册一次 `JwtModule.forRoot()`，并为 `jwk` 和 `oauth_*` 表生成并应用迁移。如果 `APP_URL` 指向前端服务，请将 `/api/auth/*`、`/.well-known/*` 以及已启用的 `/graphql`、`/mcp` 等端点代理到后端。请根据全局前缀和认证基础路径调整这些地址。
 
@@ -254,6 +260,10 @@ export function createAuthProviders(
 
 ## 角色与权限目录合并机制
 
+每个 Nest 应用根据自己的 Auth 配置生成 GraphQL 枚举。同一进程中的多个应用可以沿用相同的 GraphQL 类型名，各自暴露不同的角色与权限。若要输出 SDL 文件，请为每个应用指定不同的 `autoSchemaFile` 路径。
+
+在 `string` 属性上使用 `@Field(() => WorkspaceRole)`。导出的 `WorkspaceRole` 是 GraphQL 类型引用。要检查当前应用是否定义了某个角色，可以注入 `WorkspaceMemberService` 并调用 `isRoleDefined(role)`。这个方法只检查角色是否存在，授权仍需根据当前身份判断。
+
 ### 权限命名与角色结构（`AuthModuleRoles`）
 
 角色名和权限的两部分都遵循 `KebabCaseIdentifier`。首字符必须是小写 ASCII 字母，其余字符可以是小写 ASCII 字母或数字，单个短横线只能用于分隔非空片段。角色名还须避开 `true`、`false` 和 `null`。
@@ -271,12 +281,12 @@ const roles: AuthModuleRoles = {
 };
 ```
 
-3. **目录完整性校验**：`user.roles` 或 `workspace.roles` 中引用的每一个自定义权限，都**必须**同步声明在对应的 `user.permissions` 或 `workspace.permissions` 列表中（若角色引用了未声明的权限，模块启动校验将直接报错）。
+3. **目录完整性校验**：`features.user.roles` 或 `features.workspace.roles` 中引用的每一个自定义权限，都**必须**同步声明在对应的 `features.user.permissions` 或 `features.workspace.permissions` 列表中（若角色引用了未声明的权限，模块启动校验将直接报错）。
 4. **与内置目录的增量合并规则**：
-   - `user.permissions` 与 `DEFAULT_USER_PERMISSIONS` 去重合并；`workspace.permissions` 与 `DEFAULT_WORKSPACE_PERMISSIONS` 去重合并。
-   - **同名角色自动继承并扩展内置角色**：在 `workspace.roles` 中配置 `owner: ["issue:manage"]` 会在 `owner` 原有的 12 项内置工作区权限之上**追加** `"issue:manage"`，而不会覆盖内置权限；向 `user.roles.user` 追加 `"user-api-key:read"` 时也会保留默认的 `"workspace:create"`。
+   - `features.user.permissions` 与 `DEFAULT_USER_PERMISSIONS` 去重合并；`features.workspace.permissions` 与 `DEFAULT_WORKSPACE_PERMISSIONS` 去重合并。
+   - **同名角色自动继承并扩展内置角色**：在 `features.workspace.roles` 中配置 `owner: ["issue:manage"]` 会在 `owner` 原有的 12 项内置工作区权限之上**追加** `"issue:manage"`，而不会覆盖内置权限；向 `features.user.roles.user` 追加 `"user-api-key:read"` 时也会保留默认的 `"workspace:create"`。
    - 全新命名的角色（如 `reviewer`、`support`）仅拥有你在数组中显式列出的权限。
-   - 默认角色可通过 `user.defaultRole`（默认 `"user"`）、`user.adminRoles`（默认 `["admin"]`）、`workspace.defaultRole`（默认 `"member"`）与 `workspace.creatorRole`（默认 `"owner"`）自定义。
+   - 默认角色可通过 `features.user.defaultRole`（默认 `"user"`）、`features.user.adminRoles`（默认 `["admin"]`）、`features.workspace.defaultRole`（默认 `"member"`）与 `features.workspace.creatorRole`（默认 `"owner"`）自定义。
 
 ## 内置权限完整参考表（共 35 项）
 
@@ -284,7 +294,7 @@ const roles: AuthModuleRoles = {
 
 ### 平台用户权限（23 项）
 
-> **注意：** 表中 4 项 `workspace:*` 平台权限仅在 `features.workspace: true` 时激活。**`SystemAccount` 可用**列标出了 `SystemAccount` 与 `SystemApiKey` 唯一支持的 **6 项平台级权限**。
+> **注意：** 表中 4 项 `workspace:*` 平台权限仅在 `features.workspace.enabled` 时激活。**`SystemAccount` 可用**列标出了 `SystemAccount` 与 `SystemApiKey` 唯一支持的 **6 项平台级权限**。
 
 | 权限标识符                     | GraphQL 枚举值                  | 默认授予的用户角色 | `SystemAccount` 可用 | 说明                                                                                       |
 | ------------------------------ | ------------------------------- | ------------------ | -------------------- | ------------------------------------------------------------------------------------------ |
@@ -314,7 +324,7 @@ const roles: AuthModuleRoles = {
 
 ### 工作区权限（12 项）
 
-在 `features.workspace: true` 时启用，且严格限定在已通过校验的 `@AuthWorkspace()` 作用域内生效：
+在 `features.workspace.enabled` 时启用，且严格限定在已通过校验的 `@AuthWorkspace()` 作用域内生效：
 
 | 权限标识符                         | GraphQL 枚举值                      | 默认授予的工作区角色       | 说明                                                                                                         |
 | ---------------------------------- | ----------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------ |

@@ -12,7 +12,7 @@ export class UserPermissionOption {
   @Field(() => UserPermission, {
     description: "Platform user permission represented by this option.",
   })
-  permission!: UserPermission;
+  permission!: string;
 
   /** Whether this permission is within the principal's grant ceiling, not target authorization. */
   @Field(() => Boolean, {

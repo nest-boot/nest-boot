@@ -12,7 +12,7 @@ export class WorkspacePermissionOption {
   @Field(() => WorkspacePermission, {
     description: "Workspace permission represented by this option.",
   })
-  permission!: WorkspacePermission;
+  permission!: string;
 
   /** Whether the principal can assign this permission, subject to target-specific checks. */
   @Field(() => Boolean, {

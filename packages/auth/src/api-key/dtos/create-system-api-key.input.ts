@@ -59,5 +59,5 @@ export class CreateSystemApiKeyInput {
     description:
       "Explicit platform permissions granted to this API key, bounded by the owning system account. Uses configured default permissions when omitted; null or empty grants no operations.",
   })
-  permissions?: SystemApiKeyPermission[] | null;
+  permissions?: string[] | null;
 }

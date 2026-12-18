@@ -184,7 +184,7 @@ export class SystemApiKeyService {
     const { apiKey, data } = this.apiKeyService.prepareCreation(
       input,
       permissions,
-      this.options.apiKey?.system?.defaultPrefix ?? "sys_",
+      this.options.features?.apiKey?.system?.defaultPrefix ?? "sys_",
     );
     return await runAuthQuery(this.em, (em) =>
       em.transactional(

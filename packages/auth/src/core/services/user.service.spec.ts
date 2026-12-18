@@ -53,7 +53,7 @@ function createService(options: AuthModuleOptions = {}) {
     sessionContext,
     service: new UserService(testRepositories(em).user, em, {
       ...options,
-      features: { admin: true, ...options.features },
+      features: { admin: { enabled: true }, ...options.features },
     }),
   };
 }
@@ -180,10 +180,12 @@ describe("UserService", () => {
 
   it("resolves effective permissions from default or assigned roles and direct grants", () => {
     const { service: customDefault } = createService({
-      user: {
-        defaultRole: "customer",
-        permissions: [],
-        roles: { customer: [] },
+      features: {
+        user: {
+          defaultRole: "customer",
+          permissions: [],
+          roles: { customer: [] },
+        },
       },
     });
     expect(
@@ -193,12 +195,14 @@ describe("UserService", () => {
     ).toEqual([]);
 
     const { service } = createService({
-      features: { workspace: true },
-      user: {
-        permissions: ["user:read"],
-        roles: {
-          auditor: ["user:read"],
-          user: [],
+      features: {
+        workspace: { enabled: true },
+        user: {
+          permissions: ["user:read"],
+          roles: {
+            auditor: ["user:read"],
+            user: [],
+          },
         },
       },
     });
@@ -215,9 +219,8 @@ describe("UserService", () => {
 
   it("compares flattened permissions with exact permission casing", () => {
     const { service } = createService({
-      user: {
-        permissions: ["User:READ", "user:read"],
-        roles: { user: [] },
+      features: {
+        user: { permissions: ["User:READ", "user:read"], roles: { user: [] } },
       },
     });
     const casedUser = createUser({
@@ -249,10 +252,12 @@ describe("UserService", () => {
 
   it("classifies users with any configured admin role as administrators", () => {
     const { service } = createService({
-      user: {
-        adminRoles: ["admin", "superadmin"],
-        permissions: [],
-        roles: { admin: [], superadmin: [], user: [] },
+      features: {
+        user: {
+          adminRoles: ["admin", "superadmin"],
+          permissions: [],
+          roles: { admin: [], superadmin: [], user: [] },
+        },
       },
     });
     expect(service.isAdmin(createUser({ roles: ["auditor"] }))).toBe(false);

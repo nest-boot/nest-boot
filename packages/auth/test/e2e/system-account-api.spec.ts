@@ -76,19 +76,20 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
         GraphQLModule.forRoot({ autoSchemaFile: true }),
         AuthModule.forRoot(
           withAuthTestFeatures({
-            features: { workspace: true },
+            features: {
+              workspace: { enabled: true },
+              user: {
+                adminRoles: ["admin", "key-reader"],
+                roles: { "key-reader": ["system-account-api-key:read"] },
+              },
+            },
             secret:
               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
             baseURL: "http://localhost:3000",
-
             buildAbility: ({ builder: { cannot } }) => {
               if (blockedCreationField) {
                 cannot("write", SystemApiKey, [blockedCreationField]);
               }
-            },
-            user: {
-              adminRoles: ["admin", "key-reader"],
-              roles: { "key-reader": ["system-account-api-key:read"] },
             },
             emailAndPassword: { requireEmailVerification: false },
           }),

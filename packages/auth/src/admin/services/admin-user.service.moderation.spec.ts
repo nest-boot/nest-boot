@@ -34,7 +34,7 @@ vi.mock("sonyflake-js", () => {
  * @returns Service under test and mocked dependencies.
  */
 function createService(
-  user: NonNullable<AuthModuleOptions["user"]> &
+  user: NonNullable<AuthModuleOptions["features"]>["user"] &
     Pick<AuthModuleOptions, "buildAbility"> = {},
 ) {
   let sessionContext: SessionContext | undefined;
@@ -62,11 +62,13 @@ function createService(
 
   const options = resolveAuthModuleOptions(
     {
-      features: { admin: true, workspace: true },
+      features: {
+        user,
+        admin: { enabled: true },
+        workspace: { enabled: true },
+      },
       secret:
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
-
-      user,
       buildAbility: user.buildAbility,
       session: { expiresIn: 3600 },
     },

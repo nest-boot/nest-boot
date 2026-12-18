@@ -110,7 +110,7 @@ function fixture() {
     userService: new UserService(
       testRepositories(result.em).user,
       result.em,
-      withAuthTestFeatures({ features: { workspace: true } }),
+      withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
     ),
     sessionService: new SessionService(
       testRepositories(result.em).session,
@@ -122,27 +122,27 @@ function fixture() {
     userApiKeyService: new UserApiKeyService(
       testRepositories(result.em).apiKey,
       result.em,
-      withAuthTestFeatures({ features: { workspace: true } }),
+      withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
       createTestApiKeyService(
         result.em,
-        withAuthTestFeatures({ features: { workspace: true } }),
+        withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
       ),
     ),
     workspaceApiKeyService: new WorkspaceApiKeyService(
       testRepositories(result.em).apiKey,
       testRepositories(result.em).workspaceMember,
       result.em,
-      withAuthTestFeatures({ features: { workspace: true } }),
+      withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
       createTestApiKeyService(
         result.em,
-        withAuthTestFeatures({ features: { workspace: true } }),
+        withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
       ),
       createTestWorkspaceMemberService(
         result.em,
-        withAuthTestFeatures({ features: { workspace: true } }),
+        withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
         createTestAuthContext(
           result.em,
-          withAuthTestFeatures({ features: { workspace: true } }),
+          withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
         ),
       ),
     ),

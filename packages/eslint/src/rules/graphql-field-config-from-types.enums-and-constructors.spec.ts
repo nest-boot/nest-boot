@@ -18,6 +18,18 @@ const ruleTester = new RuleTester({
 
 ruleTester.run("graphql-field-config-from-types", rule, {
   valid: [
+    /* typescript */ `
+      const role = Object.freeze<Record<string, string>>({});
+      class GraphQLEnumType {}
+      const orderField = new GraphQLEnumType();
+      @InputType()
+      class Order {
+        @Field(() => orderField)
+        field!: string;
+        @Field(() => [role])
+        roles!: string[];
+      }
+    `,
     // Dynamic enum map (Record<string, string>) matches string and string[]
     /* typescript */ `
       const UserRole: Record<string, string> = { ADMIN: "admin", USER: "user" };
@@ -104,7 +116,7 @@ class User {
   @Field(() => [UserRole])
   roles?: string[];
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 const UserRole: Record<string, string> = {};
 @ObjectType()
 class User {
@@ -153,7 +165,7 @@ class Thing {
   @Field(() => NumericMap)
   label!: string;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 const NumericMap: Record<string, number> = {};
 @ObjectType()
 class Thing {
@@ -171,7 +183,7 @@ class Holder {
   @Field(() => Second)
   first!: First;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 class First {}
 class Second {}
 @ObjectType()
@@ -188,7 +200,7 @@ class Metrics {
   @Field(() => Number)
   score!: number;
 }`,
-      output: /* typescript */ `import { Field, Float } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, Float } from "@nest-boot/graphql";
 @ObjectType()
 class Metrics {
   @Field(() => Float)
@@ -207,7 +219,7 @@ class Task {
   @Field(() => Priority)
   priority!: number;
 }`,
-      output: /* typescript */ `import { Field, Float } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, Float } from "@nest-boot/graphql";
 enum Priority {
   LOW = 0,
   HIGH = 1,
@@ -238,7 +250,7 @@ class Membership {
   @Field(() => Roles)
   userId!: string;
 }`,
-      output: /* typescript */ `import { Field, ID } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, ID } from "@nest-boot/graphql";
 const Roles: Record<string, string> = { ADMIN: "admin" };
 @ObjectType()
 class Membership {
@@ -261,20 +273,20 @@ class Account {
     },
     // Missing @Field on a type-only imported runtime class promotes the import before adding @Field
     {
-      code: /* typescript */ `import { ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { ObjectType } from "@nest-boot/graphql";
 import { type PublishedEntity } from "./test/fixtures/published-entity.js";
 @ObjectType()
 class Account {
   entity!: PublishedEntity;
 }`,
       output: [
-        /* typescript */ `import { ObjectType } from "@nestjs/graphql";
+        /* typescript */ `import { ObjectType } from "@nest-boot/graphql";
 import { PublishedEntity } from "./test/fixtures/published-entity.js";
 @ObjectType()
 class Account {
   entity!: PublishedEntity;
 }`,
-        /* typescript */ `import { ObjectType, Field } from "@nestjs/graphql";
+        /* typescript */ `import { ObjectType, Field } from "@nest-boot/graphql";
 import { PublishedEntity } from "./test/fixtures/published-entity.js";
 @ObjectType()
 class Account {
@@ -286,7 +298,7 @@ class Account {
     },
     // Non-enum values (Date, primitive, empty object, non-literal object, computed enum, wrong literal set) are rejected
     {
-      code: /* typescript */ `import { Field, Float, ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, Float, ObjectType } from "@nest-boot/graphql";
 declare function compute(): number;
 enum ComputedEnum {
   A = compute(),
@@ -335,7 +347,7 @@ class BadEnums {
   @Field(() => UnresolvedRef)
   unknownVal!: string;
 }`,
-      output: /* typescript */ `import { Field, Float, ObjectType } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, Float, ObjectType } from "@nest-boot/graphql";
 declare function compute(): number;
 enum ComputedEnum {
   A = compute(),
@@ -400,7 +412,7 @@ class BadEnums {
     },
     // Ambient built-in Object constructor and cross-enum numeric member unions are rejected
     {
-      code: /* typescript */ `import { Field, Float, ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, Float, ObjectType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
@@ -426,7 +438,7 @@ class BuiltinAndCrossEnum {
   @Field(() => AlphaArrayScalar)
   ranks!: number[];
 }`,
-      output: /* typescript */ `import { Field, Float, ObjectType } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, Float, ObjectType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
@@ -492,7 +504,7 @@ function createBad<T extends object>(
     },
     // Aliased/member built-in constructors and nested object/union/index/intersection numeric enum mismatches are rejected
     {
-      code: /* typescript */ `import { Field, Float, Int, ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, Float, Int, ObjectType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
@@ -563,7 +575,7 @@ class DeepTypeMismatches {
   @Field(() => IntersectedPriorityScalar)
   badIntersection!: BaseMeta & { priority: number };
 }`,
-      output: /* typescript */ `import { Field, Float, Int, ObjectType } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, Float, Int, ObjectType } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
@@ -654,7 +666,7 @@ class DeepTypeMismatches {
     },
     // Supports createUnionType / custom union scalars for heterogeneous unions while rejecting mismatched unions
     {
-      code: /* typescript */ `import { createUnionType, Field, ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;
@@ -668,10 +680,7 @@ class Author {
 class Other {
   id!: string;
 }
-const SearchResultUnion = createUnionType({
-  name: "SearchResult",
-  types: () => [Book, Author] as const,
-});
+declare const SearchResultUnion: Book | Author;
 declare const MixedLiteralScalar: GraphQLScalarType<true | "pending">;
 @ObjectType()
 class SearchResponse {
@@ -687,7 +696,7 @@ class SearchResponse {
   @Field(() => SearchResultUnion)
   wrongUnion!: Book | Other;
 }`,
-      output: /* typescript */ `import { createUnionType, Field, ObjectType } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;
@@ -701,10 +710,7 @@ class Author {
 class Other {
   id!: string;
 }
-const SearchResultUnion = createUnionType({
-  name: "SearchResult",
-  types: () => [Book, Author] as const,
-});
+declare const SearchResultUnion: Book | Author;
 declare const MixedLiteralScalar: GraphQLScalarType<true | "pending">;
 @ObjectType()
 class SearchResponse {

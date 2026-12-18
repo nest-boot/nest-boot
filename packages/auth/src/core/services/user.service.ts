@@ -145,9 +145,10 @@ export class UserService {
    */
   isAdmin(user: User): boolean {
     const adminRoles = new Set(
-      this.options.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES,
+      this.options.features?.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES,
     );
-    const defaultRole = this.options.user?.defaultRole ?? DEFAULT_USER_ROLE;
+    const defaultRole =
+      this.options.features?.user?.defaultRole ?? DEFAULT_USER_ROLE;
     return (user.roles ?? [defaultRole]).some((role) => adminRoles.has(role));
   }
 }

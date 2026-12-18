@@ -43,7 +43,7 @@ export function resolveApiKeyPermissionCatalog(
     ),
   ];
   const configured =
-    options.apiKey?.[
+    options.features?.apiKey?.[
       scope === "member"
         ? "workspace"
         : scope === "systemAccount"
@@ -59,7 +59,7 @@ export function resolveApiKeyPermissionCatalog(
         (permission) =>
           allowlist.has(permission) &&
           (scope !== "systemAccount" ||
-            options.features?.workspace === true ||
+            options.features?.workspace?.enabled === true ||
             !permission.startsWith("workspace:")),
       ),
     ),

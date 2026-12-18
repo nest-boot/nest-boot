@@ -3,7 +3,7 @@ import "reflect-metadata";
 import { EntityManager } from "@mikro-orm/core";
 import { SqlEntityManager } from "@mikro-orm/sql";
 import { BaseEntity } from "@nest-boot/database";
-import { ObjectType, TypeMetadataStorage } from "@nest-boot/graphql";
+import { ObjectType } from "@nest-boot/graphql";
 
 import { ConnectionBuilder } from "./connection.builder.js";
 import { ConnectionManager } from "./connection.manager.js";
@@ -34,7 +34,6 @@ describe("ConnectionManager", () => {
   it.each(["generated class", "subclass"])(
     "executes a connection query by %s with additional find options",
     async (reference) => {
-      TypeMetadataStorage.clear();
       const { Connection } = new ConnectionBuilder(ManagerBookEntity)
         .addField({
           field: "title",

@@ -1,0 +1,259 @@
+import {
+  Field,
+  type FieldComplexityEstimatorArgs,
+  GraphQLModule,
+  Int,
+  Mutation,
+  ObjectType,
+  Query,
+  Resolver,
+  Subscription,
+} from "@nest-boot/graphql";
+import { Test } from "@nestjs/testing";
+import request from "supertest";
+
+import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
+import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
+import { sseEvents } from "../sse-events.fixture.js";
+
+const write = vi.fn(() => 1);
+const estimate = vi.fn(({ resolved }: FieldComplexityEstimatorArgs): number =>
+  resolved ? 1 : 5,
+);
+
+@ObjectType()
+class Summary {
+  @Field(() => Int)
+  count = 1;
+
+  @Field(() => Int, { nullable: true })
+  total = Number.NaN;
+}
+
+@Resolver()
+class Operations {
+  @Query(() => Summary, { complexity: estimate })
+  summary() {
+    return new Summary();
+  }
+
+  @Mutation(() => Summary, { complexity: estimate })
+  saveSummary() {
+    return new Summary();
+  }
+
+  @Subscription(() => Summary, { complexity: estimate })
+  async *summaries() {
+    yield { summaries: new Summary() };
+  }
+
+  @Query(() => Int, { complexity: estimate })
+  value() {
+    return 1;
+  }
+
+  @Mutation(() => Int, { complexity: estimate })
+  save() {
+    return write();
+  }
+
+  @Subscription(() => Int, { complexity: estimate })
+  async *changes() {
+    yield { changes: 1 };
+    yield { changes: 2 };
+  }
+}
+
+const start = async (getId = () => "client", maximumAvailable?: number) => {
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const apply = driver.adjust.bind(driver);
+  const adjust = vi.spyOn(driver, "adjust");
+  const error = vi.fn();
+  const warn = vi.fn();
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        debug: false,
+        includeStacktraceInErrorResponses: false,
+        logger: { error, warn, info: vi.fn(), debug: vi.fn() },
+      }),
+      GraphQLRateLimitModule.forRoot({ driver, getId, maximumAvailable }),
+    ],
+    providers: [Operations],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  await app.init();
+  const http = request(app.getHttpServer());
+  return { app, adjust, apply, error, warn, http };
+};
+
+beforeEach(() => {
+  write.mockClear();
+  estimate.mockReset();
+});
+
+it.each([
+  { operation: "query", field: "value", reserved: 2 },
+  { operation: "mutation", field: "save", reserved: 12 },
+  { operation: "subscription", field: "changes", reserved: 2 },
+])(
+  "keeps the original debit and balance for an underestimated $operation",
+  async ({ operation, field, reserved }) => {
+    const { app, http, adjust, warn } = await start(undefined, 20);
+    estimate.mockImplementation(({ resolved }) => {
+      if (!resolved) {
+        return 2;
+      }
+      return resolved.result === 1 ? 25 : 1;
+    });
+    try {
+      const stream = operation === "subscription";
+      const response = await http
+        .post("/graphql")
+        .set("Accept", stream ? "text/event-stream" : "application/json")
+        .send({ query: `${operation} { result: ${field} }` });
+      const results: unknown[] = stream
+        ? sseEvents(response.text)
+        : [response.body];
+
+      expect(adjust.mock.calls.map(([input]) => input.points)).toEqual(
+        stream ? [-2, -2, 1] : [-reserved],
+      );
+      expect(results[0]).toMatchObject({
+        data: { result: 1 },
+        extensions: {
+          cost: {
+            requestedQueryCost: reserved,
+            actualQueryCost: reserved,
+            throttleStatus: {
+              blocked: false,
+              currentlyAvailable: 20 - reserved,
+            },
+          },
+        },
+      });
+      expect(warn).toHaveBeenCalledOnce();
+      if (stream) {
+        expect(results[1]).toMatchObject({
+          data: { result: 2 },
+          extensions: { cost: { requestedQueryCost: 2, actualQueryCost: 1 } },
+        });
+      }
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+it.each([
+  { operation: "query", field: "summary", points: 5 },
+  { operation: "mutation", field: "saveSummary", points: 15 },
+  { operation: "subscription", field: "summaries", points: 5 },
+])(
+  "keeps the full reservation on a partial $operation serialization failure",
+  async ({ operation, field, points }) => {
+    const { app, http, adjust } = await start();
+    try {
+      const stream = operation === "subscription";
+      const response = await http
+        .post("/graphql")
+        .set("Accept", stream ? "text/event-stream" : "application/json")
+        .send({ query: `${operation} { result: ${field} { count total } }` });
+      const results: unknown[] = stream
+        ? sseEvents(response.text)
+        : [response.body];
+      expect(results).toMatchObject([
+        {
+          data: { result: { count: 1, total: null } },
+          errors: [
+            {
+              path: ["result", "total"],
+              message: "Internal server error",
+              extensions: { code: "INTERNAL_SERVER_ERROR" },
+            },
+          ],
+          extensions: {
+            cost: { requestedQueryCost: points, actualQueryCost: points },
+          },
+        },
+      ]);
+      expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([
+        -points,
+      ]);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+it("keeps a completed mutation and the stream alive when a refund fails", async () => {
+  const { app, apply, adjust, http, error } = await start();
+  let failures = 2;
+  adjust.mockImplementation(async (input) => {
+    if (input.points > 0 && failures > 0) {
+      failures--;
+      throw new Error("refund unavailable");
+    }
+    return await apply(input);
+  });
+  try {
+    const response = await http
+      .post("/graphql")
+      .send({ query: "mutation { save }" });
+    expect(write).toHaveBeenCalledOnce();
+    expect.soft(response.status).toBe(200);
+    expect.soft(response.body).toMatchObject({
+      data: { save: 1 },
+      extensions: { cost: { requestedQueryCost: 15, actualQueryCost: 15 } },
+    });
+    const events = await http
+      .post("/graphql")
+      .set("Accept", "text/event-stream")
+      .send({ query: "subscription { changes }" });
+    expect.soft(sseEvents(events.text)).toMatchObject([
+      { data: { changes: 1 }, extensions: { cost: { actualQueryCost: 5 } } },
+      { data: { changes: 2 }, extensions: { cost: { actualQueryCost: 1 } } },
+    ]);
+    expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([
+      -15, 4, -5, 4, -5, 4,
+    ]);
+    expect(error).toHaveBeenCalledTimes(2);
+  } finally {
+    await app.close();
+  }
+});
+
+it.each(["complexity", "getId"])(
+  "hides internal %s failures before execution",
+  async (stage) => {
+    const fail = () => {
+      throw new Error("private pricing details");
+    };
+    const { app, http, adjust } = await start(
+      stage === "getId" ? fail : undefined,
+    );
+    if (stage === "complexity") {
+      estimate.mockImplementationOnce(fail).mockImplementationOnce(fail);
+    }
+    try {
+      const response = await http.post("/graphql").send({ query: "{ value }" });
+      const errors = [
+        {
+          message: "Internal server error",
+          extensions: { code: "INTERNAL_SERVER_ERROR" },
+        },
+      ];
+      expect(response.status).toBe(500);
+      expect.soft(response.body).toMatchObject({ errors });
+      const events = await http
+        .post("/graphql")
+        .set("Accept", "text/event-stream")
+        .send({ query: "subscription { changes }" });
+      expect.soft(sseEvents(events.text)[0]).toMatchObject({ errors });
+      expect(adjust).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  },
+);

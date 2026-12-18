@@ -1,9 +1,9 @@
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  ssr: { resolve: { conditions: ["node", "module-sync"] } },
   resolve: {
     tsconfigPaths: true,
-    alias: [{ find: /^graphql$/, replacement: "graphql/index.js" }],
   },
   test: {
     hookTimeout: 60_000,

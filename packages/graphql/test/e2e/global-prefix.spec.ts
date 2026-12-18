@@ -1,12 +1,23 @@
 // Exercise the published ESM entry; test:e2e builds it before running.
-import { GraphQLModule, Query, Resolver } from "@nest-boot/graphql";
+import {
+  GraphQLModule,
+  type GraphQLModuleOptions,
+  Mutation,
+  Query,
+  Resolver,
+} from "@nest-boot/graphql";
 import type { INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
-import type { GraphQLModuleOptions } from "../../src/types/graphql-module-options.type.js";
+const increment = vi.fn(() => 1);
 
 @Resolver()
 class PrefixResolver {
+  @Mutation(() => Number)
+  increment() {
+    return increment();
+  }
+
   @Query(() => String)
   prefixTest(): string {
     return "ok";
@@ -34,6 +45,20 @@ describe("GraphQL global prefix", () => {
     const url = await createApp({});
     await expectQuery(`${url}/graphql`);
     expect((await fetch(`${url}/api/graphql`)).status).toBe(404);
+  });
+
+  it("rejects SSE before execution when the schema has no subscriptions", async () => {
+    const url = await createApp({});
+    const response = await fetch(url + "/graphql", {
+      method: "POST",
+      headers: {
+        accept: "text/event-stream",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ query: "mutation { increment }" }),
+    });
+    expect(response.status).toBe(406);
+    expect(increment).not.toHaveBeenCalled();
   });
 
   it("allows disabling the global prefix", async () => {
@@ -64,7 +89,7 @@ describe("GraphQL global prefix", () => {
   });
 
   /**
-   * Starts the real Apollo driver with the selected route options.
+   * Starts Apollo Server with the selected route options.
    * @param options - GraphQL route options
    * @param prefix - Optional Nest application prefix
    * @param async - Whether to register options asynchronously
@@ -75,7 +100,11 @@ describe("GraphQL global prefix", () => {
     prefix?: string,
     async = false,
   ) {
-    const config = { ...options, autoSchemaFile: true, graphiql: false };
+    const config: GraphQLModuleOptions = {
+      ...options,
+      autoSchemaFile: true,
+      graphiql: false,
+    };
     const module = await Test.createTestingModule({
       imports: [
         async

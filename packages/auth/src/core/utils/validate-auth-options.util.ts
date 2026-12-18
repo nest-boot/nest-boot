@@ -30,13 +30,11 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
   const { roles: workspaceRoles, permissions: workspacePermissions } =
     resolveAuthCatalog(options, "workspace");
 
-  if (options.features?.oauthProvider) {
-    if (
-      !features.workspace ||
-      !options.oauthProvider?.allowedPermissions.length
-    ) {
+  const oauthProvider = options.features?.oauthProvider;
+  if (oauthProvider?.enabled) {
+    if (!features.workspace || !oauthProvider.allowedPermissions?.length) {
       throw new Error(
-        "OAuth provider requires features.workspace and oauthProvider.allowedPermissions",
+        "OAuth provider requires features.workspace.enabled and features.oauthProvider.allowedPermissions",
       );
     }
     if (!hasOAuthProvider(options)) {
@@ -50,109 +48,85 @@ export function validateAuthOptions(options: AuthModuleOptions): void {
     }
     validateOAuthResources(provider);
     assertAuthPermissionList(
-      options.oauthProvider.allowedPermissions,
+      oauthProvider.allowedPermissions,
       workspacePermissions,
-      "oauthProvider.allowedPermissions",
+      "features.oauthProvider.allowedPermissions",
     );
     assertAuthPermissionSubset(
-      options.oauthProvider.defaultPermissions ?? [],
-      options.oauthProvider.allowedPermissions,
-      "oauthProvider.defaultPermissions",
-      "oauthProvider.allowedPermissions",
+      oauthProvider.defaultPermissions ?? [],
+      oauthProvider.allowedPermissions,
+      "features.oauthProvider.defaultPermissions",
+      "features.oauthProvider.allowedPermissions",
     );
   }
   assertAuthRolePermissions(userRoles, userPermissions, "user");
-  if (options.features?.workspace === true) {
+  if (features.workspace) {
     assertAuthRolePermissions(
       workspaceRoles,
       workspacePermissions,
       "workspace",
     );
   }
-  if (
-    options.features?.apiKey?.enabled === true &&
-    options.features?.apiKey?.workspace === true &&
-    !features.workspace
-  ) {
+  if (options.features?.apiKey?.workspace?.enabled && !features.workspace) {
     throw new Error(
-      "features.apiKey.workspace requires features.workspace: true",
+      "features.apiKey.workspace requires features.workspace.enabled",
     );
   }
-  if (
-    options.apiKey &&
-    ("defaultPermissions" in options.apiKey ||
-      "allowedPermissions" in options.apiKey)
-  ) {
-    throw new Error(
-      "Configure API key permissions under apiKey.user or apiKey.workspace",
-    );
-  }
-  if (options.apiKey && "member" in options.apiKey) {
-    throw new Error("apiKey.member has been removed; use apiKey.workspace");
-  }
-  if (options.apiKey && "systemAccount" in options.apiKey) {
-    throw new Error("apiKey.systemAccount has been removed; use apiKey.system");
-  }
-  for (const scope of ["user", "member", "systemAccount"] as const) {
-    const scopeName =
-      scope === "member"
-        ? "workspace"
-        : scope === "systemAccount"
-          ? "system"
-          : scope;
-    const active =
-      scope === "user"
-        ? features.userApiKey
-        : scope === "member"
-          ? features.workspaceApiKey
-          : features.systemApiKey;
-    if (!active) {
+  for (const [scopeName, scope] of [
+    ["user", "user"],
+    ["workspace", "member"],
+    ["system", "systemAccount"],
+  ] as const) {
+    const configured = options.features?.apiKey?.[scopeName];
+    if (!configured?.enabled) {
       continue;
     }
     const { permissions: catalog, defaults } = resolveApiKeyPermissionCatalog(
       options,
       scope,
     );
-    const configured = options.apiKey?.[scopeName];
-    const allowed = configured?.allowedPermissions ?? catalog;
+    const allowed = configured.allowedPermissions ?? catalog;
     assertAuthPermissionList(
       allowed,
       catalog,
-      `apiKey.${scopeName}.allowedPermissions`,
+      `features.apiKey.${scopeName}.allowedPermissions`,
     );
     assertAuthPermissionList(
       defaults,
       catalog,
-      `apiKey.${scopeName}.defaultPermissions`,
+      `features.apiKey.${scopeName}.defaultPermissions`,
     );
     assertAuthPermissionSubset(
       defaults,
       allowed,
-      `apiKey.${scopeName}.defaultPermissions`,
-      `apiKey.${scopeName}.allowedPermissions`,
+      `features.apiKey.${scopeName}.defaultPermissions`,
+      `features.apiKey.${scopeName}.allowedPermissions`,
     );
   }
   assertAuthRolesExist(
     userRoles,
-    [options.user?.defaultRole ?? DEFAULT_USER_ROLE],
-    "user.defaultRole",
+    [options.features?.user?.defaultRole ?? DEFAULT_USER_ROLE],
+    "features.user.defaultRole",
   );
   assertAuthRolesExist(
     userRoles,
-    options.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES,
-    "user.adminRoles",
+    options.features?.user?.adminRoles ?? DEFAULT_USER_ADMIN_ROLES,
+    "features.user.adminRoles",
   );
-  if (options.features?.workspace !== true) {
+  if (!features.workspace) {
     return;
   }
   assertAuthRolesExist(
     workspaceRoles,
-    [options.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE],
-    "workspace.defaultRole",
+    [options.features?.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE],
+    "features.workspace.defaultRole",
   );
   assertAuthRolesExist(
     workspaceRoles,
-    [options.workspace?.creatorRole ?? DEFAULT_WORKSPACE_CREATOR_ROLE],
-    "workspace.creatorRole",
+    [
+      options.features?.workspace?.creatorRole ??
+        DEFAULT_WORKSPACE_CREATOR_ROLE,
+    ],
+    "features.workspace.creatorRole",
   );
 }

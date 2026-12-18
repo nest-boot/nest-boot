@@ -3,7 +3,7 @@ title: "后台管理"
 description: "平台用户后台管理、角色与权限分配、封禁与解封、会话强制下线、用户身份模拟（Impersonation）与跨租户平台工作区管理。"
 ---
 
-在 [`AuthModule`](/docs/auth/configuration) 中设置 `features: { admin: true }` 后，将自动启用平台用户后台管理（`AdminUserService`、`AdminUserResolver`）、会话强制管理与用户身份模拟（`AdminSessionResolver`），以及独立的平台系统账号 [`SystemAccount`](/docs/auth/api-keys) 管理（`SystemAccountService`、`SystemAccountResolver`）。
+在 [`AuthModule`](/docs/auth/configuration) 中设置 `features: { admin: { enabled: true } }` 后，将自动启用平台用户后台管理（`AdminUserService`、`AdminUserResolver`）、会话强制管理与用户身份模拟（`AdminSessionResolver`），以及独立的平台系统账号 [`SystemAccount`](/docs/auth/api-keys) 管理（`SystemAccountService`、`SystemAccountResolver`）。
 
 ```ts title="src/app/app.module.ts"
 import { Module } from "@nestjs/common";
@@ -13,7 +13,7 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 @Module({
   imports: [
     AuthModule.forRootAsync({
-      features: { admin: true, workspace: true },
+      features: { admin: { enabled: true }, workspace: { enabled: true } },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -25,7 +25,7 @@ import { ConfigModule, ConfigService } from "@nest-boot/config";
 export class AppModule {}
 ```
 
-默认情况下，拥有 `admin` 角色（由 `user.adminRoles` 配置，默认为 `["admin"]`）的用户具备全部 23 项内置平台用户权限。你也可以通过 `user.roles` 定义职责更收敛的运营角色（例如仅拥有 `["user:read", "session:read", "user:impersonate"]` 的 `support` 客服角色）。
+默认情况下，拥有 `admin` 角色（由 `features.user.adminRoles` 配置，默认为 `["admin"]`）的用户具备全部 23 项内置平台用户权限。你也可以通过 `user.roles` 定义职责更收敛的运营角色（例如仅拥有 `["user:read", "session:read", "user:impersonate"]` 的 `support` 客服角色）。
 
 ## 用户增删改查、角色、权限与密码管理
 
@@ -92,7 +92,7 @@ mutation StopImpersonation {
 
 1. **严格的权限校验**：
    - 调用者必须通过有效的 **Cookie 用户会话**认证，且持有 `user:impersonate` 权限。
-   - 若目标用户拥有 `user.adminRoles`（默认为 `["admin"]`）中的任何管理员角色，调用者**还必须同时持有 `user:impersonate-admin` 权限**。
+   - 若目标用户拥有 `features.user.adminRoles`（默认为 `["admin"]`）中的任何管理员角色，调用者**还必须同时持有 `user:impersonate-admin` 权限**。
    - 处于封禁状态的用户不允许被模拟（抛出 `ForbiddenException("Banned users cannot be impersonated")`）。
 2. **同请求内即时接管身份与 Cookie**：`impersonateUser(id)`（底层调用 `AdminUserService.impersonateUserSession(id)`）会为目标用户创建一条独立的 `Session` 记录，将 `Session.impersonatedBy` 指向操作管理员，向 HTTP 响应写入新的签名会话 Cookie，并在当前请求内立即刷新 `RequestContext`（`@AuthUser()`、`@AuthSession()`、工作区成员、`AuthAbility` 以及 PostgreSQL RLS `app.auth.*` 会话变量）。
 3. **审计可见性**：处于模拟期间时，查询 `currentSession { impersonatedById impersonatedBy { id name } }` 可识别正在执行模拟操作的真实管理员身份。
@@ -100,7 +100,7 @@ mutation StopImpersonation {
 
 ## 跨租户平台工作区管理
 
-当启用 `features: { workspace: true }` 时，`WorkspaceResolver` 与 `WorkspaceService` 提供受 `workspace:read-any`、`workspace:update-any`、`workspace:delete-any` 保护的跨租户平台管理能力——无论人工管理员还是持有上述权限的 [`SystemApiKey`](/docs/auth/api-keys)，无需加入目标工作区也无需携带 `X-Workspace` 请求头即可直接操作：
+当启用 `features: { workspace: { enabled: true } }` 时，`WorkspaceResolver` 与 `WorkspaceService` 提供受 `workspace:read-any`、`workspace:update-any`、`workspace:delete-any` 保护的跨租户平台管理能力——无论人工管理员还是持有上述权限的 [`SystemApiKey`](/docs/auth/api-keys)，无需加入目标工作区也无需携带 `X-Workspace` 请求头即可直接操作：
 
 ```graphql
 query ListAllPlatformWorkspaces {
@@ -160,7 +160,7 @@ query ListAllPlatformWorkspaces {
 | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `UserService.getUser` / `getUserByEmail`                               | `(idOrEmail: string) => Promise<User \| null>`                                    | 在调用者 RLS 与 `user:read` 权限范围内按 ID 或邮箱查询用户。                |
 | `UserService.getUserConnection` / `getUserCount`                       | `(args) => Promise<ConnectionResult<User> \| Count>`                              | 游标分页查询或统计平台 `User` 记录（需 `user:read`）。                      |
-| `UserService.isAdmin`                                                  | `(user: User) => boolean`                                                         | 判断 `user.roles` 是否包含 `user.adminRoles` 中的管理员角色。               |
+| `UserService.isAdmin`                                                  | `(user: User) => boolean`                                                         | 判断 `user.roles` 是否包含 `features.user.adminRoles` 中的管理员角色。               |
 | `AdminUserService.listRoles` / `listPermissions`                       | `() => UserRoleOption[] \| UserPermissionOption[]`                                | 列出平台角色或权限目录及当前调用者的 `{ grantable }` 状态。                 |
 | `AdminUserService.createUser`                                          | `(input: CreateUserOptions) => Promise<User>`                                     | 原子创建 `User` 与 Argon2id 密码凭证 `Account`。                            |
 | `AdminUserService.updateUser`                                          | `(user: User \| string, input: UpdateUserOptions) => Promise<User>`               | 修改用户的 `name`、`image`、`email` 或 `emailVerified`。                    |

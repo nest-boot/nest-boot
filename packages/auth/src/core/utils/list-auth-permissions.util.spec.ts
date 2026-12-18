@@ -99,12 +99,22 @@ describe("normalizeAuthPermissions", () => {
   });
   it("compares permission ceilings by exact strings", () => {
     expect(() => {
-      assertAuthPermissionSubset(["User:read"], ["User:read"], "API key");
+      assertAuthPermissionSubset(
+        ["User:read"],
+        ["User:read"],
+        "API key",
+        "features.apiKey.user.allowedPermissions",
+      );
     }).not.toThrow();
     expect(() => {
-      assertAuthPermissionSubset(["User:read"], ["user:read"], "API key");
+      assertAuthPermissionSubset(
+        ["User:read"],
+        ["user:read"],
+        "API key",
+        "features.apiKey.user.allowedPermissions",
+      );
     }).toThrow(
-      "contains permissions outside apiKey.allowedPermissions: User:read",
+      "contains permissions outside features.apiKey.user.allowedPermissions: User:read",
     );
   });
 });

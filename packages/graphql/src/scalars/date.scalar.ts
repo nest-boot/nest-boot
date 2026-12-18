@@ -6,9 +6,9 @@ export const GraphQLDate = new GraphQLScalarType<string>({
   name: "Date",
   description:
     "A Gregorian calendar date in YYYY-MM-DD format, with no time or timezone.",
-  serialize: coerceDate,
-  parseValue: coerceDate,
-  parseLiteral(node) {
+  coerceOutputValue: coerceDate,
+  coerceInputValue: coerceDate,
+  coerceInputLiteral(node) {
     if (node.kind !== Kind.STRING) {
       throw new GraphQLError(dateErrorMessage, { nodes: node });
     }

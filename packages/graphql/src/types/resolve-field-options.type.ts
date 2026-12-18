@@ -1,8 +1,27 @@
-import type { ResolveFieldOptions as NestResolveFieldOptions } from "@nestjs/graphql";
+import type { BaseTypeOptions } from "./base-type-options.type.js";
+import type { ComplexityCallback } from "./complexity-callback.type.js";
 
-import type { WithComplexity } from "./with-complexity.type.js";
-
-export type ResolveFieldOptions<T = any, Result = unknown> = WithComplexity<
-  NestResolveFieldOptions<T>,
-  Result
->;
+/**
+ * Interface defining options that can be passed to `@ResolveField()` decorator.
+ */
+export type ResolveFieldOptions<
+  T = any,
+  Result = unknown,
+> = BaseTypeOptions<T> & {
+  /**
+   * Name of the field.
+   */
+  name?: string;
+  /**
+   * Description of the field.
+   */
+  description?: string;
+  /**
+   * Field deprecation reason (if deprecated).
+   */
+  deprecationReason?: string;
+  /**
+   * Field complexity options.
+   */
+  complexity?: number | ComplexityCallback<Result>;
+};

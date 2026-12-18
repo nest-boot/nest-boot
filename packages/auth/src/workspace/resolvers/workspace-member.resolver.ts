@@ -2,6 +2,7 @@ import { Public } from "@nest-boot/common";
 import {
   Args,
   ID,
+  Info,
   Mutation,
   Parent,
   Query,
@@ -9,6 +10,7 @@ import {
   Resolver,
 } from "@nest-boot/graphql";
 import { BadRequestException } from "@nestjs/common";
+import type { GraphQLResolveInfo } from "graphql";
 
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -37,14 +39,18 @@ export class WorkspaceMemberResolver {
   /**
    * Resolves grants supported by the current GraphQL permission catalog.
    * @param member - Identity or credential whose stored grants are being presented.
+   * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
   @ResolveField(() => [WorkspacePermission], {
     description:
       "Additional explicit workspace permission overrides granted to this member.",
   })
-  permissions(@Parent() member: WorkspaceMember): WorkspacePermission[] {
-    return filterPermissionValues(member.permissions, WorkspacePermission);
+  permissions(
+    @Parent() member: WorkspaceMember,
+    @Info() info: Pick<GraphQLResolveInfo, "returnType">,
+  ): string[] {
+    return filterPermissionValues(member.permissions, info.returnType);
   }
 
   /**

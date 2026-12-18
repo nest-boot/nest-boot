@@ -1,58 +1,68 @@
-import { BaseContext, GraphQLRequestContext } from "@apollo/server";
+import * as fc from "fast-check";
 
-import {
-  GraphQLRateLimitDriver,
-  GraphQLRateLimitDriverInput,
-} from "./drivers/index.js";
+import type { GraphQLRateLimitDriverInput } from "./drivers/index.js";
 import { GraphQLRateLimitStorage } from "./graphql-rate-limit.storage.js";
-import { GraphQLRateLimitOptions } from "./interfaces/index.js";
 
 describe("GraphQLRateLimitStorage", () => {
-  const context = {} as GraphQLRequestContext<BaseContext>;
-  const update = vi.fn((_input: GraphQLRateLimitDriverInput) =>
+  const adjust = vi.fn((_input: GraphQLRateLimitDriverInput) =>
     Promise.resolve({ blocked: false, currentlyAvailable: 80 }),
   );
-  const driver = { update } as unknown as GraphQLRateLimitDriver;
-  const options: GraphQLRateLimitOptions = {
-    maxComplexity: 100,
-    defaultComplexity: 0,
-    keyPrefix: "graphql-rate-limit",
-    restoreRate: 5,
-    maximumAvailable: 100,
-    getId: () => "client",
-  };
+  const storage = new GraphQLRateLimitStorage(
+    { adjust, close: vi.fn() },
+    {
+      maxComplexity: 100,
+      defaultComplexity: 0,
+      keyPrefix: "graphql-rate-limit",
+      restoreRate: 5,
+      maximumAvailable: 100,
+      getId: () => "client",
+    },
+  );
 
   beforeEach(() => {
-    update.mockClear();
+    adjust.mockClear();
   });
 
-  it("delegates consumed points to the selected driver", async () => {
-    const storage = new GraphQLRateLimitStorage(driver, options);
+  it("reports a rejected reservation with the original balance and bucket limits", async () => {
+    adjust.mockResolvedValueOnce({ blocked: true, currentlyAvailable: 10 });
 
-    await expect(storage.subPoint(context, 20)).resolves.toEqual({
-      blocked: false,
-      currentlyAvailable: 80,
+    await expect(storage.reserve("client", 20)).resolves.toEqual({
+      blocked: true,
+      currentlyAvailable: 10,
       maximumAvailable: 100,
       restoreRate: 5,
     });
-    expect(update).toHaveBeenCalledWith({
+  });
+
+  it("reserves and refunds opposite amounts on the same bucket", async () => {
+    const bucket = {
       key: "graphql-rate-limit:client",
       maximumAvailable: 100,
       restoreRate: 5,
-      points: 20,
-    });
+    };
+    await fc.assert(
+      fc.property(fc.integer({ min: 0, max: 100 }), async (points) => {
+        adjust.mockClear();
+        await storage.reserve("client", points);
+        await storage.refund("client", points);
+        expect(adjust.mock.calls).toEqual([
+          [{ ...bucket, points: -points }],
+          [{ ...bucket, points }],
+        ]);
+      }),
+      { examples: [[0], [1], [100]] },
+    );
   });
 
-  it("delegates restored points as a negative update", async () => {
-    const storage = new GraphQLRateLimitStorage(driver, options);
-
-    await storage.addPoint(context, 20);
-
-    expect(update).toHaveBeenCalledWith({
-      key: "graphql-rate-limit:client",
-      maximumAvailable: 100,
-      restoreRate: 5,
-      points: -20,
-    });
-  });
+  it.each(["reserve", "refund"] as const)(
+    "rejects invalid %s amounts before touching the driver",
+    async (operation) => {
+      for (const points of [-1, Number.NaN, Infinity]) {
+        await expect(storage[operation]("client", points)).rejects.toThrow(
+          RangeError,
+        );
+      }
+      expect(adjust).not.toHaveBeenCalled();
+    },
+  );
 });

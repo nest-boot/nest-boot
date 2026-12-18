@@ -9,8 +9,14 @@ describe("createPermissionEnum", () => {
         "user:set-roles",
       ]),
     ).toEqual({
-      USER_API_KEY__READ: "user-api-key:read",
-      USER__SET_ROLES: "user:set-roles",
+      USER_API_KEY__READ: {
+        value: "user-api-key:read",
+        description: expect.any(String),
+      },
+      USER__SET_ROLES: {
+        value: "user:set-roles",
+        description: expect.any(String),
+      },
     });
   });
   it.each([

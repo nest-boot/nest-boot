@@ -15,7 +15,7 @@ import * as ts from "typescript";
 
 import { getImportedName, getLocalImportBinding } from "../../utils/imports.js";
 
-export const GRAPHQL_MODULES = ["@nestjs/graphql", "@nest-boot/graphql"];
+export const GRAPHQL_MODULES = ["@nest-boot/graphql", "@nestjs/graphql"];
 export const JSON_MODULE = "graphql-type-json";
 
 export const BUILT_IN_JS_CONSTRUCTORS = new Set([

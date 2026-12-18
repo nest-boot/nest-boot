@@ -188,7 +188,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         }
       `,
       output: /* typescript */ `
-        import { Field } from "@nestjs/graphql";
+        import { Field } from "@nest-boot/graphql";
         @ObjectType()
         class User {
           @Field(() => String)
@@ -207,7 +207,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         }
       `,
       output: /* typescript */ `
-        import { Field } from "@nestjs/graphql";
+        import { Field } from "@nest-boot/graphql";
         @ObjectType()
         class User {
           @Field(() => String, { nullable: true })
@@ -226,7 +226,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         }
       `,
       output: /* typescript */ `
-        import { Field } from "@nestjs/graphql";
+        import { Field } from "@nest-boot/graphql";
         @ObjectType()
         class User {
           @Field(() => String)
@@ -245,7 +245,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         }
       `,
       output: /* typescript */ `
-        import { Field } from "@nestjs/graphql";
+        import { Field } from "@nest-boot/graphql";
         @ObjectType()
         class User {
           @Field(() => [String])
@@ -267,7 +267,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         }
       `,
       output: /* typescript */ `
-        import { Field } from "@nestjs/graphql";
+        import { Field } from "@nest-boot/graphql";
         @ObjectType()
         class PageInfo {
           @Field(() => Boolean, { complexity: 0, description: "Whether there are any pages prior to the current page." })
@@ -286,7 +286,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         }
       `,
       output: /* typescript */ `
-        import { Field } from "@nestjs/graphql";
+        import { Field } from "@nest-boot/graphql";
         @ObjectType()
         class User {
           @Field(() => String, { nullable: true, description: "User name" })
@@ -312,7 +312,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         }
       `,
       output: /* typescript */ `
-        import { Field } from "@nestjs/graphql";
+        import { Field } from "@nest-boot/graphql";
         @ObjectType()
         class Connection {
           @Field(() => String, { nullable: true, ...(filterableFields.length > 0
@@ -331,7 +331,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
 class User {
   name!: string;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => String)
@@ -345,7 +345,7 @@ class User {
 class User {
   id!: string;
 }`,
-      output: /* typescript */ `import { Field, ID } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, ID } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => ID)
@@ -355,12 +355,12 @@ class User {
     },
     // Existing scalar imports should be reused
     {
-      code: /* typescript */ `import { ID } from "@nestjs/graphql";
+      code: /* typescript */ `import { ID } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   ownerID!: string;
 }`,
-      output: /* typescript */ `import { ID, Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { ID, Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => ID)
@@ -375,7 +375,7 @@ class User {
   @Field(() => String)
   metadata!: Record<string, unknown>;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 @ObjectType()
 class User {
@@ -391,7 +391,7 @@ class User {
 class User {
   metadata!: Record<string, unknown>;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 import { GraphQLJSONObject } from "graphql-type-json";
 @ObjectType()
 class User {
@@ -406,7 +406,7 @@ class User {
 class User {
   friend!: Ref<User | null>;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => User, { nullable: true })
@@ -420,7 +420,7 @@ class User {
 class User {
   friend!: Ref<User | undefined>;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => User, { nullable: true })
@@ -448,7 +448,7 @@ class User {
 class User {
   nickname!: string | undefined;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => String, { nullable: true })
@@ -462,7 +462,7 @@ class User {
 class User {
   tags!: Array<string>;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => [String])
@@ -476,7 +476,7 @@ class User {
 class User {
   values!: Array;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => Array)
@@ -490,7 +490,7 @@ class User {
 class User {
   published = true;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => Boolean)
@@ -500,12 +500,12 @@ class User {
     },
     // Number literal initializers should infer Float
     {
-      code: /* typescript */ `import { Float } from "@nestjs/graphql";
+      code: /* typescript */ `import { Float } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   score = 1;
 }`,
-      output: /* typescript */ `import { Float, Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Float, Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => Float)
@@ -519,7 +519,7 @@ class User {
 class User {
   title = "hello";
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 @ObjectType()
 class User {
   @Field(() => String)
@@ -577,7 +577,7 @@ class Metrics {
     },
     // Preserves non-object options expressions (e.g. middleware) by reporting without autofix
     {
-      code: /* typescript */ `import { Field, ObjectType, type FieldOptions } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, ObjectType, type FieldOptions } from "@nest-boot/graphql";
 declare const protectedOptions: FieldOptions;
 @ObjectType()
 class ProtectedModel {
@@ -589,7 +589,7 @@ class ProtectedModel {
     },
     // Skips nonpublic properties, preserves nested list depth, detects union-member nullability, and places nullable after spreads
     {
-      code: /* typescript */ `import { Field, ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 type Matrix = string[][];
 type MaybeText = "b" | null;
 const shared = { description: "shared" };
@@ -613,7 +613,7 @@ class GraphqlEdgeCases {
   @Field(() => [String], { ...shared })
   spreadItems!: (string | null)[];
 }`,
-      output: /* typescript */ `import { Field, ObjectType } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 type Matrix = string[][];
 type MaybeText = "b" | null;
 const shared = { description: "shared" };

@@ -89,15 +89,4 @@ describe("createUserConfig", () => {
     expect(createUserConfig({} as Mailer).changeEmail).toBeUndefined();
     expect(createUserConfig({} as Mailer, {}).changeEmail).toBeUndefined();
   });
-
-  it("does not pass Nest Boot authorization options to Better Auth", () => {
-    const config = createUserConfig({} as Mailer, {
-      adminRoles: ["admin"],
-      defaultRole: "user",
-      permissions: ["user:read"],
-      roles: { admin: ["user:read"] },
-    });
-
-    expect(config).toEqual({ additionalFields: expect.any(Object) });
-  });
 });

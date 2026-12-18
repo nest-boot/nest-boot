@@ -1,6 +1,6 @@
-import { Extensions, type ReturnTypeFunc } from "@nestjs/graphql";
-
 import { RETURN_TYPE_FOR_COMPLEXITY } from "../constants/field-complexity-defaults.constants.js";
+import { Extensions } from "../decorators/extensions.decorator.js";
+import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 
 const UNREFLECTABLE_RETURN_TYPES = new Set<unknown>([
   Promise,
@@ -14,9 +14,7 @@ const UNREFLECTABLE_RETURN_TYPES = new Set<unknown>([
  * @param typeFn - The field's explicit GraphQL return type function, if supplied.
  * @returns The field metadata decorator.
  */
-export function defaultComplexityForField(
-  typeFn?: ReturnTypeFunc,
-): PropertyDecorator & MethodDecorator {
+export function defaultComplexityForField(typeFn?: ReturnTypeFunc) {
   return (
     target: object,
     key: string | symbol,

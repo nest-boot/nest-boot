@@ -221,7 +221,7 @@ describe("Auth name search through real connection queries", () => {
           const em = orm.em.fork();
           RequestContext.set(EntityManager, em);
           const options = withAuthTestFeatures({
-            features: { workspace: true },
+            features: { workspace: { enabled: true } },
             buildAbility: ({ builder: { cannot } }) => {
               for (const subject of [
                 "UserApiKey",

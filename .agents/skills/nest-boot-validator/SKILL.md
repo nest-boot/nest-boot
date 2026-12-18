@@ -37,7 +37,7 @@ description: Validate HTTP and GraphQL DTOs, inputs, args, and mapped types with
 
 5. **Reuse DTO schemas via `toZodSchema(DtoClass)` and rely on sanitized error responses.**
    - Extract the compiled Zod schema from any decorated DTO using `toZodSchema(CreateIssueInput)` (for example `toZodSchema(CreateIssueInput).strict()` in `@nest-boot/mastra` agent tools) or `getZodSchema(MaybeDecoratedClass)`.
-   - Validation failures throw `ZodValidationException` (HTTP `400` / GraphQL `BAD_USER_INPUT` via `GraphQLExceptionFilter`) returning `{ code, field, message }[]` under `validationErrors` without echoing rejected secret or PII values back to the client.
+   - Validation failures throw `ZodValidationException` (HTTP `400` / GraphQL `BAD_USER_INPUT` via `@nest-boot/graphql`) returning `{ code, field, message }[]` under `validationErrors` without echoing rejected secret or PII values back to the client.
 
 ## References
 

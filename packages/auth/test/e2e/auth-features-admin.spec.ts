@@ -2,7 +2,7 @@ import { verifyAuthFeatures } from "../fixtures/auth-feature-bootstrap.fixture.j
 
 it("enables administration without implicitly enabling system credentials", async () => {
   await verifyAuthFeatures(
-    { features: { admin: true } },
+    { features: { admin: { enabled: true } } },
     {
       admin: true,
       workspace: false,
@@ -13,7 +13,12 @@ it("enables administration without implicitly enabling system credentials", asyn
 
 it("keeps user credentials independent when administration is enabled without system keys", async () => {
   await verifyAuthFeatures(
-    { features: { admin: true, apiKey: { enabled: true, user: true } } },
+    {
+      features: {
+        admin: { enabled: true },
+        apiKey: { user: { enabled: true } },
+      },
+    },
     { admin: true, workspace: false, owners: ["User"] },
   );
 }, 30000);

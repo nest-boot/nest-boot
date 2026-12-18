@@ -22,5 +22,5 @@ export class CreateSystemAccountInput {
     description:
       "Explicit platform permissions granted to this system account, capping the permissions its API keys may exercise. Defaults to empty when omitted.",
   })
-  permissions?: SystemAccountPermission[] | null;
+  permissions?: string[] | null;
 }

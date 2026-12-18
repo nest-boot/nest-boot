@@ -33,7 +33,7 @@ export function resolveRequestPermissions(
   }
   const user = RequestContext.get(User);
   const member =
-    options.features?.workspace === true
+    options.features?.workspace?.enabled === true
       ? resolveRequestWorkspaceMember()
       : null;
   const credential = getCurrentAccessCredential();
