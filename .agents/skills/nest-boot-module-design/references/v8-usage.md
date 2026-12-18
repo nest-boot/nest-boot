@@ -43,7 +43,7 @@ Import `NestFactory` from `@nestjs/core` for HTTP apps, standalone contexts and 
 
 ## CLI Commands (`@nest-boot/command`)
 
-Install Vite in the application (`pnpm add -D vite@^8.3.8`) to run `src/cli.ts` with `nb`. The runner resolves tsconfig paths without loading the web Vite config. Use top-level `await` to keep dynamic imports available throughout command execution. In production, `nb` prefers `dist/cli.js`, which runs directly in Node without Vite.
+Install Vite in the application (`pnpm add -D vite@^8.3.8`) to run `src/cli.ts` with `nb`. The runner resolves tsconfig paths without loading the web Vite config. Use top-level `await` to keep dynamic imports available throughout command execution. `nb` reads `ConfigService.isProduction` before loading the application, including the working directory’s optional `.env` file. In production, `nb` prefers `dist/cli.js`, which runs directly in Node without Vite.
 
 Share `AppModule` with `src/main.ts`:
 

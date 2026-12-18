@@ -63,10 +63,10 @@ function write(path: string, content: string) {
 /**
  * Executes `bin/nb` in the isolated fixture project.
  * @param args - CLI arguments.
- * @param production - Prefer built output when true.
+ * @param env - Override the child process environment.
  * @returns The child process result.
  */
-function run(args: string[] = [], production = false) {
+function run(args: string[] = [], env: NodeJS.ProcessEnv = {}) {
   return spawnSync(process.execPath, [executable, ...args], {
     cwd: project,
     encoding: "utf8",
@@ -75,7 +75,8 @@ function run(args: string[] = [], production = false) {
       ...process.env,
       // Keep pnpm’s Vitest binary from exposing its own Vite to the fixture.
       NODE_PATH: undefined,
-      NODE_ENV: production ? "production" : "development",
+      NODE_ENV: "development",
+      ...env,
     },
   });
 }
@@ -169,7 +170,7 @@ it("prefers built output in production and supports standalone dist/cli.js execu
   });
   write("dist/cli.js", built);
 
-  const prod = run(["built"], true);
+  const prod = run(["built"], { NODE_ENV: "production" });
   expect(prod.status).toBe(0);
   expect(prod.stdout).toBe("BUILT");
 
@@ -180,6 +181,16 @@ it("prefers built output in production and supports standalone dist/cli.js execu
   });
   expect(direct.status, direct.stderr).toBe(0);
   expect(direct.stdout).toBe("BUILT");
+});
+
+it("reads the CLI mode from .env when NODE_ENV is unset", () => {
+  write(".env", "NODE_ENV=production\n");
+  write("src/cli.ts", "throw new Error('unexpected source entry');");
+  write("dist/cli.js", built);
+
+  const result = run(["built"], { NODE_ENV: undefined });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).toBe("BUILT");
 });
 
 it("requires the application's Vite for source execution even when dist exists", () => {
