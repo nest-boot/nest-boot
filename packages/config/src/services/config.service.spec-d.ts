@@ -3,6 +3,11 @@ import { expectTypeOf } from "vitest";
 import { ConfigService } from "./config.service.js";
 
 describe("ConfigService environment value types", () => {
+  it("exposes debug as a boolean on both access paths", () => {
+    expectTypeOf(ConfigService.debug).toEqualTypeOf<boolean>();
+    expectTypeOf(ConfigService.instance.debug).toEqualTypeOf<boolean>();
+  });
+
   it("reads strings and accepts only string fallbacks", () => {
     expectTypeOf(ConfigService.get("PORT")).toEqualTypeOf<string | undefined>();
     expectTypeOf(ConfigService.getOrThrow("PORT")).toEqualTypeOf<string>();

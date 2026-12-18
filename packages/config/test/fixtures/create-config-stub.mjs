@@ -6,12 +6,11 @@ import { ConfigService } from "@nest-boot/config";
  * @returns {ConfigService} A reader scoped to this fixture.
  */
 export function createConfigStub(values = {}) {
-  return {
+  return Object.assign(Object.create(ConfigService.prototype), {
     get(key, defaultValue) {
       return Object.hasOwn(values, key) && values[key] !== undefined
         ? values[key]
         : defaultValue;
     },
-    getOrThrow: ConfigService.prototype.getOrThrow,
-  };
+  });
 }
