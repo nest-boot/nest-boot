@@ -9,6 +9,7 @@ import {
   Resolver,
   Subscription,
 } from "@nest-boot/graphql";
+import { Logger } from "@nestjs/common";
 import { type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
@@ -310,12 +311,13 @@ it("retains the reservation when actual pricing fails without losing results or 
 
   const driver = new MemoryGraphQLRateLimitDriver();
   const adjust = vi.spyOn(driver, "adjust");
-  const error = vi.fn();
+  const error = vi
+    .spyOn(Logger.prototype, "error")
+    .mockImplementation(() => undefined);
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({
         autoSchemaFile: true,
-        logger: { error, warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
       }),
       GraphQLRateLimitModule.forRoot({ driver }),
     ],

@@ -62,7 +62,6 @@ it.each([false, true])(
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           debug: false,
-          includeStacktraceInErrorResponses: false,
           fieldResolver(source, args, context, info) {
             return info.fieldName === "label" || info.fieldName === "explicit"
               ? "fallback"

@@ -47,8 +47,6 @@
   },
   "devDependencies": {
     "@graphql-tools/utils": "^12.1.0",
-    "@apollo/server": "catalog:dev",
-    "@as-integrations/express5": "catalog:dev",
     "@nest-boot/eslint": "workspace:^",
     "@nest-boot/graphql": "workspace:^",
     "@nest-boot/redis": "workspace:^",
@@ -74,7 +72,6 @@
     "vitest": "catalog:dev"
   },
   "peerDependencies": {
-    "@apollo/server": "catalog:peer",
     "@nest-boot/graphql": "workspace:^",
     "@nestjs/common": "catalog:peer",
     "@nestjs/core": "catalog:peer",

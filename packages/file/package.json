@@ -53,8 +53,6 @@
     "uuid": "^11.1.1"
   },
   "devDependencies": {
-    "@apollo/server": "catalog:dev",
-    "@as-integrations/express5": "catalog:dev",
     "@mikro-orm/core": "7.2.13",
     "@mikro-orm/decorators": "7.2.13",
     "@mikro-orm/pglite": "7.2.13",

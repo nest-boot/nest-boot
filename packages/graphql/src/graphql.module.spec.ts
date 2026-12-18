@@ -10,7 +10,7 @@ describe("GraphQLModule", () => {
     ["static import", GraphQLModule],
     ["forRoot()", GraphQLModule.forRoot()],
   ] as const)(
-    "provides default Apollo options with %s",
+    "provides default Yoga options with %s",
     async (_, registration) => {
       const moduleRef = await Test.createTestingModule({
         imports: [registration],
@@ -59,17 +59,12 @@ describe("GraphQLModule", () => {
     },
   );
 
-  it("keeps supported Apollo options for both registration methods", async () => {
-    const untyped: Record<string, unknown> = {
-      typeDefs: "type Query { stale: String }",
-    };
+  it("keeps supported Yoga options for both registration methods", async () => {
     const options = {
-      ...untyped,
-      executionOptions: { maxCoercionErrors: 2 },
       path: "/gql",
       graphiql: false,
       introspection: true,
-      maxRecursiveSelections: false,
+      maxRecursiveSelections: false as const,
     };
     for (const registration of [
       GraphQLModule.forRoot(options),
@@ -83,9 +78,7 @@ describe("GraphQLModule", () => {
 
       try {
         const resolved = moduleRef.get(GRAPHQL_MODULE_OPTIONS);
-        expect(resolved).not.toHaveProperty("typeDefs");
         expect(resolved).toMatchObject({
-          executionOptions: { maxCoercionErrors: 2 },
           autoSchemaFile: "schema.gql",
           graphiql: false,
           introspection: true,

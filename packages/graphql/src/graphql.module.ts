@@ -6,7 +6,7 @@ import { GraphQLCoreModule } from "./graphql-core.module.js";
 import type { GraphQLFeatureOptions } from "./interfaces/graphql-feature-options.interface.js";
 
 /**
- * GraphQL module powered by Apollo Server.
+ * GraphQL module powered by GraphQL Yoga.
  *
  * Provides code-first schema generation, GraphiQL support, and built-in GraphQL error mapping.
  */

@@ -5,14 +5,14 @@ import type {
   GraphQLFieldResolver,
   GraphQLSchema,
 } from "graphql";
-import { defaultFieldResolver, OperationTypeNode } from "graphql";
+import { defaultFieldResolver } from "graphql";
 
+import { EXECUTIONS } from "../execution-hooks.js";
 import {
   PREPARED_ARGS_EXTENSION,
   PREPARED_FIELD_ARGS,
 } from "../graphql.constants.js";
 import { cloneFieldArguments } from "../schema-builder/utils/clone-field-arguments.util.js";
-import { SUBSCRIPTION_EXECUTIONS } from "../subscription-execution-hooks.js";
 import type { FieldArgsTransform } from "../types/field-args-transform.type.js";
 import { toGraphQLError } from "./to-graphql-error.util.js";
 import { toGraphQLRequestError } from "./to-graphql-request-error.util.js";
@@ -33,8 +33,6 @@ export function prepareQuerySchema(
   fieldResolver: Resolver = defaultFieldResolver,
   resolverErrors?: WeakSet<GraphQLError>,
 ): GraphQLSchema {
-  const hasSubscriptions = !!schema.getSubscriptionType();
-
   // Nest applies application filters inside the resolver before errors reach here.
   const fail = (error: unknown): never => {
     const exposed = toGraphQLError(error, debug);
@@ -86,18 +84,27 @@ export function prepareQuerySchema(
             )
         : handler;
     const resolve = isolateArgs(field.resolve ?? fieldResolver);
-    if (!prepare && !hasSubscriptions) {
-      return { ...field, resolve: withErrors(resolve) };
-    }
+
     const execute = withErrors(async (source, args, context, info) => {
-      const subscription = SUBSCRIPTION_EXECUTIONS.get(context as object);
-      if (subscription?.cancelled) {
+      const execution = EXECUTIONS.get(context as object);
+      if (execution?.cancelled) {
         return null;
       }
-      const hooks = subscription?.hooks;
-      if (hooks && subscriptionRoot && !info.path.prev) {
+      const hooks = execution?.hooks;
+      if (execution && subscriptionRoot && hooks?.onEvent) {
+        execution.root = info.path;
         await hooks.onEvent(info);
-        if (subscription?.cancelled) {
+        if (execution?.cancelled) {
+          return null;
+        }
+      }
+      // Yoga shares helpers between events. A late child retains its original root path.
+      if (hooks?.onEvent) {
+        let root = info.path;
+        while (root.prev) {
+          root = root.prev;
+        }
+        if (root !== execution?.root) {
           return null;
         }
       }
@@ -108,7 +115,7 @@ export function prepareQuerySchema(
       const expanded =
         PREPARED_FIELD_ARGS.get(info) ??
         (prepare ? await prepare(args, info, field) : args);
-      if (prepare && subscription?.cancelled) {
+      if (prepare && execution?.cancelled) {
         return null;
       }
       const result: unknown = await resolve(source, expanded, context, info);
@@ -140,12 +147,11 @@ export function prepareQuerySchema(
     if (subscriptionRoot) {
       return prepared;
     }
-    // Only subscription events need field hooks outside Apollo's execution pipeline.
     const ordinary = withErrors(resolve);
     return {
       ...field,
       resolve(source, args, context, info) {
-        return info.operation.operation === OperationTypeNode.SUBSCRIPTION
+        return EXECUTIONS.has(context as object)
           ? execute(source, args, context, info)
           : ordinary(source, args, context, info);
       },

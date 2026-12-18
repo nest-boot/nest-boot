@@ -41,8 +41,6 @@
     "@ai-sdk/react": "4.0.181",
     "@apollo/client": "^4.2.3",
     "@apollo/client-integration-tanstack-start": "0.14.6-rc.0",
-    "@apollo/server": "catalog:prod",
-    "@as-integrations/express5": "catalog:prod",
     "@base-ui/react": "^1.8.0",
     "@casl/ability": "^7.0.1",
     "@mastra/ai-sdk": "1.12.0",

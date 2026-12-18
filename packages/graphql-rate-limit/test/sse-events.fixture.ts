@@ -1,5 +1,5 @@
 /**
- * Reads GraphQL results from a completed graphql-sse stream.
+ * Reads GraphQL results from a completed SSE stream.
  * @param body - Response text including keepalive and completion frames.
  * @returns The payload of each next event.
  */

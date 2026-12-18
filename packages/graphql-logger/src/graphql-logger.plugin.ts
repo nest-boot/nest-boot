@@ -1,42 +1,29 @@
-/* eslint-disable @typescript-eslint/require-await */
+import { createHash } from "node:crypto";
 
-import {
-  type ApolloServerPlugin,
-  type BaseContext,
-  type GraphQLRequestListener,
-} from "@apollo/server";
-import { Plugin } from "@nest-boot/graphql";
+import { type GraphQLPlugin, Plugin } from "@nest-boot/graphql";
 import { Logger } from "@nest-boot/logger";
+import { type ExecutionArgs, getOperationAST, print } from "graphql";
 
-/**
- * Apollo Server plugin that logs GraphQL operation metadata.
- *
- * Adds operation ID, name, and type (query/mutation/subscription)
- * to the structured logger on each resolved operation.
- */
+/** Add operation metadata to the request logger for HTTP and SSE. */
 @Plugin()
-export class GraphQLLoggerPlugin implements ApolloServerPlugin {
-  /**
-   * Creates a new GraphQLLoggerPlugin instance.
-   * @param logger - Structured logger for recording operation metadata
-   */
+export class GraphQLLoggerPlugin implements GraphQLPlugin {
   constructor(private readonly logger: Logger) {}
 
-  /**
-   * Hook invoked when a GraphQL request starts processing.
-   * @returns A request listener that logs operation metadata after resolution
-   */
-  async requestDidStart(): Promise<GraphQLRequestListener<BaseContext>> {
-    return {
-      didResolveOperation: async (ctx) => {
-        this.logger.assign({
-          operation: {
-            id: ctx.queryHash,
-            name: ctx.operationName,
-            type: ctx.operation?.operation,
-          },
-        });
+  readonly onExecute = ({
+    args: { document, operationName },
+  }: {
+    args: Pick<ExecutionArgs, "document" | "operationName">;
+  }) => {
+    const operation = getOperationAST(document, operationName);
+    this.logger.assign({
+      operation: {
+        id: createHash("sha256")
+          .update(document.loc?.source.body ?? print(document))
+          .digest("hex"),
+        name: operation?.name?.value,
+        type: operation?.operation,
       },
-    };
-  }
+    });
+  };
+  readonly onSubscribe = this.onExecute;
 }

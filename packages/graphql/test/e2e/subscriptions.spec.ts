@@ -2,11 +2,13 @@ import { EventEmitter, on, once } from "node:events";
 
 import {
   type INestApplication,
+  Logger,
   NotFoundException,
   UseGuards,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { Request } from "express";
+import { getOperationAST } from "graphql";
 import { createClient } from "graphql-sse";
 
 import {
@@ -25,7 +27,7 @@ describe("GraphQL over SSE", () => {
   const source = new EventEmitter();
   const sourceStarts = vi.fn();
   const lateResolve = vi.fn(() => 1);
-  const logError = vi.fn();
+
   const mutate = vi.fn(() => 1);
   const canActivate = vi.fn(() => true);
   const operation = vi.fn();
@@ -126,12 +128,6 @@ describe("GraphQL over SSE", () => {
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           debug: false,
-          logger: {
-            debug: vi.fn(),
-            info: vi.fn(),
-            warn: vi.fn(),
-            error: logError,
-          },
           graphiql: { headers: { "x-label": "</script>" } },
           context: ({ req }: { req: Request }) => ({
             req,
@@ -139,14 +135,13 @@ describe("GraphQL over SSE", () => {
           }),
           plugins: [
             {
-              requestDidStart: () =>
-                Promise.resolve({
-                  willSendResponse: sendResponse,
-                  didResolveOperation: ({ operationName }) => {
-                    operation(operationName);
-                    return Promise.resolve();
-                  },
-                }),
+              onExecutionResult: sendResponse,
+              onSubscribe({ args }) {
+                operation(
+                  getOperationAST(args.document, args.operationName)?.name
+                    ?.value,
+                );
+              },
             },
           ],
         }),
@@ -342,7 +337,7 @@ describe("GraphQL over SSE", () => {
     expect(source.listenerCount("change")).toBe(0);
   });
 
-  it("closes an opened iterator when an Apollo response hook fails", async () => {
+  it("closes an opened iterator when a Yoga result hook fails", async () => {
     sendResponse.mockRejectedValueOnce(new Error("response hook failed"));
     const response = await fetch(url, {
       method: "POST",
@@ -352,11 +347,14 @@ describe("GraphQL over SSE", () => {
       },
       body: JSON.stringify({ query: "subscription { watch }" }),
     });
-    expect(response.status).toBe(500);
+    expect(await response.text()).toContain("Internal server error");
     expect(source.listenerCount("change")).toBe(0);
   });
 
   it("logs failed source cleanup when a client disconnects", async () => {
+    const logError = vi
+      .spyOn(Logger, "error")
+      .mockImplementation(() => undefined);
     const client = createClient({ url, retryAttempts: 0 });
     const events = client.iterate({ query: "subscription { cleanup }" });
     try {
@@ -372,6 +370,7 @@ describe("GraphQL over SSE", () => {
     await vi.waitFor(() => {
       expect(logError).toHaveBeenCalledWith(
         expect.stringContaining("source cleanup failure"),
+        "GraphQL",
       );
     });
     expect(source.listenerCount("cleanup")).toBe(0);

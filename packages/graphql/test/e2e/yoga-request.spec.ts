@@ -104,7 +104,7 @@ class RequestResolver {
   }
 }
 
-describe("Apollo requests", () => {
+describe("Yoga requests", () => {
   const shared = { tenant: "shared" };
   let app: INestApplication;
   let url: string;
@@ -117,8 +117,6 @@ describe("Apollo requests", () => {
           fieldResolverEnhancers: [],
           debug: false,
           context: () => shared,
-          includeStacktraceInErrorResponses: false,
-          formatError: (error) => error,
         }),
       ],
       providers: [
@@ -168,6 +166,15 @@ describe("Apollo requests", () => {
     expect(Reflect.ownKeys(shared)).toEqual(["tenant"]);
   });
 
+  it("requires a preflight for browser GET operations while allowing JSON queries", async () => {
+    const endpoint = url + "?query=" + encodeURIComponent("{ requestId }");
+    expect((await fetch(endpoint)).status).toBe(400);
+    const response = await fetch(endpoint, {
+      headers: { "content-type": "application/json", "x-request-id": "read" },
+    });
+    expect(await response.json()).toEqual({ data: { requestId: "read" } });
+  });
+
   it("honors an explicit resolver HTTP status and reports validation errors at 400", async () => {
     const execution = await post("{ restricted }");
     expect(execution.status).toBe(403);
@@ -176,6 +183,7 @@ describe("Apollo requests", () => {
       errors: [{ extensions: { code: "FORBIDDEN" } }],
     });
     expect((await post("{ unknown }")).status).toBe(400);
+    expect((await post("query {")).status).toBe(400);
   });
 
   it("returns HTTP 400 for a missing required variable", async () => {
@@ -184,7 +192,12 @@ describe("Apollo requests", () => {
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
-      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+      errors: [
+        {
+          message: expect.stringContaining("$show"),
+          extensions: { code: "BAD_USER_INPUT" },
+        },
+      ],
     });
   });
 
@@ -285,7 +298,7 @@ describe("Apollo requests", () => {
 
 @Plugin()
 class AuditPlugin {
-  readonly requestDidStart = vi.fn(() => Promise.resolve({}));
+  readonly onExecute = vi.fn();
 }
 
 it("discovers a plugin once through aliases and decorates the resolver once", async () => {
@@ -322,7 +335,7 @@ it("discovers a plugin once through aliases and decorates the resolver once", as
       body: JSON.stringify({ query: "{ requestId }" }),
     });
     expect(await response.json()).toEqual({ data: { requestId: "audit" } });
-    expect(app.get(AuditPlugin).requestDidStart).toHaveBeenCalledOnce();
+    expect(app.get(AuditPlugin).onExecute).toHaveBeenCalledOnce();
     expect(calls).toHaveBeenCalledOnce();
   } finally {
     await app.close();
@@ -402,7 +415,6 @@ it("omits upstream Error objects from HTTP exception responses even in debug mod
       GraphQLModule.forRoot({
         autoSchemaFile: true,
         debug: true,
-        includeStacktraceInErrorResponses: false,
       }),
     ],
     providers: [RequestResolver],

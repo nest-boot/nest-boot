@@ -398,6 +398,7 @@ export class ResolversExplorerService extends BaseExplorerService {
                   mapArgs ? mapArgs(args[1]) : args[1],
                   args[2],
                 )),
+            args[2],
           ),
       },
     };

@@ -1,8 +1,7 @@
-import { BaseContext, GraphQLRequestContext } from "@apollo/server";
+import type { GraphQLContext } from "@nest-boot/graphql";
 import { Module, type OnApplicationShutdown } from "@nestjs/common";
 import { ModuleRef, ModulesContainer } from "@nestjs/core";
 import { STATIC_CONTEXT } from "@nestjs/core/injector/constants.js";
-import { Request } from "express";
 import { Redis } from "ioredis";
 
 import { GraphQLRateLimitDriver } from "./drivers/index.js";
@@ -81,8 +80,7 @@ import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-
           maximumAvailable: options?.maximumAvailable ?? 2000,
           getId:
             options?.getId ??
-            ((args: GraphQLRequestContext<BaseContext>) => {
-              const req = (args.contextValue as { req: Request }).req;
+            (({ req }: GraphQLContext) => {
               const ip = req.ips.length ? req.ips[0] : req.ip;
 
               if (typeof ip === "undefined") {

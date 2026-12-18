@@ -2,8 +2,8 @@ import { isFunction } from "@nestjs/common/utils/shared.utils.js";
 import { InstanceWrapper } from "@nestjs/core/injector/instance-wrapper.js";
 import { ModulesContainer } from "@nestjs/core/injector/modules-container.js";
 
-import { BaseExplorerService } from "../../services/base-explorer.service.js";
-import { PLUGIN_METADATA } from "../constants/apollo.constants.js";
+import { PLUGIN_METADATA } from "../graphql.constants.js";
+import { BaseExplorerService } from "./base-explorer.service.js";
 
 export class PluginsExplorerService extends BaseExplorerService {
   constructor(private readonly modulesContainer: ModulesContainer) {
@@ -33,7 +33,7 @@ export class PluginsExplorerService extends BaseExplorerService {
     ) {
       return undefined;
     }
-    // Plugins are handed to Apollo Server once: the instance of a plugin that
+    // Plugins are handed to Yoga once: the instance of a plugin that
     // is not static is a placeholder whose constructor never ran
     if (!wrapper.isDependencyTreeStatic() || wrapper.isTransient) {
       throw new Error(

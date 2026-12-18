@@ -1,4 +1,3 @@
-import { ApolloServerErrorCode } from "@apollo/server/errors";
 import { GraphQLError } from "graphql";
 
 /** Reports invalid input with the GraphQL error code `BAD_USER_INPUT`. */
@@ -9,7 +8,7 @@ export class GraphQLBadUserInputError extends GraphQLError {
    */
   constructor(message: string) {
     super(message, {
-      extensions: { code: ApolloServerErrorCode.BAD_USER_INPUT },
+      extensions: { code: "BAD_USER_INPUT" },
     });
     this.name = new.target.name;
   }

@@ -10,10 +10,11 @@ const requestStatus = new Map<unknown, number>([
   ["UNAUTHENTICATED", 401],
   ["FORBIDDEN", 403],
   ["TOO_MANY_REQUESTS", 429],
+  ["INTERNAL_SERVER_ERROR", 500],
 ]);
 
 /**
- * Supplies the HTTP status for failures before Apollo starts execution.
+ * Supplies the HTTP status for failures before Yoga starts execution.
  * @param error - Context creation or argument preparation failure.
  * @param debug - Whether to include internal error details.
  * @param nodes - Selections that triggered the argument transform.

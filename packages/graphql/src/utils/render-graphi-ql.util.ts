@@ -1,18 +1,22 @@
-import type { GraphiQLOptions } from "./interfaces/graphi-ql-options.interface.js";
+import type { GraphiQLOptions } from "../interfaces/graphi-ql-options.interface.js";
 
-export class GraphiQLHTMLFactory {
-  create(options: GraphiQLOptions): string {
-    const { url = "/graphql", headers = {}, ...editor } = options;
-    const config = JSON.stringify({
-      url,
-      headers,
-      editor: {
-        defaultEditorToolsVisibility: true,
-        shouldPersistHeaders: true,
-        ...editor,
-      },
-    }).replaceAll("<", "\\u003c");
-    return `<!DOCTYPE html>
+/**
+ * Render the GraphiQL editor with an SSE-capable client.
+ * @param options - Editor options and endpoint.
+ * @returns An HTML page.
+ */
+export function renderGraphiQL(options: GraphiQLOptions): string {
+  const { url = "/graphql", headers = {}, ...editor } = options;
+  const config = JSON.stringify({
+    url,
+    headers,
+    editor: {
+      defaultEditorToolsVisibility: true,
+      shouldPersistHeaders: true,
+      ...editor,
+    },
+  }).replaceAll("<", "\\u003c");
+  return `<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8">
@@ -65,5 +69,4 @@ export class GraphiQLHTMLFactory {
     </script>
   </body>
 </html>`;
-  }
 }

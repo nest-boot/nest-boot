@@ -5,7 +5,7 @@ const copy = {
     badge: "Nest Boot v8 · NestJS 12 · Node.js 24+ · Native ESM",
     title: "Production Architecture for NestJS & AI Agents",
     subtitle:
-      "Opinionated, modular building blocks for multi-workspace SaaS applications: MikroORM 7.2 with PostgreSQL Row-Level Security, Apollo GraphQL with complexity budgets, Better Auth + CASL, BullMQ 6 typed queues, Mastra AI agents, and ESLint architectural guardrails.",
+      "Opinionated, modular building blocks for multi-workspace SaaS applications: MikroORM 7.2 with PostgreSQL Row-Level Security, GraphQL Yoga with complexity budgets, Better Auth + CASL, BullMQ 6 typed queues, Mastra AI agents, and ESLint architectural guardrails.",
     getStarted: "Read the Docs →",
     architecture: "Architecture Guide",
     skillsHeading: "Install Official AI Agent Skills",
@@ -19,7 +19,7 @@ const copy = {
       },
       {
         title: "Code-First GraphQL & Connections",
-        body: "Apollo Server 6, Zod v4 DTO validation, snake_case cursor pagination, standalone bounded counts, and leaky-bucket query-complexity rate limiting.",
+        body: "GraphQL Yoga, Zod v4 DTO validation, snake_case cursor pagination, standalone bounded counts, and leaky-bucket query-complexity rate limiting.",
         href: "/en/docs/graphql",
       },
       {
@@ -38,7 +38,7 @@ const copy = {
     badge: "Nest Boot v8 · NestJS 12 · Node.js 24+ · 原生 ESM",
     title: "面向人类与 AI Agent 的生产级 NestJS 框架",
     subtitle:
-      "为多工作区 SaaS 应用打造的模块化工程基座：MikroORM 7.2 + PostgreSQL 原生行级安全（RLS）、带复杂度限流的 Apollo GraphQL、Better Auth + CASL 鉴权、BullMQ 6 强类型队列、Mastra AI 智能体以及 ESLint 架构分层守卫。",
+      "为多工作区 SaaS 应用打造的模块化工程基座：MikroORM 7.2 + PostgreSQL 原生行级安全（RLS）、带复杂度限流的 GraphQL Yoga、Better Auth + CASL 鉴权、BullMQ 6 强类型队列、Mastra AI 智能体以及 ESLint 架构分层守卫。",
     getStarted: "开始阅读文档 →",
     architecture: "架构与分层规范",
     skillsHeading: "安装官方 AI Agent Skills",
@@ -52,7 +52,7 @@ const copy = {
       },
       {
         title: "Code-First GraphQL 与游标分页",
-        body: "Apollo Server 6、Zod v4 输入校验、snake_case ConnectionBuilder 游标分页、独立有界计数与漏桶复杂度限流。",
+        body: "GraphQL Yoga、Zod v4 输入校验、snake_case ConnectionBuilder 游标分页、独立有界计数与漏桶复杂度限流。",
         href: "/zh-Hans/docs/graphql",
       },
       {

@@ -5,7 +5,7 @@ import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 import { createApp, createSkillResolver } from "../rate-limit-app.fixture.js";
 
-describe("Apollo validation with rate limiting", () => {
+describe("Yoga validation with rate limiting", () => {
   let baselineApp: INestApplication;
   let rateLimitedApp: INestApplication;
   const driver = new MemoryGraphQLRateLimitDriver();
@@ -62,7 +62,7 @@ describe("Apollo validation with rate limiting", () => {
     { query: "subscription { hello }" },
     { query: "query First { hello } query Second { hello }" },
     { query: "query First { hello }", operationName: "Missing" },
-  ])("preserves Apollo errors and skips charging for %j", async (payload) => {
+  ])("preserves Yoga errors and skips charging for %j", async (payload) => {
     const adjust = vi.spyOn(driver, "adjust");
     const baselineHttp = request(baselineApp.getHttpServer());
     const rateLimitedHttp = request(rateLimitedApp.getHttpServer());
@@ -88,12 +88,12 @@ describe("Apollo validation with rate limiting", () => {
     expect(multiErrorResponse.body).toMatchObject({
       errors: [
         {
-          message: expect.stringContaining('required field "name"'),
           extensions: { code: "BAD_USER_INPUT" },
+          message: expect.stringContaining('required field "name"'),
         },
         {
-          message: expect.stringContaining('required field "owner"'),
           extensions: { code: "BAD_USER_INPUT" },
+          message: expect.stringContaining('required field "owner"'),
         },
       ],
     });

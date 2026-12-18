@@ -1,4 +1,4 @@
-import { BaseContext, GraphQLRequestContext } from "@apollo/server";
+import type { GraphQLContext } from "@nest-boot/graphql";
 import { type RedisOptions } from "ioredis";
 
 import { GraphQLRateLimitDriver } from "../drivers/index.js";
@@ -24,5 +24,5 @@ export interface GraphQLRateLimitOptions {
   /** Maximum cost budget available per client. */
   maximumAvailable: number;
   /** Function to extract a unique client identifier from the request context. */
-  getId: (args: GraphQLRequestContext<BaseContext>) => string;
+  getId: (args: GraphQLContext) => string;
 }

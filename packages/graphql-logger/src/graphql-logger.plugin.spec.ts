@@ -1,53 +1,35 @@
-import type { BaseContext, GraphQLRequestContext } from "@apollo/server";
+import { createHash } from "node:crypto";
+
 import { Logger } from "@nest-boot/logger";
+import { parse } from "graphql";
 
 import { GraphQLLoggerPlugin } from "./graphql-logger.plugin.js";
 
-interface TestRequestListener {
-  didResolveOperation(
-    context: GraphQLRequestContext<BaseContext>,
-  ): Promise<void>;
-}
-
-describe("GraphQLLoggerPlugin", () => {
-  it("assigns resolved operation metadata to the request logger", async () => {
+it.each([
+  { source: "{ me }", type: "query", name: undefined },
+  {
+    source: "query User { me } mutation Save { save }",
+    type: "mutation",
+    name: "Save",
+  },
+  {
+    source: "subscription Updated { updated }",
+    type: "subscription",
+    name: "Updated",
+  },
+])(
+  "assigns only the selected $type metadata to the request logger",
+  ({ source, type, name }) => {
     const assign = vi.fn();
     const plugin = new GraphQLLoggerPlugin({ assign } as unknown as Logger);
-    const listener = (await plugin.requestDidStart()) as TestRequestListener;
-    const context = {
-      operation: { operation: "query" },
-      operationName: "CurrentUser",
-      queryHash: "query-hash",
-    } as unknown as GraphQLRequestContext<BaseContext>;
-
-    await listener.didResolveOperation(context);
-
-    expect(assign).toHaveBeenCalledOnce();
-    expect(assign).toHaveBeenCalledWith({
+    const run = type === "subscription" ? plugin.onSubscribe : plugin.onExecute;
+    run({ args: { document: parse(source), operationName: name } });
+    expect(assign).toHaveBeenCalledExactlyOnceWith({
       operation: {
-        id: "query-hash",
-        name: "CurrentUser",
-        type: "query",
+        id: createHash("sha256").update(source).digest("hex"),
+        type,
+        name,
       },
     });
-  });
-
-  it("preserves absent optional operation metadata", async () => {
-    const assign = vi.fn();
-    const plugin = new GraphQLLoggerPlugin({ assign } as unknown as Logger);
-    const listener = (await plugin.requestDidStart()) as TestRequestListener;
-    const context = {
-      queryHash: "anonymous-query-hash",
-    } as unknown as GraphQLRequestContext<BaseContext>;
-
-    await listener.didResolveOperation(context);
-
-    expect(assign).toHaveBeenCalledWith({
-      operation: {
-        id: "anonymous-query-hash",
-        name: undefined,
-        type: undefined,
-      },
-    });
-  });
-});
+  },
+);

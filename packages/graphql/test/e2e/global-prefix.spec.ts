@@ -89,7 +89,7 @@ describe("GraphQL global prefix", () => {
   });
 
   /**
-   * Starts Apollo Server with the selected route options.
+   * Starts GraphQL Yoga with the selected route options.
    * @param options - GraphQL route options
    * @param prefix - Optional Nest application prefix
    * @param async - Whether to register options asynchronously
@@ -127,7 +127,7 @@ describe("GraphQL global prefix", () => {
   }
 
   /**
-   * Verifies that Apollo executes a query at the expected path.
+   * Verifies that Yoga executes a query at the expected path.
    * @param url - GraphQL endpoint URL
    */
   async function expectQuery(url: string) {

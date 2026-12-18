@@ -123,9 +123,9 @@ describe("RequestContextInterceptor", () => {
     expect(response.headers["set-cookie"]).toEqual(["theme=dark; Path=/"]);
   });
 
-  it("recovers the response from Apollo's default GraphQL request context", async () => {
+  it("recovers the response from a GraphQL context containing only the request", async () => {
     const response = createResponse();
-    const request = createRequest("apollo-default", {
+    const request = createRequest("request-only", {
       cookie: "session=graphql",
     });
     request.res = response as unknown as Response;

@@ -12,9 +12,9 @@ import {
   visit,
 } from "graphql";
 
+import { EXECUTIONS } from "./execution-hooks.js";
 import { PREPARED_ARGS_EXTENSION } from "./graphql.constants.js";
 import { OperationArguments } from "./operation-arguments.js";
-import { SUBSCRIPTION_EXECUTIONS } from "./subscription-execution-hooks.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
 import { withFieldArgsTransform } from "./utils/with-field-args-transform.util.js";
 
@@ -99,7 +99,7 @@ it("shares a transform across repeated selections but isolates concrete fields a
   });
   expect(await load(5)).toBe(true);
   expect(plan.bind(info, {})).toEqual({ size: 10 });
-  SUBSCRIPTION_EXECUTIONS.set(context, { cancelled: true });
+  EXECUTIONS.set(context, { cancelled: true });
   expect(await load(6)).toBe(false);
 });
 

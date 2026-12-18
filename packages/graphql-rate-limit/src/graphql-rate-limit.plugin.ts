@@ -1,26 +1,16 @@
-/* eslint-disable @typescript-eslint/require-await */
-
 import {
-  type ApolloServerPlugin,
-  type BaseContext,
-  type GraphQLRequestContext,
-  type GraphQLRequestListener,
-  HeaderMap,
-} from "@apollo/server";
-import {
-  GRAPHQL_MODULE_OPTIONS,
-  type GraphQLModuleOptions,
-  GraphQLSchemaHost,
+  type GraphQLContext,
+  type GraphQLPlugin,
   GraphQLTooManyRequestsError,
   OperationArguments,
   Plugin,
-  setSubscriptionExecutionHooks,
+  setExecutionHooks,
 } from "@nest-boot/graphql";
-import { HttpStatus, Inject } from "@nestjs/common";
-import { ModuleRef } from "@nestjs/core";
+import { Inject, Logger } from "@nestjs/common";
 import {
+  type ExecutionArgs,
+  getOperationAST,
   getVariableValues,
-  type GraphQLError,
   type GraphQLResolveInfo,
   OperationTypeNode,
   type VariableValues,
@@ -35,23 +25,94 @@ import type {
 import { calculateComplexity } from "./utils/calculate-complexity.util.js";
 import { estimateFieldCost } from "./utils/estimate-field-cost.util.js";
 
-// Apollo stops at the first response. Let application plugins reject or serve a cache hit first.
+// Run after application plugins have accepted the operation.
 @Plugin({ order: "last" })
-export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
+export class GraphQLRateLimitPlugin implements GraphQLPlugin {
+  private readonly logger = new Logger(GraphQLRateLimitPlugin.name);
   constructor(
     private readonly storage: GraphQLRateLimitStorage,
-    private readonly moduleRef: ModuleRef,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly options: GraphQLRateLimitOptions,
   ) {}
 
-  async requestDidStart(): Promise<GraphQLRequestListener<BaseContext>> {
-    const { schema } = this.moduleRef.get(GraphQLSchemaHost, { strict: false });
+  readonly onExecute: NonNullable<GraphQLPlugin["onExecute"]> = async ({
+    args,
+    context,
+  }) => {
+    const plan = this.plan(args, context);
+    if (!plan) {
+      return;
+    }
+    const current = plan.createExecution();
+    await current.reserve(plan.variableValues);
+    setExecutionHooks(context, { onField: current.onField });
+    return {
+      async onExecuteDone({ result, setResult }) {
+        if ("data" in result) {
+          const extensions = await current.settle(!!result.errors?.length);
+          setResult({
+            ...result,
+            extensions: { ...result.extensions, ...extensions },
+          });
+        }
+      },
+    };
+  };
+
+  readonly onSubscribe: NonNullable<GraphQLPlugin["onSubscribe"]> = ({
+    args,
+    context,
+  }) => {
+    const plan = this.plan(args, context);
+    if (!plan) {
+      return;
+    }
+
+    let event: ReturnType<typeof plan.createExecution> | undefined;
+
+    setExecutionHooks(context, {
+      onEvent: async (info) => {
+        event = plan.createExecution();
+        await event.reserve(info.variableValues);
+      },
+      onField: (info, original) =>
+        event ? event.onField(info, original) : false,
+      onEventEnd: async (failed) => {
+        const completed = event;
+        event = undefined;
+        return completed ? await completed.settle(failed) : {};
+      },
+    });
+  };
+
+  private plan(
+    { schema, document, operationName, variableValues: input }: ExecutionArgs,
+    context: GraphQLContext,
+  ) {
+    const operation = getOperationAST(document, operationName);
+    if (!operation) {
+      return;
+    }
+    const { variableValues, errors } = getVariableValues(
+      schema,
+      operation.variableDefinitions ?? [],
+      input ?? {},
+      { maxErrors: 50 },
+    );
+    if (errors) {
+      return;
+    }
     const { maxComplexity, defaultComplexity } = this.options;
     const fields = new OperationArguments();
-    let estimate: (variables: VariableValues) => number;
-    let baseCost = 0;
-    let deferredVariableError: GraphQLError | undefined;
+    const estimate = (variables: VariableValues) =>
+      calculateComplexity(
+        schema,
+        document,
+        operation,
+        variables,
+        fields,
+        defaultComplexity,
+      );
     const checkLimit = (cost: number) => {
       if (cost > maxComplexity) {
         throw new GraphQLTooManyRequestsError(
@@ -59,9 +120,12 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         );
       }
     };
+
+    const baseCost = estimate(variableValues);
+    checkLimit(baseCost);
     // Queries, mutations and accepted events each own one debit and settlement.
-    const createExecution = (request: GraphQLRequestContext<BaseContext>) => {
-      const clientId = this.options.getId(request);
+    const createExecution = () => {
+      const clientId = this.options.getId(context);
       const cost: CostResponse = {
         requestedQueryCost: baseCost,
         actualQueryCost: 0,
@@ -71,23 +135,22 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
       let pricingFailed = false;
       const hasReservation = () => cost.throttleStatus?.blocked === false;
       return {
-        hasReservation,
-        prepare: async (variables: VariableValues) => {
+        reserve: async (variables: VariableValues) => {
           if (fields.required) {
-            if (!(await fields.prepare(request.contextValue, variables))) {
-              return false;
+            if (!(await fields.prepare(context, variables))) {
+              return;
             }
             cost.requestedQueryCost = estimate(variables);
             checkLimit(cost.requestedQueryCost);
           }
-          return true;
-        },
-        reserve: async () => {
+
           cost.throttleStatus = await this.storage.reserve(
             clientId,
             cost.requestedQueryCost,
           );
-          return hasReservation();
+          if (!hasReservation()) {
+            throw new GraphQLTooManyRequestsError();
+          }
         },
         onField: (info: GraphQLResolveInfo, args: Record<string, unknown>) => {
           const effectiveArgs = fields.bind(info, args);
@@ -95,7 +158,6 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
             info.operation?.operation === OperationTypeNode.MUTATION &&
             !info.path.prev;
           return (result: unknown) => {
-            // Apollo does not await the completion hook for asynchronous fields.
             if (closed || pricingFailed) {
               return;
             }
@@ -113,7 +175,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
               );
             } catch (error) {
               pricingFailed = true;
-              request.logger.error(
+              this.logger.error(
                 `Failed to settle ${info.parentType.name}.${info.fieldName}, keeping the reservation: ${String(error)}`,
               );
             }
@@ -132,7 +194,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
           }
 
           if (measuredCost > reserved) {
-            request.logger.warn(
+            this.logger.warn(
               `GraphQL cost underestimated: reserved ${String(reserved)}, measured ${String(measuredCost)}`,
             );
           } else if (measuredCost < reserved) {
@@ -143,7 +205,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
               );
               cost.actualQueryCost = measuredCost;
             } catch (error) {
-              request.logger.error(
+              this.logger.error(
                 `Failed to refund GraphQL cost: ${String(error)}`,
               );
             }
@@ -152,135 +214,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         },
       };
     };
-    type Execution = ReturnType<typeof createExecution>;
-    let execution: Execution | undefined;
-    return {
-      didResolveOperation: async (args) => {
-        const { request, document, operation } = args;
-        if (!operation) {
-          return;
-        }
 
-        const { variableValues, errors } = getVariableValues(
-          schema,
-          operation.variableDefinitions ?? [],
-          request.variables ?? {},
-          { maxErrors: 50 },
-        );
-        if (errors) {
-          // Apollo reports all coercion errors in execution order, without a debit.
-          deferredVariableError = errors[0];
-          return;
-        }
-        estimate = (variables) =>
-          calculateComplexity(
-            schema,
-            document,
-            operation,
-            variables,
-            fields,
-            defaultComplexity,
-          );
-        baseCost = estimate(variableValues);
-        checkLimit(baseCost);
-        if (operation.operation === OperationTypeNode.SUBSCRIPTION) {
-          // GraphQL 17 shares variables across events, but each execution owns its helpers.
-          let event: Execution | undefined;
-          let helpers:
-            | ReturnType<GraphQLResolveInfo["getAsyncHelpers"]>
-            | undefined;
-          setSubscriptionExecutionHooks(args.contextValue, {
-            onEvent: async (info) => {
-              helpers = info.getAsyncHelpers();
-              event = createExecution(args);
-              if (!(await event.prepare(info.variableValues))) {
-                return;
-              }
-              if (!(await event.reserve())) {
-                throw new GraphQLTooManyRequestsError();
-              }
-            },
-            onField: (info, original) =>
-              event && helpers === info.getAsyncHelpers()
-                ? event.onField(info, original)
-                : false,
-            onEventEnd: async (failed) => {
-              const completed = event;
-              event = undefined;
-              return completed ? await completed.settle(failed) : {};
-            },
-          });
-          return;
-        }
-
-        execution = createExecution(args);
-        await execution.prepare(variableValues);
-      },
-      // Apollo runs didResolveOperation hooks in parallel. Reserve only once
-      // all of them have accepted the operation.
-      responseForOperation: async () => {
-        if (!execution || (await execution.reserve())) {
-          return null;
-        }
-
-        // Throwing from this hook would turn a normal rate limit into HTTP 500.
-        const error = new GraphQLTooManyRequestsError();
-        const formatted = {
-          message: error.message,
-          extensions: { code: error.extensions.code },
-        };
-        const { formatError } = this.moduleRef.get<GraphQLModuleOptions>(
-          GRAPHQL_MODULE_OPTIONS,
-          { strict: false },
-        );
-        const errors = [
-          formatError ? formatError(formatted, error) : formatted,
-        ];
-        return {
-          http: {
-            status: HttpStatus.TOO_MANY_REQUESTS,
-            headers: new HeaderMap(),
-          },
-          body: { kind: "single", singleResult: { errors } },
-        };
-      },
-      executionDidStart: async () => {
-        const current = execution;
-        if (!current) {
-          const error = deferredVariableError;
-          return error
-            ? {
-                willResolveField: () => {
-                  throw error;
-                },
-              }
-            : undefined;
-        }
-        return {
-          willResolveField: ({ args, info }) => {
-            const complete = current.onField(info, args);
-            return (error, result: unknown) => {
-              if (error === null) {
-                complete(result);
-              }
-            };
-          },
-        };
-      },
-      willSendResponse: async (request) => {
-        const { body } = request.response;
-        if (
-          execution?.hasReservation() &&
-          body.kind === "single" &&
-          "data" in body.singleResult
-        ) {
-          const result = body.singleResult;
-          result.extensions = {
-            ...result.extensions,
-            ...(await execution.settle(!!result.errors?.length)),
-          };
-        }
-      },
-    };
+    return { createExecution, variableValues };
   }
 }

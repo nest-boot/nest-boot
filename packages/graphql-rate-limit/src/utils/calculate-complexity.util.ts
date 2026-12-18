@@ -29,7 +29,7 @@ const MAX_ANALYSIS_FIELDS = 10_000;
  * Prices a validated operation using the same response keys as GraphQL execution.
  * @param schema - Executable schema.
  * @param document - Document containing the operation and its named fragments.
- * @param operation - Operation selected by Apollo.
+ * @param operation - Operation selected by Yoga.
  * @param variables - Coerced variables including defaults.
  * @param fields - Arguments prepared for this execution.
  * @param defaultComplexity - Cost of an unconfigured leaf.

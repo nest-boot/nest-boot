@@ -6,11 +6,11 @@ import type {
 } from "graphql";
 import { getArgumentValues } from "graphql";
 
+import { EXECUTIONS } from "./execution-hooks.js";
 import {
   PREPARED_ARGS_EXTENSION,
   PREPARED_FIELD_ARGS,
 } from "./graphql.constants.js";
-import { SUBSCRIPTION_EXECUTIONS } from "./subscription-execution-hooks.js";
 import type { FieldArgsTransform } from "./types/field-args-transform.type.js";
 
 type Args = Record<string, unknown>;
@@ -89,7 +89,7 @@ export class OperationArguments {
   /**
    * Prepares a fresh snapshot for the request or event. A failed transform must
    * never publish a partial result or overwrite a later event's arguments.
-   * @param context - Apollo context for cancellation.
+   * @param context - Yoga context for cancellation.
    * @param variableValues - Coerced variables including defaults.
    * @returns False if the stream closed during preparation.
    */
@@ -101,7 +101,7 @@ export class OperationArguments {
         return prepare(args, { fieldNodes: nodes, variableValues });
       }),
     );
-    if (SUBSCRIPTION_EXECUTIONS.get(context)?.cancelled) {
+    if (EXECUTIONS.get(context)?.cancelled) {
       return false;
     }
     entries.forEach((entry, index) => {

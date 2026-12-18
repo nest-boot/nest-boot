@@ -6,7 +6,7 @@ import type {
   ResolveFieldOptions,
 } from "./index.js";
 
-it("accepts code-first schema output and Apollo configuration", () => {
+it("accepts code-first schema output and Yoga configuration", () => {
   expectTypeOf<GraphQLModuleOptions["autoSchemaFile"]>().toEqualTypeOf<
     string | true | undefined
   >();

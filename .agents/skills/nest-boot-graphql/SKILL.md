@@ -5,7 +5,7 @@ description: Design, expose, query, and review GraphQL schemas, resolvers, curso
 
 # Nest Boot v8 GraphQL, Connections & Complexity Guide
 
-Build code-first GraphQL APIs on `@nest-boot/graphql` (Apollo Server 6 + GraphQL.js 17 + Express 5), `@nest-boot/graphql-connection` (`^8.3.0`), `@nest-boot/graphql-rate-limit`, and `@nest-boot/graphql-logger`.
+Build code-first GraphQL APIs on `@nest-boot/graphql` (GraphQL Yoga + GraphQL.js 17 + Express 5), `@nest-boot/graphql-connection` (`^8.3.0`), `@nest-boot/graphql-rate-limit`, and `@nest-boot/graphql-logger`.
 
 ## Core Principles
 

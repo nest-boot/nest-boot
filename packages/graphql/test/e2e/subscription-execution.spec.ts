@@ -9,7 +9,7 @@ import {
   ObjectType,
   Query,
   Resolver,
-  setSubscriptionExecutionHooks,
+  setExecutionHooks,
   Subscription,
 } from "../../src/index.js";
 
@@ -65,20 +65,16 @@ it.each(["start", "parent", "field"])(
           autoSchemaFile: true,
           plugins: [
             {
-              requestDidStart: () =>
-                Promise.resolve({
-                  didResolveOperation({ contextValue }) {
-                    setSubscriptionExecutionHooks(contextValue, {
-                      onEvent: () => pause("start"),
-                      onField: (info) =>
-                        phase === "field" && info.fieldName === "value"
-                          ? false
-                          : () => undefined,
-                      onEventEnd: end,
-                    });
-                    return Promise.resolve();
-                  },
-                }),
+              onSubscribe({ context }) {
+                setExecutionHooks(context, {
+                  onEvent: () => pause("start"),
+                  onField: (info) =>
+                    phase === "field" && info.fieldName === "value"
+                      ? false
+                      : () => undefined,
+                  onEventEnd: end,
+                });
+              },
             },
           ],
         }),

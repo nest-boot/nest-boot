@@ -1,6 +1,5 @@
 import "reflect-metadata";
 
-export { Plugin } from "./apollo/decorators/plugin.decorator.js";
 export { Args } from "./decorators/args.decorator.js";
 export { ArgsType } from "./decorators/args-type.decorator.js";
 export { Context } from "./decorators/context.decorator.js";
@@ -14,6 +13,7 @@ export { InterfaceType } from "./decorators/interface-type.decorator.js";
 export { Mutation } from "./decorators/mutation.decorator.js";
 export { ObjectType } from "./decorators/object-type.decorator.js";
 export { Parent } from "./decorators/parent.decorator.js";
+export { Plugin } from "./decorators/plugin.decorator.js";
 export { Query } from "./decorators/query.decorator.js";
 export { ResolveField } from "./decorators/resolve-field.decorator.js";
 export { Resolver } from "./decorators/resolver.decorator.js";
@@ -90,8 +90,10 @@ export type { GqlContextType } from "./types/gql-context-type.type.js";
 export type { GqlRequestEndHook } from "./types/gql-request-end-hook.type.js";
 export type { GqlRequestStartHook } from "./types/gql-request-start-hook.type.js";
 export type { GqlTypeReference } from "./types/gql-type-reference.type.js";
+export type { GraphQLContext } from "./types/graphql-context.type.js";
 export type { GraphQLEnumOptions } from "./types/graphql-enum-options.type.js";
 export type { GraphQLExecutionContext } from "./types/graphql-execution-context.type.js";
+export type { GraphQLPlugin } from "./types/graphql-plugin.type.js";
 export type { MutationOptions } from "./types/mutation-options.type.js";
 export type { NullableList } from "./types/nullable-list.type.js";
 export type { NumberScalarMode } from "./types/number-scalar-mode.type.js";
@@ -110,5 +112,5 @@ export { intersectionType as IntersectionType } from "./utils/intersection-type.
 export { omitType as OmitType } from "./utils/omit-type.util.js";
 export { partialType as PartialType } from "./utils/partial-type.util.js";
 export { pickType as PickType } from "./utils/pick-type.util.js";
-export { setSubscriptionExecutionHooks } from "./utils/set-subscription-execution-hooks.util.js";
+export { setExecutionHooks } from "./utils/set-execution-hooks.util.js";
 export { withFieldArgsTransform } from "./utils/with-field-args-transform.util.js";

@@ -1,6 +1,5 @@
 /// <reference lib="es2024.promise" />
 
-import { HeaderMap } from "@apollo/server";
 import {
   GraphQLModule,
   type GraphQLModuleOptions,
@@ -14,7 +13,7 @@ import {
 } from "@nest-boot/graphql";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { GraphQLError, type GraphQLFormattedError } from "graphql";
+import { GraphQLError } from "graphql";
 
 const save = vi.fn();
 const open = vi.fn();
@@ -100,7 +99,6 @@ async function start(options: GraphQLModuleOptions) {
       GraphQLModule.forRoot({
         autoSchemaFile: true,
         debug: false,
-        includeStacktraceInErrorResponses: false,
         ...options,
       }),
     ],
@@ -201,7 +199,11 @@ describe("schema access by environment", () => {
         } else {
           expect(result.status).toBe(400);
           expect(await result.json()).toMatchObject({
-            errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }],
+            errors: expect.arrayContaining([
+              expect.objectContaining({
+                extensions: { code: "GRAPHQL_VALIDATION_FAILED" },
+              }),
+            ]),
           });
         }
         const query = await send(false, "{ account { privateField } }");
@@ -226,15 +228,25 @@ it.each([
     const { app, send } = await start({
       plugins: [
         {
-          async requestDidStart() {
-            return {
-              async responseForOperation() {
-                return {
-                  http: { status, headers: new HeaderMap() },
-                  body: { kind: "single", singleResult: result },
-                };
-              },
-            };
+          onExecute({ setResultAndStopExecution }) {
+            setResultAndStopExecution(
+              status === 403
+                ? {
+                    errors: [
+                      new GraphQLError("Denied", {
+                        extensions: { http: { status } },
+                      }),
+                    ],
+                  }
+                : { data: result.data },
+            );
+          },
+          onSubscribe({ setResultAndStopExecution }) {
+            setResultAndStopExecution(
+              status === 403
+                ? { errors: [new GraphQLError("Denied")] }
+                : { data: result.data },
+            );
           },
         },
       ],
@@ -260,6 +272,12 @@ it.each([
     message: "Internal server error",
   },
   {
+    error: new GraphQLError("Denied", { extensions: { code: "FORBIDDEN" } }),
+    status: 403,
+    code: "FORBIDDEN",
+    message: "Denied",
+  },
+  {
     error: new UnauthorizedException("Sign in", {
       errorCode: "SESSION_REQUIRED",
     }),
@@ -270,12 +288,10 @@ it.each([
 ])(
   "maps context failures consistently before execution ($status)",
   async ({ error, status, code, message }) => {
-    const formatError = vi.fn((formatted: GraphQLFormattedError) => formatted);
     const { app, send } = await start({
       context: async () => {
         throw error;
       },
-      formatError,
     });
     try {
       const http = await send(false);
@@ -285,7 +301,6 @@ it.each([
       const event = await (await send(true)).text();
       expect.soft(event).toContain(JSON.stringify(result));
       expect(event).toContain("event: complete");
-      expect(formatError).toHaveBeenCalledTimes(2);
       expect(open).not.toHaveBeenCalled();
     } finally {
       await app.close();
@@ -422,29 +437,29 @@ it.each(["throw", "reject"])(
 );
 
 it.each([false, true])(
-  "ends a late start once when a concurrent plugin rejects (sse=%s)",
+  "ends a started operation once when a plugin rejects (sse=%s)",
   async (sse) => {
-    const started = Promise.withResolvers<string>();
     const failure = new GraphQLError("plugin rejected");
     const { app, send } = await start({
       plugins: [
         {
-          requestDidStart: () => Promise.reject(failure),
-          async unexpectedErrorProcessingRequest() {
-            // Resume only after Apollo has entered its failure path.
-            started.resolve("trace");
+          onSubscribe() {
+            throw failure;
+          },
+          onExecute() {
+            throw failure;
           },
         },
       ],
     });
     const host = app.get(ResolverDecoratorHost);
-    const begin = vi.fn(() => started.promise);
+    const begin = vi.fn(() => Promise.resolve("trace"));
     const end = vi.fn();
     host.setOnRequestStartHook(begin);
     host.setOnRequestEndHook(end);
     try {
       const response = await send(sse);
-      expect(response.status).toBe(500);
+      expect(await response.text()).toContain("plugin rejected");
       expect(begin).toHaveBeenCalledOnce();
       expect(end).toHaveBeenCalledOnce();
       expect(end).toHaveBeenCalledWith(
@@ -456,6 +471,29 @@ it.each([false, true])(
     }
   },
 );
+
+it("keeps HTTP 500 for context failures while debugging", async () => {
+  const { app, send } = await start({
+    debug: true,
+    context: () => {
+      throw new Error("setup failed");
+    },
+  });
+  try {
+    const response = await send(false);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toMatchObject({
+      errors: [
+        {
+          message: "setup failed",
+          extensions: { code: "INTERNAL_SERVER_ERROR" },
+        },
+      ],
+    });
+  } finally {
+    await app.close();
+  }
+});
 
 it("does not end an operation whose start hook failed", async () => {
   const { app, send } = await start({});
@@ -471,10 +509,8 @@ it("does not end an operation whose start hook failed", async () => {
   }
 });
 
-it("applies Apollo's coercion error limit to both HTTP and SSE", async () => {
-  const { app, send } = await start({
-    executionOptions: { maxCoercionErrors: 1 },
-  });
+it("reports missing required variables to both HTTP and SSE", async () => {
+  const { app, send } = await start({});
   try {
     for (const sse of [false, true]) {
       const operation = sse ? "subscription" : "query";
@@ -490,7 +526,7 @@ it("applies Apollo's coercion error limit to both HTTP and SSE", async () => {
       }`,
       );
       const text = await response.text();
-      expect(text).toContain("Too many errors processing variables");
+      expect(text).toContain("$a");
       expect(text).not.toContain("private details");
     }
   } finally {

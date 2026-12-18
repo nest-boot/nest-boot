@@ -1,6 +1,6 @@
 import type { GraphQLResolveInfo } from "graphql";
 
-// Apollo and the field resolver share the same info for one invocation.
+// The cost hook and resolver share one info object for this field invocation.
 export const PREPARED_FIELD_ARGS = new WeakMap<
   GraphQLResolveInfo,
   Record<string, unknown>
@@ -32,13 +32,7 @@ export const HIDE_FIELD_METADATA = "graphql:hide_field";
 
 export const GRAPHQL_MODULE_OPTIONS = Symbol("GRAPHQL_MODULE_OPTIONS");
 
-// Nest Boot supplies the executable schema.
-export const OMITTED_APOLLO_OPTIONS = [
-  "typeDefs",
-  "schema",
-  "resolvers",
-  "gateway",
-] as const;
+export const PLUGIN_METADATA = "graphql:plugin";
 
 export const SUBSCRIPTION_TYPE = "Subscription";
 

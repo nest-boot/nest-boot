@@ -1,7 +1,7 @@
 import { HttpStatus } from "@nestjs/common";
 import { GraphQLError } from "graphql";
 
-/** Rejects a throttled GraphQL operation with HTTP 429 in Apollo Server. */
+/** Rejects a throttled GraphQL operation with HTTP 429. */
 export class GraphQLTooManyRequestsError extends GraphQLError {
   /**
    * Creates an error for a rate-limit rejection before operation execution.
