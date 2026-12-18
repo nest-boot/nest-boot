@@ -54,6 +54,16 @@ class ScopedResolver {
 @ObjectType()
 class Account {
   @Field(() => String, { nullable: true })
+  get owner(): string {
+    throw new UnauthorizedException("Please sign in");
+  }
+
+  @Field(() => String, { nullable: true })
+  get gateway(): string {
+    throw new BadGatewayException(new Error("private upstream response"));
+  }
+
+  @Field(() => String, { nullable: true })
   get label(): string {
     throw new BadGatewayException("private gateway details");
   }
@@ -202,7 +212,7 @@ describe("Apollo requests", () => {
 
   it("masks synchronous and asynchronous property errors without a field resolver", async () => {
     const body: unknown = await (
-      await post("{ account { label note } }")
+      await post("{ account { label note owner } }")
     ).json();
     expect(body).toMatchObject({
       data: { account: { label: null, note: null } },
@@ -215,6 +225,11 @@ describe("Apollo requests", () => {
         expect.objectContaining({
           message: "Internal server error",
           path: ["account", "note"],
+        }),
+        expect.objectContaining({
+          message: "Please sign in",
+          path: ["account", "owner"],
+          extensions: expect.objectContaining({ code: "UNAUTHENTICATED" }),
         }),
       ]),
     });
@@ -441,6 +456,44 @@ it("applies exception filters to nested fields by default", async () => {
         }),
       ]),
     });
+  } finally {
+    await app.close();
+  }
+});
+
+it("omits upstream Error objects from HTTP exception responses even in debug mode", async () => {
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        debug: true,
+        includeStacktraceInErrorResponses: false,
+      }),
+    ],
+    providers: [RequestResolver],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch((await app.getUrl()) + "/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "{ account { gateway } }" }),
+    });
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      errors: [
+        {
+          path: ["account", "gateway"],
+          message: "Bad Gateway",
+          extensions: {
+            status: 502,
+            originalError: { statusCode: 502, message: "Bad Gateway" },
+          },
+        },
+      ],
+    });
+    expect(JSON.stringify(body)).not.toContain("private upstream response");
   } finally {
     await app.close();
   }
