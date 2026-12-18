@@ -1,3 +1,4 @@
+import { ConfigService } from "@nest-boot/config";
 import {
   type DynamicModule,
   Injectable,
@@ -54,6 +55,25 @@ describe("ViewModule", () => {
       liquid.parseAndRender("{{ html | raw }}", { html }),
     ).resolves.toBe(html);
   });
+
+  it.each([
+    [true, undefined, true],
+    [false, undefined, false],
+    [true, false, false],
+    [false, true, true],
+  ] as const)(
+    "resolves the template cache (production=%s, cache=%s)",
+    async (isProduction, cache, expected) => {
+      const module = await Test.createTestingModule({
+        imports: [ViewModule.forRoot({ cache })],
+      })
+        .overrideProvider(ConfigService)
+        .useValue({ isProduction })
+        .compile();
+      modules.push(module);
+      expect(Boolean(module.get(Liquid).options.cache)).toBe(expected);
+    },
+  );
 
   it("creates Liquid with synchronous registration options and exports it", async () => {
     const module = await compile(

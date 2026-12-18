@@ -50,6 +50,24 @@ describe("MailerModule", () => {
     expect(mailer._defaults.from).toBe("Example <no-reply@example.com>");
   });
 
+  it.each([
+    [{}, { jsonTransport: true }],
+    [{ SMTP_HOST: "mailpit" }, { host: "mailpit" }],
+    [{ SMTP_URL: "smtp://mailpit:1025" }, { host: "mailpit", port: 1025 }],
+  ] as const)(
+    "uses JSON in testing only without SMTP settings (%j)",
+    async (smtp, expected) => {
+      const module = await Test.createTestingModule({
+        imports: [MailerModule.forRoot()],
+      })
+        .overrideProvider(ConfigService)
+        .useValue(createConfigStub({ NODE_ENV: "testing", ...smtp }))
+        .compile();
+      modules.push(module);
+      expect(module.get(Mailer).options).toMatchObject(expected);
+    },
+  );
+
   it.each(["sync", "async"] as const)(
     "registers explicit options via %s registration",
     async (mode) => {

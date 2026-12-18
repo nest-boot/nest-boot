@@ -25,6 +25,8 @@ pnpm add @nest-boot/mailer nodemailer
 | `SMTP_PASSWORD` | 可选字符串                                    | `auth.pass`     | SMTP 认证密码。                                                                                                                                                              |
 | `SMTP_FROM`     | 可选发件人地址（自动去除首尾空白）            | `defaults.from` | 默认 `From` 发件人头（例如 `"Acme <no-reply@example.com>"`），可在单次 `sendMail()` 调用中按需覆盖；即使向 `forRoot` 显式传入传输配置，该默认发件人依然独立生效。            |
 
+当 `configService.isTesting` 为真（`NODE_ENV=testing`）且没有配置传输方式时，模块使用 Nodemailer 的 JSON 传输，在内存中生成邮件，不连接 SMTP。单独设置 `SMTP_FROM` 不影响这个默认值。显式传输选项或 SMTP 连接配置仍然生效，可用于 Mailpit 测试。
+
 `.env` 配置示例：
 
 ```dotenv title=".env"

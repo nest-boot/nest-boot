@@ -1,3 +1,4 @@
+import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { Module, type Provider } from "@nestjs/common";
 import { Liquid } from "liquidjs";
 
@@ -8,9 +9,8 @@ import { BASE_MODULE_OPTIONS_TOKEN } from "./view.module-definition.js";
 
 const viewOptionsProvider: Provider<ViewModuleOptions> = {
   provide: MODULE_OPTIONS_TOKEN,
-  inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
-  useFactory: (options?: ViewModuleOptions): ViewModuleOptions =>
-    resolveViewOptions(options),
+  inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }, ConfigService],
+  useFactory: resolveViewOptions,
 };
 
 const liquidProvider: Provider<Liquid> = {
@@ -21,6 +21,7 @@ const liquidProvider: Provider<Liquid> = {
 
 /** Internal singleton core module providing the Liquid template engine. */
 @Module({
+  imports: [ConfigModule],
   providers: [viewOptionsProvider, liquidProvider],
   exports: [liquidProvider],
 })
