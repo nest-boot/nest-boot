@@ -143,6 +143,13 @@ describe("schema access by environment", () => {
       nodeEnv: "development",
       env: "false",
       options: {},
+      editor: true,
+      schema: true,
+    },
+    {
+      nodeEnv: "production",
+      env: "1",
+      options: {},
       editor: false,
       schema: false,
     },
@@ -150,8 +157,8 @@ describe("schema access by environment", () => {
       nodeEnv: "production",
       env: "true",
       options: {},
-      editor: true,
-      schema: true,
+      editor: false,
+      schema: false,
     },
     {
       nodeEnv: "production",
@@ -161,7 +168,7 @@ describe("schema access by environment", () => {
       schema: false,
     },
     {
-      nodeEnv: "production",
+      nodeEnv: "development",
       env: "true",
       options: { graphiql: false, introspection: false },
       editor: false,
@@ -179,7 +186,7 @@ describe("schema access by environment", () => {
     async ({ nodeEnv, env, options, editor, schema }) => {
       vi.stubEnv("NODE_ENV", nodeEnv);
       vi.stubEnv("DEBUG", env);
-      const { app, send } = await start(options);
+      const { app, send } = await start({ debug: undefined, ...options });
       try {
         const page = await fetch((await app.getUrl()) + "/graphql", {
           headers: { accept: "text/html" },
@@ -197,8 +204,12 @@ describe("schema access by environment", () => {
             errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }],
           });
         }
-        const query = await send(false);
-        expect(await query.json()).toEqual({ data: { status: "ready" } });
+        const query = await send(false, "{ account { privateField } }");
+        const message =
+          nodeEnv !== "production"
+            ? "private details"
+            : "Internal server error";
+        expect(await query.json()).toMatchObject({ errors: [{ message }] });
       } finally {
         await app.close();
       }

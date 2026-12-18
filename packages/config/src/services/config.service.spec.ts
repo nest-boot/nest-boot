@@ -31,15 +31,18 @@ describe("ConfigService environment flags", () => {
 
   it.each([
     ["production", undefined, false],
-    ["development", undefined, true],
-    [undefined, undefined, true],
+    ["development", undefined, false],
+    [undefined, undefined, false],
     ["production", "true", true],
     ["production", "false", false],
-    ["production", "1", false],
+    ["production", "1", true],
+    ["development", "0", false],
+    ["development", "app:*", false],
     ["development", "false", false],
     ["testing", "false", false],
     [undefined, "false", false],
-    ["development", "FALSE", true],
+    ["development", "TRUE", true],
+    ["production", "  TrUe\t", true],
   ] as const)(
     "with NODE_ENV=%s and DEBUG=%s resolves isDebug to %s",
     (nodeEnv, debug, expected) => {

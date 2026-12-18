@@ -8,7 +8,7 @@ Nest Boot builds a code-first schema and serves it with Apollo Server 6 and Grap
 
 Register `GraphQLModule.forRoot()` once. The framework binds the resolvers, runs the schema transforms once per build, and sorts the schema before serving it and writing `schema.gql`. Set `autoSchemaFile: true` for an in-memory schema.
 
-The `debug`, `graphiql` and `introspection` options each default to `configService.isDebug`. Production disables all three by default. Setting `DEBUG=true` enables all three defaults, including internal error details. Setting `DEBUG=false` disables all three defaults in any environment. Each explicit option overrides only its own default.
+The `debug`, `graphiql` and `introspection` options each default to `!configService.isProduction`. Setting `DEBUG` no longer changes error visibility, editor access or schema introspection. Each explicit option overrides only its own default.
 
 Nest Boot discovers resolvers, scalars, Apollo plugins and feature registrations across the current application's modules. Each schema starts with the application's resolvers and follows field and argument types. Use `GraphQLModule.forFeature({ types: [Article] })` for additional roots, such as concrete implementations returned through an interface.
 

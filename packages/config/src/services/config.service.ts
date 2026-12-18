@@ -113,16 +113,9 @@ export class ConfigService {
     return this.get("NODE_ENV") === "testing";
   }
 
-  /** @returns The explicit DEBUG boolean or, by default, true outside production. */
+  /** @returns True when DEBUG is "true" or "1", ignoring case and surrounding whitespace. */
   get isDebug(): boolean {
-    const debug = this.get("DEBUG");
-    if (debug === "true") {
-      return true;
-    }
-    if (debug === "false") {
-      return false;
-    }
-    return !this.isProduction;
+    return this.getBoolean("DEBUG", false);
   }
 
   /** Reads an environment string with a fallback for a missing key. */

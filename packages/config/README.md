@@ -32,13 +32,13 @@ The static methods and the injected service follow the same rules.
 
 Read the same boolean flags on the injected service or the class, for example `configService.isDebug` or `ConfigService.isDebug`. The getters read current values on each access.
 
-| Flag            | When it is true                                               |
-| --------------- | ------------------------------------------------------------- |
-| `isProduction`  | `NODE_ENV` is `production`.                                   |
-| `isDevelopment` | `NODE_ENV` is `development`, empty or unset.                  |
-| `isTesting`     | `NODE_ENV` is exactly `testing`.                              |
-| `isDebug`       | `DEBUG=true`, or outside production when no override applies. |
+| Flag            | When it is true                              |
+| --------------- | -------------------------------------------- |
+| `isProduction`  | `NODE_ENV` is `production`.                  |
+| `isDevelopment` | `NODE_ENV` is `development`, empty or unset. |
+| `isTesting`     | `NODE_ENV` is exactly `testing`.             |
+| `isDebug`       | `DEBUG=true` or `DEBUG=1`.                   |
 
-Only the exact strings `"true"` and `"false"` override the debug default. With `DEBUG=false`, debugging is off even in development. With `DEBUG=true`, debugging is on even in production. If `DEBUG` is unset or has any other value, `isDebug` defaults to `!isProduction`.
+`isDebug` reads `getBoolean("DEBUG", false)`. A value such as `" TRUE "` enables debugging. Debugging defaults to off in every environment.
 
 `DEBUG` leaves all three environment flags unchanged. For example, `NODE_ENV=test` and `NODE_ENV=staging` both leave all three flags false.

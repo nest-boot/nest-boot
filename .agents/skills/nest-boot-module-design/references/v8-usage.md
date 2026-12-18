@@ -33,7 +33,7 @@ export default [...app];
 Import the static `ConfigModule` directly in modules that inject `ConfigService`. Standalone scripts can call `ConfigService.get` and `ConfigService.getOrThrow` on the same singleton. The first access loads the working directory's optional `.env` using `process.loadEnvFile()` in every environment. Existing process variables take precedence. Values are strings and `${VAR}` is literal text.
 
 - Read `isProduction`, `isDevelopment`, `isTesting` and `isDebug` on the injected service or on `ConfigService`. An empty or missing `NODE_ENV` counts as development. Use `NODE_ENV=testing` for tests. Only that exact value enables `isTesting`.
-- Use `isDebug` for diagnostics. Only `DEBUG=true` and `DEBUG=false` override the default of `!isProduction`. Use `isProduction` for deployment decisions, since both flags can be true together.
+- Use `isDebug` for diagnostics. It reads `getBoolean("DEBUG", false)`. Use `isProduction` for deployment decisions.
 - Use `getNumber` for finite numbers and `getBoolean` for `true`, `false`, `1` or `0`. Both readers ignore surrounding whitespace. Boolean words are case-insensitive. Invalid or missing input uses the fallback or returns `undefined`. Use `getNumberOrThrow` or `getBooleanOrThrow` without a fallback for required settings. Validate domain limits in the owning provider.
 - Decide optional module imports before Nest scans the application. When a flag comes from an injected provider, use it in the provider factory to configure behavior.
 

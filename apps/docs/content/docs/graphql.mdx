@@ -57,11 +57,11 @@ Pass options to `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(
 | `useGlobalPrefix`        | `true`                  | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`).                                                                 |
 | `autoSchemaFile`         | `"schema.gql"`          | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).                                                                           |
 | `maxRecursiveSelections` | `10_000`                | Apollo counts selections per operation with fragment spreads recursively expanded. Exceeding the limit returns HTTP 400 during validation. Set to `false` to disable this check. |
-| `debug`                  | `configService.isDebug` | Include internal error details in responses.                                                                                                                                     |
-| `graphiql`               | `configService.isDebug` | Serve the built-in editor. Accepts a boolean or a GraphiQL options object.                                                                                                       |
-| `introspection`          | `configService.isDebug` | Allow clients to inspect the schema using `__schema` and `__type`.                                                                                                               |
+| `debug`                  | `!configService.isProduction` | Include internal error details in responses.                                                                                                                                     |
+| `graphiql`               | `!configService.isProduction` | Serve the built-in editor. Accepts a boolean or a GraphiQL options object.                                                                                                       |
+| `introspection`          | `!configService.isProduction` | Allow clients to inspect the schema using `__schema` and `__type`.                                                                                                               |
 
-All three options independently use the [configuration service’s debug flag](/docs/config) by default. In production, they are off unless `DEBUG=true`. Outside production, they are on unless `DEBUG=false`.
+The three options default to off in production and on elsewhere. The [configuration service’s debug flag](/docs/config) controls diagnostics independently. Enabling `DEBUG` in production leaves internal error details, GraphiQL and introspection disabled by default.
 
 An explicit option overrides only its own default. For example, set `{ debug: false, graphiql: true, introspection: true }` to let developers explore the schema in GraphiQL while keeping internal error details hidden. Setting only `debug: false` leaves the editor and introspection at their configured defaults.
 

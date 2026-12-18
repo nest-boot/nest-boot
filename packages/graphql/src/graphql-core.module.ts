@@ -45,16 +45,16 @@ const graphqlOptionsModule = {
         options: GraphQLModuleOptions | undefined,
         configService: ConfigService,
       ): GraphQLModuleOptions => {
-        const { isDebug } = configService;
+        const { isProduction } = configService;
         const resolved = {
           path: "/graphql",
           useGlobalPrefix: true,
           ...options,
           maxRecursiveSelections: options?.maxRecursiveSelections ?? 10_000,
           autoSchemaFile: options?.autoSchemaFile ?? "schema.gql",
-          debug: options?.debug ?? isDebug,
-          graphiql: options?.graphiql ?? isDebug,
-          introspection: options?.introspection ?? isDebug,
+          debug: options?.debug ?? !isProduction,
+          graphiql: options?.graphiql ?? !isProduction,
+          introspection: options?.introspection ?? !isProduction,
         };
         for (const key of OMITTED_APOLLO_OPTIONS) {
           Reflect.deleteProperty(resolved, key);
