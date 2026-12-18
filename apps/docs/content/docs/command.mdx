@@ -56,6 +56,8 @@ Expose the `nb` binary in your application's `package.json`:
 
 When you run `pnpm exec nb` (or `pnpm nb`), `@nest-boot/command` locates and executes your project's CLI entry automatically:
 
+`nb` calls `runCli()` without arguments. It uses `ConfigService.isProduction` to choose the entry in the current working directory. The process environment takes precedence over that directory’s `.env` file. To target another application, run `pnpm --dir path/to/app exec nb`.
+
 - In development, `nb` prefers `src/cli.ts`. Install Vite in the application even when using a global `nb`. Vite resolves `compilerOptions.paths` aliases and transforms `import.meta.glob` without loading `vite.config.ts` or starting a dev server.
 - With `NODE_ENV=production`, `nb` prefers `dist/cli.js`. Node runs this entry without Vite. You can also run `node dist/cli.js` directly. If CLI code uses `import.meta.glob`, build it with Vite.
 

@@ -63,7 +63,7 @@ to see its options.
 
 Register command classes in their domain module’s `providers` to use Nest dependency injection. `CommandFactory.run` imports `CommandModule` alongside your application module and discovers those commands at CLI startup. Commands and dependencies must be singletons. Parameter types are inferred by `Option` helpers. Commands implement `async execute()` and can return an exit code.
 
-Development prefers `src/cli.ts`. Install Vite in the application even if you use a global `nb`. The CLI uses Vite’s `runnerImport` with tsconfig path resolution enabled. It supports aliases such as `@/*` and `import.meta.glob` without loading `vite.config.ts` or starting a dev server. Enable `experimentalDecorators` and `emitDecoratorMetadata` in your tsconfig for Nest dependency injection.
+`nb` chooses the entry using `ConfigService.isProduction`. The process environment takes precedence over the working directory’s `.env` file. Development prefers `src/cli.ts`. Install Vite in the application even if you use a global `nb`. The CLI uses Vite’s `runnerImport` with tsconfig path resolution enabled. It supports aliases such as `@/*` and `import.meta.glob` without loading `vite.config.ts` or starting a dev server. Enable `experimentalDecorators` and `emitDecoratorMetadata` in your tsconfig for Nest dependency injection.
 
 Production (`NODE_ENV=production`) prefers `dist/cli.js`. Node runs this entry directly without Vite. Both modes fall back to the other entry only if the preferred file is missing. Ensure your build resolves path aliases and use a Vite build for CLI code that calls `import.meta.glob`.
 
@@ -71,7 +71,7 @@ Use top-level `await CommandFactory.run(AppModule)` so the Vite runner stays act
 
 For CLI-only features, pass an array of module classes and dynamic modules, for example `await CommandFactory.run([AppModule, ReportModule])`. The factory imports them into one Nest application context.
 
-Use `CommandFactory.run(AppModule, { args })` for programmatic command execution; it returns an exit code without exiting the process. `runCli({ cwd, production })` executes the project entry script, which calls the factory to bootstrap the application and set its exit code.
+Use `CommandFactory.run(AppModule, { args })` for programmatic command execution; it returns an exit code without exiting the process. `runCli()` takes no arguments and selects the entry in the current working directory using the same rules as `nb`. To target another project, run `pnpm --dir path/to/app exec nb` from the shell.
 
 `RequestContext.get(token)` falls back to Nest singleton providers; unavailable or scoped providers return `undefined`.
 

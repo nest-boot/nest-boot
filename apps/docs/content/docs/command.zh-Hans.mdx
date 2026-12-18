@@ -56,6 +56,8 @@ await CommandFactory.run(AppModule, {
 
 执行 `pnpm exec nb`（或 `pnpm nb`）时，`@nest-boot/command` 会自动定位并运行项目的 CLI 入口文件：
 
+`nb` 调用无参函数 `runCli()`，根据 `ConfigService.isProduction` 在当前工作目录选择入口。进程中的 `NODE_ENV` 优先于该目录的 `.env`。要从其他目录运行应用的命令，请使用 `pnpm --dir path/to/app exec nb`。
+
 - 开发环境优先执行 `src/cli.ts`。即使全局安装了 `nb`，也要在应用中安装 Vite。Vite 会解析 `compilerOptions.paths` 路径别名并转换 `import.meta.glob`，不会加载 `vite.config.ts` 或启动开发服务器。
 - 设置 `NODE_ENV=production` 后，`nb` 优先执行 `dist/cli.js`。Node 运行该文件时无需安装 Vite，也可以直接执行 `node dist/cli.js`。如果 CLI 代码使用了 `import.meta.glob`，请用 Vite 构建 CLI。
 

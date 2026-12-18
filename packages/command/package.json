@@ -94,6 +94,7 @@
     "nb": "./bin/nb"
   },
   "dependencies": {
+    "@nest-boot/config": "workspace:^",
     "clipanion": "^4.0.0-rc.4"
   }
 }
