@@ -2,4 +2,4 @@
 "@nest-boot/config": minor
 ---
 
-Expose the boolean `debug` getter on both the injected service and `ConfigService`. Debug mode is on outside production and can be enabled in production with `DEBUG=true`.
+Expose `isProduction`, `isDevelopment`, `isTesting` and `isDebug` on the injected service and on `ConfigService`. Empty or unset `NODE_ENV` counts as development. Only `NODE_ENV=testing` enables `isTesting`. Use `DEBUG=true` or `DEBUG=false` to override debug mode in any environment. Other values and an unset `DEBUG` default to `!isProduction`.

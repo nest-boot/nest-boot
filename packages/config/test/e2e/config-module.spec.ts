@@ -98,6 +98,10 @@ describe("ConfigModule (e2e)", () => {
       try {
         const config = moduleRef.get(ConfigService);
         expect(config).toBe(ConfigService.instance);
+        expect(config.isTesting).toBe(true);
+        vi.stubEnv("NODE_ENV", "");
+        expect(config.isTesting).toBe(false);
+        expect(ConfigService.isDevelopment).toBe(true);
         expect(ConfigService.get("NB_EXISTING")).toBe("from-process");
         expect(loadEnvFile).toHaveBeenCalledTimes(1);
         expect(config.get("NB_EXISTING")).toBe("from-process");

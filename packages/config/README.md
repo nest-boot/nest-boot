@@ -21,4 +21,17 @@ const port = Number(ConfigService.get("PORT", "3000"));
 const databaseUrl = ConfigService.getOrThrow("DATABASE_URL");
 ```
 
-The read-only `ConfigService.debug` and the injected `configService.debug` return the same boolean. Setting `DEBUG` to the exact string `"true"` forces debug mode on. Otherwise, debug mode is enabled whenever `NODE_ENV` differs from `production`, including when it is unset. Setting `DEBUG=false` alone leaves this default in effect.
+## Environment flags
+
+Read the same boolean flags on the injected service or the class, for example `configService.isDebug` or `ConfigService.isDebug`. The getters read current values on each access.
+
+| Flag            | When it is true                                               |
+| --------------- | ------------------------------------------------------------- |
+| `isProduction`  | `NODE_ENV` is `production`.                                   |
+| `isDevelopment` | `NODE_ENV` is `development`, empty or unset.                  |
+| `isTesting`     | `NODE_ENV` is exactly `testing`.                              |
+| `isDebug`       | `DEBUG=true`, or outside production when no override applies. |
+
+Only the exact strings `"true"` and `"false"` override the debug default. With `DEBUG=false`, debugging is off even in development. With `DEBUG=true`, debugging is on even in production. If `DEBUG` is unset or has any other value, `isDebug` defaults to `!isProduction`.
+
+`DEBUG` leaves all three environment flags unchanged. For example, `NODE_ENV=test` and `NODE_ENV=staging` both leave all three flags false.

@@ -54,7 +54,7 @@ describe("createLoggerOptions", () => {
         transport: { target: "pino-pretty" },
         useOnlyCustomLevels: true,
       } as unknown as LoggerModuleOptions,
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
 
     expect(DEFAULT_DEPTH).toBe(5);
@@ -89,7 +89,7 @@ describe("createLoggerOptions", () => {
         depth: 25,
         serializers: { req: customReqSerializer },
       },
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
     expect(cappedOptions.serializers?.req).toBe(customReqSerializer);
     expect(cappedOptions.depthLimit).toBe(MAX_DEPTH);
@@ -97,33 +97,33 @@ describe("createLoggerOptions", () => {
 
     const infiniteDepthOptions = createLoggerOptions(
       { depth: Number.POSITIVE_INFINITY },
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
     expect(infiniteDepthOptions.depthLimit).toBe(MAX_DEPTH);
     expect(infiniteDepthOptions.hooks?.streamWrite).toBeTypeOf("function");
 
     const nanDepthOptions = createLoggerOptions(
       { depth: Number.NaN },
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
     expect(nanDepthOptions.depthLimit).toBe(DEFAULT_DEPTH);
 
     const zeroDepthOptions = createLoggerOptions(
       { depth: 0 },
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
     expect(zeroDepthOptions.depthLimit).toBe(1);
     expect(zeroDepthOptions.hooks?.streamWrite).toBeTypeOf("function");
 
     const negativeDepthOptions = createLoggerOptions(
       { depth: -3 },
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
     expect(negativeDepthOptions.depthLimit).toBe(1);
 
     const deeperOptions = createLoggerOptions(
       { depth: 8 },
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
     expect(deeperOptions.depthLimit).toBe(8);
     expect(deeperOptions.hooks?.streamWrite).toBeTypeOf("function");
@@ -132,7 +132,7 @@ describe("createLoggerOptions", () => {
   it("resolves default request id, bindings, and non-production x-logging autoLogging ignore", () => {
     const options = createLoggerOptions(
       undefined,
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
     const autoLogging = options.autoLogging as {
       ignore: (req: { headers: Record<string, string | undefined> }) => boolean;
@@ -169,7 +169,7 @@ describe("createLoggerOptions", () => {
   it("falls back to random UUID and empty props when RequestContext is inactive", () => {
     const options = createLoggerOptions(
       { autoLogging: false },
-      createConfigStub({ NODE_ENV: "test" }),
+      createConfigStub({ NODE_ENV: "testing" }),
     );
 
     vi.spyOn(RequestContext, "isActive").mockReturnValue(false);
