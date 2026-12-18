@@ -5,7 +5,6 @@ import {
   useLocation,
   useNavigate,
 } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -134,7 +133,7 @@ const REJECT_WORKSPACE_INVITATION_FROM_USER_WORKSPACES_ROUTE = graphql(`
 export const Route = createFileRoute("/_authenticated/user/workspaces/")({
   component: UserWorkspacesComponent,
   beforeLoad: () => ({ title: t("user:workspaces.title") }),
-  validateSearch: zodValidator(workspaceSearchSchema),
+  validateSearch: workspaceSearchSchema,
 });
 
 function UserWorkspacesComponent() {

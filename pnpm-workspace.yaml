@@ -9,6 +9,7 @@ catalogs:
     "@apollo/server": ^6.0.1
     "@as-integrations/express5": ^2.0.0
     "@mastra/core": ^1.85.0
+    "@mikro-orm/nestjs": ^7.1.0
     "@nestjs/common": ^12.6.2
     "@nestjs/core": ^12.6.2
     "@nestjs/platform-express": ^12.6.2
@@ -19,6 +20,7 @@ catalogs:
     "@apollo/server": ^6.0.1
     "@as-integrations/express5": ^2.0.0
     "@mastra/core": ^1.85.0
+    "@mikro-orm/nestjs": ^7.1.0
     "@nestjs/common": ^12.6.2
     "@nestjs/core": ^12.6.2
     "@nestjs/platform-express": ^12.6.2
@@ -26,6 +28,7 @@ catalogs:
     "@vitest/browser-playwright": ^5.1.2
     "@vitest/coverage-v8": ^5.1.2
     graphql: ^17.1.0
+    pg: ^8.23.1
     vitest: ^5.1.2
     zod: ^4.6.7
   peer:
@@ -73,6 +76,8 @@ packageExtensions:
 # browserslist: GHSA-c83g-rgw3-j3cx; baseline-browser-mapping: GHSA-w5vr-8v7q-w6rv;
 # source-map-js: GHSA-68fv-2mgg-jv7q.
 overrides:
+  # TanStack supports ESLint 9 but its 0.5.0 preset depends on the ESLint 10 rules.
+  "@tanstack/eslint-config@0.5.0>@eslint/js": ^9.39.3
   micromatch@4>picomatch: ^2.3.2
   ajv@8>fast-uri: ^3.1.8
   minimatch@10>brace-expansion: ^5.0.12

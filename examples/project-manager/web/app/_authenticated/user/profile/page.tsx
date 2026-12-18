@@ -1,6 +1,5 @@
 import { useMutation } from "@apollo/client/react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
 import { CircleX, MailCheck } from "lucide-react";
@@ -55,15 +54,13 @@ const CHANGE_EMAIL_FROM_USER_ROUTE = graphql(`
 export const Route = createFileRoute("/_authenticated/user/profile/")({
   component: UserComponent,
   beforeLoad: () => ({ title: t("user:profile.title") }),
-  validateSearch: zodValidator(
-    z.object({
-      emailChangeCallback: z
-        .union([z.literal(true), z.literal("true")])
-        .optional(),
-      error: z.string().optional(),
-      newEmail: z.string().optional(),
-    }),
-  ),
+  validateSearch: z.object({
+    emailChangeCallback: z
+      .union([z.literal(true), z.literal("true")])
+      .optional(),
+    error: z.string().optional(),
+    newEmail: z.string().optional(),
+  }),
 });
 
 function UserComponent() {

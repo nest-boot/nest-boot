@@ -6,7 +6,6 @@ import {
   useLocation,
   useNavigate,
 } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import dayjs from "dayjs";
 import { t } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -149,7 +148,7 @@ export const Route = createFileRoute(
       throw redirect({ to: "/workspaces/$workspaceSlug", params });
     }
   },
-  validateSearch: zodValidator(workspaceMemberSearchSchema),
+  validateSearch: workspaceMemberSearchSchema,
 });
 
 function ScopedWorkspaceMembersComponent() {

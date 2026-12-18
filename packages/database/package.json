@@ -54,7 +54,7 @@
   "devDependencies": {
     "@mikro-orm/core": "7.2.13",
     "@mikro-orm/decorators": "7.2.13",
-    "@mikro-orm/nestjs": "^7.0.2",
+    "@mikro-orm/nestjs": "catalog:dev",
     "@mikro-orm/pglite": "7.2.13",
     "@mikro-orm/postgresql": "7.2.13",
     "@nest-boot/command": "workspace:^",

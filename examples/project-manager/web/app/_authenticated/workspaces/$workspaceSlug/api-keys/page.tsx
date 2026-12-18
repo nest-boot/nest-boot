@@ -1,6 +1,5 @@
 import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { useTranslation } from "react-i18next";
 import { graphql } from "@/gql";
 import { useAuthUserContext } from "@/app/_authenticated/contexts/auth-user-context";
@@ -66,7 +65,7 @@ export const Route = createFileRoute(
   "/_authenticated/workspaces/$workspaceSlug/api-keys/",
 )({
   component: ScopedApiKeysComponent,
-  validateSearch: zodValidator(apiKeySearchSchema),
+  validateSearch: apiKeySearchSchema,
 });
 
 function ScopedApiKeysComponent() {

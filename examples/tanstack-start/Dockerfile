@@ -4,7 +4,7 @@ WORKDIR /workspace
 ENV HUSKY=0
 RUN corepack enable
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .pnpmfile.cjs turbo.json .nvmrc ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json .nvmrc ./
 COPY packages/ ./packages/
 COPY examples/tanstack-start/package.json ./examples/tanstack-start/
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
 COPY examples/tanstack-start/ ./examples/tanstack-start/
 RUN pnpm turbo run build --filter=@nest-boot/example-tanstack-start
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm --filter @nest-boot/example-tanstack-start deploy --legacy --prod /out
+    pnpm --filter @nest-boot/example-tanstack-start --config.inject-workspace-packages=true deploy --prod /out
 
 FROM node:24.21.0-bookworm-slim
 WORKDIR /app

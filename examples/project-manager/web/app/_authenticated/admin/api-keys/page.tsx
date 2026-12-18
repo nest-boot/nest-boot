@@ -1,6 +1,5 @@
 import { useQuery } from "@apollo/client/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { zodValidator } from "@tanstack/zod-adapter";
 import { useTranslation } from "react-i18next";
 import { adminApiKeysResourceKey } from "@/lib/resource-keys";
 import { ApiKeysPage } from "@/components/api-keys-page";
@@ -59,7 +58,7 @@ const LIST = graphql(`
 `);
 export const Route = createFileRoute("/_authenticated/admin/api-keys/")({
   component: Keys,
-  validateSearch: zodValidator(apiKeySearchSchema),
+  validateSearch: apiKeySearchSchema,
 });
 function Keys() {
   const { t } = useTranslation();
