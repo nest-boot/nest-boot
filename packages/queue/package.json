@@ -58,7 +58,7 @@
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "catalog:dev",
-    "zod": "^4.3.6"
+    "zod": "catalog:dev"
   },
   "peerDependencies": {
     "@nest-boot/command": "workspace:^",

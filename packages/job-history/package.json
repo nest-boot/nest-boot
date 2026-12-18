@@ -55,7 +55,6 @@
     "@nest-boot/tsconfig": "workspace:^",
     "@nestjs/common": "catalog:dev",
     "@nestjs/core": "catalog:dev",
-    "@nestjs/graphql": "^14.2.1",
     "@nestjs/platform-express": "catalog:dev",
     "@nestjs/testing": "catalog:dev",
     "@types/express": "^5.0.6",
@@ -66,7 +65,7 @@
     "@vitest/coverage-v8": "catalog:dev",
     "bullmq": "catalog:prod",
     "eslint": "^9.39.3",
-    "graphql": "^16.11.0",
+    "graphql": "catalog:dev",
     "pg": "^8.16.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
@@ -74,7 +73,7 @@
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "catalog:dev",
-    "zod": "^4.3.6"
+    "zod": "catalog:dev"
   },
   "peerDependencies": {
     "@mikro-orm/core": "catalog:peer",
@@ -86,7 +85,6 @@
     "@nest-boot/request-context": "workspace:^",
     "@nestjs/common": "catalog:peer",
     "@nestjs/core": "catalog:peer",
-    "@nestjs/graphql": "^14.2.0",
     "graphql": "catalog:peer",
     "reflect-metadata": "catalog:peer",
     "rxjs": "catalog:peer",

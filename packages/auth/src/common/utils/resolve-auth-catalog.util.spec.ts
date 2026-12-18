@@ -11,12 +11,12 @@ describe("additive auth configuration", () => {
       roles: { editor: ["article:read"] },
     };
     const first = resolveAuthCatalog(
-      { features: { workspace: true }, user: configured },
+      { features: { workspace: { enabled: true }, user: configured } },
       "user",
     );
     expect(
       resolveAuthCatalog(
-        { features: { workspace: true }, user: configured },
+        { features: { workspace: { enabled: true }, user: configured } },
         "user",
       ),
     ).toBe(first);
@@ -24,14 +24,19 @@ describe("additive auth configuration", () => {
     expect(Object.isFrozen(first.permissions)).toBe(true);
     expect(Object.isFrozen(first.roles)).toBe(true);
     expect(Object.isFrozen(first.roles.editor)).toBe(true);
-    expect(resolveAuthCatalog({ workspace: configured }, "workspace")).not.toBe(
-      first,
-    );
+    expect(
+      resolveAuthCatalog(
+        { features: { workspace: { ...configured, enabled: true } } },
+        "workspace",
+      ),
+    ).not.toBe(first);
     expect(
       resolveAuthCatalog(
         {
-          features: { workspace: true },
-          user: { permissions: ["other:read"] },
+          features: {
+            workspace: { enabled: true },
+            user: { permissions: ["other:read"] },
+          },
         },
         "user",
       ).permissions,
@@ -41,10 +46,12 @@ describe("additive auth configuration", () => {
   });
   it("extends permission catalogs and same-name roles while preserving built-in roles", () => {
     const options = {
-      features: { workspace: true },
-      user: {
-        permissions: ["article:read", "user:read"],
-        roles: { admin: ["article:read"], editor: ["article:read"] },
+      features: {
+        workspace: { enabled: true },
+        user: {
+          permissions: ["article:read", "user:read"],
+          roles: { admin: ["article:read"], editor: ["article:read"] },
+        },
       },
     };
     const result = resolveAuthCatalog(options, "user");
@@ -57,8 +64,11 @@ describe("additive auth configuration", () => {
       admin: [...DEFAULT_USER_ROLES.admin, "article:read"],
       editor: ["article:read"],
     });
-    expect(options.user.roles.admin).toEqual(["article:read"]);
-    expect(options.user.permissions).toEqual(["article:read", "user:read"]);
+    expect(options.features.user.roles.admin).toEqual(["article:read"]);
+    expect(options.features.user.permissions).toEqual([
+      "article:read",
+      "user:read",
+    ]);
   });
   it.each(["user", "workspace"] as const)(
     "treats empty %s additions as unchanged defaults and never automatically grants custom permissions",
@@ -66,22 +76,31 @@ describe("additive auth configuration", () => {
       expect(
         resolveAuthCatalog(
           {
-            features: { workspace: true },
-            [scope]: {
-              ...(scope === "workspace" ? { enabled: true } : {}),
-              permissions: [],
-              roles: {},
+            features: {
+              workspace: { enabled: true },
+              [scope]: {
+                ...(scope === "workspace" && { enabled: true }),
+                permissions: [],
+                roles: {},
+              },
             },
           },
           scope,
         ),
-      ).toEqual(resolveAuthCatalog({ features: { workspace: true } }, scope));
+      ).toEqual(
+        resolveAuthCatalog(
+          { features: { workspace: { enabled: true } } },
+          scope,
+        ),
+      );
       const result = resolveAuthCatalog(
         {
-          features: { workspace: true },
-          [scope]: {
-            ...(scope === "workspace" ? { enabled: true } : {}),
-            permissions: ["article:read"],
+          features: {
+            workspace: { enabled: true },
+            [scope]: {
+              ...(scope === "workspace" && { enabled: true }),
+              permissions: ["article:read"],
+            },
           },
         },
         scope,
@@ -96,13 +115,13 @@ describe("additive auth configuration", () => {
 describe("optional workspace behavior", () => {
   it("isolates cached user catalogs across enabled and disabled workspace configurations", () => {
     const user = { permissions: ["report:read"] };
-    const disabled = resolveAuthCatalog({ user }, "user");
+    const disabled = resolveAuthCatalog({ features: { user } }, "user");
     const enabled = resolveAuthCatalog(
-      { features: { workspace: true }, user },
+      { features: { workspace: { enabled: true }, user } },
       "user",
     );
     expect(enabled.permissions).toContain("workspace:create");
     expect(disabled.permissions).not.toContain("workspace:create");
-    expect(resolveAuthCatalog({ user }, "user")).toBe(disabled);
+    expect(resolveAuthCatalog({ features: { user } }, "user")).toBe(disabled);
   });
 });

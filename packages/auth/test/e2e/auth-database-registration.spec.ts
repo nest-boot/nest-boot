@@ -20,9 +20,13 @@ it.each(["forRoot", "forRootAsync"] as const)(
   "%s merges settings and features in one AuthOptionsModule and registers all auth entities without a CLI config",
   async (method) => {
     const features = {
-      admin: true,
-      workspace: true,
-      apiKey: { enabled: true, workspace: true, user: true, system: true },
+      admin: { enabled: true },
+      workspace: { enabled: true },
+      apiKey: {
+        user: { enabled: true },
+        workspace: { enabled: true },
+        system: { enabled: true },
+      },
     };
     const settings = {
       secret:

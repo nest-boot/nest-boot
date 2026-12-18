@@ -1,4 +1,4 @@
-import { registerEnumType } from "@nest-boot/graphql";
+import type { GraphQLEnumOptions } from "@nest-boot/graphql";
 
 /** BullMQ job state values, shared by the entity and GraphQL API. */
 export enum JobStatus {
@@ -20,7 +20,9 @@ export enum JobStatus {
   WAITING_CHILDREN = "waiting-children",
 }
 
-registerEnumType(JobStatus, {
+/** GraphQL documentation for JobStatus. */
+export const jobStatusEnum = {
+  type: JobStatus,
   name: "JobStatus",
   description:
     "Execution state of a background queue job synchronized from BullMQ.",
@@ -52,4 +54,4 @@ registerEnumType(JobStatus, {
         "Parent job is waiting for all of its child jobs to complete.",
     },
   },
-});
+} satisfies GraphQLEnumOptions;

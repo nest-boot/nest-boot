@@ -9,15 +9,16 @@ it("intersects public predicates before field replacement and validates the comp
     ]),
     { maxDepth: 1, maxConditions: 20, maxOrBranches: 5, maxArrayLength: 100 },
   );
+  expect(() => intersectConnectionFilters(Filter, { retired: 1 })).toThrow();
   const saved = { rank: { $gte: 1 } };
   expect(intersectConnectionFilters(Filter, saved)).toEqual(
-    Filter.parseValue(saved),
+    Filter.coerceInputValue(saved),
   );
   const requested = { rank: { $lt: 4 } };
   const combined = intersectConnectionFilters(
     Filter,
     saved,
-    Filter.parseValue(requested),
+    Filter.coerceInputValue(requested),
   );
   expect(combined).toEqual({
     $and: [{ priority: { $gte: 1 } }, { priority: { $lt: 4 } }],

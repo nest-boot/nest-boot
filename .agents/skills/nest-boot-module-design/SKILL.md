@@ -44,13 +44,15 @@ Application and library controllers, resolvers, processors, schedulers, commands
 
 Import `NestFactory` from `@nestjs/core` for HTTP applications. HTTP and CLI entry points can use the same `AppModule`. To enable `nb repl`, import `ReplModule` from `@nest-boot/repl` in `src/cli.ts` and call `await CommandFactory.run([AppModule, ReplModule])`.
 
-- **Schema fixed at startup.** For an owner enum, collect the owners contributed by modules actually registered through `forFeature`, deduplicate repeated registrations, and reject distinct names that map to the same GraphQL member. Before schema generation, call `registerEnumType` once with the final values and member descriptions. Fields must refer to the same enum object. This needs no per-container schema copy or teardown counter. See the [GraphQL enum guide](../nest-boot-graphql/references/inputs-enums-and-relations.md).
+- **Schema fixed at startup.** Each feature contributes its own owner enum members through `GraphQLModule.forFeature({ enums })`. Use the same type reference in every definition and field. The schema builder merges members within the application and rejects conflicting mappings. Keep domain registration checks in the owning module. See the [GraphQL enum guide](../nest-boot-graphql/references/inputs-enums-and-relations.md).
 - **Resolver registration.** Register the original resolver class by default. If one registration needs additional class decorators, decorate a subclass before Nest scans it. When only authorization policy varies, a fixed guard can inject the policy and evaluate it for the current request.
 - **Runtime state.** One app can serve many requests, workspaces and database connections. Keep permission decisions, loaders and transactions in their respective scopes. The component owning a stream or connection still closes it on shutdown.
 
-Use Nest testing modules for isolated DI graphs. Use fresh processes when testing different code-first schemas because GraphQL metadata can outlive the Nest container.
+Use Nest testing modules for isolated DI graphs. Compile independent code-first schemas in the same process to verify that features and enum members stay scoped to each application.
 
 ## Test Organization
+
+For test planning, regression reproduction, and property testing, use [nest-boot-testing](../nest-boot-testing/SKILL.md).
 
 `@nest-boot/eslint` (`nest-boot/test-layout`) enforces test boundaries and naming (`*.spec.ts` for runtime tests, `*.spec-d.ts` for compile-time type tests; `*.test.*` and `*.e2e-spec.*` are disallowed):
 

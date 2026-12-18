@@ -3,7 +3,6 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
-    alias: [{ find: /^graphql$/, replacement: "graphql/index.js" }],
   },
   test: {
     hookTimeout: 60_000,

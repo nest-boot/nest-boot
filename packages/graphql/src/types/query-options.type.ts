@@ -1,8 +1,24 @@
-import type { QueryOptions as NestQueryOptions } from "@nestjs/graphql";
+import type { BaseTypeOptions } from "./base-type-options.type.js";
+import type { ComplexityCallback } from "./complexity-callback.type.js";
 
-import type { WithComplexity } from "./with-complexity.type.js";
-
-export type QueryOptions<T = any, Result = unknown> = WithComplexity<
-  NestQueryOptions<T>,
-  Result
->;
+/**
+ * Interface defining options that can be passed to `@Query()` decorator.
+ */
+export type QueryOptions<T = any, Result = unknown> = BaseTypeOptions<T> & {
+  /**
+   * Name of the query.
+   */
+  name?: string;
+  /**
+   * Description of the query.
+   */
+  description?: string;
+  /**
+   * Query deprecation reason (if deprecated).
+   */
+  deprecationReason?: string;
+  /**
+   * Query complexity options.
+   */
+  complexity?: number | ComplexityCallback<Result>;
+};

@@ -119,7 +119,7 @@ export function resolveBetterAuthOptions(
         }
       : {}),
     plugins: [
-      ...(options.features?.oauthProvider
+      ...(options.features?.oauthProvider?.enabled
         ? createOAuthProviderPlugins(options, grants, jwtPlugin)
         : []),
       ...(genericOAuthConfig.length > 0
@@ -131,14 +131,14 @@ export function resolveBetterAuthOptions(
         : []),
     ],
     database: mikroOrmAdapter({
-      defaultUserRole: options.user?.defaultRole ?? DEFAULT_USER_ROLE,
+      defaultUserRole: options.features?.user?.defaultRole ?? DEFAULT_USER_ROLE,
       orm,
       entities:
-        options.features?.workspace === true
+        options.features?.workspace?.enabled === true
           ? {
               ...authEntityMap,
               ...workspaceEntityMap,
-              ...(options.features?.oauthProvider
+              ...(options.features?.oauthProvider?.enabled
                 ? oauthProviderEntityMap
                 : {}),
             }

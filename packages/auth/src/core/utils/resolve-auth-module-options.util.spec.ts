@@ -3,8 +3,10 @@ import { resolveAuthModuleOptions } from "./resolve-auth-module-options.util.js"
 
 describe("workspace OAuth URL defaults", () => {
   const options = {
-    features: { workspace: true, oauthProvider: true },
-    oauthProvider: { allowedPermissions: ["workspace:read"] },
+    features: {
+      workspace: { enabled: true },
+      oauthProvider: { enabled: true, allowedPermissions: ["workspace:read"] },
+    },
   };
 
   it("uses APP_URL for consent without registering it as a resource", () => {
@@ -37,7 +39,6 @@ describe("workspace OAuth URL defaults", () => {
 
   it("accepts an empty list with an explicit consent page", () => {
     const provider = {
-      ...options.oauthProvider,
       resources: [],
       consentPage: "https://client.example/consent",
     };
@@ -45,7 +46,10 @@ describe("workspace OAuth URL defaults", () => {
       { ...options, oauthProvider: provider },
       createConfigStub({}),
     );
-    expect(resolved.oauthProvider).toEqual(provider);
+    expect(resolved.oauthProvider).toEqual({
+      ...provider,
+      ...options.features.oauthProvider,
+    });
   });
 
   it("registers only the feature endpoint when the root has no resources", () => {
@@ -61,7 +65,6 @@ describe("workspace OAuth URL defaults", () => {
 
   it("preserves explicit endpoints", () => {
     const provider = {
-      ...options.oauthProvider,
       resources: [{ identifier: "https://resource.example/mcp" }],
       consentPage: "https://client.example/consent",
     };
@@ -72,7 +75,10 @@ describe("workspace OAuth URL defaults", () => {
         APP_URL: "https://app.example",
       }),
     );
-    expect(resolved.oauthProvider).toEqual(provider);
+    expect(resolved.oauthProvider).toEqual({
+      ...provider,
+      ...options.features.oauthProvider,
+    });
   });
 
   it("adds feature resources to explicit string registrations", () => {
@@ -85,7 +91,6 @@ describe("workspace OAuth URL defaults", () => {
       {
         ...options,
         oauthProvider: {
-          ...options.oauthProvider,
           resources: ["https://app.example/v1"],
         },
       },
@@ -105,7 +110,6 @@ describe("workspace OAuth URL defaults", () => {
         {
           ...options,
           oauthProvider: {
-            ...options.oauthProvider,
             resources: ["https://app.example/mcp"],
           },
         },

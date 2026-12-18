@@ -1,4 +1,4 @@
-import { registerEnumType } from "@nest-boot/graphql";
+import type { GraphQLEnumOptions } from "@nest-boot/graphql";
 
 /**
  * Workspace member status.
@@ -10,7 +10,9 @@ export enum WorkspaceMemberStatus {
   DISABLED = "DISABLED",
 }
 
-registerEnumType(WorkspaceMemberStatus, {
+/** GraphQL documentation for WorkspaceMemberStatus. */
+export const workspaceMemberStatusEnum = {
+  type: WorkspaceMemberStatus,
   name: "WorkspaceMemberStatus",
   description:
     "Whether a workspace member identity is active or administratively disabled.",
@@ -24,4 +26,4 @@ registerEnumType(WorkspaceMemberStatus, {
         "Member is suspended from accessing the workspace while preserving historical audit attribution.",
     },
   },
-});
+} satisfies GraphQLEnumOptions;

@@ -43,10 +43,8 @@
     "@commitlint/cli": "^21.0.2",
     "@commitlint/config-conventional": "^21.0.2",
     "@nest-boot/tsconfig": "workspace:^",
-    "@nestjs/apollo": "^14.2.1",
     "@nestjs/common": "catalog:dev",
     "@nestjs/core": "catalog:dev",
-    "@nestjs/graphql": "^14.2.1",
     "@nestjs/platform-express": "catalog:dev",
     "@nestjs/testing": "catalog:dev",
     "@stryker-mutator/core": "^10.1.1",
@@ -63,7 +61,7 @@
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "catalog:dev",
-    "zod": "^4.3.6"
+    "zod": "catalog:dev"
   },
   "lint-staged": {
     "*.{md,json}": [

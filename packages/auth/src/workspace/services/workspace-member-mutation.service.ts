@@ -90,7 +90,8 @@ export class WorkspaceMemberMutationService {
     const permissions = this.normalizePermissions(input.permissions ?? []);
     assertCanGrantPermissions(this.authOptions, "workspace", permissions);
     const defaultRole =
-      this.authOptions.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE;
+      this.authOptions.features?.workspace?.defaultRole ??
+      DEFAULT_WORKSPACE_ROLE;
     const roles = normalizeWorkspaceGrantedRoles(
       this.authOptions,
       input.roles ?? [defaultRole],
@@ -159,7 +160,8 @@ export class WorkspaceMemberMutationService {
     const permissions = this.normalizePermissions(input.permissions ?? []);
     assertCanGrantPermissions(this.authOptions, "workspace", permissions);
     const defaultRole =
-      this.authOptions.workspace?.defaultRole ?? DEFAULT_WORKSPACE_ROLE;
+      this.authOptions.features?.workspace?.defaultRole ??
+      DEFAULT_WORKSPACE_ROLE;
     const roles =
       input.roles?.length === 0
         ? []

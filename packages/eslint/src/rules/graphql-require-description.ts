@@ -14,6 +14,7 @@ import {
   isFunctionLike,
   isStringLikeLiteral,
   resolveConstExpression,
+  resolveFeatureEnums,
   resolveStaticEnumMembers,
 } from "./graphql-require-description/ast-helpers.js";
 
@@ -58,7 +59,7 @@ export default createRule<[], GraphqlRequireDescriptionMessageId>({
       missingScalarDescription:
         "GraphQL `@Scalar` class requires a non-empty `description` property or getter.",
       missingEnumValuesMap:
-        "GraphQL `registerEnumType` requires a `valuesMap` option describing enum members.",
+        "A static GraphQL enum requires a `valuesMap` option describing enum members.",
       missingEnumValueDescription:
         "GraphQL enum member '{{memberName}}' requires a non-empty `description` in `valuesMap`.",
     },
@@ -205,21 +206,27 @@ export default createRule<[], GraphqlRequireDescriptionMessageId>({
       });
     }
 
+    const checkedEnums = new Set<TSESTree.Node>();
+
     /**
-     * Checks `registerEnumType(enumRef, options)` for both `description` and `valuesMap` descriptions.
-     * @param call - `registerEnumType` call expression.
+     * Checks static enums declared inline or exported from a model file.
+     * @param optionsArg - Enum registration in a GraphQL feature.
      */
-    function checkRegisterEnumType(call: TSESTree.CallExpression): void {
-      const [enumRef, optionsArg] = call.arguments;
-      checkOptionsDescription(call, optionsArg, "registerEnumType");
-      if (!optionsArg || optionsArg.type === AST_NODE_TYPES.SpreadElement) {
-        return;
-      }
+    function checkEnum(optionsArg: TSESTree.Node): void {
       const optionsObj = resolveConstExpression(source, optionsArg);
-      if (optionsObj.type !== AST_NODE_TYPES.ObjectExpression) {
+      if (
+        optionsObj.type !== AST_NODE_TYPES.ObjectExpression ||
+        checkedEnums.has(optionsObj)
+      ) {
         return;
       }
-      const staticMembers = resolveStaticEnumMembers(source, enumRef);
+      checkedEnums.add(optionsObj);
+      checkOptionsDescription(optionsObj, optionsObj, "GraphQLEnumOptions");
+      if (findPropertyWithSpreads(source, optionsObj, "values")) {
+        return;
+      }
+      const enumRef = findPropertyWithSpreads(source, optionsObj, "type");
+      const staticMembers = resolveStaticEnumMembers(source, enumRef?.value);
       if (staticMembers?.length === 0) {
         return;
       }
@@ -450,13 +457,28 @@ export default createRule<[], GraphqlRequireDescriptionMessageId>({
           node.callee,
           context.filename,
         );
-        if (name === "registerEnumType") {
-          checkRegisterEnumType(node);
-        } else if (
-          name === "createUnionType" ||
-          name === "createDynamicEnumType"
-        ) {
+        for (const entry of resolveFeatureEnums(source, node)) {
+          if (entry) {
+            checkEnum(entry);
+          }
+        }
+        if (name === "createUnionType") {
           checkOptionsDescription(node, node.arguments[0], name);
+        }
+      },
+
+      TSSatisfiesExpression(node) {
+        const type = node.typeAnnotation;
+        if (
+          type.type === AST_NODE_TYPES.TSTypeReference &&
+          getImportedName(
+            source,
+            graphqlModules,
+            type.typeName,
+            context.filename,
+          ) === "GraphQLEnumOptions"
+        ) {
+          checkEnum(node.expression);
         }
       },
 

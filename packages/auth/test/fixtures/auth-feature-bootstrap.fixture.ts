@@ -98,17 +98,17 @@ export async function verifyAuthFeatures(
       }),
       GraphQLModule.forRoot({ autoSchemaFile: true }),
       AuthModule.forRootAsync<string, string, string, string>({
-        ...options,
+        features: {
+          user: {
+            roles: { user: ["user-api-key:read", "user-api-key:write"] },
+          },
+          ...options.features,
+        },
         useFactory: () => ({
           secret:
             "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
           baseURL: "http://localhost:3000",
           emailAndPassword: { requireEmailVerification: false },
-          user: {
-            roles: {
-              user: ["user-api-key:read", "user-api-key:write"],
-            },
-          },
         }),
       }),
     ],
@@ -159,10 +159,10 @@ export async function verifyAuthFeatures(
     expect(!!mutations.createSystemAccount).toBe(expected.admin);
     expect(!!queries.selectedWorkspace).toBe(expected.workspace);
     expect(!!queries.oauthScopes).toBe(
-      options.features?.oauthProvider === true,
+      options.features?.oauthProvider?.enabled === true,
     );
     expect(!!schema.getType("OAuthScope")).toBe(
-      options.features?.oauthProvider === true,
+      options.features?.oauthProvider?.enabled === true,
     );
     expect(!!queries.workspaceApiKeys).toBe(
       expected.owners.includes("WorkspaceMember"),

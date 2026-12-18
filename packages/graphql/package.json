@@ -21,7 +21,8 @@
   },
   "files": [
     "dist",
-    "!dist/**/*.tsbuildinfo"
+    "!dist/**/*.tsbuildinfo",
+    "NOTICE.md"
   ],
   "scripts": {
     "prebuild": "pnpm run clean",
@@ -41,22 +42,21 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "devDependencies": {
-    "@apollo/server": "^5.5.1",
-    "@as-integrations/express5": "^1.1.2",
+    "@apollo/server": "catalog:dev",
+    "@as-integrations/express5": "catalog:dev",
     "@nest-boot/eslint": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
     "@nest-boot/validator": "workspace:^",
-    "@nestjs/apollo": "^14.2.1",
     "@nestjs/common": "catalog:dev",
     "@nestjs/core": "catalog:dev",
-    "@nestjs/graphql": "^14.2.1",
     "@nestjs/testing": "catalog:dev",
     "@types/express": "^5.0.3",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "catalog:dev",
     "eslint": "^9.39.3",
     "express": "^5.3.0",
-    "graphql": "^16.11.0",
+    "fast-check": "^5.0.1",
+    "graphql": "catalog:dev",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typescript": "^6.0.3",
@@ -66,10 +66,8 @@
   "peerDependencies": {
     "@apollo/server": "catalog:peer",
     "@as-integrations/express5": "catalog:peer",
-    "@nestjs/apollo": "^14.2.0",
     "@nestjs/common": "catalog:peer",
     "@nestjs/core": "catalog:peer",
-    "@nestjs/graphql": "^14.2.0",
     "express": "catalog:peer",
     "graphql": "catalog:peer",
     "reflect-metadata": "catalog:peer",
@@ -99,6 +97,9 @@
     "@graphql-tools/utils": "^12.1.0",
     "@nest-boot/common": "workspace:^",
     "@nest-boot/config": "workspace:^",
-    "zod": "^4.3.6"
+    "@nestjs/mapped-types": "^12.0.1",
+    "es-toolkit": "^1.53.2",
+    "graphql-sse": "^2.6.4",
+    "zod": "catalog:prod"
   }
 }

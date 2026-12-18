@@ -1,8 +1,24 @@
-import type { FieldOptions as NestFieldOptions } from "@nestjs/graphql";
+import type { BaseTypeOptions } from "./base-type-options.type.js";
+import type { ComplexityCallback } from "./complexity-callback.type.js";
 
-import type { WithComplexity } from "./with-complexity.type.js";
-
-export type FieldOptions<T = any, Result = unknown> = WithComplexity<
-  NestFieldOptions<T>,
-  Result
->;
+/**
+ * Interface defining options that can be passed to `@Field()` decorator.
+ */
+export type FieldOptions<T = any, Result = unknown> = BaseTypeOptions<T> & {
+  /**
+   * Name of the field.
+   */
+  name?: string;
+  /**
+   * Description of the field.
+   */
+  description?: string;
+  /**
+   * Field deprecation reason (if deprecated).
+   */
+  deprecationReason?: string;
+  /**
+   * Field complexity options.
+   */
+  complexity?: number | ComplexityCallback<Result>;
+};

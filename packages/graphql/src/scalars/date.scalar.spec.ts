@@ -6,11 +6,11 @@ describe("GraphQLDate", () => {
   it.each(["0001-01-01", "2000-02-29", "2026-12-09", "9999-12-31"])(
     "preserves %s in variables, literals, and results",
     (value) => {
-      expect(GraphQLDate.parseValue(value)).toBe(value);
-      expect(GraphQLDate.parseLiteral({ kind: Kind.STRING, value })).toBe(
-        value,
-      );
-      expect(GraphQLDate.serialize(value)).toBe(value);
+      expect(GraphQLDate.coerceInputValue(value)).toBe(value);
+      expect(
+        GraphQLDate.coerceInputLiteral?.({ kind: Kind.STRING, value }),
+      ).toBe(value);
+      expect(GraphQLDate.coerceOutputValue(value)).toBe(value);
     },
   );
 
@@ -22,19 +22,19 @@ describe("GraphQLDate", () => {
     "2026-12-09T00:00:00Z",
     "2026-12-09\n",
   ])("rejects %j in variables, literals, and results", (value) => {
-    expect(() => GraphQLDate.parseValue(value)).toThrow("YYYY-MM-DD");
+    expect(() => GraphQLDate.coerceInputValue(value)).toThrow("YYYY-MM-DD");
     expect(() =>
-      GraphQLDate.parseLiteral({ kind: Kind.STRING, value }),
+      GraphQLDate.coerceInputLiteral?.({ kind: Kind.STRING, value }),
     ).toThrow("YYYY-MM-DD");
-    expect(() => GraphQLDate.serialize(value)).toThrow("YYYY-MM-DD");
+    expect(() => GraphQLDate.coerceOutputValue(value)).toThrow("YYYY-MM-DD");
   });
 
   it("rejects numbers and JavaScript Date objects", () => {
-    expect(() => GraphQLDate.parseValue(20261209)).toThrow("YYYY-MM-DD");
+    expect(() => GraphQLDate.coerceInputValue(20261209)).toThrow("YYYY-MM-DD");
     expect(() =>
-      GraphQLDate.parseLiteral({ kind: Kind.INT, value: "20261209" }),
+      GraphQLDate.coerceInputLiteral?.({ kind: Kind.INT, value: "20261209" }),
     ).toThrow("YYYY-MM-DD");
-    expect(() => GraphQLDate.serialize(new Date("2026-12-09"))).toThrow(
+    expect(() => GraphQLDate.coerceOutputValue(new Date("2026-12-09"))).toThrow(
       "YYYY-MM-DD",
     );
   });

@@ -134,9 +134,12 @@ describe("system account and API-key lifecycle", () => {
     );
     const configuration: AuthModuleOptions = {
       ...options,
-      user: {
-        adminRoles: ["operator"],
-        roles: { operator: ["system-account:write", "user:read"] },
+      features: {
+        ...options.features,
+        user: {
+          adminRoles: ["operator"],
+          roles: { operator: ["system-account:write", "user:read"] },
+        },
       },
     };
     const operator = Object.assign(new User(), administrator, {
@@ -213,9 +216,12 @@ describe("system account and API-key lifecycle", () => {
     );
     const configuration: AuthModuleOptions = {
       ...options,
-      user: {
-        adminRoles: ["operator"],
-        roles: { operator: ["system-account-api-key:write", "user:read"] },
+      features: {
+        ...options.features,
+        user: {
+          adminRoles: ["operator"],
+          roles: { operator: ["system-account-api-key:write", "user:read"] },
+        },
       },
     };
     const operator = Object.assign(new User(), administrator, {

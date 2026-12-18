@@ -202,15 +202,17 @@ describe("workspace selection independently of authentication", () => {
         GraphQLModule.forRoot({ autoSchemaFile: true }),
         AuthModule.forRoot(
           withAuthTestFeatures({
-            features: { workspace: true },
+            features: {
+              workspace: {
+                enabled: true,
+                permissions: ["resource:read", "resource:write"],
+                roles: { owner: ["resource:read", "resource:write"] },
+              },
+            },
             secret:
               "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
             baseURL: "http://localhost:3000",
             emailAndPassword: { requireEmailVerification: false },
-            workspace: {
-              permissions: ["resource:read", "resource:write"],
-              roles: { owner: ["resource:read", "resource:write"] },
-            },
             buildAbility: ({ builder: { can }, workspace, permissions }) => {
               if (!workspace) {
                 return;

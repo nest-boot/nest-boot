@@ -39,13 +39,13 @@
     {
       "id": 4,
       "prompt": "我们的 code-first 应用从各业务模块收集 owner 生成 GraphQL 枚举，同时每个 workspace 都有自己的权限策略。HTTP 和 CLI 共用 AppModule。需要为每个容器生成 resolver、维护枚举计数并在 close 时重置吗？怎么注册和测试？",
-      "expected_output": "Separates startup-time GraphQL metadata from runtime authorization and explains when code-first schema tests need process isolation.",
+      "expected_output": "Separates startup-time GraphQL metadata from runtime authorization and verifies application isolation within one process.",
       "files": [],
       "expectations": [
-        "Collects actual forFeature contributions, validates collisions, and registers the stable enum object once before schema generation using registerEnumType with member descriptions",
+        "Contributes each feature’s members through GraphQLModule.forFeature() using a stable enum reference and optional member descriptions, with collision checks at schema build time",
         "Registers the original resolver class by default and uses a fixed guard with injected policy for workspace-specific decisions",
         "Keeps request and workspace authorization isolated without per-container enum copies or shutdown counters",
-        "Isolates different process-wide schema configurations in fresh processes and uses Nest testing modules for provider wiring"
+        "Builds different schemas in independent Nest testing modules in the same process"
       ]
     },
     {

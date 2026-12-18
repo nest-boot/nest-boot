@@ -35,5 +35,5 @@ export class UpdateUserApiKeyInput {
     description:
       "Replacement scoped permissions for this API key, or null to inherit all allowed permissions of the owning user.",
   })
-  permissions?: UserApiKeyPermission[] | null;
+  permissions?: string[] | null;
 }

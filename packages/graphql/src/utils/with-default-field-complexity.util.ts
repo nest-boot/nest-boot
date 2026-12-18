@@ -1,9 +1,5 @@
-import {
-  getNullableType,
-  type GraphQLFieldConfig,
-  type GraphQLInputFieldConfig,
-  isObjectType,
-} from "graphql/index.js";
+import type { GraphQLFieldConfig, GraphQLInputFieldConfig } from "graphql";
+import { getNullableType, isObjectType } from "graphql";
 
 import { RETURN_TYPE_FOR_COMPLEXITY } from "../constants/field-complexity-defaults.constants.js";
 

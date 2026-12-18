@@ -32,8 +32,6 @@ pnpm add @nest-boot/auth \
   @mikro-orm/decorators \
   @mikro-orm/postgresql \
   @mikro-orm/sql \
-  @nestjs/apollo \
-  @nestjs/graphql \
   express \
   graphql \
   zod
@@ -105,7 +103,7 @@ import { Module } from "@nestjs/common";
       }),
     }),
     AuthModule.forRootAsync({
-      features: { workspace: true },
+      features: { workspace: { enabled: true } },
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
@@ -127,7 +125,7 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-> **根模块与业务模块导入约定：** 在 `AppModule` 中注册一次 `AuthModule.forRoot(...)` / `AuthModule.forRootAsync(...)`，在需要注入认证服务的业务领域模块中导入静态 `AuthModule` 类。
+> **根模块与业务模块导入约定：** 在 `AppModule` 中注册一次 `AuthModule.forRoot(...)` / `AuthModule.forRootAsync(...)`，在需要注入认证服务的业务领域模块中导入静态 `AuthModule` 类。即使只使用默认 GraphQL 枚举，也需要在根模块调用一次 `AuthModule.forRoot()`。
 
 ### 4. 初始化 RLS 数据库角色并执行迁移
 
@@ -156,7 +154,7 @@ pnpm exec nb database migration up
 | `@AuthUser()`            | `User \| null`            | `User`                 | `app.auth.user.id`             | Cookie 会话、`UserApiKey` 以及归属 `USER` 成员的 `WorkspaceApiKey` 请求下为 `User`；**`SERVICE_ACCOUNT` 类型的 `WorkspaceApiKey`、`SystemApiKey` 与 `@Public()` 匿名请求下为 `null`**。                                            |
 | `@AuthSession()`         | `Session \| null`         | `Session`              | —                              | **仅**在 Cookie 会话请求下为 `Session`；**所有 API Key 请求（`UserApiKey`、`WorkspaceApiKey`、`SystemApiKey`）及匿名请求下均为 `null`**。                                                                                          |
 | `@AuthApiKey()`          | `ApiKeyRecord \| null`    | `ApiKey`               | —                              | **仅**在通过 `Authorization: Bearer <key>` 认证时返回对应的 API Key 记录；Cookie 会话与匿名请求下为 `null`。                                                                                                                       |
-| `@AuthWorkspace()`       | `Workspace \| null`       | `Workspace`            | `app.auth.workspace.id`        | **已验证权限的工作区作用域**。仅当 `features.workspace: true` **且**调用者在该工作区拥有 `ACTIVE` 成员身份（或使用具备有效 `workspace:*` 平台权限的 `SystemApiKey`）时非空。**所有租户业务必须基于 `@AuthWorkspace()` 进行授权。** |
+| `@AuthWorkspace()`       | `Workspace \| null`       | `Workspace`            | `app.auth.workspace.id`        | **已验证权限的工作区作用域**。仅当 `features.workspace.enabled` **且**调用者在该工作区拥有 `ACTIVE` 成员身份（或使用具备有效 `workspace:*` 平台权限的 `SystemApiKey`）时非空。**所有租户业务必须基于 `@AuthWorkspace()` 进行授权。** |
 | `@AuthWorkspaceMember()` | `WorkspaceMember \| null` | `WorkspaceMember`      | `app.auth.workspace_member.id` | 调用者在 `@AuthWorkspace()` 中的活跃成员（`USER` 或 `SERVICE_ACCOUNT`）。未进入已授权工作区、`SystemApiKey` 请求或匿名请求下均为 `null`。                                                                                          |
 | `@SelectedWorkspace()`   | `Workspace \| null`       | `SELECTED_WORKSPACE`   | `app.selected.workspace.id`    | **未经成员身份校验的目标工作区**，仅根据 `X-Workspace` 请求头（UUID 或 slug）或 `workspace` Cookie 匹配现有工作区记录，**与调用者是否登录或是否为该工作区成员无关**。切勿将其作为租户访问授权依据。                                |
 
@@ -170,14 +168,14 @@ pnpm exec nb database migration up
 | `UserService`                | 始终启用                                                                                            | 受权限保护的 `User` 查询/游标分页/计数、`getPasswordPolicy()`、`getEffectiveUserPermissions()`、`hasPermissions()` 与 `isAdmin()`。            |
 | `SessionService`             | 始终启用                                                                                            | 当前活跃会话解析、用户会话游标分页、个人/管理员会话吊销及 `setSessionCookie()`。                                                               |
 | `AccountService`             | 始终启用                                                                                            | 仅限用户会话访问的已关联 OAuth/凭证 `Account` 分页查询（自动剔除敏感令牌与密码哈希）。                                                         |
-| `WorkspaceService`           | `features.workspace: true`（禁用时注入 `null`）                                                     | 工作区创建、按 ID/slug 查询、更新、永久级联删除，以及跨租户平台工作区管理（`*PlatformWorkspace`）。                                            |
-| `WorkspaceMemberService`     | `features.workspace: true`（禁用时注入 `null`）                                                     | `USER` 与 `SERVICE_ACCOUNT` 成员分页/计数、角色与附加权限分配、移除成员及 `leaveWorkspace()`。                                                 |
-| `WorkspaceInvitationService` | `features.workspace: true`（禁用时注入 `null`）                                                     | 工作区邮件邀请的创建、发送、查询、接受、拒绝与取消。                                                                                           |
-| `AdminUserService`           | `features.admin: true`（禁用时注入 `null`）                                                         | 管理员用户增删改、`setUserRoles()`、`setUserPermissions()`、`setUserPassword()`、`banUser()` / `unbanUser()` 与用户身份模拟（Impersonation）。 |
-| `SystemAccountService`       | `features.admin: true`（禁用时注入 `null`）                                                         | 独立非人工 `SystemAccount` 平台系统账号及其权限上限管理。                                                                                      |
-| `UserApiKeyService`          | `features.apiKey.enabled` 且 `features.apiKey.user`（禁用时注入 `null`）                            | 个人 `user_` API Key 的创建、查询、更新与永久吊销。                                                                                            |
-| `WorkspaceApiKeyService`     | `features.apiKey.enabled`、`features.workspace` 且 `features.apiKey.workspace`（禁用时注入 `null`） | 工作区 `ws_` API Key 的创建（支持原子自动创建 `SERVICE_ACCOUNT`）、查询、更新与永久吊销。                                                      |
-| `SystemApiKeyService`        | `features.admin`、`features.apiKey.enabled` 且 `features.apiKey.system`（禁用时注入 `null`）        | 管理员对平台 `sys_` API Key 的签发、查询、更新与永久吊销。                                                                                     |
+| `WorkspaceService`           | `features.workspace.enabled`（禁用时注入 `null`）                                                     | 工作区创建、按 ID/slug 查询、更新、永久级联删除，以及跨租户平台工作区管理（`*PlatformWorkspace`）。                                            |
+| `WorkspaceMemberService`     | `features.workspace.enabled`（禁用时注入 `null`）                                                     | `USER` 与 `SERVICE_ACCOUNT` 成员分页/计数、角色与附加权限分配、移除成员及 `leaveWorkspace()`。                                                 |
+| `WorkspaceInvitationService` | `features.workspace.enabled`（禁用时注入 `null`）                                                     | 工作区邮件邀请的创建、发送、查询、接受、拒绝与取消。                                                                                           |
+| `AdminUserService`           | `features.admin.enabled`（禁用时注入 `null`）                                                         | 管理员用户增删改、`setUserRoles()`、`setUserPermissions()`、`setUserPassword()`、`banUser()` / `unbanUser()` 与用户身份模拟（Impersonation）。 |
+| `SystemAccountService`       | `features.admin.enabled`（禁用时注入 `null`）                                                         | 独立非人工 `SystemAccount` 平台系统账号及其权限上限管理。                                                                                      |
+| `UserApiKeyService`          | `features.apiKey.user.enabled`（禁用时注入 `null`）                            | 个人 `user_` API Key 的创建、查询、更新与永久吊销。                                                                                            |
+| `WorkspaceApiKeyService`     | `features.workspace.enabled` 且 `features.apiKey.workspace.enabled`（禁用时注入 `null`） | 工作区 `ws_` API Key 的创建（支持原子自动创建 `SERVICE_ACCOUNT`）、查询、更新与永久吊销。                                                      |
+| `SystemApiKeyService`        | `features.admin.enabled`、`features.apiKey.system.enabled`（禁用时注入 `null`）        | 管理员对平台 `sys_` API Key 的签发、查询、更新与永久吊销。                                                                                     |
 
 ## 章节导航
 

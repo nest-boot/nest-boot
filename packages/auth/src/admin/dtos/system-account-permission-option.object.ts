@@ -12,7 +12,7 @@ export class SystemAccountPermissionOption {
   @Field(() => SystemAccountPermission, {
     description: "Platform permission represented by this option.",
   })
-  permission!: SystemAccountPermission;
+  permission!: string;
   /** Whether the administrator may grant this permission. */
   @Field(() => Boolean, {
     description:

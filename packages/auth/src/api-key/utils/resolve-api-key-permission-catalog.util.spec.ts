@@ -7,15 +7,18 @@ describe("API key catalog snapshots", () => {
     (scope) => {
       const permission = scope === "member" ? "workspace:update" : "user:read";
       const options = {
-        features: { workspace: true },
-        apiKey: {
-          [scope === "member"
-            ? "workspace"
-            : scope === "systemAccount"
-              ? "system"
-              : scope]: {
-            allowedPermissions: [permission],
-            defaultPermissions: [permission],
+        features: {
+          workspace: { enabled: true },
+          apiKey: {
+            [scope === "member"
+              ? "workspace"
+              : scope === "systemAccount"
+                ? "system"
+                : scope]: {
+              enabled: true,
+              allowedPermissions: [permission],
+              defaultPermissions: [permission],
+            },
           },
         },
       };
@@ -40,12 +43,19 @@ describe("API key catalog snapshots", () => {
 
   it("reuses immutable catalogs and isolates scopes and module configurations", () => {
     const options = {
-      features: { workspace: true },
-      apiKey: {
-        user: { allowedPermissions: [], defaultPermissions: [] },
-        workspace: {
-          allowedPermissions: ["workspace:update"],
-          defaultPermissions: ["workspace:update"],
+      features: {
+        workspace: { enabled: true },
+        apiKey: {
+          user: {
+            enabled: true,
+            allowedPermissions: [],
+            defaultPermissions: [],
+          },
+          workspace: {
+            enabled: true,
+            allowedPermissions: ["workspace:update"],
+            defaultPermissions: ["workspace:update"],
+          },
         },
       },
     };
@@ -63,11 +73,15 @@ describe("API key catalog snapshots", () => {
     ]) {
       expect(Object.isFrozen(value)).toBe(true);
     }
-    options.apiKey.workspace.defaultPermissions.push("workspace:delete");
+    options.features.apiKey.workspace.defaultPermissions.push(
+      "workspace:delete",
+    );
     expect(workspace.defaults).toEqual(["workspace:update"]);
     expect(
-      resolveApiKeyPermissionCatalog({ features: { workspace: true } }, "user")
-        .allowed,
+      resolveApiKeyPermissionCatalog(
+        { features: { workspace: { enabled: true } } },
+        "user",
+      ).allowed,
     ).toContain("user:read");
   });
 });

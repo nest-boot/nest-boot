@@ -99,9 +99,9 @@ describe("createGraphQLRateLimitDriver", () => {
   it("lets an explicit custom driver override the shared client and connection", () => {
     const redis = { defineCommand: vi.fn() };
     const driver = {
-      update: vi.fn(),
+      adjust: vi.fn(),
       close: vi.fn(),
-    } as unknown as GraphQLRateLimitDriver;
+    } satisfies GraphQLRateLimitDriver;
 
     expect(
       createGraphQLRateLimitDriver(

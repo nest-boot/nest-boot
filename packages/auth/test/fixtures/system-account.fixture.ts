@@ -27,16 +27,19 @@ import { testRepositories } from "./repositories.fixture.js";
 
 /** Default module options shared across system account e2e tests. */
 export const SYSTEM_ACCOUNT_TEST_OPTIONS: AuthModuleOptions = {
-  features: { workspace: true },
-  apiKey: {
-    system: {
-      defaultPrefix: "machine_",
-      allowedPermissions: [
-        "user:read",
-        "workspace:read-any",
-        "workspace:update-any",
-        "workspace:delete-any",
-      ],
+  features: {
+    workspace: { enabled: true },
+    apiKey: {
+      system: {
+        enabled: true,
+        defaultPrefix: "machine_",
+        allowedPermissions: [
+          "user:read",
+          "workspace:read-any",
+          "workspace:update-any",
+          "workspace:delete-any",
+        ],
+      },
     },
   },
 };

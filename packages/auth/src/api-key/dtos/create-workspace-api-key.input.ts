@@ -59,5 +59,5 @@ export class CreateWorkspaceApiKeyInput {
     description:
       "Scoped workspace permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning member.",
   })
-  permissions?: WorkspaceApiKeyPermission[] | null;
+  permissions?: string[] | null;
 }

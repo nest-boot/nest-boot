@@ -35,5 +35,5 @@ export class UpdateSystemApiKeyInput {
     description:
       "Replacement explicit platform permissions for this API key. Pass null or an empty list to remove all permissions.",
   })
-  permissions?: SystemApiKeyPermission[] | null;
+  permissions?: string[] | null;
 }

@@ -28,7 +28,7 @@ describe("GraphQLRateLimitModule", () => {
     async (registration) => {
       const redis = {
         defineCommand: vi.fn(),
-        GRAPHQL_RATE_LIMIT: vi.fn().mockResolvedValue([null, "40"]),
+        GRAPHQL_RATE_LIMIT_ADJUST: vi.fn().mockResolvedValue([null, "40"]),
         quit: vi.fn().mockResolvedValue("OK"),
       };
       const rateLimitModule =
@@ -50,18 +50,18 @@ describe("GraphQLRateLimitModule", () => {
         const driver = moduleRef.get(GraphQLRateLimitDriver);
         expect(driver).toBeInstanceOf(RedisGraphQLRateLimitDriver);
         await expect(
-          driver.update({
+          driver.adjust({
             key: "graphql-rate-limit:client",
             maximumAvailable: 100,
             restoreRate: 5,
-            points: 60,
+            points: -60,
           }),
         ).resolves.toEqual({ blocked: false, currentlyAvailable: 40 });
-        expect(redis.GRAPHQL_RATE_LIMIT).toHaveBeenCalledWith(
+        expect(redis.GRAPHQL_RATE_LIMIT_ADJUST).toHaveBeenCalledWith(
           "graphql-rate-limit:client",
           100,
           5,
-          60,
+          -60,
         );
         await driver.close();
         expect(redis.quit).not.toHaveBeenCalled();
@@ -120,9 +120,9 @@ describe("GraphQLRateLimitModule", () => {
     async (mode) => {
       const close = vi.fn();
       const customDriver = {
-        update: vi.fn(),
+        adjust: vi.fn(),
         close,
-      } as unknown as GraphQLRateLimitDriver;
+      } satisfies GraphQLRateLimitDriver;
       const moduleRef = await Test.createTestingModule({
         imports: [
           mode === "forRoot"

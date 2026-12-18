@@ -43,7 +43,7 @@ describe("API-key management permissions", () => {
     "checks conditional read restrictions on the loaded workspace key",
     async () => {
       const options: AuthModuleOptions = {
-        features: { workspace: true },
+        features: { workspace: { enabled: true } },
         buildAbility: ({ builder: { cannot } }) => {
           cannot("read", UserApiKey, { revokedAt: { $ne: null } });
           cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
@@ -76,7 +76,7 @@ describe("API-key management permissions", () => {
     "rejects a workspace connection page containing a conditionally denied key without changing pagination",
     async () => {
       const options: AuthModuleOptions = {
-        features: { workspace: true },
+        features: { workspace: { enabled: true } },
         buildAbility: ({ builder: { cannot } }) => {
           cannot("read", UserApiKey, { revokedAt: { $ne: null } });
           cannot("read", WorkspaceApiKey, { revokedAt: { $ne: null } });
@@ -121,31 +121,35 @@ describe("API-key management permissions", () => {
     "preserves mixed-case grants when creating and updating either key type",
     async () => {
       const { em, service } = createService({
-        features: { workspace: true },
-        user: {
-          permissions: ["User:READ", "user:read"],
-          roles: { user: [] },
-        },
-        workspace: {
-          permissions: ["Workspace:UPDATE", "workspace:update"],
-          roles: { owner: ["Workspace:UPDATE", "workspace:update"] },
-        },
-        apiKey: {
-          user: {
-            allowedPermissions: [
-              "User:READ",
-              "user:read",
-              "Workspace:UPDATE",
-              "workspace:update",
-            ],
-          },
+        features: {
           workspace: {
-            allowedPermissions: [
-              "User:READ",
-              "user:read",
-              "Workspace:UPDATE",
-              "workspace:update",
-            ],
+            enabled: true,
+            permissions: ["Workspace:UPDATE", "workspace:update"],
+            roles: { owner: ["Workspace:UPDATE", "workspace:update"] },
+          },
+          user: {
+            permissions: ["User:READ", "user:read"],
+            roles: { user: [] },
+          },
+          apiKey: {
+            user: {
+              enabled: true,
+              allowedPermissions: [
+                "User:READ",
+                "user:read",
+                "Workspace:UPDATE",
+                "workspace:update",
+              ],
+            },
+            workspace: {
+              enabled: true,
+              allowedPermissions: [
+                "User:READ",
+                "user:read",
+                "Workspace:UPDATE",
+                "workspace:update",
+              ],
+            },
           },
         },
       });
@@ -202,12 +206,13 @@ describe("API-key management permissions", () => {
     "enforces the configured API-key permission allowlist",
     async () => {
       const { em, service } = createService({
-        apiKey: {
-          user: {
-            allowedPermissions: ["workspace:update"],
-          },
-          workspace: {
-            allowedPermissions: ["workspace:update"],
+        features: {
+          apiKey: {
+            user: { enabled: true, allowedPermissions: ["workspace:update"] },
+            workspace: {
+              enabled: true,
+              allowedPermissions: ["workspace:update"],
+            },
           },
         },
       });
@@ -269,14 +274,16 @@ describe("API-key management permissions", () => {
     "extends configured permission catalogs without removing the defaults",
     async () => {
       const { em, service } = createService({
-        features: { workspace: true },
-        user: {
-          permissions: ["project:read"],
-          roles: { user: [], admin: ["project:read"] },
-        },
-        workspace: {
-          permissions: ["deployment:run"],
-          roles: { member: [], owner: ["deployment:run"] },
+        features: {
+          workspace: {
+            enabled: true,
+            permissions: ["deployment:run"],
+            roles: { member: [], owner: ["deployment:run"] },
+          },
+          user: {
+            permissions: ["project:read"],
+            roles: { user: [], admin: ["project:read"] },
+          },
         },
       });
       const workspace = createTestWorkspace();
@@ -736,7 +743,7 @@ describe("API-key management permissions", () => {
   for (const field of ["name", "permissions", "expiresAt", "prefix"] as const) {
     apiKeyTest(`rejects creation when ${field} is not writable`, async () => {
       const configuration: AuthModuleOptions = {
-        features: { workspace: true },
+        features: { workspace: { enabled: true } },
         buildAbility: ({ builder: { cannot } }) => {
           cannot("write", WorkspaceApiKey, [field]);
         },

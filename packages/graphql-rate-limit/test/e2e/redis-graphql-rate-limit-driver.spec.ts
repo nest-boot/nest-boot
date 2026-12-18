@@ -39,8 +39,8 @@ describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
     { name: "bucket expiration", elapsed: 0, expired: true },
   ])("caps refunds after $name", async ({ elapsed, expired }) => {
     const input = { key, maximumAvailable: 100, restoreRate: 25 };
-    await driver.update({ ...input, points: 30 });
-    await driver.update({ ...input, points: 30 });
+    await driver.adjust({ ...input, points: -30 });
+    await driver.adjust({ ...input, points: -30 });
     if (expired) {
       // Simulate Redis expiring this test bucket before the response refund.
       await redis.del(key);
@@ -50,15 +50,15 @@ describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
     }
 
     const refunds = await Promise.all([
-      driver.update({ ...input, points: -30 }),
-      driver.update({ ...input, points: -30 }),
+      driver.adjust({ ...input, points: 30 }),
+      driver.adjust({ ...input, points: 30 }),
     ]);
     for (const refund of refunds) {
       expect(refund.blocked).toBe(false);
       expect(refund.currentlyAvailable).toBeLessThanOrEqual(100);
     }
     expect(refunds[1].currentlyAvailable).toBe(100);
-    await expect(driver.update({ ...input, points: 101 })).resolves.toEqual({
+    await expect(driver.adjust({ ...input, points: -101 })).resolves.toEqual({
       blocked: true,
       currentlyAvailable: 100,
     });
@@ -69,20 +69,20 @@ describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
       key,
       maximumAvailable: 1_000_000,
       restoreRate: 1,
-      points: 600_000,
+      points: -600_000,
     };
 
-    const consumed = await driver.update(input);
+    const consumed = await driver.adjust(input);
     expect(consumed.blocked).toBe(false);
     expect(consumed.currentlyAvailable).toBeGreaterThanOrEqual(400_000);
     expect(consumed.currentlyAvailable).toBeLessThan(400_010);
 
-    const blocked = await driver.update({ ...input, points: 500_000 });
+    const blocked = await driver.adjust({ ...input, points: -500_000 });
     expect(blocked.blocked).toBe(true);
     expect(blocked.currentlyAvailable).toBeGreaterThanOrEqual(400_000);
     expect(blocked.currentlyAvailable).toBeLessThan(400_010);
 
-    const restored = await driver.update({ ...input, points: -300_000 });
+    const restored = await driver.adjust({ ...input, points: 300_000 });
     expect(restored.blocked).toBe(false);
     expect(restored.currentlyAvailable).toBeGreaterThanOrEqual(700_000);
     expect(restored.currentlyAvailable).toBeLessThan(700_010);
@@ -103,11 +103,11 @@ describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
     try {
       expect(sharedDriver).toBeInstanceOf(RedisGraphQLRateLimitDriver);
       await sharedRedis.del(sharedKey);
-      const result = await sharedDriver.update({
+      const result = await sharedDriver.adjust({
         key: sharedKey,
         maximumAvailable: 100,
         restoreRate: 1,
-        points: 60,
+        points: -60,
       });
       expect(result).toEqual({ blocked: false, currentlyAvailable: 40 });
       expect(await sharedRedis.hget(sharedKey, "currentlyAvailable")).toBe(

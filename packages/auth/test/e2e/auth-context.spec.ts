@@ -14,7 +14,9 @@ import { entities, workspaceEntities } from "../../src/index.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
 import { testRepositories } from "../fixtures/repositories.fixture.js";
 
-const options = withAuthTestFeatures({ features: { workspace: true } });
+const options = withAuthTestFeatures({
+  features: { workspace: { enabled: true } },
+});
 
 describe("Auth request identity and persistence boundaries", () => {
   let orm: MikroORM;

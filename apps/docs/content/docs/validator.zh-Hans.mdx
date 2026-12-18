@@ -265,7 +265,7 @@ export class UpdateProjectInput extends ZodPartialType(
     ]
   }
   ```
-- **GraphQL（`BAD_USER_INPUT`）**：[`@nest-boot/graphql`](/docs/graphql) 内置的 `GraphQLExceptionFilter` 会自动将 `ZodValidationException` 转换为 `extensions.code: "BAD_USER_INPUT"` 且携带 `extensions.validationErrors` 的标准 `GraphQLError`。
+- **GraphQL（`BAD_USER_INPUT`）**：[`@nest-boot/graphql`](/docs/graphql) 会自动将 `ZodValidationException` 转换为 `extensions.code: "BAD_USER_INPUT"` 且携带 `extensions.validationErrors` 的标准 `GraphQLError`。
 
 ## 提取与复用 Schema（`toZodSchema` vs `getZodSchema`）
 

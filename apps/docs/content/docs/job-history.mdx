@@ -8,7 +8,7 @@ This example adds history to an existing reporting job (see the [queue guide](/d
 ## Installation
 
 ```bash
-pnpm add @nest-boot/job-history @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection @nest-boot/queue @nest-boot/request-context @nestjs/graphql graphql zod @mikro-orm/core @mikro-orm/decorators @mikro-orm/postgresql @mikro-orm/sql
+pnpm add @nest-boot/job-history @nest-boot/auth @nest-boot/database @nest-boot/graphql @nest-boot/graphql-connection @nest-boot/queue @nest-boot/request-context graphql zod @mikro-orm/core @mikro-orm/decorators @mikro-orm/postgresql @mikro-orm/sql
 ```
 
 ## Registering `JobHistoryModule`
@@ -32,7 +32,7 @@ import { ReportModule } from "@/app/report/report.module.js";
     ConfigModule,
     DatabaseModule.forRoot({ driver: PostgreSqlDriver }),
     GraphQLModule.forRoot(),
-    AuthModule.forRoot({ features: { workspace: true } }),
+    AuthModule.forRoot({ features: { workspace: { enabled: true } } }),
     QueueModule.forRoot(),
     JobHistoryModule.forRoot(),
     ReportModule,
@@ -106,7 +106,7 @@ Pass the returned `node.id` (the history UUID) to `workspaceJob(id: …)` for a 
 
 - **User scope (`userJob` / `userJobs`)**: Requires an authenticated `User` and matches rows where `job.data.userId === currentUser.id`.
 - **Workspace scope (`workspaceJob` / `workspaceJobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.data.workspaceId === currentWorkspace.id`.
-- **System scope (`systemJob` / `systemJobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.data.userId` and `job.data.workspaceId` are absent or `null`.
+- **System scope (`systemJob` / `systemJobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `features.user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.data.userId` and `job.data.workspaceId` are absent or `null`.
 - **Redacted internal fields**: The GraphQL `Job` type exposes only `id` (UUIDv7), `queue`, `name`, `status`, finite numeric `progress` (`Float`, returning `null` for non-numeric or object progress payloads), `createdAt`, `startedAt`, and `finishedAt`. Raw `data`, `returnValue`, `failedReason`, and internal BullMQ `jobId` values are never exposed.
 
 Connections support cursor pagination and filtering by `queue`, `name`, `status`, and `created_at`. Rows are ordered by creation time, newest first by default.

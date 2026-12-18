@@ -309,7 +309,7 @@ class Thing {
   @Field(() => StringArrayScalar)
   values?: string[];
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;
@@ -338,7 +338,7 @@ class Task {
   @Field(() => PriorityScalar)
   score!: number;
 }`,
-      output: /* typescript */ `import { Field, Float } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, Float } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;
@@ -368,7 +368,7 @@ class Note {
   @Field(() => CustomTextScalar)
   text!: MaybeText;
 }`,
-      output: /* typescript */ `import { Field } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;
@@ -384,7 +384,7 @@ class Note {
     },
     // Nullable list items must require and autofix { nullable: "items" } / { nullable: "itemsAndList" }
     {
-      code: /* typescript */ `import { Field, ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;
@@ -402,7 +402,7 @@ class ListItemNullability {
 
   aliasedTags!: ReadonlyTags;
 }`,
-      output: /* typescript */ `import { Field, ObjectType } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;
@@ -429,7 +429,7 @@ class ListItemNullability {
     },
     // Numeric enum inside tuple/set/record scalars and invalid nullable options are rejected
     {
-      code: /* typescript */ `import { Field, ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 import { Opt, Ref } from "@mikro-orm/core";
 import { GraphQLJSONObject } from "graphql-type-json";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
@@ -463,7 +463,7 @@ class TupleAndRecordCheck {
   @Field(() => User)
   nestedOptRef!: Opt<Ref<User> | null>;
 }`,
-      output: /* typescript */ `import { Field, ObjectType } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 import { Opt, Ref } from "@mikro-orm/core";
 import { GraphQLJSONObject } from "graphql-type-json";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
@@ -507,7 +507,7 @@ class TupleAndRecordCheck {
     },
     // Parenthesized sequence expression in semantic callback preserves grouping when fixing nullability
     {
-      code: /* typescript */ `import { Field, ObjectType } from "@nestjs/graphql";
+      code: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;
@@ -519,7 +519,7 @@ class GroupedCallback {
   @Field(() => (trackUse(), CustomStringScalar))
   text?: string;
 }`,
-      output: /* typescript */ `import { Field, ObjectType } from "@nestjs/graphql";
+      output: /* typescript */ `import { Field, ObjectType } from "@nest-boot/graphql";
 class GraphQLScalarType<TInternal = unknown, TExternal = TInternal> {
   readonly _internal?: TInternal;
   readonly _external?: TExternal;

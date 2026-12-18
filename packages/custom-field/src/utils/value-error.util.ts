@@ -4,7 +4,7 @@ import { BadRequestException } from "@nestjs/common";
  * @param message - Client-facing explanation of the rejected value.
  * @param path - Location within the submitted field value.
  * @param code - Validation issue code.
- * @returns An HTTP 400 with structured details for the GraphQL exception filter.
+ * @returns An HTTP 400 with structured details for GraphQL error mapping.
  */
 export function valueError(
   message: string,

@@ -15,6 +15,10 @@ import {
   WorkspaceService,
 } from "@nest-boot/auth";
 import { GraphQLModule } from "@nest-boot/graphql";
+import {
+  countPrecisionEnum,
+  orderDirectionEnum,
+} from "@nest-boot/graphql-connection";
 import type { QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import type { INestApplication } from "@nestjs/common";
@@ -23,6 +27,7 @@ import { Test } from "@nestjs/testing";
 import type { NextFunction, Request, Response } from "express";
 import request from "supertest";
 
+import { jobStatusEnum } from "../../src/enums/job-status.enum.js";
 import {
   JobEntity,
   JobResolver,
@@ -41,8 +46,10 @@ const fieldNames = (fields: { name: string }[]) =>
   fields.map(({ name }) => name);
 
 const authOptions: AuthModuleOptions = {
-  features: { workspace: true },
-  user: { adminRoles: ["operator"], roles: { operator: [] } },
+  features: {
+    workspace: { enabled: true },
+    user: { adminRoles: ["operator"], roles: { operator: [] } },
+  },
 };
 
 describe("scoped Job GraphQL API", () => {
@@ -148,6 +155,9 @@ describe("scoped Job GraphQL API", () => {
     vi.spyOn(jobs, "onModuleDestroy").mockResolvedValue(undefined);
     const module = await Test.createTestingModule({
       imports: [
+        GraphQLModule.forFeature({
+          enums: [jobStatusEnum, countPrecisionEnum, orderDirectionEnum],
+        }),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [JobResolver, { provide: JobService, useValue: jobs }],

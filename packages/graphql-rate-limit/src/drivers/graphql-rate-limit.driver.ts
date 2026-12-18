@@ -9,11 +9,12 @@ import type { GraphQLRateLimitDriverResult } from "../interfaces/graphql-rate-li
  */
 export abstract class GraphQLRateLimitDriver {
   /**
-   * Applies one atomic update to a rate limit bucket.
-   * @param input - Bucket key, limits, and points to consume or restore
-   * @returns The bucket state after the update
+   * Atomically refills the bucket and adds the signed points to its balance.
+   * Reject a debit that would make the balance negative. Cap refunds at capacity.
+   * @param input - Bucket key, limits, and signed change in available points
+   * @returns The bucket state after the adjustment
    */
-  abstract update(
+  abstract adjust(
     input: GraphQLRateLimitDriverInput,
   ): Promise<GraphQLRateLimitDriverResult>;
 

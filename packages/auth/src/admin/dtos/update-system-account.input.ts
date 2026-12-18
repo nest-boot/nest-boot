@@ -30,5 +30,5 @@ export class UpdateSystemAccountInput {
     description:
       "Replacement platform permission ceiling for this system account. Pass null or an empty list to remove all grants.",
   })
-  permissions?: SystemAccountPermission[] | null;
+  permissions?: string[] | null;
 }

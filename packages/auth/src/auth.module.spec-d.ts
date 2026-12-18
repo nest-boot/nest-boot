@@ -101,7 +101,34 @@ expectTypeOf(invalidRole).toEqualTypeOf<never>();
 expectTypeOf(invalidPermission).toEqualTypeOf<never>();
 
 AuthModule.forRoot({
-  features: { workspace: true },
+  features: {
+    workspace: {
+      enabled: true,
+      permissions: ["workspace-api-key:write"],
+      roles: { "team-owner": ["workspace-api-key:write", "workspace:update"] },
+      creatorRole: "team-owner",
+      defaultRole: "team-owner",
+    },
+    user: {
+      permissions: ["report:read"],
+      roles: {
+        "super-admin": ["report:read", "user:read"],
+        admin: ["report:read"],
+      },
+      defaultRole: "super-admin",
+      adminRoles: ["super-admin"],
+    },
+    apiKey: {
+      user: {
+        enabled: true,
+        allowedPermissions: [
+          "report:read",
+          "workspace-api-key:write",
+          "user:read",
+        ],
+      },
+    },
+  },
   buildAbility: ({ builder, permissions }) => {
     expectTypeOf(builder).toEqualTypeOf<AbilityBuilder<AuthAbility>>();
     expectTypeOf<BuildAbilityContext["builder"]>().toEqualTypeOf<
@@ -116,139 +143,101 @@ AuthModule.forRoot({
     builder.can({ user: "report:read" }, "read", "Report");
     expectTypeOf(builder.build()).toEqualTypeOf<AuthAbility>();
   },
+});
 
-  user: {
-    permissions: ["report:read"],
-    roles: {
-      "super-admin": ["report:read", "user:read"],
-      admin: ["report:read"],
-    },
-    defaultRole: "super-admin",
-    adminRoles: ["super-admin"],
-  },
-  workspace: {
-    permissions: ["workspace-api-key:write"],
-    roles: { "team-owner": ["workspace-api-key:write", "workspace:update"] },
-    creatorRole: "team-owner",
-    defaultRole: "team-owner",
-  },
-  apiKey: {
+AuthModule.forRoot({
+  features: {
     user: {
-      allowedPermissions: [
-        "report:read",
-        "workspace-api-key:write",
-        "user:read",
-      ],
+      // @ts-expect-error Invalid permission names cannot enter the catalog.
+      permissions: ["Report:read"],
     },
   },
 });
-
 AuthModule.forRoot({
-  user: {
-    // @ts-expect-error Invalid permission names cannot enter the catalog.
-    permissions: ["Report:read"],
+  features: {
+    user: {
+      // @ts-expect-error Role keys must be GraphQL-safe lowercase identifiers.
+      roles: { Admin: [] },
+    },
   },
 });
 AuthModule.forRoot({
-  user: {
-    // @ts-expect-error Role keys must be GraphQL-safe lowercase identifiers.
-    roles: { Admin: [] },
+  features: {
+    workspace: {
+      enabled: true,
+      roles: { leader: [], guest: [] },
+      // @ts-expect-error The creator role must reference a configured key.
+      creatorRole: "missing-role",
+    },
   },
 });
 AuthModule.forRoot({
-  features: { workspace: true },
-  workspace: {
-    roles: { leader: [], guest: [] },
-    // @ts-expect-error The creator role must reference a configured key.
-    creatorRole: "missing-role",
-  },
-});
-AuthModule.forRoot({
-  user: {
-    permissions: ["report:read"],
-    // @ts-expect-error Role grants must come from the configured catalog.
-    roles: { reader: ["report:write"] },
-  },
-});
-AuthModule.forRootAsync({
-  useFactory: () => ({
+  features: {
     user: {
       permissions: ["report:read"],
-      roles: { "super-admin": ["report:read"] },
-      defaultRole: "super-admin",
-      adminRoles: ["super-admin"],
+      // @ts-expect-error Role grants must come from the configured catalog.
+      roles: { reader: ["report:write"] },
     },
-  }),
+  },
 });
-AuthModule.forRootAsync({
-  // @ts-expect-error Async configuration must check lifecycle roles too.
-  useFactory: () => ({
+AuthModule.forRoot({
+  features: {
     user: {
-      roles: { reader: [] },
-      defaultRole: "owner",
+      // @ts-expect-error Underscores are not allowed in role names.
+      roles: { super_admin: [] },
     },
-  }),
-});
-
-AuthModule.forRoot({
-  user: {
-    // @ts-expect-error Underscores are not allowed in role names.
-    roles: { super_admin: [] },
   },
 });
 AuthModule.forRoot({
-  user: {
-    // @ts-expect-error Underscores are not allowed in permission names.
-    permissions: ["user_api_key:read"],
+  features: {
+    user: {
+      // @ts-expect-error Underscores are not allowed in permission names.
+      permissions: ["user_api_key:read"],
+    },
   },
 });
-AuthModule.forRootAsync({
-  // @ts-expect-error Async catalogs must also reject uppercase permissions.
-  useFactory: () => ({ user: { permissions: ["User:read"] } }),
-});
-AuthModule.forRootAsync({
-  // @ts-expect-error Async role keys must also reject underscores.
-  useFactory: () => ({ user: { roles: { super_admin: [] } } }),
-});
-
 declare const dynamicPermission: string;
 AuthModule.forRoot({
-  features: { workspace: true },
-  user: { permissions: ["report:read"] },
-  workspace: { permissions: ["project:read"] },
-  apiKey: {
-    user: { defaultPermissions: ["user:read", "report:read", "project:read"] },
-    workspace: { defaultPermissions: ["project:read"] },
-  },
-});
-AuthModule.forRoot({
-  user: { permissions: ["report:read"] },
-  apiKey: {
-    workspace: {
-      // @ts-expect-error WorkspaceMember keys cannot carry user-only permissions.
-      defaultPermissions: ["report:read"],
+  features: {
+    workspace: { enabled: true, permissions: ["project:read"] },
+    user: { permissions: ["report:read"] },
+    apiKey: {
+      user: {
+        enabled: true,
+        defaultPermissions: ["user:read", "report:read", "project:read"],
+      },
+      workspace: { enabled: true, defaultPermissions: ["project:read"] },
     },
   },
 });
 AuthModule.forRoot({
-  apiKey: {
-    // @ts-expect-error Flat API-key permission settings have been removed.
-    defaultPermissions: [],
+  features: {
+    user: { permissions: ["report:read"] },
+    apiKey: {
+      workspace: {
+        enabled: true,
+        // @ts-expect-error WorkspaceMember keys cannot carry user-only permissions.
+        defaultPermissions: ["report:read"],
+      },
+    },
   },
 });
 declare const dynamicRole: string;
 AuthModule.forRoot({
-  user: {
-    permissions: [dynamicPermission],
-    roles: { [dynamicRole]: [dynamicPermission] },
-    defaultRole: dynamicRole,
-    adminRoles: [dynamicRole],
+  features: {
+    user: {
+      permissions: [dynamicPermission],
+      roles: { [dynamicRole]: [dynamicPermission] },
+      defaultRole: dynamicRole,
+      adminRoles: [dynamicRole],
+    },
   },
 });
 AuthModule.forRoot({
-  features: { workspace: true },
-  user: { permissions: ["report:read"] },
-  workspace: { permissions: ["project:read"] },
+  features: {
+    workspace: { enabled: true, permissions: ["project:read"] },
+    user: { permissions: ["report:read"] },
+  },
   buildAbility: ({
     builder: { can, cannot },
     user,
@@ -282,32 +271,74 @@ AuthModule.forRoot({
   },
 });
 
-/** Checks legacy-option rejection without executing the invalid module configuration. */
-function removedApiKeyConfiguration() {
-  AuthModule.forRoot({
-    features: { apiKey: { enabled: true } },
-    apiKey: {
-      // @ts-expect-error Use apiKey.workspace.
-      member: { enabled: true },
-    },
-  });
-  AuthModule.forRoot({
-    apiKey: {
-      // @ts-expect-error use apiKey.system instead of the removed systemAccount configuration
-      systemAccount: { enabled: true },
-    },
-  });
-}
-removedApiKeyConfiguration;
-
 AuthModule.forRoot({
-  features: { admin: true, apiKey: { enabled: true, system: true } },
-  apiKey: {
-    system: {
-      defaultPrefix: "machine_",
-      defaultPermissions: ["user:read"],
-      // @ts-expect-error System keys accept only platform permissions.
-      allowedPermissions: ["report:read"],
+  features: {
+    admin: { enabled: true },
+    apiKey: {
+      system: {
+        enabled: true,
+        defaultPrefix: "machine_",
+        defaultPermissions: ["user:read"],
+        // @ts-expect-error System keys accept only platform permissions.
+        allowedPermissions: ["report:read"],
+      },
     },
   },
+});
+
+AuthModule.forRootAsync({
+  features: {
+    user: {
+      permissions: ["report:read"],
+      roles: { reader: ["report:read"] },
+      defaultRole: "reader",
+    },
+    workspace: { enabled: true, permissions: ["project:read"] },
+    oauthProvider: { enabled: true, allowedPermissions: ["project:read"] },
+  },
+  useFactory: () => ({
+    buildAbility: ({ permissions }) => {
+      permissions.includes("report:read");
+      permissions.includes("project:read");
+      // @ts-expect-error The factory must retain the declared permission union.
+      permissions.includes("project:delete");
+    },
+  }),
+});
+AuthModule.forRootAsync({
+  features: {
+    user: {
+      roles: { reader: [] },
+      // @ts-expect-error Async registration must check lifecycle roles too.
+      defaultRole: "owner",
+    },
+  },
+  useFactory: () => ({}),
+});
+AuthModule.forRoot({
+  features: {
+    oauthProvider: { enabled: false },
+    // @ts-expect-error Core user identity has no switch.
+    user: { enabled: true },
+    apiKey: {
+      // @ts-expect-error API keys are enabled per owner.
+      enabled: true,
+    },
+  },
+});
+AuthModule.forRootAsync({
+  // @ts-expect-error Static roles must be declared in features.
+  useFactory: () => ({ user: { roles: { reader: [] } } }),
+});
+
+AuthModule.forRootAsync({
+  features: {
+    workspace: { enabled: true, permissions: ["project:read"] },
+    oauthProvider: {
+      enabled: true,
+      // @ts-expect-error OAuth scopes must belong to the workspace catalog.
+      allowedPermissions: ["project:write"],
+    },
+  },
+  useFactory: () => ({}),
 });

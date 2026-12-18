@@ -98,9 +98,18 @@ it("rejects duplicate owner classes", async () => {
 it("rejects different owner names with the same GraphQL enum value", async () => {
   class IssueLabel extends Owner {}
   class Issue_label extends Owner {}
-  await expect(
-    compile([CustomFieldModule.forFeature([IssueLabel, Issue_label])]),
-  ).rejects.toThrow("Duplicate CustomFieldOwnerType enum value: ISSUE_LABEL");
+  const app = await compile([
+    GraphQLModule.forRoot({ autoSchemaFile: true }),
+    CustomFieldModule.forFeature([IssueLabel]),
+    CustomFieldModule.forFeature([Issue_label]),
+  ]);
+  try {
+    await expect(app.init()).rejects.toThrow(
+      "Conflicting GraphQL enum definitions for CustomFieldOwnerType.ISSUE_LABEL",
+    );
+  } finally {
+    await app.close();
+  }
 });
 
 it("checks the owner instance and workspace when reading field values", async () => {
@@ -163,10 +172,10 @@ it("exposes field reads and optional value patches on the resource schema", asyn
   class IssueModule {}
   const module = await compile([
     IssueModule,
+    GraphQLModule.forFeature({ types: [Project] }),
     GraphQLModule.forRoot({
       autoSchemaFile: true,
       graphiql: false,
-      buildSchemaOptions: { orphanedTypes: [Project] },
     }),
   ]);
   const app = module.createNestApplication();

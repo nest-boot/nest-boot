@@ -1,4 +1,6 @@
 import { ConfigurableModuleBuilder } from "@nest-boot/common";
+import { DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { JwtModule, JwtService } from "@nest-boot/jwt";
 
 import {
@@ -8,6 +10,8 @@ import {
 import type { AuthModuleOptions } from "./core/interfaces/auth-module-options.interface.js";
 import type { AuthModuleExtrasOptions } from "./core/types/auth-module-extras-options.type.js";
 import { authResolvers } from "./core/utils/auth-resolvers.util.js";
+import { createAuthEntities } from "./core/utils/create-auth-entities.util.js";
+import { createAuthEnums } from "./core/utils/create-auth-enums.util.js";
 import { OAUTH_JWT } from "./oauth-provider/constants/oauth-provider.constants.js";
 import { jwt } from "./oauth-provider/utils/jwt.util.js";
 
@@ -35,7 +39,7 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
           ...(authOptionsModule.exports ?? []),
           BASE_MODULE_OPTIONS_TOKEN,
         ];
-        if (features.oauthProvider) {
+        if (features.oauthProvider?.enabled) {
           authOptionsModule.imports = [
             ...(authOptionsModule.imports ?? []),
             JwtModule,
@@ -49,6 +53,13 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
         }
         return {
           ...authModule,
+          imports: [
+            ...(authModule.imports ?? []),
+            DatabaseModule.forFeature({
+              entities: createAuthEntities(features),
+            }),
+            GraphQLModule.forFeature({ enums: createAuthEnums(features) }),
+          ],
           providers: [
             ...(authModule.providers ?? []),
             ...authResolvers(features),

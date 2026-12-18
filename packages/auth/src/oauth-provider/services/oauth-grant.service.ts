@@ -69,7 +69,8 @@ export class OAuthGrantService {
       const requested = scopes.filter(
         (scope) => scope !== OAUTH_OFFLINE_ACCESS,
       );
-      const allowed = this.options.oauthProvider?.allowedPermissions ?? [];
+      const allowed =
+        this.options.features?.oauthProvider?.allowedPermissions ?? [];
       if (
         !identity ||
         !requested.length ||
@@ -113,8 +114,8 @@ export class OAuthGrantService {
     claims: unknown,
     resource: OAuthResourceOptions,
   ): Promise<AuthContextPatch | null> {
-    const oauthProvider = this.options.oauthProvider;
-    if (!oauthProvider) {
+    const oauthProvider = this.options.features?.oauthProvider;
+    if (!oauthProvider?.enabled) {
       return null;
     }
     const parsed = z

@@ -58,13 +58,14 @@
     "@nestjs/testing": "catalog:dev",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "catalog:dev",
-    "graphql": "^16.11.0",
+    "fast-check": "^5.0.1",
+    "graphql": "catalog:dev",
     "graphql-type-json": "^0.3.2",
     "reflect-metadata": "^0.2.2",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
     "vitest": "catalog:dev",
-    "zod": "^4.3.6"
+    "zod": "catalog:dev"
   },
   "peerDependencies": {
     "@mikro-orm/core": "catalog:peer",

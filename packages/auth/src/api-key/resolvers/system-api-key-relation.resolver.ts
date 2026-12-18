@@ -1,4 +1,5 @@
-import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+import { Info, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+import type { GraphQLResolveInfo } from "graphql";
 
 import { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
@@ -15,14 +16,18 @@ export class SystemApiKeyRelationResolver {
   /**
    * Resolves grants supported by the current GraphQL permission catalog.
    * @param key - Identity or credential whose stored grants are being presented.
+   * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
   @ResolveField(() => [SystemApiKeyPermission], {
     description:
       "Explicit platform permissions granted to this API key (an empty list grants no operations).",
   })
-  permissions(@Parent() key: SystemApiKey): SystemApiKeyPermission[] {
-    return filterPermissionValues(key.permissions, SystemApiKeyPermission);
+  permissions(
+    @Parent() key: SystemApiKey,
+    @Info() info: Pick<GraphQLResolveInfo, "returnType">,
+  ): string[] {
+    return filterPermissionValues(key.permissions, info.returnType);
   }
 
   constructor(

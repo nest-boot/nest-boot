@@ -23,7 +23,7 @@
     "react-dom": "^19.3.0",
     "takumi-js": "^2.14.0",
     "tailwind-merge": "^3.5.0",
-    "zod": "^4.3.6"
+    "zod": "catalog:prod"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.2.1",

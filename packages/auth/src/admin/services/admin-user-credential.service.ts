@@ -63,7 +63,8 @@ export class AdminUserCredentialService {
         availablePermissions,
         "User",
       );
-      const defaultRole = this.options.user?.defaultRole ?? DEFAULT_USER_ROLE;
+      const defaultRole =
+        this.options.features?.user?.defaultRole ?? DEFAULT_USER_ROLE;
       const roles = normalizeAuthRoles(
         input.roles ?? [defaultRole],
         availableRoles,

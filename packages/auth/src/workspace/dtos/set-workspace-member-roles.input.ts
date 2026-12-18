@@ -15,5 +15,5 @@ export class SetWorkspaceMemberRolesInput {
     description:
       "Non-empty replacement list of workspace roles to assign to the member.",
   })
-  roles!: WorkspaceRole[];
+  roles!: string[];
 }

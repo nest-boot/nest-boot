@@ -48,7 +48,7 @@ the same visibility and ownership constraints to single records, page nodes and 
 | `workspaceJob` / `workspaceJobs` | `data.workspaceId` matches the selected workspace after membership and read authorization |
 | `systemJob` / `systemJobs`       | Both owner fields are absent or JSON null, with administrator authorization               |
 
-System reads use AuthModule's configured `user.adminRoles`. API keys do not inherit
+System reads use AuthModule's configured `features.user.adminRoles`. API keys do not inherit
 their owner's administrator access. Empty strings count as present owner values.
 User and workspace scopes can overlap when a task carries both IDs. Missing
 identity or unauthorized workspace access is rejected.

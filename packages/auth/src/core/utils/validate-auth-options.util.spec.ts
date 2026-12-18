@@ -3,11 +3,16 @@ import { validateAuthOptions } from "./validate-auth-options.util.js";
 describe("workspace OAuth resource validation", () => {
   const validate = (resource: string) => {
     validateAuthOptions({
-      features: { workspace: true, oauthProvider: true },
+      features: {
+        workspace: { enabled: true },
+        oauthProvider: {
+          enabled: true,
+          allowedPermissions: ["workspace:read"],
+        },
+      },
       oauthProvider: {
         resources: [{ identifier: resource }],
         consentPage: "https://app.example/consent",
-        allowedPermissions: ["workspace:read"],
       },
     });
   };

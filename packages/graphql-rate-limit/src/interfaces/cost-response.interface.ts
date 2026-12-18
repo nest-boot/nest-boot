@@ -4,7 +4,7 @@ import type { CostThrottleStatus } from "./cost-throttle-status.interface.js";
 export interface CostResponse {
   /** The estimated cost of the query before execution. */
   requestedQueryCost: number;
-  /** The actual cost of the query after execution. */
+  /** Points charged after refunds, capped at the reservation. */
   actualQueryCost: number;
   /** Current throttle status, if rate limiting is active. */
   throttleStatus?: CostThrottleStatus;

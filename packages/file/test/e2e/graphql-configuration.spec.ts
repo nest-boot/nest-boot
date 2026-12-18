@@ -18,6 +18,10 @@ import {
   Resolver,
 } from "@nest-boot/graphql";
 import {
+  countPrecisionEnum,
+  orderDirectionEnum,
+} from "@nest-boot/graphql-connection";
+import {
   type CanActivate,
   type ExecutionContext,
   Injectable,
@@ -26,9 +30,10 @@ import {
 } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import { isObjectType } from "graphql";
+import { isEnumType, isObjectType } from "graphql";
 import request from "supertest";
 
+import { fileStatusEnum } from "../../src/enums/file-status.enum.js";
 import { FILE_REFERENCE_OWNERS } from "../../src/file.constants.js";
 import {
   FileModule,
@@ -119,7 +124,12 @@ describe("FileModule GraphQL registration", () => {
     }
 
     const schemaBuilder = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
+      imports: [
+        GraphQLSchemaBuilderModule,
+        GraphQLModule.forFeature({
+          enums: [fileStatusEnum, countPrecisionEnum, orderDirectionEnum],
+        }),
+      ],
     }).compile();
     try {
       const factory = schemaBuilder.get(GraphQLSchemaFactory);
@@ -148,7 +158,7 @@ describe("FileModule GraphQL registration", () => {
     const module = await Test.createTestingModule({
       imports: [
         FileTestModule,
-        AuthModule.forRoot({ features: { workspace: true } }),
+        AuthModule.forRoot({ features: { workspace: { enabled: true } } }),
         FileModule.forRoot(testStorage),
         DatabaseModule.forFeature({
           entities: [InternalNote, PublicNote, PersonalDraft],
@@ -287,6 +297,7 @@ describe("FileModule GraphQL registration", () => {
     const directRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
+        AuthModule.forRoot(),
         FileModule.forRoot({
           s3: {
             accessKeyId: "access-key",
@@ -379,6 +390,7 @@ describe("FileModule GraphQL registration", () => {
     const scopedRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
+        AuthModule.forRoot(),
         FileModule.forRoot(testStorage),
         DatabaseModule.forFeature({
           entities: [DisabledWorkspaceNote, EnabledUserNote],
@@ -398,6 +410,10 @@ describe("FileModule GraphQL registration", () => {
       expect(
         schema.getMutationType()?.getFields().createWorkspaceFile,
       ).toBeUndefined();
+      const status = schema.getType("FileStatus");
+      assert(isEnumType(status));
+      expect(status.coerceOutputValue("ready")).toBe("READY");
+      expect(schema.getType("WorkspaceFile")).toBeUndefined();
       const userNoteFields = (
         schema.getType("EnabledUserNote") as {
           getFields(): Record<string, unknown>;
@@ -419,6 +435,7 @@ describe("FileModule GraphQL registration", () => {
     const standaloneRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
+        AuthModule.forRoot(),
         FileModule.forRoot({
           ...testStorage,
           fileRedirectController: undefined,
@@ -441,6 +458,7 @@ describe("FileModule GraphQL registration", () => {
       expect(
         schema.getMutationType()?.getFields().createWorkspaceFile,
       ).toBeUndefined();
+      expect(schema.getType("FileStatus")).toBeUndefined();
       expect(schema.getType("UserFile")).toBeUndefined();
       expect(schema.getType("WorkspaceFile")).toBeUndefined();
     } finally {
@@ -448,7 +466,7 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("presigns uploads with async options, custom decorators, and a restricted GraphQL schema", async () => {
+  it("presigns uploads with async options and custom decorators", async () => {
     @Module({
       imports: [
         FileModule.forRootAsync({
@@ -477,11 +495,11 @@ describe("FileModule GraphQL registration", () => {
     const decoratedRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
+        AuthModule.forRoot(),
         UploadModule,
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           graphiql: false,
-          include: [UploadModule, FileModule],
         }),
       ],
       providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],

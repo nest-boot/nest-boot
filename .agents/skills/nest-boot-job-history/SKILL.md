@@ -7,7 +7,7 @@ description: Set up persisted job history and scoped GraphQL progress queries in
 
 ## Enable reads
 
-1. In an application with queue, database, GraphQL and auth configured, import `JobHistoryModule.forRoot()` in the root module to mount the queries. For workspace queries, enable `features.workspace` in the auth module. The module registers `JobEntity` automatically. Generate and apply the database migration that creates the `job` table.
+1. In an application with queue, database, GraphQL and auth configured, import `JobHistoryModule.forRoot()` in the root module to mount the queries. For workspace queries, enable `features.workspace.enabled` in the auth module. The module registers `JobEntity` automatically. Generate and apply the database migration that creates the `job` table.
 2. In the business module that provides the job, include `JobHistoryModule.forFeature([ExportJob])` in `imports`. The class must already be registered in `providers`. The registration makes its exact Redis `(queue, name)` pair queryable, including existing records within retention. All registered business queues already feed the history writer.
 3. Include the authorized `workspaceId` or `userId` in the job's Zod schema and payload. Start the business worker and the internal history worker, for example `pnpm exec nb queue start --queue exports --queue job`.
 4. Use `workspaceJobs` or `userJobs` to find the row. Pass the returned history UUID to `workspaceJob(id: …)` or `userJob(id: …)`. BullMQ's job ID identifies the source Redis job. GraphQL exposes status and finite numeric progress. Payloads, results, and failure details stay private.

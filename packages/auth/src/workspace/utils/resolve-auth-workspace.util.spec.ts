@@ -12,7 +12,9 @@ import { resolveAuthWorkspace } from "./resolve-auth-workspace.util.js";
 
 describe("authenticated workspace scope", () => {
   it("returns no workspace outside an active request", () => {
-    expect(resolveAuthWorkspace({ features: { workspace: true } })).toBeNull();
+    expect(
+      resolveAuthWorkspace({ features: { workspace: { enabled: true } } }),
+    ).toBeNull();
   });
   it.each([
     "active",
@@ -39,9 +41,9 @@ describe("authenticated workspace scope", () => {
           workspace: state === "unselected" ? null : workspace,
           member,
         });
-        expect(resolveAuthWorkspace({ features: { workspace: true } })).toBe(
-          state === "active" ? workspace : null,
-        );
+        expect(
+          resolveAuthWorkspace({ features: { workspace: { enabled: true } } }),
+        ).toBe(state === "active" ? workspace : null);
       },
       { type: "test" },
     ),
@@ -68,14 +70,16 @@ describe("authenticated workspace scope", () => {
           permissions: state === "empty-key" ? [] : grants,
         });
         const options = withAuthTestFeatures({
-          features: { workspace: state !== "disabled-feature" },
-          ...(state === "configuration-ceiling"
-            ? {
-                apiKey: {
-                  system: { allowedPermissions: ["user:read" as const] },
-                },
-              }
-            : {}),
+          features: {
+            workspace: { enabled: state !== "disabled-feature" },
+            apiKey: {
+              system: {
+                enabled: true,
+                allowedPermissions:
+                  state === "configuration-ceiling" ? ["user:read"] : undefined,
+              },
+            },
+          },
         });
         stageIdentity({ apiKey: key, user: null, member: null, workspace });
         expect(resolveAuthWorkspace(options)).toBe(

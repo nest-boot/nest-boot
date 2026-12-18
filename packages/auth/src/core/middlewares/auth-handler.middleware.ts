@@ -41,7 +41,7 @@ export class AuthHandlerMiddleware implements NestMiddleware<
   ) {
     const instance = auth as Auth;
     this.handler = toNodeHandler(
-      options && hasOAuthProvider(options)
+      hasOAuthProvider(options)
         ? createResourceHandler(instance, options.oauthProvider, jwksPath)
         : instance,
     );

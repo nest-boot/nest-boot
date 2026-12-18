@@ -1,11 +1,11 @@
-import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
+import type { AuthFeatureOptions } from "../../core/interfaces/auth-feature-options.interface.js";
 import type { OAuthResourceOptions } from "../interfaces/oauth-resource-options.interface.js";
 
-/** Workspace provider settings after URL defaults have been applied. */
-export type ResolvedOAuthProviderOptions = Omit<
-  NonNullable<AuthModuleOptions["oauthProvider"]>,
-  "resources"
+/** Workspace OAuth policy combined with the application's public endpoints. */
+export type ResolvedOAuthProviderOptions = NonNullable<
+  AuthFeatureOptions["oauthProvider"]
 > & {
+  enabled: true;
   resources: readonly OAuthResourceOptions[];
   consentPage: string;
 };

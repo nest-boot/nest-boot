@@ -1,3 +1,5 @@
+import * as fc from "fast-check";
+
 import type { GraphQLRateLimitDriverInput } from "../index.js";
 import {
   GraphQLRateLimitDriver,
@@ -18,22 +20,65 @@ describe("MemoryGraphQLRateLimitDriver", () => {
     vi.useRealTimers();
   });
 
-  it("consumes points and leaves the bucket unchanged when blocked", async () => {
+  it("keeps independent balances through debits, refunds and elapsed time", async () => {
+    const step = fc.record({
+      client: fc.constantFrom("alice", "bob"),
+      points: fc.integer({ min: -12, max: 12 }),
+      seconds: fc.integer({ min: 0, max: 5 }),
+    });
+    await fc.assert(
+      fc.property(
+        fc.array(step, { minLength: 1, maxLength: 40 }),
+        async (steps) => {
+          const driver = new MemoryGraphQLRateLimitDriver();
+          const balances = { alice: 10, bob: 10 };
+          try {
+            for (const { client, points, seconds } of steps) {
+              // Advance both clients, even when only one bucket is accessed.
+              vi.advanceTimersByTime(seconds * 1000);
+              balances.alice = Math.min(10, balances.alice + seconds * 2);
+              balances.bob = Math.min(10, balances.bob + seconds * 2);
+              const blocked = points < -balances[client];
+              if (!blocked) {
+                balances[client] = Math.min(10, balances[client] + points);
+              }
+              expect(
+                await driver.adjust({
+                  key: client,
+                  maximumAvailable: 10,
+                  restoreRate: 2,
+                  points,
+                }),
+              ).toEqual({ blocked, currentlyAvailable: balances[client] });
+            }
+          } finally {
+            driver.close();
+          }
+        },
+      ),
+    );
+  });
+
+  it("allows the exact remaining balance after rejecting an oversized debit", async () => {
     const driver = new MemoryGraphQLRateLimitDriver();
     const input = {
       key: "graphql-rate-limit:client",
       maximumAvailable: 10,
       restoreRate: 2,
-      points: 6,
+      points: -6,
     };
 
-    await expect(driver.update(input)).resolves.toEqual({
+    await expect(driver.adjust(input)).resolves.toEqual({
       blocked: false,
       currentlyAvailable: 4,
     });
-    await expect(driver.update({ ...input, points: 5 })).resolves.toEqual({
+    await expect(driver.adjust({ ...input, points: -5 })).resolves.toEqual({
       blocked: true,
       currentlyAvailable: 4,
+    });
+    await expect(driver.adjust({ ...input, points: -4 })).resolves.toEqual({
+      blocked: false,
+      currentlyAvailable: 0,
     });
   });
 
@@ -43,30 +88,30 @@ describe("MemoryGraphQLRateLimitDriver", () => {
       key: "graphql-rate-limit:client",
       maximumAvailable: 10,
       restoreRate: 2,
-      points: 6,
+      points: -6,
     };
 
-    await driver.update(input);
+    await driver.adjust(input);
     vi.advanceTimersByTime(2000);
 
-    await expect(driver.update({ ...input, points: 5 })).resolves.toEqual({
+    await expect(driver.adjust({ ...input, points: -5 })).resolves.toEqual({
       blocked: false,
       currentlyAvailable: 3,
     });
   });
 
-  it("restores explicit negative points", async () => {
+  it("restores points with a positive adjustment", async () => {
     const driver = new MemoryGraphQLRateLimitDriver();
     const input = {
       key: "graphql-rate-limit:client",
       maximumAvailable: 10,
       restoreRate: 2,
-      points: 6,
+      points: -6,
     };
 
-    await driver.update(input);
+    await driver.adjust(input);
 
-    await expect(driver.update({ ...input, points: -3 })).resolves.toEqual({
+    await expect(driver.adjust({ ...input, points: 3 })).resolves.toEqual({
       blocked: false,
       currentlyAvailable: 7,
     });
@@ -85,18 +130,18 @@ describe("MemoryGraphQLRateLimitDriver", () => {
     };
 
     try {
-      await driver.update({ ...input, points: 30 });
-      await driver.update({ ...input, points: 30 });
+      await driver.adjust({ ...input, points: -30 });
+      await driver.adjust({ ...input, points: -30 });
       vi.advanceTimersByTime(elapsed);
 
-      const first = await driver.update({ ...input, points: -30 });
+      const first = await driver.adjust({ ...input, points: 30 });
       expect(first.blocked).toBe(false);
       expect(first.currentlyAvailable).toBe(firstBalance);
-      await expect(driver.update({ ...input, points: -30 })).resolves.toEqual({
+      await expect(driver.adjust({ ...input, points: 30 })).resolves.toEqual({
         blocked: false,
         currentlyAvailable: 100,
       });
-      await expect(driver.update({ ...input, points: 101 })).resolves.toEqual({
+      await expect(driver.adjust({ ...input, points: -101 })).resolves.toEqual({
         blocked: true,
         currentlyAvailable: 100,
       });
@@ -111,11 +156,11 @@ describe("MemoryGraphQLRateLimitDriver", () => {
       key: "graphql-rate-limit:client",
       maximumAvailable: 10,
       restoreRate: 2,
-      points: 6,
+      points: -6,
     };
 
     await expect(
-      Promise.all([driver.update(input), driver.update(input)]),
+      Promise.all([driver.adjust(input), driver.adjust(input)]),
     ).resolves.toEqual([
       { blocked: false, currentlyAvailable: 4 },
       { blocked: true, currentlyAvailable: 4 },
@@ -128,19 +173,19 @@ describe("MemoryGraphQLRateLimitDriver", () => {
       key: "graphql-rate-limit:client",
       maximumAvailable: 10,
       restoreRate: 2,
-      points: 9,
+      points: -9,
     };
 
-    await driver.update(input);
+    await driver.adjust(input);
     vi.advanceTimersByTime(5001);
 
-    await expect(driver.update({ ...input, points: 1 })).resolves.toEqual({
+    await expect(driver.adjust({ ...input, points: -1 })).resolves.toEqual({
       blocked: false,
       currentlyAvailable: 9,
     });
   });
 
-  it("evicts idle buckets when another update observes their expiration", async () => {
+  it("evicts idle buckets when another adjustment observes their expiration", async () => {
     const driver = new MemoryGraphQLRateLimitDriver();
     const buckets = (
       driver as unknown as {
@@ -148,24 +193,24 @@ describe("MemoryGraphQLRateLimitDriver", () => {
       }
     ).buckets;
 
-    await driver.update({
+    await driver.adjust({
       key: "graphql-rate-limit:idle",
       maximumAvailable: 10,
       restoreRate: 2,
-      points: 1,
+      points: -1,
     });
-    await driver.update({
+    await driver.adjust({
       key: "graphql-rate-limit:long-lived",
       maximumAvailable: 60,
       restoreRate: 1,
-      points: 1,
+      points: -1,
     });
     vi.advanceTimersByTime(5001);
-    await driver.update({
+    await driver.adjust({
       key: "graphql-rate-limit:active",
       maximumAvailable: 60,
       restoreRate: 1,
-      points: 1,
+      points: -1,
     });
 
     expect([...buckets.keys()]).toEqual([
@@ -180,13 +225,13 @@ describe("MemoryGraphQLRateLimitDriver", () => {
       key: "graphql-rate-limit:client",
       maximumAvailable: 10,
       restoreRate: 2,
-      points: 6,
+      points: -6,
     };
 
-    await driver.update(input);
+    await driver.adjust(input);
     driver.close();
 
-    await expect(driver.update({ ...input, points: 1 })).resolves.toEqual({
+    await expect(driver.adjust({ ...input, points: -1 })).resolves.toEqual({
       blocked: false,
       currentlyAvailable: 9,
     });
@@ -194,7 +239,7 @@ describe("MemoryGraphQLRateLimitDriver", () => {
 
   it("provides an optional no-op close implementation for custom drivers", () => {
     class CustomDriver extends GraphQLRateLimitDriver {
-      update(
+      adjust(
         _input: GraphQLRateLimitDriverInput,
       ): Promise<{ blocked: boolean; currentlyAvailable: number }> {
         return Promise.resolve({ blocked: false, currentlyAvailable: 0 });

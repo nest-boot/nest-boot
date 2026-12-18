@@ -236,7 +236,7 @@ export class UserApiKeyService {
     const { apiKey, data } = this.apiKeyService.prepareCreation(
       options,
       permissions,
-      this.authOptions.apiKey?.user?.defaultPrefix ?? "user_",
+      this.authOptions.features?.apiKey?.user?.defaultPrefix ?? "user_",
     );
     const actorRef = ref(User, user);
     const now = new Date();

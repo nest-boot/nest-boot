@@ -228,7 +228,7 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
     req: Request,
     isChallengeEndpoint: boolean,
   ): Promise<Workspace | null> {
-    if (this.options.features?.workspace !== true) {
+    if (this.options.features?.workspace?.enabled !== true) {
       return null;
     }
     const header = req.headers["x-workspace"];

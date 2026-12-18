@@ -7,14 +7,6 @@ const ruleTester = new RuleTester();
 ruleTester.run("graphql-require-description", rule, {
   valid: [
     /* typescript */ `
-      import { createDynamicEnumType } from "@nest-boot/graphql";
-
-      const [Owner, setMembers] = createDynamicEnumType({
-        name: "Owner",
-        description: "Registered resource owners.",
-      });
-    `,
-    /* typescript */ `
       import {
         Args,
         ArgsType,
@@ -26,27 +18,12 @@ ruleTester.run("graphql-require-description", rule, {
         Mutation,
         ObjectType,
         Query,
-        registerEnumType,
         ResolveField,
         Resolver,
         Scalar,
         Subscription,
       } from "@nest-boot/graphql";
       import { GraphQLScalarType } from "graphql";
-
-      enum Status {
-        ACTIVE = "active",
-        ARCHIVED = "archived",
-      }
-
-      registerEnumType(Status, {
-        name: "Status",
-        description: "Lifecycle status.",
-        valuesMap: {
-          ACTIVE: { description: "Active state." },
-          ARCHIVED: { description: "Archived state." },
-        },
-      });
 
       @InterfaceType({ description: "Common node interface." })
       abstract class Node {
@@ -163,43 +140,8 @@ ruleTester.run("graphql-require-description", rule, {
       }
     `,
     // Dynamic enum & mutated valuesMap object built in a loop
-    /* typescript */ `
-      import { registerEnumType } from "@nest-boot/graphql";
-
-      function registerDynamic(names: string[]) {
-        const dynamicEnum: Record<string, string> = {};
-        const valuesMap: Record<string, { description: string }> = {};
-        for (const name of names) {
-          dynamicEnum[name] = name;
-          valuesMap[name] = { description: \`Entry for \${name}.\` };
-        }
-        registerEnumType(dynamicEnum, {
-          name: "DynamicEnum",
-          description: "Dynamically generated enum.",
-          valuesMap,
-        });
-      }
-    `,
   ],
   invalid: [
-    {
-      code: /* typescript */ `
-        import { createDynamicEnumType as createEnum } from "@nest-boot/graphql";
-
-        createEnum({ name: "Missing" });
-        createEnum({ name: "Empty", description: "  " });
-      `,
-      errors: [
-        {
-          messageId: "missingDescription",
-          data: { target: "createDynamicEnumType" },
-        },
-        {
-          messageId: "emptyDescription",
-          data: { target: "createDynamicEnumType" },
-        },
-      ],
-    },
     {
       code: /* typescript */ `
         import { Field, InputType, InterfaceType, ObjectType } from "@nest-boot/graphql";
@@ -290,27 +232,8 @@ ruleTester.run("graphql-require-description", rule, {
     },
     {
       code: /* typescript */ `
-        import { createUnionType, registerEnumType, Scalar } from "@nest-boot/graphql";
+        import { createUnionType, Scalar } from "@nest-boot/graphql";
         import { GraphQLScalarType } from "graphql";
-
-        enum Role {
-          ADMIN = "admin",
-          MEMBER = "member",
-          GUEST = "guest",
-        }
-
-        registerEnumType(Role, {
-          name: "Role",
-        });
-
-        registerEnumType(Role, {
-          name: "RolePartial",
-          description: "Workspace roles.",
-          valuesMap: {
-            ADMIN: {},
-            MEMBER: { description: "" },
-          },
-        });
 
         createUnionType({
           name: "ItemUnion",
@@ -330,23 +253,6 @@ ruleTester.run("graphql-require-description", rule, {
         });
       `,
       errors: [
-        {
-          messageId: "missingDescription",
-          data: { target: "registerEnumType" },
-        },
-        { messageId: "missingEnumValuesMap" },
-        {
-          messageId: "missingEnumValueDescription",
-          data: { memberName: "GUEST" },
-        },
-        {
-          messageId: "missingEnumValueDescription",
-          data: { memberName: "ADMIN" },
-        },
-        {
-          messageId: "emptyDescription",
-          data: { target: "enum member 'MEMBER'" },
-        },
         {
           messageId: "missingDescription",
           data: { target: "createUnionType" },

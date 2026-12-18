@@ -71,15 +71,21 @@ describe("API-key management lifecycle", () => {
         const options: AuthModuleOptions =
           reason === "catalog"
             ? {
-                features: { workspace: true },
-                apiKey: {
-                  user: { allowedPermissions: ["user-api-key:write"] },
-                  workspace: {
-                    allowedPermissions: ["workspace-api-key:write"],
+                features: {
+                  workspace: { enabled: true },
+                  apiKey: {
+                    user: {
+                      enabled: true,
+                      allowedPermissions: ["user-api-key:write"],
+                    },
+                    workspace: {
+                      enabled: true,
+                      allowedPermissions: ["workspace-api-key:write"],
+                    },
                   },
                 },
               }
-            : { features: { workspace: true } };
+            : { features: { workspace: { enabled: true } } };
         const { service, em, authorization, writeQuery } =
           createService(options);
         vi.mocked(authorization.authorize).mockRestore();
@@ -416,9 +422,11 @@ describe("API-key management lifecycle", () => {
     "isolates configured prefixes and lets explicit prefixes override defaults",
     async () => {
       const { service } = createService({
-        apiKey: {
-          user: { defaultPrefix: "personal_" },
-          workspace: { defaultPrefix: "team_" },
+        features: {
+          apiKey: {
+            user: { enabled: true, defaultPrefix: "personal_" },
+            workspace: { enabled: true, defaultPrefix: "team_" },
+          },
         },
       });
       const userKey = await service.createUserApiKey(createTestUser(), {
@@ -450,7 +458,9 @@ describe("API-key management lifecycle", () => {
         expect(created.entity.prefix).toBe("custom_");
       }
       const { service: fallback } = createService({
-        apiKey: { user: { defaultPrefix: "personal_" } },
+        features: {
+          apiKey: { user: { enabled: true, defaultPrefix: "personal_" } },
+        },
       });
       expect(
         (
@@ -466,9 +476,11 @@ describe("API-key management lifecycle", () => {
     "rejects invalid configured prefixes before persistence",
     async () => {
       const { service, em } = createService({
-        apiKey: {
-          user: { defaultPrefix: "_invalid" },
-          workspace: { defaultPrefix: "invalid prefix" },
+        features: {
+          apiKey: {
+            user: { enabled: true, defaultPrefix: "_invalid" },
+            workspace: { enabled: true, defaultPrefix: "invalid prefix" },
+          },
         },
       });
       await expect(
@@ -525,7 +537,11 @@ describe("API-key management lifecycle", () => {
       }
       await expect(
         createService({
-          apiKey: { user: { defaultPrefix: "invalid prefix" } },
+          features: {
+            apiKey: {
+              user: { enabled: true, defaultPrefix: "invalid prefix" },
+            },
+          },
         }).service.createUserApiKey(user, {
           name: "Explicit override",
           prefix: "a1",

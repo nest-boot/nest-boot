@@ -1,14 +1,29 @@
 import { verifyAuthFeatures } from "../fixtures/auth-feature-bootstrap.fixture.js";
 
-describe("core authentication without optional features", () => {
-  it("keeps registration and sessions without implicitly enabling credentials", async () => {
-    await verifyAuthFeatures(
-      {},
-      {
-        admin: false,
-        workspace: false,
-        owners: [],
+it("keeps registration and sessions without implicitly enabling credentials", async () => {
+  await verifyAuthFeatures(
+    {},
+    {
+      admin: false,
+      workspace: false,
+      owners: [],
+    },
+  );
+}, 30000);
+
+it("keeps disabled features out of the schema and database even with configured roles and grants", async () => {
+  await verifyAuthFeatures(
+    {
+      features: {
+        admin: { enabled: false },
+        workspace: { enabled: false, roles: { guest: [] } },
+        apiKey: { user: { enabled: false, allowedPermissions: ["user:read"] } },
+        oauthProvider: {
+          enabled: false,
+          allowedPermissions: ["workspace:read"],
+        },
       },
-    );
-  }, 30000);
-});
+    },
+    { admin: false, workspace: false, owners: [] },
+  );
+}, 30000);

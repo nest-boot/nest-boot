@@ -26,7 +26,7 @@ Nest Boot v8 全面升级至 **NestJS `^12.6.0`**、**Node.js `>= 24.21.0`**、*
 pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nestjs/platform-express@^12.6.0"
 ```
 
-- GraphQL 应用同步升级至 `@nestjs/graphql@^14.2.0`、`@nestjs/apollo@^14.2.0`、`@apollo/server@^5` 与 `@as-integrations/express5`。
+- GraphQL 应用移除 `@nestjs/graphql` 和 `@nestjs/apollo` 依赖，同时升级到 `@apollo/server@^6`、`graphql@^17.1.0` 和 `@as-integrations/express5@^2`。自定义字段转换从 `info.variableValues.coerced` 读取转换后的变量。从 `@nest-boot/graphql` 导入装饰器。在所属模块通过 `GraphQLModule.forFeature({ enums, types })` 注册枚举和额外类型。
 - 邮件模块升级至 `nodemailer@^10.0.16` 并移除 `@types/nodemailer`（现已内置类型声明）。
 - 模板渲染模块由 Handlebars 迁移至 LiquidJS（`.liquid`，见 [`ViewModule`](/docs/view)）。
 - 测试框架由 Jest 迁移至 **Vitest 5**。
@@ -63,15 +63,16 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 
 ## 5. 统一 `@nest-boot/auth` 与三级 API Key
 
-- **按需启用开关**：`features.workspace`、`features.admin`、`features.apiKey.enabled`、`features.apiKey.user`、`features.apiKey.workspace` 与 `features.apiKey.system` 均默认 `false`。开启后 `AuthModule` 自动向 `DatabaseModule` 注册对应实体（`withAuthDatabaseConfig`、`AuthModuleOptions.entities`、`AuthModuleOptions.secondaryStorage` 与 `Base*` 基类均已移除）。
-- **管理职责拆分**：开启 `features.admin: true` 后，`AdminUserService` 负责管理员用户增删改、角色/权限分配、密码设置、封禁/解封与 `impersonateUser` / `stopImpersonating`；`UserService` 保留核心用户查询、密码策略、有效权限与 `isAdmin()`。`User.members` 已移除，成员查询统一走 `WorkspaceMemberService`。
+- **按需启用开关**：`features.workspace.enabled`、`features.admin.enabled`、`features.apiKey.user.enabled`、`features.apiKey.workspace.enabled` 与 `features.apiKey.system.enabled` 均默认 `false`。开启后 `AuthModule` 自动向 `DatabaseModule` 注册对应实体（`withAuthDatabaseConfig`、`AuthModuleOptions.entities`、`AuthModuleOptions.secondaryStorage` 与 `Base*` 基类均已移除）。
+- 将用户和工作区的角色、权限及默认角色移到 `features.user` 和 `features.workspace`。在 `features.oauthProvider` 声明可委托权限。使用 `forRootAsync()` 时，将这些配置放在 `useFactory` 外。
+- **管理职责拆分**：开启 `features.admin.enabled` 后，`AdminUserService` 负责管理员用户增删改、角色/权限分配、密码设置、封禁/解封与 `impersonateUser` / `stopImpersonating`；`UserService` 保留核心用户查询、密码策略、有效权限与 `isAdmin()`。`User.members` 已移除，成员查询统一走 `WorkspaceMemberService`。
 - **工作区永久删除**：工作区删除现为物理级联删除（已移除 `Workspace.deletedAt` 与 `app.operation` 软删除策略），升级存量数据库前请先备份并迁移历史软删除工作区数据。
 - **权限目录与原生 CASL `buildAbility`**：
   - 内置权限前缀包括 `user:*`、`session:*`、`user-api-key:*`、`workspace:*`、`workspace-member:*`（含 `workspace-member:invite`）、`workspace-api-key:*`、`system-account:*` 与 `system-account-api-key:*`。
   - 用户与工作区 `permissions` / `roles` 配置会与内置默认目录合并去重。
   - `buildAbility` 升级为单上下文对象签名 `buildAbility: ({ builder, user, workspace, systemAccount, selectedWorkspace, permissions }) => { ... }`；使用 `authorize()`、`can()`、`@PreAuthorize()` 或 `@GuardAuthorize()` 替代已移除的 `assertCan` / `getAbility`。
 - **三级 API Key**：
-  - 将扁平的 `defaultPermissions` / `allowedPermissions` 移至 `apiKey.user`、`apiKey.workspace` 与 `apiKey.system` 下（各作用域分别配置 `defaultPrefix`，原 `API_KEY_PREFIX` 环境变量已移除）。
+  - 将扁平的 `defaultPermissions` / `allowedPermissions` 移至 `features.apiKey.user`、`features.apiKey.workspace` 与 `features.apiKey.system` 下（各作用域分别配置 `defaultPrefix`，原 `API_KEY_PREFIX` 环境变量已移除）。
   - GraphQL 暴露独立的 `UserApiKey`、`WorkspaceApiKey` 与 `SystemApiKey` 类型，底层共享 `ApiKey` 持久化实体（多态 `owner` + 指向 `User`、`WorkspaceMember`、`SystemAccount` 的 `ON DELETE CASCADE` 外键）。
 - **变更返回载荷**：
   - `signUp` 返回 `SignUpPayload { id, token }`（登录后再查询 `currentUser`）。

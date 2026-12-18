@@ -3,8 +3,11 @@ import {
   ENTRY_PROVIDER_WATERMARK,
   GUARDS_METADATA,
 } from "@nestjs/common/constants.js";
-import { Field, ObjectType, Query, Resolver } from "@nestjs/graphql";
 
+import { Field } from "../decorators/field.decorator.js";
+import { ObjectType } from "../decorators/object-type.decorator.js";
+import { Query } from "../decorators/query.decorator.js";
+import { Resolver } from "../decorators/resolver.decorator.js";
 import { createDynamicResolver } from "./create-dynamic-resolver.util.js";
 
 class BaseGuard {

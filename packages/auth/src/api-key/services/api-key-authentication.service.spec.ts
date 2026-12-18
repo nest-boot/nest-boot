@@ -80,7 +80,7 @@ function fixture() {
       testRepositories(em).user,
       testRepositories(em).workspaceMember,
       em as unknown as EntityManager,
-      withAuthTestFeatures({ features: { workspace: true } }),
+      withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
     ),
   };
 }
@@ -236,8 +236,8 @@ describe("API-key authentication", () => {
 describe("optional workspace behavior", () => {
   it.each([
     {},
-    { features: { apiKey: { enabled: true } } },
-    { features: { apiKey: { enabled: false, user: true } } },
+    { features: { apiKey: {} } },
+    { features: { apiKey: { user: { enabled: false } } } },
   ])(
     "rejects disabled credentials before querying persistence (%j)",
     async (options) => {
@@ -278,7 +278,7 @@ describe("optional workspace behavior", () => {
       testRepositories(em).user,
       testRepositories(em).workspaceMember,
       em as unknown as EntityManager,
-      { features: { apiKey: { enabled: true, user: true } } },
+      { features: { apiKey: { user: { enabled: true } } } },
     );
     await expect(service.validate("personal-key")).resolves.toMatchObject({
       ownerType: "user",

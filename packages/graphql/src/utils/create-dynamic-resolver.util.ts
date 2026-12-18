@@ -1,5 +1,6 @@
 import type { Type } from "@nestjs/common";
-import { Resolver } from "@nestjs/graphql";
+
+import { Resolver } from "../decorators/resolver.decorator.js";
 
 /**
  * Creates an isolated GraphQL resolver subclass with optional class `decorators`
@@ -24,7 +25,7 @@ export function createDynamicResolver<TResolver extends object>(
     value: baseResolver.name,
   });
 
-  // Register ConfiguredResolver in @nestjs/graphql TypeMetadataStorage as a concrete
+  // Register ConfiguredResolver as a concrete
   // resolver subclass while preserving Base's @Resolver(() => Type) metadata.
   Resolver()(ConfiguredResolver);
 

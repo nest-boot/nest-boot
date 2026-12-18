@@ -13,14 +13,7 @@ export class CreateUserCustomViewInput {
   @Field(() => UserCustomViewResourceType, {
     description: "List resource to which this configuration applies.",
   })
-  @ZodField((z) =>
-    z
-      .string()
-      .refine(
-        (key) => Object.hasOwn(UserCustomViewResourceType, key),
-        "Unknown user view resource",
-      ),
-  )
+  @ZodField((z) => z.string())
   resourceType!: string;
 
   @Field(() => String, { description: "Display name of the view." })

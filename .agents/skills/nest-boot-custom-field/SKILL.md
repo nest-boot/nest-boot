@@ -12,7 +12,7 @@ description: Add workspace-scoped dynamic custom fields, role-restricted field d
 1. **Register owners per domain via `CustomFieldModule.forFeature([Owner])` (no root import needed).**
    - Import `CustomFieldModule.forFeature([Issue])` in the owning domain module. Register each owner once and at least one owner across the application to populate `CustomFieldOwnerType`. The feature re-exports `CustomFieldModule` for direct `CustomFieldService` injection.
    - `CustomFieldModule` hosts the root definition operations and a shared resolver for all GraphQL types implementing `HasCustomFields`. The core module shares `CustomFieldService`, `CustomFieldDefinition` registration, and `CustomFieldRetentionScheduler`.
-   - Feature discovery replaces the full set of `CustomFieldOwnerType` members before schema generation. Both `GraphQLSchemaFactory.create()` and the executable schema use the current registrations.
+   - Each `CustomFieldModule.forFeature()` contributes its own `CustomFieldOwnerType` members through `GraphQLModule.forFeature()`. Standalone schema builds include them when the relevant feature modules are imported. Check roles against `WorkspaceMemberService.isRoleDefined()`.
    - In service-only modules that do not own custom fields but inject `CustomFieldService`, import bare `CustomFieldModule`.
 
 2. **Compose `mixinCustomFields` (`HasCustomFields`) on the entity and `mixinCustomFieldsInput` on DTOs.**

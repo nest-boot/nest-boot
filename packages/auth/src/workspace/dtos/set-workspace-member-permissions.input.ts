@@ -15,5 +15,5 @@ export class SetWorkspaceMemberPermissionsInput {
     description:
       "Complete list of explicit workspace permissions to store on the member (an empty list removes all direct overrides).",
   })
-  permissions!: WorkspacePermission[];
+  permissions!: string[];
 }

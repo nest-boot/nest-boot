@@ -11,7 +11,6 @@ import type { ResolvedAuthModuleOptions } from "../types/resolved-auth-module-op
 import { createGenericOAuthConfig } from "./create-generic-oauth-config.util.js";
 import { createOidcConfig } from "./create-oidc-config.util.js";
 import { createSocialProvidersConfig } from "./create-social-providers-config.util.js";
-import { resolveApiKeyOptions } from "./resolve-api-key-options.util.js";
 import { resolveEmailAndPasswordOptions } from "./resolve-email-and-password-options.util.js";
 import { resolveOAuthResourcePath } from "./resolve-oauth-resource-path.util.js";
 import { splitAuthProviders } from "./split-auth-providers.util.js";
@@ -47,13 +46,14 @@ export function resolveAuthModuleOptions(
   const appName = rawOptions.appName ?? configService.get("APP_NAME");
   const appURL = configService.get("APP_URL");
   const baseURL = rawOptions.baseURL ?? configService.get("AUTH_URL") ?? appURL;
-  const provider = rawOptions.oauthProvider;
+  const provider = rawOptions.oauthProvider ?? {};
   const resolved: AuthModuleOptions = { ...rawOptions };
-  if (rawOptions.features?.oauthProvider && provider) {
+  if (rawOptions.features?.oauthProvider?.enabled) {
     const publicURL = appURL ?? (baseURL && new URL(baseURL).origin);
     const roots = provider.resources ?? [];
     resolved.oauthProvider = {
       ...provider,
+      ...rawOptions.features.oauthProvider,
       // Nest sets its global prefix after constructing the options provider.
       get resources() {
         const features = featureResources.map((entry) =>
@@ -74,7 +74,6 @@ export function resolveAuthModuleOptions(
     };
   }
   validateAuthOptions(resolved);
-  const apiKey = resolveApiKeyOptions(rawOptions.apiKey);
 
   const split = splitAuthProviders(rawOptions.providers);
   const oidcConfig = createOidcConfig(configService, disableSignUp);
@@ -115,7 +114,6 @@ export function resolveAuthModuleOptions(
     basePath: `/${(rawOptions.basePath ?? "/api/auth").replace(/^\/+|\/+$/g, "")}`,
     ...(appName !== undefined ? { appName } : {}),
     ...(baseURL !== undefined ? { baseURL } : {}),
-    ...(apiKey !== undefined ? { apiKey } : {}),
     ...(secret !== undefined ? { secret } : {}),
     ...(providers !== undefined ? { providers } : {}),
     emailAndPassword,

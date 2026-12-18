@@ -1,17 +1,19 @@
 import type { BaseContext, GraphQLRequestContext } from "@apollo/server";
-import { GraphQLSchemaHost } from "@nest-boot/graphql";
+import {
+  type FieldComplexityEstimatorArgs,
+  GraphQLSchemaHost,
+} from "@nest-boot/graphql";
 import { ModuleRef } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
+import * as fc from "fast-check";
 import {
   buildSchema,
   FieldNode,
   getOperationAST,
-  GraphQLError,
   GraphQLResolveInfo,
   Kind,
   parse,
-} from "graphql/index.js";
-import { getComplexity, simpleEstimator } from "graphql-query-complexity";
+} from "graphql";
 
 import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import { GraphQLRateLimitPlugin } from "./graphql-rate-limit.plugin.js";
@@ -20,18 +22,6 @@ import {
   CostThrottleStatus,
   GraphQLRateLimitOptions,
 } from "./interfaces/index.js";
-
-vi.mock("graphql-query-complexity", async () => {
-  const actual = await vi.importActual<
-    typeof import("graphql-query-complexity")
-  >("graphql-query-complexity");
-
-  return {
-    ...actual,
-    getComplexity: vi.fn(),
-    simpleEstimator: vi.fn(actual.simpleEstimator),
-  };
-});
 
 interface TestExecutionListener {
   willResolveField(args: {
@@ -42,6 +32,7 @@ interface TestExecutionListener {
 
 interface TestRequestListener {
   didResolveOperation(args: GraphQLRequestContext<BaseContext>): Promise<void>;
+  responseForOperation(): Promise<unknown>;
   executionDidStart(): Promise<TestExecutionListener | undefined>;
   willSendResponse(args: GraphQLRequestContext<BaseContext>): Promise<void>;
 }
@@ -54,8 +45,8 @@ describe("GraphQLRateLimitPlugin", () => {
 
     type Query {
       hello: String!
+      priced: Int!
       item: Item
-      failedItem: Item
     }
 
     input SkillOwnerInput {
@@ -80,9 +71,6 @@ describe("GraphQLRateLimitPlugin", () => {
     query TestQuery {
       hello
       item {
-        name
-      }
-      failedItem {
         name
       }
     }
@@ -122,12 +110,13 @@ describe("GraphQLRateLimitPlugin", () => {
     ...available,
     currentlyAvailable: 97,
   };
-  const subPoint = vi.fn(() => Promise.resolve(available));
-  const addPoint = vi.fn(() => Promise.resolve(restored));
-  const storage = {
-    subPoint,
-    addPoint,
-  } as unknown as GraphQLRateLimitStorage;
+  const reserve = vi
+    .fn<GraphQLRateLimitStorage["reserve"]>()
+    .mockResolvedValue(available);
+  const refund = vi
+    .fn<GraphQLRateLimitStorage["refund"]>()
+    .mockResolvedValue(restored);
+  const storage = { reserve, refund } as unknown as GraphQLRateLimitStorage;
   const schemaHost = { schema } as GraphQLSchemaHost;
   const moduleRef = {
     get: vi.fn(() => schemaHost),
@@ -140,8 +129,6 @@ describe("GraphQLRateLimitPlugin", () => {
     maximumAvailable: 100,
     getId: () => "client",
   };
-  const mockedGetComplexity = vi.mocked(getComplexity);
-  const mockedSimpleEstimator = vi.mocked(simpleEstimator);
   const createPlugin = (overrides?: Partial<GraphQLRateLimitOptions>) =>
     new GraphQLRateLimitPlugin(storage, moduleRef, {
       ...options,
@@ -157,9 +144,93 @@ describe("GraphQLRateLimitPlugin", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockedGetComplexity.mockReturnValue(7);
-    subPoint.mockResolvedValue(available);
-    addPoint.mockResolvedValue(restored);
+  });
+
+  it("charges at most the reservation and only writes back unused points", async () => {
+    const document = parse("{ priced }");
+    const operation = getOperationAST(document);
+    const parentType = schema.getQueryType();
+    assert(operation && parentType);
+    const info = {
+      parentType,
+      fieldName: "priced",
+      fieldNodes: operation.selectionSet.selections,
+    } as unknown as GraphQLResolveInfo;
+    const points = fc.integer({ min: 0, max: 100 });
+    await fc.assert(
+      fc.property(
+        points,
+        points,
+        fc.boolean(),
+        async (reserved, measured, failed) => {
+          reserve.mockClear();
+          refund.mockClear();
+          parentType.getFields().priced.extensions = {
+            complexity: ({ resolved }: FieldComplexityEstimatorArgs) =>
+              resolved ? measured : reserved,
+          };
+          const warn = vi.fn();
+          const context = {
+            document,
+            operation,
+            request: {},
+            logger: { warn },
+            response: {
+              body: {
+                kind: "single",
+                singleResult: failed
+                  ? {
+                      data: null,
+                      errors: [{ message: "Serialization failed" }],
+                    }
+                  : { data: { priced: 1 } },
+              },
+            },
+          } as unknown as GraphQLRequestContext<BaseContext>;
+          const listener =
+            (await createPlugin().requestDidStart()) as TestRequestListener;
+          await listener.didResolveOperation(context);
+          await listener.responseForOperation();
+          const execution = await listener.executionDidStart();
+          assert(execution);
+          execution.willResolveField({ args: {}, info })(null);
+          await listener.willSendResponse(context);
+
+          const charged = failed ? reserved : Math.min(reserved, measured);
+          expect(reserve.mock.calls).toEqual([["client", reserved]]);
+          expect(refund.mock.calls).toEqual(
+            charged < reserved ? [["client", reserved - charged]] : [],
+          );
+          expect(context.response.body).toMatchObject({
+            singleResult: {
+              extensions: {
+                cost: {
+                  requestedQueryCost: reserved,
+                  actualQueryCost: charged,
+                },
+              },
+            },
+          });
+          if (!failed && measured > reserved) {
+            expect(warn).toHaveBeenCalledWith(
+              expect.stringContaining(
+                `reserved ${String(reserved)}, measured ${String(measured)}`,
+              ),
+            );
+          } else {
+            expect(warn).not.toHaveBeenCalled();
+          }
+        },
+      ),
+      {
+        examples: [
+          [0, 1, false],
+          [5, 5, false],
+          [9, 0, false],
+          [9, 0, true],
+        ],
+      },
+    );
   });
 
   it("settles successful fields, refunds unused cost, and reports throttle state", async () => {
@@ -178,10 +249,11 @@ describe("GraphQLRateLimitPlugin", () => {
       operation: queryOperation,
       response,
     } as unknown as GraphQLRequestContext<BaseContext>;
-    const plugin = createPlugin();
+    const plugin = createPlugin({ defaultComplexity: 3 });
     const listener = (await plugin.requestDidStart()) as TestRequestListener;
 
     await listener.didResolveOperation(context);
+    await listener.responseForOperation();
 
     const executionListener = await listener.executionDidStart();
     if (!executionListener) {
@@ -196,7 +268,7 @@ describe("GraphQLRateLimitPlugin", () => {
       document.definitions[0].kind === Kind.OPERATION_DEFINITION
         ? document.definitions[0].selectionSet.selections
         : [];
-    for (const fieldName of ["hello", "item", "failedItem"]) {
+    for (const fieldName of ["hello", "item"]) {
       const fieldNode = selections.find(
         (selection): selection is FieldNode =>
           selection.kind === Kind.FIELD && selection.name.value === fieldName,
@@ -213,25 +285,25 @@ describe("GraphQLRateLimitPlugin", () => {
           fieldNodes: [fieldNode],
         } as unknown as GraphQLResolveInfo,
       });
-      endField(fieldName === "failedItem" ? new Error("Item failed") : null);
+      endField(null);
     }
 
     await listener.willSendResponse(context);
 
-    expect(subPoint).toHaveBeenCalledWith(context, 7);
-    expect(addPoint).toHaveBeenCalledWith(context, 6);
+    expect(reserve).toHaveBeenCalledWith("client", 7);
+    expect(refund).toHaveBeenCalledWith("client", 3);
     expect(response.body.singleResult.extensions).toEqual({
       traceId: "request-1",
       cost: {
         requestedQueryCost: 7,
-        actualQueryCost: 1,
+        actualQueryCost: 4,
         throttleStatus: restored,
       },
     });
   });
 
   it("rejects a request when the selected driver reports it as blocked", async () => {
-    subPoint.mockResolvedValue({ ...available, blocked: true });
+    reserve.mockResolvedValueOnce({ ...available, blocked: true });
     const context = {
       request: { operationName: "TestQuery", variables: {} },
       document,
@@ -240,9 +312,12 @@ describe("GraphQLRateLimitPlugin", () => {
     const plugin = createPlugin();
     const listener = (await plugin.requestDidStart()) as TestRequestListener;
 
-    await expect(listener.didResolveOperation(context)).rejects.toThrow(
-      "Too Many Requests",
-    );
+    await listener.didResolveOperation(context);
+    expect(reserve).not.toHaveBeenCalled();
+    await expect(listener.responseForOperation()).resolves.toMatchObject({
+      http: { status: 429 },
+      body: { singleResult: { errors: [{ message: "Too Many Requests" }] } },
+    });
   });
 
   it.each([
@@ -251,25 +326,18 @@ describe("GraphQLRateLimitPlugin", () => {
   ])(
     "reserves only the selected mutation fields with include=$include",
     async ({ include, cost }) => {
-      const actual = await vi.importActual<
-        typeof import("graphql-query-complexity")
-      >("graphql-query-complexity");
-      mockedGetComplexity.mockImplementationOnce(actual.getComplexity);
       const listener =
         (await createPlugin().requestDidStart()) as TestRequestListener;
       const context = mutationContext(include);
 
       await listener.didResolveOperation(context);
+      await listener.responseForOperation();
 
-      expect(subPoint).toHaveBeenCalledWith(context, cost);
+      expect(reserve).toHaveBeenCalledWith("client", cost);
     },
   );
 
   it("reserves zero points for an aliased __typename mutation selection", async () => {
-    const actual = await vi.importActual<
-      typeof import("graphql-query-complexity")
-    >("graphql-query-complexity");
-    mockedGetComplexity.mockImplementationOnce(actual.getComplexity);
     const typeNameDocument = parse("mutation { type: __typename }");
     const context = {
       request: {},
@@ -281,8 +349,9 @@ describe("GraphQLRateLimitPlugin", () => {
     }).requestDidStart()) as TestRequestListener;
 
     await listener.didResolveOperation(context);
+    await listener.responseForOperation();
 
-    expect(subPoint).toHaveBeenCalledWith(context, 0);
+    expect(reserve).toHaveBeenCalledWith("client", 0);
   });
 
   it("skips complexity reservation when Apollo did not resolve an operation", async () => {
@@ -304,12 +373,11 @@ describe("GraphQLRateLimitPlugin", () => {
       (await createPlugin().requestDidStart()) as TestRequestListener;
 
     await listener.didResolveOperation(context);
+    await listener.responseForOperation();
     await expect(listener.executionDidStart()).resolves.toBeUndefined();
     await listener.willSendResponse(context);
 
-    expect(mockedGetComplexity).not.toHaveBeenCalled();
-    expect(subPoint).not.toHaveBeenCalled();
-    expect(addPoint).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
   });
 
   it("defers invalid mutation directive variables to Apollo without reserving points", async () => {
@@ -319,8 +387,7 @@ describe("GraphQLRateLimitPlugin", () => {
     await expect(
       listener.didResolveOperation(mutationContext(null)),
     ).resolves.toBeUndefined();
-    expect(mockedGetComplexity).not.toHaveBeenCalled();
-    expect(subPoint).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
 
     const executionListener = await listener.executionDidStart();
     expect(() =>
@@ -328,16 +395,10 @@ describe("GraphQLRateLimitPlugin", () => {
         args: {},
         info: {} as unknown as GraphQLResolveInfo,
       }),
-    ).toThrow(
-      'Variable "$include" of non-null type "Boolean!" must not be null.',
-    );
+    ).toThrow(/Variable "\$include".*Boolean!.*null/);
   });
 
   it("defers missing required input fields to Apollo without reserving points", async () => {
-    const actual = await vi.importActual<
-      typeof import("graphql-query-complexity")
-    >("graphql-query-complexity");
-    mockedGetComplexity.mockImplementationOnce(actual.getComplexity);
     const createSkillDocument = parse(
       "mutation CreateSkill($input: CreateSkillInput!) { createSkill(input: $input) }",
     );
@@ -355,7 +416,7 @@ describe("GraphQLRateLimitPlugin", () => {
     await expect(
       listener.didResolveOperation(context),
     ).resolves.toBeUndefined();
-    expect(subPoint).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
 
     const executionListener = await listener.executionDidStart();
     expect(() =>
@@ -363,74 +424,10 @@ describe("GraphQLRateLimitPlugin", () => {
         args: {},
         info: {} as unknown as GraphQLResolveInfo,
       }),
-    ).toThrow(
-      'Variable "$input" got invalid value {}; Field "owner" of required type "SkillOwnerInput!" was not provided.',
-    );
-  });
-
-  it("defers legacy variable coercion messages and rethrows unrelated complexity errors", async () => {
-    const listener =
-      (await createPlugin().requestDidStart()) as TestRequestListener;
-    const operation = getOperationAST(mutationDocument, "Update");
-    const variableNode = operation?.variableDefinitions?.[0];
-    if (!variableNode) {
-      throw new Error("Expected variable definition");
-    }
-
-    const legacyCoercionError = new GraphQLError(
-      'Variable "$include" has invalid value "forbidden".',
-      { nodes: [variableNode] },
-    );
-    mockedGetComplexity.mockImplementationOnce(() => {
-      throw legacyCoercionError;
-    });
-    await expect(
-      listener.didResolveOperation({
-        request: { operationName: "TestQuery", variables: {} },
-        document,
-        operation: queryOperation,
-      } as unknown as GraphQLRequestContext<BaseContext>),
-    ).resolves.toBeUndefined();
-
-    for (const unrelatedError of [
-      new Error("Estimator crashed"),
-      new GraphQLError("No complexity calculated"),
-      new GraphQLError("Unrelated field error", { nodes: [operation] }),
-      new GraphQLError("Unrelated variable error", { nodes: [variableNode] }),
-    ]) {
-      mockedGetComplexity.mockImplementationOnce(() => {
-        throw unrelatedError;
-      });
-      await expect(
-        listener.didResolveOperation({
-          request: { operationName: "TestQuery", variables: {} },
-          document,
-          operation: queryOperation,
-        } as unknown as GraphQLRequestContext<BaseContext>),
-      ).rejects.toBe(unrelatedError);
-    }
-
-    expect(subPoint).not.toHaveBeenCalled();
-  });
-
-  it("rejects overly complex requests before consuming driver points", async () => {
-    mockedGetComplexity.mockReturnValue(1001);
-    const context = {
-      request: { operationName: "TestQuery", variables: {} },
-      document,
-      operation: queryOperation,
-    } as unknown as GraphQLRequestContext<BaseContext>;
-    const plugin = createPlugin();
-    const listener = (await plugin.requestDidStart()) as TestRequestListener;
-
-    await expect(listener.didResolveOperation(context)).rejects.toThrow(
-      "Query is too complex: 1001. Maximum allowed complexity: 1000",
-    );
-    expect(subPoint).not.toHaveBeenCalled();
+    ).toThrow(/Variable "\$input".*required field "owner"/);
   });
 
   it("uses configured complexity options", async () => {
-    mockedGetComplexity.mockReturnValue(2);
     const context = {
       request: { operationName: "TestQuery", variables: {} },
       document,
@@ -454,13 +451,10 @@ describe("GraphQLRateLimitPlugin", () => {
     const plugin = moduleRef.get(GraphQLRateLimitPlugin);
     const listener = (await plugin.requestDidStart()) as TestRequestListener;
 
-    expect(mockedSimpleEstimator).toHaveBeenCalledWith({
-      defaultComplexity: 7,
-    });
     await expect(listener.didResolveOperation(context)).rejects.toThrow(
-      "Query is too complex: 2. Maximum allowed complexity: 1",
+      "Query is too complex: 15. Maximum allowed complexity: 1",
     );
-    expect(subPoint).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
     await moduleRef.close();
   });
 });

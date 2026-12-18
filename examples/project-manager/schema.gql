@@ -2742,7 +2742,7 @@ type Mutation {
     id: ID!
 
     """Optional ban reason and duration in seconds."""
-    input: BanUserInput = {}
+    input: BanUserInput = {  }
   ): BanUserPayload!
 
   """
@@ -2955,7 +2955,7 @@ type Mutation {
     """
     Optional password, verification token, or callback URL confirming account deletion.
     """
-    input: AuthDeleteUserInput = {}
+    input: AuthDeleteUserInput = {  }
   ): AuthDeleteUserResultType!
 
   """

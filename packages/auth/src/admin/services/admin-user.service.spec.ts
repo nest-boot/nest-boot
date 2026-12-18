@@ -45,7 +45,7 @@ function createUser(values: Partial<User> = {}): User {
  */
 function createService(
   useCustomHash = true,
-  user: NonNullable<AuthModuleOptions["user"]> &
+  user: NonNullable<AuthModuleOptions["features"]>["user"] &
     Pick<AuthModuleOptions, "buildAbility"> = {},
   emailAndPassword: NonNullable<AuthModuleOptions["emailAndPassword"]> = {},
 ) {
@@ -78,9 +78,14 @@ function createService(
   const hashService = { hash: hashServiceHash } as unknown as HashService;
   const resolvedOptions = {
     features: {
-      admin: true,
-      workspace: true,
-      apiKey: { enabled: true, user: true, workspace: true, system: true },
+      user,
+      admin: { enabled: true },
+      workspace: { enabled: true },
+      apiKey: {
+        user: { enabled: true },
+        workspace: { enabled: true },
+        system: { enabled: true },
+      },
     },
     emailAndPassword: {
       ...emailAndPassword,
@@ -89,7 +94,6 @@ function createService(
         ...(useCustomHash ? { hash } : {}),
       },
     },
-    user,
     buildAbility: user.buildAbility,
     session: { expiresIn: 3600 },
   } as unknown as AuthModuleOptions;

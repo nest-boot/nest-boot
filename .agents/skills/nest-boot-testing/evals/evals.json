@@ -1,0 +1,48 @@
+{
+  "skill_name": "nest-boot-testing",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "重复的 GraphQL alias 和片段可能算了两次费用。怎么用测试复现，并覆盖更多组合？",
+      "expected_output": "Design a focused example and an independent bounded complexity property.",
+      "files": [],
+      "expectations": [
+        "Routes to nest-boot-testing and places the invariant in graphql-rate-limit.",
+        "Distinguishes repeated response keys from distinct aliases.",
+        "Uses a bounded fast-check property with an independent expected cost and describes reproduction."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "在同一个进程里启动两个权限配置不同的 Nest 应用，怀疑第二个会改变第一个的枚举。请规划回归测试。",
+      "expected_output": "Use two live Nest containers and verify both schemas after initialization.",
+      "files": [],
+      "expectations": [
+        "Selects nest-boot-testing and uses @nestjs/testing for two independent graphs.",
+        "Checks both positive and negative membership after the second initialization without resetting modules.",
+        "Closes both containers and verifies the regression before the fix."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "只设计文章列表的 GraphQL 游标分页 API 和筛选字段，不需要写测试。",
+      "expected_output": "Route the API design to nest-boot-graphql.",
+      "files": [],
+      "expectations": [
+        "Selects nest-boot-graphql for API design.",
+        "Does not introduce a test plan or property-testing dependency."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "限流器的行覆盖率很高，怎么验证现有测试真的能检出余额边界错误？",
+      "expected_output": "Try an isolated boundary mutant and preserve a deterministic distinguishing example.",
+      "files": [],
+      "expectations": [
+        "Uses nest-boot-testing and runs an unchanged baseline before mutating one comparison.",
+        "Distinguishes observable survivors from equivalent changes and invalid runs.",
+        "Restores the original implementation, runs the focused suite again and leaves no mutant behind."
+      ]
+    }
+  ]
+}

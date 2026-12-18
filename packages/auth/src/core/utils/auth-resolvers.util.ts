@@ -24,7 +24,7 @@ import { resolveAuthFeatures } from "./resolve-auth-features.util.js";
 export function authResolvers(options?: AuthFeatureOptions) {
   const features = resolveAuthFeatures(options);
   return [
-    ...(options?.oauthProvider ? [OAuthScopeResolver] : []),
+    ...(options?.oauthProvider?.enabled ? [OAuthScopeResolver] : []),
     ...(features.admin
       ? [SystemAccountResolver, AdminUserResolver, AdminSessionResolver]
       : []),

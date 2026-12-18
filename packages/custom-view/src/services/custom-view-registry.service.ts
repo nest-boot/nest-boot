@@ -7,11 +7,6 @@ import { z } from "zod";
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "../custom-view.constants.js";
 import type { CustomViewDefinition } from "../dtos/custom-view-definition.input.js";
 import {
-  setCustomViewResourceTypeMembers,
-  setUserCustomViewResourceTypeMembers,
-  setWorkspaceCustomViewResourceTypeMembers,
-} from "../enums/custom-view-resource-type.enum.js";
-import {
   customViewDefinitionSchema,
   customViewNameSchema,
 } from "../schemas/custom-view-definition.schema.js";
@@ -37,25 +32,10 @@ export class CustomViewRegistryService {
         this.resources.set(resource.key, resource);
       }
     }
-    setCustomViewResourceTypeMembers(this.enumMembers());
-    setUserCustomViewResourceTypeMembers(this.enumMembers("user"));
-    setWorkspaceCustomViewResourceTypeMembers(this.enumMembers("workspace"));
   }
 
   registeredResources() {
     return this.resources.values();
-  }
-
-  private enumMembers(scope?: CustomViewScopeType) {
-    return [...this.resources.values()]
-      .filter((resource) => !scope || scope === resource.scope)
-      .map((resource) => resource.key)
-      .sort()
-      .map((key) => ({
-        name: key,
-        value: key,
-        description: `Views of ${key} resources.`,
-      }));
   }
 
   id(value: string) {

@@ -1,4 +1,10 @@
-import { Kind } from "graphql";
+import {
+  graphql,
+  GraphQLObjectType,
+  GraphQLSchema,
+  GraphQLString,
+  Kind,
+} from "graphql";
 
 import type { ConnectionFieldOptions } from "../interfaces/index.js";
 import { createFilter } from "./create-filter.util.js";
@@ -38,10 +44,10 @@ describe("createFilter", () => {
     };
 
     expect(filterQuerySchema.parse(input)).toEqual(expected);
-    expect(Filter.parseValue(input)).toEqual(expected);
-    expect(Filter.parseValue(JSON.stringify(input))).toEqual(expected);
+    expect(Filter.coerceInputValue(input)).toEqual(expected);
+    expect(Filter.coerceInputValue(JSON.stringify(input))).toEqual(expected);
     expect(
-      Filter.parseLiteral({
+      Filter.coerceInputLiteral?.({
         kind: Kind.OBJECT,
         fields: [
           {
@@ -201,7 +207,7 @@ describe("createFilter", () => {
     const { Filter } = createFilter("BookLiteral", fieldOptionsMap);
 
     expect(
-      Filter.parseLiteral({
+      Filter.coerceInputLiteral?.({
         kind: Kind.OBJECT,
         fields: [
           {
@@ -266,6 +272,34 @@ describe("createFilter", () => {
     });
   });
 
+  it("coerces variables nested inside a filter literal before validating the filter", async () => {
+    const { Filter } = createFilter<Book>(
+      "Book",
+      new Map([["title", { field: "title", type: "string" }]]),
+    );
+    const schema = new GraphQLSchema({
+      query: new GraphQLObjectType({
+        name: "Query",
+        fields: {
+          book: {
+            type: GraphQLString,
+            args: { filter: { type: Filter } },
+            resolve: (_, { filter }) => JSON.stringify(filter),
+          },
+        },
+      }),
+    });
+    const source =
+      'query($title: String = "Default") { book(filter: {title: $title}) }';
+    for (const title of [undefined, "Provided"]) {
+      expect(
+        await graphql({ schema, source, variableValues: { title } }),
+      ).toEqual({
+        data: { book: JSON.stringify({ title: title ?? "Default" }) },
+      });
+    }
+  });
+
   it("reports invalid filter values", () => {
     const fieldOptionsMap = new Map<string, ConnectionFieldOptions<Book>>([
       ["title", { field: "title", type: "string" }],
@@ -273,11 +307,11 @@ describe("createFilter", () => {
 
     const { Filter } = createFilter("BookInvalid", fieldOptionsMap);
 
-    expect(() => Filter.parseValue("{")).toThrow(
+    expect(() => Filter.coerceInputValue("{")).toThrow(
       "Filter must be a valid JSON string",
     );
     expect(
-      Filter.parseLiteral({
+      Filter.coerceInputLiteral?.({
         kind: Kind.OBJECT,
         fields: [
           {
@@ -299,13 +333,7 @@ describe("createFilter", () => {
     ).toEqual({
       title: { $eq: null },
     });
-    expect(() =>
-      Filter.parseLiteral({
-        kind: Kind.VARIABLE,
-        name: { kind: Kind.NAME, value: "filter" },
-      }),
-    ).toThrow("Unexpected AST kind: Variable");
-    expect(Filter.serialize({ title: { $eq: "GraphQL" } })).toEqual({
+    expect(Filter.coerceOutputValue({ title: { $eq: "GraphQL" } })).toEqual({
       title: { $eq: "GraphQL" },
     });
   });

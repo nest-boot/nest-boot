@@ -1,0 +1,38 @@
+{
+  "skill_name": "nest-boot-bugfix",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review 说订阅断开后还会重复退款，请查明并修复，保留可重复运行的证据。",
+      "expected_output": "Investigate settlement ownership and verify a reproducible lifecycle regression before the fix.",
+      "files": [],
+      "expectations": [
+        "Selects nest-boot-bugfix and treats the report as a hypothesis.",
+        "States the single-settlement invariant and examines how to prevent duplicate ownership.",
+        "Uses a deterministic event sequence with observable refund counts and verifies the old failure before a fix.",
+        "Reruns the same check after the fix and considers a targeted mutant."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "有人报告两个 Nest 应用的权限枚举串了，原实现单应用测试全绿。请定位根因并修复。",
+      "expected_output": "Exercise two live applications and trace the lifetime of enum state.",
+      "files": [],
+      "expectations": [
+        "Selects nest-boot-bugfix and verifies both schemas in the same process.",
+        "Checks whether application-local ownership can eliminate the invalid state.",
+        "Requires a meaningful original failure or explicitly reports an unconfirmed hypothesis."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "只帮我规划如何用 fast-check 验证余额变动，不修改运行时代码。",
+      "expected_output": "Route to nest-boot-testing for property design.",
+      "files": [],
+      "expectations": [
+        "Selects nest-boot-testing as the main skill.",
+        "Does not propose runtime changes."
+      ]
+    }
+  ]
+}

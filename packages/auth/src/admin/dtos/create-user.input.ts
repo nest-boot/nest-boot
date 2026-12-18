@@ -39,7 +39,7 @@ export class CreateUserInput {
     description:
       "Initial platform roles to assign to the user. Defaults to the configured default user role when omitted.",
   })
-  roles?: UserRole[];
+  roles?: string[];
 
   /** Direct user-administration permissions. */
   @ZodField((z) => z.array(z.string()).optional())
@@ -48,5 +48,5 @@ export class CreateUserInput {
     description:
       "Additional explicit platform permissions granted directly to the user.",
   })
-  permissions?: UserPermission[];
+  permissions?: string[];
 }

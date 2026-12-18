@@ -65,7 +65,7 @@ describe("API-key management", () => {
       "checks conditional read restrictions on the loaded user key",
       async () => {
         const options: AuthModuleOptions = {
-          features: { workspace: true },
+          features: { workspace: { enabled: true } },
           buildAbility: ({ builder: { cannot } }) => {
             cannot("read", UserApiKey, { revokedAt: { $ne: null } });
           },
@@ -99,7 +99,7 @@ describe("API-key management", () => {
       "rejects a user connection page containing a conditionally denied key without changing pagination",
       async () => {
         const options: AuthModuleOptions = {
-          features: { workspace: true },
+          features: { workspace: { enabled: true } },
           buildAbility: ({ builder: { cannot } }) => {
             cannot("read", UserApiKey, { revokedAt: { $ne: null } });
           },
@@ -147,15 +147,21 @@ describe("API-key management", () => {
           const options: AuthModuleOptions =
             reason === "catalog"
               ? {
-                  features: { workspace: true },
-                  apiKey: {
-                    user: { allowedPermissions: ["user-api-key:write"] },
-                    workspace: {
-                      allowedPermissions: ["workspace-api-key:write"],
+                  features: {
+                    workspace: { enabled: true },
+                    apiKey: {
+                      user: {
+                        enabled: true,
+                        allowedPermissions: ["user-api-key:write"],
+                      },
+                      workspace: {
+                        enabled: true,
+                        allowedPermissions: ["workspace-api-key:write"],
+                      },
                     },
                   },
                 }
-              : { features: { workspace: true } };
+              : { features: { workspace: { enabled: true } } };
           const { service, em, authorization, writeQuery } =
             createService(options);
           vi.mocked(authorization.authorize).mockRestore();
@@ -631,7 +637,7 @@ describe("conditional service authorization", () => {
 for (const field of ["name", "permissions", "expiresAt", "prefix"] as const) {
   apiKeyTest(`rejects creation when ${field} is not writable`, async () => {
     const configuration: AuthModuleOptions = {
-      features: { workspace: true },
+      features: { workspace: { enabled: true } },
       buildAbility: ({ builder: { cannot } }) => {
         cannot("write", UserApiKey, [field]);
       },

@@ -165,7 +165,14 @@ describe("API-key management", () => {
         `rejects ${source} grants above the target service account even when the issuer has them`,
         async () => {
           const { service, em } = createService({
-            apiKey: { workspace: { defaultPermissions: ["workspace:delete"] } },
+            features: {
+              apiKey: {
+                workspace: {
+                  enabled: true,
+                  defaultPermissions: ["workspace:delete"],
+                },
+              },
+            },
           });
           const target: WorkspaceMember = Object.assign(
             createTestWorkspaceMember(),
@@ -314,11 +321,18 @@ describe("API-key management", () => {
       "keeps allowlists and default selections isolated between key scopes",
       async () => {
         const { service } = createService({
-          apiKey: {
-            user: { allowedPermissions: [], defaultPermissions: [] },
-            workspace: {
-              allowedPermissions: ["workspace:update"],
-              defaultPermissions: ["workspace:update"],
+          features: {
+            apiKey: {
+              user: {
+                enabled: true,
+                allowedPermissions: [],
+                defaultPermissions: [],
+              },
+              workspace: {
+                enabled: true,
+                allowedPermissions: ["workspace:update"],
+                defaultPermissions: ["workspace:update"],
+              },
             },
           },
         });
@@ -354,18 +368,22 @@ describe("API-key management", () => {
       "reports configured defaults independently of grantability for both key scopes",
       () => {
         const { service } = createService({
-          apiKey: {
-            user: {
-              defaultPermissions: [
-                "workspace:update",
-                "workspace-member:write",
-              ],
-            },
-            workspace: {
-              defaultPermissions: [
-                "workspace:update",
-                "workspace-member:write",
-              ],
+          features: {
+            apiKey: {
+              user: {
+                enabled: true,
+                defaultPermissions: [
+                  "workspace:update",
+                  "workspace-member:write",
+                ],
+              },
+              workspace: {
+                enabled: true,
+                defaultPermissions: [
+                  "workspace:update",
+                  "workspace-member:write",
+                ],
+              },
             },
           },
         });
@@ -421,22 +439,26 @@ describe("API-key management", () => {
       "reports key grantability using both caller ceilings and configuration",
       () => {
         const { service } = createService({
-          apiKey: {
-            user: {
-              allowedPermissions: [
-                "workspace-member:write",
-                "user:read",
-                "user:delete",
-                "workspace-member:invite",
-              ],
-            },
-            workspace: {
-              allowedPermissions: [
-                "workspace-member:write",
-                "user:read",
-                "user:delete",
-                "workspace-member:invite",
-              ],
+          features: {
+            apiKey: {
+              user: {
+                enabled: true,
+                allowedPermissions: [
+                  "workspace-member:write",
+                  "user:read",
+                  "user:delete",
+                  "workspace-member:invite",
+                ],
+              },
+              workspace: {
+                enabled: true,
+                allowedPermissions: [
+                  "workspace-member:write",
+                  "user:read",
+                  "user:delete",
+                  "workspace-member:invite",
+                ],
+              },
             },
           },
         });
@@ -603,8 +625,8 @@ describe("API-key management", () => {
       "creates a prefixed key and stores only its SHA-256 hash",
       async () => {
         const { em, service } = createService({
-          apiKey: {
-            workspace: { defaultPrefix: "nb-" },
+          features: {
+            apiKey: { workspace: { enabled: true, defaultPrefix: "nb-" } },
           },
         });
         const workspace = createTestWorkspace();
@@ -686,12 +708,13 @@ describe("API-key management", () => {
       "uses independent scope defaults only when creation omits permissions",
       async () => {
         const { em, service } = createService({
-          apiKey: {
-            user: {
-              defaultPermissions: ["user:read"],
-            },
-            workspace: {
-              defaultPermissions: ["workspace:update"],
+          features: {
+            apiKey: {
+              user: { enabled: true, defaultPermissions: ["user:read"] },
+              workspace: {
+                enabled: true,
+                defaultPermissions: ["workspace:update"],
+              },
             },
           },
         });

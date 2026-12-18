@@ -6,13 +6,12 @@ import type { AuthFeatureOptions } from "../interfaces/auth-feature-options.inte
  * @returns Enabled identity and credential features.
  */
 export function resolveAuthFeatures(options: AuthFeatureOptions = {}) {
-  const admin = options.admin === true;
-  const workspace = options.workspace === true;
-  const keys = options.apiKey?.enabled === true;
-  const userApiKey = keys && options.apiKey?.user === true;
+  const admin = options.admin?.enabled === true;
+  const workspace = options.workspace?.enabled === true;
+  const userApiKey = options.apiKey?.user?.enabled === true;
   const workspaceApiKey =
-    keys && workspace && options.apiKey?.workspace === true;
-  const systemApiKey = keys && options.apiKey?.system === true;
+    workspace && options.apiKey?.workspace?.enabled === true;
+  const systemApiKey = options.apiKey?.system?.enabled === true;
   const systemApiKeyManagement = admin && systemApiKey;
   return {
     admin,
@@ -23,6 +22,5 @@ export function resolveAuthFeatures(options: AuthFeatureOptions = {}) {
     systemApiKey,
     systemApiKeyManagement,
     apiKey: userApiKey || workspaceApiKey || systemApiKey,
-    apiKeyGraphQL: userApiKey || workspaceApiKey || systemApiKeyManagement,
   };
 }

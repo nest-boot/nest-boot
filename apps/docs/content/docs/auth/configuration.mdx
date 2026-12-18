@@ -5,7 +5,7 @@ description: "Configure AuthModule.forRoot and forRootAsync, opt-in feature swit
 
 Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once at the application root. Always inject [`ConfigService`](/docs/config) inside `forRootAsync` rather than reading `process.env` directly.
 
-Set registration switches under `features` in both registration methods. Return runtime options such as secrets, roles and email callbacks from the factory.
+Declare capabilities, roles, permissions and OAuth scopes in the top-level `features` option for both entry points. Auth registers entities and enums synchronously through `DatabaseModule.forFeature()` and `GraphQLModule.forFeature()` before Nest runs `useFactory`. Keep secrets, URLs, mail callbacks and `buildAbility` in the factory.
 
 ## Full `AuthModule.forRootAsync` Example
 
@@ -36,9 +36,22 @@ const managerPermissions = [
   imports: [
     AuthModule.forRootAsync({
       features: {
-        workspace: true,
-        admin: true,
-        apiKey: { enabled: true, user: true, workspace: true, system: true },
+        user: {
+          roles: {
+            user: ["user-api-key:read", "user-api-key:write"] as const,
+          },
+        },
+        workspace: {
+          enabled: true,
+          permissions: managerPermissions,
+          roles: {
+            owner: managerPermissions,
+            admin: managerPermissions,
+            member: memberPermissions,
+          },
+        },
+        admin: { enabled: true },
+        apiKey: { user: { enabled: true }, workspace: { enabled: true }, system: { enabled: true } },
       },
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -50,19 +63,10 @@ const managerPermissions = [
           baseURL: appUrl,
           trustedOrigins: [appUrl],
           user: {
-            roles: {
-              user: ["user-api-key:read", "user-api-key:write"] as const,
-            },
             changeEmail: { enabled: true },
             deleteUser: { enabled: true },
           },
           workspace: {
-            permissions: managerPermissions,
-            roles: {
-              owner: managerPermissions,
-              admin: managerPermissions,
-              member: memberPermissions,
-            },
             sendWorkspaceInvitationEmail: async ({
               id,
               email,
@@ -134,28 +138,30 @@ The default mount leaves `/auth/login` available to the UI. With `app.setGlobalP
 
 ## Feature Switches & Entity Registration
 
+User identity is always enabled. Omit `features.user` to use the built-in roles and permissions. Optional features require `enabled: true`. Enable each API key owner independently.
+
 `AuthModule` registers only the MikroORM entities, GraphQL types/enums/resolvers, and domain services needed by your enabled feature flags:
 
 | Feature Switch                                          | Default   | Entities Registered                                   | Capabilities Unlocked                                                                                                                                                                    |
 | ------------------------------------------------------- | --------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| _(Core)_                                                | Always on | `User`, `Account`, `Session`, `Verification`          | `AuthResolver`, `UserResolver`, `SessionResolver`, `AuthService`, `UserService`, `SessionService`, `AccountService`.                                                                     |
-| `features.workspace`                                    | `false`   | `Workspace`, `WorkspaceMember`, `WorkspaceInvitation` | Multi-tenant workspace resolution, member & invitation GraphQL APIs, `WorkspaceService`, `WorkspaceMemberService`, `WorkspaceInvitationService`, and `workspace:*` platform permissions. |
-| `features.oauthProvider`                                | `false`   | `jwk`, `oauth_*`                                      | Requires `features.workspace`. Enables workspace OAuth authorization and CIMD.                                                                                                           |
-| `features.admin`                                        | `false`   | `SystemAccount`                                       | `AdminUserResolver`, `AdminSessionResolver`, `SystemAccountResolver`, `AdminUserService`, `SystemAccountService`, and user impersonation.                                                |
-| `features.apiKey.enabled` + `features.apiKey.user`      | `false`   | `ApiKey`                                              | Personal `user_` API key authentication, `UserApiKeyResolver`, and `UserApiKeyService`.                                                                                                  |
-| `features.apiKey.enabled` + `features.apiKey.workspace` | `false`   | `ApiKey` (requires `features.workspace: true`)        | Workspace `ws_` API key authentication, `WorkspaceApiKeyResolver`, `WorkspaceApiKeyConnectionResolver`, and `WorkspaceApiKeyService`.                                                    |
-| `features.apiKey.enabled` + `features.apiKey.system`    | `false`   | `ApiKey`, `SystemAccount`                             | Platform `sys_` API key authentication. Issuing and managing `SystemApiKey` records via `SystemApiKeyService` / `SystemApiKeyResolver` additionally requires `features.admin: true`.     |
+| `features.user`                                                | Always on | `User`, `Account`, `Session`, `Verification`          | `AuthResolver`, `UserResolver`, `SessionResolver`, `AuthService`, `UserService`, `SessionService`, `AccountService`.                                                                     |
+| `features.workspace.enabled`                                    | `false`   | `Workspace`, `WorkspaceMember`, `WorkspaceInvitation` | Multi-tenant workspace resolution, member & invitation GraphQL APIs, `WorkspaceService`, `WorkspaceMemberService`, `WorkspaceInvitationService`, and `workspace:*` platform permissions. |
+| `features.oauthProvider.enabled`                                | `false`   | `jwk`, `oauth_*`                                      | Requires `features.workspace.enabled`. Enables workspace OAuth authorization and CIMD.                                                                                                           |
+| `features.admin.enabled`                                        | `false`   | `SystemAccount`                                       | `AdminUserResolver`, `AdminSessionResolver`, `SystemAccountResolver`, `AdminUserService`, `SystemAccountService`, and user impersonation.                                                |
+| `features.apiKey.user.enabled`      | `false`   | `ApiKey`                                              | Personal `user_` API key authentication, `UserApiKeyResolver`, and `UserApiKeyService`.                                                                                                  |
+| `features.apiKey.workspace.enabled` | `false`   | `ApiKey` (requires `features.workspace.enabled`)        | Workspace `ws_` API key authentication, `WorkspaceApiKeyResolver`, `WorkspaceApiKeyConnectionResolver`, and `WorkspaceApiKeyService`.                                                    |
+| `features.apiKey.system.enabled`    | `false`   | `ApiKey`, `SystemAccount`                             | Platform `sys_` API key authentication. Issuing and managing `SystemApiKey` records via `SystemApiKeyService` / `SystemApiKeyResolver` additionally requires `features.admin.enabled`.     |
 
 ## Workspace OAuth authorization (`oauthProvider`)
 
-Enable `features.workspace` and `features.oauthProvider` to issue workspace access tokens for the application. The separate `providers` option configures sign-in through external identity providers.
+Enable `features.workspace.enabled` and `features.oauthProvider.enabled` to issue workspace access tokens for the application. The separate `providers` option configures sign-in through external identity providers.
 
 - `oauthProvider.resources` defaults to `[]`. The issuer starts with no resources and rejects authorization requests with `invalid_target` until a resource is registered. In the project manager, `MastraMcpModule` registers the only resource, `${APP_URL}/mcp`. Its access tokens cannot authorize GraphQL or Agent requests. Feature modules can append resources with `AuthModule.forFeature({ oauthProvider: { resources } })`. The feature import also exposes the shared auth services. A feature can supply a controller path such as `/tools`. Auth applies the Nest global prefix and its exclusions to that path and resolves it against the app origin.
 - Each entry accepts a full URL or an `OAuthResourceOptions` object with a required `identifier` and optional `name`, `accessTokenTtl`, `refreshTokenTtl` and `allowedScopes`. Lifetimes in seconds can shorten the global limits. Resource scopes are limited to delegable permissions and `offline_access`. Include `offline_access` when restricting scopes if clients need refresh tokens.
 - Use a distinct path for each resource and HTTPS except on loopback. Requests use the longest matching path at a segment boundary. Request one resource per grant. For example, registering `https://app.example/api/mcp` publishes metadata at `/.well-known/oauth-protected-resource/api/mcp`. A token for the site root cannot access that endpoint.
 - Clients must send the matching `resource` in the authorization request. Omitting it returns `invalid_target`. Use `prompt=login` or `max_age=0` to require a new sign-in.
 - `oauthProvider.consentPage` defaults to `/oauth/consent` on `APP_URL`, falling back to the auth origin. Override it with the full URL of your workspace consent page.
-- Use `oauthProvider.allowedPermissions` to limit the workspace permissions users can delegate. Optionally set `oauthProvider.defaultPermissions` to a subset for the initial authorization challenge.
+- Use `features.oauthProvider.allowedPermissions` to limit the workspace permissions users can delegate. Optionally set `features.oauthProvider.defaultPermissions` to a subset for the initial authorization challenge.
 
 Register `JwtModule.forRoot()` once in the root module and apply migrations for the `jwk` and `oauth_*` tables. If a frontend server handles `APP_URL`, proxy `/api/auth/*`, `/.well-known/*` and any enabled endpoints such as `/graphql` and `/mcp` to the backend. Adjust these paths to match your global prefix and auth base path.
 
@@ -254,6 +260,10 @@ export function createAuthProviders(
 
 ## Role & Permission Catalog Merging
 
+Each Nest application builds its GraphQL enums from its own Auth configuration. Applications in the same process can expose different roles and permissions under the same GraphQL type names. If they write SDL files, give each application a separate `autoSchemaFile` path.
+
+Use `@Field(() => WorkspaceRole)` on a `string` property. The exported `WorkspaceRole` is a GraphQL type reference. To check whether the current application defines a role, inject `WorkspaceMemberService` and call `isRoleDefined(role)`. This checks catalog membership only. Authorization still depends on the current principal.
+
 ### Permission & Role Shape (`AuthModuleRoles`)
 
 Role names and both parts of a permission follow `KebabCaseIdentifier`. Start with a lowercase ASCII letter and use lowercase ASCII letters or digits, with single hyphens only between groups. Role names also exclude `true`, `false` and `null`.
@@ -271,12 +281,12 @@ const roles: AuthModuleRoles = {
 };
 ```
 
-3. **Catalog validation**: Every custom permission referenced inside `user.roles` or `workspace.roles` **must** also appear in `user.permissions` or `workspace.permissions` respectively (startup validation throws if a role references an undeclared permission).
+3. **Catalog validation**: Every custom permission referenced inside `features.user.roles` or `features.workspace.roles` **must** also appear in `features.user.permissions` or `features.workspace.permissions` respectively (startup validation throws if a role references an undeclared permission).
 4. **Additive merging with built-in defaults**:
-   - `user.permissions` is merged with `DEFAULT_USER_PERMISSIONS`; `workspace.permissions` is merged with `DEFAULT_WORKSPACE_PERMISSIONS`.
-   - **Same-name roles extend built-in roles**: Specifying `roles: { owner: ["issue:manage"] }` under `workspace` **adds** `"issue:manage"` to `owner`'s 12 built-in workspace permissions rather than replacing them. Adding `"user-api-key:read"` to `user.roles.user` preserves `"workspace:create"`.
+   - `features.user.permissions` is merged with `DEFAULT_USER_PERMISSIONS`; `features.workspace.permissions` is merged with `DEFAULT_WORKSPACE_PERMISSIONS`.
+   - **Same-name roles extend built-in roles**: Specifying `roles: { owner: ["issue:manage"] }` under `features.workspace` **adds** `"issue:manage"` to `owner`'s 12 built-in workspace permissions rather than replacing them. Adding `"user-api-key:read"` to `features.user.roles.user` preserves `"workspace:create"`.
    - New role names (such as `reviewer` or `support`) start with only the permissions you list in their array.
-   - Configure default role assignments via `user.defaultRole` (default `"user"`), `user.adminRoles` (default `["admin"]`), `workspace.defaultRole` (default `"member"`), and `workspace.creatorRole` (default `"owner"`).
+   - Configure default role assignments via `features.user.defaultRole` (default `"user"`), `features.user.adminRoles` (default `["admin"]`), `features.workspace.defaultRole` (default `"member"`), and `features.workspace.creatorRole` (default `"owner"`).
 
 ## Built-In Permissions Reference (35 Total)
 
@@ -284,7 +294,7 @@ const roles: AuthModuleRoles = {
 
 ### Platform User Permissions (23)
 
-> **Note:** The 4 `workspace:*` platform permissions below are active in the user catalog only when `features.workspace: true`. The **System Account** column marks the **6 platform permissions** supported by `SystemAccount` and `SystemApiKey`.
+> **Note:** The 4 `workspace:*` platform permissions below are active in the user catalog only when `features.workspace.enabled`. The **System Account** column marks the **6 platform permissions** supported by `SystemAccount` and `SystemApiKey`.
 
 | Permission                     | GraphQL Enum Value              | Default User Roles | Allowed on `SystemAccount` | Description                                                                                              |
 | ------------------------------ | ------------------------------- | ------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -314,7 +324,7 @@ const roles: AuthModuleRoles = {
 
 ### Workspace Permissions (12)
 
-Active when `features.workspace: true` and scoped exclusively to the verified `@AuthWorkspace()`:
+Active when `features.workspace.enabled` and scoped exclusively to the verified `@AuthWorkspace()`:
 
 | Permission                         | GraphQL Enum Value                  | Default Workspace Roles    | Description                                                                                                                      |
 | ---------------------------------- | ----------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |

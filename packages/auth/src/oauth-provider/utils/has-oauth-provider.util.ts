@@ -7,12 +7,12 @@ import type { ResolvedOAuthProviderOptions } from "../types/resolved-oauth-provi
  * @returns Whether the provider is configured for HTTP requests.
  */
 export function hasOAuthProvider(
-  options: AuthModuleOptions,
+  options?: AuthModuleOptions,
 ): options is AuthModuleOptions & {
   oauthProvider: ResolvedOAuthProviderOptions;
 } {
   return !!(
-    options.features?.oauthProvider &&
+    options?.features?.oauthProvider?.enabled &&
     options.oauthProvider?.resources?.every(
       (entry) => typeof entry !== "string",
     ) &&

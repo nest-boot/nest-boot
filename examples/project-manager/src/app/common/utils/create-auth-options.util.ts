@@ -13,16 +13,7 @@ import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
-const memberPermissions = [
-  'project-management:read',
-  'project-management:write',
-] as const;
-
-const projectManagementPermissions = [
-  ...memberPermissions,
-  'issue:manage',
-  'project:manage',
-] as const;
+import type { projectManagementPermissions } from '../constants/auth.constants.js';
 
 /**
  * Builds authentication options and workspace authorization policy.
@@ -74,15 +65,8 @@ export function createAuthOptions(
       }
     },
 
-    oauthProvider: {
-      allowedPermissions: memberPermissions,
-      defaultPermissions: ['project-management:read'],
-    },
     trustedOrigins: [appUrl],
     user: {
-      roles: {
-        user: ['user-api-key:read', 'user-api-key:write'] as const,
-      },
       changeEmail: {
         enabled: true,
       },
@@ -91,12 +75,6 @@ export function createAuthOptions(
       },
     },
     workspace: {
-      permissions: projectManagementPermissions,
-      roles: {
-        owner: projectManagementPermissions,
-        admin: projectManagementPermissions,
-        member: memberPermissions,
-      },
       sendWorkspaceInvitationEmail: async ({
         email,
         id,

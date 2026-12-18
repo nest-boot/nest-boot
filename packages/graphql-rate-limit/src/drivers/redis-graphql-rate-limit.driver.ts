@@ -4,10 +4,10 @@ import type { GraphQLRateLimitDriverInput } from "../interfaces/graphql-rate-lim
 import type { GraphQLRateLimitDriverResult } from "../interfaces/graphql-rate-limit-driver-result.interface.js";
 import { GraphQLRateLimitDriver } from "./graphql-rate-limit.driver.js";
 
-const REDIS_COMMAND = "GRAPHQL_RATE_LIMIT";
+const REDIS_COMMAND = "GRAPHQL_RATE_LIMIT_ADJUST";
 
 interface RedisRateLimitClient {
-  GRAPHQL_RATE_LIMIT(
+  [REDIS_COMMAND](
     key: string,
     maximumAvailable: number,
     restoreRate: number,
@@ -61,7 +61,7 @@ export class RedisGraphQLRateLimitDriver extends GraphQLRateLimitDriver {
           redis.call("HSET", bucketKey, "currentlyAvailable", currentlyAvailable)
         end
 
-        local nextAvailable = currentlyAvailable - points
+        local nextAvailable = currentlyAvailable + points
         if nextAvailable >= 0 then
           currentlyAvailable = math.min(maximumAvailable, nextAvailable)
           redis.call("HSET", bucketKey, "currentlyAvailable", currentlyAvailable)
@@ -74,16 +74,16 @@ export class RedisGraphQLRateLimitDriver extends GraphQLRateLimitDriver {
   }
 
   /**
-   * Applies an atomic Redis bucket update.
-   * @param input - Bucket key, limits, and points to consume or restore
-   * @returns The bucket state after the update
+   * Applies an atomic Redis bucket adjustment.
+   * @param input - Bucket key, limits, and signed change in available points
+   * @returns The bucket state after the adjustment
    */
-  async update(
+  async adjust(
     input: GraphQLRateLimitDriverInput,
   ): Promise<GraphQLRateLimitDriverResult> {
     const [blocked, currentlyAvailable] = await (
       this.redis as unknown as RedisRateLimitClient
-    ).GRAPHQL_RATE_LIMIT(
+    )[REDIS_COMMAND](
       input.key,
       input.maximumAvailable,
       input.restoreRate,

@@ -10,7 +10,6 @@ import { ApplicationConfig } from "@nestjs/core";
 
 import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
-import { withAuthTestFeatures } from "../test/fixtures/enabled-auth-features.fixture.js";
 import { AdminUserService } from "./admin/services/admin-user.service.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.constants.js";
 import { AuthCoreModule } from "./auth-core.module.js";
@@ -19,6 +18,7 @@ import {
   authEntityMap,
   workspaceEntityMap,
 } from "./core/constants/auth-entity-map.constants.js";
+import type { AuthFeatureOptions } from "./core/interfaces/auth-feature-options.interface.js";
 import { AuthContextService } from "./core/services/auth-context.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
 import * as authExports from "./index.js";
@@ -71,6 +71,23 @@ function getAuthProvider(): FactoryProvider {
   };
 }
 
+/**
+ * Boots the adapter and request context with the same feature catalog.
+ * @param features - Application declarations under test.
+ */
+function createAuthWithFeatures(features: AuthFeatureOptions) {
+  const options = { secret, features };
+  const orm = { em: {} };
+  getAuthProvider().useFactory(
+    options,
+    orm,
+    undefined,
+    undefined,
+    undefined,
+    createTestAuthContext(orm.em, options),
+  );
+}
+
 const { mockBetterAuth, mockGenericOAuth, mockMikroOrmAdapter } = vi.hoisted(
   () => ({
     mockBetterAuth: vi.fn((options) => ({
@@ -118,20 +135,10 @@ describe("AuthModule", () => {
     );
   });
 
-  it.each([undefined, false])(
+  it.each([undefined, { enabled: false }])(
     "uses only base adapter models when workspace is %j",
     (workspace) => {
-      getAuthProvider().useFactory(
-        { secret, features: { workspace } },
-        { em: {} },
-        undefined,
-        undefined,
-        undefined,
-        createTestAuthContext({ em: {} }?.em, {
-          secret,
-          features: { workspace },
-        }),
-      );
+      createAuthWithFeatures({ workspace });
       expect(mockMikroOrmAdapter).toHaveBeenCalledWith(
         expect.objectContaining({ entities: authEntityMap }),
       );
@@ -139,72 +146,15 @@ describe("AuthModule", () => {
     },
   );
 
-  it("rejects the removed apiKey.member configuration with its replacement path", () => {
-    expect(() =>
-      getAuthProvider().useFactory(
-        {
-          features: { apiKey: { enabled: true } },
-          secret,
-          apiKey: { member: { enabled: true } },
-        },
-        { em: {} },
-        undefined,
-        undefined,
-        undefined,
-        createTestAuthContext({ em: {} }?.em, {
-          features: { apiKey: { enabled: true } },
-          secret,
-          apiKey: { member: { enabled: true } },
-        }),
-      ),
-    ).toThrow("apiKey.member has been removed; use apiKey.workspace");
-  });
   it("rejects member API-key configuration without enabled workspace features", () => {
-    expect(() =>
-      getAuthProvider().useFactory(
-        { features: { apiKey: { enabled: true, workspace: true } }, secret },
-        { em: {} },
-        undefined,
-        undefined,
-        undefined,
-        createTestAuthContext({ em: {} }?.em, {
-          features: { apiKey: { enabled: true, workspace: true } },
-          secret,
-        }),
-      ),
-    ).toThrow("features.apiKey.workspace requires features.workspace: true");
-    expect(mockBetterAuth).not.toHaveBeenCalled();
-  });
-
-  it("rejects the removed system-account key configuration with its replacement path", () => {
-    expect(() =>
-      getAuthProvider().useFactory(
-        { secret, apiKey: { systemAccount: { enabled: true } } },
-        { em: {} },
-        undefined,
-        undefined,
-        undefined,
-        createTestAuthContext({ em: {} }?.em, {
-          secret,
-          apiKey: { systemAccount: { enabled: true } },
-        }),
-      ),
-    ).toThrow("apiKey.systemAccount has been removed; use apiKey.system");
+    expect(() => {
+      createAuthWithFeatures({ apiKey: { workspace: { enabled: true } } });
+    }).toThrow("features.apiKey.workspace requires features.workspace.enabled");
     expect(mockBetterAuth).not.toHaveBeenCalled();
   });
 
   it("accepts system authentication without enabling administrative APIs", () => {
-    getAuthProvider().useFactory(
-      { features: { apiKey: { enabled: true, system: true } }, secret },
-      { em: {} },
-      undefined,
-      undefined,
-      undefined,
-      createTestAuthContext({ em: {} }?.em, {
-        features: { apiKey: { enabled: true, system: true } },
-        secret,
-      }),
-    );
+    createAuthWithFeatures({ apiKey: { system: { enabled: true } } });
     expect(mockBetterAuth).toHaveBeenCalledOnce();
   });
   it("should create better-auth with validated options and MikroORM adapter", () => {
@@ -217,13 +167,13 @@ describe("AuthModule", () => {
       sendMail: vi.fn(),
     } as unknown as Mailer;
     const auth = authProvider.useFactory(
-      { features: { workspace: true }, secret },
+      { features: { workspace: { enabled: true } }, secret },
       orm,
       mailer,
       undefined,
       undefined,
       createTestAuthContext(orm?.em, {
-        features: { workspace: true },
+        features: { workspace: { enabled: true } },
         secret,
       }),
     );
@@ -302,7 +252,7 @@ describe("AuthModule", () => {
     process.env.APP_NAME = "Environment app";
     process.env.AUTH_URL = "https://environment.example.com";
     const options = {
-      features: { workspace: true },
+      features: { workspace: { enabled: true } },
       secret,
       appName: "Configured app",
       baseURL: "https://configured.example.com",
@@ -367,31 +317,13 @@ describe("AuthModule", () => {
     );
   });
   it("preserves hyphenated lifecycle roles in the auth adapter configuration", () => {
-    const authProvider = getAuthProvider();
-    authProvider.useFactory(
-      {
-        features: { workspace: true },
-        secret,
-        user: {
-          roles: { "super-admin": ["user:read"] },
-          defaultRole: "super-admin",
-          adminRoles: ["super-admin"],
-        },
+    createAuthWithFeatures({
+      user: {
+        roles: { "super-admin": ["user:read"] },
+        defaultRole: "super-admin",
+        adminRoles: ["super-admin"],
       },
-      { em: {} },
-      undefined,
-      undefined,
-      undefined,
-      createTestAuthContext({ em: {} }?.em, {
-        features: { workspace: true },
-        secret,
-        user: {
-          roles: { "super-admin": ["user:read"] },
-          defaultRole: "super-admin",
-          adminRoles: ["super-admin"],
-        },
-      }),
-    );
+    });
     expect(mockBetterAuth).toHaveBeenCalledWith(
       expect.objectContaining({
         database: expect.objectContaining({
@@ -401,69 +333,60 @@ describe("AuthModule", () => {
     );
   });
   it.each([
-    { apiKey: {} },
+    { features: { apiKey: {} } },
     {
-      apiKey: {
-        user: {
-          allowedPermissions: ["user:read", "workspace:update"],
-          defaultPermissions: ["workspace:update"],
-        },
-        workspace: {
-          allowedPermissions: ["workspace:update"],
-          defaultPermissions: ["workspace:update"],
+      features: {
+        apiKey: {
+          user: {
+            enabled: true,
+            allowedPermissions: ["user:read", "workspace:update"],
+            defaultPermissions: ["workspace:update"],
+          },
+          workspace: {
+            enabled: true,
+            allowedPermissions: ["workspace:update"],
+            defaultPermissions: ["workspace:update"],
+          },
         },
       },
     },
     {
-      apiKey: {
-        user: { allowedPermissions: ["user:read"] },
-        workspace: { allowedPermissions: [] },
+      features: {
+        apiKey: {
+          user: { enabled: true, allowedPermissions: ["user:read"] },
+          workspace: { enabled: true, allowedPermissions: [] },
+        },
       },
     },
     {
-      apiKey: {
-        user: { defaultPermissions: ["user:read", "workspace-member:invite"] },
-        workspace: { defaultPermissions: ["workspace:update"] },
+      features: {
+        apiKey: {
+          user: {
+            enabled: true,
+            defaultPermissions: ["user:read", "workspace-member:invite"],
+          },
+          workspace: {
+            enabled: true,
+            defaultPermissions: ["workspace:update"],
+          },
+        },
       },
     },
   ])(
-    "accepts lowercase permission catalogs with API-key options $apiKey",
-    ({ apiKey }) => {
-      const authProvider = getAuthProvider();
-      expect(() =>
-        authProvider.useFactory(
-          {
-            features: { workspace: true },
-            secret,
-            user: {
-              permissions: ["user:read", "report:export"],
-              roles: { user: [], admin: ["user:read"] },
-            },
-            workspace: {
-              permissions: ["workspace:update"],
-              roles: { owner: ["workspace:update"], member: [] },
-            },
-            apiKey,
-          },
-          { em: {} },
-          undefined,
-          undefined,
-          undefined,
-          createTestAuthContext({ em: {} }?.em, {
-            features: { workspace: true },
-            secret,
-            user: {
-              permissions: ["user:read", "report:export"],
-              roles: { user: [], admin: ["user:read"] },
-            },
-            workspace: {
-              permissions: ["workspace:update"],
-              roles: { owner: ["workspace:update"], member: [] },
-            },
-            apiKey,
-          }),
-        ),
-      ).not.toThrow();
+    "accepts lowercase permission catalogs with API-key options $features.apiKey",
+    ({ features: { apiKey } }) => {
+      createAuthWithFeatures({
+        user: {
+          permissions: ["user:read", "report:export"],
+          roles: { user: [], admin: ["user:read"] },
+        },
+        workspace: {
+          enabled: true,
+          permissions: ["workspace:update"],
+          roles: { owner: ["workspace:update"], member: [] },
+        },
+        apiKey,
+      });
       expect(mockBetterAuth).toHaveBeenCalledOnce();
     },
   );
@@ -471,9 +394,11 @@ describe("AuthModule", () => {
     [
       "user",
       {
-        user: {
-          permissions: ["user:read"],
-          roles: { admin: ["unknown:delete"] },
+        features: {
+          user: {
+            permissions: ["user:read"],
+            roles: { admin: ["unknown:delete"] },
+          },
         },
       },
       'Role "admin" contains unknown user permissions: unknown:delete',
@@ -481,10 +406,12 @@ describe("AuthModule", () => {
     [
       "workspace",
       {
-        features: { workspace: true },
-        workspace: {
-          permissions: ["workspace:update"],
-          roles: { owner: ["unknown:delete"] },
+        features: {
+          workspace: {
+            enabled: true,
+            permissions: ["workspace:update"],
+            roles: { owner: ["unknown:delete"] },
+          },
         },
       },
       'Role "owner" contains unknown workspace permissions: unknown:delete',
@@ -492,32 +419,12 @@ describe("AuthModule", () => {
   ])(
     "rejects %s roles outside their permission catalog",
     (_, config, error) => {
-      const authProvider = getAuthProvider();
-      expect(() =>
-        authProvider.useFactory(
-          withAuthTestFeatures({
-            features: { workspace: true },
-            secret,
-            ...config,
-          }),
-          {
-            em: {},
-          },
-          undefined,
-          undefined,
-          undefined,
-          createTestAuthContext(
-            {
-              em: {},
-            }?.em,
-            withAuthTestFeatures({
-              features: { workspace: true },
-              secret,
-              ...config,
-            }),
-          ),
-        ),
-      ).toThrow(error);
+      expect(() => {
+        createAuthWithFeatures({
+          workspace: { enabled: true },
+          ...config.features,
+        });
+      }).toThrow(error);
       expect(mockBetterAuth).not.toHaveBeenCalled();
     },
   );
@@ -525,152 +432,130 @@ describe("AuthModule", () => {
     [
       "user defaultRole",
       {
-        user: {
-          defaultRole: "customer",
-          permissions: [],
-          roles: { user: [] },
+        features: {
+          user: {
+            defaultRole: "customer",
+            permissions: [],
+            roles: { user: [] },
+          },
         },
       },
-      'user.defaultRole references unknown role "customer"',
+      'features.user.defaultRole references unknown role "customer"',
     ],
     [
       "user adminRoles",
       {
-        user: {
-          adminRoles: ["administrator"],
-          permissions: [],
-          roles: { admin: [], user: [] },
+        features: {
+          user: {
+            adminRoles: ["administrator"],
+            permissions: [],
+            roles: { admin: [], user: [] },
+          },
         },
       },
-      'user.adminRoles references unknown role "administrator"',
+      'features.user.adminRoles references unknown role "administrator"',
     ],
     [
       "workspace defaultRole",
       {
-        features: { workspace: true },
-        workspace: {
-          defaultRole: "viewer",
-          permissions: [],
-          roles: { member: [], owner: [] },
+        features: {
+          workspace: {
+            enabled: true,
+            defaultRole: "viewer",
+            permissions: [],
+            roles: { member: [], owner: [] },
+          },
         },
       },
-      'workspace.defaultRole references unknown role "viewer"',
+      'features.workspace.defaultRole references unknown role "viewer"',
     ],
     [
       "workspace creatorRole",
       {
-        features: { workspace: true },
-        workspace: {
-          creatorRole: "creator",
-          permissions: [],
-          roles: { member: [], owner: [] },
+        features: {
+          workspace: {
+            enabled: true,
+            creatorRole: "creator",
+            permissions: [],
+            roles: { member: [], owner: [] },
+          },
         },
       },
-      'workspace.creatorRole references unknown role "creator"',
+      'features.workspace.creatorRole references unknown role "creator"',
     ],
   ])("rejects an unknown %s", (_, config, error) => {
-    const authProvider = getAuthProvider();
-    expect(() =>
-      authProvider.useFactory(
-        withAuthTestFeatures({
-          features: { workspace: true },
-          secret,
-          ...config,
-        }),
-        {
-          em: {},
-        },
-        undefined,
-        undefined,
-        undefined,
-        createTestAuthContext(
-          {
-            em: {},
-          }?.em,
-          withAuthTestFeatures({
-            features: { workspace: true },
-            secret,
-            ...config,
-          }),
-        ),
-      ),
-    ).toThrow(error);
+    expect(() => {
+      createAuthWithFeatures({
+        workspace: { enabled: true },
+        ...config.features,
+      });
+    }).toThrow(error);
     expect(mockBetterAuth).not.toHaveBeenCalled();
   });
   it.each([
     [
       "user-only defaults that cannot be applied to member keys",
       {
-        apiKey: {
-          user: { defaultPermissions: ["user:read"] },
-          workspace: { defaultPermissions: ["user:read"] },
+        features: {
+          apiKey: {
+            user: { enabled: true, defaultPermissions: ["user:read"] },
+            workspace: { enabled: true, defaultPermissions: ["user:read"] },
+          },
         },
       },
-      "apiKey.workspace.defaultPermissions contains unknown permissions: user:read",
+      "features.apiKey.workspace.defaultPermissions contains unknown permissions: user:read",
     ],
     [
       "allowed permissions outside the configured catalogs",
       {
-        apiKey: {
-          user: { allowedPermissions: ["unknown:read"] },
-          workspace: { allowedPermissions: ["unknown:read"] },
+        features: {
+          apiKey: {
+            user: { enabled: true, allowedPermissions: ["unknown:read"] },
+            workspace: { enabled: true, allowedPermissions: ["unknown:read"] },
+          },
         },
       },
-      "apiKey.user.allowedPermissions contains unknown permissions: unknown:read",
+      "features.apiKey.user.allowedPermissions contains unknown permissions: unknown:read",
     ],
     [
       "default permissions outside the configured catalogs",
       {
-        apiKey: {
-          user: { defaultPermissions: ["unknown:read"] },
-          workspace: { defaultPermissions: ["unknown:read"] },
+        features: {
+          apiKey: {
+            user: { enabled: true, defaultPermissions: ["unknown:read"] },
+            workspace: { enabled: true, defaultPermissions: ["unknown:read"] },
+          },
         },
       },
-      "apiKey.user.defaultPermissions contains unknown permissions: unknown:read",
+      "features.apiKey.user.defaultPermissions contains unknown permissions: unknown:read",
     ],
     [
       "default permissions outside allowedPermissions",
       {
-        apiKey: {
-          user: {
-            allowedPermissions: ["workspace:update"],
-            defaultPermissions: ["workspace:delete"],
-          },
-          workspace: {
-            allowedPermissions: ["workspace:update"],
-            defaultPermissions: ["workspace:delete"],
+        features: {
+          apiKey: {
+            user: {
+              enabled: true,
+              allowedPermissions: ["workspace:update"],
+              defaultPermissions: ["workspace:delete"],
+            },
+            workspace: {
+              enabled: true,
+              allowedPermissions: ["workspace:update"],
+              defaultPermissions: ["workspace:delete"],
+            },
           },
         },
       },
-      "apiKey.user.defaultPermissions contains permissions outside apiKey.user.allowedPermissions: workspace:delete",
+      "features.apiKey.user.defaultPermissions contains permissions outside features.apiKey.user.allowedPermissions: workspace:delete",
     ],
   ])("rejects API-key %s", (_, config, error) => {
-    const authProvider = getAuthProvider();
-    expect(() =>
-      authProvider.useFactory(
-        withAuthTestFeatures({
-          features: { workspace: true },
-          secret,
-          ...config,
-        }),
-        {
-          em: {},
-        },
-        undefined,
-        undefined,
-        undefined,
-        createTestAuthContext(
-          {
-            em: {},
-          }?.em,
-          withAuthTestFeatures({
-            features: { workspace: true },
-            secret,
-            ...config,
-          }),
-        ),
-      ),
-    ).toThrow(error);
+    expect(() => {
+      createAuthWithFeatures({
+        workspace: { enabled: true },
+        ...config.features,
+      });
+    }).toThrow(error);
     expect(mockBetterAuth).not.toHaveBeenCalled();
   });
 });

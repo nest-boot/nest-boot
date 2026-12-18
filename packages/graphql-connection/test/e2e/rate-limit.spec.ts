@@ -25,6 +25,8 @@ import {
   type ConnectionResult,
   Count,
   type CountArgsInterface,
+  countPrecisionEnum,
+  orderDirectionEnum,
 } from "../../src/index.js";
 import { fixtureId } from "../fixture-id.js";
 
@@ -163,7 +165,7 @@ describe("Connection complexity over GraphQL HTTP", () => {
 
   it("reserves the requested rows, refunds unused rows, and counts subfields once", async () => {
     const driver = new MemoryGraphQLRateLimitDriver();
-    const update = vi.spyOn(driver, "update");
+    const adjust = vi.spyOn(driver, "adjust");
     const url = await startApp(
       GraphQLRateLimitModule.forRoot({
         driver,
@@ -226,7 +228,7 @@ describe("Connection complexity over GraphQL HTTP", () => {
     ];
 
     for (const { selection, books, requested, actual } of cases) {
-      update.mockClear();
+      adjust.mockClear();
       const response = await query(
         url,
         `{ owner(present: true) { ${selection} } }`,
@@ -238,19 +240,18 @@ describe("Connection complexity over GraphQL HTTP", () => {
           cost: { requestedQueryCost: requested, actualQueryCost: actual },
         },
       });
-      expect(update.mock.calls.map(([input]) => input.points)).toEqual([
-        requested,
-        -(requested - actual),
-      ]);
+      expect(adjust.mock.calls.map(([input]) => input.points)).toEqual(
+        requested === actual ? [-requested] : [-requested, requested - actual],
+      );
     }
 
-    update.mockClear();
+    adjust.mockClear();
     const rejected = await query(
       url,
       "{ owner(present: true) { books(first: 22) { edges { cursor } } } }",
     );
     expect(rejected.status).toBe(429);
-    expect(update).not.toHaveBeenCalled();
+    expect(adjust).not.toHaveBeenCalled();
   });
 
   it("uses the default query field cost and honors an explicit zero cost", async () => {
@@ -388,6 +389,9 @@ describe("Connection complexity over GraphQL HTTP", () => {
    */
   async function startApp(rateLimit?: DynamicModule): Promise<string> {
     const imports = [
+      GraphQLModule.forFeature({
+        enums: [countPrecisionEnum, orderDirectionEnum],
+      }),
       GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
     ];
     if (rateLimit) {

@@ -1,6 +1,6 @@
 ---
 name: nest-boot-maintainer
-description: Diagnose reproducible @nest-boot/* framework bugs, design hard vs. soft constraints across TypeScript types, fail-fast runtime guards, @nest-boot/eslint rules, AGENTS.md, and official docs, and author or maintain .agents/skills/* AI agent skills in the unified nest-boot/nest-boot repository. Use when investigating @nest-boot/* regressions or recurring AI agent footguns, deciding whether a convention belongs in ESLint/types/runtime vs. skills/docs, preparing sanitized Issues or PRs with Vitest tests and Changesets, or validating .agents/skills/*, snippets, and README tables.
+description: Classify @nest-boot/* contribution ownership, design hard vs. soft constraints across TypeScript types, fail-fast runtime guards, @nest-boot/eslint rules, AGENTS.md, and official docs, and author or maintain .agents/skills/* AI agent skills in the unified nest-boot/nest-boot repository. Use when triaging recurring AI agent footguns, deciding whether a convention belongs in ESLint/types/runtime vs. skills/docs, preparing sanitized Issues or PRs with Vitest tests and Changesets, or validating .agents/skills/*, snippets, and README tables.
 ---
 
 # Nest Boot Maintainer (Packages, Docs & `.agents/skills`)
@@ -29,7 +29,7 @@ Whenever a recurring developer or AI agent mistake surfaces, push the invariant 
 3. **Implement minimal root-cause fix**:
    - Branch from up-to-date `origin/main` (using an isolated worktree if the checkout is dirty).
    - Follow `@nest-boot/eslint/library` in `packages/*` (`src/index.ts`, `src/<name>.module.ts`, `src/<name>.module-definition.ts` using `ConfigurableModuleBuilder` `.setClassMethodName("forRoot").build({})` when `{}` is a valid default so zero-arg `.forRoot()` works in `AppModule`, role folders `types/`, `interfaces/`, `enums/`, `utils/`, `decorators/`, `factories/`, strict JSDoc `@param`/`@returns`/`@template`/`@throws {ErrorType}`).
-   - Add the smallest failing-then-passing test (`src/**/*.spec.ts` for unit, `src/**/*.spec-d.ts` for compile-time types, `test/integration/*.spec.ts`, or `test/e2e/*.spec.ts`).
+   - For a concrete defect, follow [nest-boot-bugfix](../nest-boot-bugfix/SKILL.md) to verify the regression before changing the implementation. See [nest-boot-testing](../nest-boot-testing/SKILL.md) for test design and execution.
    - Update `src/index.ts` exports, bilingual tutorials in `apps/docs/content/docs/`, and matching `.agents/skills/*` guidance whenever public APIs or recommended patterns change.
    - Add a Changeset (`pnpm changeset`) for publishable `packages/*` changes (or `pnpm changeset --empty` when explicitly needed for non-release changes).
 4. **Verify against CI**: Follow [Repository & Skill Validation Workflow](references/repository-workflow.md) and report honest command results (explicitly listing any service-dependent E2E checks skipped due to unavailable local PostgreSQL/Redis/S3/Mailpit).

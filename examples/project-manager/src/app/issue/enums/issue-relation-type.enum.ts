@@ -1,4 +1,4 @@
-import { registerEnumType } from '@nest-boot/graphql';
+import type { GraphQLEnumOptions } from '@nest-boot/graphql';
 
 export enum IssueRelationType {
   BLOCKS = 'BLOCKS',
@@ -6,7 +6,9 @@ export enum IssueRelationType {
   RELATED = 'RELATED',
 }
 
-registerEnumType(IssueRelationType, {
+/** GraphQL documentation for IssueRelationType. */
+export const issueRelationTypeEnum = {
+  type: IssueRelationType,
   name: 'IssueRelationType',
   description: 'The type of relationship between two issues.',
   valuesMap: {
@@ -23,4 +25,4 @@ registerEnumType(IssueRelationType, {
         'Symmetric non-directional link between two related issues, stored canonically by UUID order.',
     },
   },
-});
+} satisfies GraphQLEnumOptions;
