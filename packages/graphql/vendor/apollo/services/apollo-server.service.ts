@@ -85,7 +85,7 @@ export class ApolloServerService implements OnModuleDestroy {
     }
 
     this.wrapContextResolver(options);
-    this.wrapFormatErrorFn(options);
+    this.wrapFormatErrorFn(options, config.debug === false, transformError);
     const plugins = [
       // Check the transport before operation hooks can reserve a budget.
       createSubscriptionPlugin(transformError),
@@ -147,21 +147,18 @@ export class ApolloServerService implements OnModuleDestroy {
     // Only match the exact path covered by the application's route middleware.
     app.all(path, (req, res, next) => {
       const eventStream = "text/event-stream; charset=utf-8";
-      const accepted = req.headers.accept
-        ?.toLowerCase()
-        .includes("text/event-stream")
-        ? req.accepts(
-            "application/json",
-            "application/graphql-response+json",
-            eventStream,
-          )
-        : undefined;
-      if (accepted === false) {
+      // Match Apollo's JSON representations before a mutation can have side effects.
+      const accepted = req.accepts(
+        "application/json; charset=utf-8",
+        "application/graphql-response+json; charset=utf-8",
+        "application/json; callbackSpec=1.0; charset=utf-8",
+        eventStream,
+      );
+      if (accepted === false && req.method === "POST") {
         res.sendStatus(406);
         return;
       }
       if (accepted === eventStream) {
-        // Apollo checks Accept after execution, which is too late for mutations.
         if (!handleSubscription || req.method !== "POST") {
           res.sendStatus(406);
           return;
@@ -289,79 +286,75 @@ export class ApolloServerService implements OnModuleDestroy {
     };
   }
 
-  private wrapFormatErrorFn(options: GraphQLModuleOptions) {
-    if (options.autoTransformHttpErrors === false) {
-      return;
-    }
-    if (options.formatError) {
-      const origFormatError = options.formatError;
-      const transformHttpErrorFn = this.createTransformHttpErrorFn();
-      options.formatError = (
-        formattedError: GraphQLFormattedError,
-        err: any,
-      ) => {
-        formattedError = transformHttpErrorFn(
-          formattedError,
-          err,
-        ) as GraphQLError;
-        return origFormatError(formattedError, err);
-      };
-    } else {
-      options.formatError = this.createTransformHttpErrorFn();
-    }
+  private wrapFormatErrorFn(
+    options: GraphQLModuleOptions,
+    maskErrors: boolean,
+    transformError: (error: Error) => GraphQLError,
+  ) {
+    const format = options.formatError;
+    options.formatError = (formatted, original) => {
+      const cause = unwrapResolverError(original);
+      // Property getters and promises can fail outside Nest's resolver pipeline.
+      // Preserve explicit GraphQL errors and request validation errors.
+      if (
+        maskErrors &&
+        formatted.path &&
+        cause instanceof Error &&
+        !(cause instanceof GraphQLError) &&
+        (!(cause instanceof HttpException) || cause.getStatus() >= 500)
+      ) {
+        const { message, extensions } = transformError(cause);
+        formatted = { ...formatted, message, extensions };
+      } else if (
+        options.autoTransformHttpErrors !== false &&
+        cause instanceof HttpException
+      ) {
+        formatted = this.transformHttpError(formatted, cause);
+      }
+      return format ? format(formatted, original) : formatted;
+    };
   }
 
-  private createTransformHttpErrorFn() {
-    return (
-      formattedError: GraphQLFormattedError,
-      originalError: any,
-    ): GraphQLFormattedError => {
-      const exceptionRef = unwrapResolverError(originalError);
-      // Check the class, not the shape: errors thrown by HTTP clients (e.g.
-      // superagent) also have "status" and "response.statusCode", but their
-      // "response" holds the outbound request (headers included) and must
-      // never be sent to the client.
-      if (!(exceptionRef instanceof HttpException)) {
-        return formattedError;
-      }
+  private transformHttpError(
+    formattedError: GraphQLFormattedError,
+    exceptionRef: HttpException,
+  ): GraphQLFormattedError {
+    let error: GraphQLError;
 
-      let error: GraphQLError;
-
-      const httpStatus = exceptionRef.getStatus();
-      let message = exceptionRef.message;
-      let response = exceptionRef.getResponse();
-      // An Error given as the response (e.g. "new BadGatewayException(err)")
-      // is not meant for the client: its properties may hold, for instance,
-      // the outbound request of an HTTP client error. As the HTTP adapters
-      // do, send the standard message and body of the status instead.
-      if (response instanceof Error) {
-        message = STATUS_CODES[httpStatus] ?? "Error";
-        response = { statusCode: httpStatus, message };
-      }
-      if (httpStatus in apolloPredefinedExceptions) {
-        error = new GraphQLError(message, {
-          path: formattedError.path,
-          extensions: {
-            ...formattedError.extensions,
-            code: apolloPredefinedExceptions[httpStatus],
-          },
-        });
-      } else {
-        error = new GraphQLError(message, {
-          path: formattedError.path,
-          extensions: {
-            ...formattedError.extensions,
-            code: ApolloServerErrorCode.INTERNAL_SERVER_ERROR,
-            status: httpStatus,
-          },
-        });
-      }
-      if (response) {
-        error.extensions["originalError"] = response;
-      }
-      (error as any).locations = formattedError.locations;
-      return error;
-    };
+    const httpStatus = exceptionRef.getStatus();
+    let message = exceptionRef.message;
+    let response = exceptionRef.getResponse();
+    // An Error given as the response (e.g. "new BadGatewayException(err)")
+    // is not meant for the client: its properties may hold, for instance,
+    // the outbound request of an HTTP client error. As the HTTP adapters
+    // do, send the standard message and body of the status instead.
+    if (response instanceof Error) {
+      message = STATUS_CODES[httpStatus] ?? "Error";
+      response = { statusCode: httpStatus, message };
+    }
+    if (httpStatus in apolloPredefinedExceptions) {
+      error = new GraphQLError(message, {
+        path: formattedError.path,
+        extensions: {
+          ...formattedError.extensions,
+          code: apolloPredefinedExceptions[httpStatus],
+        },
+      });
+    } else {
+      error = new GraphQLError(message, {
+        path: formattedError.path,
+        extensions: {
+          ...formattedError.extensions,
+          code: ApolloServerErrorCode.INTERNAL_SERVER_ERROR,
+          status: httpStatus,
+        },
+      });
+    }
+    if (response) {
+      error.extensions["originalError"] = response;
+    }
+    (error as any).locations = formattedError.locations;
+    return error;
   }
 
   private wrapContextResolver(

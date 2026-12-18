@@ -91,7 +91,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
     const childCosts = new Map<FieldNode | string, number>();
 
     const prepareReservation = (
-      request: GraphQLRequestContext<BaseContext>,
+      clientId: string,
       info: GraphQLResolveInfo,
       args: Record<string, unknown>,
       budget: CostResponse,
@@ -135,7 +135,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         // Include in-flight reservations when sibling fields execute concurrently.
         budget.requestedQueryCost += extra;
         try {
-          budget.throttleStatus = await this.storage.subPoint(request, extra);
+          budget.throttleStatus = await this.storage.update(clientId, extra);
           if (budget.throttleStatus.blocked) {
             throw new GraphQLTooManyRequestsError();
           }
@@ -150,6 +150,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
     // One execution owns one debit, all field expansions and a single settlement.
     // A subscription starts a fresh execution for each accepted event.
     const createExecution = (request: GraphQLRequestContext<BaseContext>) => {
+      const clientId = this.options.getId(request);
       const cost: CostResponse = {
         requestedQueryCost: baseCost,
         actualQueryCost: 0,
@@ -159,7 +160,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
       let charged = false;
       return {
         start: async () => {
-          cost.throttleStatus = await this.storage.subPoint(request, baseCost);
+          cost.throttleStatus = await this.storage.update(clientId, baseCost);
           if (cost.throttleStatus.blocked) {
             throw new GraphQLTooManyRequestsError();
           }
@@ -167,7 +168,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         },
         onField: (info: GraphQLResolveInfo, args: Record<string, unknown>) => {
           const { estimatorArgs, isRootMutation, reserve } = prepareReservation(
-            request,
+            clientId,
             info,
             args,
             cost,
@@ -204,9 +205,9 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
           if (failed) {
             cost.actualQueryCost = charged ? cost.requestedQueryCost : 0;
           } else if (cost.requestedQueryCost !== cost.actualQueryCost) {
-            cost.throttleStatus = await this.storage.addPoint(
-              request,
-              cost.requestedQueryCost - cost.actualQueryCost,
+            cost.throttleStatus = await this.storage.update(
+              clientId,
+              cost.actualQueryCost - cost.requestedQueryCost,
             );
           }
           return { cost };

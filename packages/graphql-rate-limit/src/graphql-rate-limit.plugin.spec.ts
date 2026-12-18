@@ -118,12 +118,10 @@ describe("GraphQLRateLimitPlugin", () => {
     ...available,
     currentlyAvailable: 97,
   };
-  const subPoint = vi.fn(() => Promise.resolve(available));
-  const addPoint = vi.fn(() => Promise.resolve(restored));
-  const storage = {
-    subPoint,
-    addPoint,
-  } as unknown as GraphQLRateLimitStorage;
+  const update = vi.fn((_id: string, points: number) =>
+    Promise.resolve(points < 0 ? restored : available),
+  );
+  const storage = { update } as unknown as GraphQLRateLimitStorage;
   const schemaHost = { schema } as GraphQLSchemaHost;
   const moduleRef = {
     get: vi.fn(() => schemaHost),
@@ -154,8 +152,6 @@ describe("GraphQLRateLimitPlugin", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockedGetComplexity.mockReturnValue(7);
-    subPoint.mockResolvedValue(available);
-    addPoint.mockResolvedValue(restored);
   });
 
   it("settles successful fields, refunds unused cost, and reports throttle state", async () => {
@@ -214,8 +210,8 @@ describe("GraphQLRateLimitPlugin", () => {
 
     await listener.willSendResponse(context);
 
-    expect(subPoint).toHaveBeenCalledWith(context, 7);
-    expect(addPoint).toHaveBeenCalledWith(context, 6);
+    expect(update).toHaveBeenCalledWith("client", 7);
+    expect(update).toHaveBeenCalledWith("client", -6);
     expect(response.body.singleResult.extensions).toEqual({
       traceId: "request-1",
       cost: {
@@ -227,7 +223,7 @@ describe("GraphQLRateLimitPlugin", () => {
   });
 
   it("rejects a request when the selected driver reports it as blocked", async () => {
-    subPoint.mockResolvedValue({ ...available, blocked: true });
+    update.mockResolvedValueOnce({ ...available, blocked: true });
     const context = {
       request: { operationName: "TestQuery", variables: {} },
       document,
@@ -257,7 +253,7 @@ describe("GraphQLRateLimitPlugin", () => {
 
       await listener.didResolveOperation(context);
 
-      expect(subPoint).toHaveBeenCalledWith(context, cost);
+      expect(update).toHaveBeenCalledWith("client", cost);
     },
   );
 
@@ -278,7 +274,7 @@ describe("GraphQLRateLimitPlugin", () => {
 
     await listener.didResolveOperation(context);
 
-    expect(subPoint).toHaveBeenCalledWith(context, 0);
+    expect(update).toHaveBeenCalledWith("client", 0);
   });
 
   it("skips complexity reservation when Apollo did not resolve an operation", async () => {
@@ -304,8 +300,7 @@ describe("GraphQLRateLimitPlugin", () => {
     await listener.willSendResponse(context);
 
     expect(mockedGetComplexity).not.toHaveBeenCalled();
-    expect(subPoint).not.toHaveBeenCalled();
-    expect(addPoint).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("defers invalid mutation directive variables to Apollo without reserving points", async () => {
@@ -316,7 +311,7 @@ describe("GraphQLRateLimitPlugin", () => {
       listener.didResolveOperation(mutationContext(null)),
     ).resolves.toBeUndefined();
     expect(mockedGetComplexity).not.toHaveBeenCalled();
-    expect(subPoint).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
 
     const executionListener = await listener.executionDidStart();
     expect(() =>
@@ -351,7 +346,7 @@ describe("GraphQLRateLimitPlugin", () => {
     await expect(
       listener.didResolveOperation(context),
     ).resolves.toBeUndefined();
-    expect(subPoint).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
 
     const executionListener = await listener.executionDidStart();
     expect(() =>
@@ -406,7 +401,7 @@ describe("GraphQLRateLimitPlugin", () => {
       ).rejects.toBe(unrelatedError);
     }
 
-    expect(subPoint).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("rejects overly complex requests before consuming driver points", async () => {
@@ -422,7 +417,7 @@ describe("GraphQLRateLimitPlugin", () => {
     await expect(listener.didResolveOperation(context)).rejects.toThrow(
       "Query is too complex: 1001. Maximum allowed complexity: 1000",
     );
-    expect(subPoint).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it("uses configured complexity options", async () => {
@@ -456,7 +451,7 @@ describe("GraphQLRateLimitPlugin", () => {
     await expect(listener.didResolveOperation(context)).rejects.toThrow(
       "Query is too complex: 2. Maximum allowed complexity: 1",
     );
-    expect(subPoint).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
     await moduleRef.close();
   });
 });

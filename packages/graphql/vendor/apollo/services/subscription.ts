@@ -10,10 +10,7 @@ import type { Request, Response } from "express";
 import { type ExecutionResult, GraphQLError, subscribe } from "graphql";
 import { createHandler } from "graphql-sse/lib/use/express";
 import type { GraphQLModuleOptions } from "../../graphql/interfaces/graphql-module-options.interface.js";
-import {
-  SUBSCRIPTION_EXECUTION_HOOKS,
-  type SubscriptionExecutionHooks,
-} from "../../graphql/subscription-execution-hooks.js";
+import { SUBSCRIPTION_EXECUTIONS } from "../../graphql/subscription-execution-hooks.js";
 
 /** Carries the accepted stream from Apollo to the SSE handler. */
 class SubscriptionRequest implements HTTPGraphQLRequest {
@@ -79,7 +76,7 @@ export function createSubscriptionPlugin(
               result,
               transformError,
               logger,
-              SUBSCRIPTION_EXECUTION_HOOKS.get(contextValue),
+              contextValue,
             );
           }
           return {
@@ -98,8 +95,11 @@ function subscriptionResults(
   source: AsyncGenerator<ExecutionResult, void, void>,
   transformError: (error: Error) => GraphQLError,
   logger: GraphQLRequestContext<BaseContext>["logger"],
-  hooks?: SubscriptionExecutionHooks,
+  context: BaseContext,
 ): AsyncIterableIterator<ExecutionResult> {
+  const execution = SUBSCRIPTION_EXECUTIONS.get(context) ?? {};
+  SUBSCRIPTION_EXECUTIONS.set(context, execution);
+  const { hooks } = execution;
   let failed = false;
   return {
     async next() {
@@ -107,7 +107,9 @@ function subscriptionResults(
       try {
         const event = await source.next();
         if (event.done === true || !hooks) return event;
-        const extensions = await hooks.onEventEnd(!!event.value.errors?.length);
+        const extensions = await hooks.onEventEnd(
+          execution.cancelled || !!event.value.errors?.length,
+        );
         return {
           done: false,
           value: {
@@ -124,6 +126,7 @@ function subscriptionResults(
       }
     },
     async return() {
+      execution.cancelled = true;
       // graphql-sse does not await cancellation from the response close listener.
       try {
         return await source.return();

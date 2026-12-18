@@ -13,8 +13,9 @@ export interface SubscriptionExecutionHooks {
   onEventEnd(failed: boolean): Promise<Record<string, unknown>>;
 }
 
-// graphql-js executes subscription events outside Apollo's field hooks.
-export const SUBSCRIPTION_EXECUTION_HOOKS = new WeakMap<
+// Each stream has its own context, even when no cost hooks are registered.
+// A disconnect can race any asynchronous step of an event.
+export const SUBSCRIPTION_EXECUTIONS = new WeakMap<
   object,
-  SubscriptionExecutionHooks
+  { hooks?: SubscriptionExecutionHooks; cancelled?: boolean }
 >();

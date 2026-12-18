@@ -1,4 +1,3 @@
-import type { BaseContext, GraphQLRequestContext } from "@apollo/server";
 import { Inject, Injectable } from "@nestjs/common";
 
 import { GraphQLRateLimitDriver } from "./drivers/index.js";
@@ -16,43 +15,14 @@ export class GraphQLRateLimitStorage {
     private readonly options: GraphQLRateLimitOptions,
   ) {}
 
-  async addPoint(
-    args: GraphQLRequestContext<BaseContext>,
-    point: number,
-  ): Promise<CostThrottleStatus> {
-    const { blocked, currentlyAvailable } =
-      await this.graphQLRateLimitDriver.update({
-        key: `${this.options.keyPrefix}:${this.options.getId(args)}`,
-        maximumAvailable: this.options.maximumAvailable,
-        restoreRate: this.options.restoreRate,
-        points: -point,
-      });
-
-    return {
-      blocked,
-      currentlyAvailable,
-      maximumAvailable: this.options.maximumAvailable,
-      restoreRate: this.options.restoreRate,
-    };
-  }
-
-  async subPoint(
-    args: GraphQLRequestContext<BaseContext>,
-    point: number,
-  ): Promise<CostThrottleStatus> {
-    const { blocked, currentlyAvailable } =
-      await this.graphQLRateLimitDriver.update({
-        key: `${this.options.keyPrefix}:${this.options.getId(args)}`,
-        maximumAvailable: this.options.maximumAvailable,
-        restoreRate: this.options.restoreRate,
-        points: point,
-      });
-
-    return {
-      blocked,
-      currentlyAvailable,
-      maximumAvailable: this.options.maximumAvailable,
-      restoreRate: this.options.restoreRate,
-    };
+  async update(clientId: string, points: number): Promise<CostThrottleStatus> {
+    const { keyPrefix, maximumAvailable, restoreRate } = this.options;
+    const status = await this.graphQLRateLimitDriver.update({
+      key: `${keyPrefix}:${clientId}`,
+      maximumAvailable,
+      restoreRate,
+      points,
+    });
+    return { ...status, maximumAvailable, restoreRate };
   }
 }

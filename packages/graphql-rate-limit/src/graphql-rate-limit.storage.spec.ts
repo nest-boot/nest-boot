@@ -1,5 +1,3 @@
-import { BaseContext, GraphQLRequestContext } from "@apollo/server";
-
 import {
   GraphQLRateLimitDriver,
   GraphQLRateLimitDriverInput,
@@ -8,7 +6,6 @@ import { GraphQLRateLimitStorage } from "./graphql-rate-limit.storage.js";
 import { GraphQLRateLimitOptions } from "./interfaces/index.js";
 
 describe("GraphQLRateLimitStorage", () => {
-  const context = {} as GraphQLRequestContext<BaseContext>;
   const update = vi.fn((_input: GraphQLRateLimitDriverInput) =>
     Promise.resolve({ blocked: false, currentlyAvailable: 80 }),
   );
@@ -29,7 +26,7 @@ describe("GraphQLRateLimitStorage", () => {
   it("delegates consumed points to the selected driver", async () => {
     const storage = new GraphQLRateLimitStorage(driver, options);
 
-    await expect(storage.subPoint(context, 20)).resolves.toEqual({
+    await expect(storage.update("client", 20)).resolves.toEqual({
       blocked: false,
       currentlyAvailable: 80,
       maximumAvailable: 100,
@@ -46,7 +43,7 @@ describe("GraphQLRateLimitStorage", () => {
   it("delegates restored points as a negative update", async () => {
     const storage = new GraphQLRateLimitStorage(driver, options);
 
-    await storage.addPoint(context, 20);
+    await storage.update("client", -20);
 
     expect(update).toHaveBeenCalledWith({
       key: "graphql-rate-limit:client",

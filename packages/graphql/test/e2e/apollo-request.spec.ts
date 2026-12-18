@@ -2,6 +2,7 @@
 import {
   CONTEXT,
   Context,
+  Field,
   GraphQLModule,
   ObjectType,
   Plugin,
@@ -12,6 +13,7 @@ import {
   Subscription,
 } from "@nest-boot/graphql";
 import {
+  BadGatewayException,
   Catch,
   type INestApplication,
   Inject,
@@ -50,13 +52,23 @@ class ScopedResolver {
 }
 
 @ObjectType()
-class Account {}
+class Account {
+  @Field(() => String, { nullable: true })
+  get label(): string {
+    throw new BadGatewayException("private gateway details");
+  }
+
+  @Field(() => String, { nullable: true })
+  get note(): Promise<string> {
+    return Promise.reject(new Error("private note details"));
+  }
+}
 
 @Resolver(() => Account)
 class RequestResolver {
   @Query(() => Account)
   account() {
-    return {};
+    return new Account();
   }
 
   @ResolveField(() => String, { nullable: true })
@@ -186,6 +198,27 @@ describe("Apollo requests", () => {
       ]),
     });
     expect(JSON.stringify(body)).not.toContain("private upstream details");
+  });
+
+  it("masks synchronous and asynchronous property errors without a field resolver", async () => {
+    const body: unknown = await (
+      await post("{ account { label note } }")
+    ).json();
+    expect(body).toMatchObject({
+      data: { account: { label: null, note: null } },
+      errors: expect.arrayContaining([
+        expect.objectContaining({
+          message: "Internal server error",
+          path: ["account", "label"],
+          extensions: expect.objectContaining({ code: "BAD_GATEWAY" }),
+        }),
+        expect.objectContaining({
+          message: "Internal server error",
+          path: ["account", "note"],
+        }),
+      ]),
+    });
+    expect(JSON.stringify(body)).not.toContain("private");
   });
 
   it("does not serve GraphQL below the endpoint path", async () => {

@@ -281,11 +281,27 @@ describe("GraphQL over SSE", () => {
       "{ count }",
     );
     expect(await json.json()).toEqual({ data: { count: 0 } });
+    const preferred = await post(
+      "application/json; charset=utf-8, text/event-stream;q=0.5",
+      "{ count }",
+    );
+    expect(await preferred.json()).toEqual({ data: { count: 0 } });
     const rejected = await post(
       "text/event-stream;q=0",
       "mutation { increment }",
     );
     expect(rejected.status).toBe(406);
+    expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it("rejects unacceptable response types before executing a mutation", async () => {
+    mutate.mockClear();
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "text/plain" },
+      body: JSON.stringify({ query: "mutation { increment }" }),
+    });
+    expect(response.status).toBe(406);
     expect(mutate).not.toHaveBeenCalled();
   });
 

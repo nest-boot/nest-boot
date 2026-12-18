@@ -1,5 +1,5 @@
 import {
-  SUBSCRIPTION_EXECUTION_HOOKS,
+  SUBSCRIPTION_EXECUTIONS,
   type SubscriptionExecutionHooks,
 } from "#engine/graphql/subscription-execution-hooks.js";
 
@@ -13,5 +13,5 @@ export function setSubscriptionExecutionHooks(
   context: object,
   hooks: SubscriptionExecutionHooks,
 ): void {
-  SUBSCRIPTION_EXECUTION_HOOKS.set(context, hooks);
+  SUBSCRIPTION_EXECUTIONS.set(context, { hooks });
 }

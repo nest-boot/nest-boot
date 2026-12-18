@@ -7,7 +7,7 @@ import {
   OperationTypeNode,
 } from "graphql";
 
-import { SUBSCRIPTION_EXECUTION_HOOKS } from "#engine/graphql/subscription-execution-hooks.js";
+import { SUBSCRIPTION_EXECUTIONS } from "#engine/graphql/subscription-execution-hooks.js";
 
 import {
   FIELD_COST_RESERVATION_HANDLERS,
@@ -52,17 +52,30 @@ export function prepareQuerySchema(
       info,
     ) => {
       try {
-        const hooks = SUBSCRIPTION_EXECUTION_HOOKS.get(context as object);
+        const subscription = SUBSCRIPTION_EXECUTIONS.get(context as object);
+        if (subscription?.cancelled) {
+          return null;
+        }
+        const hooks = subscription?.hooks;
         if (hooks && subscriptionRoot && !info.path.prev) {
           await hooks.onEvent(info);
+          if (subscription?.cancelled) {
+            return null;
+          }
         }
         const complete = hooks?.onField(info, args);
         if (complete === false) {
           return null;
         }
         const expanded = prepare ? await prepare(args, info, field) : args;
+        if (prepare && subscription?.cancelled) {
+          return null;
+        }
         const reserve = FIELD_COST_RESERVATION_HANDLERS.get(info);
-        if (reserve && (await reserve(expanded)) === false) {
+        if (
+          reserve &&
+          ((await reserve(expanded)) === false || subscription?.cancelled)
+        ) {
           return null;
         }
         const result: unknown = await resolve(source, expanded, context, info);

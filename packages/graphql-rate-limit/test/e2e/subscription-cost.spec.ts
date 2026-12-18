@@ -159,7 +159,9 @@ describe("subscription cost", () => {
 it("settles each event like an HTTP operation and retains the full debit on errors", async () => {
   const complexity = ({ resolved }: FieldComplexityEstimatorArgs) =>
     resolved ? 2 : 5;
+  let client = 0;
   const read = (value: number) => {
+    client++;
     if (value < 0) {
       throw new Error("failed after starting work");
     }
@@ -191,7 +193,11 @@ it("settles each event like an HTTP operation and retains the full debit on erro
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLRateLimitModule.forRoot({ driver }),
+      GraphQLRateLimitModule.forRoot({
+        driver,
+        keyPrefix: "sample",
+        getId: () => String(client),
+      }),
     ],
     providers: [SampleResolver],
   }).compile();
@@ -225,6 +231,17 @@ it("settles each event like an HTTP operation and retains the full debit on erro
     ]);
     expect(update.mock.calls.map(([input]) => input.points)).toEqual([
       5, -3, 5, 5, -3, 5, 5, -3,
+    ]);
+    // Each read changes the identity for the next operation, never for its own refund.
+    expect(update.mock.calls.map(([input]) => input.key)).toEqual([
+      "sample:0",
+      "sample:0",
+      "sample:1",
+      "sample:2",
+      "sample:2",
+      "sample:3",
+      "sample:4",
+      "sample:4",
     ]);
   } finally {
     await app.close();

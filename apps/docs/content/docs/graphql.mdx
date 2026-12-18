@@ -82,7 +82,9 @@ Install `graphql-sse` in the client and use its default distinct connection mode
 import { createClient } from "graphql-sse";
 
 const client = createClient({ url: "/graphql" });
-const events = client.iterate({ query: "subscription { projectUpdated { id } }" });
+const events = client.iterate({
+  query: "subscription { projectUpdated { id } }",
+});
 for await (const event of events) {
   console.log(event);
 }
@@ -92,7 +94,7 @@ Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apo
 
 If a subscription’s `resolve` callback throws or rejects, the exception filter formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream.
 
-With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. The subscription uses its return type’s static `complexity` unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Events share the client bucket. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards events still waiting on the source or filter.
+With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. The subscription uses its return type’s static `complexity` unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so extra charges and refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
 
 ## Schema Modeling
 
@@ -321,7 +323,10 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
     .setExtras<{ decorators?: readonly ClassDecorator[] }>(
       { decorators: undefined },
       (definition, { decorators = [] }) => {
-        const ConfiguredResolver = createDynamicResolver(StatusResolver, decorators);
+        const ConfiguredResolver = createDynamicResolver(
+          StatusResolver,
+          decorators,
+        );
 
         return {
           ...definition,
