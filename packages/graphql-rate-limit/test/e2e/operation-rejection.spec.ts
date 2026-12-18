@@ -1,0 +1,160 @@
+/// <reference lib="es2024.promise" />
+
+import { setImmediate } from "node:timers/promises";
+
+import { HeaderMap } from "@apollo/server";
+import { MapperKind, mapSchema } from "@graphql-tools/utils";
+import {
+  GraphQLModule,
+  Int,
+  Mutation,
+  Query,
+  Resolver,
+  withFieldArgsTransform,
+} from "@nest-boot/graphql";
+import { Test } from "@nestjs/testing";
+import { GraphQLError } from "graphql";
+import request from "supertest";
+
+import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
+import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
+
+const write = vi.fn(() => 1);
+
+@Resolver()
+class Counter {
+  @Query(() => Int)
+  count() {
+    return 0;
+  }
+
+  @Mutation(() => Int)
+  increment() {
+    return write();
+  }
+}
+
+it.each(["before", "after"])(
+  "does not reserve points when another plugin rejects %s argument preparation finishes",
+  async (phase) => {
+    const started = Promise.withResolvers<undefined>();
+    const resume = Promise.withResolvers<undefined>();
+    const driver = new MemoryGraphQLRateLimitDriver();
+    const update = vi.spyOn(driver, "update");
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          transformSchema: (schema) =>
+            mapSchema(schema, {
+              [MapperKind.MUTATION_ROOT_FIELD]: (field) =>
+                withFieldArgsTransform(field, async (args) => {
+                  started.resolve(undefined);
+                  if (phase === "before") {
+                    await resume.promise;
+                  }
+                  return args;
+                }),
+            }),
+          plugins: [
+            {
+              requestDidStart: async () => ({
+                async didResolveOperation() {
+                  await started.promise;
+                  if (phase === "after") {
+                    await setImmediate();
+                  }
+                  throw new GraphQLError("Denied", {
+                    extensions: { code: "FORBIDDEN", http: { status: 403 } },
+                  });
+                },
+              }),
+            },
+          ],
+        }),
+        GraphQLRateLimitModule.forRoot({ driver }),
+      ],
+      providers: [Counter],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await app.init();
+      const response = await request(app.getHttpServer())
+        .post("/graphql")
+        .send({ query: "mutation { increment }" })
+        .expect(403);
+      expect(response.body).toMatchObject({
+        errors: [{ extensions: { code: "FORBIDDEN" } }],
+      });
+      resume.resolve(undefined);
+      await setImmediate();
+      expect(update).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      resume.resolve(undefined);
+      await app.close();
+    }
+  },
+);
+
+it("leaves cached responses alone and formats a rejected reservation", async () => {
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const update = vi.spyOn(driver, "update");
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        formatError: (error) => ({ ...error, message: "Try again later" }),
+        plugins: [
+          {
+            requestDidStart: async () => ({
+              responseForOperation: async ({ operationName }) =>
+                operationName === "Cached"
+                  ? {
+                      http: { headers: new HeaderMap() },
+                      body: {
+                        kind: "single",
+                        singleResult: { data: { count: 12 } },
+                      },
+                    }
+                  : null,
+            }),
+          },
+        ],
+      }),
+      GraphQLRateLimitModule.forRoot({
+        driver,
+        maximumAvailable: 5,
+        defaultComplexity: 1,
+      }),
+    ],
+    providers: [Counter],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    const http = request(app.getHttpServer());
+    const cached = await http
+      .post("/graphql")
+      .send({ query: "query Cached { count }" })
+      .expect(200);
+    expect(cached.body).toEqual({ data: { count: 12 } });
+    expect(update).not.toHaveBeenCalled();
+    const blocked = await http
+      .post("/graphql")
+      .send({ query: "mutation { increment }" })
+      .expect(429);
+    expect(blocked.body).toEqual({
+      errors: [
+        {
+          message: "Try again later",
+          extensions: { code: "TOO_MANY_REQUESTS" },
+        },
+      ],
+    });
+    expect(update).toHaveBeenCalledOnce();
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    await app.close();
+  }
+});

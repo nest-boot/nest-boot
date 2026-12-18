@@ -1,20 +1,23 @@
 /* eslint-disable @typescript-eslint/require-await */
 
-import type {
-  ApolloServerPlugin,
-  BaseContext,
-  GraphQLRequestContext,
-  GraphQLRequestListener,
+import {
+  type ApolloServerPlugin,
+  type BaseContext,
+  type GraphQLRequestContext,
+  type GraphQLRequestListener,
+  HeaderMap,
 } from "@apollo/server";
 import {
   type FieldComplexityEstimatorArgs,
+  GRAPHQL_MODULE_OPTIONS,
+  type GraphQLModuleOptions,
   GraphQLSchemaHost,
   GraphQLTooManyRequestsError,
   OperationArguments,
   setSubscriptionExecutionHooks,
 } from "@nest-boot/graphql";
 import { Plugin } from "@nest-boot/graphql";
-import { Inject } from "@nestjs/common";
+import { HttpStatus, Inject } from "@nestjs/common";
 import { ModuleRef } from "@nestjs/core";
 import {
   type FieldNode,
@@ -104,9 +107,10 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         actualQueryCost: 0,
       };
       let closed = false;
-      let charged = false;
+      const hasReservation = () => cost.throttleStatus?.blocked === false;
       return {
-        start: async (variables?: GraphQLResolveInfo["variableValues"]) => {
+        hasReservation,
+        prepare: async (variables?: GraphQLResolveInfo["variableValues"]) => {
           if (fields.required) {
             if (!variables) {
               const result = getVariableValues(
@@ -120,19 +124,19 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
               variables = result.coerced;
             }
             if (!(await fields.prepare(request.contextValue, variables))) {
-              return;
+              return false;
             }
             cost.requestedQueryCost = estimate();
             checkLimit(cost.requestedQueryCost);
           }
+          return true;
+        },
+        reserve: async () => {
           cost.throttleStatus = await this.storage.update(
             clientId,
             cost.requestedQueryCost,
           );
-          if (cost.throttleStatus.blocked) {
-            throw new GraphQLTooManyRequestsError();
-          }
-          charged = true;
+          return hasReservation();
         },
         onField: (info: GraphQLResolveInfo, args: Record<string, unknown>) => {
           const estimatorArgs: ComplexityEstimatorArgs = {
@@ -157,7 +161,9 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
         settle: async (failed: boolean) => {
           closed = true;
           if (failed) {
-            cost.actualQueryCost = charged ? cost.requestedQueryCost : 0;
+            cost.actualQueryCost = hasReservation()
+              ? cost.requestedQueryCost
+              : 0;
           } else if (cost.requestedQueryCost !== cost.actualQueryCost) {
             cost.throttleStatus = await this.storage.update(
               clientId,
@@ -239,7 +245,12 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
             onEvent: async (info) => {
               variables = info.variableValues;
               event = createExecution(args);
-              await event.start(info.variableValues);
+              if (!(await event.prepare(info.variableValues))) {
+                return;
+              }
+              if (!(await event.reserve())) {
+                throw new GraphQLTooManyRequestsError();
+              }
             },
             onField: (info, original) =>
               event && variables === info.variableValues
@@ -254,9 +265,36 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
           return;
         }
 
-        const current = createExecution(args);
-        await current.start();
-        execution = current;
+        execution = createExecution(args);
+        await execution.prepare();
+      },
+      // Apollo runs didResolveOperation hooks in parallel. Reserve only once
+      // all of them have accepted the operation.
+      responseForOperation: async () => {
+        if (!execution || (await execution.reserve())) {
+          return null;
+        }
+
+        // Throwing from this hook would turn a normal rate limit into HTTP 500.
+        const error = new GraphQLTooManyRequestsError();
+        const formatted = {
+          message: error.message,
+          extensions: { code: error.extensions.code },
+        };
+        const { formatError } = this.moduleRef.get<GraphQLModuleOptions>(
+          GRAPHQL_MODULE_OPTIONS,
+          { strict: false },
+        );
+        const errors = [
+          formatError ? formatError(formatted, error) : formatted,
+        ];
+        return {
+          http: {
+            status: HttpStatus.TOO_MANY_REQUESTS,
+            headers: new HeaderMap(),
+          },
+          body: { kind: "single", singleResult: { errors } },
+        };
       },
       executionDidStart: async () => {
         const current = execution;
@@ -284,7 +322,7 @@ export class GraphQLRateLimitPlugin implements ApolloServerPlugin {
       willSendResponse: async (request) => {
         const { body } = request.response;
         if (
-          execution &&
+          execution?.hasReservation() &&
           body.kind === "single" &&
           "data" in body.singleResult
         ) {

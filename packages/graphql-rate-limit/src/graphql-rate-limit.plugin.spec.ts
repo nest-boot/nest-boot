@@ -42,6 +42,7 @@ interface TestExecutionListener {
 
 interface TestRequestListener {
   didResolveOperation(args: GraphQLRequestContext<BaseContext>): Promise<void>;
+  responseForOperation(): Promise<unknown>;
   executionDidStart(): Promise<TestExecutionListener | undefined>;
   willSendResponse(args: GraphQLRequestContext<BaseContext>): Promise<void>;
 }
@@ -174,6 +175,7 @@ describe("GraphQLRateLimitPlugin", () => {
     const listener = (await plugin.requestDidStart()) as TestRequestListener;
 
     await listener.didResolveOperation(context);
+    await listener.responseForOperation();
 
     const executionListener = await listener.executionDidStart();
     if (!executionListener) {
@@ -232,9 +234,12 @@ describe("GraphQLRateLimitPlugin", () => {
     const plugin = createPlugin();
     const listener = (await plugin.requestDidStart()) as TestRequestListener;
 
-    await expect(listener.didResolveOperation(context)).rejects.toThrow(
-      "Too Many Requests",
-    );
+    await listener.didResolveOperation(context);
+    expect(update).not.toHaveBeenCalled();
+    await expect(listener.responseForOperation()).resolves.toMatchObject({
+      http: { status: 429 },
+      body: { singleResult: { errors: [{ message: "Too Many Requests" }] } },
+    });
   });
 
   it.each([
@@ -252,6 +257,7 @@ describe("GraphQLRateLimitPlugin", () => {
       const context = mutationContext(include);
 
       await listener.didResolveOperation(context);
+      await listener.responseForOperation();
 
       expect(update).toHaveBeenCalledWith("client", cost);
     },
@@ -273,6 +279,7 @@ describe("GraphQLRateLimitPlugin", () => {
     }).requestDidStart()) as TestRequestListener;
 
     await listener.didResolveOperation(context);
+    await listener.responseForOperation();
 
     expect(update).toHaveBeenCalledWith("client", 0);
   });
@@ -296,6 +303,7 @@ describe("GraphQLRateLimitPlugin", () => {
       (await createPlugin().requestDidStart()) as TestRequestListener;
 
     await listener.didResolveOperation(context);
+    await listener.responseForOperation();
     await expect(listener.executionDidStart()).resolves.toBeUndefined();
     await listener.willSendResponse(context);
 

@@ -353,7 +353,7 @@ For Relay-style cursor pagination (`first` / `after` / `last` / `before`), `snak
 
 The limiter checks the original selection against `maxComplexity` before loading saved views. For selected fields with argument transforms, it prepares the arguments asynchronously and checks the final cost again. The estimator and resolver share those values. A repeated fragment can reuse one preparation across parent rows. Each accepted subscription event prepares fresh arguments.
 
-The limiter reserves the full estimate once before any operation or event field resolves. Failed preparation or admission spends no points and prevents even the first write in a mutation. A successful execution refunds unused points. Execution errors, including partial failures, retain the reservation. Without the limiter, transforms run when their fields resolve.
+Queries and mutations reserve points only after all Apollo `didResolveOperation` hooks succeed. The limiter reserves the full estimate once before any operation or event field resolves. Failed preparation or admission spends no points and prevents even the first write in a mutation. A successful execution refunds unused points. Execution errors, including partial failures, retain the reservation. Without the limiter, transforms run when their fields resolve.
 
 ### Configuration Options
 
