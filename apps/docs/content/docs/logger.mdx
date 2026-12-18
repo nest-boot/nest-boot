@@ -190,7 +190,7 @@ export class OrderService {
 | `log(message, bindingsOrContext?, context?)`     | `info`     | `30`          | Standard business milestones and operational events. Pass an optional structured `Bindings` object (`{ orderId }`) or `Error` (serialized as `{ err }`), and/or a trailing `context` override. |
 | `error(message, ...bindingsStackOrContext)`      | `error`    | `50`          | Unexpected failures requiring attention. Accepts a `string` or `Error` message, plus optional structured `Bindings` or `Error` (`{ err, orderId }`), stack trace string, and/or `context`.     |
 | `warn(message, bindingsOrContext?, context?)`    | `warn`     | `40`          | Recoverable anomalies, retries, rate limits, or degraded fallbacks. Passing an `Error` as the second argument serializes it under `{ err }`.                                                   |
-| `debug(message, bindingsOrContext?, context?)`   | `debug`    | `20`          | Detailed diagnostic state (suppressed at Pino's default `info` level unless a custom `stream` / destination lowers the threshold).                                                             |
+| `debug(message, bindingsOrContext?, context?)`   | `debug`    | `20`          | Pino skips debug messages at its default `info` threshold.                                                                                                                                     |
 | `verbose(message, bindingsOrContext?, context?)` | `trace`    | `10`          | Finest-grained execution tracing mapped to Pino `trace`.                                                                                                                                       |
 | `assign(bindings)`                               | —          | —             | Merges structured `Bindings` into the current `RequestContext` for all downstream logs in the active request.                                                                                  |
 | `setContext(context)`                            | —          | —             | Overrides the logger instance's `context` label (only needed in custom dynamic factories where `INQUIRER` has no class).                                                                       |
@@ -219,6 +219,25 @@ The defaults redact authorization headers, cookies, API keys, response `Set-Cook
 - **Default threshold**: Pino logs at level `"info"` (`30`) and above (`log`, `warn`, `error`) out of the box.
 - **Suppressing noisy dev/test HTTP polling (`x-logging: false`)**: When `NODE_ENV !== "production"` (read via `@nest-boot/config`'s `ConfigService`), HTTP requests carrying the header `x-logging: false` skip automatic `pino-http` access logging. In `NODE_ENV === "production"`, `x-logging: false` is ignored so external clients cannot suppress audit or access logs.
 - **GraphQL operation metadata**: When `@nest-boot/graphql-logger` (`GraphQLLoggerModule`) is also imported, GraphQL requests automatically call `logger.assign({ operation: { id, name, type } })` (see [GraphQL](/docs/graphql)).
+
+## Filter logs in development
+
+In `examples/project-manager`, `pnpm dev` passes extra arguments to `pino-pretty`. Show warnings and higher levels while keeping Vite's plain text output:
+
+```bash
+pnpm dev --minimumLevel warn
+```
+
+When debugging authentication, keep logs whose `context` starts with `Auth` plus warnings and errors from every module. The example's `pnpm dev` already formats logs, so start with raw output from `pnpm exec vite` and run `jq` before `pino-pretty`:
+
+```bash
+pnpm exec vite | jq -Rrc --unbuffered '
+  fromjson? // .
+  | select(type != "object" or .level >= 40 or ((.context // "") | startswith("Auth")))
+' | pnpm exec pino-pretty
+```
+
+Replace `Auth` with the class name prefix you want to inspect. `fromjson? // .` preserves Vite lines that are not JSON. `DEBUG=true` leaves Pino's default `info` threshold unchanged. A pipe can only filter emitted logs, so it cannot recover suppressed `debug` or `trace` messages.
 
 ## Sample JSON Output
 

@@ -28,4 +28,4 @@ Record structured Pino logs correlated automatically with `@nest-boot/request-co
 ## References
 
 - [Bootstrap, Module Registration & Pino Options](references/install.md) — `main.ts` bootstrap, `LoggerModule.forRoot` options, default redaction, and non-HTTP `RequestContext.run` entrypoints.
-- [Structured Logging, `assign()` & Error Serialization](references/usage.md) — Domain Service examples with `EntityRepository`, `assign()`, `Error` stack logging, and log-level guidelines.
+- [Structured Logging, `assign()` & Error Serialization](references/usage.md) — Domain Service examples with `EntityRepository`, `assign()`, `Error` stack logging, log levels, and [development log filters](references/usage.md#filter-development-logs).

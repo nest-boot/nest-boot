@@ -145,7 +145,7 @@ describe("createLoggerOptions", () => {
 
     const prodAutoLogging = createLoggerOptions(
       undefined,
-      createConfigStub({ NODE_ENV: "production" }),
+      createConfigStub({ NODE_ENV: "production", DEBUG: "1" }),
     ).autoLogging as {
       ignore: (req: { headers: Record<string, string | undefined> }) => boolean;
     };
