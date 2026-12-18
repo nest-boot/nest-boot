@@ -20,6 +20,14 @@ export class ConfigService {
     return (ConfigService.sharedInstance ??= new ConfigService());
   }
 
+  /**
+   * Reads debug mode without Nest injection.
+   * @returns The shared service's current debug flag.
+   */
+  static get debug(): boolean {
+    return ConfigService.instance.debug;
+  }
+
   /** Reads an environment string with a fallback, without Nest injection. */
   static get(key: string, defaultValue: string): string;
   /** Reads an optional environment string without Nest injection. */
@@ -37,6 +45,16 @@ export class ConfigService {
    */
   static getOrThrow(key: string, defaultValue?: string): string {
     return ConfigService.instance.getOrThrow(key, defaultValue);
+  }
+
+  /**
+   * Reads the current debug mode.
+   * @returns True outside production or when DEBUG is exactly "true".
+   */
+  get debug(): boolean {
+    return (
+      this.get("DEBUG") === "true" || this.get("NODE_ENV") !== "production"
+    );
   }
 
   /** Reads an environment string with a fallback for a missing key. */

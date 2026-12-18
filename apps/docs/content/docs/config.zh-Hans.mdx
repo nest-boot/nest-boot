@@ -31,6 +31,10 @@ const port = Number(ConfigService.get("PORT", "3000"));
 const databaseUrl = ConfigService.getOrThrow("DATABASE_URL");
 ```
 
+## 调试模式
+
+静态属性 `ConfigService.debug` 和注入实例的 `configService.debug` 都是只读布尔值。只有 `DEBUG` 的值恰好为字符串 `"true"` 时，才会强制开启调试。其他情况由 `NODE_ENV` 决定，仅在 `production` 下关闭。未设置 `NODE_ENV` 时默认开启，设置 `DEBUG=false` 也不会强制关闭。
+
 ## 注入 `ConfigService`
 
 由于 `ConfigModule` **不是**全局模块，请在每一个需要注入 `ConfigService` 的业务模块中直接导入 `ConfigModule`：
