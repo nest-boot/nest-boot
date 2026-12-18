@@ -12,7 +12,7 @@ export class SystemApiKeyPermissionOption {
   @Field(() => SystemApiKeyPermission, {
     description: "System API key permission represented by this option.",
   })
-  permission!: SystemApiKeyPermission;
+  permission!: string;
   /** Whether the administrator may grant this permission. */
   @Field(() => Boolean, {
     description:

@@ -50,5 +50,5 @@ export class CreateUserApiKeyInput {
     description:
       "Scoped permissions allowed for this API key. Uses configured default permissions when omitted; pass null or an empty list to inherit all allowed permissions of the owning user.",
   })
-  permissions?: UserApiKeyPermission[] | null;
+  permissions?: string[] | null;
 }

@@ -95,23 +95,35 @@ registerEnumType(IssueState, {
 
 ### 动态枚举
 
-如果枚举成员由各功能模块的注册结果决定，在模块顶层调用一次 `createDynamicEnumType()`。将元组的第一个元素用于 `@Field(() => OwnerType)`。收集完注册信息后，在生成 schema 前调用第二个元素，传入完整的成员列表。
+在模块顶层声明类型，在字段上使用 `@Field(() => OwnerType)`。负责收集成员的模块需要导入 `DynamicEnumModule`，并在生成 schema 前为每个应用注册一次完整的 `GraphQLEnumValueConfigMap`。枚举类型需要描述，成员描述可选。
 
 ```typescript
-import { createDynamicEnumType } from "@nest-boot/graphql";
+import {
+  createDynamicEnumType,
+  DynamicEnumModule,
+  DynamicEnumRegistry,
+} from "@nest-boot/graphql";
+import { Module } from "@nestjs/common";
 
-export const [OwnerType, setOwnerTypeMembers] = createDynamicEnumType({
+export const OwnerType = createDynamicEnumType({
   name: "OwnerType",
   description: "Resources that can own a record.",
 });
 
-setOwnerTypeMembers([
-  { name: "ISSUE", value: "Issue", description: "An issue." },
-  { name: "PROJECT", value: "Project", description: "A project." },
-]);
+@Module({ imports: [DynamicEnumModule] })
+export class OwnerModule {
+  constructor(dynamicEnumRegistry: DynamicEnumRegistry) {
+    dynamicEnumRegistry.register(OwnerType, {
+      ISSUE: { value: "Issue", description: "An issue." },
+      PROJECT: { value: "Project" },
+    });
+  }
+}
 ```
 
-更新函数会先校验成员名，再替换全部成员和描述。下次只传入 `ISSUE` 时，新 schema 会移除 `PROJECT`，已生成的 schema 仍保留原成员。只有下一个 schema 不再引用该枚举时，才可以传入空列表。枚举对象由各次构建共享，使用不同成员集合的 schema 需要依次构建。
+每个应用独立保存成员，同一进程中的多个应用可以使用不同的成员集合。GraphQL 将 `ISSUE` 解析为 `"Issue"`，并在输出时转回 `ISSUE`。TypeScript 属性使用 `string`。Service 直接调用时，按当前应用的业务目录校验成员。若 schema 引用了没有成员的枚举，构建会失败。
+
+`GraphQLModule` 会自动转换生成的 SDL 和运行时 schema。直接使用 Nest 的 `GraphQLSchemaFactory.create()` 时，需要对返回值调用 `dynamicEnumRegistry.transform(schema)`，将临时标量引用替换为枚举。如果工厂使用了 `orphanedTypes`，请将相同的构建选项作为第二个参数传给 `transform`，以便清理其他应用的无关类型时保留显式声明的类型。
 
 ### 输入校验（`@InputType` + `@ZodField`）
 

@@ -1,4 +1,5 @@
 import { authorize } from "@nest-boot/auth";
+import { DynamicEnumRegistry } from "@nest-boot/graphql";
 import { parseConnectionQuery } from "@nest-boot/graphql-connection";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { DiscoveryService } from "@nestjs/core";
@@ -7,9 +8,9 @@ import { z } from "zod";
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "../custom-view.constants.js";
 import type { CustomViewDefinition } from "../dtos/custom-view-definition.input.js";
 import {
-  setCustomViewResourceTypeMembers,
-  setUserCustomViewResourceTypeMembers,
-  setWorkspaceCustomViewResourceTypeMembers,
+  CustomViewResourceType,
+  UserCustomViewResourceType,
+  WorkspaceCustomViewResourceType,
 } from "../enums/custom-view-resource-type.enum.js";
 import {
   customViewDefinitionSchema,
@@ -24,7 +25,10 @@ type Resource = ReturnType<typeof describeViewResource>;
 export class CustomViewRegistryService {
   private readonly resources = new Map<string, Resource>();
 
-  constructor(discoveryService: DiscoveryService) {
+  constructor(
+    discoveryService: DiscoveryService,
+    dynamicEnumRegistry: DynamicEnumRegistry,
+  ) {
     for (const provider of discoveryService.getProviders()) {
       if (provider.token !== CUSTOM_VIEW_FEATURE_RESOURCES) {
         continue;
@@ -37,9 +41,15 @@ export class CustomViewRegistryService {
         this.resources.set(resource.key, resource);
       }
     }
-    setCustomViewResourceTypeMembers(this.enumMembers());
-    setUserCustomViewResourceTypeMembers(this.enumMembers("user"));
-    setWorkspaceCustomViewResourceTypeMembers(this.enumMembers("workspace"));
+    dynamicEnumRegistry.register(CustomViewResourceType, this.enumMembers());
+    dynamicEnumRegistry.register(
+      UserCustomViewResourceType,
+      this.enumMembers("user"),
+    );
+    dynamicEnumRegistry.register(
+      WorkspaceCustomViewResourceType,
+      this.enumMembers("workspace"),
+    );
   }
 
   registeredResources() {
@@ -47,15 +57,19 @@ export class CustomViewRegistryService {
   }
 
   private enumMembers(scope?: CustomViewScopeType) {
-    return [...this.resources.values()]
-      .filter((resource) => !scope || scope === resource.scope)
-      .map((resource) => resource.key)
-      .sort()
-      .map((key) => ({
-        name: key,
-        value: key,
-        description: `Views of ${key} resources.`,
-      }));
+    return Object.fromEntries(
+      [...this.resources.values()]
+        .filter((resource) => !scope || scope === resource.scope)
+        .map((resource) => resource.key)
+        .sort()
+        .map((key) => [
+          key,
+          {
+            value: key,
+            description: `Views of ${key} resources.`,
+          },
+        ]),
+    );
   }
 
   id(value: string) {

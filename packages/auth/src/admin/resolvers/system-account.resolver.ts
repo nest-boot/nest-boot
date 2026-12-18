@@ -1,6 +1,7 @@
 import {
   Args,
   ID,
+  Info,
   Mutation,
   Parent,
   Query,
@@ -8,6 +9,7 @@ import {
   Resolver,
 } from "@nest-boot/graphql";
 import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
+import type { GraphQLResolveInfo } from "graphql";
 
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
@@ -25,14 +27,18 @@ export class SystemAccountResolver {
   /**
    * Resolves grants supported by the current GraphQL permission catalog.
    * @param account - Identity or credential whose stored grants are being presented.
+   * @param info - Field metadata from the current schema.
    * @returns Serializable permission values without mutating effective grants.
    */
   @ResolveField(() => [SystemAccountPermission], {
     description:
       "Explicit platform permission ceiling granted to this system account.",
   })
-  permissions(@Parent() account: SystemAccount): SystemAccountPermission[] {
-    return filterPermissionValues(account.permissions, SystemAccountPermission);
+  permissions(
+    @Parent() account: SystemAccount,
+    @Info() info: Pick<GraphQLResolveInfo, "returnType">,
+  ): string[] {
+    return filterPermissionValues(account.permissions, info.returnType);
   }
 
   /**

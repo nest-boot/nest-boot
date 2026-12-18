@@ -1,5 +1,6 @@
 import {
   Args,
+  DynamicEnumRegistry,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
   Query,
@@ -17,11 +18,11 @@ import {
 import { SystemApiKeyPermission } from "../../src/api-key/enums/system-api-key-permission.enum.js";
 import { UserApiKeyPermission } from "../../src/api-key/enums/user-api-key-permission.enum.js";
 import { WorkspaceApiKeyPermission } from "../../src/api-key/enums/workspace-api-key-permission.enum.js";
-import { AuthEnumRegistry } from "../../src/core/auth-enum-registry.js";
 import { DEFAULT_USER_PERMISSIONS } from "../../src/core/constants/user.constants.js";
 import { UserPermission } from "../../src/core/enums/user-permission.enum.js";
 import { UserRole } from "../../src/core/enums/user-role.enum.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
+import { registerAuthEnums } from "../../src/core/utils/register-auth-enums.util.js";
 import { DEFAULT_WORKSPACE_PERMISSIONS } from "../../src/workspace/constants/workspace.constants.js";
 import { WorkspacePermission } from "../../src/workspace/enums/workspace-permission.enum.js";
 import { WorkspaceRole } from "../../src/workspace/enums/workspace-role.enum.js";
@@ -65,7 +66,6 @@ class EnumTestResolver {
 }
 
 describe("auth enum registration", () => {
-  const registrations: AuthEnumRegistry[] = [];
   let schemaModuleRef: TestingModule;
   let schemaFactory: GraphQLSchemaFactory;
 
@@ -80,26 +80,18 @@ describe("auth enum registration", () => {
     await schemaModuleRef?.close();
   });
 
-  const register = (options: AuthModuleOptions) => {
-    const registry = new AuthEnumRegistry({
+  const buildSchema = async (options: AuthModuleOptions) => {
+    const registry = new DynamicEnumRegistry();
+    registerAuthEnums(registry, {
       ...options,
       features: { workspace: true, ...options.features },
     });
-    registrations.push(registry);
-    return registry;
+    return registry.transform(await schemaFactory.create([EnumTestResolver]));
   };
-  afterEach(() => {
-    registrations.splice(0).forEach((registry) => {
-      registry.onModuleDestroy();
-    });
-  });
-  const buildSchema = async () =>
-    await schemaFactory.create([EnumTestResolver]);
   const enumType = (schema: GraphQLSchema, name: string) =>
     schema.getType(name) as GraphQLEnumType;
   it("exposes member invitation management", async () => {
-    register({});
-    const schema = await buildSchema();
+    const schema = await buildSchema({});
     for (const name of [
       "WorkspacePermission",
       "UserApiKeyPermission",
@@ -115,7 +107,7 @@ describe("auth enum registration", () => {
     }
   });
   it("keeps stored API-key grants serializable after tightening the allowlist", async () => {
-    register({
+    const schema = await buildSchema({
       features: { workspace: true },
       user: { permissions: ["user:read"] },
       workspace: { permissions: ["project:read", "project:write"] },
@@ -124,7 +116,6 @@ describe("auth enum registration", () => {
         workspace: { allowedPermissions: ["user:read", "project:read"] },
       },
     });
-    const schema = await buildSchema();
     expect(
       enumType(schema, "UserApiKeyPermission")
         .getValues()
@@ -152,7 +143,7 @@ describe("auth enum registration", () => {
     expect(output.serialize("workspace:read-any")).toBe("WORKSPACE__READ_ANY");
   });
   it("uses the full scope catalog for empty API-key enum configuration", async () => {
-    register({
+    const schema = await buildSchema({
       features: { workspace: true },
       user: { permissions: ["user:read"] },
       workspace: { permissions: ["project:read"] },
@@ -161,7 +152,6 @@ describe("auth enum registration", () => {
         workspace: { allowedPermissions: [] },
       },
     });
-    const schema = await buildSchema();
     expect(
       enumType(schema, "UserApiKeyPermission")
         .getValues()
@@ -178,7 +168,7 @@ describe("auth enum registration", () => {
     ).toEqual([...DEFAULT_WORKSPACE_PERMISSIONS, "project:read"]);
   });
   it("builds configured roles and scope-specific API-key permissions", async () => {
-    register({
+    const schema = await buildSchema({
       features: { workspace: true },
       user: {
         roles: { "super-admin": [] },
@@ -193,7 +183,6 @@ describe("auth enum registration", () => {
         workspace: { allowedPermissions: ["workspace-api-key:read"] },
       },
     });
-    const schema = await buildSchema();
     const userRole = enumType(schema, "UserRole");
     expect(
       userRole.getValues().map(({ name, value }) => [name, value]),
@@ -242,32 +231,10 @@ describe("auth enum registration", () => {
   it.each(["user", "workspace"] as const)(
     "keeps built-in enums when %s permission additions are empty",
     async (scope) => {
-      register({ [scope]: { permissions: [] } });
-      register({});
-      const schema = await buildSchema();
+      const schema = await buildSchema({ [scope]: { permissions: [] } });
       expect(enumType(schema, "UserPermission").parseValue("USER__READ")).toBe(
         "user:read",
       );
     },
   );
-  it("rejects conflicting live registrations and releases them on shutdown", async () => {
-    const first = register({});
-    const duplicate = register({});
-    const schema = await buildSchema();
-    const changed = { user: { roles: { reader: [] } } };
-    expect(() => register(changed)).toThrow("Concurrent AuthModule");
-    first.onModuleDestroy();
-    first.onModuleDestroy();
-    expect(() => register(changed)).toThrow("Concurrent AuthModule");
-    duplicate.onModuleDestroy();
-    register(changed);
-    expect(enumType(await buildSchema(), "UserRole").parseValue("READER")).toBe(
-      "reader",
-    );
-    expect(
-      enumType(schema, "UserRole")
-        .getValues()
-        .map(({ name }) => name),
-    ).toEqual(["ADMIN", "USER"]);
-  });
 });

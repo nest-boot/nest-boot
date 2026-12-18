@@ -12,7 +12,7 @@ export class UserApiKeyPermissionOption {
   @Field(() => UserApiKeyPermission, {
     description: "Personal API key permission represented by this option.",
   })
-  permission!: UserApiKeyPermission;
+  permission!: string;
 
   /** Includes configuration limits and the caller's grant ceiling. */
   @Field(() => Boolean, {

@@ -74,14 +74,14 @@ export class CustomFieldDefinition extends mixinWorkspace(BaseEntity) {
       "Workspace roles permitted to read values of this custom field, or null when readable by all workspace roles.",
   })
   @Property({ type: t.array, nullable: true })
-  readRoles: WorkspaceRole[] | null = null;
+  readRoles: string[] | null = null;
   @Field(() => [WorkspaceRole], {
     nullable: true,
     description:
       "Workspace roles permitted to modify values of this custom field (must be a subset of `readRoles`), or null when writable by all workspace roles.",
   })
   @Property({ type: t.array, nullable: true })
-  writeRoles: WorkspaceRole[] | null = null;
+  writeRoles: string[] | null = null;
   @Field(() => String, {
     nullable: true,
     description:

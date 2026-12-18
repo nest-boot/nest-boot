@@ -15,5 +15,5 @@ export class SetUserPermissionsInput {
     description:
       "Complete list of explicit platform permissions to store on the user (an empty list removes all direct grants).",
   })
-  permissions!: UserPermission[];
+  permissions!: string[];
 }

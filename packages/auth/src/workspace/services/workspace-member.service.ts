@@ -460,6 +460,14 @@ export class WorkspaceMemberService {
     return resolveWorkspaceMemberPermissions(this.authOptions, member);
   }
 
+  /**
+   * @param role - Stored or proposed workspace role.
+   * @returns Whether this application defines the role.
+   */
+  isRoleDefined(role: string): boolean {
+    return Object.hasOwn(this.roles, role);
+  }
+
   private get roles(): AuthModuleRoles {
     return resolveAuthCatalog(this.authOptions, "workspace").roles;
   }

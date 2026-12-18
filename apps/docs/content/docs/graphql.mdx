@@ -95,23 +95,35 @@ registerEnumType(IssueState, {
 
 ### Dynamic enums
 
-When feature registration determines the members, call `createDynamicEnumType()` once at module scope. Use the first tuple element in `@Field(() => OwnerType)`. Pass the complete list to the setter after feature discovery and before building the schema.
+Declare the type once at module scope and use it in `@Field(() => OwnerType)`. Import `DynamicEnumModule` in the module that collects members. Before schema generation, register the complete `GraphQLEnumValueConfigMap` once per application. The enum needs a description. Member descriptions are optional.
 
 ```typescript
-import { createDynamicEnumType } from "@nest-boot/graphql";
+import {
+  createDynamicEnumType,
+  DynamicEnumModule,
+  DynamicEnumRegistry,
+} from "@nest-boot/graphql";
+import { Module } from "@nestjs/common";
 
-export const [OwnerType, setOwnerTypeMembers] = createDynamicEnumType({
+export const OwnerType = createDynamicEnumType({
   name: "OwnerType",
   description: "Resources that can own a record.",
 });
 
-setOwnerTypeMembers([
-  { name: "ISSUE", value: "Issue", description: "An issue." },
-  { name: "PROJECT", value: "Project", description: "A project." },
-]);
+@Module({ imports: [DynamicEnumModule] })
+export class OwnerModule {
+  constructor(dynamicEnumRegistry: DynamicEnumRegistry) {
+    dynamicEnumRegistry.register(OwnerType, {
+      ISSUE: { value: "Issue", description: "An issue." },
+      PROJECT: { value: "Project" },
+    });
+  }
+}
 ```
 
-The setter validates names before replacing the members and descriptions. A later call with only `ISSUE` removes `PROJECT` from the next schema. Previously built schemas keep their original members. Only pass an empty list when the next schema omits the enum. Each enum reference is shared, so build schemas that use different member sets sequentially.
+Each application owns its members, so applications in the same process can expose different values. GraphQL parses `ISSUE` as `"Issue"` and serializes it back to `ISSUE`. Use `string` for the TypeScript property. Check membership in application services against the domain catalog. A schema that references an enum with no members fails to build.
+
+`GraphQLModule` applies the registry to both the SDL file and the executable schema. When using Nest’s `GraphQLSchemaFactory.create()` directly, call `dynamicEnumRegistry.transform(schema)` on the result to replace the temporary scalar references. If you pass `orphanedTypes` to the factory, pass the same build options as the second argument to `transform` so the registry can retain those types when removing unused declarations from other applications.
 
 ### Validated Inputs (`@InputType` + `@ZodField`)
 

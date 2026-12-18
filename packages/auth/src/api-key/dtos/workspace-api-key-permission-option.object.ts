@@ -12,7 +12,7 @@ export class WorkspaceApiKeyPermissionOption {
   @Field(() => WorkspaceApiKeyPermission, {
     description: "Workspace API key permission represented by this option.",
   })
-  permission!: WorkspaceApiKeyPermission;
+  permission!: string;
 
   /** Includes configuration limits, user-identity requirements and the caller's grant ceiling. */
   @Field(() => Boolean, {

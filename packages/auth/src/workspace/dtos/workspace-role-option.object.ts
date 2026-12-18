@@ -12,7 +12,7 @@ export class WorkspaceRoleOption {
   @Field(() => WorkspaceRole, {
     description: "Workspace role represented by this option.",
   })
-  role!: WorkspaceRole;
+  role!: string;
 
   /** Whether the principal can assign this role, subject to target-specific checks. */
   @Field(() => Boolean, {

@@ -36,7 +36,7 @@ export class AddWorkspaceMemberInput {
     description:
       "Initial workspace roles to assign. Defaults to the configured default workspace role when omitted; service accounts may pass an empty list.",
   })
-  roles?: WorkspaceRole[];
+  roles?: string[];
 
   /** Initial direct permissions, limited to the issuer's workspace grants. */
   @ZodField((z) => z.array(z.string()).optional())
@@ -45,7 +45,7 @@ export class AddWorkspaceMemberInput {
     description:
       "Additional explicit workspace permissions to grant directly to the member.",
   })
-  permissions?: WorkspacePermission[];
+  permissions?: string[];
 
   /** Email address of the existing login user; required for USER. */
   @ZodField((z) => z.email().max(255).nullish())
