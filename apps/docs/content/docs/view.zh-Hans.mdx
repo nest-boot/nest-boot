@@ -15,27 +15,16 @@ pnpm add @nest-boot/view liquidjs
 
 在 `AppModule` 中注册一次 `ViewModule.forRoot()`（或 `ViewModule.forRoot(options)` / `ViewModule.forRootAsync(options)`），并在需要注入 `Liquid` 的业务模块中导入静态 `ViewModule` 类。
 
-推荐在生产环境开启已解析模板 AST 缓存、在本地开发环境保持磁盘实时重读，可通过 `ViewModule.forRootAsync` 注入 `@nest-boot/config` 的 `ConfigService`：
+生产环境默认缓存解析后的模板，其他环境每次渲染时重新读取文件。可以用 `cache` 覆盖这个默认值。
 
 ```ts title="src/app/app.module.ts"
-import { ConfigModule, ConfigService } from "@nest-boot/config";
 import { ViewModule } from "@nest-boot/view";
 import { Module } from "@nestjs/common";
 
 import { InvoiceModule } from "./invoice/invoice.module.js";
 
 @Module({
-  imports: [
-    ConfigModule,
-    ViewModule.forRootAsync({
-      imports: [ConfigModule],
-      inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        cache: configService.get("NODE_ENV") === "production",
-      }),
-    }),
-    InvoiceModule,
-  ],
+  imports: [ViewModule.forRoot(), InvoiceModule],
 })
 export class AppModule {}
 ```
@@ -69,7 +58,7 @@ export class AppModule {}
 | `partials`     | `["views/partials/"]` | `{% render %}` 局部片段模板查找目录。                                                                                                                       |
 | `extname`      | `".liquid"`           | 调用 `renderFile("invoices/receipt")` 时自动补全的默认扩展名。                                                                                              |
 | `outputEscape` | `"escape"`            | 默认对所有 `{{ expression }}` 插值输出执行 HTML 转义（`<`、`>`、`&`、`"`、`'`）以防止 XSS 注入；仅对已完成清洗的可信 HTML 使用 `{{ trustedHtml \| raw }}`。 |
-| `cache`        | `false`               | LiquidJS 模板编译缓存；生产环境建议设置 `cache: configService.get("NODE_ENV") === "production"` 以获得最佳吞吐性能。                                |
+| `cache` | `configService.isProduction` | 设置为 `false` 可以在生产环境关闭模板缓存。 |
 
 ## 编写布局、局部片段与模板
 

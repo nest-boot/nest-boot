@@ -86,6 +86,7 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@nest-boot/common": "workspace:^"
+    "@nest-boot/common": "workspace:^",
+    "@nest-boot/config": "workspace:^"
   }
 }

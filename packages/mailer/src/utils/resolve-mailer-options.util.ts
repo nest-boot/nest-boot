@@ -15,7 +15,7 @@ export function resolveMailerOptions(
   options: MailerModuleOptions | undefined,
   configService: ConfigService,
 ): MailerModuleOptions {
-  if (options) {
+  if (options && Object.keys(options).length > 0) {
     return options;
   }
 
@@ -45,6 +45,9 @@ export function resolveMailerOptions(
       pass: password ?? "",
       user: username ?? "",
     };
+  }
+  if (configService.isTesting && Object.keys(environmentOptions).length === 0) {
+    return { jsonTransport: true };
   }
   return environmentOptions;
 }

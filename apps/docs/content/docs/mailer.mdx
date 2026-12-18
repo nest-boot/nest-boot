@@ -25,6 +25,8 @@ When `MailerModule.forRoot()` is registered without explicit transport options, 
 | `SMTP_PASSWORD`      | Optional string                                   | `auth.pass`     | Password for SMTP authentication.                                                                                                                                                                                                  |
 | `SMTP_FROM`          | Optional trimmed address string                   | `defaults.from` | Default `From` header applied to every outgoing message unless overridden per `sendMail()` call (for example `"Acme <no-reply@example.com>"`). Applied independently even when explicit transport options are passed to `forRoot`. |
 
+When `configService.isTesting` is true (`NODE_ENV=testing`) and no transport is configured, Nodemailer returns the message as JSON without connecting to SMTP. Setting `SMTP_FROM` alone preserves this default. Explicit transport options or SMTP connection settings still take precedence, so tests can use Mailpit.
+
 Example `.env` configuration:
 
 ```dotenv title=".env"

@@ -3265,6 +3265,9 @@ importers:
       '@nest-boot/common':
         specifier: workspace:^
         version: link:../common
+      '@nest-boot/config':
+        specifier: workspace:^
+        version: link:../config
     devDependencies:
       '@nest-boot/eslint':
         specifier: workspace:^
