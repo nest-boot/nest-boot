@@ -18,10 +18,9 @@ import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 
 it.each([
-  { phase: "debit", points: [1] },
-  { phase: "transform", points: [1] },
-  { phase: "expansion", points: [1, 4] },
-  { phase: "resolution", points: [1, 4] },
+  { phase: "debit", points: [5] },
+  { phase: "transform", points: [] },
+  { phase: "resolution", points: [5] },
 ])(
   "stops pending event work when the client disconnects during $phase",
   async ({ phase, points }) => {
@@ -65,7 +64,7 @@ it.each([
     const writes = vi
       .spyOn(driver, "update")
       .mockImplementation(async (input) => {
-        await pause(input.points === 1 ? "debit" : "expansion");
+        await pause("debit");
         return await update(input);
       });
     const module = await Test.createTestingModule({

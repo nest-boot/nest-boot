@@ -1,11 +1,9 @@
-import { EventEmitter, once } from "node:events";
-import { setImmediate } from "node:timers/promises";
-
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
   Args,
   Field,
   type FieldComplexityEstimatorArgs,
+  GraphQLBadUserInputError,
   GraphQLModule,
   GraphQLSchemaTransformer,
   ID,
@@ -18,6 +16,7 @@ import {
   Subscription,
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
+import { NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { GraphQLSchema } from "graphql";
 import request from "supertest";
@@ -40,6 +39,8 @@ class Summary {
   }
 }
 
+const write = vi.fn();
+
 @Resolver()
 class SummaryResolver {
   @Query(() => Summary)
@@ -47,7 +48,7 @@ class SummaryResolver {
     @Args("factor", { type: () => Int }) _factor: number,
     @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
   ) {
-    return { title: "Summary" };
+    return { title: String(_factor) };
   }
 
   @Mutation(() => Summary, { name: "summary", mutationComplexity: 1 })
@@ -55,21 +56,20 @@ class SummaryResolver {
     @Args("factor", { type: () => Int }) _factor: number,
     @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
   ) {
-    return { title: "Summary" };
+    write();
+    return { title: String(_factor) };
   }
 }
+
+const prepare = vi.fn(async (args: Readonly<Record<string, unknown>>) =>
+  args.savedFactor == null ? args : { ...args, factor: args.savedFactor },
+);
 
 class SummaryTransformer extends GraphQLSchemaTransformer {
   transform(schema: GraphQLSchema) {
     return mapSchema(schema, {
       [MapperKind.OBJECT_FIELD]: (field, name) =>
-        name === "summary"
-          ? withFieldArgsTransform(field, (args) =>
-              args.savedFactor == null
-                ? args
-                : { ...args, factor: args.savedFactor },
-            )
-          : undefined,
+        name === "summary" ? withFieldArgsTransform(field, prepare) : undefined,
     });
   }
 }
@@ -85,13 +85,13 @@ it("prices prepared arguments using the selected children and settles using the 
   const app = module.createNestApplication({ logger: false });
   try {
     await app.init();
-    const query = async (factor: number, saved: number) => {
+    const query = async (factor: number, saved: number, status = 200) => {
       const response = await request(app.getHttpServer())
         .post("/graphql")
         .send({
           query: `{ summary(factor: ${factor}, savedFactor: ${saved}) { title } }`,
         })
-        .expect(200);
+        .expect(status);
       return response.body as {
         extensions: {
           cost: { requestedQueryCost: number; actualQueryCost: number };
@@ -99,6 +99,9 @@ it("prices prepared arguments using the selected children and settles using the 
         errors?: { extensions: { code: string } }[];
       };
     };
+    prepare.mockClear();
+    await query(6, 2, 429);
+    expect(prepare).not.toHaveBeenCalled();
     const increased = await query(1, 4);
     expect(increased.errors).toBeUndefined();
     expect(increased.extensions.cost).toMatchObject({
@@ -113,9 +116,10 @@ it("prices prepared arguments using the selected children and settles using the 
       })
       .expect(200);
     expect(aliased.body).toMatchObject({
-      data: { a: { title: "Summary" }, b: { title: "Summary" } },
+      data: { a: { title: "2" }, b: { title: "3" } },
       extensions: { cost: { requestedQueryCost: 10, actualQueryCost: 9 } },
     });
+    prepare.mockClear();
     const mergedMutation = await request(app.getHttpServer())
       .post("/graphql")
       .send({
@@ -125,17 +129,18 @@ it("prices prepared arguments using the selected children and settles using the 
         }`,
       })
       .expect(200);
+    expect(prepare).toHaveBeenCalledOnce();
     expect(mergedMutation.body).toMatchObject({
-      data: { report: { title: "Summary", other: "Summary" } },
+      data: { report: { title: "2", other: "2" } },
       extensions: { cost: { requestedQueryCost: 9, actualQueryCost: 7 } },
     });
-    const reduced = await query(4, 1);
+    const reduced = await query(4, 2);
     expect(reduced.errors).toBeUndefined();
     expect(reduced.extensions.cost).toMatchObject({
-      requestedQueryCost: 8,
-      actualQueryCost: 3,
+      requestedQueryCost: 4,
+      actualQueryCost: 4,
     });
-    expect((await query(1, 6)).errors?.[0]?.extensions.code).toBe(
+    expect((await query(1, 6, 429)).errors?.[0]?.extensions.code).toBe(
       "TOO_MANY_REQUESTS",
     );
   } finally {
@@ -178,7 +183,7 @@ class GroupResolver {
   }
 }
 
-it("reserves each nested expansion once per returned parent and enforces a shared limit before resolution", async () => {
+it("prepares a shared fragment once and prices every requested parent before resolution", async () => {
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
@@ -189,7 +194,12 @@ it("reserves each nested expansion once per returned parent and enforces a share
   const app = module.createNestApplication({ logger: false });
   try {
     await app.init();
-    const run = async (first: number, factor: number, saved: number) => {
+    const run = async (
+      first: number,
+      factor: number,
+      saved: number,
+      status = 200,
+    ) => {
       resolvedSummary.mockClear();
       const response = await request(app.getHttpServer())
         .post("/graphql")
@@ -197,7 +207,7 @@ it("reserves each nested expansion once per returned parent and enforces a share
           query: `{ a: groups(first: ${first}) { ...Details } b: groups(first: ${first}) { ...Details } }
         fragment Details on Group { summary(factor: ${factor}, savedFactor: ${saved}) { title } }`,
         })
-        .expect(200);
+        .expect(status);
       return response.body as {
         extensions: {
           cost: { requestedQueryCost: number; actualQueryCost: number };
@@ -206,7 +216,9 @@ it("reserves each nested expansion once per returned parent and enforces a share
       };
     };
     const direct = await run(2, 3, 3);
+    prepare.mockClear();
     const expanded = await run(2, 1, 3);
+    expect(prepare).toHaveBeenCalledOnce();
     expect(expanded.errors).toBeUndefined();
     expect(expanded.extensions.cost).toMatchObject({
       requestedQueryCost: 24,
@@ -218,7 +230,7 @@ it("reserves each nested expansion once per returned parent and enforces a share
     expect(resolvedSummary).toHaveBeenCalledTimes(4);
     const shortPage = await run(3, 1, 2);
     expect(shortPage.extensions.cost).toMatchObject({
-      requestedQueryCost: 20,
+      requestedQueryCost: 24,
       actualQueryCost: 16,
     });
     const empty = await run(0, 1, 100);
@@ -227,23 +239,22 @@ it("reserves each nested expansion once per returned parent and enforces a share
       actualQueryCost: 0,
     });
     expect(resolvedSummary).not.toHaveBeenCalled();
-    const rejected = await run(2, 1, 4);
+    const rejected = await run(2, 1, 4, 429);
     expect(rejected.errors?.[0]?.extensions.code).toBe("TOO_MANY_REQUESTS");
-    expect(resolvedSummary).toHaveBeenCalledTimes(2);
-    expect(rejected.extensions.cost).toMatchObject({
-      requestedQueryCost: 20,
-      actualQueryCost: 20,
-    });
+    expect(resolvedSummary).not.toHaveBeenCalled();
   } finally {
     await app.close();
   }
 });
 
-it("keeps the initial reservation when the expanded field exceeds the available points", async () => {
+it("rejects the entire prepared operation without a partial charge", async () => {
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const update = vi.spyOn(driver, "update");
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
       GraphQLRateLimitModule.forRoot({
+        driver,
         maxComplexity: 12,
         maximumAvailable: 4,
       }),
@@ -260,15 +271,15 @@ it("keeps the initial reservation when the expanded field exceeds the available 
         query:
           "{ groups(first: 1) { summary(factor: 1, savedFactor: 4) { title } } }",
       })
-      .expect(200);
+      .expect(429);
     expect(response.body.errors).toMatchObject([
       { extensions: { code: "TOO_MANY_REQUESTS" } },
     ]);
     expect(resolvedSummary).not.toHaveBeenCalled();
-    expect(response.body.extensions.cost).toMatchObject({
-      requestedQueryCost: 2,
-      actualQueryCost: 2,
-      throttleStatus: { currentlyAvailable: 2, blocked: true },
+    expect(update.mock.calls.map(([input]) => input.points)).toEqual([8]);
+    expect(await update.mock.results[0].value).toMatchObject({
+      blocked: true,
+      currentlyAvailable: 4,
     });
   } finally {
     await app.close();
@@ -301,14 +312,16 @@ it("checks expanded arguments before resolving each subscription event", async (
     resolvedSummary.mockClear();
     const rejected = await subscribe(5);
     expect(rejected).toContain("TOO_MANY_REQUESTS");
-    const base = { requestedQueryCost: 3, actualQueryCost: 3 };
+    const base = { requestedQueryCost: 11, actualQueryCost: 0 };
     expect(sseEvents(rejected)).toMatchObject([
       { extensions: { cost: base } },
       { extensions: { cost: base } },
     ]);
     expect(resolvedSummary).not.toHaveBeenCalled();
-    update.mockClear();
+    expect(update).not.toHaveBeenCalled();
+    prepare.mockClear();
     const expanded = await subscribe(3);
+    expect(prepare).toHaveBeenCalledTimes(2);
     expect(expanded).not.toContain("errors");
     const settled = { requestedQueryCost: 7, actualQueryCost: 6 };
     expect(sseEvents(expanded)).toMatchObject([
@@ -316,125 +329,85 @@ it("checks expanded arguments before resolving each subscription event", async (
       { extensions: { cost: settled } },
     ]);
     expect(update.mock.calls.map(([input]) => input.points)).toEqual([
-      3, 4, -1, 3, 4, -1,
+      7, -1, 7, -1,
     ]);
     expect(resolvedSummary).toHaveBeenCalledTimes(2);
+    resolvedSummary.mockClear();
+    update.mockClear();
+    prepare.mockRejectedValueOnce(new NotFoundException("View not found"));
+    prepare.mockResolvedValueOnce({ factor: 2 });
+    const recovered = await subscribe(3);
+    expect(sseEvents(recovered)).toMatchObject([
+      {
+        errors: [{ extensions: { code: "NOT_FOUND" } }],
+        extensions: { cost: { actualQueryCost: 0 } },
+      },
+      { extensions: { cost: { requestedQueryCost: 5, actualQueryCost: 5 } } },
+    ]);
+    expect(update.mock.calls.map(([input]) => input.points)).toEqual([5]);
     resolvedSummary.mockClear();
     const concurrent = await subscribe(
       2,
       "other: summary(factor: 1, savedFactor: 3) { title }",
     );
     expect(concurrent).toContain("TOO_MANY_REQUESTS");
-    expect(resolvedSummary).toHaveBeenCalledTimes(2);
-  } finally {
-    await app.close();
-  }
-});
-
-it("keeps the reservation and cancels unstarted fields after a non-null query error", async () => {
-  const gate = new EventEmitter();
-  const driver = new MemoryGraphQLRateLimitDriver();
-  const update = vi.spyOn(driver, "update");
-  const module = await Test.createTestingModule({
-    imports: [
-      GraphQLModule.forRoot({
-        autoSchemaFile: true,
-        transformSchema: (schema) =>
-          mapSchema(schema, {
-            [MapperKind.OBJECT_FIELD]: (field, name) =>
-              name === "summary"
-                ? withFieldArgsTransform(field, async (args) => {
-                    await once(gate, "release");
-                    return { ...args, factor: 3 };
-                  })
-                : undefined,
-          }),
-      }),
-      GraphQLRateLimitModule.forRoot({ driver }),
-    ],
-    providers: [GroupResolver],
-  }).compile();
-  const app = module.createNestApplication({ logger: false });
-  try {
-    await app.init();
-    resolvedSummary.mockClear();
-    const response = await request(app.getHttpServer())
-      .post("/graphql")
-      .send({ query: "{groups(first: 1) { summary(factor: 1) { title } id }}" })
-      .expect(200);
-    expect(response.body.errors).toMatchObject([{ path: ["groups", 0, "id"] }]);
-    expect(response.body.extensions.cost).toMatchObject({
-      requestedQueryCost: 2,
-      actualQueryCost: 2,
-    });
-    expect(gate.listenerCount("release")).toBe(1);
-    gate.emit("release");
-    await setImmediate();
-    expect(update.mock.calls.map(([input]) => input.points)).toEqual([2]);
     expect(resolvedSummary).not.toHaveBeenCalled();
   } finally {
     await app.close();
   }
 });
 
-it("discards late argument expansions after a non-null sibling ends an event", async () => {
-  const gate = new EventEmitter();
-  let first = true;
-  class DelayedTransformer extends GraphQLSchemaTransformer {
-    transform(schema: GraphQLSchema) {
-      return mapSchema(schema, {
-        [MapperKind.OBJECT_FIELD]: (field, name) => {
-          if (name !== "summary") {
-            return;
-          }
-          return withFieldArgsTransform(field, async (args) => {
-            if (first) {
-              first = false;
-              await once(gate, "second");
-            } else {
-              gate.emit("second");
-              await setImmediate();
-            }
-            return { ...args, factor: 3 };
-          });
-        },
-      });
-    }
-  }
+it("prepares only selected fields and rejects a whole mutation before its first write", async () => {
   const driver = new MemoryGraphQLRateLimitDriver();
   const update = vi.spyOn(driver, "update");
   const module = await Test.createTestingModule({
     imports: [
-      GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLRateLimitModule.forRoot({ driver, maxComplexity: 7 }),
+      GraphQLModule.forRoot({ autoSchemaFile: true, debug: false }),
+      GraphQLRateLimitModule.forRoot({ driver, maxComplexity: 10 }),
     ],
-    providers: [GroupResolver, DelayedTransformer],
+    providers: [SummaryResolver, SummaryTransformer],
   }).compile();
   const app = module.createNestApplication({ logger: false });
   try {
     await app.init();
-    resolvedSummary.mockClear();
-    const response = await request(app.getHttpServer())
-      .post("/graphql")
-      .set("Accept", "text/event-stream")
-      .send({
-        query: "subscription { changed { summary(factor: 1) { title } id } }",
-      })
-      .expect(200);
-    expect(sseEvents(response.text)).toMatchObject([
-      {
-        errors: [{ path: ["changed", "id"] }],
-        extensions: { cost: { actualQueryCost: 3 } },
-      },
-      {
-        data: { changed: { id: "2", summary: { title: "Summary" } } },
-        extensions: { cost: { requestedQueryCost: 7, actualQueryCost: 6 } },
-      },
+    write.mockClear();
+    const post = (include: boolean) =>
+      request(app.getHttpServer())
+        .post("/graphql")
+        .send({
+          query: `mutation Change($include: Boolean!, $factor: Int = 5) {
+        a: summary(factor: 2) { title }
+        b: summary(factor: 1, savedFactor: $factor) @include(if: $include) { title }
+      }`,
+          variables: { include },
+        });
+    prepare.mockClear();
+    await post(true).expect(429);
+    expect(write).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(prepare).toHaveBeenCalledTimes(2);
+    prepare.mockClear();
+    const skipped = await post(false).expect(200);
+    expect(skipped.body).toMatchObject({ data: { a: { title: "2" } } });
+    expect(write).toHaveBeenCalledOnce();
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(update).toHaveBeenCalledOnce();
+    prepare.mockRejectedValueOnce(new NotFoundException("View not found"));
+    const missing = await post(false);
+    expect(missing.body.errors).toMatchObject([
+      { extensions: { code: "NOT_FOUND" } },
     ]);
-    expect(update.mock.calls.map(([input]) => input.points)).toEqual([
-      3, 3, 4, -1,
-    ]);
-    expect(resolvedSummary).toHaveBeenCalledOnce();
+    expect(missing.status).toBe(404);
+    prepare.mockRejectedValueOnce(
+      new GraphQLBadUserInputError("Invalid saved filter"),
+    );
+    await post(false).expect(400);
+    prepare.mockRejectedValueOnce(new Error("private view details"));
+    const failed = await post(false);
+    expect(failed.body).toMatchObject({
+      errors: [{ message: "Internal server error" }],
+    });
+    expect(update).toHaveBeenCalledOnce();
   } finally {
     await app.close();
   }

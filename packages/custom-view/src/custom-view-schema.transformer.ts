@@ -107,7 +107,7 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
 
   private async expand(
     args: Record<string, unknown>,
-    info: GraphQLResolveInfo,
+    info: Pick<GraphQLResolveInfo, "fieldNodes" | "variableValues">,
     field: Readonly<GraphQLFieldConfig<unknown, unknown>>,
     resource: Resource,
     count: boolean,

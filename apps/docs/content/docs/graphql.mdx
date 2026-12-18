@@ -68,7 +68,7 @@ Nested `@ResolveField()` handlers always use Nest exception filters, even with `
 
 Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name.
 
-Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives a shallowly read-only argument object. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
+Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives shallowly read-only arguments, selection information (`fieldNodes` and `variableValues`) and the field configuration. It can run before the parent resolves. Keep it independent of the parent, path and resolver guards. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
 
 ### Subscriptions over SSE
 
@@ -94,7 +94,7 @@ Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apo
 
 If a subscription’s `resolve` callback throws or rejects, the exception filter formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream.
 
-With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. The subscription uses its return type’s static `complexity` unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so extra charges and refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
+With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. The subscription uses its return type’s static `complexity` unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
 
 ## Schema Modeling
 
@@ -351,7 +351,9 @@ For Relay-style cursor pagination (`first` / `after` / `last` / `before`), `snak
 1. **Per-query complexity ceiling (`maxComplexity: 1000`)**: Rejects any single operation whose estimated pre-execution cost exceeds `1000` points.
 2. **Leaky-bucket client budget (`maximumAvailable: 2000`, `restoreRate: 100`/s)** reserves the estimated cost before execution. Insufficient points at the start of a query or mutation return HTTP `429` with `TOO_MANY_REQUESTS`.
 
-Each query, mutation and subscription event settles once. Argument expansion reserves any extra points before the affected resolver runs. Successful execution refunds unused points based on the resolved fields. If execution returns any error, even with partial data, the client pays the full amount already reserved, including successful expansions. Settlement waits for in-flight debits. A late argument transform cannot start a new resolver or charge another event.
+The limiter checks the original selection against `maxComplexity` before loading saved views. For selected fields with argument transforms, it prepares the arguments asynchronously and checks the final cost again. The estimator and resolver share those values. A repeated fragment can reuse one preparation across parent rows. Each accepted subscription event prepares fresh arguments.
+
+The limiter reserves the full estimate once before any operation or event field resolves. Failed preparation or admission spends no points and prevents even the first write in a mutation. A successful execution refunds unused points. Execution errors, including partial failures, retain the reservation. Without the limiter, transforms run when their fields resolve.
 
 ### Configuration Options
 

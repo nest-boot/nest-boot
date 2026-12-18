@@ -1,9 +1,8 @@
 import type { GraphQLResolveInfo } from "graphql";
 
-// Apollo and the resolver share one info object per field execution, including aliases.
-export const FIELD_COST_RESERVATION_HANDLERS = new WeakMap<
+// Apollo and the field resolver share the same info for one invocation.
+export const PREPARED_FIELD_ARGS = new WeakMap<
   GraphQLResolveInfo,
-  (args: Record<string, unknown>) => Promise<boolean> | Promise<void>
+  Record<string, unknown>
 >();
-
 export const PREPARED_ARGS_EXTENSION = "nestBootPreparedArgs";

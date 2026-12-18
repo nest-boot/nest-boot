@@ -2,9 +2,9 @@ import type { GraphQLFieldConfig, GraphQLResolveInfo } from "graphql";
 
 type Args = Record<string, unknown>;
 
-/** Prepares effective resolver arguments using the final executable field. */
+/** Prepares arguments from the selected field and variables before a parent value or execution path exists. */
 export type FieldArgsTransform = (
   args: Readonly<Args>,
-  info: GraphQLResolveInfo,
+  info: Pick<GraphQLResolveInfo, "fieldNodes" | "variableValues">,
   field: Readonly<GraphQLFieldConfig<unknown, unknown>>,
 ) => Args | Promise<Args>;
