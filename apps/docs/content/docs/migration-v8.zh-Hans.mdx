@@ -41,7 +41,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 
 所有 `@nest-boot/*` 模块均已移除 `@Global()` 与 `isGlobal` 选项：
 
-- 在注入 `ConfigService` 的模块中直接导入静态 `ConfigModule`。从早期 v8 版本升级时，将 `ConfigModule.forRoot()` 和 `ConfigModule.forRootAsync()` 替换为模块类，将 `forFeature(registerAs(...))` 配置工厂和启动校验迁入应用自己的 provider。将原来放在 `.testing.env` 的配置移至测试进程环境或工作目录下的 `.env`，原有的 `${VAR}` 引用需改为实际值。移除 `get` 和 `getOrThrow` 的泛型参数。将 `get("PORT", 4000)` 等调用的默认值改为字符串，需要数字时再显式转换，例如 `Number(config.get("PORT", "4000"))`。[环境配置](/docs/config)
+- 在注入 `ConfigService` 的模块中直接导入静态 `ConfigModule`。从早期 v8 版本升级时，将 `ConfigModule.forRoot()` 和 `ConfigModule.forRootAsync()` 替换为模块类，将 `forFeature(registerAs(...))` 配置工厂和启动校验迁入应用自己的 provider。将原来放在 `.testing.env` 的配置移至测试进程环境或工作目录下的 `.env`，原有的 `${VAR}` 引用需改为实际值。移除 `get` 和 `getOrThrow` 的泛型参数。使用 `config.getNumber("PORT", 4000)` 读取数值配置。[环境配置](/docs/config)
 - 将 `CryptModule`、`HashModule`、`I18nModule`、`LoggerModule`、`MailerModule`、`RedisModule`、`MetricsModule`、`HealthCheckModule`、`ViewModule` 上的 `register()` / `registerAsync()` 统一改为 **`forRoot(options)`** / **`forRootAsync(options)`**。
 - 在 `AppModule` 中直接引入可配置模块时，调用一次 `forRoot()` 或 `forRootAsync(...)`。采用默认配置时也使用 `forRoot()`。需要注入其 Provider 的业务模块直接导入模块类。
 - 移除 `main.ts` 中的 `app.useGlobalPipes(new ZodValidationPipe())`，改在 `AppModule` 中导入 `ValidatorModule.forRoot()`（内部通过 `APP_PIPE` 注册全局管道，且 `AuthModule`、`FileModule`、`CustomFieldModule` 已自动导入）。
