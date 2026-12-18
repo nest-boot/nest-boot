@@ -190,7 +190,7 @@ export class OrderService {
 | `log(message, bindingsOrContext?, context?)`     | `info`    | `30`     | 记录关键业务节点与常规运行事件。支持传入可选结构化 `Bindings` 对象（如 `{ orderId }`）或 `Error` 实例（自动序列化为 `{ err }`），以及末尾的 `context` 覆盖。 |
 | `error(message, ...bindingsStackOrContext)`      | `error`   | `50`     | 记录需要人工关注或告警的意外故障。支持 `string` 或 `Error` 消息，以及可选结构化 `Bindings` 或 `Error`（`{ err, orderId }`）、堆栈字符串与 `context` 覆盖。   |
 | `warn(message, bindingsOrContext?, context?)`    | `warn`    | `40`     | 记录可恢复异常、重试、限流触发或降级回退；第二参数传入 `Error` 实例时会自动序列化为 `{ err }`。                                                              |
-| `debug(message, bindingsOrContext?, context?)`   | `debug`   | `20`     | 记录高吞吐调试状态（在 Pino 默认 `info` 阈值下不输出，需通过自定义 `stream` 下调级别后可见）。                                                               |
+| `debug(message, bindingsOrContext?, context?)`   | `debug`   | `20`     | Pino 默认输出 `info` 及以上级别的日志，会跳过 `debug`。                                                                                                      |
 | `verbose(message, bindingsOrContext?, context?)` | `trace`   | `10`     | 最细粒度的执行追踪，映射至 Pino 的 `trace` 级别。                                                                                                            |
 | `assign(bindings)`                               | —         | —        | 将结构化 `Bindings` 合并到当前活跃的 `RequestContext`，对当前请求后续所有日志生效。                                                                          |
 | `setContext(context)`                            | —         | —        | 手动设置当前日志实例的 `context` 名称（仅在 `INQUIRER` 无法推断宿主类名的自定义动态工厂中使用）。                                                            |
@@ -219,6 +219,25 @@ export class OrderService {
 - **默认日志阈值**：Pino 默认输出 `"info"`（`30`）及以上级别的日志（即 `log`、`warn`、`error`）。
 - **非生产环境按需跳过访问日志（`x-logging: false`）**：当 `@nest-boot/config` 的 `ConfigService` 读取到 `NODE_ENV !== "production"` 时，携带请求头 `x-logging: false` 的 HTTP 请求会自动跳过 `pino-http` 访问日志记录，便于在本地开发与测试中过滤高频轮询请求；在 `NODE_ENV === "production"` 下，`x-logging: false` 会被忽略，防止外部客户端绕过访问审计日志。
 - **GraphQL 操作元数据关联**：同时导入 `@nest-boot/graphql-logger`（`GraphQLLoggerModule`）时，GraphQL 请求会自动调用 `logger.assign({ operation: { id, name, type } })`（详见 [GraphQL](/docs/graphql)）。
+
+## 在开发环境中过滤日志
+
+在 `examples/project-manager` 目录下，`pnpm dev` 会把附加参数传给 `pino-pretty`。以下命令只显示 `warn` 及以上级别的日志，同时保留 Vite 的文本输出：
+
+```bash
+pnpm dev --minimumLevel warn
+```
+
+排查认证问题时，可以保留 `context` 以 `Auth` 开头的日志，以及所有模块的警告和错误。示例的 `pnpm dev` 已经格式化了日志，因此要从 `pnpm exec vite` 获取原始输出，在 `pino-pretty` 前用 `jq` 筛选：
+
+```bash
+pnpm exec vite | jq -Rrc --unbuffered '
+  fromjson? // .
+  | select(type != "object" or .level >= 40 or ((.context // "") | startswith("Auth")))
+' | pnpm exec pino-pretty
+```
+
+将 `Auth` 换成目标类名前缀即可。`fromjson? // .` 会保留无法解析为 JSON 的 Vite 文本。管道只能筛选已经输出的日志。`DEBUG=true` 不会降低 Pino 默认的 `info` 阈值，也无法通过管道找回被跳过的 `debug` 和 `trace` 日志。
 
 ## Pino JSON 输出示例
 

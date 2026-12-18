@@ -68,7 +68,32 @@ export class ProjectService {
   }
   ```
 - **Log level discipline**:
-  - `verbose` / `debug`: High-volume diagnostic state disabled in production by default.
+  - `verbose` / `debug`: Pino suppresses `trace` and `debug` at the default `info` threshold in every environment.
   - `log` (Pino `info`): Meaningful business milestones or state transitions.
   - `warn`: Recoverable anomalies, retries, rate-limit throttling, or degraded fallbacks.
   - `error`: Unexpected failures requiring operator attention (avoid double-logging expected 4xx validation/not-found client errors that Nest filters handle cleanly).
+
+## Filter development logs
+
+In `examples/project-manager`, use a shell pipeline to narrow the output without changing application logging. Pass a minimum level to the existing `pino-pretty` step in `pnpm dev`.
+
+```bash
+pnpm dev --minimumLevel warn
+```
+
+Use `--ignore` with a single comma-separated list to hide fields while keeping each message. The example's `dev` script already passes `--ignore`. Passing it twice fails in `pino-pretty` 13.2.0. For a custom list, start from Vite and pass the full list once.
+
+```bash
+pnpm exec vite | pnpm exec pino-pretty --ignore pid,hostname,req,res
+```
+
+To follow one group of classes, replace `Auth` with the relevant `context` prefix. Keep warnings and errors from all modules as well as plain Vite output. Start from `pnpm exec vite` because `pnpm dev` already runs `pino-pretty` and `jq` needs the raw JSON.
+
+```bash
+pnpm exec vite | jq -Rrc --unbuffered '
+  fromjson? // .
+  | select(type != "object" or .level >= 40 or ((.context // "") | startswith("Auth")))
+' | pnpm exec pino-pretty
+```
+
+Use `jq` with `select` to filter whole records. If a log is missing, inspect the raw stream first. Neither `DEBUG=true` nor a downstream filter lowers Pino's default `info` threshold.
