@@ -14,7 +14,10 @@ export type DatabaseModuleOptions = Omit<
   | "subscribers"
   | "seeder"
   | "migrations"
+  | "debug"
 > & {
+  /** Log entity discovery and ordinary queries in addition to slow queries. Defaults to ConfigService.isDebug. */
+  debug?: boolean;
   /** Register migration classes through DatabaseModule.forFeature(). */
   migrations?: Omit<MigrationsOptions, "migrationsList">;
   /**

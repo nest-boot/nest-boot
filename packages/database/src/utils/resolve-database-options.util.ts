@@ -6,6 +6,7 @@ import { Logger } from "@nestjs/common";
 
 import { AUTO_LOAD_REPOSITORY_ENTITY } from "../database.constants.js";
 import type { DatabaseFeatureRegistry } from "../database-feature.registry.js";
+import { DatabaseLogger } from "../database-logger.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
 import { hasExplicitConnectionTarget } from "./has-explicit-connection-target.util.js";
@@ -40,9 +41,10 @@ export async function resolveDatabaseOptions(
   delete rawOptions.session;
   delete rawOptions.healthCheck;
   const envOptions = hasExplicitConnectionTarget(rawOptions)
-    ? loadDefaultConfig()
+    ? loadDefaultConfig(configService.isDebug)
     : await getDatabaseConfig(configService);
   const logger = new Logger("Database");
+  const useDatabaseLogger = !rawOptions.logger && !rawOptions.loggerFactory;
 
   const features = await registry.resolve(rawOptions.contextName);
   const migrationLists = features
@@ -62,6 +64,12 @@ export async function resolveDatabaseOptions(
       logger.log(msg);
     },
     ...rawOptions,
+    debug: rawOptions.debug ?? envOptions.debug,
+    slowQueryThreshold:
+      rawOptions.slowQueryThreshold ?? envOptions.slowQueryThreshold,
+    loggerFactory: useDatabaseLogger
+      ? (options) => new DatabaseLogger(options, logger)
+      : rawOptions.loggerFactory,
     migrations: {
       ...envOptions.migrations,
       ...rawOptions.migrations,
@@ -97,7 +105,8 @@ export async function resolveDatabaseOptions(
   const hooks = features.flatMap(({ discovery }) =>
     discovery?.afterDiscovered ? [discovery] : [],
   );
-  if (hooks.length > 0 || bindings.size > 0) {
+  const logDiscovery = useDatabaseLogger && resolvedOptions.debug;
+  if (hooks.length > 0 || bindings.size > 0 || logDiscovery) {
     const rootDiscovery = resolvedOptions.discovery;
     resolvedOptions.discovery = {
       ...rootDiscovery,
@@ -131,6 +140,13 @@ export async function resolveDatabaseOptions(
               `Repository binding for entity "${meta?.className ?? repository.name}" was overwritten with "${finalRepository?.name ?? "default"}" instead of "${repository.name}".`,
             );
           }
+        }
+        if (logDiscovery) {
+          const entities = Array.from(metadata, (meta) => meta.className);
+          logger.log("Entity discovery completed", {
+            entityCount: entities.length,
+            entities,
+          });
         }
       },
     };

@@ -31,7 +31,7 @@ Use `@nest-boot/database` (`^8.5.0`) and MikroORM `^7.2.13` with UUIDv7 `BaseEnt
 
 ## References
 
-- [Installation, Configuration & `nb database` CLI](references/install-and-cli.md) — `DATABASE_URL` (PostgreSQL & PGlite), `forRoot` / `forRootAsync`, and exact migration and schema commands.
+- [Installation, Configuration & `nb database` CLI](references/install-and-cli.md) — `DATABASE_URL` (PostgreSQL & PGlite), `forRoot` / `forRootAsync`, structured query logs, and exact migration and schema commands.
 - [Entities, Mixins, Search, Vectors & Encryption](references/entities-and-mixins.md) — `BaseEntity`, `Ref<T>`, `mixinSoftDelete`, `mixinPosition` / `generatePositions`, `mixinTenant` / `@TenantManyToOne`, `@SearchableProperty`, `VectorType`, and `@EncryptedProperty`.
 - [Repositories, Services, Batch Loading & Joins](references/repositories-and-services.md) — `EntityRepository` (`load`, `chunkById`, `mixinLoadBy`), raw SQL in transactions, locking, explicit join entities, and DI-managed `EventSubscriber` providers.
 - [Migrations & Provider-Neutral Schemas](references/migrations.md) — `migration init/create/up/down/check` and external provider modeling.

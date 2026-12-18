@@ -81,6 +81,8 @@ export class AppModule {}
 
 | 配置项                         | 默认值                                                  | 行为说明                                                                                                                                                              |
 | ------------------------------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `debug` | `configService.isDebug` | 只接受布尔值。设为 `true` 时，内置 Logger 额外记录实体发现汇总和普通查询。设为 `false` 时，仅记录达到慢查询阈值的 SQL。 |
+| `slowQueryThreshold` | `500` | 耗时达到阈值（毫秒）的查询会单独记录慢查询日志，即使 `debug: false` 也会包含绑定参数。 |
 | `dataloader`                   | `DataloaderType.ALL`                                    | 在每个上下文 `EntityManager` 内自动批量合并并发的 `Ref.load()` 与 `Collection.load()` 查询。                                                                          |
 | `entityRepository`             | `EntityRepository`                                      | 默认 SQL Repository 基类，内置 DataLoader `load` / `loadOrFail`、`findOneOrFail` 与 `chunkById`。                                                                     |
 | `findOneOrFailHandler`         | `NotFoundException`                                     | 未命中记录时抛出 NestJS HTTP `404`（`"<Entity> not found"`）。                                                                                                        |
@@ -93,6 +95,40 @@ export class AppModule {}
 | `healthCheck`                  | `true`                                                  | 默认向 `HealthCheckRegistry` 注册数据库连通性探针（在 `AppModule` 中调用 `HealthCheckModule.forRoot()` 即可暴露 `GET /health`）；传入 `healthCheck: false` 可关闭。   |
 
 应用打包后，MikroORM 无需读取实体的 TypeScript 源码或声明文件。请在属性装饰器中显式指定列类型、可空性和关联目标。使用 `Ref<T>` 的对一关联可通过 `eslint --fix` 补齐 `ref: true`。如果已有实体依赖源码推断，可自行安装 `@mikro-orm/reflection`，在 `DatabaseModule.forRoot()` 中配置 `metadataProvider: TsMorphMetadataProvider`，并保留实体对应的源码或声明文件。
+
+### 实体发现日志
+
+启用 `debug` 后，内置 Logger 会在实体发现完成时输出一条汇总。`entityCount` 是已注册的实体数量，`entities` 是实体类名列表。应用启动时设置 `bufferLogs: true`，再通过 `app.useLogger()` 接入 [`@nest-boot/logger`](/docs/logger)，即可在 Pino 中查看这条启动日志。
+
+```json
+{
+  "level": 30,
+  "context": "Database",
+  "msg": "Entity discovery completed",
+  "entityCount": 2,
+  "entities": ["Invoice", "Order"]
+}
+```
+
+### 结构化查询日志
+
+`DatabaseModule` 通过 NestJS 原生 `Logger` 发送日志，上下文为 `Database`。应用通过 `app.useLogger()` 接入 [`@nest-boot/logger`](/docs/logger) 后，Pino 会将 SQL、绑定参数和执行统计分别写入 JSON 字段。以下是一条慢查询日志的主要字段。
+
+```json
+{
+  "level": 40,
+  "context": "Database",
+  "msg": "Slow query",
+  "query": "select * from orders where id = ?",
+  "params": [42],
+  "took": 551,
+  "results": 1
+}
+```
+
+`took` 的单位是毫秒。`results` 是返回的行数，`affected` 是受影响的行数，驱动提供时才会出现。普通查询使用 `Query`（`info`），慢查询使用 `Slow query`（`warn`）。执行失败时，对应记录使用 `Query failed` 或 `Slow query failed`（`error`）。开启普通查询日志后，慢查询会产生两条记录。筛选 `select(.context == "Database" and (.msg == "Slow query" or .msg == "Slow query failed"))` 可避免重复统计。
+
+**所有查询日志都会包含可用的绑定参数 `params`，包括生产环境关闭调试时的慢查询。** 参数可能包含个人信息或凭据。按需在日志输出端对 `params` 脱敏，原始 SQL 中的字面量仍会出现在 `query` 中。自定义 `logger` 或 `loggerFactory` 会替换默认日志处理，`slowQueryLoggerFactory` 可单独接管慢查询。
 
 ## 使用 `BaseEntity` 建模实体
 

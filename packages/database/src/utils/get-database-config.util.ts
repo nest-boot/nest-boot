@@ -28,7 +28,7 @@ import { normalizeHostname } from "./normalize-hostname.util.js";
 export async function getDatabaseConfig(
   configService: ConfigService,
 ): Promise<DriverConfig & HostConfig & Partial<Options>> {
-  const baseConfig = loadDefaultConfig();
+  const baseConfig = loadDefaultConfig(configService.isDebug);
 
   const databaseUrl = configService.get("DATABASE_URL");
 
