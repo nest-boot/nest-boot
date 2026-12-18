@@ -5,7 +5,38 @@ settings:
   excludeLinksFromLockfile: false
 
 catalogs:
-  default:
+  dev:
+    '@nestjs/common':
+      specifier: ^12.6.2
+      version: 12.6.2
+    '@nestjs/core':
+      specifier: ^12.6.2
+      version: 12.6.2
+    '@nestjs/platform-express':
+      specifier: ^12.6.2
+      version: 12.6.2
+    '@nestjs/testing':
+      specifier: ^12.6.2
+      version: 12.6.2
+    '@vitest/browser-playwright':
+      specifier: ^5.1.2
+      version: 5.1.2
+    '@vitest/coverage-v8':
+      specifier: ^5.1.2
+      version: 5.1.2
+    vitest:
+      specifier: ^5.1.2
+      version: 5.1.2
+  prod:
+    '@nestjs/common':
+      specifier: ^12.6.2
+      version: 12.6.2
+    '@nestjs/core':
+      specifier: ^12.6.2
+      version: 12.6.2
+    '@nestjs/platform-express':
+      specifier: ^12.6.2
+      version: 12.6.2
     bullmq:
       specifier: ^6.3.12
       version: 6.3.12
@@ -44,25 +75,31 @@ importers:
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
+      '@stryker-mutator/core':
+        specifier: ^10.1.1
+        version: 10.1.1
+      '@stryker-mutator/vitest-runner':
+        specifier: ^10.1.1
+        version: 10.1.1
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
       commitizen:
         specifier: ^4.3.1
@@ -92,7 +129,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
       zod:
         specifier: ^4.3.6
@@ -300,16 +337,16 @@ importers:
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:prod
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:prod
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:prod
         version: 12.6.2
       '@shadcn/react':
         specifier: ^0.3.1
@@ -469,7 +506,7 @@ importers:
         specifier: workspace:^
         version: link:../../packages/tsconfig
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@playwright/test':
         specifier: ^1.60.0
@@ -526,10 +563,10 @@ importers:
         specifier: ^6.3.0
         version: 6.3.0
       '@vitest/browser-playwright':
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
       '@vitest/coverage-v8':
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
@@ -580,7 +617,7 @@ importers:
         specifier: ^4.0.1
         version: 4.0.1
       vitest:
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
       vitest-browser-react:
         specifier: ^2.3.0
@@ -601,13 +638,13 @@ importers:
         specifier: workspace:^
         version: link:../../packages/tanstack-start
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:prod
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:prod
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:prod
         version: 12.6.2
       '@tanstack/react-router':
         specifier: ^1.170.46
@@ -683,7 +720,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
 
   packages/auth:
@@ -765,16 +802,16 @@ importers:
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.3
@@ -783,8 +820,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       express:
         specifier: ^5.3.0
         version: 5.3.0
@@ -804,8 +841,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -826,61 +863,19 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
-      eslint:
-        specifier: ^9.39.3
-        version: 9.39.3
-      reflect-metadata:
-        specifier: ^0.2.2
-        version: 0.2.2
-      rxjs:
-        specifier: ^7.8.2
-        version: 7.8.2
-      typescript:
-        specifier: ^6.0.3
-        version: 6.0.3
-      vite:
-        specifier: ^8.3.8
-        version: 8.3.8
-      vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
-
-  packages/common:
-    devDependencies:
-      '@nest-boot/eslint':
-        specifier: workspace:^
-        version: link:../eslint
-      '@nest-boot/tsconfig':
-        specifier: workspace:^
-        version: link:../tsconfig
-      '@nestjs/common':
-        specifier: ^12.6.2
-        version: 12.6.2
-      '@nestjs/core':
-        specifier: ^12.6.2
-        version: 12.6.2
-      '@nestjs/testing':
-        specifier: ^12.6.2
-        version: 12.6.2
-      '@types/node':
-        specifier: ^24.0.0
-        version: 24.19.0
-      '@vitest/coverage-v8':
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
@@ -898,7 +893,49 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
+
+  packages/common:
+    devDependencies:
+      '@nest-boot/eslint':
+        specifier: workspace:^
+        version: link:../eslint
+      '@nest-boot/tsconfig':
+        specifier: workspace:^
+        version: link:../tsconfig
+      '@nestjs/common':
+        specifier: catalog:dev
+        version: 12.6.2
+      '@nestjs/core':
+        specifier: catalog:dev
+        version: 12.6.2
+      '@nestjs/testing':
+        specifier: catalog:dev
+        version: 12.6.2
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.0
+      '@vitest/coverage-v8':
+        specifier: catalog:dev
+        version: 5.1.2
+      eslint:
+        specifier: ^9.39.3
+        version: 9.39.3
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.8
+        version: 8.3.8
+      vitest:
+        specifier: catalog:dev
         version: 5.1.2
 
   packages/config:
@@ -910,19 +947,19 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
@@ -940,7 +977,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
 
   packages/crypt:
@@ -962,20 +999,20 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -992,8 +1029,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/custom-field:
     dependencies:
@@ -1056,19 +1093,19 @@ importers:
         specifier: workspace:^
         version: link:../validator
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       graphql:
         specifier: ^16.11.0
@@ -1086,7 +1123,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       zod:
         specifier: ^4.3.6
@@ -1144,19 +1181,19 @@ importers:
         specifier: workspace:^
         version: link:../validator
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       graphql:
         specifier: ^16.11.0
@@ -1174,7 +1211,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       zod:
         specifier: ^4.3.6
@@ -1244,16 +1281,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/lodash-es':
         specifier: ^4.17.12
@@ -1262,8 +1299,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -1283,8 +1320,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/database-crypt:
     devDependencies:
@@ -1310,8 +1347,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -1322,8 +1359,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/eslint:
     dependencies:
@@ -1398,8 +1435,8 @@ importers:
         specifier: ^8.74.0
         version: 8.74.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -1419,8 +1456,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/file:
     dependencies:
@@ -1510,19 +1547,19 @@ importers:
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/bytes':
         specifier: ^3.1.7
@@ -1540,7 +1577,7 @@ importers:
         specifier: ^7.2.1
         version: 7.2.1
       '@vitest/coverage-v8':
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
@@ -1567,7 +1604,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.2
+        specifier: catalog:dev
         version: 5.1.2
       zod:
         specifier: ^4.3.6
@@ -1607,16 +1644,16 @@ importers:
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.3
@@ -1625,8 +1662,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -1649,8 +1686,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/graphql-connection:
     dependencies:
@@ -1704,10 +1741,10 @@ importers:
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
@@ -1722,8 +1759,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -1749,8 +1786,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1783,19 +1820,19 @@ importers:
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.3
@@ -1807,8 +1844,8 @@ importers:
         specifier: ^7.2.1
         version: 7.2.1
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -1834,8 +1871,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/graphql-rate-limit:
     dependencies:
@@ -1874,19 +1911,19 @@ importers:
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.3
@@ -1898,8 +1935,8 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -1928,8 +1965,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/hash:
     dependencies:
@@ -1947,20 +1984,20 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -1977,8 +2014,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/health-check:
     dependencies:
@@ -1993,16 +2030,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
@@ -2011,8 +2048,8 @@ importers:
         specifier: ^7.2.1
         version: 7.2.1
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2032,8 +2069,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/i18n:
     dependencies:
@@ -2060,16 +2097,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.6
@@ -2081,8 +2118,8 @@ importers:
         specifier: ^7.2.1
         version: 7.2.1
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2108,8 +2145,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/job-history:
     dependencies:
@@ -2160,19 +2197,19 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/graphql':
         specifier: ^14.2.1
         version: 14.2.1
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.6
@@ -2190,10 +2227,10 @@ importers:
         specifier: ^7.0.0
         version: 7.2.1
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       bullmq:
-        specifier: 'catalog:'
+        specifier: catalog:prod
         version: 6.3.12
       eslint:
         specifier: ^9.39.3
@@ -2220,8 +2257,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -2263,22 +2300,22 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
@@ -2296,7 +2333,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
 
   packages/logger:
@@ -2327,16 +2364,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.3
@@ -2348,8 +2385,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2369,8 +2406,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/mailer:
     dependencies:
@@ -2388,20 +2425,20 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2421,8 +2458,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/mastra:
     dependencies:
@@ -2470,16 +2507,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.6
@@ -2491,8 +2528,8 @@ importers:
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2515,8 +2552,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -2549,16 +2586,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.6
@@ -2567,7 +2604,7 @@ importers:
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
@@ -2588,7 +2625,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       zod:
         specifier: ^4.3.6
@@ -2607,16 +2644,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
@@ -2625,8 +2662,8 @@ importers:
         specifier: ^7.2.1
         version: 7.2.1
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2649,8 +2686,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/middleware:
     dependencies:
@@ -2665,23 +2702,23 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2698,8 +2735,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/queue:
     dependencies:
@@ -2716,7 +2753,7 @@ importers:
         specifier: workspace:^
         version: link:../redis
       bullmq:
-        specifier: 'catalog:'
+        specifier: catalog:prod
         version: 6.3.12
       lodash-es:
         specifier: ^4.18.1
@@ -2735,16 +2772,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/lodash-es':
         specifier: ^4.17.12
@@ -2753,8 +2790,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2771,8 +2808,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -2796,23 +2833,23 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2832,8 +2869,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/repl:
     devDependencies:
@@ -2853,16 +2890,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
@@ -2880,7 +2917,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
 
   packages/request-context:
@@ -2899,10 +2936,10 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/express':
         specifier: ^5.0.3
@@ -2911,8 +2948,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -2932,8 +2969,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/schedule:
     dependencies:
@@ -2963,13 +3000,13 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/ms':
         specifier: ^0.7.31
@@ -2978,10 +3015,10 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       bullmq:
-        specifier: 'catalog:'
+        specifier: catalog:prod
         version: 6.3.12
       eslint:
         specifier: ^9.39.3
@@ -2999,8 +3036,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -3024,16 +3061,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@tanstack/react-start':
         specifier: ^1.169.7
@@ -3045,7 +3082,7 @@ importers:
         specifier: ^24.0.0
         version: 24.19.0
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
       eslint:
         specifier: ^9.39.3
@@ -3066,7 +3103,7 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
+        specifier: catalog:dev
         version: 5.1.2
 
   packages/temporary-directory:
@@ -3085,16 +3122,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
@@ -3103,8 +3140,8 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -3124,8 +3161,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/tsconfig:
     devDependencies:
@@ -3133,8 +3170,8 @@ importers:
         specifier: ^24.0.0
         version: 24.13.3
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3142,8 +3179,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
   packages/validator:
     dependencies:
@@ -3158,19 +3195,19 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/mapped-types':
         specifier: ^12.0.1
         version: 12.0.1
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
@@ -3179,8 +3216,8 @@ importers:
         specifier: ^7.2.1
         version: 7.2.1
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -3200,8 +3237,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       zod:
         specifier: ^4.3.6
         version: 4.6.5
@@ -3219,16 +3256,16 @@ importers:
         specifier: workspace:^
         version: link:../tsconfig
       '@nestjs/common':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/core':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/platform-express':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@nestjs/testing':
-        specifier: ^12.6.2
+        specifier: catalog:dev
         version: 12.6.2
       '@types/node':
         specifier: ^24.0.0
@@ -3237,8 +3274,8 @@ importers:
         specifier: ^7.2.1
         version: 7.2.1
       '@vitest/coverage-v8':
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
       eslint:
         specifier: ^9.39.3
         version: 9.39.3
@@ -3261,8 +3298,8 @@ importers:
         specifier: ^8.3.8
         version: 8.3.8
       vitest:
-        specifier: ^5.1.1
-        version: 5.1.1
+        specifier: catalog:dev
+        version: 5.1.2
 
 packages:
 
@@ -3507,6 +3544,10 @@ packages:
     resolution: {integrity: sha512-uMHhvmDmwFiLuiozaoRYTZHqMFuu3fem/X9JY78lohAuLoh8LSGGC8JqUzo2cVuBsBxkjMZNk56CE7ock8Xxkw==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
+  '@babel/code-frame@8.1.8':
+    resolution: {integrity: sha512-hGrKOLATDcAKhbZEZOvVCXmdPaDKNoD415hYBRtZ8uzfDmibQ9kYYOnemmQ/jQMrcocBrZc2cXuSyEjQB3+6nw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/compat-data@7.29.7':
     resolution: {integrity: sha512-locTkQyKvwIEgBzVrn8693ebc97F2U8ZHjbXwDXJ5Fn2TCpNwTlKcaKLkdHop5c/icOFE7qt7Q9JC5hnKNa6Gg==}
     engines: {node: '>=6.9.0'}
@@ -3518,6 +3559,10 @@ packages:
   '@babel/core@7.29.7':
     resolution: {integrity: sha512-RgHBCvtjbOK2gXSNBNIkNoEc9qoVEtau3hj8gEqKQuL3HZAibKarWFEI3Lfm6EYKkLalOh8eSrj9b+ch9H/VBA==}
     engines: {node: '>=6.9.0'}
+
+  '@babel/core@8.0.10':
+    resolution: {integrity: sha512-T6dEcoMJ3L1hyLuNfRXcVlqQrN79kU/SB5bDygVgQNIOUgStdyEGzigtRA9K+9Coh7SZUSt543oWRBxvqYdyuQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/core@8.1.3':
     resolution: {integrity: sha512-kcHuFAOr6mQDd9acrkBd138f+HzIjFmhPAP3yMKL+M3/ncMEYjd3JKvdK7G+b1FR9tc0uhzo9PqgXMtLIL/qzg==}
@@ -3531,8 +3576,16 @@ packages:
     resolution: {integrity: sha512-gZbepsdh3WDtgZKWL+vTPh71LSBrm/Y4/QDZBVCcYfmeTEEuoOYwlSy+G1StfJg+/Zy550u/3TATbm7qDbbMtg==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/generator@8.0.10':
+    resolution: {integrity: sha512-iC9p3U4Y3vp0qKjRcfFeNzpj+kkK8BVYZTbQepBWVD7vOBLH6ji0drNzKPTPtumFd2w2r/hbEKYjG4pscKa4bg==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/generator@8.1.3':
     resolution: {integrity: sha512-lfUz17Qtr+EinAoqyK1+4J5F0GtgsZjXktM5o+QXWM8KRUOauR/WuwBHWGU/aaSp4FI99M7rj6kg851XYWDvmQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/generator@8.1.8':
+    resolution: {integrity: sha512-cc0SiuGKgdSOW4Mi8RUg2Z7LOwP+ZF+eBKb4C1gfHH+GPxYNLdyV6rjnDycX/t7pcaf08WUxFaUgPxOUc8TEKg==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-annotate-as-pure@7.29.7':
@@ -3541,6 +3594,10 @@ packages:
 
   '@babel/helper-annotate-as-pure@8.0.0':
     resolution: {integrity: sha512-NSpMkMsvvZqzThJ0p1B02cbtA2ObEyfBvq950bmNkyxsxvcxwhvvCB036rKhlEnuBBo30bOrk13u3FzlKSoRrw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/helper-annotate-as-pure@8.1.5':
+    resolution: {integrity: sha512-cRAn+9zU9NkP5tMcp39us190dtl6zxdKeOsqL/TaKeRuO63PvZWmAOWD9W+bP+RjeS9oucfqo1XnULeZdj2+1w==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-compilation-targets@7.29.7':
@@ -3567,6 +3624,10 @@ packages:
     resolution: {integrity: sha512-OdnA/N52LhzFpeUuVz5YGuSWjc7TPHiFmVYZbPlSgExocO2GwbxVpSni9MVs5wwW+wZ4kPuwBEBN9pIPDYz1mA==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
+  '@babel/helper-globals@8.1.7':
+    resolution: {integrity: sha512-2JrqTL6rVuypSl7S124PRHaqZd1oKcwpoK+jCC27YSE0ecHLKL1SV/ZkqXj3nEAK3VoH411VwHfrFL17ynzm5Q==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/helper-member-expression-to-functions@7.29.7':
     resolution: {integrity: sha512-j+7JYmk1JYDtACIGj0QJqqWZjoUpMoEikQGADMaHgCMCSDqd2+P32rfcibUNrGOMWrlzK1WJBdxrB3JJQZwWtg==}
     engines: {node: '>=6.9.0'}
@@ -3581,6 +3642,10 @@ packages:
 
   '@babel/helper-module-imports@8.0.0':
     resolution: {integrity: sha512-NZ7mSS93o4ndX4KrbD7W8Sf3QT8Qe24PrnFyUcuOPDzK6faqDFKjY9RG7he7+I7FdiQ4llpnosFqzrXa+Vy3Ew==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/helper-module-imports@8.1.5':
+    resolution: {integrity: sha512-EPi1nfE1EOMlRF2NslWvYFzLKYsKAWloufdKB5JE3x5bohhuhwchWpAg5W8dj6Zt0IsVLgqLoE5V7Pm30B0bfA==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-module-transforms@7.29.7':
@@ -3607,6 +3672,10 @@ packages:
     resolution: {integrity: sha512-3PKFgjTyPlhFhorfP+SjKQxLViIL++zWjFOO4hGriYU+Bsm983DxEM1JmDRJVWXV0O9npu+xXRqz7Pbd3mh70g==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
+  '@babel/helper-plugin-utils@8.1.5':
+    resolution: {integrity: sha512-X3E0eEi4cxf7qho5pHWZcfbLOdbky490crz+HUzEKZAIJUrd6ug/4L/5GuFljOEPF46dojslJ6/pdhmrzTfDEw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/helper-replace-supers@7.29.7':
     resolution: {integrity: sha512-atfGXWSeCiF4DnKZIfmJfQRkSw9b9gNNXR1kqKjbhG4pGYCOnkp8OcTB8E3NXjBu8NpheSnOeNKz8KT7UNFTmQ==}
     engines: {node: '>=6.9.0'}
@@ -3631,12 +3700,20 @@ packages:
     resolution: {integrity: sha512-5HTuREtgj0xIc345zU4gtD2+3vIPkZpJw7wUYytt/mzBTQN2mWpGr1nxYiocYa2E8sWggRkrSg/k7BK51pAxIg==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
+  '@babel/helper-string-parser@8.1.8':
+    resolution: {integrity: sha512-yChLiSYYpijYyl5NaJLhLMhO6gklmgKBG1BwibczlNPZ1U2PHMbv/y32xaHRabHOYVnicMkJdjRuXz0YrEXrjA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/helper-validator-identifier@7.29.7':
     resolution: {integrity: sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg==}
     engines: {node: '>=6.9.0'}
 
   '@babel/helper-validator-identifier@8.0.6':
     resolution: {integrity: sha512-HYx0YmuchRxRSpnjvcNffnPS8DCauKNmnumIuHG3jnQAVewRA7kfJGwF13ayEpSZs7s4R/oBH4eppuXcAQd5JQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/helper-validator-identifier@8.1.8':
+    resolution: {integrity: sha512-AsMTyD+ItvJOXOuGcAWztopWLgcJ1lm8EJzuaPLRF73jsQoQav09idG8ytLXKVixDZuaaU/x0Udp8+c9ixlj9w==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/helper-validator-option@7.29.7':
@@ -3669,14 +3746,36 @@ packages:
     engines: {node: '>=6.0.0'}
     hasBin: true
 
+  '@babel/parser@8.0.10':
+    resolution: {integrity: sha512-h+ah2Kg0ne1Vii892dShj9gky9I5jPzkd8x4s/3xgN/P2bMWmHS3qq59tum3mCVjCBXI8uqfYyYtrfp1Mz6+1w==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    hasBin: true
+
   '@babel/parser@8.1.3':
     resolution: {integrity: sha512-v3ck2WN7jn8gEJlEfIDEwTM8dCBjOac1CZjolvB6/r0O1ome6E7xS2cDQEOQqESRQZWWrLrhnjxD0qjmZ8QBgg==}
     engines: {node: ^22.18.0 || >=24.11.0}
     hasBin: true
 
+  '@babel/parser@8.1.8':
+    resolution: {integrity: sha512-vkFZwndN5f1M+pAPAYVqZo8G00Sc4UA3YnHfPbv5yKAgyPq6PwmDnX/W16/7cW3/p52EF1S6aoh+Ex8oSEGo3w==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+    hasBin: true
+
+  '@babel/plugin-proposal-decorators@8.0.2':
+    resolution: {integrity: sha512-+C6O6KKXU7BBq1GNaIkFJxrALUVGRcr+WeWm4OcuRl3h+l/CmNfcTLMrT2Lm3uvGBimBH/8pEBRrXJFLoO67Gg==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/plugin-syntax-decorators@8.1.5':
+    resolution: {integrity: sha512-Xr+YbVNnDDS5r3ikNN3kqEk5UX7SO2hZ0KI1tXKMtKSnndwvOEXFxAIApq2qyFQ4lzbE2akx5AyE0pw7pJBZAA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/plugin-syntax-jsx@7.29.7':
     resolution: {integrity: sha512-TSu8+mHCoEaaCDEZ0I3+6mvTBYR4PCxQwf2z9/r5Tbztv6NaLR3B9thGTTxX2WGuGHJqRiAbKPeGTJ5XWXVg6A==}
     engines: {node: '>=6.9.0'}
+
+  '@babel/plugin-syntax-jsx@8.1.5':
+    resolution: {integrity: sha512-Ed7I/8FXw/nZswGhyoUUQ6rDTkbnEc5WcsTvbnQKPm3gomfUZQSltFK5jORZ9fAgbHkiv9J1KNJA/UI+ZEHyFQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/plugin-syntax-typescript@7.29.7':
     resolution: {integrity: sha512-ngr+82Sh0xMz25TPCZi+nC2iTzjfCdWS2ONXTp/PtSCHCgaCNBpdMqgvJ2ccdLlClVZ7sisIgB914j/JFe+RZA==}
@@ -3686,12 +3785,36 @@ packages:
     resolution: {integrity: sha512-jmTPwps7oSQSZaV1SxkQ3C12UWyufGysGc5OzDpZzvPAIX4mO7dJT3hoqkWVrSImvkcMiknir1iLN1SNV/CZzg==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
+  '@babel/plugin-transform-destructuring@8.1.5':
+    resolution: {integrity: sha512-wCdP5FASHmxoQeVD6/v4zEpHDtGdbPaqt8VLc5f3Mb4JtgYDULIlXJNwxS1LJgfAK5nvAp8XGkONQ194Bv4EQg==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/plugin-transform-explicit-resource-management@8.1.5':
+    resolution: {integrity: sha512-5aa81f6R8kxSUpQnyAdsm6zcXEwblYUKkFDkITDtlA4MvfYBELfwhvQlA5Foa0mHerUHm/qeQGL94Z0soKb/UQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/plugin-transform-modules-commonjs@7.29.7':
     resolution: {integrity: sha512-j0vCldybPC5b5dwCQOJ21uKtHzt7hxLygJTg9eF1ScfaikEDNfzn94XoW5Fi+seBR0nCyL23xaBFFkq7dTM8XQ==}
     engines: {node: '>=6.9.0'}
 
   '@babel/plugin-transform-modules-commonjs@8.1.3':
     resolution: {integrity: sha512-1A75v/R3qnMwBFG/nS6xVHCpgRuaZOQ9x/+lKmMktMtSt+pI7oUYliVMfz31LfHJPLQXhRD7C5wgvGWtiMzdMw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/plugin-transform-react-display-name@8.1.5':
+    resolution: {integrity: sha512-807Fi4zB0yLcI5xg4xscGtdjYysLL+ZcIOHIsSm8XzijQ7hMeffSzFf7w2EMgPPaVcCMUNSXFpxc0LkfrheK/Q==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/plugin-transform-react-jsx-development@8.1.5':
+    resolution: {integrity: sha512-Hn+fffpgtjYpUwk9yDUnbcV4UlbMC0+0PDl9fy9+MnhGxqSLTqZoMqncoyY2GLxexBmcnhPTf5XB3K4ow3p+Xg==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/plugin-transform-react-jsx@8.1.5':
+    resolution: {integrity: sha512-q1eCRkMUULmCYAqHz6RpC78U3XbDkyTexNcR/jpM07P775hbEynwuObL7KSjlDSM/Cm/SQTWz7/d3nVAtBy5fQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/plugin-transform-react-pure-annotations@8.1.5':
+    resolution: {integrity: sha512-YghUclDCfbJ3AZRPgrnjjtp+wOiJinC6ZdeyS4VAkjpGZv6CB1jchn6B5Mbmlxhgblw5qV3o32b7NAY5i3rDhg==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/plugin-transform-typescript@7.29.7':
@@ -3704,6 +3827,10 @@ packages:
 
   '@babel/plugin-transform-typescript@8.1.3':
     resolution: {integrity: sha512-MVaGffbV+HlaolkIbc7hactrYtT3GRm3Es+e3+VsSCxYm0ypMtl2WOqRPKiTDVIBfH2Y/nM11voCVMB+YTs4qQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/preset-react@8.0.1':
+    resolution: {integrity: sha512-jrFuPp/pTddFZbtmWhdLNAYc6UMcpboeUPnw0BBrm4nOmcAko/1TRcFi1PzWCeOFRU+VaSiKmat87W1HvR7mIg==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/preset-typescript@7.29.7':
@@ -3733,6 +3860,10 @@ packages:
     resolution: {integrity: sha512-9B3FA5HZWK7rTJ7nU2F03qAc/t80O/WB5YQ7NKYdvmMwpq7EUyN04APNQWpkqwSqWtOsuwR0jMSRYLFoAd1m9A==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
+  '@babel/template@8.1.5':
+    resolution: {integrity: sha512-TQ93WXLEzq68PqHYWlw/vvB73czGWcwWM0zTwvojSrXcf08hMormBOzGWeYAUt0d1RhzususbwCmF9WAynnPdQ==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/traverse@7.29.10':
     resolution: {integrity: sha512-B3lYAs2nkKskbgQ1nfy8Ma9ao9Q1rntTAQHrzzyDuj+TSO+X3le6PfWwqDvodsb+OumE10eMFfuMCTQSQ5iuIQ==}
     engines: {node: '>=6.9.0'}
@@ -3741,8 +3872,16 @@ packages:
     resolution: {integrity: sha512-EhlfNQtZ+NK22w5BM61ciuiq1m58ed33Wr1Xan//ZRTy6hgjnwyCffRYwzsGXdASJSUJ1guZILsErh1eQcl+zw==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/traverse@8.0.10':
+    resolution: {integrity: sha512-t5DaGzMi9WlhMSFT2YavI8gl8yGihoQymSQUkIq9+MUh5tO3Vx9KHwr5gMCzeBdYkvs00xNvr18PxtQTRayucA==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
   '@babel/traverse@8.1.3':
     resolution: {integrity: sha512-Mil7E37zLel1sjGwcgAF0wn8tbTJp3LLVMb0fqgDxWJJm52NXBv3MJaqmNOp76qzInY/0uDH3rSZfl3BqCjHiw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/traverse@8.1.8':
+    resolution: {integrity: sha512-vQWYv4POkUnxVKHzKnpuBdwGkDRo6e1mIwoXEVJFknD1j9cHQ6IMkELzKdwvLAVQwbthDemHYe+HeIGxlHUaFA==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@babel/types@7.29.7':
@@ -3755,6 +3894,10 @@ packages:
 
   '@babel/types@8.1.3':
     resolution: {integrity: sha512-eBREGwDHRPHtdsg44t071GE2KRDEuJrf0J2uT5/qvJPB2+pfPZOKlx93dMZOFkE7QW5G0JWoczySD7a01Jf0iw==}
+    engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/types@8.1.8':
+    resolution: {integrity: sha512-w3mTVpalNxUkJYefGAdlRZv+58cxy/DbyR1/78a98hZosWRkGxWGy4Kj4kuMxB0N25vOrKo26G1TU4N+43Loqw==}
     engines: {node: ^22.18.0 || >=24.11.0}
 
   '@base-ui/react@1.8.0':
@@ -3803,9 +3946,6 @@ packages:
 
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
-
-  '@borewit/text-codec@0.2.2':
-    resolution: {integrity: sha512-DDaRehssg1aNrH4+2hnj1B7vnUGEjU6OIlyRdkMd0aUdIUvKXrJfXsy8LVtXAy7DRvYVluWbMspsRhz2lcW0mQ==}
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
@@ -4682,10 +4822,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@inquirer/ansi@2.0.7':
-    resolution: {integrity: sha512-3eTuUO1vH2cZm2ZKHeQxnOqlTi9EfZDGgIe3BL3I4u+rJHocr9Fz86M4fjYABPvFnQG/gGK551HqDiIcETwU6Q==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
-
   '@inquirer/ansi@2.1.1':
     resolution: {integrity: sha512-WwCc5T9554vU/M3W6mztOJvZK/5RgMwQsGlSZSZpKA/H2IfsTWIPdn1WiS8+HHjhe3H0IsmQCXUlDbvGM6vvuA==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
@@ -4694,17 +4830,9 @@ packages:
     resolution: {integrity: sha512-XEYX2WA8SBkLPczL6/yXPHLPCvDoptmh9v56Cy05BSV1Smk1vWy19bTC4qJBuIffw7+6l4CcaYYzGqG60RfW1g==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
-  '@inquirer/confirm@6.3.0':
-    resolution: {integrity: sha512-pZHXJImFtERmSNMBHcjwuz8Ck5vEFEYNUZnwbb8aJpjHv/TwGuFErNxF2Hp8+V+pNJs2EYPMlyWscvFEqO9jOQ==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
-
   '@inquirer/confirm@6.4.0':
     resolution: {integrity: sha512-+DCZxrOF01Q/1SzTQkgycAQPS/Jf+Yol0h1P/MVmopukTsxGOu1h/LKqf30y0eHKFZYYrgUMVhGDhEbPmSPi9A==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
-  '@inquirer/core@12.0.1':
-    resolution: {integrity: sha512-JMD5Jy/ScL5TZE18m83Nw25HjqGFLoWXwnEkW7IdwwAhZpB9Bus55/WU7zn3UqR1MOCjjTQOIYpiD4vjWA3LPw==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
   '@inquirer/core@12.1.1':
     resolution: {integrity: sha512-JrVSjoB/+B4le+A/0GyZGv/oIK30KgGNUA0eVtEMNQLUmdpizfyXM0zglUZnwTtHLjpKGRlU/q6Iv5z2GYQw9w==}
@@ -4722,16 +4850,8 @@ packages:
     resolution: {integrity: sha512-tZbbaK2ovq6vlrRBNQvjrypmrED/p5x2ncIHQ79cD55tei3dD96v5glMMA+6tiq7K104i/25DVYKWVPJuV6ptA==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
-  '@inquirer/figures@2.0.8':
-    resolution: {integrity: sha512-tApbon79GM9ry56ja/Ud3SY2CL4TQsao9fIwDQbgTeNY55025GdMzQ2+UdegV/lx51VNGUB59M0v0nMpybYY4Q==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
-
   '@inquirer/figures@2.1.1':
     resolution: {integrity: sha512-63AOoKi9Wlsd1G+X5dKRg15GzN/WIEf0VghxHkcVn9JswideMlwq40qJMAO3II6JyhpDZPmi3CmVKjwOSYBAmA==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
-
-  '@inquirer/input@5.1.4':
-    resolution: {integrity: sha512-3xQkQrOvgOzpSN2ciTVdRDlg1FWMCA8l+0KfB6SNlILoTCGzJTzO/gc0Rwjcb3usuGyKdaGtI6OiyMdeMeLWkg==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
   '@inquirer/input@5.2.0':
@@ -4740,10 +4860,6 @@ packages:
 
   '@inquirer/number@4.2.1':
     resolution: {integrity: sha512-5KaqwZNLRpUuWcoCrYghPP9TMaXL5v2Sk4xqePM7RCVegcJStoXdWibio60YIC1bec+z1fCyb67N6XPJIkZtGA==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
-
-  '@inquirer/password@5.2.0':
-    resolution: {integrity: sha512-CvVcW09emkBESEOW+4R8CjLNkP3fB3XrjeL8CDvfpjgrJN+V9oerXmJAXXM3l+4xqYPD5Yaujzy/Ph0PLOdDuA==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
   '@inquirer/password@5.3.0':
@@ -4762,17 +4878,9 @@ packages:
     resolution: {integrity: sha512-0VWOvsHWI0rPj6CG70MoP4oXNCB6adcyN8bVFZXnh11eLDdPIK2f2XCmva78acPPDfJisfab7qNakwBh7hdBXw==}
     engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
-  '@inquirer/select@5.2.3':
-    resolution: {integrity: sha512-KuRTodDa6xBXX2noIpjuitpX/QT7Sfav7dIZ/OfUY54Hxg95nrGoshSzxx6Ey7qqLbImKdiGkSDt7KjPXjQgmA==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
-
   '@inquirer/select@5.3.0':
     resolution: {integrity: sha512-Fmgfl0qjqCQo+/tjQpgnRXKh5N7/VpYcJh+AlYU2eHmHZLMGUBDzo+Gwc2ODzWJfXNRZmgaMhz4qULcO/C/rXg==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
-
-  '@inquirer/type@4.1.0':
-    resolution: {integrity: sha512-FMiJpuHUG3Dk0ex+UIXkre7i+i4OcwHWk9YdcVtZHFwb/r2rnrU2ipTCNAB7A+QOP0ryzIcqOfy76fRyyvOEAw==}
-    engines: {node: '>=23.5.0 || ^22.13.0 || ^20.17.0'}
 
   '@inquirer/type@4.3.0':
     resolution: {integrity: sha512-/IA8q2nyjgyl0NGSjqiRXB8gh3We7Pzx9C0c+6Zoolu905jFc79anerrUG7+n65+qs310DRK43yi2WDI8nY59A==}
@@ -4816,9 +4924,6 @@ packages:
   '@jridgewell/resolve-uri@3.1.2':
     resolution: {integrity: sha512-bRISgCIjP20/tbWSPWMEi54QVPRZExkuD9lJL+UIxUKtwVJA8wW1Trb1jMs1RFXo1CBTNZ/5hpC9QvmKWdopKw==}
     engines: {node: '>=6.0.0'}
-
-  '@jridgewell/sourcemap-codec@1.5.5':
-    resolution: {integrity: sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==}
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
@@ -6028,6 +6133,26 @@ packages:
   '@standard-schema/utils@0.3.0':
     resolution: {integrity: sha512-e7Mew686owMaPJVNNLs55PUvgz371nKgwsc4vxE49zsODpJEnxgxRo2y/OKrqueavXgZNMDVj3DdHFlaSAeU8g==}
 
+  '@stryker-mutator/api@10.1.1':
+    resolution: {integrity: sha512-3s/ECsrD1Tf1WEB7amBk0HxjN7zgkabKvmqnI2C831rTNszJ6o2HoV9PVxtElDEWxb2+t4iavK5x25G+DTUOUA==}
+    engines: {node: '>=22.0.0'}
+
+  '@stryker-mutator/core@10.1.1':
+    resolution: {integrity: sha512-4xJAOCw9utJMLyrTk9gINi434tBxnyuwt8lU/InyoKagKd2/zh/2ui7ncWoD0qZeJrxClYzblg8iUh5ewBAB3Q==}
+    engines: {node: '>=22.0.0'}
+    hasBin: true
+
+  '@stryker-mutator/instrumenter@10.1.1':
+    resolution: {integrity: sha512-Vyude2i8LhDciLV1q6J55KtdA7gZpRuMfZcBcmWV6hLHAvWocoPKnCKc5BlZt1mwGWkX3Olc0457I7Ue6F1WEg==}
+    engines: {node: '>=22.0.0'}
+
+  '@stryker-mutator/util@10.1.1':
+    resolution: {integrity: sha512-Z0zDzsmhoSykE1gT3DvD1knFxySgNMfBlpSSs1j87kWvjEMfeMqfLOk0bqEPRg/rTFIUNSEXLZapxePUhZmfZA==}
+
+  '@stryker-mutator/vitest-runner@10.1.1':
+    resolution: {integrity: sha512-w/OmNt1vHD4Yeacy8Rxhl2Ue/9l662iyOW8XxM4rc9huixF6IySHW3cvhTs8JnMvG9tG7vS7ZZ52wUXx7xy1IQ==}
+    engines: {node: '>=22.0.0'}
+
   '@stylistic/eslint-plugin@5.10.0':
     resolution: {integrity: sha512-nPK52ZHvot8Ju/0A4ucSX1dcPV2/1clx0kLcH5wDmrE4naKso7TUC/voUyU1O9OTKTrR6MYip6LP0ogEMQ9jPQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
@@ -6651,6 +6776,9 @@ packages:
   '@types/jsesc@2.5.1':
     resolution: {integrity: sha512-9VN+6yxLOPLOav+7PwjZbxiID2bVaeq0ED4qSQmdQTdjnXJSaCVKTR58t15oqH1H5t8Ng2ZX1SabJVoN9Q34bw==}
 
+  '@types/jsesc@3.0.3':
+    resolution: {integrity: sha512-YZZ9ZOAiiSVC6KApWd/fTCDTdTOOMiRU4Lq3/VSmXNPse8IvCVOn5kYRRLu900Ub1lTPurVZFI5unEqLDJR7wg==}
+
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
 
@@ -6944,9 +7072,6 @@ packages:
   '@vitest/browser@5.1.2':
     resolution: {integrity: sha512-UvTlIB4osaz0vknd6wLEs8EOC2HVQ2XdzN8FFzXQTHfOpzEjWYMHtSYQpLstJkipMrr+XoqJyys44J9TgFNiXA==}
 
-  '@vitest/coverage-v8@5.1.1':
-    resolution: {integrity: sha512-xL4NkbVx/UqqDHaXSOyvB8qsSoLQ+dVNGR9H2Bh/4ggQtmaPFNPUC9gZQwKZePLOQ6WDcgwXVnPulFW9eCHt0w==}
-
   '@vitest/coverage-v8@5.1.2':
     resolution: {integrity: sha512-VG0JLv0T4kr1fR6QAfe8PTou+Frc4t0u4j+oKgDH3djJpFawzBfGyX14/z56NXoCTNem3OEphzCJhc4DkE62xQ==}
 
@@ -6958,17 +7083,11 @@ packages:
     resolution: {integrity: sha512-Qba+8OpQQAbWrmq3u1olh6jqE/vyW4OYJe6TLrrTBpXhjJhbY7Os69wyVvMQmNA64KJhGd5nQ/c7l4io8tPCHQ==}
     engines: {node: '>=22'}
 
-  '@vitest/mocker@5.1.1':
-    resolution: {integrity: sha512-b2OgTB4+3ImWIVafXKazJXwLKwQxUNnix6b3xUvUTMh7RyXlrtzoxfZr8aEz9zkHOMAS4K5lu3TvFWoiVeVTQg==}
-
   '@vitest/mocker@5.1.2':
     resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
 
   '@vitest/pretty-format@5.1.2':
     resolution: {integrity: sha512-aaeiHM63x1qrqbna6ojDhSc4IVZ7oTLPlpeqkkt2YwHTMo/uM6FhcCJiCeW75yFgn9i6yrUcIdZSRFv0YjqxTg==}
-
-  '@vitest/spy@5.1.1':
-    resolution: {integrity: sha512-6K8C6alQG1/Yc8/ZI22iJS7JEsxPdVzqtqDq+/xM4Z0mGVykemMVjLhqMy/q6/IHYG3kKD8hKSwRen/ZdyI9vQ==}
 
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
@@ -7080,6 +7199,10 @@ packages:
 
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
+
+  angular-html-parser@10.11.0:
+    resolution: {integrity: sha512-3vERzJ65UFDr3C7uozLJwsNcQS3FS784dSh583oDgDTTZMgXe3/pdyXgKndxiP5R2lvYRfW6gSl145Hnyf2OFA==}
+    engines: {node: '>= 14'}
 
   ansi-colors@4.1.3:
     resolution: {integrity: sha512-/6w/C21Pm1A7aZitlI5Ni/2J6FFQN8i1Cvz3kHABAAbw93v/NlvKdVOqz7CCWz/3iv/JplRSEEZ83XION15ovw==}
@@ -7939,6 +8062,9 @@ packages:
     resolution: {integrity: sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA==}
     engines: {node: '>=6'}
 
+  des.js@1.1.0:
+    resolution: {integrity: sha512-r17GxjhUCjSRy8aiJpr8/UadFIzMzJGexI3Nmz4ADi9LYSFx4gTBp80+NaX/YsXWWLhpZ7v/v/ubEc/bCNfKwg==}
+
   detect-file@1.0.0:
     resolution: {integrity: sha512-DtCOLG98P007x7wiiOmfI0fi3eIKyWiLTGJ2MDnVi/E04lWGbf+JzrRHMm0rgIIZJGtHpKpbVgLWHrv8xXpc3Q==}
     engines: {node: '>=0.10.0'}
@@ -7963,6 +8089,9 @@ packages:
 
   dezalgo@1.0.4:
     resolution: {integrity: sha512-rXSP0bf+5n0Qonsb+SVVfNfIsimO4HEtmnIpPHY8Q1UCzKlQrDMfdobr8nJOOsRgWCyMRqeSBQzmWUMq7zvVig==}
+
+  diff-match-patch@1.0.5:
+    resolution: {integrity: sha512-IayShXAgj/QMXgB0IWmKx+rOPuGMhqm5w6jvFxmVenXKIzRqTAAsbBPT3kWQeGANj3jGgvcvv4yK6SxqYmikgw==}
 
   diff@8.0.4:
     resolution: {integrity: sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==}
@@ -9325,6 +9454,9 @@ packages:
   jpeg-js@0.4.4:
     resolution: {integrity: sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg==}
 
+  js-md4@0.3.2:
+    resolution: {integrity: sha512-/GDnfQYsltsjRswQhN9fhv3EMw2sCpUdrdxyWDOUK7eyD++r3gRhzgiQgc/x4MAv2i1iuQ4lxO5mvqM3vj4bwA==}
+
   js-tokens@10.0.0:
     resolution: {integrity: sha512-lM/UBzQmfJRo9ABXbPWemivdCW8V2G8FHaHdypQaIy523snUjog0W71ayWXTjiR+ixeMyVHN2XcpnTd/liPg/Q==}
 
@@ -9357,6 +9489,9 @@ packages:
 
   json-parse-even-better-errors@2.3.1:
     resolution: {integrity: sha512-xyFwyhro/JEof6Ghe2iz2NcXoj2sloNsWr/XsERDK/oiPCfaNhl5ONfp+jQdAZRQQ0IJWNzH9zIZF7li91kh2w==}
+
+  json-rpc-2.0@1.8.1:
+    resolution: {integrity: sha512-BmN42JKn6FI36pcMMzHCXQhpKNEfbeqgSIcUYHKnifq0/4Ey6PDinovwUOgajT7NsgUtpWdDXaCWlpI4LHXN3g==}
 
   json-schema-to-zod@2.8.1:
     resolution: {integrity: sha512-fRr1mHgZ7hboLKBUdR428gd9dIHUFGivUqOeiDcSmyXkNZCtB1uGaZLvsjZ4GaN5pwBIs+TGIOf6s+Rp5/R/zA==}
@@ -9637,6 +9772,9 @@ packages:
   lodash.get@4.4.2:
     resolution: {integrity: sha512-z+Uw/vLuy6gQe8cfaFWD7p0wVv8fJl3mbzXh33RS+0oW2wvUqiRXiQ69gLWSLpgB5/6sU+r6BlQR0MBILadqTQ==}
     deprecated: This package is deprecated. Use the optional chaining (?.) operator instead.
+
+  lodash.groupby@4.6.0:
+    resolution: {integrity: sha512-5dcWxm23+VAoz+awKmBaiBvzox8+RqMgFhi7UvX9DHZr2HdxHXM/Wrf8cfKpsW37RNrvtPn6hSwNqurSILbmJw==}
 
   lodash.isarguments@3.1.0:
     resolution: {integrity: sha512-chi4NHZlZqZD18a0imDHnZPrDeBbTtVN7GXMwuGdRH9qotxAjYs3aVLKc7zNOG9eddR5Ksd8rvFEBc9SsggPpg==}
@@ -10015,6 +10153,9 @@ packages:
     resolution: {integrity: sha512-VP79XUPxV2CigYP3jWwAUFSku2aKqBH7uTAapFWCBqutsbmDo96KY5o8uh6U+/YSIn5OxJnXp73beVkpqMIGhA==}
     engines: {node: '>=18'}
 
+  minimalistic-assert@1.0.1:
+    resolution: {integrity: sha512-UtJcAD4yEaGtjPezWuO9wC4nwUnVH/8/Im3yEHQP4b67cXlD/Qr9hdITCU1xDbSEXg2XKNaP8jsReV7vQd00/A==}
+
   minimatch@10.2.6:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
@@ -10071,6 +10212,19 @@ packages:
   multer@2.5.0:
     resolution: {integrity: sha512-BsqOzYGVq49JcW2IzoSAxeKYRevb+dGGPPWleOR8Lrlk4igwxu1/9pwSXlByhCb7MVZDrNJFC0IBP5/O5nLYRw==}
     engines: {node: '>= 10.16.0'}
+
+  mutation-server-protocol@0.4.1:
+    resolution: {integrity: sha512-SBGK0j8hLDne7bktgThKI8kGvGTx3rY3LAeQTmOKZ5bVnL/7TorLMvcVF7dIPJCu5RNUWhkkuF53kurygYVt3g==}
+    engines: {node: '>=18'}
+
+  mutation-testing-elements@3.8.4:
+    resolution: {integrity: sha512-5CF1SNa7at5ZH33vEr+21wNebTSrtNIVvnzaUlxortHajOrIPaSLczIWvg6sI/fsExekQ7jookwf2cHftkckqQ==}
+
+  mutation-testing-metrics@3.8.4:
+    resolution: {integrity: sha512-DZcmndJBH6nrNs3tpiB3OcMVq9KkG2cHCpJSnDxSxPwi9qrafRmoec40xjhkbzOoX1n7/4UkDqg5tIj4A6nvCw==}
+
+  mutation-testing-report-schema@3.8.4:
+    resolution: {integrity: sha512-s4G71R6Lt/PpZ0cqeglIcgyBdzLM8E+SeCHZAPg1wkSsPtRBa4XfPzAozYKdiJk/TLbNEEb7En9t0/bveuPuxA==}
 
   mute-stream@0.0.8:
     resolution: {integrity: sha512-nnbWWOkoWyUsTjKrhgD0dcz22mdkSnpYqbEjIm2nhwhuxlSkpywJmBo8h0ZqJdkp73mb90SssHkN4rsRaBAfAA==}
@@ -10628,6 +10782,10 @@ packages:
     resolution: {integrity: sha512-cdGef/drWFoydD1JsMzuFf8100nZl+GT+yacc2bEced5f9Rjk4z+WtFUTBu9PhOi9j/jfmBPu0mMEY4wIdAF8A==}
     engines: {node: '>= 0.6.0'}
 
+  progress@2.0.3:
+    resolution: {integrity: sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA==}
+    engines: {node: '>=0.4.0'}
+
   prom-client@15.1.3:
     resolution: {integrity: sha512-6ZiOBfCywsD4k1BN9IX0uZhF+tJkV8q8llP64G5Hajs4JOeVLPCwpPVcpXy3BwYiUGgyJzsJJQeOIv7+hDSq8g==}
     engines: {node: ^16 || ^18 || >=20}
@@ -10652,6 +10810,10 @@ packages:
   punycode@2.3.1:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
+
+  qs@6.15.1:
+    resolution: {integrity: sha512-6YHEFRL9mfgcAvql/XhwTvf5jKcOiiupt2FiJxHkiX1z4j7WL8J/jRHYLluORvc1XxB5rV20KoeK00gVJamspg==}
+    engines: {node: '>=0.6'}
 
   qs@6.16.0:
     resolution: {integrity: sha512-h6fhOIaRrID2CbEY2fqs+7t+UXZo+MLAnU5gRIq85uFtdiUPCdsApMlHhXogKVM4HM2DVbIjGNTTYH2OcmP1vA==}
@@ -11498,10 +11660,6 @@ packages:
     resolution: {integrity: sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA==}
     engines: {node: '>=0.6'}
 
-  token-types@6.1.2:
-    resolution: {integrity: sha512-dRXchy+C0IgK8WPC6xvCHFRIWYUbqqdEIKPaKo/AcTUNzwLTK6AH7RjdLWsEZcAN/TBdtfUw3PYEgPr5VPr6ww==}
-    engines: {node: '>=14.16'}
-
   token-types@6.2.0:
     resolution: {integrity: sha512-s9euYHM//T3loJtbNUYdbAzsMlvKBeRS+XCLFy+UGosMQH19Hwjap5k19i4PPAEJJBsVIpMpVTxl4fIqCuNfUg==}
     engines: {node: '>=14.16'}
@@ -11517,6 +11675,10 @@ packages:
   tr46@6.0.0:
     resolution: {integrity: sha512-bLVMLPtstlZ4iMQHpFHTR7GAGj2jxi8Dg0s2h2MafAE4uSWF98FC/3MomU51iQAMf8/qDUbKWf5GxuvvVcXEhw==}
     engines: {node: '>=20'}
+
+  tree-kill@1.2.2:
+    resolution: {integrity: sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==}
+    hasBin: true
 
   trim-lines@3.0.1:
     resolution: {integrity: sha512-kRj8B+YHZCc9kQYdWfJB2/oUl9rA99qbowYYBtr4ui4mZyAQ2JpvVBd/6U2YloATfqBhBTSMhTpgBHtU0Mf3Rg==}
@@ -11550,6 +11712,10 @@ packages:
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
+
+  tunnel@0.0.6:
+    resolution: {integrity: sha512-1h/Lnq9yajKY2PEbBadPXj3VxsDDu844OnaAo52UVmIzIvwwtBPIuNvkjuzBlTWpfJyUbG3ez0KSBibQkj4ojg==}
+    engines: {node: '>=0.6.11 <=0.7.0 || >=0.7.3'}
 
   turbo@2.11.7:
     resolution: {integrity: sha512-RhXHbqfvY6o3xt/zSHCwSNwLrZlXiqHzewi4eAj9PtZ1T1CqgMJ2yIDb7SKPTG9IikTm925mfzL6hldQVdyNWw==}
@@ -11601,6 +11767,14 @@ packages:
     resolution: {integrity: sha512-phPGCwqr2+Qo0fwniCE8e4pKnGu/yFb5nD5Y8bf0EEeiI5GklnACYA9GFy/DrAeRrKHXvHn+1SUsOWgJp6RO+g==}
     engines: {node: '>= 0.4'}
 
+  typed-inject@5.0.0:
+    resolution: {integrity: sha512-0Ql2ORqBORLMdAW89TQKZsb1PQkFGImFfVmncXWe7a+AA3+7dh7Se9exxZowH4kbnlvKEFkMxUYdHUpjYWFJaA==}
+    engines: {node: '>=18'}
+
+  typed-rest-client@2.3.1:
+    resolution: {integrity: sha512-k4kX5Up6qA68D0Cby2AK+6+vM5k3qTxe+/3FqhnHRExjY5cfbOnzjQZbP/LXleF8hVoDvDqxlgk9KK83HoBZlQ==}
+    engines: {node: '>= 16.0.0'}
+
   typescript-eslint@8.74.0:
     resolution: {integrity: sha512-OsWQlsedt1ZpZXfZZMNK3m4SoQONFFcy4h/uRznsCeRfVuEic3gh4KGUs2pJJ5o0Jj0Jr7keUHQGN1Ns9aDw7Q==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
@@ -11633,6 +11807,9 @@ packages:
   unc-path-regex@0.1.2:
     resolution: {integrity: sha512-eXL4nmJT7oCpkZsHZUOJo8hcX3GbsiDOa0Qu9F646fi8dT3XuSVopVqAcEiVzSKKH7UoDti23wNX3qGFxcW5Qg==}
     engines: {node: '>=0.10.0'}
+
+  underscore@1.13.8:
+    resolution: {integrity: sha512-DXtD3ZtEQzc7M8m4cXotyHR+FAS18C64asBYY5vqZexfYryNNnDc02W4hKg3rdQuqOYas1jkseX0+nZXjTXnvQ==}
 
   undici-types@7.18.2:
     resolution: {integrity: sha512-AsuCzffGHJybSaRrmr5eHr81mwJU3kjw6M+uprWvCXiNeN9SOGwQ3Jn8jb8m3Z6izVgknn1R0FTCEAP2QrLY/w==}
@@ -11769,11 +11946,6 @@ packages:
   vitest-browser-react@2.3.0:
     resolution: {integrity: sha512-S5vdGHHA93j2Z6dbmIJI1wtxT3AXPTRlmC1Meo+ekG011yNnEutMAnHrwyj8qFlGhgBYA8ENGK6+o1Q+vnFz6A==}
 
-  vitest@5.1.1:
-    resolution: {integrity: sha512-trVmzUFOSraCZcI3uZIMD5FqBh4atFkC/XuJP/IU7qtyQay0FCs3Ia+0QiQ2JJwGyWG/xrcBoJNel2+O7kEZ0g==}
-    engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
-    hasBin: true
-
   vitest@5.1.2:
     resolution: {integrity: sha512-VIa2wXV208WraXUbzH+dQUrGcFpPuaiRA8HlhXS8R6/sy9cynw6OMqGj8fmAlH1hot7huTCtWUE14+FdXU3eLw==}
     engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
@@ -11789,6 +11961,9 @@ packages:
 
   wcwidth@1.0.1:
     resolution: {integrity: sha512-XHPEwS0q6TaxcvG85+8EYkbiCux2XtWG2mkc47Ng2A77BQu9+DqIOJldST4HgPkuea7dvKSj5VgX3P1d4rW8Tg==}
+
+  weapon-regex@2.0.6:
+    resolution: {integrity: sha512-iJC2vqYp+bh3r4X6zjuP0h65XqXjgUX3nJgmhj0PQMrdhAbUwCfN76CSTEEQqV3G7468kjOJ69PmytTG8l/8Gg==}
 
   web-namespaces@2.0.1:
     resolution: {integrity: sha512-bKr1DkiNa2krS7qxNtdrtHAmzuYGFQLiQ13TsorsdT6ULTkPLKuu5+GsFpDlg6JFjUTwX2DyhMPG2be8uPrqsQ==}
@@ -12396,6 +12571,11 @@ snapshots:
       '@babel/helper-validator-identifier': 8.0.6
       js-tokens: 10.0.0
 
+  '@babel/code-frame@8.1.8':
+    dependencies:
+      '@babel/helper-validator-identifier': 8.1.8
+      js-tokens: 10.0.0
+
   '@babel/compat-data@7.29.7': {}
 
   '@babel/compat-data@8.1.2': {}
@@ -12417,6 +12597,25 @@ snapshots:
       gensync: 1.0.0-beta.2
       json5: 2.2.3
       semver: 6.3.1
+
+  '@babel/core@8.0.10':
+    dependencies:
+      '@babel/code-frame': 8.0.6
+      '@babel/generator': 8.1.3
+      '@babel/helper-compilation-targets': 8.0.7
+      '@babel/helpers': 8.1.3
+      '@babel/parser': 8.1.3
+      '@babel/template': 8.1.2
+      '@babel/traverse': 8.1.3
+      '@babel/types': 8.1.3
+      '@types/gensync': 1.0.5
+      convert-source-map: 2.0.0
+      empathic: 2.1.0
+      gensync: 1.0.0-beta.2
+      import-meta-resolve: 4.2.0
+      json5: 2.2.3
+      obug: 3.0.0
+      verkit: 0.5.0
 
   '@babel/core@8.1.3':
     dependencies:
@@ -12440,8 +12639,8 @@ snapshots:
 
   '@babel/generator@7.29.7':
     dependencies:
-      '@babel/parser': 7.29.7
-      '@babel/types': 7.29.7
+      '@babel/parser': 7.29.9
+      '@babel/types': 7.29.8
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/trace-mapping': 0.3.31
       jsesc: 3.1.0
@@ -12454,6 +12653,15 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       jsesc: 3.1.0
 
+  '@babel/generator@8.0.10':
+    dependencies:
+      '@babel/parser': 8.1.3
+      '@babel/types': 8.1.3
+      '@jridgewell/gen-mapping': 0.4.0-beta.0
+      '@jridgewell/trace-mapping': 0.3.31
+      '@types/jsesc': 2.5.1
+      jsesc: 3.1.0
+
   '@babel/generator@8.1.3':
     dependencies:
       '@babel/parser': 8.1.3
@@ -12463,6 +12671,15 @@ snapshots:
       '@types/jsesc': 2.5.1
       jsesc: 3.1.0
 
+  '@babel/generator@8.1.8':
+    dependencies:
+      '@babel/parser': 8.1.8
+      '@babel/types': 8.1.8
+      '@jridgewell/gen-mapping': 0.4.0-beta.0
+      '@jridgewell/trace-mapping': 0.3.31
+      '@types/jsesc': 3.0.3
+      jsesc: 3.1.0
+
   '@babel/helper-annotate-as-pure@7.29.7':
     dependencies:
       '@babel/types': 7.29.8
@@ -12470,6 +12687,10 @@ snapshots:
   '@babel/helper-annotate-as-pure@8.0.0':
     dependencies:
       '@babel/types': 8.1.3
+
+  '@babel/helper-annotate-as-pure@8.1.5':
+    dependencies:
+      '@babel/types': 8.1.8
 
   '@babel/helper-compilation-targets@7.29.7':
     dependencies:
@@ -12511,6 +12732,8 @@ snapshots:
 
   '@babel/helper-globals@8.0.6': {}
 
+  '@babel/helper-globals@8.1.7': {}
+
   '@babel/helper-member-expression-to-functions@7.29.7':
     dependencies:
       '@babel/traverse': 7.29.7
@@ -12531,6 +12754,11 @@ snapshots:
     dependencies:
       '@babel/traverse': 8.1.3
       '@babel/types': 8.1.3
+
+  '@babel/helper-module-imports@8.1.5':
+    dependencies:
+      '@babel/traverse': 8.1.8
+      '@babel/types': 8.1.8
 
   '@babel/helper-module-transforms@7.29.7':
     dependencies:
@@ -12555,6 +12783,8 @@ snapshots:
   '@babel/helper-plugin-utils@7.29.7': {}
 
   '@babel/helper-plugin-utils@8.0.1': {}
+
+  '@babel/helper-plugin-utils@8.1.5': {}
 
   '@babel/helper-replace-supers@7.29.7':
     dependencies:
@@ -12582,9 +12812,13 @@ snapshots:
 
   '@babel/helper-string-parser@8.1.3': {}
 
+  '@babel/helper-string-parser@8.1.8': {}
+
   '@babel/helper-validator-identifier@7.29.7': {}
 
   '@babel/helper-validator-identifier@8.0.6': {}
+
+  '@babel/helper-validator-identifier@8.1.8': {}
 
   '@babel/helper-validator-option@7.29.7': {}
 
@@ -12615,13 +12849,35 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.8
 
+  '@babel/parser@8.0.10':
+    dependencies:
+      '@babel/types': 8.1.3
+
   '@babel/parser@8.1.3':
     dependencies:
       '@babel/types': 8.1.3
 
+  '@babel/parser@8.1.8':
+    dependencies:
+      '@babel/types': 8.1.8
+
+  '@babel/plugin-proposal-decorators@8.0.2':
+    dependencies:
+      '@babel/helper-create-class-features-plugin': 8.0.10
+      '@babel/helper-plugin-utils': 8.0.1
+      '@babel/plugin-syntax-decorators': 8.1.5
+
+  '@babel/plugin-syntax-decorators@8.1.5':
+    dependencies:
+      '@babel/helper-plugin-utils': 8.1.5
+
   '@babel/plugin-syntax-jsx@7.29.7':
     dependencies:
       '@babel/helper-plugin-utils': 7.29.7
+
+  '@babel/plugin-syntax-jsx@8.1.5':
+    dependencies:
+      '@babel/helper-plugin-utils': 8.1.5
 
   '@babel/plugin-syntax-typescript@7.29.7':
     dependencies:
@@ -12630,6 +12886,15 @@ snapshots:
   '@babel/plugin-syntax-typescript@8.0.3':
     dependencies:
       '@babel/helper-plugin-utils': 8.0.1
+
+  '@babel/plugin-transform-destructuring@8.1.5':
+    dependencies:
+      '@babel/helper-plugin-utils': 8.1.5
+
+  '@babel/plugin-transform-explicit-resource-management@8.1.5':
+    dependencies:
+      '@babel/helper-plugin-utils': 8.1.5
+      '@babel/plugin-transform-destructuring': 8.1.5
 
   '@babel/plugin-transform-modules-commonjs@7.29.7':
     dependencies:
@@ -12640,6 +12905,27 @@ snapshots:
     dependencies:
       '@babel/helper-module-transforms': 8.1.3
       '@babel/helper-plugin-utils': 8.0.1
+
+  '@babel/plugin-transform-react-display-name@8.1.5':
+    dependencies:
+      '@babel/helper-plugin-utils': 8.1.5
+
+  '@babel/plugin-transform-react-jsx-development@8.1.5':
+    dependencies:
+      '@babel/plugin-transform-react-jsx': 8.1.5
+
+  '@babel/plugin-transform-react-jsx@8.1.5':
+    dependencies:
+      '@babel/helper-annotate-as-pure': 8.1.5
+      '@babel/helper-module-imports': 8.1.5
+      '@babel/helper-plugin-utils': 8.1.5
+      '@babel/plugin-syntax-jsx': 8.1.5
+      '@babel/types': 8.1.8
+
+  '@babel/plugin-transform-react-pure-annotations@8.1.5':
+    dependencies:
+      '@babel/helper-annotate-as-pure': 8.1.5
+      '@babel/helper-plugin-utils': 8.1.5
 
   '@babel/plugin-transform-typescript@7.29.7':
     dependencies:
@@ -12664,6 +12950,15 @@ snapshots:
       '@babel/helper-plugin-utils': 8.0.1
       '@babel/helper-skip-transparent-expression-wrappers': 8.1.0
       '@babel/plugin-syntax-typescript': 8.0.3
+
+  '@babel/preset-react@8.0.1':
+    dependencies:
+      '@babel/helper-plugin-utils': 8.0.1
+      '@babel/helper-validator-option': 8.0.0
+      '@babel/plugin-transform-react-display-name': 8.1.5
+      '@babel/plugin-transform-react-jsx': 8.1.5
+      '@babel/plugin-transform-react-jsx-development': 8.1.5
+      '@babel/plugin-transform-react-pure-annotations': 8.1.5
 
   '@babel/preset-typescript@7.29.7':
     dependencies:
@@ -12698,6 +12993,12 @@ snapshots:
       '@babel/parser': 8.1.3
       '@babel/types': 8.1.3
 
+  '@babel/template@8.1.5':
+    dependencies:
+      '@babel/code-frame': 8.1.8
+      '@babel/parser': 8.1.8
+      '@babel/types': 8.1.8
+
   '@babel/traverse@7.29.10':
     dependencies:
       '@babel/code-frame': 7.29.7
@@ -12718,6 +13019,16 @@ snapshots:
       '@babel/types': 7.29.8
       debug: 4.4.3
 
+  '@babel/traverse@8.0.10':
+    dependencies:
+      '@babel/code-frame': 8.0.6
+      '@babel/generator': 8.1.3
+      '@babel/helper-globals': 8.0.6
+      '@babel/parser': 8.1.3
+      '@babel/template': 8.1.2
+      '@babel/types': 8.1.3
+      obug: 3.0.0
+
   '@babel/traverse@8.1.3':
     dependencies:
       '@babel/code-frame': 8.0.6
@@ -12726,6 +13037,16 @@ snapshots:
       '@babel/parser': 8.1.3
       '@babel/template': 8.1.2
       '@babel/types': 8.1.3
+      obug: 3.0.0
+
+  '@babel/traverse@8.1.8':
+    dependencies:
+      '@babel/code-frame': 8.1.8
+      '@babel/generator': 8.1.8
+      '@babel/helper-globals': 8.1.7
+      '@babel/parser': 8.1.8
+      '@babel/template': 8.1.5
+      '@babel/types': 8.1.8
       obug: 3.0.0
 
   '@babel/types@7.29.7':
@@ -12742,6 +13063,11 @@ snapshots:
     dependencies:
       '@babel/helper-string-parser': 8.1.3
       '@babel/helper-validator-identifier': 8.0.6
+
+  '@babel/types@8.1.8':
+    dependencies:
+      '@babel/helper-string-parser': 8.1.8
+      '@babel/helper-validator-identifier': 8.1.8
 
   '@base-ui/react@1.8.0':
     dependencies:
@@ -12791,8 +13117,6 @@ snapshots:
   '@better-fetch/fetch@1.3.3': {}
 
   '@blazediff/core@1.10.0': {}
-
-  '@borewit/text-codec@0.2.2': {}
 
   '@borewit/text-codec@0.2.3': {}
 
@@ -13092,7 +13416,7 @@ snapshots:
     dependencies:
       '@simple-libs/child-process-utils': 1.0.2
       '@simple-libs/stream-utils': 1.2.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@croct/json5-parser@0.2.2':
     dependencies:
@@ -13832,36 +14156,19 @@ snapshots:
   '@img/sharp-win32-x64@0.35.5':
     optional: true
 
-  '@inquirer/ansi@2.0.7': {}
-
   '@inquirer/ansi@2.1.1': {}
 
   '@inquirer/checkbox@5.2.3':
     dependencies:
-      '@inquirer/ansi': 2.0.7
-      '@inquirer/core': 12.0.1
-      '@inquirer/figures': 2.0.8
-      '@inquirer/type': 4.1.0
-
-  '@inquirer/confirm@6.3.0':
-    dependencies:
-      '@inquirer/core': 12.0.1
-      '@inquirer/type': 4.1.0
+      '@inquirer/ansi': 2.1.1
+      '@inquirer/core': 12.1.1
+      '@inquirer/figures': 2.1.1
+      '@inquirer/type': 4.3.1
 
   '@inquirer/confirm@6.4.0':
     dependencies:
       '@inquirer/core': 12.1.1
       '@inquirer/type': 4.3.0
-
-  '@inquirer/core@12.0.1':
-    dependencies:
-      '@inquirer/ansi': 2.0.7
-      '@inquirer/figures': 2.0.8
-      '@inquirer/type': 4.1.0
-      cli-width: 4.1.0
-      fast-wrap-ansi: 0.2.2
-      mute-stream: 3.0.0
-      signal-exit: 4.1.0
 
   '@inquirer/core@12.1.1':
     dependencies:
@@ -13876,28 +14183,21 @@ snapshots:
 
   '@inquirer/editor@5.3.1':
     dependencies:
-      '@inquirer/core': 12.0.1
+      '@inquirer/core': 12.1.1
       '@inquirer/external-editor': 3.0.4
-      '@inquirer/type': 4.1.0
+      '@inquirer/type': 4.3.1
 
   '@inquirer/expand@5.1.3':
     dependencies:
-      '@inquirer/core': 12.0.1
-      '@inquirer/type': 4.1.0
+      '@inquirer/core': 12.1.1
+      '@inquirer/type': 4.3.1
 
   '@inquirer/external-editor@3.0.4':
     dependencies:
       chardet: 2.2.0
       iconv-lite: 0.7.3
 
-  '@inquirer/figures@2.0.8': {}
-
   '@inquirer/figures@2.1.1': {}
-
-  '@inquirer/input@5.1.4':
-    dependencies:
-      '@inquirer/core': 12.0.1
-      '@inquirer/type': 4.1.0
 
   '@inquirer/input@5.2.0':
     dependencies:
@@ -13906,14 +14206,8 @@ snapshots:
 
   '@inquirer/number@4.2.1':
     dependencies:
-      '@inquirer/core': 12.0.1
-      '@inquirer/type': 4.1.0
-
-  '@inquirer/password@5.2.0':
-    dependencies:
-      '@inquirer/ansi': 2.0.7
-      '@inquirer/core': 12.0.1
-      '@inquirer/type': 4.1.0
+      '@inquirer/core': 12.1.1
+      '@inquirer/type': 4.3.1
 
   '@inquirer/password@5.3.0':
     dependencies:
@@ -13924,33 +14218,26 @@ snapshots:
   '@inquirer/prompts@8.7.0':
     dependencies:
       '@inquirer/checkbox': 5.2.3
-      '@inquirer/confirm': 6.3.0
+      '@inquirer/confirm': 6.4.0
       '@inquirer/editor': 5.3.1
       '@inquirer/expand': 5.1.3
-      '@inquirer/input': 5.1.4
+      '@inquirer/input': 5.2.0
       '@inquirer/number': 4.2.1
-      '@inquirer/password': 5.2.0
+      '@inquirer/password': 5.3.0
       '@inquirer/rawlist': 5.3.3
       '@inquirer/search': 4.3.1
-      '@inquirer/select': 5.2.3
+      '@inquirer/select': 5.3.0
 
   '@inquirer/rawlist@5.3.3':
     dependencies:
-      '@inquirer/core': 12.0.1
-      '@inquirer/type': 4.1.0
+      '@inquirer/core': 12.1.1
+      '@inquirer/type': 4.3.1
 
   '@inquirer/search@4.3.1':
     dependencies:
-      '@inquirer/core': 12.0.1
-      '@inquirer/figures': 2.0.8
-      '@inquirer/type': 4.1.0
-
-  '@inquirer/select@5.2.3':
-    dependencies:
-      '@inquirer/ansi': 2.0.7
-      '@inquirer/core': 12.0.1
-      '@inquirer/figures': 2.0.8
-      '@inquirer/type': 4.1.0
+      '@inquirer/core': 12.1.1
+      '@inquirer/figures': 2.1.1
+      '@inquirer/type': 4.3.1
 
   '@inquirer/select@5.3.0':
     dependencies:
@@ -13958,8 +14245,6 @@ snapshots:
       '@inquirer/core': 12.1.1
       '@inquirer/figures': 2.1.1
       '@inquirer/type': 4.3.0
-
-  '@inquirer/type@4.1.0': {}
 
   '@inquirer/type@4.3.0': {}
 
@@ -13981,7 +14266,7 @@ snapshots:
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
-      '@jridgewell/sourcemap-codec': 1.5.5
+      '@jridgewell/sourcemap-codec': 1.6.0
       '@jridgewell/trace-mapping': 0.3.31
 
   '@jridgewell/gen-mapping@0.4.0-beta.0':
@@ -13995,8 +14280,6 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
 
   '@jridgewell/resolve-uri@3.1.2': {}
-
-  '@jridgewell/sourcemap-codec@1.5.5': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
 
@@ -15248,6 +15531,68 @@ snapshots:
 
   '@standard-schema/utils@0.3.0': {}
 
+  '@stryker-mutator/api@10.1.1':
+    dependencies:
+      mutation-testing-metrics: 3.8.4
+      mutation-testing-report-schema: 3.8.4
+      tslib: 2.8.1
+      typed-inject: 5.0.0
+
+  '@stryker-mutator/core@10.1.1':
+    dependencies:
+      '@inquirer/prompts': 8.7.0
+      '@stryker-mutator/api': 10.1.1
+      '@stryker-mutator/instrumenter': 10.1.1
+      '@stryker-mutator/util': 10.1.1
+      ajv: 8.20.0
+      chalk: 5.6.2
+      commander: 14.0.3
+      diff-match-patch: 1.0.5
+      emoji-regex: 10.6.0
+      execa: 9.6.1
+      json-rpc-2.0: 1.8.1
+      lodash.groupby: 4.6.0
+      minimatch: 10.2.6
+      mutation-server-protocol: 0.4.1
+      mutation-testing-elements: 3.8.4
+      mutation-testing-metrics: 3.8.4
+      mutation-testing-report-schema: 3.8.4
+      npm-run-path: 6.0.0
+      progress: 2.0.3
+      rxjs: 7.8.2
+      semver: 7.8.6
+      source-map: 0.7.6
+      tree-kill: 1.2.2
+      tslib: 2.8.1
+      typed-inject: 5.0.0
+      typed-rest-client: 2.3.1
+
+  '@stryker-mutator/instrumenter@10.1.1':
+    dependencies:
+      '@babel/core': 8.0.10
+      '@babel/generator': 8.0.10
+      '@babel/parser': 8.0.10
+      '@babel/plugin-proposal-decorators': 8.0.2
+      '@babel/plugin-transform-explicit-resource-management': 8.1.5
+      '@babel/preset-react': 8.0.1
+      '@babel/preset-typescript': 8.0.7
+      '@babel/traverse': 8.0.10
+      '@stryker-mutator/api': 10.1.1
+      '@stryker-mutator/util': 10.1.1
+      angular-html-parser: 10.11.0
+      semver: 7.8.6
+      tslib: 2.8.1
+      weapon-regex: 2.0.6
+
+  '@stryker-mutator/util@10.1.1': {}
+
+  '@stryker-mutator/vitest-runner@10.1.1':
+    dependencies:
+      '@stryker-mutator/api': 10.1.1
+      '@stryker-mutator/util': 10.1.1
+      semver: 7.8.6
+      tslib: 2.8.1
+
   '@stylistic/eslint-plugin@5.10.0':
     dependencies:
       '@eslint-community/eslint-utils': 4.9.1
@@ -15871,6 +16216,8 @@ snapshots:
 
   '@types/jsesc@2.5.1': {}
 
+  '@types/jsesc@3.0.3': {}
+
   '@types/json-schema@7.0.15': {}
 
   '@types/json5@0.0.29': {}
@@ -16158,17 +16505,6 @@ snapshots:
       tinyrainbow: 3.2.0
       ws: 8.23.0
 
-  '@vitest/coverage-v8@5.1.1':
-    dependencies:
-      '@bcoe/v8-coverage': 1.0.2
-      '@vitest/istanbul-lib-coverage': 2.1.1
-      '@vitest/istanbul-lib-report': 2.1.1
-      ast-v8-to-istanbul: 1.0.8
-      magicast: 0.5.5
-      obug: 3.0.0
-      std-env: 4.3.0
-      tinyrainbow: 3.2.0
-
   '@vitest/coverage-v8@5.1.2':
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
@@ -16186,13 +16522,6 @@ snapshots:
     dependencies:
       '@vitest/istanbul-lib-coverage': 2.1.1
 
-  '@vitest/mocker@5.1.1':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      '@vitest/spy': 5.1.1
-      estree-walker: 3.0.3
-      magic-string: 1.4.5
-
   '@vitest/mocker@5.1.2':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
@@ -16203,8 +16532,6 @@ snapshots:
   '@vitest/pretty-format@5.1.2':
     dependencies:
       tinyrainbow: 3.2.0
-
-  '@vitest/spy@5.1.1': {}
 
   '@vitest/spy@5.1.2': {}
 
@@ -16340,6 +16667,8 @@ snapshots:
       fast-uri: 3.1.8
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
+
+  angular-html-parser@10.11.0: {}
 
   ansi-colors@4.1.3: {}
 
@@ -16924,7 +17253,7 @@ snapshots:
       json-schema-typed: 7.0.3
       onetime: 5.1.2
       pkg-up: 3.1.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   confbox@0.1.8: {}
 
@@ -17199,6 +17528,11 @@ snapshots:
 
   dequal@2.0.3: {}
 
+  des.js@1.1.0:
+    dependencies:
+      inherits: 2.0.4
+      minimalistic-assert: 1.0.1
+
   detect-file@1.0.0: {}
 
   detect-indent@6.1.0: {}
@@ -17217,6 +17551,8 @@ snapshots:
     dependencies:
       asap: 2.0.6
       wrappy: 1.0.2
+
+  diff-match-patch@1.0.5: {}
 
   diff@8.0.4: {}
 
@@ -18024,7 +18360,7 @@ snapshots:
     dependencies:
       '@tokenizer/inflate': 0.6.1
       strtok3: 10.8.0
-      token-types: 6.1.2
+      token-types: 6.2.0
       uint8array-extras: 1.6.0
 
   fill-range@7.1.1:
@@ -18966,6 +19302,8 @@ snapshots:
 
   jpeg-js@0.4.4: {}
 
+  js-md4@0.3.2: {}
+
   js-tokens@10.0.0: {}
 
   js-tokens@4.0.0: {}
@@ -19008,6 +19346,8 @@ snapshots:
   json-buffer@3.0.1: {}
 
   json-parse-even-better-errors@2.3.1: {}
+
+  json-rpc-2.0@1.8.1: {}
 
   json-schema-to-zod@2.8.1: {}
 
@@ -19244,6 +19584,8 @@ snapshots:
 
   lodash.get@4.4.2: {}
 
+  lodash.groupby@4.6.0: {}
+
   lodash.isarguments@3.1.0: {}
 
   lodash.isplainobject@4.0.6:
@@ -19322,7 +19664,7 @@ snapshots:
 
   magic-string@0.30.21:
     dependencies:
-      '@jridgewell/sourcemap-codec': 1.5.5
+      '@jridgewell/sourcemap-codec': 1.6.0
 
   magic-string@1.4.5:
     dependencies:
@@ -19858,6 +20200,8 @@ snapshots:
 
   mimic-function@5.0.1: {}
 
+  minimalistic-assert@1.0.1: {}
+
   minimatch@10.2.6:
     dependencies:
       brace-expansion: 5.0.12
@@ -19926,6 +20270,18 @@ snapshots:
       append-field: 1.0.0
       busboy: 1.6.0
       type-is: 1.6.18
+
+  mutation-server-protocol@0.4.1:
+    dependencies:
+      zod: 4.6.7
+
+  mutation-testing-elements@3.8.4: {}
+
+  mutation-testing-metrics@3.8.4:
+    dependencies:
+      mutation-testing-report-schema: 3.8.4
+
+  mutation-testing-report-schema@3.8.4: {}
 
   mute-stream@0.0.8: {}
 
@@ -20555,6 +20911,8 @@ snapshots:
 
   process@0.11.10: {}
 
+  progress@2.0.3: {}
+
   prom-client@15.1.3:
     dependencies:
       '@opentelemetry/api': 1.9.0
@@ -20584,6 +20942,10 @@ snapshots:
       once: 1.4.0
 
   punycode@2.3.1: {}
+
+  qs@6.15.1:
+    dependencies:
+      side-channel: 1.1.1
 
   qs@6.16.0:
     dependencies:
@@ -21651,12 +22013,6 @@ snapshots:
 
   toidentifier@1.0.1: {}
 
-  token-types@6.1.2:
-    dependencies:
-      '@borewit/text-codec': 0.2.2
-      '@tokenizer/token': 0.3.0
-      ieee754: 1.2.1
-
   token-types@6.2.0:
     dependencies:
       '@borewit/text-codec': 0.2.3
@@ -21672,6 +22028,8 @@ snapshots:
   tr46@6.0.0:
     dependencies:
       punycode: 2.3.1
+
+  tree-kill@1.2.2: {}
 
   trim-lines@3.0.1: {}
 
@@ -21706,6 +22064,8 @@ snapshots:
   tslib@2.8.1: {}
 
   tslib@2.9.1: {}
+
+  tunnel@0.0.6: {}
 
   turbo@2.11.7:
     optionalDependencies:
@@ -21775,6 +22135,16 @@ snapshots:
       possible-typed-array-names: 1.1.0
       reflect.getprototypeof: 1.0.10
 
+  typed-inject@5.0.0: {}
+
+  typed-rest-client@2.3.1:
+    dependencies:
+      des.js: 1.1.0
+      js-md4: 0.3.2
+      qs: 6.15.1
+      tunnel: 0.0.6
+      underscore: 1.13.8
+
   typescript-eslint@8.74.0:
     dependencies:
       '@typescript-eslint/eslint-plugin': 8.74.0
@@ -21803,6 +22173,8 @@ snapshots:
       which-boxed-primitive: 1.1.1
 
   unc-path-regex@0.1.2: {}
+
+  underscore@1.13.8: {}
 
   undici-types@7.18.2: {}
 
@@ -21982,22 +22354,6 @@ snapshots:
 
   vitest-browser-react@2.3.0: {}
 
-  vitest@5.1.1:
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.1
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.3.1
-      tinyglobby: 0.2.17
-      why-is-node-running: 3.2.1
-
   vitest@5.1.2:
     dependencies:
       '@types/chai': 5.2.3
@@ -22030,6 +22386,8 @@ snapshots:
   wcwidth@1.0.1:
     dependencies:
       defaults: 1.0.4
+
+  weapon-regex@2.0.6: {}
 
   web-namespaces@2.0.1: {}
 

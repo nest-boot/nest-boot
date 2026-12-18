@@ -18,9 +18,9 @@
     "@nest-boot/middleware": "workspace:^",
     "@nest-boot/request-context": "workspace:^",
     "@nest-boot/tanstack-start": "workspace:^",
-    "@nestjs/common": "^12.6.2",
-    "@nestjs/core": "^12.6.2",
-    "@nestjs/platform-express": "^12.6.2",
+    "@nestjs/common": "catalog:prod",
+    "@nestjs/core": "catalog:prod",
+    "@nestjs/platform-express": "catalog:prod",
     "@tanstack/react-router": "^1.170.46",
     "@tanstack/react-start": "^1.169.7",
     "class-variance-authority": "^0.7.1",
@@ -47,6 +47,6 @@
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
     "vite": "^8.3.8",
-    "vitest": "^5.1.2"
+    "vitest": "catalog:dev"
   }
 }

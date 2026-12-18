@@ -44,6 +44,11 @@
       "dependsOn": ["build"],
       "cache": false
     },
+    "test:mutation": {
+      "dependsOn": ["build"],
+      "cache": false,
+      "env": ["CI"]
+    },
     "typecheck": {
       "dependsOn": ["build"],
       "cache": false
