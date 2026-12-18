@@ -19,9 +19,9 @@ describe("GraphQLModule", () => {
       try {
         expect(moduleRef.get(GRAPHQL_MODULE_OPTIONS)).toMatchObject({
           autoSchemaFile: "schema.gql",
-          debug: ConfigService.isDebug,
-          graphiql: ConfigService.isDebug,
-          introspection: ConfigService.isDebug,
+          debug: !ConfigService.isProduction,
+          graphiql: !ConfigService.isProduction,
+          introspection: !ConfigService.isProduction,
           maxRecursiveSelections: 10_000,
           path: "/graphql",
           useGlobalPrefix: true,
@@ -33,25 +33,25 @@ describe("GraphQLModule", () => {
   );
 
   it.each([
-    [false, undefined, false],
-    [true, undefined, true],
-    [true, false, false],
-    [false, true, true],
+    [true, undefined, false],
+    [false, undefined, true],
+    [false, false, false],
+    [true, true, true],
   ] as const)(
-    "defaults the editor and introspection to ConfigService.isDebug=%s while debug=%s resolves to %s",
-    async (defaultDebug, debug, expected) => {
+    "keeps schema access independent of debug (production=%s, debug=%s)",
+    async (isProduction, debug, expected) => {
       const moduleRef = await Test.createTestingModule({
         imports: [GraphQLModule.forRoot({ debug })],
       })
         .overrideProvider(ConfigService)
-        .useValue({ isDebug: defaultDebug })
+        .useValue({ isProduction })
         .compile();
 
       try {
         expect(moduleRef.get(GRAPHQL_MODULE_OPTIONS)).toMatchObject({
           debug: expected,
-          graphiql: defaultDebug,
-          introspection: defaultDebug,
+          graphiql: !isProduction,
+          introspection: !isProduction,
         });
       } finally {
         await moduleRef.close();

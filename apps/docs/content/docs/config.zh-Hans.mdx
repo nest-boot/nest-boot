@@ -47,9 +47,9 @@ const databaseUrl = ConfigService.getOrThrow("DATABASE_URL");
 | `isProduction` | `NODE_ENV` 为 `production`。 |
 | `isDevelopment` | `NODE_ENV` 为 `development`、空字符串或未设置。 |
 | `isTesting` | `NODE_ENV` 为 `testing`。 |
-| `isDebug` | 设置了 `DEBUG=true`，或没有显式覆盖调试开关且处于非生产环境。 |
+| `isDebug` | `DEBUG=true` 或 `DEBUG=1`。 |
 
-只有小写字符串 `"true"` 和 `"false"` 可以覆盖调试默认值。设置 `DEBUG=false` 后，即使在开发环境也会关闭调试。设置 `DEBUG=true` 后，即使在生产环境也会开启调试。未设置 `DEBUG` 或使用其他值时，`isDebug` 默认为 `!isProduction`。
+`isDebug` 调用 `getBoolean("DEBUG", false)`。设置 `DEBUG=" TRUE "` 也会开启调试。所有环境默认关闭调试。
 
 `DEBUG` 不影响前三个环境标志。例如，`NODE_ENV` 为 `test` 或 `staging` 时，前三个属性均为 `false`。
 

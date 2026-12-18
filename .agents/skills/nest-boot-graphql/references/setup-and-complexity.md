@@ -34,7 +34,7 @@ export class AppModule {}
 - `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
 - `maxRecursiveSelections` defaults to `10_000`. Apollo counts recursive selections per operation during validation (HTTP 400). The rate limiter separately caps analysis at 10,000 field visits across concrete types (HTTP 429).
 - `autoSchemaFile`: `"schema.gql"`. Use `true` for in-memory builds. Nest Boot binds resolvers, transforms the schema once, and sorts it for both Apollo and SDL output.
-- `debug`, `graphiql` and `introspection` independently default to `configService.isDebug`. In production, `DEBUG=true` turns on all three defaults. In development, `DEBUG=false` turns them off. Set explicit options independently. For example, `debug: false` hides internal error details without disabling the editor or schema introspection.
+- The `debug`, `graphiql` and `introspection` options each default to `!configService.isProduction`. Setting `DEBUG` no longer changes error visibility, editor access or schema introspection. Each explicit option overrides only its own default.
 - Control resolver exposure through Nest imports and provider registration. Resolver, scalar, plugin and feature discovery covers the entire current application.
 - Use `@ResolveField()` and inject services into the resolver for computed fields or masking.
 - Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: []`. Opt into `"guards"`, `"interceptors"` and `"filters"` independently. Root operations keep all three.

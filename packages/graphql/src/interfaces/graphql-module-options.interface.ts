@@ -23,12 +23,12 @@ export interface GraphQLModuleOptions extends Omit<
   ) => GraphQLSchema | Promise<GraphQLSchema>;
   context?: any;
 
-  /** Include internal error details. Defaults to ConfigService.isDebug. */
+  /** Include internal error details. Enabled by default outside production. */
   debug?: boolean;
 
-  /** Enable or configure the GraphiQL editor. Defaults to ConfigService.isDebug. */
+  /** Enable or configure the GraphiQL editor. Enabled by default outside production. */
   graphiql?: boolean | GraphiQLOptions;
 
-  /** Allow schema introspection queries. Defaults to ConfigService.isDebug. */
+  /** Allow schema introspection queries. Enabled by default outside production. */
   introspection?: boolean;
 }

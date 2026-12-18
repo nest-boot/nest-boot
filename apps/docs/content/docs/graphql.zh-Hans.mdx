@@ -57,11 +57,11 @@ export class AppModule {}
 | `useGlobalPrefix`        | `true`                  | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
 | `autoSchemaFile`         | `"schema.gql"`          | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
 | `maxRecursiveSelections` | `10_000`                | Apollo 在校验阶段按操作统计递归展开片段后的选择数。超限返回 HTTP 400。设为 `false` 可关闭此项校验。                  |
-| `debug`                  | `configService.isDebug` | 在响应中显示内部错误详情。                                                                                           |
-| `graphiql`               | `configService.isDebug` | 启用内置编辑器，接受布尔值或 GraphiQL 配置对象。                                                                     |
-| `introspection`          | `configService.isDebug` | 允许客户端通过 `__schema` 和 `__type` 查询 Schema 结构。                                                             |
+| `debug`                  | `!configService.isProduction` | 在响应中显示内部错误详情。                                                                                           |
+| `graphiql`               | `!configService.isProduction` | 启用内置编辑器，接受布尔值或 GraphiQL 配置对象。                                                                     |
+| `introspection`          | `!configService.isProduction` | 允许客户端通过 `__schema` 和 `__type` 查询 Schema 结构。                                                             |
 
-三个选项分别使用[配置服务的调试开关](/docs/config)作为默认值。生产环境默认全部关闭，设置 `DEBUG=true` 后默认全部开启。非生产环境默认全部开启，设置 `DEBUG=false` 后默认全部关闭。
+三个选项在生产环境默认关闭，在其他环境默认开启。[配置服务的调试开关](/docs/config) 独立控制诊断日志。生产环境开启 `DEBUG` 时，内部错误详情、GraphiQL 和内省仍默认关闭。
 
 显式设置只覆盖对应选项。例如，设置 `{ debug: false, graphiql: true, introspection: true }` 可以在 GraphiQL 中浏览 Schema，同时隐藏内部错误详情。仅设置 `debug: false` 时，编辑器和内省查询仍沿用各自的默认值。
 
