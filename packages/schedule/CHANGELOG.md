@@ -1,3 +1,20 @@
+## 8.4.0
+
+### Minor Changes
+
+- 341e185: Align minimum peer versions across Nest Boot packages. Where declared, the new minimums are MikroORM 7.2.13 (core, decorators and SQL), Express 5.3.0, GraphQL.js 17.1.0, ioredis 5.3.2 and Zod 4.2.0. The NestJS adapter for MikroORM keeps its own version range.
+- 341e185: Raise the minimum supported NestJS version to 12.6.0. Applications using NestJS 12.0 through 12.5 should upgrade `@nestjs/common` and `@nestjs/core` together within the NestJS 12 release line.
+
+### Patch Changes
+
+- Updated dependencies [341e185]
+- Updated dependencies [efdfd52]
+- Updated dependencies [62f5fd1]
+- Updated dependencies [341e185]
+- Updated dependencies [6d5162f]
+  - @nest-boot/queue@8.7.0
+  - @nest-boot/config@8.4.0
+
 ## 8.3.2
 
 ### Patch Changes

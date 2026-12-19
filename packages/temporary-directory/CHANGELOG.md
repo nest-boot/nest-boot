@@ -1,3 +1,14 @@
+## 8.3.0
+
+### Minor Changes
+
+- 341e185: Raise the minimum supported NestJS version to 12.6.0. Applications using NestJS 12.0 through 12.5 should upgrade `@nestjs/common` and `@nestjs/core` together within the NestJS 12 release line.
+
+### Patch Changes
+
+- Updated dependencies [341e185]
+  - @nest-boot/request-context@8.5.0
+
 ## 8.2.1
 
 ### Patch Changes
