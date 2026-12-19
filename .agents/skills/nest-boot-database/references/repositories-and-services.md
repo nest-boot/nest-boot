@@ -6,8 +6,6 @@ A feature that owns an optional table can register its repository with `@Reposit
 
 ## Custom Repositories (`@Repository(Entity)`)
 
-Every domain entity persisted by application services should have a colocated repository in `repositories/<stem>.repository.ts`:
-
 ```ts
 import { EntityRepository, Repository } from "@nest-boot/database";
 
@@ -45,18 +43,14 @@ export class IssueRepository extends EntityRepository<Issue> {
 }
 ```
 
-Why single-table raw SQL belongs on `EntityRepository` instead of a helper Service or `utils/`:
-
-- `this.getEntityManager()` returns a typed `SqlEntityManager` and automatically resolves to the active transactional fork inside `this.em.transactional(...)` without threading `em` parameters or writing unsafe casts.
-- Register the repository in `providers` alongside an import of `DatabaseModule`. A repository stays private unless the owning module lists it in `exports`.
-- Keep ordinary `find`, `findOne`, `findOneOrFail`, `create`, `assign`, and `nativeDelete` calls directly in the owning Service—do not wrap single-use `FilterQuery` calls in pass-through repository methods.
+Inside `em.transactional`, `this.getEntityManager()` resolves the active SQL manager. Keep the repository private unless another module needs it.
 
 ## Built-In `EntityRepository` Methods
 
 - **`load(idOrEntity)` / `loadOrFail(idOrEntity)`**: Batches concurrent primary-key reads within one manager, database session and schema. Each batch queries the database for visible rows. MikroORM still reuses managed instances for those rows. Returns `null` (or throws NestJS `NotFoundException` in `loadOrFail`) for missing records or non-UUID strings.
 - **`findOneOrFail(where, options?)`**: Standard MikroORM query with NestJS `NotFoundException` as the default `failHandler`.
 - **`chunkById(where, { limit: 500 }, async (batch) => { ... })`**: Keyset-paginated iteration (`WHERE id > lastId ORDER BY id ASC`) for bounded-memory batch jobs (`offset` and `orderBy` are intentionally excluded).
-- `loadBy("status", status)` / `loadByOrFail("status", status)` return the visible row with the lowest `id` for a scalar field value. On a miss, `loadBy` returns `null` and `loadByOrFail` throws `NotFoundException` by default. TypeScript infers the non-null value type from the field, including dates, and excludes relations, collections and methods. `loadBy("id", id)` shares a batch with `load(id)`.
+- `loadBy("status", status)` / `loadByOrFail("status", status)` return the visible row with the lowest `id` for a scalar field value. On a miss, `loadBy` returns `null` and `loadByOrFail` throws `NotFoundException` by default. `loadBy("id", id)` shares a batch with `load(id)`.
 
 The repository uses a direct `IN` query for the primary key and simple single-field unique constraints declared in MikroORM metadata with `@Property({ unique: true })`, `@Unique()`, or `@Unique({ properties: ["email"] })`. These lookups skip sorting and `DISTINCT ON`.
 

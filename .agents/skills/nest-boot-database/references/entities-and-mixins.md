@@ -1,12 +1,8 @@
 # Entities, Mixins, Search, Vectors & Encryption
 
-## `BaseEntity` & Property Typing Rules
+## Model an entity
 
-`@nest-boot/eslint` (`database-entity-property-config-from-types`, `database-entity-property-definite-assignment`, `entity-base-class`, `to-one-relation-reference`) derives MikroORM decorator metadata directly from TypeScript property types:
-
-- Non-null uninitialized columns use `!` (`title!: string`); columns with a database/hook default or initializer use `Opt<T>` (`count: Opt<number> = 0`).
-- Nullable columns use `T | null` (never `Opt<T> | null`) and `@Property({ type: t.string, nullable: true })`.
-- Do not spread shared option objects (`...opts`) inside `@Property(...)` decorators.
+The default provider reads decorator metadata. Set scalar types and relation targets explicitly. Use `eslint --fix` to align supported decorators with property types.
 
 ```ts
 import { Collection, type Opt, type Ref, t } from "@mikro-orm/core";

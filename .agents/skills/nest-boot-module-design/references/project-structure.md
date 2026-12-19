@@ -64,14 +64,9 @@ src/
             └── normalize-query.util.ts # Pure camelCase helper matching filename stem
 ```
 
-### Root & Domain Module Wiring Rules (`app-structure/module-registration`)
+### Root and domain wiring
 
-ESLint can add `.forRoot()` to an unambiguous inline root import when the method accepts no arguments. Only `src/app/app.module.ts` may call `forRoot()` or `forRootAsync()`.
-
-`@nest-boot/eslint/app` checks root imports from `@nest-boot/*` with `app-structure/module-registration`:
-
-- In `src/app/app.module.ts`, ALWAYS register configurable `@nest-boot/*` modules with `.forRoot()` / `.forRootAsync()`. Non-configurable modules (`UserFileModule`, `WorkspaceFileModule`, `RequestContextModule`, `MiddlewareModule`, `CommandModule`) have no `.forRoot()`.
-- In `src/app/<domain>/<domain>.module.ts`, ALWAYS import static module classes or call `.forFeature(...)`—NEVER call `.forRoot()` / `.forRootAsync()`.
+Keep shared configuration in `AppModule`. Import providers through their owning module in each domain.
 
 ```ts
 import { AuthModule } from "@nest-boot/auth";
@@ -131,24 +126,11 @@ export class IssueModule {}
 
 ## Library Package Layout (`@nest-boot/eslint/library`)
 
-Publishable `@nest-boot/*` or internal library packages use `@nest-boot/eslint/library`:
-
-- `src/index.ts` is the public barrel export.
-- `src/<name>.module.ts` and optional `src/<name>.module-definition.ts` live directly in `src/` (not nested folders).
-- `src/<name>.module-definition.ts` exports the result of `ConfigurableModuleBuilder` from `@nest-boot/common` with `.setClassMethodName("forRoot")`. Keep independent tokens and constants in `src/<name>.constants.ts`.
-- To support `forRoot()` without arguments, pass typed defaults to the Nest Boot builder, for example `.build({})` when an empty object satisfies the options type. Plain `.build()` requires an argument for synchronous registration. Static imports use defaults supplied by the module’s own providers.
-- Role folders under `src/`:
-  - `types/<kebab>.type.ts` (exported `type` aliases)
-  - `interfaces/<kebab>.interface.ts` (exported `interface` declarations)
-  - `enums/<kebab>.enum.ts` (all `enum` declarations)
-  - `utils/<kebab>.util.ts` (exported camelCase functions)
-  - `decorators/<kebab>.decorator.ts` (exported PascalCase decorator factories)
-  - `factories/<kebab>.factory.ts` (exported PascalCase class/type factories)
-  - `entities/*.{entity,entity-schema}.ts`, `repositories/*.repository.ts`, `services/*.service.ts`, `dtos/`, `connections/*.connection-definition.ts`, `schemas/*.schema.ts`.
+Expose the supported API through `src/index.ts`. Keep configuration in the module definition and share providers through a singleton core. With `ConfigurableModuleBuilder` from `@nest-boot/common`, use `.setClassMethodName("forRoot")` and pass defaults to `.build({})` for zero-argument registration. A plain `.build()` requires an options argument. Supply static import defaults in the owning providers.
 
 ## Shared translations
 
-For `@nest-boot/i18n`, keep `locales/` beside `src/` at the application root. See `nest-boot-i18n` for request and worker language selection, dynamic key extraction and deployment.
+For `@nest-boot/i18n`, keep `locales/` beside `src/` at the application root. See [internationalization](../../nest-boot-i18n/SKILL.md) for request and worker language selection, dynamic key extraction and deployment.
 
 ## Optional TanStack Start application
 

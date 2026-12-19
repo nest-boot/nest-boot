@@ -12,7 +12,6 @@ import { AppModule } from "./app/app.module.js";
 
 const app = await NestFactory.create(AppModule, { bufferLogs: true });
 app.useLogger(await app.resolve(Logger));
-app.setGlobalPrefix("api");
 await app.listen(process.env.PORT ?? 4000);
 ```
 
@@ -44,8 +43,6 @@ Built-in runtime behaviors:
 - Registers a `"logger"` `RequestContext` middleware creating a child Pino logger tagged with `{ ctx: { id, type } }` (and `req`/`res` on HTTP requests) plus a global `LoggingInterceptor` adding `{ route: { path, controller, handler } }`.
 - When `@nest-boot/graphql-logger` (`GraphQLLoggerModule.forRoot()`) is also registered in `AppModule`, GraphQL operations automatically assign `{ operation: { id, name, type } }`.
 - When `NODE_ENV !== "production"`, requests carrying header `x-logging: false` skip automatic HTTP access logging.
-
-In every domain module whose providers inject `Logger`, import static `LoggerModule` directly (never `.forRoot()` / `.forRootAsync()`):
 
 ```ts
 @Module({

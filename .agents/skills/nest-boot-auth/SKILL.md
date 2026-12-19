@@ -3,44 +3,30 @@ name: nest-boot-auth
 description: Configure and use authentication, multi-workspace tenancy, three-tier API keys, CASL authorization, and PostgreSQL RLS mixins with @nest-boot/auth in Nest Boot v8. Use when setting up AuthModule.forRoot / forRootAsync, Better Auth OAuth/email flows, User/Admin impersonation, Workspace/WorkspaceMember/WorkspaceInvitation lifecycles, UserApiKey / WorkspaceApiKey / SystemApiKey + SystemAccount credentials, CASL buildAbility / @PreAuthorize / @GuardAuthorize / authorize / can, or mixinWorkspace / @WorkspaceManyToOne tenant boundaries.
 ---
 
-# Nest Boot v8 Authentication, Workspaces, API Keys & CASL (`@nest-boot/auth`)
+# Nest Boot authentication and authorization
 
-`@nest-boot/auth` (`^8.8.0`) installs Better Auth and integrates it with built-in MikroORM entities, GraphQL resolvers/connections, workspace multi-tenancy, three-tier API keys, CASL (`^7.0.0`) authorization, and PostgreSQL RLS session variables in a single `AuthModule`.
+## Configure features
 
-> **v8 consolidation note**: `@nest-boot/auth-graphql`, `AuthGraphQLModule`, `withAuthDatabaseConfig()`, `Base*` replacement entities, `assertCan`, and `getAbility` are removed in v8. `AuthModule` auto-registers its enabled concrete entities via `DatabaseModule.forFeature()` and its enums via `GraphQLModule.forFeature()`, installs `AuthGuard` as a global `APP_GUARD`, and wires `AuthMiddleware` automatically.
+Declare roles, permissions, API key policies and OAuth scopes in the top-level `features` of `AuthModule.forRoot` or `forRootAsync`. Nest needs these before the factory runs to register entities and GraphQL enums. User identity is always available. Opt into workspace, admin and each API key scope with `{ enabled: true }`. Keep secrets, URLs, mail callbacks and `buildAbility` in the factory. Auth installs its middleware and global guard.
 
-## Core Principles
+## Verify identity and access
 
-1. **Opt-in feature flags at root, static `AuthModule` in feature modules.**
-   Configure `AuthModule.forRoot(options)` or `AuthModule.forRootAsync(options)` once in `AppModule`, strongly typed over your `UserPermission`, `WorkspacePermission`, `UserRole`, and `WorkspaceRole` literal unions. Both methods use the top-level `features` object. Declare user and workspace roles, permissions, API key policies and OAuth scopes in `features` before Nest runs the factory. User identity is always on. Keep secrets, URLs, email callbacks and `buildAbility` in the factory. Enable capabilities explicitly:
-   - `emailAndPassword` (enabled by default; `requireEmailVerification: true` by default) and flat `providers` (built-in social + OIDC/OAuth).
-   - `features: { workspace: { enabled: true } }` — enables `Workspace`, `WorkspaceMember` (`USER | SERVICE_ACCOUNT`), `WorkspaceInvitation`, and `x-workspace` header / `workspace` cookie resolution.
-   - `features: { admin: { enabled: true } }` — enables `AdminUserService`, admin user/session GraphQL operations, impersonation, and `SystemAccount` management APIs.
-   - `features: { apiKey: { user: { enabled: true }, workspace: { enabled: true }, system: { enabled: true } } }`.
-     Import static `AuthModule` in domain modules that inject auth services.
+- `@SelectedWorkspace()` reflects the requested UUID or slug. The `x-workspace` header takes precedence over the cookie. Use `@AuthWorkspace()` for authorization after membership or system access has been verified.
+- Display and search the member's workspace-specific `name` and `email`. The linked user profile is private to the user and callers with global `user:read`.
+- Build CASL rules synchronously from effective permissions after role expansion and key restrictions. In the service, use `@PreAuthorize` for a class check, then `authorize("update", issue)` on the loaded instance **before writing**. Use `authorizeUnrestricted` for operations requiring unconditional access across the type.
+- Establish identity before opening a transaction. Apply [RLS policies and scoped foreign keys](../nest-boot-row-level-security/SKILL.md) for row isolation.
 
-2. **Distinguish selected workspace from verified workspace scope.**
-   - `@SelectedWorkspace()` (`SELECTED_WORKSPACE`) reflects the raw workspace target requested via `x-workspace` header (UUID or slug; takes precedence over `workspace` cookie).
-   - `@AuthWorkspace()` (`Workspace` token / `app.auth.workspace.id`) is populated **only** after verifying active `WorkspaceMember` membership (or a `SystemApiKey` with valid platform workspace permissions). Always authorize domain operations against `@AuthWorkspace()`, never `@SelectedWorkspace()`.
+## Choose credentials
 
-3. **Respect `WorkspaceMember` profile privacy.**
-   `WorkspaceMember` stores workspace-scoped `name` and nullable `email` initialized upon joining. Display and search `member.name` / `member.email` inside workspace UIs; `WorkspaceMember.user` is private and resolves only for self or callers granted global `user:read`.
+Cookie sessions take precedence over Bearer keys. Empty permissions inherit live owner grants for user and workspace keys, but grant zero access for system keys. Omitting `memberId` on a workspace key creates a service account. Return plaintext once and treat revocation as permanent.
 
-4. **Enforce CASL permissions at the Service layer (`@PreAuthorize` + instance `authorize`).**
-   - `buildAbility({ builder, permissions, userPermissions, workspacePermissions, user, workspace, member, selectedWorkspace })` runs synchronously from effective permissions **after** role expansion and API-key ceiling intersection.
-   - Decorate Service methods (and entrypoints) with `@PreAuthorize("update", Issue)` for fast class-level checks, then call `authorize("update", issue)` after loading the concrete entity instance when rules carry field/condition constraints (or `getAuthAbility().authorizeUnrestricted("manage", Issue)` when unconditional type-wide authority is required).
-   - Never use `@PostAuthorize` on mutating methods because `em.flush()` has already executed.
+For delegated OAuth access, enable workspace and `features.oauthProvider`, set `allowedPermissions` and bind consent to one active member. Use the same service authorization across REST, GraphQL and MCP. A grant carries only delegated workspace permissions and cannot replace a login session.
 
-5. **Three-tier polymorphic API keys use a permanent `revokedAt` terminal lifecycle.**
-   `UserApiKey` (`user_`), `WorkspaceApiKey` (`ws_`, auto-creating a `SERVICE_ACCOUNT` member when `memberId` is omitted), and `SystemApiKey` (`sys_`, backed by `SystemAccount` where empty `permissions: []` grants **zero** access) share one `api_key` table with stored generated FK cascades and Exclusive Arc audit columns (`createdBy`, `lastModifiedBy`, `revokedBy`). Plaintext secrets are returned **once** on creation (`Authorization: Bearer <key>`; cookie sessions take precedence over Bearer). Keys have no single-key delete mutation or re-enable toggle: `revoke*ApiKey` permanently transitions a key into a read-only `revokedAt` terminal state.
-
-6. **Compose `@nest-boot/auth` RLS mixins on domain entities.**
-   Use `mixinWorkspace(BaseEntity)` + `@WorkspaceManyToOne(() => Target)` (or `mixinUser` / `mixinWorkspaceMember`) so PostgreSQL RLS policies and composite same-tenant foreign keys align automatically with `app.auth.{user,workspace,workspace_member}.id`. Call Auth services **before** opening `em.transactional(...)`.
-
-7. **Bind delegated OAuth credentials to one active member.**
-   Enable `features.oauthProvider.enabled` with `features.workspace.enabled` and configure `features.oauthProvider.allowedPermissions`. The consent page defaults to `/oauth/consent` on `APP_URL` or the auth origin. The resource list defaults to `[]`. The issuer starts with an empty list and rejects authorization requests with `invalid_target` until a resource is registered. Set `oauthProvider.resources` explicitly or use `AuthModule.forFeature({ oauthProvider: { resources } })` to add public resource URLs, policies or controller paths. A controller path starting with `/` follows the Nest global prefix and exclusions. Give each resource its own path. Use the full MCP endpoint URL as its audience and request one resource per grant. When serving the frontend separately, proxy `/.well-known/` alongside the API. Preserve the signed OAuth query through login. The authenticated consent request selects a workspace by UUID. Auth middleware derives the workspace from the verified membership and populates `RequestContext` for REST, GraphQL and MCP. Apply the same `@PreAuthorize` and `authorize` checks across transports. OAuth grants carry only delegated workspace permissions and cannot substitute for a login session. Register the OAuth provider once. The internal `jwt()` plugin delegates signing to `@nest-boot/jwt` and reuses the `jwk` key store. Register `JwtModule.forRoot()` once in the root module and exclude `/.well-known/{*path}` from the global prefix for OAuth discovery and JWKS. Include `jwk` and the OAuth tables in migrations.
+- Register each audience explicitly via `oauthProvider.resources` or `AuthModule.forFeature({ oauthProvider: { resources } })`. The empty default yields `invalid_target`. A controller path follows the Nest prefix and exclusions. `MastraMcpModule` already registers its path. Request one resource per grant, using the full public endpoint URL for MCP.
+- Register `JwtModule.forRoot()` once. Include JWK and OAuth tables in migrations. Keep `/.well-known/` discoverable outside the global prefix and proxy it when the frontend is separate.
+- Preserve the signed query through login and consent. Select the workspace by UUID on the authenticated consent request.
 
 ## References
 
-- [Module Configuration, Roles, Permissions & CASL `buildAbility`](references/configuration-and-casl.md) — Complete `AuthModule.forRootAsync` setup, permission catalog rules, `@PreAuthorize` / `@GuardAuthorize` / `authorize`, and RLS entity mixins.
-- [Workspaces, Three-Tier API Keys, Audit Actors & GraphQL Flows](references/workspaces-and-api-keys.md) — `WorkspaceMember` vs `User` privacy, invitations, `UserApiKey` / `WorkspaceApiKey` / `SystemApiKey` ceiling rules, Exclusive Arc audit columns, and impersonation.
+- [Module Configuration, Roles, Permissions & CASL `buildAbility`](references/configuration-and-casl.md)
+- [Workspaces, Three-Tier API Keys, Audit Actors & GraphQL Flows](references/workspaces-and-api-keys.md)
