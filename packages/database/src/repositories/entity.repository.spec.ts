@@ -5,9 +5,9 @@ import { NotFoundException } from "@nestjs/common";
 import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "./entity.repository.js";
 
-const ID_1 = "01945000-0000-7000-8000-000000000001";
+const ID_1 = "01945abc-0000-7000-8000-000000000001";
 const ID_2 = "01945000-0000-7000-8000-000000000002";
-const ID_3 = "01945000-0000-7000-8000-000000000003";
+const ID_3 = "01945def-0000-7000-8000-000000000003";
 const ID_4 = "01945000-0000-7000-8000-000000000004";
 const ID_404 = "01945000-0000-7000-8000-000000000404";
 
