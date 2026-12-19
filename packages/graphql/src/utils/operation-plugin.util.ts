@@ -1,3 +1,4 @@
+import type { Response } from "express";
 import { GraphQLError, Kind, NoSchemaIntrospectionCustomRule } from "graphql";
 import { isAsyncIterable } from "graphql-yoga";
 
@@ -24,12 +25,13 @@ export function operationPlugin(
   >();
   const limit = options.maxRecursiveSelections;
   const rule = typeof limit === "number" ? limitSelections(limit) : undefined;
-  const reject = (message: string) => {
-    throw new GraphQLError(message, {
-      extensions: { code: "BAD_REQUEST", http: { status: 400 } },
-    });
-  };
+  const subscriptions = new Set<Response>();
   return {
+    onDispose() {
+      for (const response of subscriptions) {
+        response.end();
+      }
+    },
     onValidate({ addValidationRule }) {
       if (!options.introspection) {
         addValidationRule(NoSchemaIntrospectionCustomRule);
@@ -39,22 +41,6 @@ export function operationPlugin(
       }
     },
     async onParams({ request, params, context }) {
-      const { req, res } = context;
-      // GraphiQL page loads bypass this hook. Cross-origin GET operations require a preflight.
-      if (
-        req.method === "GET" &&
-        !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "") &&
-        !req.headers["graphql-require-preflight"]
-      ) {
-        reject(
-          "GET operations require Content-Type: application/json or GraphQL-Require-Preflight.",
-        );
-      }
-      const extra =
-        typeof options.context === "function"
-          ? await options.context({ req, res })
-          : options.context;
-      Object.assign(context, extra, { req, res, request });
       if (!host.hasRequestHooks()) {
         return;
       }
@@ -71,23 +57,13 @@ export function operationPlugin(
         }
       };
       end.set(request, finish);
-      if (res.destroyed) {
+      if (context.res.destroyed) {
         finish();
-        return;
-      }
-      res.once("close", () => {
-        finish();
-      });
-    },
-    onExecute({ context }) {
-      if (context.req.headers.accept === "text/event-stream") {
-        reject("Only subscriptions can use text/event-stream.");
+      } else {
+        context.res.once("close", finish);
       }
     },
     onSubscribe({ context }) {
-      if (context.req.headers.accept !== "text/event-stream") {
-        reject("Subscriptions require POST with Accept: text/event-stream.");
-      }
       const settle = (failed: boolean) => {
         const execution = EXECUTIONS.get(context);
         if (!execution?.root) {
@@ -97,6 +73,7 @@ export function operationPlugin(
         return execution.hooks?.onEventEnd?.(failed);
       };
       const cancel = () => {
+        subscriptions.delete(context.res);
         const execution = EXECUTIONS.get(context);
         if (execution) {
           execution.cancelled = true;
@@ -104,6 +81,7 @@ export function operationPlugin(
         }
         void settle(true);
       };
+      subscriptions.add(context.res);
       EXECUTIONS.set(context, {});
       context.res.once("close", cancel);
       if (context.res.destroyed) {
@@ -135,29 +113,12 @@ export function operationPlugin(
     },
     onResultProcess({ request, result }) {
       if (!isAsyncIterable(result) && !Array.isArray(result)) {
-        // Preserve HTTP 400 for invalid documents negotiated as application/json.
         for (const error of result.errors ?? []) {
-          const http = error.extensions.http;
-          if (http?.status === 400 && http.spec) {
-            http.spec = false;
-          }
           if (error.nodes?.[0]?.kind === Kind.VARIABLE_DEFINITION) {
             error.extensions.code ??= "BAD_USER_INPUT";
           }
         }
         end.get(request)?.(result.errors);
-      }
-    },
-    onResponse(payload) {
-      const { response, fetchAPI } = payload;
-      // graphql-sse clients treat a non-2xx handshake as a network failure and retry it.
-      if (
-        !response.ok &&
-        response.headers.get("content-type")?.startsWith("text/event-stream")
-      ) {
-        payload.setResponse(
-          new fetchAPI.Response(response.body, { headers: response.headers }),
-        );
       }
     },
   };

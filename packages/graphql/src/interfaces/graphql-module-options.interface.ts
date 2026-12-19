@@ -1,10 +1,10 @@
 import type { GraphQLFieldResolver, GraphQLSchema } from "graphql";
+import type { GraphiQLOptions } from "graphql-yoga";
 
 import type { Enhancer } from "../types/enhancer.type.js";
 import type { GraphQLContext } from "../types/graphql-context.type.js";
 import type { GraphQLPlugin } from "../types/graphql-plugin.type.js";
 import type { BuildSchemaOptions } from "./build-schema-options.interface.js";
-import type { GraphiQLOptions } from "./graphi-ql-options.interface.js";
 
 /** Code-first schema generation and GraphQL Yoga options. */
 export interface GraphQLModuleOptions {
@@ -29,7 +29,7 @@ export interface GraphQLModuleOptions {
   maxRecursiveSelections?: number | false;
   /** Include internal error details. Enabled by default outside production. */
   debug?: boolean;
-  /** Enable or configure the GraphiQL editor. Enabled by default outside production. */
+  /** Enable or configure Yoga's built-in GraphiQL editor. Enabled by default outside production. */
   graphiql?: boolean | GraphiQLOptions;
   /** Allow schema introspection queries. Enabled by default outside production. */
   introspection?: boolean;

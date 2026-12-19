@@ -32,13 +32,15 @@ export class AppModule {}
 ### `GraphQLModule` Defaults
 
 - `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
-- `maxRecursiveSelections` defaults to `10_000`. Nest Boot counts recursive selections per operation during validation (HTTP 400). The rate limiter separately caps analysis at 10,000 field visits across concrete types (HTTP 429).
+- `maxRecursiveSelections` defaults to `10_000`. Nest Boot counts recursive selections per operation during validation. The rate limiter separately caps analysis at 10,000 field visits across concrete types (HTTP 429).
 - `autoSchemaFile`: `"schema.gql"`. Use `true` for in-memory builds. Nest Boot binds resolvers, transforms the schema once, and sorts it for both Yoga and SDL output.
 - The `debug`, `graphiql` and `introspection` options each default to `!configService.isProduction`. Setting `DEBUG` no longer changes error visibility, editor access or schema introspection. Each explicit option overrides only its own default.
+- Let Yoga handle HTTP methods, content negotiation and status codes. Check `errors` even on HTTP 200. A 406 response can follow a successful write. For cookie authentication, restrict origins and enforce CSRF protection upstream of Yoga's permissive CORS defaults.
+- Use Yoga's `defaultHeaders` (JSON string) for editable defaults or `additionalHeaders` (object) for fixed headers. Only embed trusted, non-secret values in the page.
 - Control resolver exposure through Nest imports and provider registration. Resolver, scalar, plugin and feature discovery covers the entire current application.
 - Use `@ResolveField()` and inject services into the resolver for computed fields or masking.
 - Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: []`. Opt into `"guards"`, `"interceptors"` and `"filters"` independently. Root operations keep all three.
-- Singleton resolvers are shared. For `Scope.REQUEST` and `Scope.TRANSIENT`, the subscription method, `filter` and `resolve` share one resolver instance per subscription. GraphiQL 6 and `graphql-sse` clients use the same GraphQL path for subscriptions (JSON POST with `Accept: text/event-stream`, one connection per subscription). Yoga handles server-side SSE and slows pulls when the writer stalls. Bound push-based sources separately. Errors from `resolve` affect one event. An error from the event source ends the stream after a final GraphQL error.
+- Singleton resolvers are shared. For `Scope.REQUEST` and `Scope.TRANSIENT`, the subscription method, `filter` and `resolve` share one resolver instance per subscription. Yoga's built-in GraphiQL editor and `graphql-sse` clients use the same GraphQL path for subscriptions (`Accept: text/event-stream`, GET from GraphiQL or POST from `graphql-sse`). Yoga handles server-side SSE and slows pulls when the writer stalls. Bound push-based sources separately. Errors from `resolve` affect one event. An error from the event source ends the stream after a final GraphQL error.
 - Maps unhandled resolver errors after application filters without installing an `APP_FILTER`.
 - Auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes, including subscription results.
 

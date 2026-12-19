@@ -48,23 +48,27 @@ export class AppModule {}
 
 Configure the GraphQL endpoint, context and Yoga plugins with `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(options)`. Import the static modules in features that need their providers.
 
-Send operations as JSON POST requests. GET queries require `Content-Type: application/json` or a `GraphQL-Require-Preflight` header. Opening the GraphiQL page requires neither header.
+Yoga handles HTTP methods, request parsing and response formats. Use POST for mutations. Request `application/graphql-response+json` for HTTP 400 on document validation errors. With `application/json`, check the `errors` array even on HTTP 200. Yoga can return HTTP 406 after executing a mutation, so check the outcome before retrying.
+
+Yoga's default CORS policy reflects the request origin and allows credentials. For cookie-authenticated endpoints, restrict origins and enforce CSRF protection before requests reach Yoga.
 
 ### `GraphQLModule` Built-In Defaults
 
-| Option                   | Default                 | Behavior                                                                                                                                                                         |
-| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`                   | `"/graphql"`            | Base GraphQL HTTP route.                                                                                                                                                         |
-| `useGlobalPrefix`        | `true`                  | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`).                                                                 |
-| `autoSchemaFile`         | `"schema.gql"`          | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).                                                                           |
-| `maxRecursiveSelections` | `10_000`                | Nest Boot counts selections per operation with fragment spreads recursively expanded. Exceeding the limit returns HTTP 400 during validation. Set to `false` to disable this check. |
-| `debug`                  | `!configService.isProduction` | Include internal error details in responses.                                                                                                                                     |
-| `graphiql`               | `!configService.isProduction` | Serve the built-in editor. Accepts a boolean or a GraphiQL options object.                                                                                                       |
-| `introspection`          | `!configService.isProduction` | Allow clients to inspect the schema using `__schema` and `__type`.                                                                                                               |
+| Option                   | Default                       | Behavior                                                                                                                                                                   |
+| ------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                   | `"/graphql"`                  | Base GraphQL HTTP route.                                                                                                                                                   |
+| `useGlobalPrefix`        | `true`                        | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`).                                                           |
+| `autoSchemaFile`         | `"schema.gql"`                | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).                                                                     |
+| `maxRecursiveSelections` | `10_000`                      | Nest Boot counts selections per operation with fragment spreads recursively expanded. Validation rejects operations above the limit. Set to `false` to disable this check. |
+| `debug`                  | `!configService.isProduction` | Include internal error details in responses.                                                                                                                               |
+| `graphiql`               | `!configService.isProduction` | Accepts a boolean or Yoga's GraphiQL options.                                                                                                                              |
+| `introspection`          | `!configService.isProduction` | Allow clients to inspect the schema using `__schema` and `__type`.                                                                                                         |
 
 The three options default to off in production and on elsewhere. The [configuration service’s debug flag](/docs/config) controls diagnostics independently. Enabling `DEBUG` in production leaves internal error details, GraphiQL and introspection disabled by default.
 
 An explicit option overrides only its own default. For example, set `{ debug: false, graphiql: true, introspection: true }` to let developers explore the schema in GraphiQL while keeping internal error details hidden. Setting only `debug: false` leaves the editor and introspection at their configured defaults.
+
+GraphiQL uses the current page URL, including any global prefix. Set `graphiql.endpoint` only to target a different endpoint. Use `defaultHeaders: JSON.stringify({ "x-locale": "en" })` for editable defaults or `additionalHeaders: { "x-client": "graphiql" }` for fixed headers. The page embeds these values, so use only trusted, non-secret configuration.
 
 Nest Boot builds a code-first schema for GraphQL Yoga on Express 5. Once the resolvers are bound, the framework runs each schema transformer and the application’s `transformSchema` callback once per build. It sorts the result and uses it for both Yoga and the generated SDL file. Set `autoSchemaFile: true` to keep the schema in memory.
 
@@ -82,7 +86,7 @@ Feature modules can register a singleton extending `GraphQLSchemaTransformer` in
 
 ### Subscriptions over SSE
 
-Declare `@Subscription()` on a resolver to enable subscriptions automatically. Queries, mutations, and subscriptions share the same path (`/graphql` by default) and respect `path` and `useGlobalPrefix`. Run subscriptions directly in the built-in GraphiQL 6 editor. Setting `graphiql: false` disables only the editor.
+Declare `@Subscription()` on a resolver to enable subscriptions automatically. Queries, mutations, and subscriptions share the same path (`/graphql` by default) and respect `path` and `useGlobalPrefix`. Yoga's built-in GraphiQL editor opens SSE subscriptions with GET. Setting `graphiql: false` disables only the editor.
 
 Singleton resolvers are shared across subscriptions. With `Scope.REQUEST` or `Scope.TRANSIENT`, Nest resolves a separate instance for each subscription. The subscription method, `filter` and `resolve` share that instance across all its events. Use method syntax for callbacks that access `this`. Keep per-subscription state small because the connection can stay open for a long time. Keep user-specific state out of singleton fields. If permissions can change while connected, check current access before sending each protected event.
 
@@ -307,7 +311,7 @@ export class IssueResolver {
 
 `GraphQLModule` does not install a global Nest exception filter. Application filters registered with `@UseFilters()` or `APP_FILTER` can handle root operation failures first. For nested fields, enable `"filters"` in `fieldResolverEnhancers`. The executable schema converts unhandled errors, including when you call `graphql()` directly. With `debug: false`, plain errors return `INTERNAL_SERVER_ERROR` and a generic message.
 
-The same error mapping applies to property getters and the `context` factory. If context creation fails, HTTP uses the exception status and SSE sends an error followed by a completion frame.
+The same error mapping applies to property getters and the `context` factory. Yoga creates the application context after document validation. A failed context or rejected subscription can return a non-2xx status before the stream opens. Check the status before reconnecting.
 
 With `debug: false`, Yoga masks internal operation hook and serialization failures. Explicit GraphQL errors from resolvers and request validation messages remain visible.
 
@@ -391,7 +395,7 @@ The limiter uses `@Plugin({ order: "last" })` so regular `@Plugin()` handlers ca
 | `keyPrefix`         | `"graphql-rate-limit"` | Storage key prefix used by the active rate-limit driver.                                                                                                                                                                                                                                                         |
 | `driver`            | Auto-detected          | Accepts a `GraphQLRateLimitDriver` (`RedisGraphQLRateLimitDriver` or `MemoryGraphQLRateLimitDriver`). When omitted, automatically reuses [`RedisModule`](/docs/redis)'s shared `Redis` client if registered, creates a dedicated client if `connection` is set, or falls back to `MemoryGraphQLRateLimitDriver`. |
 | `connection`        | `undefined`            | Optional `ioredis` `RedisOptions` for a dedicated Redis connection overriding `RedisModule`.                                                                                                                                                                                                                     |
-| `getId`             | `req.ips[0] ?? req.ip` | Extracts the rate-limit bucket key from `GraphQLContext`. Configure Express `app.set("trust proxy", ...)` when running behind a load balancer, or provide a custom `getId` (such as authenticated user/workspace ID with IP fallback).                                                                    |
+| `getId`             | `req.ips[0] ?? req.ip` | Extracts the rate-limit bucket key from `GraphQLContext`. Configure Express `app.set("trust proxy", ...)` when running behind a load balancer, or provide a custom `getId` (such as authenticated user/workspace ID with IP fallback).                                                                           |
 
 Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds `input.points` to the available balance. A reservation of 20 passes `-20` and a refund of 5 passes `+5`. When migrating from `update()`, change subtraction to addition. Apply time-based recovery, check the balance and commit the change atomically. If a debit would take the balance below zero, return `blocked: true` without deducting points. Cap refunds at `maximumAvailable`.
 

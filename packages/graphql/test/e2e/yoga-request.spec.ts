@@ -106,6 +106,7 @@ class RequestResolver {
 
 describe("Yoga requests", () => {
   const shared = { tenant: "shared" };
+  const createContext = vi.fn(() => shared);
   let app: INestApplication;
   let url: string;
 
@@ -116,7 +117,7 @@ describe("Yoga requests", () => {
           autoSchemaFile: true,
           fieldResolverEnhancers: [],
           debug: false,
-          context: () => shared,
+          context: createContext,
         }),
       ],
       providers: [
@@ -166,24 +167,42 @@ describe("Yoga requests", () => {
     expect(Reflect.ownKeys(shared)).toEqual(["tenant"]);
   });
 
-  it("requires a preflight for browser GET operations while allowing JSON queries", async () => {
-    const endpoint = url + "?query=" + encodeURIComponent("{ requestId }");
-    expect((await fetch(endpoint)).status).toBe(400);
-    const response = await fetch(endpoint, {
-      headers: { "content-type": "application/json", "x-request-id": "read" },
+  it("passes GET queries and CORS through to Yoga", async () => {
+    const origin = "https://example.com";
+    const response = await fetch(url + "?query={requestId}", {
+      headers: { origin, "x-request-id": "read" },
     });
+    expect(response.headers.get("access-control-allow-origin")).toBe(origin);
     expect(await response.json()).toEqual({ data: { requestId: "read" } });
   });
 
-  it("honors an explicit resolver HTTP status and reports validation errors at 400", async () => {
+  it.each([
+    ["application/json", 200],
+    ["application/graphql-response+json", 400],
+  ] as const)(
+    "uses Yoga's status for invalid documents with %s",
+    async (accept, status) => {
+      createContext.mockClear();
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/graphql", accept },
+        body: "{ unknown }",
+      });
+      expect(response.status).toBe(status);
+      expect(createContext).not.toHaveBeenCalled();
+      expect(await response.json()).toMatchObject({
+        errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }],
+      });
+    },
+  );
+
+  it("honors an explicit resolver HTTP status", async () => {
     const execution = await post("{ restricted }");
     expect(execution.status).toBe(403);
     expect(await execution.json()).toMatchObject({
       data: null,
       errors: [{ extensions: { code: "FORBIDDEN" } }],
     });
-    expect((await post("{ unknown }")).status).toBe(400);
-    expect((await post("query {")).status).toBe(400);
   });
 
   it("returns HTTP 400 for a missing required variable", async () => {

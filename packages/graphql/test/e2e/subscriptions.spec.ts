@@ -10,6 +10,7 @@ import { Test } from "@nestjs/testing";
 import type { Request } from "express";
 import { getOperationAST } from "graphql";
 import { createClient } from "graphql-sse";
+import { renderGraphiQL } from "graphql-yoga";
 
 import {
   Args,
@@ -122,13 +123,19 @@ describe("GraphQL over SSE", () => {
     }
   }
 
+  const graphiql = {
+    title: "Counter API",
+    defaultHeaders: JSON.stringify({ "x-start": "2" }),
+    additionalHeaders: { "x-client": "editor" },
+  };
+
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           debug: false,
-          graphiql: { headers: { "x-label": "</script>" } },
+          graphiql,
           context: ({ req }: { req: Request }) => ({
             req,
             start: Number(req.headers["x-start"]),
@@ -158,14 +165,10 @@ describe("GraphQL over SSE", () => {
     await app.close();
   });
 
-  it("serves GraphiQL 6 with the same URL and safely embedded headers", async () => {
+  it("serves Yoga GraphiQL with configured headers on the prefixed endpoint", async () => {
     const response = await fetch(url, { headers: { accept: "text/html" } });
-    const page = await response.text();
-    expect(page).toContain("graphiql@6.");
-    expect(page).toContain("graphql@17.");
-    expect(page).toContain("graphql-sse");
-    expect(page).toContain('"/api/graphql"');
-    expect(page).toContain("\\u003c/script>");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(renderGraphiQL(graphiql));
   });
 
   it("runs hooks, guards and filters on an AsyncIterable without a next method", async () => {
@@ -266,75 +269,26 @@ describe("GraphQL over SSE", () => {
     ]);
   });
 
-  it("rejects subscriptions over plain HTTP and mutations over SSE", async () => {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query: "subscription { updated }" }),
-    });
-    expect(response.status).toBe(400);
-    const client = createClient({ url, retryAttempts: 0 });
-    const events = client.iterate({ query: "mutation { increment }" });
-    expect((await events.next()).value).toMatchObject({
-      errors: [{ extensions: { code: "BAD_REQUEST" } }],
-    });
+  it("leaves GET mutation rejection to Yoga", async () => {
+    const response = await fetch(
+      url + "?query=" + encodeURIComponent("mutation { increment }"),
+    );
+    expect(response.status).toBe(405);
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("negotiates the SSE charset and respects the preferred media type", async () => {
-    const post = (accept: string, query: string) =>
-      fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-start": "2", accept },
-        body: JSON.stringify({ query }),
-      });
-    const streamed = await post(
-      "Text/Event-Stream; charset=UTF-8",
-      "subscription { updated }",
+  it("forwards request headers to subscriptions started with a GraphiQL GET", async () => {
+    const response = await fetch(
+      url + "?query=" + encodeURIComponent("subscription { updated }"),
+      {
+        headers: { accept: "text/event-stream", "x-start": "3" },
+      },
     );
-    expect(await streamed.text()).toContain('"updated":4');
-    const json = await post(
-      "application/json, text/event-stream;q=0.1",
-      "{ count }",
-    );
-    expect(await json.json()).toEqual({ data: { count: 0 } });
-    const preferred = await post(
-      "application/json; charset=utf-8, text/event-stream;q=0.5",
-      "{ count }",
-    );
-    expect(await preferred.json()).toEqual({ data: { count: 0 } });
-    const rejected = await post(
-      "text/event-stream;q=0",
-      "mutation { increment }",
-    );
-    expect(rejected.status).toBe(406);
-    expect(mutate).not.toHaveBeenCalled();
-  });
-
-  it("rejects unacceptable response types before executing a mutation", async () => {
-    mutate.mockClear();
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "text/plain" },
-      body: JSON.stringify({ query: "mutation { increment }" }),
-    });
-    expect(response.status).toBe(406);
-    expect(mutate).not.toHaveBeenCalled();
-  });
-
-  it("rejects unsupported methods and media types before calling the resolver", async () => {
-    const headers = { accept: "text/event-stream" };
-    expect((await fetch(url, { headers })).status).toBe(406);
-    expect(
-      (
-        await fetch(url, {
-          headers,
-          method: "POST",
-          body: "subscription {watch}",
-        })
-      ).status,
-    ).toBe(415);
-    expect(source.listenerCount("change")).toBe(0);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/^text\/event-stream/);
+    const stream = await response.text();
+    expect(stream).toContain('"updated":6');
+    expect(stream).toContain("event: complete");
   });
 
   it("closes an opened iterator when a Yoga result hook fails", async () => {

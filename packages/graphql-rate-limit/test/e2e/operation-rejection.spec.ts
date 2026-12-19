@@ -176,6 +176,7 @@ it.each([
       const run = (extra: string) =>
         request(app.getHttpServer())
           .post("/graphql")
+          .set("Accept", "application/graphql-response+json")
           .send({
             query: `{ ${"...Part ".repeat(spreads)} ${extra} } fragment Part on Query { ${fields} }`,
           });

@@ -69,6 +69,7 @@ describe("subscription cost", () => {
   const adjust = vi.spyOn(driver, "adjust");
   let app: INestApplication;
   beforeEach(() => {
+    driver.close();
     adjust.mockClear();
   });
 
@@ -95,10 +96,10 @@ describe("subscription cost", () => {
 
   it("checks the return type's static cost before opening a subscription", async () => {
     const response = await request(app.getHttpServer())
-      .post("/graphql")
+      .get("/graphql")
       .set("Accept", "text/event-stream")
-      .send({ query: "subscription { report { title } }" })
-      .expect(200);
+      .query({ query: "subscription { report { title } }" })
+      .expect(429);
     expect(sseEvents(response.text)).toMatchObject([
       { errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }] },
     ]);
@@ -106,15 +107,17 @@ describe("subscription cost", () => {
     expect(adjust).not.toHaveBeenCalled();
   });
 
-  it("rejects a mutation over SSE before spending points or executing it", async () => {
+  it("charges a mutation once when Yoga delivers the result over SSE", async () => {
     const response = await request(app.getHttpServer())
       .post("/graphql")
       .set("Accept", "text/event-stream; charset=utf-8")
       .send({ query: "mutation { increment }" })
       .expect(200);
-    expect(response.text).toContain("BAD_REQUEST");
-    expect(mutate).not.toHaveBeenCalled();
-    expect(adjust).not.toHaveBeenCalled();
+    expect(sseEvents(response.text)).toMatchObject([
+      { data: { increment: 1 } },
+    ]);
+    expect(mutate).toHaveBeenCalledOnce();
+    expect(adjust).toHaveBeenCalledOnce();
   });
 
   it("reports independent costs for delivered, throttled and resumed events", async () => {
@@ -273,7 +276,7 @@ it("keeps application plugins active when resolvers belong to a feature module",
       .post("/graphql")
       .set("Accept", "text/event-stream")
       .send({ query: "subscription { changed }" })
-      .expect(200);
+      .expect(429);
     expect(sseEvents(response.text)).toMatchObject([
       { errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }] },
     ]);

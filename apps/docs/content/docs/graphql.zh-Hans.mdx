@@ -48,23 +48,27 @@ export class AppModule {}
 
 在根模块通过 `GraphQLModule.forRoot(options)` 或 `GraphQLModule.forRootAsync(options)` 配置 GraphQL 端点、上下文及 Yoga 插件。需要注入对应 Provider 的业务模块导入静态模块类即可。
 
-操作默认使用 JSON POST 请求。GET 查询需要携带 `Content-Type: application/json` 或 `GraphQL-Require-Preflight` 请求头。直接打开 GraphiQL 页面无此要求。
+Yoga 负责处理 HTTP 方法、解析请求和选择响应格式。Mutation 使用 POST。请求 `application/graphql-response+json` 时，文档校验失败返回 HTTP 400。使用 `application/json` 时，即使收到 HTTP 200 也要检查 `errors` 数组。Yoga 可能在 Mutation 已执行后返回 HTTP 406，重试前应先确认写入结果。
+
+Yoga 默认的 CORS 策略会回显请求来源，并允许携带凭据。使用 Cookie 认证时，应在请求到达 Yoga 前限制允许的来源并启用 CSRF 防护。
 
 ### `GraphQLModule` 内置默认项
 
-| 配置项                   | 默认值                  | 行为说明                                                                                                             |
-| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `path`                   | `"/graphql"`            | GraphQL HTTP 基础路由路径。                                                                                          |
-| `useGlobalPrefix`        | `true`                  | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
-| `autoSchemaFile`         | `"schema.gql"`          | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
-| `maxRecursiveSelections` | `10_000`                | Nest Boot 在校验阶段按操作统计递归展开片段后的选择数。超限返回 HTTP 400。设为 `false` 可关闭此项校验。                  |
+| 配置项                   | 默认值                        | 行为说明                                                                                                             |
+| ------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `path`                   | `"/graphql"`                  | GraphQL HTTP 基础路由路径。                                                                                          |
+| `useGlobalPrefix`        | `true`                        | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
+| `autoSchemaFile`         | `"schema.gql"`                | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
+| `maxRecursiveSelections` | `10_000`                      | Nest Boot 在校验阶段按操作统计递归展开片段后的选择数。超限时校验失败。设为 `false` 可关闭此项校验。                  |
 | `debug`                  | `!configService.isProduction` | 在响应中显示内部错误详情。                                                                                           |
-| `graphiql`               | `!configService.isProduction` | 启用内置编辑器，接受布尔值或 GraphiQL 配置对象。                                                                     |
+| `graphiql`               | `!configService.isProduction` | 接受布尔值或 Yoga 的 GraphiQL 配置对象。                                                                             |
 | `introspection`          | `!configService.isProduction` | 允许客户端通过 `__schema` 和 `__type` 查询 Schema 结构。                                                             |
 
 三个选项在生产环境默认关闭，在其他环境默认开启。[配置服务的调试开关](/docs/config) 独立控制诊断日志。生产环境开启 `DEBUG` 时，内部错误详情、GraphiQL 和内省仍默认关闭。
 
 显式设置只覆盖对应选项。例如，设置 `{ debug: false, graphiql: true, introspection: true }` 可以在 GraphiQL 中浏览 Schema，同时隐藏内部错误详情。仅设置 `debug: false` 时，编辑器和内省查询仍沿用各自的默认值。
+
+GraphiQL 默认使用当前页面地址，包含全局前缀。只有要访问其他端点时才需要指定 `graphiql.endpoint`。用 `defaultHeaders: JSON.stringify({ "x-locale": "en" })` 设置可编辑的默认请求头，用 `additionalHeaders: { "x-client": "graphiql" }` 设置固定请求头。页面会嵌入这些配置，只应使用可信且不含密钥等敏感信息的值。
 
 Nest Boot 通过 Code First 构建 Schema，在 Express 5 上运行 GraphQL Yoga。绑定解析器后，框架依次执行各个 Schema 转换器和应用的 `transformSchema` 回调，每次构建各执行一次。排序后的结果同时用于 Yoga 和 SDL 文件。设置 `autoSchemaFile: true` 可仅在内存中生成 Schema。
 
@@ -82,7 +86,7 @@ Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Yoga
 
 ### 通过 SSE 订阅
 
-在 Resolver 上声明 `@Subscription()` 后，框架会自动启用订阅。查询、变更和订阅共用同一路径（默认 `/graphql`），都遵循 `path` 和 `useGlobalPrefix` 配置。内置的 GraphiQL 6 可以直接调试订阅。设置 `graphiql: false` 只会关闭调试页面。
+在 Resolver 上声明 `@Subscription()` 后，框架会自动启用订阅。查询、变更和订阅共用同一路径（默认 `/graphql`），都遵循 `path` 和 `useGlobalPrefix` 配置。Yoga 内置的 GraphiQL 默认使用 GET 建立 SSE 订阅。设置 `graphiql: false` 只会关闭调试页面。
 
 单例 Resolver 由所有订阅共享。使用 `Scope.REQUEST` 或 `Scope.TRANSIENT` 时，Nest 为每个订阅单独解析一个实例。订阅方法、`filter` 和 `resolve` 在该订阅的所有事件中共用这个实例。需要访问 `this` 时，请用方法语法定义回调。订阅连接可能长期保持，注意控制实例中缓存的数据量。不要在单例字段中保存当前用户的状态。如果连接期间权限可能变更，请在发送每条受保护的事件前重新核对访问权限。
 
@@ -307,7 +311,7 @@ export class IssueResolver {
 
 `GraphQLModule` 不会注册全局 Nest 异常过滤器。应用通过 `@UseFilters()` 或 `APP_FILTER` 注册的过滤器可以优先处理根操作异常。嵌套字段需要在 `fieldResolverEnhancers` 中启用 `"filters"`。可执行 Schema 会转换未处理的异常，直接调用 `graphql()` 时同样生效。设置 `debug: false` 后，普通错误返回 `INTERNAL_SERVER_ERROR` 和通用消息。
 
-属性 getter 和 `context` 工厂抛出的异常也遵循相同的转换规则。上下文创建失败时，HTTP 使用异常对应的状态码，SSE 依次发送错误和结束帧。
+属性 getter 和 `context` 工厂抛出的异常也遵循相同的转换规则。Yoga 在文档校验通过后创建应用上下文。上下文创建失败或订阅被拒绝时，可能在建立事件流前返回非 2xx 状态码。重连前应先检查响应状态。
 
 设置 `debug: false` 后，HTTP 和 SSE 在格式化响应时会隐藏操作钩子和序列化过程中的内部错误。Resolver 主动返回或抛出的 GraphQL 错误以及请求校验消息仍然可见。
 
@@ -391,7 +395,7 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 | `keyPrefix`         | `"graphql-rate-limit"` | 限流状态存储在驱动中的键名前缀。                                                                                                                                                                                                                                                           |
 | `driver`            | 自动探测               | 接收 `GraphQLRateLimitDriver` 实例（`RedisGraphQLRateLimitDriver` 或 `MemoryGraphQLRateLimitDriver`）。省略时：若已导入 [`RedisModule`](/docs/redis) 则自动复用其共享 `Redis` 客户端；若传入了 `connection` 则新建独立 Redis 连接；否则回退至进程内存驱动 `MemoryGraphQLRateLimitDriver`。 |
 | `connection`        | `undefined`            | 可选的 `ioredis` `RedisOptions`，用于创建独立于 `RedisModule` 的专用 Redis 连接。                                                                                                                                                                                                          |
-| `getId`             | `req.ips[0] ?? req.ip` | 从 `GraphQLContext` 提取限流客户端标识。部署在反向代理后方时，请务必配置 Express `app.set("trust proxy", ...)`，或提供自定义的 `getId`（例如优先按已认证用户/工作区 ID 限流并回退至 IP）。                                                                                          |
+| `getId`             | `req.ips[0] ?? req.ip` | 从 `GraphQLContext` 提取限流客户端标识。部署在反向代理后方时，请务必配置 Express `app.set("trust proxy", ...)`，或提供自定义的 `getId`（例如优先按已认证用户/工作区 ID 限流并回退至 IP）。                                                                                                 |
 
 自定义驱动需实现 `GraphQLRateLimitDriver.adjust(input)`。驱动将 `input.points` 加到可用余额上。预扣 20 点时传入 `-20`，退还 5 点时传入 `+5`。从 `update()` 迁移时，请将余额计算从减法改为加法。驱动应在同一次原子操作中按时间恢复额度、检查余额并写入变更。若扣减后余额会小于零，返回 `blocked: true` 并保留恢复后的余额。退款后的余额最多为 `maximumAvailable`。
 

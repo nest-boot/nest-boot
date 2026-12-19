@@ -71,7 +71,7 @@ describe("Yoga validation with rate limiting", () => {
       rateLimitedHttp.post("/graphql").send(payload),
     ]);
 
-    expect(rateLimited.status).toBe(400);
+    expect(rateLimited.body).toHaveProperty("errors");
     expect(rateLimited.status).toBe(baseline.status);
     expect(rateLimited.body).toEqual(baseline.body);
 

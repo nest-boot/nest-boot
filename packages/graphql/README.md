@@ -14,9 +14,11 @@ Nest Boot discovers resolvers, scalars, Yoga plugins and feature registrations a
 
 Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definitions. For dynamic enums, each enabled feature can contribute its own `values` using the same type reference. Schema generation merges matching contributions and rejects conflicting definitions or ambiguous internal values. A definition supplies the mapping for a field. To expose an otherwise unused enum through introspection, include its type reference in `types` as well.
 
+Yoga handles HTTP requests and response formats. Check `errors` even on HTTP 200. A mutation may already have run when the server returns HTTP 406. Yoga's default CORS policy allows credentials from any origin. Restrict origins and enforce CSRF protection before Yoga when using cookie authentication.
+
 ## Subscriptions
 
-Declaring `@Subscription()` enables GraphQL over SSE on the same endpoint as queries and mutations. Use GraphiQL 6 or the `graphql-sse` client in its default distinct connection mode with `createClient({ url: "/graphql" })`. Include the application prefix in the URL when configured. Each subscription uses a JSON POST with `Accept: text/event-stream`. The `graphiql` option controls only the editor.
+Declaring `@Subscription()` enables GraphQL over SSE on the same endpoint as queries and mutations. Use Yoga's built-in GraphiQL editor or the `graphql-sse` client in its default distinct connection mode with `createClient({ url: "/graphql" })`. Include the application prefix in the URL when configured. GraphiQL uses GET and `graphql-sse` uses POST. Both send `Accept: text/event-stream`. The `graphiql` option controls only the editor.
 
 With `Scope.REQUEST` or `Scope.TRANSIENT`, each subscription gets its own resolver instance. Its subscription method, `filter` and `resolve` callbacks share the instance for the lifetime of the stream. Singleton resolvers remain shared.
 
