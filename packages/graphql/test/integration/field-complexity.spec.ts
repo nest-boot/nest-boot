@@ -4,6 +4,7 @@ import {
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
   IntersectionType,
+  Mutation,
   ObjectType,
   Query,
   Resolver,
@@ -55,6 +56,40 @@ describe("GraphQLSchemaFactory.create", () => {
     }).compile();
     factory = module.get(GraphQLSchemaFactory);
     return () => module.close();
+  });
+
+  it("keeps mutation base costs independent of extension order", async () => {
+    @Resolver()
+    class BookMutations {
+      @Extensions({ mutationComplexity: 0, catalog: "books" })
+      @Mutation(() => Boolean, { mutationComplexity: 8 })
+      publish() {
+        return true;
+      }
+
+      @Mutation(() => Boolean, { mutationComplexity: 8 })
+      @Extensions({ mutationComplexity: 0, catalog: "books" })
+      unpublish() {
+        return true;
+      }
+
+      @Extensions({ mutationComplexity: 0 })
+      @Mutation(() => Boolean)
+      archive() {
+        return true;
+      }
+    }
+
+    const schema = await factory.create([PricedBookResolver, BookMutations]);
+    const fields = schema.getMutationType()?.getFields();
+    assert.isDefined(fields);
+    for (const field of [fields.publish, fields.unpublish]) {
+      expect(field.extensions).toMatchObject({
+        mutationComplexity: 8,
+        catalog: "books",
+      });
+    }
+    expect(fields.archive.extensions.mutationComplexity).toBeUndefined();
   });
 
   it.each([

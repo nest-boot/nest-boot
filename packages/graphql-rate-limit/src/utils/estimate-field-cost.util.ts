@@ -28,7 +28,7 @@ export function estimateFieldCost(
   if (typeof configured === "function") {
     cost = configured(input) as number | undefined;
   } else if (typeof configured === "number") {
-    cost = configured + childComplexity;
+    cost = addCost(configured, childComplexity);
   }
   const base = rootMutation
     ? typeof mutationComplexity === "number"
@@ -40,11 +40,22 @@ export function estimateFieldCost(
     : isCompositeType(getNamedType(field.type))
       ? 1 + childComplexity
       : defaultComplexity;
-  if (cost < 0 || base < 0 || !Number.isFinite(base + cost)) {
+  return addCost(base, cost);
+}
+
+/**
+ * @param left First cost component.
+ * @param right Second cost component.
+ * @returns The total without allowing either component to offset a negative cost.
+ * @throws {GraphQLError} If either component is negative or the sum is not finite.
+ */
+function addCost(left: number, right: number): number {
+  const total = left + right;
+  if (left < 0 || right < 0 || !Number.isFinite(total)) {
     throw new GraphQLError(
       "Field complexity must be a finite non-negative number.",
       { extensions: { code: "BAD_USER_INPUT", http: { status: 400 } } },
     );
   }
-  return base + cost;
+  return total;
 }

@@ -9,4 +9,5 @@ export interface ResolverTypeMetadata extends BaseResolverMetadata {
   declaredOn?: Abstract<object>;
   typeFn: (type?: undefined) => GqlTypeReference;
   returnTypeOptions: TypeOptions;
+  mutationComplexity?: number;
 }

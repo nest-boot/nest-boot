@@ -5,7 +5,10 @@ import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
-import { createApp } from "../rate-limit-app.fixture.js";
+import {
+  createApp,
+  invalidSummaryResolver,
+} from "../rate-limit-app.fixture.js";
 
 interface GraphQLResponse {
   data?: { hello: string };
@@ -130,6 +133,17 @@ describe("GraphQLRateLimitModule - e2e", () => {
       requestedQueryCost: 17,
       actualQueryCost: 13,
     });
+  });
+
+  it("rejects a negative object cost before executing the resolver", async () => {
+    const response = await request(defaultApp.getHttpServer())
+      .post("/graphql")
+      .send({ query: "{ invalidSummary { title } }" })
+      .expect(400);
+    expect(response.body).toMatchObject({
+      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+    });
+    expect(invalidSummaryResolver).not.toHaveBeenCalled();
   });
 
   it("rejects negative estimator costs before adding the mutation base", async () => {

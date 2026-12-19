@@ -70,8 +70,21 @@ class WeightedSummary {
   title!: string;
 }
 
+@ObjectType({ complexity: -2 })
+class InvalidSummary {
+  @Field(() => String, { complexity: 3 })
+  title!: string;
+}
+
+export const invalidSummaryResolver = vi.fn(() => ({ title: "Invalid" }));
+
 @Resolver()
 class TestResolver {
+  @Query(() => InvalidSummary)
+  invalidSummary() {
+    return invalidSummaryResolver();
+  }
+
   @Query(() => String)
   hello(): string {
     return "world";
