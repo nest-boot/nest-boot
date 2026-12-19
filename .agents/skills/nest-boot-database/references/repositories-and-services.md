@@ -53,7 +53,7 @@ Why single-table raw SQL belongs on `EntityRepository` instead of a helper Servi
 
 ## Built-In `EntityRepository` Methods
 
-- **`load(idOrEntity, options?)` / `loadOrFail(idOrEntity, options?)`**: Batches concurrent primary-key lookups within the same tick per `(EntityManager, schema)` via DataLoader, checking the `UnitOfWork` identity map first to avoid redundant SQL. Returns `null` (or throws NestJS `NotFoundException` in `loadOrFail`) for missing records or non-UUID strings. Pass `{ disableIdentityMap: true }` to read a fresh snapshot in a separate batch without reusing or overwriting managed entities. Concurrent reads still batch when the identity map is disabled globally.
+- **`load(idOrEntity)` / `loadOrFail(idOrEntity)`**: Batches concurrent primary-key lookups within the same tick per `(EntityManager, schema)` via DataLoader, checking the `UnitOfWork` identity map first to avoid redundant SQL. Returns `null` (or throws NestJS `NotFoundException` in `loadOrFail`) for missing records or non-UUID strings.
 - **`findOneOrFail(where, options?)`**: Standard MikroORM query with NestJS `NotFoundException` as the default `failHandler`.
 - **`chunkById(where, { limit: 500 }, async (batch) => { ... })`**: Keyset-paginated iteration (`WHERE id > lastId ORDER BY id ASC`) for bounded-memory batch jobs (`offset` and `orderBy` are intentionally excluded).
 - **`mixinLoadBy(EntityRepository<User>, "email")`**: Generates DataLoader-batched `loadByEmail` / `loadByEmailOrFail` for columns that are globally unique within the active connection/RLS view. Do not use `mixinLoadBy` for composite tenant keys like `(workspace, slug)`—use `findOne` / `findOneOrFail({ workspace, slug })` instead.

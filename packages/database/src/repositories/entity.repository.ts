@@ -43,7 +43,7 @@ export class EntityRepository<
 
   readonly #loaders = new WeakMap<
     EntityManager,
-    Map<string, DataLoader<string, Loaded<Entity> | null>>
+    Map<string | undefined, DataLoader<string, Loaded<Entity> | null>>
   >();
 
   #isBaseEntityTarget(meta: EntityMetadata<Entity> | undefined): boolean {
@@ -103,23 +103,21 @@ export class EntityRepository<
     em: EntityManager,
     schema: string | undefined,
     meta: EntityMetadata<Entity> | undefined,
-    disableIdentityMap: boolean,
   ): DataLoader<string, Loaded<Entity> | null> {
-    const key = JSON.stringify([schema, disableIdentityMap]);
-    let loaders = this.#loaders.get(em);
-    const existing = loaders?.get(key);
+    let loadersBySchema = this.#loaders.get(em);
+    const existing = loadersBySchema?.get(schema);
     if (existing) {
       return existing;
     }
-    if (!loaders) {
-      loaders = new Map();
-      this.#loaders.set(em, loaders);
+    if (!loadersBySchema) {
+      loadersBySchema = new Map();
+      this.#loaders.set(em, loadersBySchema);
     }
 
     const schemaOptions = schema !== undefined ? { schema } : {};
     const loader = new DataLoader<string, Loaded<Entity> | null>(
       async (ids: readonly string[]) => {
-        const uow = disableIdentityMap ? undefined : em.getUnitOfWork();
+        const uow = em.getUnitOfWork?.();
         const entitiesById = new Map<string, Loaded<Entity>>();
         const idsToFetch: string[] = [];
 
@@ -140,13 +138,9 @@ export class EntityRepository<
           const entitiesFromDb = await em.find(
             this.entityName,
             { id: { $in: uniqueIdsToFetch } } as unknown as FilterQuery<Entity>,
-            {
-              ...schemaOptions,
-              limit: uniqueIdsToFetch.length,
-              disableIdentityMap,
-            },
+            { ...schemaOptions, limit: uniqueIdsToFetch.length },
           );
-          const removeStack = uow?.getRemoveStack();
+          const removeStack = em.getUnitOfWork?.()?.getRemoveStack?.();
           for (const entity of entitiesFromDb) {
             if (removeStack?.has(entity)) {
               continue;
@@ -160,7 +154,7 @@ export class EntityRepository<
       { cache: false },
     );
 
-    loaders.set(key, loader);
+    loadersBySchema.set(schema, loader);
     return loader;
   }
 
@@ -168,13 +162,9 @@ export class EntityRepository<
    * Loads a single {@link BaseEntity} by its UUID `id` string or entity instance,
    * batching concurrent lookups per contextual `EntityManager` and `schema` via DataLoader.
    * @param idOrEntity - The UUID primary key string or entity instance to load.
-   * @param options - Set disableIdentityMap to batch fresh, detached reads separately.
    * @returns The loaded entity or `null` if not found or if the input is not a valid UUID.
    */
-  async load(
-    idOrEntity: IdOrEntity<Entity>,
-    options?: Pick<FindOneOrFailOptions<Entity>, "disableIdentityMap">,
-  ): Promise<Loaded<Entity> | null> {
+  async load(idOrEntity: IdOrEntity<Entity>): Promise<Loaded<Entity> | null> {
     const rootEm = this.getEntityManager();
     const em = rootEm.getContext?.() ?? rootEm;
     const meta = em.getMetadata?.().find(this.entityName);
@@ -205,34 +195,34 @@ export class EntityRepository<
     }
 
     const id = rawId.toLowerCase();
-    const disableIdentityMap =
-      options?.disableIdentityMap ??
-      em.config?.get("disableIdentityMap") ??
-      false;
-    return await this.#getDataLoader(
-      em,
-      em.schema,
-      meta,
-      disableIdentityMap,
-    ).load(id);
+    if (
+      (rootEm as { config?: { get?: (key: string) => unknown } }).config?.get?.(
+        "disableIdentityMap",
+      ) ||
+      (em as { config?: { get?: (key: string) => unknown } }).config?.get?.(
+        "disableIdentityMap",
+      )
+    ) {
+      return await super.findOne({ id } as unknown as FilterQuery<Entity>);
+    }
+
+    const schema = (em as { schema?: string }).schema;
+    return await this.#getDataLoader(em, schema, meta).load(id);
   }
 
   /**
    * Loads a single {@link BaseEntity} by its UUID `id` string or entity instance via {@link load},
    * throwing `NotFoundException` (or a custom error from `options.failHandler`) when missing.
    * @param idOrEntity - The UUID primary key string or entity instance to load.
-   * @param options - Optional identity map and fail handler overrides.
+   * @param options - Optional fail handler override.
    * @returns The loaded entity.
    * @throws {NotFoundException} When no matching entity is found and no custom `failHandler` is supplied.
    */
   async loadOrFail(
     idOrEntity: IdOrEntity<Entity>,
-    options?: Pick<
-      FindOneOrFailOptions<Entity>,
-      "disableIdentityMap" | "failHandler"
-    >,
+    options?: Pick<FindOneOrFailOptions<Entity>, "failHandler">,
   ): Promise<Loaded<Entity>> {
-    const entity = await this.load(idOrEntity, options);
+    const entity = await this.load(idOrEntity);
     if (entity === null) {
       const rootEm = this.getEntityManager();
       const em = rootEm.getContext?.() ?? rootEm;
