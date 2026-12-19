@@ -203,3 +203,29 @@ it("counts free fields merged into one response key up to the analysis limit", (
   expect(analyze(10_000)).toBe(0);
   expect(() => analyze(10_001)).toThrow("analysis limit");
 });
+
+it("charges shared recursive selections once per alias at every depth", async () => {
+  interface Selection {
+    source: string;
+    cost: number;
+  }
+  const { selection } = fc.letrec<{ selection: Selection }>((tie) => ({
+    selection: fc.oneof(
+      { maxDepth: 5 },
+      fc.constant({
+        source: "name ... on Note { text } ... on Book { pages }",
+        cost: 10,
+      }),
+      fc.tuple(tie("selection"), fc.boolean()).map(([child, include]) => ({
+        source: `next { ${child.source} } other: next @include(if: ${String(include)}) { ${child.source} }`,
+        cost: (include ? 2 : 1) * (1 + child.cost),
+      })),
+    ),
+  }));
+  await fc.assert(
+    fc.property(selection, ({ source, cost }) => {
+      const query = `{ entry { ...part ...part } } fragment part on Entry { ${source} }`;
+      expect(estimate(query)).toBe(1 + cost);
+    }),
+  );
+});

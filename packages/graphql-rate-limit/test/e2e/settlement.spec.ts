@@ -310,3 +310,81 @@ it("charges at most the reservation and refunds only successful operations", asy
     await app.close();
   }
 });
+
+it("shares one balance across queries, mutations and independently settled events", async () => {
+  let client = 0;
+  const limit = 16;
+  const { app, http, adjust } = await start(() => String(client), limit);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+  const command = (
+    query: string,
+    reserve: number,
+    charge: number,
+    events = 1,
+  ) =>
+    fc.constant({
+      check: () => true,
+      toString: () => query,
+      async run(model: { balance: number }, real: typeof http) {
+        adjust.mockClear();
+        const stream = events > 1;
+        const response = await real
+          .post("/graphql")
+          .set("Accept", stream ? "text/event-stream" : "application/json")
+          .send({ query });
+        const results: unknown[] = stream
+          ? sseEvents(response.text)
+          : [response.body];
+        expect(results).toHaveLength(events);
+        const adjustments: number[] = [];
+        for (const result of results) {
+          adjustments.push(-reserve);
+          if (model.balance < reserve) {
+            expect(result).toMatchObject({
+              errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }],
+            });
+            continue;
+          }
+          model.balance -= charge;
+          if (charge < reserve) {
+            adjustments.push(reserve - charge);
+          }
+          expect(result).toMatchObject({
+            extensions: {
+              cost: {
+                actualQueryCost: charge,
+                throttleStatus: { currentlyAvailable: model.balance },
+              },
+            },
+          });
+        }
+        expect(adjust.mock.calls.map(([input]) => input.points)).toEqual(
+          adjustments,
+        );
+      },
+    });
+  try {
+    const sequences = fc.commands(
+      [
+        command("{ value }", 5, 1),
+        command("{ summary { total } }", 5, 5),
+        command("mutation { save }", 15, 11),
+        command("subscription { changes }", 5, 1, 2),
+      ],
+      { maxCommands: 8 },
+    );
+    await fc.assert(
+      fc.property(sequences, async (commands) => {
+        client++;
+        await fc.asyncModelRun(
+          () => ({ model: { balance: limit }, real: http }),
+          commands,
+        );
+      }),
+      { numRuns: 30 },
+    );
+  } finally {
+    clock.mockRestore();
+    await app.close();
+  }
+});

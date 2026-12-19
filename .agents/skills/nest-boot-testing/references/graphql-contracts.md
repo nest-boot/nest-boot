@@ -36,6 +36,20 @@ The suites below live in `packages/graphql/test/e2e` and `packages/graphql-rate-
 
 Run `pnpm --filter @nest-boot/graphql --filter @nest-boot/graphql-rate-limit test:cov` after building dependencies, with an isolated `REDIS_URL`. Keep complexity properties and arithmetic boundaries in unit tests. The Stryker task runs unit tests only. Check surviving lifecycle mutations against the relevant E2E suite before adding another test.
 
+## Targeted lifecycle checks
+
+- In `graphql/src/utils/create-async-iterator.util.spec.ts`, schedule source reads, filter completion and cancellation. A filter that finishes after cancellation must never deliver the event. The source closes once.
+- In `graphql/test/integration/operation-plugin.spec.ts`, run Yoga in process to verify instance-local validation and cleanup during subscription setup. Keep transport backpressure in E2E.
+- In `graphql-rate-limit/test/e2e/settlement.spec.ts`, model one client balance across queries, mutations and events. Use a fresh client for each sequence and freeze time so refills cannot hide debit errors.
+- In `graphql-rate-limit/src/utils/calculate-complexity.util.spec.ts`, generate bounded nested selections. A repeated fragment shares a response key while a distinct active alias incurs its own cost.
+
+Run a focused mutation check after building workspace dependencies. Confirm that the initial run selected the intended tests before interpreting survivors.
+
+```bash
+pnpm --filter @nest-boot/graphql exec stryker run --force --mutate 'src/utils/operation-plugin.util.ts' --testFiles 'test/integration/operation-plugin.spec.ts'
+pnpm --filter @nest-boot/graphql-rate-limit exec stryker run --force --mutate 'src/graphql-rate-limit.plugin.ts' --testFiles 'test/e2e/subscription-cost.spec.ts'
+```
+
 ## Focused checks
 
 Run `pnpm turbo run test:mutation --filter=@nest-boot/graphql` to build the runtime and run Stryker. The schema builder and Yoga integration live under `src` and use the same mutation scope as the rest of the package. Use the matrix above to check paths exercised only through integration and E2E suites. For property tests, see `prepare-query-schema.util.spec.ts` for aliases sharing a nested input and `to-graphql-request-error.util.spec.ts` for the boundary between client and server errors.

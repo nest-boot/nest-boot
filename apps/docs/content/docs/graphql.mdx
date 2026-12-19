@@ -317,7 +317,7 @@ export class IssueResolver {
 
 The same error mapping applies to property getters and the `context` factory. Yoga creates the application context after document validation. A failed context or rejected subscription can return a non-2xx status before the stream opens. Check the status before reconnecting.
 
-With `debug: false`, Yoga masks internal operation hook and serialization failures. Request validation messages remain visible. When a resolver throws a GraphQL error with a private `cause`, its message and extensions remain public. Keep private details out of those fields.
+With `debug: false`, Yoga masks unexpected errors in HTTP and SSE responses. Nest Boot also hides raw values in scalar serialization failures. Masked field errors retain their GraphQL path and available source locations. Request validation messages remain visible. When a resolver throws a GraphQL error with a private `cause`, its message and extensions remain public. Keep private details out of those fields.
 
 The built-in mapper translates a Nest `HttpException`'s `errorCode` to `extensions.code`. For example, when a service throws `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })`, the client receives `extensions.code: "PROJECT_NOT_FOUND"`. Resolvers can let the exception propagate.
 

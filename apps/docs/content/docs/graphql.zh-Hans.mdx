@@ -317,7 +317,7 @@ export class IssueResolver {
 
 属性 getter 和 `context` 工厂抛出的异常也遵循相同的转换规则。Yoga 在文档校验通过后创建应用上下文。上下文创建失败或订阅被拒绝时，可能在建立事件流前返回非 2xx 状态码。重连前应先检查响应状态。
 
-设置 `debug: false` 后，HTTP 和 SSE 在格式化响应时会隐藏操作钩子和序列化过程中的内部错误。请求校验消息仍然可见。即使 Resolver 抛出的 GraphQL 错误带有私有的 `cause`，客户端仍可看到错误消息和扩展字段，请勿在这些字段中放入敏感信息。
+设置 `debug: false` 后，Yoga 会在 HTTP 和 SSE 响应中隐藏内部错误详情。Nest Boot 还会隐藏标量序列化失败时的原始值。脱敏后的字段错误仍会保留 GraphQL 路径和已有的查询位置。请求校验消息仍然可见。即使 Resolver 抛出的 GraphQL 错误带有私有的 `cause`，客户端仍可看到错误消息和扩展字段，请勿在这些字段中放入敏感信息。
 
 内置转换逻辑将 Nest `HttpException` 的 `errorCode` 映射为 `extensions.code`。例如，Service 抛出 `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` 后，客户端会收到 `extensions.code: "PROJECT_NOT_FOUND"`。Resolver 无需捕获并转换异常。
 
