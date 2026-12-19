@@ -82,7 +82,9 @@ Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Yoga
 
 使用 `@Query`、`@Mutation` 和 `@Subscription` 时需要传入返回类型函数。例如，`@Query(() => Project, { name: "project" })` 同时指定了返回类型和字段名。
 
-功能模块可以在自己的 `providers` 中注册继承 `GraphQLSchemaTransformer` 的单例。实现 `transform(schema: GraphQLSchema)` 并返回 schema 或 Promise。框架按 Nest 发现 provider 的顺序执行，将每次转换的结果传给下一个 transformer，最后调用应用的 `transformSchema`。若要在最终 resolver 执行前处理参数，可以在 `mapSchema` 中用 `withFieldArgsTransform(field, prepare)` 返回字段配置。回调接收浅只读参数、所选字段和变量信息（`fieldNodes`、`variableValues`）以及字段配置。准备参数时父对象可能尚未解析，回调不能依赖父对象、执行路径或 resolver 的 guard。参数相同时返回原对象。修改嵌套值时，复制要修改的值并返回新的参数对象。
+功能模块可以在自己的 `providers` 中注册继承 `GraphQLSchemaTransformer` 的单例。实现 `transform(schema: GraphQLSchema)` 并返回 schema 或 Promise。框架按 Nest 发现 provider 的顺序执行，将每次转换的结果传给下一个 transformer，最后调用应用的 `transformSchema`。若要为功能模块注册参数转换，可以在 `mapSchema` 中用 `withFieldArgsTransform(field, prepare)` 返回字段配置。回调接收浅只读参数、所选字段和变量信息（`fieldNodes`、`variableValues`）以及字段配置。准备参数时父对象可能尚未解析，回调不能依赖父对象、执行路径或 resolver 的 guard。参数相同时返回原对象。
+
+无论是否启用限流，Yoga 端点都会在查询或变更的首个 resolver 执行前准备所有选中字段的参数。每个通过过滤的订阅事件都会在根字段解析前重新准备参数。即使父列表最终为空，子字段也可能已完成准备，因此转换回调应避免写入。直接对 schema 调用 `graphql()` 会绕过 Yoga，转换回调在字段解析时执行。修改嵌套值时，复制要修改的值并返回新的参数对象。
 
 ### 通过 SSE 订阅
 
@@ -387,11 +389,11 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 1. **单次操作复杂度上限（`maxComplexity: 1000`）**：任何在执行前预估成本超过 `1000` 点的操作会被立即拒绝。
 2. **客户端漏桶配额（`maximumAvailable: 2000`，`restoreRate: 100`/秒）** 在执行前按预估成本预扣额度。查询或变更的初始余额不足时返回 HTTP `429` 和 `TOO_MANY_REQUESTS`。
 
-限流插件在每轮复杂度分析中最多访问 10,000 个字段，所有具体类型的字段访问次数合并计算。即使调高或关闭 GraphQL 模块的 `maxRecursiveSelections`，此上限仍然有效，超限返回 HTTP 429。
+GraphQL 在每轮参数准备或复杂度分析中最多访问 10,000 个字段，所有具体类型的字段访问次数合并计算。即使调高或关闭 GraphQL 模块的 `maxRecursiveSelections`，此上限仍然有效，超限返回 HTTP 429。
 
-限流插件先用原始参数检查 `maxComplexity`，超限时不会读取已保存的视图。若选中的字段需要转换参数，插件会异步准备参数，再检查最终复杂度。多个父对象复用同一片段时，只需准备一次。每次调用 resolver 都会复制可变输入，修改某一行的参数不会影响其他行或费用结算。每个通过过滤的订阅事件都会重新准备参数。
+限流插件先用原始参数检查 `maxComplexity`，超限时不会读取已保存的视图。GraphQL 模块异步准备参数后，限流插件再检查最终复杂度。多个父对象复用同一片段时，只需准备一次。每次调用 resolver 都会复制可变输入，修改某一行的参数不会影响其他行或费用结算。每个通过过滤的订阅事件都会重新准备参数。
 
-查询和变更需先通过排在限流插件之前的 Yoga `onExecute` 钩子的检查。插件在解析字段前一次性预扣完整的预估成本。准备失败或额度不足时不扣费，变更中的第一项写入也不会执行。未启用限流时，参数转换仍在解析对应字段时执行。
+查询和变更需先通过排在限流插件之前的 Yoga `onExecute` 钩子的检查。插件在解析字段前一次性预扣完整的预估成本。准备失败或额度不足时不扣费，变更中的第一项写入也不会执行。
 
 若客户端在准备参数期间断开连接，服务端不会发起预扣，也不会调用对应的 Resolver。已经发出的预扣请求可以完成，成功扣除的额度会保留。操作结束后，已开始执行的 Resolver 可以完成，但不会再根据返回结果启动新的子字段解析。
 

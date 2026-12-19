@@ -60,9 +60,10 @@ class RowResolver {
 
 /**
  * @param prepare Optional argument transform for the score field.
+ * @param limit Whether to enable rate limiting.
  * @returns A Nest application that prices and executes the same rows.
  */
-async function createApp(prepare?: FieldArgsTransform) {
+async function createApp(prepare?: FieldArgsTransform, limit = true) {
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({
@@ -75,7 +76,9 @@ async function createApp(prepare?: FieldArgsTransform) {
                 : undefined,
           }),
       }),
-      GraphQLRateLimitModule.forRoot({ getId: () => crypto.randomUUID() }),
+      ...(limit
+        ? [GraphQLRateLimitModule.forRoot({ getId: () => crypto.randomUUID() })]
+        : []),
     ],
     providers: [RowResolver],
   }).compile();
@@ -133,6 +136,27 @@ it.each([true, false])(
     }
   },
 );
+
+it("prepares a merged nested selection once across all rows without a limiter", async () => {
+  const prepare = vi.fn<FieldArgsTransform>((args) => ({ ...args, factor: 3 }));
+  const app = await createApp(prepare, false);
+  try {
+    await app.init();
+    const response = await request(app.getHttpServer())
+      .post("/graphql")
+      .send({
+        query:
+          "{ rows { ...RowFields ...RowFields } } fragment RowFields on Row { score(factor: 1, values: [1, 2]) }",
+      })
+      .expect(200);
+    expect(response.body).toEqual({
+      data: { rows: [{ score: 6 }, { score: 6 }] },
+    });
+    expect(prepare).toHaveBeenCalledOnce();
+  } finally {
+    await app.close();
+  }
+});
 
 it("prices and resolves each merged fragment selection independently of alias order", async () => {
   const app = await createApp((args, { fieldNodes }) => ({

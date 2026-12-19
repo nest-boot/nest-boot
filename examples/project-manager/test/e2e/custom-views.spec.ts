@@ -144,13 +144,33 @@ describe('Workspace custom views (e2e)', () => {
       requestedQueryCost: explicit.body.extensions.cost.requestedQueryCost,
       actualQueryCost: explicit.body.extensions.cost.actualQueryCost,
     });
-    const invalid = await save({ filter: { priority: 2147483648 } });
+    // The request filter fits by itself. Combining it with the view exceeds maxDepth.
+    let deep: Record<string, unknown> = requestFilter;
+    for (let depth = 0; depth < 5; depth++) {
+      deep = { $and: [deep] };
+    }
     const rejected = await gql(
+      'query ($id: ID!, $filter: IssueFilter!) { __typename issuesCount(customViewId: $id, filter: $filter) { count } }',
+      { ...scope, variables: { id: viewId, filter: deep } },
+    );
+    expect(rejected.status).toBe(400);
+    expect(rejected.body).not.toHaveProperty('data');
+    expect(rejected.body.errors?.[0]).toMatchObject({
+      message: expect.stringContaining('resulting filter'),
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+
+    // IssueService validates database bounds after the view has expanded successfully.
+    const invalid = await save({ filter: { priority: 2147483648 } });
+    const fieldError = await gql(
       'query ($id: ID!) { issuesCount(customViewId: $id) { count } }',
       { ...scope, variables: { id: invalid } },
     );
-    expect(rejected.status).toBe(200);
-    expect(rejected.body.errors?.[0].extensions.code).toBe('BAD_USER_INPUT');
+    expect(fieldError.status).toBe(200);
+    expect(fieldError.body.errors?.[0]).toMatchObject({
+      path: ['issuesCount'],
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
   });
 
   it('uses a Project view to filter the list and count independently of pagination', async () => {
@@ -189,12 +209,17 @@ describe('Workspace custom views (e2e)', () => {
       projectsCount: { count: 2 },
     });
 
-    const wrongResource = await gql(
-      'query ($view: ID!) { issuesCount(customViewId: $view) { count } }',
-      { ...scope, variables: { view: view.id } },
-    );
-    expect(wrongResource.status).toBe(200);
-    expect(wrongResource.body.errors?.[0]?.extensions.code).toBe('NOT_FOUND');
+    for (const id of [view.id, uuidv7(), 'invalid']) {
+      const invalid = await gql(
+        'query ($view: ID!) { __typename issuesCount(customViewId: $view) { count } }',
+        { ...scope, variables: { view: id } },
+      );
+      expect(invalid.status).toBe(400);
+      expect(invalid.body).not.toHaveProperty('data');
+      expect(invalid.body.errors[0].extensions).toEqual({
+        code: 'BAD_USER_INPUT',
+      });
+    }
   });
 
   it('applies one file view to the workspace library and the files referenced by an issue', async () => {

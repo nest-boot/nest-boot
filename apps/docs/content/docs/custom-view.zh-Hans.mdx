@@ -58,7 +58,9 @@ mutation {
 
 两种范围分别提供列表、按 ID 查询、创建、更新和删除操作。例如使用 `workspaceCustomViews(resourceType: ISSUE, first: 20)` 列出 Issue 视图。账号资源使用 `userCustomViews` 和 `createUserCustomView`。每个入口只接受对应范围已注册的资源类型。按 ID 更新时，可以重命名视图或整体替换定义；传入空定义可清除所有条件。
 
-将 ID 传给 `issues(customViewId: $id, first: 20)` 或 `issuesCount(customViewId: $id)`。同一次注册也会让匹配的子列表和子计数字段接受该参数。例如，`project(id: $projectId) { issues(first: 20, customViewId: $id) { edges { node { id } } } }` 只返回该项目中符合视图条件的事项。启用限流时，框架先展开选中的视图，再一次性预扣整个操作的预估成本。即使父列表最终为空，也可能提前读取子字段使用的视图。认证中间件在查找视图前建立当前身份。框架先检查资源读取权限和视图可见性，再将展开后的参数传给 resolver 的 guard 和 pipe。计数只使用搜索和筛选条件。本次请求的 `query` 和 `filter` 可以继续筛选视图中的记录，结果必须同时满足视图条件和请求条件。传入非空的 `orderBy` 会覆盖本次列表的排序，省略或传入 `null` 时沿用视图排序。每次列表请求单独提供分页参数。
+将 ID 传给 `issues(customViewId: $id, first: 20)` 或 `issuesCount(customViewId: $id)`。同一次注册也会让匹配的子列表和子计数字段接受该参数。例如，`project(id: $projectId) { issues(first: 20, customViewId: $id) { edges { node { id } } } }` 只返回该项目中符合视图条件的事项。Custom View 通过 `withFieldArgsTransform` 注册展开逻辑。无论是否启用限流，GraphQL 模块都会在首个 resolver 执行前展开选中的视图。限流插件根据展开后的参数一次性预扣整个操作的预估成本。即使父列表最终为空，也可能提前读取子字段使用的视图。认证中间件在查找视图前建立当前身份。框架先检查资源读取权限和视图可见性，再将展开后的参数传给 resolver 的 guard 和 pipe。计数只使用搜索和筛选条件。本次请求的 `query` 和 `filter` 可以继续筛选视图中的记录，结果必须同时满足视图条件和请求条件。传入非空的 `orderBy` 会覆盖本次列表的排序，省略或传入 `null` 时沿用视图排序。每次列表请求单独提供分页参数。
+
+如果 `customViewId` 格式错误、视图不存在、当前用户不可见或资源不匹配，整个查询会返回 HTTP 400 和 `BAD_USER_INPUT`。合并后的搜索或筛选条件无效、已保存的排序失效时也一样。此时不会执行任何 resolver，也不扣费。业务服务在执行期间抛出的错误仍是字段错误。SSE 连接建立后，参数准备失败只影响对应事件。
 
 ## 所有者与共享
 

@@ -4,6 +4,7 @@ import { setImmediate } from "node:timers/promises";
 
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
+  type FieldArgsTransform,
   GraphQLModule,
   Int,
   Mutation,
@@ -87,6 +88,66 @@ it("does not prepare arguments or reserve points when an earlier plugin rejects"
     await app.close();
   }
 });
+
+it.each([false, true])(
+  "prepares all selected arguments before the first mutation write (limit=%s)",
+  async (limit) => {
+    const driver = new MemoryGraphQLRateLimitDriver();
+    const adjust = vi.spyOn(driver, "adjust");
+    const prepare = vi.fn<FieldArgsTransform>((args, { fieldNodes }) => {
+      if (fieldNodes[0].alias?.value === "invalid") {
+        throw new GraphQLError("Invalid selection", {
+          extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+        });
+      }
+      return args;
+    });
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          transformSchema: (schema) =>
+            mapSchema(schema, {
+              [MapperKind.MUTATION_ROOT_FIELD]: (field) =>
+                withFieldArgsTransform(field, prepare),
+            }),
+        }),
+        ...(limit ? [GraphQLRateLimitModule.forRoot({ driver })] : []),
+      ],
+      providers: [Counter],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await app.init();
+      write.mockClear();
+      const send = (skip: boolean) =>
+        request(app.getHttpServer()).post("/graphql").send({
+          query:
+            "mutation($skip: Boolean!) { first: increment invalid: increment @skip(if: $skip) }",
+          variables: { skip },
+        });
+      const rejected = await send(false);
+      expect.soft(write).not.toHaveBeenCalled();
+      expect(adjust).not.toHaveBeenCalled();
+      expect(rejected.status).toBe(400);
+      expect(rejected.body).toEqual({
+        errors: [
+          {
+            message: "Invalid selection",
+            extensions: { code: "BAD_USER_INPUT" },
+          },
+        ],
+      });
+      prepare.mockClear();
+      const accepted = await send(true).expect(200);
+      expect(accepted.body.data).toEqual({ first: 1 });
+      expect(prepare).toHaveBeenCalledOnce();
+      expect(write).toHaveBeenCalledOnce();
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 it("leaves cached responses alone and formats a rejected reservation", async () => {
   const driver = new MemoryGraphQLRateLimitDriver();

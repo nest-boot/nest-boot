@@ -12,6 +12,7 @@ import { createYoga, useExecutionCancellation } from "graphql-yoga";
 import { PLUGIN_METADATA } from "../graphql.constants.js";
 import type { GraphQLModuleOptions } from "../interfaces/graphql-module-options.interface.js";
 import type { GraphQLPlugin } from "../types/graphql-plugin.type.js";
+import { argumentPreparationPlugin } from "../utils/argument-preparation-plugin.util.js";
 import { createMaskError } from "../utils/create-mask-error.util.js";
 import { operationPlugin } from "../utils/operation-plugin.util.js";
 
@@ -51,6 +52,7 @@ export class YogaService implements OnModuleDestroy {
         operationPlugin(options),
         ...(options.plugins ?? []),
         ...this.discoverPlugins(),
+        argumentPreparationPlugin(schema),
       ],
     });
     this.dispose = () => yoga.dispose();

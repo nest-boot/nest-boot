@@ -17,4 +17,4 @@ Preserve field paths and source locations when Yoga masks unexpected failures. N
 
 Replace `GraphQLUnauthenticatedError` and `GraphQLForbiddenError` with Nest's `UnauthorizedException` and `ForbiddenException`. Clients should expect `UNAUTHORIZED` in place of `UNAUTHENTICATED`.
 
-Replace `GraphQLBadUserInputError` and `GraphQLTooManyRequestsError` with `GraphQLError` from `graphql`. Set `extensions.code` to `BAD_USER_INPUT` for invalid field input. For a rate-limit rejection, set `extensions.code` to `TOO_MANY_REQUESTS` and `extensions.http.status` to `429`. Custom view field errors now carry their GraphQL codes without overriding the response status.
+Replace `GraphQLBadUserInputError` and `GraphQLTooManyRequestsError` with `GraphQLError` from `graphql`. Set `extensions.code` to `BAD_USER_INPUT` for invalid field input. For a rate-limit rejection, set `extensions.code` to `TOO_MANY_REQUESTS` and `extensions.http.status` to `429`.

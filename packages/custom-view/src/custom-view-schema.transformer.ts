@@ -11,6 +11,7 @@ import {
   intersectConnectionFilters,
   parseConnectionQuery,
 } from "@nest-boot/graphql-connection";
+import { BadRequestException } from "@nestjs/common";
 import {
   coerceInputValue,
   getNullableType,
@@ -118,10 +119,17 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
     if (customViewId == null) {
       return expanded;
     }
-    const view = await this.service.get(customViewId as string, resource.key);
+    const view = await this.service
+      .get(customViewId as string, resource.key)
+      .catch((error: unknown) => {
+        if (error instanceof BadRequestException) {
+          return null;
+        }
+        throw error;
+      });
     if (!view) {
-      throw new GraphQLError("Custom view not found", {
-        extensions: { code: "NOT_FOUND" },
+      throw new GraphQLError("Invalid customViewId", {
+        extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
       });
     }
     const definition = view.definition;
@@ -136,11 +144,16 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
           effectiveQuery = `(${definition.query}) AND\n(${query})`;
         }
         parseConnectionQuery(effectiveQuery, resource.metadata);
-      } catch {
-        throw new GraphQLError(
-          "The search expression is invalid or exceeds the connection limits",
-          { extensions: { code: "BAD_USER_INPUT" } },
-        );
+      } catch (error) {
+        if (
+          !(error instanceof GraphQLError) ||
+          error.extensions.code !== "BAD_USER_INPUT"
+        ) {
+          throw error;
+        }
+        throw new GraphQLError(error.message, {
+          extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+        });
       }
       expanded.query = effectiveQuery;
     }
@@ -155,7 +168,7 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
       } catch {
         throw new GraphQLError(
           "The resulting filter is invalid or exceeds the connection limits",
-          { extensions: { code: "BAD_USER_INPUT" } },
+          { extensions: { code: "BAD_USER_INPUT", http: { status: 400 } } },
         );
       }
     }
@@ -172,7 +185,7 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
         const orderBy = coerceInputValue(definition.orderBy, order.type);
         if (orderBy === undefined) {
           throw new GraphQLError("Invalid saved view orderBy", {
-            extensions: { code: "BAD_REQUEST" },
+            extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
           });
         }
         expanded.orderBy = orderBy;

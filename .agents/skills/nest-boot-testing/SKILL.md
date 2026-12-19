@@ -67,7 +67,7 @@ Replace the package and file with the affected owner. Rebuild workspace dependen
 
 ```bash
 pnpm turbo run build --filter=@nest-boot/graphql-rate-limit...
-pnpm --filter @nest-boot/graphql-rate-limit exec vitest run src/utils/calculate-complexity.util.spec.ts
+pnpm --filter @nest-boot/graphql-rate-limit exec vitest run test/integration/operation-complexity.spec.ts
 pnpm --filter @nest-boot/graphql-rate-limit typecheck
 pnpm --filter @nest-boot/graphql-rate-limit test:cov
 ```

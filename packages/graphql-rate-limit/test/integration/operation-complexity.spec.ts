@@ -8,7 +8,7 @@ import {
   validate,
 } from "graphql";
 
-import { calculateComplexity } from "./calculate-complexity.util.js";
+import { estimateFieldCost } from "../../src/utils/estimate-field-cost.util.js";
 
 const schema = buildSchema(`
   directive @complexity(value: Int!, multipliers: [String!]) on FIELD_DEFINITION
@@ -45,13 +45,12 @@ const estimate = (source: string, inputs = {}) => {
     inputs,
   );
   assert(variableValues);
-  return calculateComplexity(
+  return new OperationArguments().analyze(
     schema,
     document,
     operation,
     variableValues,
-    new OperationArguments(),
-    1,
+    (input, mutation) => estimateFieldCost(input, mutation, 1),
   );
 };
 
@@ -190,13 +189,12 @@ it("counts free fields merged into one response key up to the analysis limit", (
     const document = parse(`{ ${"__typename ".repeat(count)} }`);
     const operation = getOperationAST(document);
     assert(operation);
-    return calculateComplexity(
+    return new OperationArguments().analyze(
       schema,
       document,
       operation,
       { sources: {}, coerced: {} },
-      new OperationArguments(),
-      0,
+      (input, mutation) => estimateFieldCost(input, mutation, 0),
     );
   };
 

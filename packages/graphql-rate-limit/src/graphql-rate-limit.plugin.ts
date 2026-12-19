@@ -1,20 +1,15 @@
 import {
   type GraphQLContext,
   type GraphQLPlugin,
-  OperationArguments,
   Plugin,
   setExecutionHooks,
 } from "@nest-boot/graphql";
 import { Inject, Logger } from "@nestjs/common";
 import {
-  type ExecutionArgs,
   type ExecutionResult,
-  getOperationAST,
-  getVariableValues,
   GraphQLError,
   type GraphQLResolveInfo,
   OperationTypeNode,
-  type VariableValues,
 } from "graphql";
 
 import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
@@ -23,7 +18,6 @@ import type {
   CostResponse,
   GraphQLRateLimitOptions,
 } from "./interfaces/index.js";
-import { calculateComplexity } from "./utils/calculate-complexity.util.js";
 import { estimateFieldCost } from "./utils/estimate-field-cost.util.js";
 
 // Run after application plugins have accepted the operation.
@@ -36,87 +30,36 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
     private readonly options: GraphQLRateLimitOptions,
   ) {}
 
-  readonly onExecute: NonNullable<GraphQLPlugin["onExecute"]> = async ({
-    args,
+  readonly onExecute: NonNullable<GraphQLPlugin["onExecute"]> = ({
     context,
   }) => {
-    const plan = this.plan(args, context);
-    if (!plan) {
-      return;
-    }
-    const current = plan.createExecution();
-    await current.reserve(plan.variableValues);
-    setExecutionHooks(context, { onField: current.onField });
+    const settle = this.track(context, false);
     return {
       async onExecuteDone({ result, setResult }) {
         if (!(Symbol.asyncIterator in result)) {
-          setResult(await current.settle(result));
+          setResult(await settle(result));
         }
       },
     };
   };
 
   readonly onSubscribe: NonNullable<GraphQLPlugin["onSubscribe"]> = ({
-    args,
     context,
   }) => {
-    const plan = this.plan(args, context);
-    if (!plan) {
-      return;
-    }
-
-    let event: ReturnType<typeof plan.createExecution> | undefined;
-
-    setExecutionHooks(context, {
-      onEvent: async (info) => {
-        event = plan.createExecution();
-        await event.reserve(info.variableValues);
-      },
-      onField: (info) => event?.onField(info) ?? false,
-    });
+    const settle = this.track(context, true);
     return {
       onSubscribeResult() {
         return {
           async onNext({ result, setResult }) {
-            const completed = event;
-            event = undefined;
-            if (completed) {
-              setResult(await completed.settle(result));
-            }
+            setResult(await settle(result));
           },
         };
       },
     };
   };
 
-  private plan(
-    { schema, document, operationName, variableValues: input }: ExecutionArgs,
-    context: GraphQLContext,
-  ) {
-    const operation = getOperationAST(document, operationName);
-    if (!operation) {
-      return;
-    }
-    const { variableValues, errors } = getVariableValues(
-      schema,
-      operation.variableDefinitions ?? [],
-      input ?? {},
-      { maxErrors: 50 },
-    );
-    if (errors) {
-      return;
-    }
+  private track(context: GraphQLContext, subscription: boolean) {
     const { maxComplexity, defaultComplexity } = this.options;
-    const fields = new OperationArguments();
-    const estimate = (variables: VariableValues) =>
-      calculateComplexity(
-        schema,
-        document,
-        operation,
-        variables,
-        fields,
-        defaultComplexity,
-      );
     const checkLimit = (cost: number) => {
       if (cost > maxComplexity) {
         throw new GraphQLError(
@@ -126,8 +69,7 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
       }
     };
 
-    const baseCost = estimate(variableValues);
-    checkLimit(baseCost);
+    let baseCost = 0;
     // Queries, mutations and accepted events each own one debit and settlement.
     const createExecution = () => {
       const clientId = this.options.getId(context);
@@ -140,15 +82,9 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
       let pricingFailed = false;
       const hasReservation = () => cost.throttleStatus?.blocked === false;
       return {
-        reserve: async (variables: VariableValues) => {
-          if (fields.required) {
-            if (!(await fields.prepare(context, variables))) {
-              return;
-            }
-            cost.requestedQueryCost = estimate(variables);
-            checkLimit(cost.requestedQueryCost);
-          }
-
+        reserve: async (requested: number) => {
+          cost.requestedQueryCost = requested;
+          checkLimit(requested);
           context.request.signal.throwIfAborted();
           cost.throttleStatus = await this.storage.reserve(
             clientId,
@@ -165,7 +101,6 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
             info.operation?.operation === OperationTypeNode.MUTATION &&
             !info.path.prev;
           return {
-            args: fields.getPrepared(info),
             complete: (result: unknown, args: Record<string, unknown>) => {
               if (closed || pricingFailed || context.request.signal.aborted) {
                 return;
@@ -233,6 +168,31 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
       };
     };
 
-    return { createExecution, variableValues };
+    let current: ReturnType<typeof createExecution> | undefined;
+    setExecutionHooks(context, {
+      estimateField: (input, rootMutation) =>
+        estimateFieldCost(input, rootMutation, defaultComplexity),
+      onPlan(cost) {
+        checkLimit(cost);
+        baseCost = cost;
+        if (!subscription) {
+          current = createExecution();
+        }
+      },
+      onEvent: subscription
+        ? () => {
+            current = createExecution();
+          }
+        : undefined,
+      async onPrepared(cost) {
+        await current?.reserve(cost);
+      },
+      onField: (info) => current?.onField(info) ?? false,
+    });
+    return async (result: ExecutionResult) => {
+      const completed = current;
+      current = undefined;
+      return completed ? await completed.settle(result) : result;
+    };
   }
 }

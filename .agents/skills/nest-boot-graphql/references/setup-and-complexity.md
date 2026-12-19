@@ -32,7 +32,7 @@ export class AppModule {}
 ### `GraphQLModule` Defaults
 
 - `path`: `"/graphql"` with **`useGlobalPrefix: true`** (so `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql` automatically)
-- `maxRecursiveSelections` defaults to `10_000`. Nest Boot counts recursive selections per operation during validation. The rate limiter separately caps analysis at 10,000 field visits across concrete types (HTTP 429).
+- `maxRecursiveSelections` defaults to `10_000`. Nest Boot counts recursive selections per operation during validation. GraphQL separately caps argument and cost analysis at 10,000 field visits across concrete types (HTTP 429).
 - `autoSchemaFile`: `"schema.gql"`. Use `true` for in-memory builds. Nest Boot binds resolvers, transforms the schema once, and sorts it for both Yoga and SDL output.
 - The `debug`, `graphiql` and `introspection` options each default to `!configService.isProduction`. Setting `DEBUG` no longer changes error visibility, editor access or schema introspection. Each explicit option overrides only its own default.
 - Let Yoga handle HTTP methods, content negotiation and status codes. Check `errors` even on HTTP 200. A 406 response can follow a successful write. For cookie authentication, restrict origins and enforce CSRF protection upstream of Yoga's permissive CORS defaults.
@@ -50,7 +50,7 @@ Use Nest exceptions in shared services, guards and pipes. `UnauthorizedException
 
 In GraphQL-specific code import `GraphQLError` from `graphql`. For a field failure, throw `new GraphQLError("Invalid cursor", { extensions: { code: "BAD_USER_INPUT" } })`. Read `errors[].extensions.code` alongside partial data even on HTTP 200. A code alone never selects a status. Only set `extensions.http.status` when rejecting the entire operation, e.g. `429` with `TOO_MANY_REQUESTS`. An open SSE stream reports failures in events.
 
-To extend the schema from a feature module, register a singleton provider extending `GraphQLSchemaTransformer`. Its `transform(schema)` method returns a schema or a promise. The framework awaits each transformer before calling the application’s `transformSchema`. Use `withFieldArgsTransform` on a mapped field to prepare arguments before its final resolver.
+To extend the schema from a feature module, register a singleton provider extending `GraphQLSchemaTransformer`. Its `transform(schema)` method returns a schema or a promise. The framework awaits each transformer before calling the application’s `transformSchema`. Use `withFieldArgsTransform` for feature-specific expansion and validation. GraphQL prepares the selected fields before the first resolver even without a rate limiter. Keep transforms read-only. Custom View rejects invalid IDs and invalid combined criteria with HTTP 400 and `BAD_USER_INPUT`. Test admission through the Yoga endpoint. Direct `graphql()` calls run transforms at field resolution.
 
 Import static `GraphQLConnectionModule` directly in each feature module whose Service injects `ConnectionManager` (never call `.forRoot()` / `.forRootAsync()` in feature modules).
 

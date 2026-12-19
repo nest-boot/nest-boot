@@ -82,7 +82,9 @@ Explicit field resolvers take precedence over the application’s `fieldResolver
 
 Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name.
 
-Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives shallowly read-only arguments, selection information (`fieldNodes` and `variableValues`) and the field configuration. It can run before the parent resolves. Keep it independent of the parent, path and resolver guards. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
+Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To register a feature-specific argument transform, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives shallowly read-only arguments, selection information (`fieldNodes` and `variableValues`) and the field configuration. It can run before the parent resolves. Keep it independent of the parent, path and resolver guards. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
+
+The Yoga endpoint prepares all selected transforms before the first query or mutation resolver, even without rate limiting. Each accepted subscription event gets fresh arguments before its root resolver runs. Keep transforms free of writes. A nested selection can be prepared even if its parent later returns no rows. Calling `graphql()` directly on the schema bypasses Yoga and runs transforms at field resolution.
 
 ### Subscriptions over SSE
 
@@ -387,11 +389,11 @@ For Relay-style cursor pagination (`first` / `after` / `last` / `before`), `snak
 1. **Per-query complexity ceiling (`maxComplexity: 1000`)**: Rejects any single operation whose estimated pre-execution cost exceeds `1000` points.
 2. **Leaky-bucket client budget (`maximumAvailable: 2000`, `restoreRate: 100`/s)** reserves the estimated cost before execution. Insufficient points at the start of a query or mutation return HTTP `429` with `TOO_MANY_REQUESTS`.
 
-The limiter also caps each analysis at 10,000 field visits across concrete types. This separate limit applies even if you raise or disable the module’s `maxRecursiveSelections`. Exceeding it returns HTTP 429.
+GraphQL caps each pass for argument preparation or cost estimation at 10,000 field visits across concrete types. This separate limit applies even if you raise or disable the module’s `maxRecursiveSelections`. Exceeding it returns HTTP 429.
 
-The limiter checks the original selection against `maxComplexity` before loading saved views. For selected fields with argument transforms, it prepares the arguments asynchronously and checks the final cost again. A repeated fragment can reuse one preparation across parent rows. Each resolver gets its own copy of mutable inputs so changes in one row cannot affect another row or cost settlement. Each accepted subscription event prepares fresh arguments.
+The limiter checks the original selection against `maxComplexity` before loading saved views. After GraphQL prepares the arguments, the limiter checks the final cost. A repeated fragment can reuse one preparation across parent rows. Each resolver gets its own copy of mutable inputs so changes in one row cannot affect another row or cost settlement. Each accepted subscription event prepares fresh arguments.
 
-Queries and mutations reserve points only after earlier Yoga `onExecute` hooks succeed. The limiter reserves the full estimate once before resolving any fields. Failed preparation or admission spends no points and prevents even the first write in a mutation. Without the limiter, transforms run when their fields resolve.
+Queries and mutations reserve points only after earlier Yoga `onExecute` hooks succeed. The limiter reserves the full estimate once before resolving any fields. Failed preparation or admission spends no points and prevents even the first write in a mutation.
 
 A disconnect during argument preparation prevents the reservation and resolver call. An in-flight debit can still complete and is retained. Once an operation ends, pending resolvers may finish but their results cannot start new child fields.
 

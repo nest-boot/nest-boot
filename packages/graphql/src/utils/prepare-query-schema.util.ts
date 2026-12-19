@@ -88,15 +88,24 @@ export function prepareQuerySchema(
         return null;
       }
       const hooks = execution?.hooks;
-      if (execution && subscriptionRoot && hooks?.onEvent) {
+      if (
+        execution &&
+        subscriptionRoot &&
+        (hooks?.onEvent || execution.prepareEvent)
+      ) {
         execution.root = info.path;
-        await hooks.onEvent(info);
+        if (hooks?.onEvent) {
+          await hooks.onEvent(info);
+        }
+        if (!execution.closed && execution.prepareEvent) {
+          await execution.prepareEvent(info.variableValues);
+        }
         if (execution?.closed) {
           return null;
         }
       }
       // Yoga shares helpers between events. A late child retains its original root path.
-      if (hooks?.onEvent) {
+      if (hooks?.onEvent || execution?.prepareEvent) {
         let root = info.path;
         while (root.prev) {
           root = root.prev;
@@ -110,7 +119,8 @@ export function prepareQuerySchema(
         return null;
       }
       const expanded =
-        invocation?.args ?? (prepare ? await prepare(args, info, field) : args);
+        execution?.fields?.getPrepared(info) ??
+        (prepare ? await prepare(args, info, field) : args);
       if (
         prepare &&
         (EXECUTIONS.get(context as object)?.closed ||

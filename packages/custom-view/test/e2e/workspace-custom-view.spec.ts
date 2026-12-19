@@ -148,6 +148,7 @@ it("binds shared views to the owning workspace member and enforces database visi
             }`,
             variableValues: { id, ...overrides },
           });
+        const invalidInput = { code: "BAD_USER_INPUT", http: { status: 400 } };
         const expectedPage = (priorities: number[]) => ({
           data: {
             issues: {
@@ -179,9 +180,7 @@ it("binds shared views to the owning workspace member and enforces database visi
             query: deepQuery,
             id: shared.id,
           });
-          expect(result.errors?.[0]?.extensions).toEqual({
-            code: "BAD_USER_INPUT",
-          });
+          expect(result.errors?.[0]?.extensions).toEqual(invalidInput);
         }
         let deepFilter: Record<string, unknown> = { issue_priority: 2 };
         for (let depth = 0; depth < 5; depth++) {
@@ -193,7 +192,7 @@ it("binds shared views to the owning workspace member and enforces database visi
           message: expect.stringMatching(
             /resulting filter.*connection limits/i,
           ),
-          extensions: { code: "BAD_USER_INPUT" },
+          extensions: invalidInput,
         });
         const criteria = {
           query: "issue_priority:>=2 OR issue_priority:0",
@@ -212,9 +211,11 @@ it("binds shared views to the owning workspace member and enforces database visi
         expect(
           await apply(shared.id, { query: "  ", filter: null, order: null }),
         ).toEqual(expectedPage([4, 3, 2, 1]));
-        expect(
-          (await apply(personal.id, criteria)).errors?.[0]?.message,
-        ).toMatch(/not found/i);
+        for (const id of [personal.id, crypto.randomUUID(), "invalid"]) {
+          expect((await apply(id, criteria)).errors?.[0]?.extensions).toEqual(
+            invalidInput,
+          );
+        }
         const nested = (id: string) =>
           graphql({
             schema: executable,
@@ -243,8 +244,8 @@ it("binds shared views to the owning workspace member and enforces database visi
           },
         });
         expect(viewReads).toHaveLength(1);
-        expect((await nested(personal.id)).errors?.[0]?.message).toMatch(
-          /not found/i,
+        expect((await nested(personal.id)).errors?.[0]?.extensions).toEqual(
+          invalidInput,
         );
         const page = await graphql({
           schema: executable,
@@ -289,8 +290,8 @@ it("binds shared views to the owning workspace member and enforces database visi
           variableValues: { id: shared.id },
         });
         expect(count).toEqual({ data: { matchingIssues: { count: 4 } } });
-        expect((await apply(shared.id)).errors?.[0]?.message).toMatch(
-          /Invalid saved view orderBy/,
+        expect((await apply(shared.id)).errors?.[0]?.extensions).toEqual(
+          invalidInput,
         );
         ability.update([]);
         await expect(service.get(shared.id)).rejects.toMatchObject({

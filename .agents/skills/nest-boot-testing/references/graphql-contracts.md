@@ -41,7 +41,7 @@ Run `pnpm --filter @nest-boot/graphql --filter @nest-boot/graphql-rate-limit tes
 - In `graphql/src/utils/create-async-iterator.util.spec.ts`, schedule source reads, filter completion and cancellation. A filter that finishes after cancellation must never deliver the event. The source closes once.
 - In `graphql/test/integration/operation-plugin.spec.ts`, run Yoga in process to verify instance-local validation and cleanup during subscription setup. Keep transport backpressure in E2E.
 - In `graphql-rate-limit/test/e2e/settlement.spec.ts`, model one client balance across queries, mutations and events. Use a fresh client for each sequence and freeze time so refills cannot hide debit errors.
-- In `graphql-rate-limit/src/utils/calculate-complexity.util.spec.ts`, generate bounded nested selections. A repeated fragment shares a response key while a distinct active alias incurs its own cost.
+- In `graphql-rate-limit/test/integration/operation-complexity.spec.ts`, generate bounded nested selections. A repeated fragment shares a response key while a distinct active alias incurs its own cost.
 
 Run a focused mutation check after building workspace dependencies. Confirm that the initial run selected the intended tests before interpreting survivors.
 

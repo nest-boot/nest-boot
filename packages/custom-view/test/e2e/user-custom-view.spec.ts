@@ -143,7 +143,10 @@ it("creates user views without workspace support and emits only registered opera
             id: view.id,
           }),
         ).toEqual({ data: { userCustomView: null } });
-        expect((await notes()).errors?.[0]?.message).toMatch(/not found/i);
+        expect((await notes()).errors?.[0]?.extensions).toEqual({
+          code: "BAD_USER_INPUT",
+          http: { status: 400 },
+        });
         await expect(service.delete(view.id)).rejects.toMatchObject({
           status: 404,
         });

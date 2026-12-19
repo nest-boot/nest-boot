@@ -74,7 +74,7 @@ it("shares a transform across repeated selections but isolates concrete fields a
     plan.get(type.getFields().rows, [node], variables(3));
   expect(get(simple)).toEqual({ size: 3 });
   expect(plan.required).toBe(false);
-  expect(get(parentType)).toEqual({ size: 3 });
+  plan.analyze(schema, doc, operation, variables(3));
   expect(get(parentType)).toEqual({ size: 3 });
   expect(plan.required).toBe(true);
 
@@ -86,6 +86,14 @@ it("shares a transform across repeated selections but isolates concrete fields a
   expect(transform).toHaveBeenCalledOnce();
   expect(get(simple)).toEqual({ size: 3 });
   expect(plan.getPrepared(simpleInfo)).toBeUndefined();
+  const cost = plan.analyze(
+    schema,
+    doc,
+    operation,
+    variables(3),
+    ({ args, childComplexity }) => Number(args.size ?? 1) + childComplexity,
+  );
+  expect(cost).toBe(7);
   expect(get(parentType)).toEqual({ size: 6 });
   expect(plan.getPrepared(info)).toEqual({ size: 6 });
   expect(plan.getPrepared({ ...info, fieldNodes: [nodes[0]] })).toBeUndefined();
@@ -140,8 +148,9 @@ it("copies nested input lists for a resolver without cloning object-valued enum 
   } as unknown as GraphQLResolveInfo;
   const context = {};
   const complete = vi.fn();
+  EXECUTIONS.set(context, { fields: plan });
   setExecutionHooks(context, {
-    onField: (fieldInfo) => ({ args: plan.getPrepared(fieldInfo), complete }),
+    onField: () => ({ complete }),
   });
   assert(field.resolve);
   expect(await field.resolve(null, {}, context, info)).toBe("ok");
