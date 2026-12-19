@@ -196,8 +196,8 @@ describe("EntityRepository", () => {
     const results = await Promise.all([
       repository.load(ID_1),
       repository.load(ID_2),
-      repository.load(ID_1.toUpperCase()),
-      repository.load(ID_3),
+      repository.loadBy("id", ID_1.toUpperCase()),
+      repository.loadByOrFail("id", ID_3),
     ]);
 
     expect(results).toEqual([
@@ -287,22 +287,19 @@ describe("EntityRepository", () => {
     await expect(repository.load(wrongEntity)).rejects.toThrow(ValidationError);
   });
 
-  it("falls back to super.findOne when disableIdentityMap is enabled in load", async () => {
+  it("starts UUID reads immediately when the identity map is disabled", async () => {
     const { em, mocks } = createEntityManager(["id"]);
-    (mocks as { config?: { get: (key: string) => unknown } }).config = {
-      get: (key: string) => key === "disableIdentityMap",
-    };
+    mocks.config.get.mockImplementation((key) => key === "disableIdentityMap");
     const entity = createEntity(ID_1, { name: "direct" });
-    mocks.findOne.mockResolvedValue(entity);
+    mocks.find.mockResolvedValue([entity]);
     const repository = new EntityRepository(em, TestEntity);
-
-    await expect(repository.load(ID_1.toUpperCase())).resolves.toBe(entity);
-    expect(mocks.find).not.toHaveBeenCalled();
-    expect(mocks.findOne).toHaveBeenCalledWith(
+    const read = repository.load(ID_1.toUpperCase());
+    expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
       TestEntity,
-      { id: ID_1 },
-      undefined,
+      { id: { $in: [ID_1] } },
+      { limit: 1 },
     );
+    await expect(read).resolves.toBe(entity);
   });
 
   it("supports custom failHandler in loadOrFail and keeps NotFoundException fallback when failHandler is undefined", async () => {

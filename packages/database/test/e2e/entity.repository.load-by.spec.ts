@@ -9,7 +9,6 @@ import { DatabaseModule } from "../../src/database.module.js";
 import { Repository } from "../../src/decorators/repository.decorator.js";
 import { BaseEntity } from "../../src/entities/base.entity.js";
 import { EntityRepository } from "../../src/repositories/entity.repository.js";
-import { mixinLoadBy } from "../../src/utils/mixin-load-by.util.js";
 
 @Entity()
 class AccountItem extends BaseEntity {
@@ -24,10 +23,7 @@ class AccountItem extends BaseEntity {
 }
 
 @Repository(AccountItem)
-class AccountItemRepository extends mixinLoadBy(
-  mixinLoadBy(mixinLoadBy(EntityRepository<AccountItem>, "email"), "code"),
-  "secretToken",
-) {}
+class AccountItemRepository extends EntityRepository<AccountItem> {}
 
 @Injectable()
 class AccountItemService {
@@ -41,7 +37,7 @@ class AccountItemService {
 })
 class AccountItemModule {}
 
-describe("mixinLoadBy integration", () => {
+describe("EntityRepository.loadBy integration", () => {
   let app: Awaited<
     ReturnType<ReturnType<typeof Test.createTestingModule>["compile"]>
   >;
@@ -85,7 +81,7 @@ describe("mixinLoadBy integration", () => {
     await app.close();
   });
 
-  it("batches concurrent loadBy{Property} lookups within a request and isolates concurrent requests", async () => {
+  it("batches concurrent loadBy lookups within a request and isolates concurrent requests", async () => {
     const runLookup = async (emails: string[], codes: string[]) =>
       await RequestContext.run(
         async (ctx) => {
@@ -94,8 +90,12 @@ describe("mixinLoadBy integration", () => {
           ctx.set(EntityManager, em);
 
           const [emailMatches, codeMatches] = await Promise.all([
-            Promise.all(emails.map((email) => repository.loadByEmail(email))),
-            Promise.all(codes.map((code) => repository.loadByCodeOrFail(code))),
+            Promise.all(
+              emails.map((email) => repository.loadBy("email", email)),
+            ),
+            Promise.all(
+              codes.map((code) => repository.loadByOrFail("code", code)),
+            ),
           ]);
 
           return {
@@ -140,7 +140,8 @@ describe("mixinLoadBy integration", () => {
         });
         em.persist(created);
 
-        const loadedByEmail = await repository.loadByEmailOrFail(
+        const loadedByEmail = await repository.loadByOrFail(
+          "email",
           "pending@example.com",
         );
         expect(loadedByEmail.id).toBe(created.id);
@@ -148,18 +149,18 @@ describe("mixinLoadBy integration", () => {
         loadedByEmail.email = "renamed@example.com";
         em.persist(loadedByEmail);
         await expect(
-          repository.loadByEmail("pending@example.com"),
+          repository.loadBy("email", "pending@example.com"),
         ).resolves.toBeNull();
         await expect(
-          repository.loadByEmailOrFail("renamed@example.com"),
+          repository.loadByOrFail("email", "renamed@example.com"),
         ).resolves.toBe(loadedByEmail);
 
         em.remove(loadedByEmail);
         await expect(
-          repository.loadByEmail("renamed@example.com"),
+          repository.loadBy("email", "renamed@example.com"),
         ).resolves.toBeNull();
         await expect(
-          repository.loadByCodeOrFail("MISSING-CODE"),
+          repository.loadByOrFail("code", "MISSING-CODE"),
         ).rejects.toBeInstanceOf(NotFoundException);
       },
       { type: "test" },
@@ -172,7 +173,7 @@ describe("mixinLoadBy integration", () => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
 
-        const loaded = await repository.loadBySecretTokenOrFail("S-1");
+        const loaded = await repository.loadByOrFail("secretToken", "S-1");
         expect(loaded.email).toBe("alice@example.com");
         expect(loaded.secretToken).toBe("S-1");
       },
@@ -184,10 +185,13 @@ describe("mixinLoadBy integration", () => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
 
-        const preloaded = await repository.loadByEmailOrFail("bob@example.com");
+        const preloaded = await repository.loadByOrFail(
+          "email",
+          "bob@example.com",
+        );
         expect(preloaded.secretToken).toBeUndefined();
 
-        const populated = await repository.loadBySecretTokenOrFail("S-2");
+        const populated = await repository.loadByOrFail("secretToken", "S-2");
         expect(populated).toBe(preloaded);
         expect(populated.secretToken).toBe("S-2");
       },

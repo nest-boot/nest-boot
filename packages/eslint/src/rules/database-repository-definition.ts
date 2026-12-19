@@ -38,7 +38,7 @@ const validIdentifierPattern =
 
 /**
  * Finds the explicit entity type argument passed to `EntityRepository<T>` on a class heritage
- * expression or nested `mixinLoadBy(...)` call chain.
+ * expression or nested repository wrapper calls.
  * @param node - Repository class node.
  * @param source - ESLint source code for scope lookup.
  * @param filename - Current file path.

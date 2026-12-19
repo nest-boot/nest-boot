@@ -4,26 +4,43 @@ import {
   type EntityMetadata,
   type FilterQuery,
   type FindOneOrFailOptions,
+  type FromEntityType,
   type IndexFilterQuery,
   type Loaded,
   type PopulatePath,
   QueryOrder,
   type QueryOrderMap,
   type Reference,
-  wrap,
+  ReferenceKind,
 } from "@mikro-orm/core";
 import { SqlEntityRepository } from "@mikro-orm/sql";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
 import type { IdOrEntity } from "../types/id-or-entity.type.js";
+import type { LoadablePropertyKey } from "../types/loadable-property-key.type.js";
+import type { LoadableScalar } from "../types/loadable-scalar.type.js";
 import { createRepositoryLoader } from "../utils/create-repository-loader.util.js";
 import { getManagedRepository } from "../utils/get-managed-repository.util.js";
 import { resolveFailHandler } from "../utils/resolve-fail-handler.util.js";
 
+type LookupValue<
+  Entity extends BaseEntity,
+  Key extends LoadablePropertyKey<Entity>,
+> = Key extends "id" ? string : NonNullable<FromEntityType<Entity>[Key]>;
+
+/**
+ * Uses timestamps to group equivalent Date instances.
+ * @param value - Scalar to index.
+ * @returns A key comparable by value.
+ */
+function lookupKey(value: LoadableScalar) {
+  return value instanceof Date ? value.getTime() : value;
+}
+
 /**
  * Generic custom MikroORM SQL repository for {@link BaseEntity} subclasses with
- * contextual DataLoader batching for UUID `id` lookups and keyset-paginated chunk iteration.
+ * contextual DataLoader batching for unique field lookups and keyset-paginated chunk iteration.
  * @template Entity - The `BaseEntity` subclass managed by this repository.
  */
 export class EntityRepository<
@@ -50,108 +67,152 @@ export class EntityRepository<
     );
   }
 
-  readonly #load = createRepositoryLoader<string, Loaded<Entity> | null>(
-    async (em, ids, schema) => {
-      // Let the database check visibility even when MikroORM already manages the entity.
-      const uniqueIds = [...new Set(ids)];
-      const rows = await em.find(
-        this.entityName,
-        { id: { $in: uniqueIds } } as unknown as FilterQuery<Entity>,
-        {
-          ...(schema !== undefined ? { schema } : {}),
-          limit: uniqueIds.length,
-        },
-      );
-      const removed = em.getUnitOfWork().getRemoveStack();
-      const entities = new Map<string, Loaded<Entity>>();
-      for (const row of rows) {
-        if (!removed.has(row)) {
-          entities.set(row.id.toLowerCase(), row);
-        }
+  readonly #load = createRepositoryLoader<
+    LoadableScalar,
+    Loaded<Entity> | null
+  >(async (em, property, values, schema) => {
+    const unique = new Map(values.map((value) => [lookupKey(value), value]));
+    // Let the database check visibility even when MikroORM already manages the entity.
+    const rows = await em.find(
+      this.entityName,
+      { [property]: { $in: [...unique.values()] } } as FilterQuery<Entity>,
+      {
+        ...(schema !== undefined ? { schema } : {}),
+        ...(property === "id"
+          ? { limit: unique.size }
+          : { populate: [property as never] }),
+      },
+    );
+    const removed = em.getUnitOfWork().getRemoveStack();
+    const entities = new Map<ReturnType<typeof lookupKey>, Loaded<Entity>>();
+    for (const row of rows) {
+      if (removed.has(row)) {
+        continue;
       }
-      return ids.map((id) => entities.get(id) ?? null);
-    },
-  );
-
-  /**
-   * Loads a single {@link BaseEntity} by its UUID `id` string or entity instance,
-   * batching concurrent lookups within the same manager, session and schema.
-   * @param idOrEntity - The UUID primary key string or entity instance to load.
-   * @returns The loaded entity or `null` if not found or if the input is not a valid UUID.
-   */
-  async load(idOrEntity: IdOrEntity<Entity>): Promise<Loaded<Entity> | null> {
-    const rootEm = this.getEntityManager();
-    const em = rootEm.getContext?.() ?? rootEm;
-    const meta = em.getMetadata?.().find(this.entityName);
-    if (!this.#isBaseEntityTarget(meta)) {
-      throw new Error(
-        `load requires a BaseEntity with a single "id" primary key on ${this.getEntityName()}.`,
-      );
+      const key =
+        property === "id"
+          ? row.id.toLowerCase()
+          : lookupKey(Reflect.get(row, property) as LoadableScalar);
+      const previous = entities.get(key);
+      if (previous && previous !== row) {
+        throw new Error(
+          `loadBy expected at most one ${this.getEntityName()} per "${property}" value, but found multiple records.`,
+        );
+      }
+      entities.set(key, row);
     }
+    return values.map((value) => entities.get(lookupKey(value)) ?? null);
+  });
 
-    let rawId: unknown;
-    if (typeof idOrEntity === "string") {
-      rawId = idOrEntity;
-    } else if (typeof idOrEntity === "object" && idOrEntity !== null) {
-      this.validateRepositoryType(idOrEntity, "load");
-      rawId =
-        (
-          wrap(idOrEntity, true) as { getPrimaryKey?: () => unknown }
-        )?.getPrimaryKey?.() ?? idOrEntity.id;
-    } else {
-      return null;
+  #primaryKey(input: IdOrEntity<Entity>): string {
+    if (typeof input === "object" && input !== null) {
+      this.validateRepositoryType(input, "load");
+      return input.id;
     }
-
-    if (
-      typeof rawId !== "string" ||
-      !EntityRepository.#uuidPattern.test(rawId)
-    ) {
-      return null;
-    }
-
-    const id = rawId.toLowerCase();
-    if (
-      (rootEm as { config?: { get?: (key: string) => unknown } }).config?.get?.(
-        "disableIdentityMap",
-      ) ||
-      (em as { config?: { get?: (key: string) => unknown } }).config?.get?.(
-        "disableIdentityMap",
-      )
-    ) {
-      return await super.findOne({ id } as unknown as FilterQuery<Entity>);
-    }
-
-    return await this.#load(em, id, meta?.schema);
+    return input;
   }
 
   /**
-   * Loads a single {@link BaseEntity} by its UUID `id` string or entity instance via {@link load},
-   * throwing `NotFoundException` (or a custom error from `options.failHandler`) when missing.
-   * @param idOrEntity - The UUID primary key string or entity instance to load.
-   * @param options - Optional fail handler override.
+   * Loads an entity by UUID or entity instance using the same batch as `loadBy("id", id)`.
+   * @param idOrEntity - UUID or entity instance.
+   * @returns The entity or null for missing or invalid IDs.
+   */
+  async load(idOrEntity: IdOrEntity<Entity>): Promise<Loaded<Entity> | null> {
+    return await this.loadBy("id", this.#primaryKey(idOrEntity));
+  }
+
+  /**
+   * Loads an entity by UUID or entity instance, failing if missing.
+   * @param idOrEntity - UUID or entity instance.
+   * @param options - Optional failure handler.
    * @returns The loaded entity.
-   * @throws {NotFoundException} When no matching entity is found and no custom `failHandler` is supplied.
+   * @throws {NotFoundException} When the entity is missing and no custom handler is configured.
    */
   async loadOrFail(
     idOrEntity: IdOrEntity<Entity>,
     options?: Pick<FindOneOrFailOptions<Entity>, "failHandler">,
   ): Promise<Loaded<Entity>> {
-    const entity = await this.load(idOrEntity);
+    return await this.loadByOrFail("id", this.#primaryKey(idOrEntity), options);
+  }
+
+  /**
+   * Batches lookups by a scalar property unique within the current database scope.
+   * @template Key - Entity property name.
+   * @param property - Mapped scalar field.
+   * @param value - Non-null value of the selected field.
+   * @returns The matching entity or null.
+   */
+  async loadBy<Key extends LoadablePropertyKey<Entity>>(
+    property: Key,
+    value: LookupValue<Entity, Key>,
+  ): Promise<Loaded<Entity> | null> {
+    const em = this.getEntityManager().getContext();
+    const meta = em.getMetadata().find(this.entityName);
+    if (!this.#isBaseEntityTarget(meta)) {
+      throw new Error(
+        `load requires a BaseEntity with a single "id" primary key on ${this.getEntityName()}.`,
+      );
+    }
+    const fields: Record<string, { kind: ReferenceKind }> | undefined =
+      meta?.properties;
+    let key: unknown = value;
+    if (property === "id") {
+      if (typeof key !== "string" || !EntityRepository.#uuidPattern.test(key)) {
+        return null;
+      }
+      key = key.toLowerCase();
+    } else if (fields?.[property]?.kind !== ReferenceKind.SCALAR) {
+      throw new TypeError(
+        `loadBy requires a mapped scalar property "${property}" on ${this.getEntityName()}.`,
+      );
+    }
+
+    if (
+      key == null ||
+      (typeof key === "number" && !Number.isFinite(key)) ||
+      (key instanceof Date && Number.isNaN(key.getTime()))
+    ) {
+      return null;
+    }
+    if (
+      typeof key !== "string" &&
+      typeof key !== "number" &&
+      typeof key !== "bigint" &&
+      typeof key !== "boolean" &&
+      !(key instanceof Date)
+    ) {
+      throw new TypeError(
+        `loadBy requires a scalar or Date value for "${property}".`,
+      );
+    }
+
+    return await this.#load(em, property, key, meta?.schema);
+  }
+
+  /**
+   * Loads by a unique scalar field, failing if missing.
+   * @template Key - Entity property name.
+   * @param property - Mapped scalar field.
+   * @param value - Non-null value of the selected field.
+   * @param options - Optional failure handler.
+   * @returns The matching entity.
+   * @throws {NotFoundException} When no entity matches and no custom handler is configured.
+   */
+  async loadByOrFail<Key extends LoadablePropertyKey<Entity>>(
+    property: Key,
+    value: LookupValue<Entity, Key>,
+    options?: Pick<FindOneOrFailOptions<Entity>, "failHandler">,
+  ): Promise<Loaded<Entity>> {
+    const entity = await this.loadBy(property, value);
     if (entity === null) {
-      const rootEm = this.getEntityManager();
-      const em = rootEm.getContext?.() ?? rootEm;
-      const where =
-        typeof idOrEntity === "string"
-          ? idOrEntity
-          : ((
-              wrap(idOrEntity, true) as { getPrimaryKey?: () => unknown }
-            )?.getPrimaryKey?.() ?? idOrEntity?.id);
-      const failHandler = resolveFailHandler<Entity>(
-        rootEm,
-        em,
+      const root = this.getEntityManager();
+      const fail = resolveFailHandler<Entity>(
+        root,
+        root.getContext(),
         options?.failHandler,
       );
-      throw failHandler(this.getEntityName(), where);
+      const where = property === "id" ? value : { [property]: value };
+      throw fail(this.getEntityName(), where as FilterQuery<Entity>);
     }
     return entity;
   }

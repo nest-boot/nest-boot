@@ -5,10 +5,8 @@ import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { EntityRepository } from "../../src/repositories/entity.repository.js";
-import { mixinLoadBy } from "../../src/utils/mixin-load-by.util.js";
 import { TestEntity } from "../entities/test.entity.js";
 
-const Repository = mixinLoadBy(EntityRepository<TestEntity>, "label");
 const session = (label: string) => ({
   role: "reader",
   variables: { "app.label": label },
@@ -49,13 +47,13 @@ describe("Repository database session boundaries", () => {
 
   it("captures the default schema for primary and property lookups", async () => {
     const em = orm.em.fork();
-    const repo = new Repository(em, TestEntity);
-    const original = [repo.load(id), repo.loadByLabel("visible")];
+    const repo = new EntityRepository(em, TestEntity);
+    const original = [repo.load(id), repo.loadBy("label", "visible")];
     em.schema = "tenant";
     const rows = await Promise.all([
       ...original,
       repo.load(id),
-      repo.loadByLabel("tenant"),
+      repo.loadBy("label", "tenant"),
     ]);
     expect(rows.map((row) => row?.label)).toEqual([
       "visible",
@@ -67,7 +65,7 @@ describe("Repository database session boundaries", () => {
 
   it("honors active ORM filters when an entity is already managed without an RLS session", async () => {
     const em = orm.em.fork();
-    const repo = new Repository(em, TestEntity);
+    const repo = new EntityRepository(em, TestEntity);
     await em.findOneOrFail(TestEntity, id);
     em.addFilter({
       name: "visibility",
@@ -76,12 +74,12 @@ describe("Repository database session boundaries", () => {
       default: true,
     });
     await expect(repo.load(id)).resolves.toBeNull();
-    await expect(repo.loadByLabel("visible")).resolves.toBeNull();
+    await expect(repo.loadBy("label", "visible")).resolves.toBeNull();
   });
 
   it("checks visibility even for an entity already managed before the first load", async () => {
     const em = orm.em.fork({ session: session("visible") });
-    const repo = new Repository(em, TestEntity);
+    const repo = new EntityRepository(em, TestEntity);
     const entity = await em.findOneOrFail(TestEntity, id);
     em.setSessionContext(session("hidden"));
     await expect(repo.load(id)).resolves.toBeNull();
@@ -99,8 +97,8 @@ describe("Repository database session boundaries", () => {
             session: session("hidden"),
           });
           ctx.set(EntityManager, em);
-          const repo = new Repository(orm.em, TestEntity);
-          const pending = [repo.load(id), repo.loadByLabel("visible")];
+          const repo = new EntityRepository(orm.em, TestEntity);
+          const pending = [repo.load(id), repo.loadBy("label", "visible")];
           if (change === "session") {
             em.setSessionContext(session("visible"));
           } else {
@@ -109,7 +107,7 @@ describe("Repository database session boundaries", () => {
               em.fork({ useContext: true, session: session("visible") }),
             );
           }
-          const current = [repo.load(id), repo.loadByLabel("visible")];
+          const current = [repo.load(id), repo.loadBy("label", "visible")];
           await Promise.all(
             pending.map((read) =>
               expect(read).rejects.toThrow(/context changed/i),
@@ -129,8 +127,8 @@ describe("Repository database session boundaries", () => {
     orm.config.set("disableIdentityMap", true);
     try {
       const em = orm.em.fork({ session: session("hidden") });
-      const repo = new Repository(em, TestEntity);
-      const pending = [repo.load(id), repo.loadByLabel("visible")];
+      const repo = new EntityRepository(em, TestEntity);
+      const pending = [repo.load(id), repo.loadBy("label", "visible")];
       em.setSessionContext(session("visible"));
       await expect(Promise.all(pending)).resolves.toEqual([null, null]);
       expect((await repo.load(id))?.id).toBe(id);
@@ -142,7 +140,7 @@ describe("Repository database session boundaries", () => {
   it("batches inside the active transaction and returns its managed instance", async () => {
     const em = orm.em.fork({ session: session("visible") });
     await em.transactional(async (tx) => {
-      const repo = new Repository(tx, TestEntity);
+      const repo = new EntityRepository(tx, TestEntity);
       const find = vi.spyOn(tx, "find");
       const rows = await Promise.all([repo.load(id), repo.load(id)]);
       expect(find).toHaveBeenCalledTimes(1);

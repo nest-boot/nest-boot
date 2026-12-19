@@ -6,7 +6,7 @@
 
 <!-- end auto-generated rule header -->
 
-For an entity named `User`, declare `@Repository(User) class UserRepository extends EntityRepository<User>`. Keep the binding on the repository and omit `repository` from `@Entity()`. The rule also supports `mixinLoadBy(EntityRepository<User>, ...)`.
+For an entity named `User`, declare `@Repository(User) class UserRepository extends EntityRepository<User>`. Keep the binding on the repository and omit `repository` from `@Entity()`.
 
 ## Why the constructor matters
 

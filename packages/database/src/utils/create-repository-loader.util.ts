@@ -2,7 +2,7 @@ import type { EntityManager, SessionContext } from "@mikro-orm/core";
 import DataLoader from "dataloader";
 
 /**
- * Batches reads only while the manager, database session and schema agree.
+ * Batches reads only while the manager, database session, schema and field agree.
  * @template Key - Lookup value.
  * @template Value - Result for a single lookup.
  * @param batch - Query using the captured schema.
@@ -11,6 +11,7 @@ import DataLoader from "dataloader";
 export function createRepositoryLoader<Key, Value>(
   batch: (
     em: EntityManager,
+    property: string,
     keys: readonly Key[],
     schema: string | undefined,
   ) => Promise<Value[]>,
@@ -20,19 +21,33 @@ export function createRepositoryLoader<Key, Value>(
     {
       session: SessionContext | undefined;
       schema: string | undefined;
-      loader: DataLoader<Key, Value>;
+      fields: Map<string, DataLoader<Key, Value>>;
     }
   >();
 
-  return (em: EntityManager, key: Key, entitySchema?: string) => {
+  return (
+    em: EntityManager,
+    property: string,
+    key: Key,
+    entitySchema?: string,
+  ) => {
     const session = em.getSessionContext();
     const schema =
       em.schema ??
       (entitySchema === "*" ? undefined : entitySchema) ??
       em.config.getSchema();
-    const current = loaders.get(em);
-    if (current && current.session === session && current.schema === schema) {
-      return current.loader.load(key);
+    if (em.config.get("disableIdentityMap")) {
+      // Start detached reads immediately so MikroORM captures the current session.
+      return batch(em, property, [key], schema).then(([result]) => result);
+    }
+    let scope = loaders.get(em);
+    if (!scope || scope.session !== session || scope.schema !== schema) {
+      scope = { session, schema, fields: new Map() };
+      loaders.set(em, scope);
+    }
+    const current = scope.fields.get(property);
+    if (current) {
+      return current.load(key);
     }
 
     const assertScope = () => {
@@ -43,13 +58,13 @@ export function createRepositoryLoader<Key, Value>(
     const loader = new DataLoader<Key, Value>(
       async (keys) => {
         assertScope();
-        const result = await batch(em, keys, schema);
+        const result = await batch(em, property, keys, schema);
         assertScope();
         return result;
       },
       { cache: false },
     );
-    loaders.set(em, { session, schema, loader });
+    scope.fields.set(property, loader);
     return loader.load(key);
   };
 }

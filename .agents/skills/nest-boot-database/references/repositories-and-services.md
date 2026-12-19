@@ -56,9 +56,9 @@ Why single-table raw SQL belongs on `EntityRepository` instead of a helper Servi
 - **`load(idOrEntity)` / `loadOrFail(idOrEntity)`**: Batches concurrent primary-key reads within one manager, database session and schema. Each batch queries the database for visible rows. MikroORM still reuses managed instances for those rows. Returns `null` (or throws NestJS `NotFoundException` in `loadOrFail`) for missing records or non-UUID strings.
 - **`findOneOrFail(where, options?)`**: Standard MikroORM query with NestJS `NotFoundException` as the default `failHandler`.
 - **`chunkById(where, { limit: 500 }, async (batch) => { ... })`**: Keyset-paginated iteration (`WHERE id > lastId ORDER BY id ASC`) for bounded-memory batch jobs (`offset` and `orderBy` are intentionally excluded).
-- **`mixinLoadBy(EntityRepository<User>, "email")`**: Generates DataLoader-batched `loadByEmail` / `loadByEmailOrFail` for columns that are globally unique within the active connection/RLS view. Do not use `mixinLoadBy` for composite tenant keys like `(workspace, slug)`—use `findOne` / `findOneOrFail({ workspace, slug })` instead.
+- `loadBy("email", email)` / `loadByOrFail("email", email)` batch lookups by a scalar field unique in the active scope. TypeScript infers the non-null value type from the field, including dates, and excludes relations, collections and methods. Each field gets a separate batch. Multiple matches for one value raise an error. With `disableIdentityMap: true`, each call queries immediately. `loadBy("id", id)` shares a batch with `load(id)`, which also accepts entity instances. Use `findOne({ workspace, slug })` for composite keys.
 
-Await pending `load()` and `loadBy…()` calls before switching identities. Batches use the schema captured at enqueue time and reject if the manager or session has changed at dispatch or on completion. Use `em.fork({ session })` for a separate unit of work when changing permissions manually.
+Await pending `load()` and `loadBy()` calls before switching identities. Batches use the schema captured at enqueue time and reject if the manager or session has changed at dispatch or on completion. Use `em.fork({ session })` for a separate unit of work when changing permissions manually.
 
 ## Transactions, Locking & Explicit Join Entities
 

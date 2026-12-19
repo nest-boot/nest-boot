@@ -7,7 +7,7 @@ import { TSESLint } from "@typescript-eslint/utils";
 import rule from "./database-repository-definition.js";
 
 const dbImport =
-  'import { BaseEntity, EntityRepository, mixinLoadBy, Repository } from "@nest-boot/database";';
+  'import { BaseEntity, EntityRepository, Repository } from "@nest-boot/database";';
 const entityImport = 'import { Entity } from "@mikro-orm/decorators/legacy";';
 const nestImport = 'import { Injectable } from "@nestjs/common";';
 
@@ -62,10 +62,9 @@ typedRuleTester.run("database-repository-definition", rule, {
         code!: string;
       }
       @Repository(User)
-      class UserRepository extends mixinLoadBy(
-        mixinLoadBy(EntityRepository<User>, "email"),
-        "code",
-      ) {}
+      class UserRepository extends EntityRepository<User> {
+        findByEmail(email: string) { return this.loadBy("email", email); }
+      }
     `,
     `
       ${dbImport}
@@ -153,7 +152,7 @@ typedRuleTester.run("database-repository-definition", rule, {
         import * as nest from "@nestjs/common";
         class User extends BaseEntity { email!: string; }
         @Repository(User)
-        class UserRepository extends mixinLoadBy(EntityRepository<User>, "email") {
+        class UserRepository extends EntityRepository<User> {
           @nest.Optional() @Dependency("cache") cache?: unknown;
         }
       `,
@@ -226,16 +225,6 @@ typedRuleTester.run("database-repository-definition", rule, {
         ${dbImport}
         class User extends BaseEntity {}
         class UserRepository extends EntityRepository<User> {}
-      `,
-      errors: [{ messageId: "missingDecorator" }],
-    },
-    {
-      code: `
-        ${dbImport}
-        class User extends BaseEntity {
-          email!: string;
-        }
-        class UserRepository extends mixinLoadBy(EntityRepository<User>, "email") {}
       `,
       errors: [{ messageId: "missingDecorator" }],
     },
@@ -335,11 +324,10 @@ typedRuleTester.run("database-repository-definition", rule, {
       code: `
         ${dbImport}
         class User extends BaseEntity {}
-        class Post extends BaseEntity {
-          slug!: string;
-        }
+        class Post extends BaseEntity {}
+        function wrapRepo<T>(base: T) { return base; }
         @Repository(User)
-        class UserRepository extends mixinLoadBy(EntityRepository<Post>, "slug") {}
+        class UserRepository extends wrapRepo(EntityRepository<Post>) {}
       `,
       errors: [
         {
