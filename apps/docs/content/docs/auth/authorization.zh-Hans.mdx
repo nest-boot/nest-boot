@@ -289,7 +289,7 @@ export class Issue extends mixinWorkspace(BaseEntity) {
 
 若希望后台任务同样在严格的 PostgreSQL RLS 租户隔离下执行，且不污染父级上下文的 `EntityManager`：
 
-1. 确保当前尚未开启数据库事务（`em.setSessionContext` 不能在活跃事务中途调用）。
+1. 在事务开始前确定数据库身份。直接修改现有管理器的会话会保留旧身份下的托管实体。
 2. 使用显式的 `session` 配置（`role: "authenticated"` 并完整设置 4 个 `app.auth.*` / `app.selected.workspace.id` 变量）对当前 `EntityManager` 执行 `fork`。
 3. 在开启 `scopedEm.transactional(...)` **之前**，通过 `RequestContext.run(...)` 创建子上下文并绑定 `ctx.set(EntityManager, scopedEm)`：
 

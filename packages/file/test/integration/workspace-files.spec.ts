@@ -201,6 +201,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
       } else {
         RequestContext.delete(Workspace);
       }
+      // eslint-disable-next-line nest-boot/database-no-session-context-mutation -- Exercise file visibility across workspace changes on the same manager.
       requestEm.setSessionContext({
         role: "authenticated",
         variables: { "app.auth.workspace.id": target?.id ?? "" },

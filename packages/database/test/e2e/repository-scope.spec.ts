@@ -1,3 +1,4 @@
+/* eslint-disable nest-boot/database-no-session-context-mutation -- Exercise repository isolation when a session changes on the same manager. */
 import "reflect-metadata";
 
 import { EntityManager } from "@mikro-orm/core";

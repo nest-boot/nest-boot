@@ -289,7 +289,7 @@ Queue processors (`@nest-boot/queue`) and CLI commands (`@nest-boot/command`) ex
 
 To execute background persistence under strict PostgreSQL RLS tenant isolation without mutating the parent `EntityManager`:
 
-1. Verify that we are **not** already inside a transaction (`em.setSessionContext` cannot run mid-transaction).
+1. Choose the database identity before starting a transaction. Changing the session on an existing manager retains entities from the previous identity.
 2. Fork the contextual `EntityManager` with an explicit `session` (`role: "authenticated"` and all four `app.auth.*` / `app.selected.workspace.id` variables).
 3. Bind the forked `EntityManager` inside `RequestContext.run(...)` **before** calling `scopedEm.transactional(...)`:
 

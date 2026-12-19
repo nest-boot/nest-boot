@@ -44,10 +44,14 @@ describe("Auth services and native workspace RLS boundaries", () => {
     let foreignWorkspaceMember: WorkspaceMember;
     let foreignWorkspaceInvitation: WorkspaceInvitation;
 
-    const scoped = (workspaceId: string, userId = user.id) =>
+    const scoped = (
+      workspaceId: string,
+      userId = user.id,
+      role = "authenticated",
+    ) =>
       orm.em.fork({
         session: {
-          role: "authenticated",
+          role,
           variables: {
             "app.auth.user.id": userId,
             "app.auth.workspace.id": workspaceId,
@@ -396,10 +400,8 @@ describe("Auth services and native workspace RLS boundaries", () => {
         const em = scoped(
           scope === "foreign" ? current.id : targetWorkspace.id,
           identity === "anonymous" || identity === "member-key" ? "" : user.id,
+          identity === "anonymous" ? "anonymous" : "authenticated",
         );
-        if (identity === "anonymous") {
-          em.setSessionContext({ role: "anonymous" });
-        }
         if (scope === "deleted") {
           // Simulate deletion after authentication; foreign keys remove all children.
           await admin.nativeDelete(Workspace, targetWorkspace.id);
@@ -484,8 +486,7 @@ describe("Auth services and native workspace RLS boundaries", () => {
       });
       await admin.persist([workspace, member]).flush();
       await admin.nativeDelete(Workspace, workspace.id);
-      const em = scoped(workspace.id);
-      em.setSessionContext({ role: "anonymous" });
+      const em = scoped(workspace.id, user.id, "anonymous");
       const middleware = new AuthMiddleware(
         withAuthTestFeatures({}),
         {

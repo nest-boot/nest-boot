@@ -12,7 +12,7 @@ export function setAuthSession(
   session: SessionContext,
 ): void {
   if (!RequestContext.get(EntityManager)) {
-    // Standalone managers cannot be rebound through the request context.
+    // eslint-disable-next-line nest-boot/database-no-session-context-mutation -- Standalone managers cannot be rebound and their identity map is cleared immediately.
     em.setSessionContext(session);
     em.clear();
     return;

@@ -6,6 +6,7 @@ import databaseEntityPropertyDefiniteAssignment from "./database-entity-property
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
 import databaseNoRedundantModuleImport from "./database-no-redundant-module-import.js";
 import databaseNoRepositoryLookup from "./database-no-repository-lookup.js";
+import databaseNoSessionContextMutation from "./database-no-session-context-mutation.js";
 import databasePreferRepository from "./database-prefer-repository.js";
 import databaseRepositoryDefinition from "./database-repository-definition.js";
 import dependencyInjectionParameterName from "./dependency-injection-parameter-name.js";
@@ -30,6 +31,7 @@ export const rules: Record<
   "database-entity-property-no-spread": databaseEntityPropertyNoSpread,
   "database-no-redundant-module-import": databaseNoRedundantModuleImport,
   "database-no-repository-lookup": databaseNoRepositoryLookup,
+  "database-no-session-context-mutation": databaseNoSessionContextMutation,
   "database-prefer-repository": databasePreferRepository,
   "database-repository-definition": databaseRepositoryDefinition,
   "dependency-injection-parameter-name": dependencyInjectionParameterName,
