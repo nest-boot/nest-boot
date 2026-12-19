@@ -83,7 +83,7 @@ export class OutputFieldsFactory {
               type,
               field.directives,
             ),
-            extensions: getFieldExtensions(type, field),
+            extensions: getFieldExtensions(type, field.extensions),
           };
         }
         return fields;

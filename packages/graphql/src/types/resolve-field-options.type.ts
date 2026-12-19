@@ -1,5 +1,5 @@
+import type { Complexity } from "../decorators/complexity.decorator.js";
 import type { BaseTypeOptions } from "./base-type-options.type.js";
-import type { ComplexityCallback } from "./complexity-callback.type.js";
 
 /**
  * Interface defining options that can be passed to `@ResolveField()` decorator.
@@ -23,5 +23,5 @@ export type ResolveFieldOptions<
   /**
    * Field complexity options.
    */
-  complexity?: number | ComplexityCallback<Result>;
+  complexity?: Complexity<Result>;
 };

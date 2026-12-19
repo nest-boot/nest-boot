@@ -13,8 +13,8 @@ export const GRAPHQL_CONNECTION_METADATA = Symbol(
 /** Maximum requested page size for a Connection. */
 export const MAX_CONNECTION_PAGE_SIZE = 100;
 
-/** Scalar extension used to recover a count field's filter complexity. */
-export const COUNT_COMPLEXITY_EXTENSION = "nestBootCountComplexity";
+/** Scalar extension identifying the schema and fields used to parse a search expression. */
+export const FILTER_METADATA_EXTENSION = "nestBootFilterMetadata";
 
 /** Argument extension identifying the shared connection definition for list and count queries. */
 export const CONNECTION_DEFINITION_EXTENSION = "nestBootConnectionDefinition";

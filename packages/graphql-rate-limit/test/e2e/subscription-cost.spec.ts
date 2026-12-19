@@ -23,10 +23,8 @@ const mutate = vi.fn(() => 1);
 const refill = vi.fn();
 const resolve = vi.fn((value: number) => value);
 
-@ObjectType()
+@ObjectType({ complexity: 17 })
 class Report {
-  static readonly complexity = 17;
-
   @Field(() => String)
   title!: string;
 }
@@ -95,7 +93,7 @@ describe("subscription cost", () => {
     await app.close();
   });
 
-  it("checks the return type's static cost before opening a subscription", async () => {
+  it("checks the return type's default cost before opening a subscription", async () => {
     const response = await request(app.getHttpServer())
       .get("/graphql")
       .set("Accept", "text/event-stream")

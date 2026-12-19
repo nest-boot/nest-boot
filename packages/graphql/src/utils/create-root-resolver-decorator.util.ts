@@ -1,3 +1,4 @@
+import { Complexity } from "../decorators/complexity.decorator.js";
 import { Resolver } from "../enums/resolver.enum.js";
 import type { ResolverTypeMetadata } from "../schema-builder/interfaces/resolver-type-metadata.interface.js";
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
@@ -22,6 +23,9 @@ export function createRootResolverDecorator(
   return (target, propertyKey, descriptor) => {
     const key = String(propertyKey);
     addResolverMetadata(operation, options.name, target, key, descriptor);
+    if (options.complexity !== undefined) {
+      Complexity(options.complexity)(target, key);
+    }
     LazyMetadataStorage.store(target.constructor, () => {
       const { typeFn, options: returnTypeOptions } = reflectTypeFromMetadata({
         metadataKey: "design:returntype",
@@ -38,7 +42,6 @@ export function createRootResolverDecorator(
         returnTypeOptions,
         description: options.description,
         deprecationReason: options.deprecationReason,
-        complexity: options.complexity,
       };
       switch (operation) {
         case Resolver.QUERY:

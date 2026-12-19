@@ -1,4 +1,4 @@
-import type { ComplexityCallback } from "../types/complexity-callback.type.js";
+import type { ComplexityEstimator } from "../types/complexity-estimator.type.js";
 import type { ResolvedValue } from "../types/resolved-value.type.js";
 import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.js";
 
@@ -10,7 +10,7 @@ import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.j
  */
 export function defineComplexity<T extends ReturnTypeFuncValue>(
   _type: T,
-  callback: ComplexityCallback<ResolvedValue<NoInfer<T>>>,
-): ComplexityCallback<ResolvedValue<T>> {
+  callback: ComplexityEstimator<ResolvedValue<NoInfer<T>>>,
+): ComplexityEstimator<ResolvedValue<T>> {
   return callback;
 }

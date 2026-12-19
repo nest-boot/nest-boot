@@ -132,10 +132,10 @@ describe("GraphQLRateLimitModule - e2e", () => {
     });
   });
 
-  it("rejects negative directive costs before adding the mutation base", async () => {
+  it("rejects negative estimator costs before adding the mutation base", async () => {
     const response = await request(defaultApp.getHttpServer())
       .post("/graphql")
-      .send({ query: "mutation { updateWithDirective(weight: -1) }" })
+      .send({ query: "mutation { updateWithWeight(weight: -1) }" })
       .expect(400);
     expect(response.body).toMatchObject({
       errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
@@ -154,7 +154,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
       ["mutation { refreshSummary { title } }", 17],
       ["mutation { refreshWeightedSummary(weighted: true) { title } }", 17, 15],
       ["mutation { refreshWeightedSummary(weighted: false) { title } }", 12],
-      ["mutation { updateWithDirective(weight: 3) }", 16, 12],
+      ["mutation { updateWithWeight(weight: 3) }", 16, 12],
     ] as const) {
       const response = await http.post("/graphql").send({ query }).expect(200);
       const body = response.body as GraphQLResponse;

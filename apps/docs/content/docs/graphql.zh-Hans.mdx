@@ -116,7 +116,7 @@ Yoga 会预读部分事件，HTTP 输出缓冲区满后暂停从异步迭代器�
 
 要记录单个解析器的调用，请使用 Nest 拦截器。嵌套字段还需在 `fieldResolverEnhancers` 中启用 `"interceptors"`。
 
-启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。订阅默认使用返回类型的静态 `complexity`，可在字段上覆盖。每个通过过滤器的事件都在执行前预扣完整复杂度，与查询和变更一样独立结算。每次操作或事件只确定一次客户端 ID，退款沿用该 ID。若初始预扣被拒绝，当前事件返回 `TOO_MANY_REQUESTS` 和 `actualQueryCost: 0`，订阅保持连接。取消订阅后，服务端会丢弃等待中的事件。即使扣费或参数转换随后完成，也不会启动新的字段解析。已经执行中的 Resolver 可以完成，已成功扣除的额度会保留。
+启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。返回单个对象的订阅默认使用 `@ObjectType({ complexity })` 声明的成本，可在字段上覆盖。每个通过过滤器的事件都在执行前预扣完整复杂度，与查询和变更一样独立结算。每次操作或事件只确定一次客户端 ID，退款沿用该 ID。若初始预扣被拒绝，当前事件返回 `TOO_MANY_REQUESTS` 和 `actualQueryCost: 0`，订阅保持连接。取消订阅后，服务端会丢弃等待中的事件。即使扣费或参数转换随后完成，也不会启动新的字段解析。已经执行中的 Resolver 可以完成，已成功扣除的额度会保留。
 
 ## Schema 建模规范
 
@@ -432,14 +432,13 @@ GraphQL 在每轮参数准备或复杂度分析中最多访问 10,000 个字段�
 
 限流器按 GraphQL 执行规则合并响应键相同的选中字段。重复片段只计费一次，不同别名分别计费。`@skip` 和 `@include` 使用本次请求的变量值及默认值。对于接口和联合类型，限流器分别计算每种具体实现的完整选择集成本，按最高总额预扣。例如，两种实现的两个字段分别耗费 20、5 分和 5、20 分，子字段预扣 25 分。执行成功后按实际返回的类型和已解析字段结算。
 
-对于非 `Connection` 的普通字段，可通过 `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`、`@nest-boot/graphql-rate-limit` 的 `@Complexity({ value: 5, multipliers: ["limit"] })` 指令装饰器，或 `@nest-boot/graphql` 的 `defineComplexity(ReturnTypeClass, estimator)` 自定义计费逻辑。
+从 `@nest-boot/graphql` 导入 `Complexity`。在对象类上使用 `@ObjectType({ complexity: 5 })` 或 `@Complexity(5)`，可为返回单个该对象的字段设置默认成本。子类会继承默认值。列表字段需要单独定价。
 
-构建字段时，`GraphQLSchemaFactory.create()` 会将单个对象返回类型上的静态 `complexity` 作为默认值。显式指定的字段复杂度（包括 `0`）优先。列表字段不会继承元素的复杂度。
+`@Field`、`@ResolveField`、`@Query`、`@Mutation` 和 `@Subscription` 的 `complexity` 选项与字段上的 `@Complexity(cost)` 等效。显式成本优先于类型默认值。数字表示字段自身成本，设置为 `0` 时仍会计算子字段和 Mutation 基础成本。
 
-> **关于 `Connection` 与列表查询的两条铁律**：
->
-> 1. **切勿在返回 `Connection` 的 `@Query` 或 `@ResolveField` 上添加 `@Complexity`**：`ConnectionBuilder` 已通过 `defineComplexity` 自动注册了“执行前预扣 + 执行后按 `edges.length` 退还差额”的专用估算器，手动叠加 `@Complexity` 会覆盖该机制并导致未命中的空余额度无法退还。
-> 2. **切勿在列表页查询中嵌套 1:N 子连接**：例如在 `issues(first: 30)` 内部嵌套请求 `comments(first: 20)`，会将子连接预估复杂度乘以 `30` 倍，瞬间击穿 `maxComplexity: 1000` 上限并触发 `TOO_MANY_REQUESTS`。1:N 子连接应仅在单资源详情页按需请求。
+需要按参数计费时，传入估算函数。预扣阶段使用展开后的 `args`，并在返回值中计入 `childComplexity`。结算阶段可通过 `resolved.result` 读取实际结果，此时只计算当前字段，子字段会单独结算。可用 `defineComplexity(ReturnType, estimator)` 复用带类型推断的估算函数。
+
+`Connection` 和 `Count` 已声明默认估算函数。覆盖它们会替换内置的筛选、分页或退款逻辑。在 `issues(first: 30)` 中嵌套 `comments(first: 20)` 会将内层连接的预估成本乘以 30。接近预算上限时，可在详情页按需加载评论。
 
 ### `extensions.cost` 响应结构
 

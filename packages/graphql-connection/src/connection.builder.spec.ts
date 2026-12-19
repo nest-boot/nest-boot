@@ -21,9 +21,13 @@ import { GRAPHQL_CONNECTION_METADATA } from "./graphql-connection.constants.js";
 import type {
   ConnectionFieldOptions,
   ConnectionMetadata,
+  ConnectionResult,
 } from "./interfaces/index.js";
-import { Count, PageInfo } from "./objects/index.js";
+import { PageInfo } from "./objects/index.js";
+import { countComplexity } from "./utils/count-complexity.util.js";
+import { createConnectionComplexity } from "./utils/create-connection-complexity.util.js";
 import { createOrder } from "./utils/create-order.util.js";
+import { getConnectionMetadata } from "./utils/get-connection-metadata.util.js";
 
 interface BuilderBook {
   id: string;
@@ -76,15 +80,19 @@ describe("ConnectionBuilder", () => {
       .addField({ field: "title", type: "string", filterable: true })
       .addField({ field: "id", type: "string", sortable: true })
       .build();
+    const estimate = createConnectionComplexity(
+      getConnectionMetadata(Connection),
+    );
+    type Context = FieldComplexityEstimatorArgs<ConnectionResult<CostBook>>;
     const cost = (
       args: Record<string, unknown>,
-      resolved?: FieldComplexityEstimatorArgs["resolved"],
+      resolved?: Context["resolved"],
     ) =>
-      Connection.complexity({
+      estimate({
         args,
         childComplexity: 1,
         resolved,
-      } as FieldComplexityEstimatorArgs);
+      } as Context);
 
     expect(cost({ first: 10 })).toBe(22);
     expect(
@@ -122,7 +130,7 @@ describe("ConnectionBuilder", () => {
         },
       });
       expect(
-        Count.complexity({
+        countComplexity({
           args: { query: "title:book", filter: { title: { $ne: "other" } } },
           childComplexity: 5,
           field: queryType.getFields().booksCount,

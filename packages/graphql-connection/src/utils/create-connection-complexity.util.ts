@@ -1,7 +1,4 @@
-import type {
-  ComplexityEstimator,
-  FieldComplexityEstimatorArgs,
-} from "@nest-boot/graphql";
+import type { ComplexityEstimator } from "@nest-boot/graphql";
 
 import type {
   ConnectionMetadata,
@@ -21,12 +18,8 @@ export function createConnectionComplexity<Entity extends object>(
     ConnectionMetadata<Entity>,
     "fieldOptionsMap" | "filterQuerySchema"
   >,
-): ComplexityEstimator {
-  return ({
-    args,
-    childComplexity,
-    resolved,
-  }: FieldComplexityEstimatorArgs<ConnectionResult<Entity>>) => {
+): ComplexityEstimator<ConnectionResult<Entity>> {
+  return ({ args, childComplexity, resolved }) => {
     const pagination = resolveConnectionPagination(args);
     if ("error" in pagination) {
       return 0;
