@@ -32,7 +32,7 @@ class Author extends BaseEntity {
 @ObjectType()
 class Book extends BaseEntity {
   @HideField()
-  author!: Ref<Author>;
+  author!: Ref<Author> | null;
 }
 
 let orm: MikroORM<PgliteDriver>;
@@ -50,7 +50,12 @@ beforeAll(async () => {
         class: Book,
         extends: BaseEntity,
         properties: {
-          author: { kind: "m:1", entity: () => Author, ref: true },
+          author: {
+            kind: "m:1",
+            entity: () => Author,
+            ref: true,
+            nullable: true,
+          },
         },
       }),
     ],
@@ -63,9 +68,9 @@ beforeAll(async () => {
   );
   await em.insertMany(
     Book,
-    [1, 2, 1, 3, 2].map((author, i) => ({
+    [1, 2, 1, 3, 2, null].map((author, i) => ({
       id: fixtureId(i + 1),
-      author: fixtureId(author),
+      author: author === null ? null : fixtureId(author),
     })),
   );
 });
@@ -125,7 +130,7 @@ it("keeps default ID pagination without publishing an empty order enum", async (
     expect(args).not.toContain("orderBy");
     expect(schema.getType("BookOrderField")).toBeUndefined();
     let after: string | null = null;
-    for (const id of [5, 4]) {
+    for (const id of [6, 5]) {
       const result = await graphql({
         schema,
         source:
@@ -157,7 +162,8 @@ it("traverses a Ref sort path exactly once per book, including ties and nulls", 
     await module.init();
     const schema = module.get(GraphQLSchemaHost).schema;
     const execute = vi.spyOn(orm.em.getConnection(), "execute");
-    const ascending = [2, 5, 1, 3, 4].map(fixtureId);
+    // A missing author and an author without a name share the same null sort key.
+    const ascending = [2, 5, 1, 3, 4, 6].map(fixtureId);
     await fc.assert(
       fc.property(
         fc.constantFrom(OrderDirection.ASC, OrderDirection.DESC),
@@ -205,7 +211,9 @@ it("traverses a Ref sort path exactly once per book, including ties and nulls", 
         numRuns: 16,
         examples: [
           [OrderDirection.ASC, false, 1],
-          [OrderDirection.DESC, true, 2],
+          [OrderDirection.ASC, true, 2],
+          [OrderDirection.DESC, false, 2],
+          [OrderDirection.DESC, true, 1],
         ],
       },
     );
