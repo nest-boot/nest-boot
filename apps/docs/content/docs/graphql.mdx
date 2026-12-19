@@ -323,14 +323,17 @@ For a Nest `HttpException`, Nest Boot uses the name of the status returned by `g
 
 For a domain code, import `GraphQLError` from `graphql` and throw it from a resolver or return it from an application exception filter. For example, `new GraphQLError("Project not found", { extensions: { code: "PROJECT_NOT_FOUND" } })` exposes the code to clients.
 
-Yoga handles HTTP status independently of `extensions.code`. A code such as `FORBIDDEN` alone can accompany HTTP 200. Set `extensions.http.status` to request a specific status. Yoga uses the HTTP metadata for the response and omits it from the JSON error. When a Nest HTTP exception stops context creation or argument preparation before execution, Nest Boot supplies the status from `getStatus()`. Errors during field execution normally return HTTP 200, including when only part of the operation succeeds.
+Use HTTP status to indicate whether the server could process the request. Read `errors[].extensions.code` to identify individual failures, including on HTTP 200. For authentication and authorization, throw `UnauthorizedException` and `ForbiddenException` from `@nestjs/common`.
 
-| Error class from `@nest-boot/graphql` | `extensions.code`     | Explicit HTTP status |
-| ------------------------------------- | --------------------- | -------------------- |
-| `GraphQLBadUserInputError`            | `"BAD_USER_INPUT"`    | None                 |
-| `GraphQLUnauthenticatedError`         | `"UNAUTHENTICATED"`   | None                 |
-| `GraphQLForbiddenError`               | `"FORBIDDEN"`         | None                 |
-| `GraphQLTooManyRequestsError`         | `"TOO_MANY_REQUESTS"` | `429`                |
+| Failure                                                                                 | HTTP status                    | `extensions.code`                                  |
+| --------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------- |
+| Context or argument preparation rejects the entire operation with a Nest HTTP exception | `getStatus()`, e.g. 401 or 403 | `UNAUTHORIZED` or `FORBIDDEN` for those exceptions |
+| `GraphQLBadUserInputError` prevents execution                                           | 400                            | `BAD_USER_INPUT`                                   |
+| The rate limiter rejects the request with `GraphQLTooManyRequestsError`                 | 429                            | `TOO_MANY_REQUESTS`                                |
+| A resolver or field guard denies access                                                 | 200                            | `UNAUTHORIZED` or `FORBIDDEN`                      |
+| A field rejects input with `GraphQLBadUserInputError`                                   | 200                            | `BAD_USER_INPUT`                                   |
+
+Yoga preserves partial results. A GraphQL code alone does not set an HTTP status. Use `extensions.http.status` and `extensions.http.headers` to explicitly control the whole response. Yoga omits this metadata from serialized errors. Once an SSE stream opens, errors travel in events and cannot change the HTTP status.
 
 ### Configuring Resolvers (`createDynamicResolver`)
 

@@ -7,6 +7,7 @@ import {
 import * as fc from "fast-check";
 import { GraphQLError, Source } from "graphql";
 
+import { GraphQLBadUserInputError } from "../errors/graphql-bad-user-input.error.js";
 import { createMaskError } from "./create-mask-error.util.js";
 
 it.each([
@@ -113,30 +114,61 @@ it("preserves explicit resolver messages and hides private causes at any field p
   );
 });
 
-it("preserves source locations and explicit HTTP status when masking a field failure", () => {
+it.each([undefined, new Error("private")])(
+  "preserves source locations and explicit HTTP status when masking a field failure (cause=%s)",
+  (cause) => {
+    const mask = createMaskError(false, new WeakSet());
+    const error = new GraphQLError("private", {
+      cause,
+      path: ["value"],
+      source: new Source("{ value }"),
+      positions: [2],
+      extensions: { http: { status: 503 } },
+    });
+    expect(createMaskError(true, new WeakSet())(error).message).toBe("private");
+    expect(mask(error)).toMatchObject({
+      message: "Internal server error",
+      locations: [{ line: 1, column: 3 }],
+      extensions: { http: { status: 503 } },
+      path: ["value"],
+    });
+  },
+);
+
+it("adds a request status without mutating the input error or overriding explicit HTTP options", () => {
   const mask = createMaskError(false, new WeakSet());
-  const error = new GraphQLError("private", {
-    cause: new Error("private"),
-    path: ["value"],
-    source: new Source("{ value }"),
-    positions: [2],
-    extensions: { http: { status: 503 } },
+  const input = new GraphQLBadUserInputError("Invalid selection");
+  expect(mask(input)).toMatchObject({
+    extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
   });
-  expect(createMaskError(true, new WeakSet())(error).message).toBe("private");
+  expect(input.extensions).toEqual({ code: "BAD_USER_INPUT" });
+  input.extensions.http = { status: 422 };
+  expect(mask(input)).toBe(input);
+});
+
+it("keeps explicit Yoga response options when masking a wrapped Nest exception", () => {
+  const mask = createMaskError(false, new WeakSet());
+  const http = { status: 503, headers: { "retry-after": "30" } };
+  const error = new GraphQLError("private", {
+    cause: new InternalServerErrorException("private"),
+    extensions: { http },
+  });
   expect(mask(error)).toMatchObject({
     message: "Internal server error",
-    locations: [{ line: 1, column: 3 }],
-    extensions: { http: { status: 503 } },
-    path: ["value"],
+    extensions: { code: "INTERNAL_SERVER_ERROR", http },
   });
 });
 
 it("defers unexpected context errors to Yoga and preserves the status for Nest failures", () => {
   const mask = createMaskError(false, new WeakSet());
-  expect(mask(new Error("private"))).toMatchObject({
+  const failure = mask(new Error("private"));
+  expect(JSON.stringify(failure)).not.toContain("private");
+  expect(failure).toMatchObject({
     message: "Internal server error",
     extensions: { code: "INTERNAL_SERVER_ERROR" },
   });
+  const invalid = new GraphQLError("Invalid document");
+  expect(mask(invalid)).toBe(invalid);
   const denied = new GraphQLError("Denied", {
     extensions: { code: "FORBIDDEN" },
   });

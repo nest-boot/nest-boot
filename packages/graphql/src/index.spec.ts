@@ -2,9 +2,7 @@ import { GraphQLError } from "graphql";
 
 import {
   GraphQLBadUserInputError,
-  GraphQLForbiddenError,
   GraphQLTooManyRequestsError,
-  GraphQLUnauthenticatedError,
 } from "./index.js";
 
 describe("GraphQL error classes", () => {
@@ -31,28 +29,4 @@ describe("GraphQL error classes", () => {
     expect(error.message).toBe("Invalid page size");
     expect(error.extensions).toEqual({ code: "BAD_USER_INPUT" });
   });
-
-  it.each([
-    {
-      ErrorClass: GraphQLForbiddenError,
-      code: "FORBIDDEN",
-      defaultMessage: "Forbidden",
-    },
-    {
-      ErrorClass: GraphQLUnauthenticatedError,
-      code: "UNAUTHENTICATED",
-      defaultMessage: "Unauthenticated",
-    },
-  ])(
-    "exposes a $code GraphQL error",
-    ({ ErrorClass, code, defaultMessage }) => {
-      const error = new ErrorClass();
-
-      expect(error).toBeInstanceOf(GraphQLError);
-      expect(error.name).toBe(ErrorClass.name);
-      expect(error.message).toBe(defaultMessage);
-      expect(error.extensions).toEqual({ code });
-      expect(new ErrorClass("Access denied").message).toBe("Access denied");
-    },
-  );
 });

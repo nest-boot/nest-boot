@@ -1,4 +1,5 @@
 import {
+  GraphQLBadUserInputError,
   GraphQLModule,
   type GraphQLModuleOptions,
   ObjectType,
@@ -111,11 +112,19 @@ async function start(options: GraphQLModuleOptions) {
         "content-type": "application/json",
         accept: sse ? "text/event-stream" : "application/json",
       },
-      body: JSON.stringify({
-        query,
-      }),
+      body: JSON.stringify({ query }),
     });
   return { app, send };
+}
+
+/**
+ * @param text - Yoga SSE response body.
+ * @returns The first GraphQL result before the completion event.
+ */
+function firstEvent(text: string): unknown {
+  const frame = text.split("\n").find((line) => line.startsWith("data: {"));
+  assert(frame);
+  return JSON.parse(frame.slice("data: ".length));
 }
 
 describe("schema access by environment", () => {
@@ -220,28 +229,22 @@ it.each([
 ])(
   "returns an application plugin response ($status) without opening the source",
   async ({ status, result }) => {
+    const response =
+      status === 403
+        ? {
+            errors: [
+              new GraphQLError("Denied", { extensions: { http: { status } } }),
+            ],
+          }
+        : { data: result.data };
     const { app, send } = await start({
       plugins: [
         {
           onExecute({ setResultAndStopExecution }) {
-            setResultAndStopExecution(
-              status === 403
-                ? {
-                    errors: [
-                      new GraphQLError("Denied", {
-                        extensions: { http: { status } },
-                      }),
-                    ],
-                  }
-                : { data: result.data },
-            );
+            setResultAndStopExecution(response);
           },
           onSubscribe({ setResultAndStopExecution }) {
-            setResultAndStopExecution(
-              status === 403
-                ? { errors: [new GraphQLError("Denied")] }
-                : { data: result.data },
-            );
+            setResultAndStopExecution(response);
           },
         },
       ],
@@ -249,7 +252,10 @@ it.each([
     try {
       const http = await send(false);
       expect.soft(http.status).toBe(status);
-      const event = await (await send(true)).text();
+      expect.soft(await http.json()).toEqual(result);
+      const stream = await send(true);
+      expect.soft(stream.status).toBe(status);
+      const event = await stream.text();
       expect.soft(event).toContain(JSON.stringify(result));
       expect(event).toContain("event: complete");
       expect(open).not.toHaveBeenCalled();
@@ -265,6 +271,13 @@ it.each([
     status: 500,
     code: "INTERNAL_SERVER_ERROR",
     message: "Internal server error",
+  },
+  {
+    debug: true,
+    error: new Error("setup failed"),
+    status: 500,
+    code: "INTERNAL_SERVER_ERROR",
+    message: "setup failed",
   },
   {
     error: new GraphQLError("Public failure", {
@@ -289,6 +302,12 @@ it.each([
     message: "Conflict",
   },
   {
+    error: new GraphQLBadUserInputError("Invalid input"),
+    status: 400,
+    code: "BAD_USER_INPUT",
+    message: "Invalid input",
+  },
+  {
     error: new UnauthorizedException("Sign in"),
     status: 401,
     code: "UNAUTHORIZED",
@@ -296,8 +315,9 @@ it.each([
   },
 ])(
   "maps context failure $message consistently before execution ($status)",
-  async ({ error, status, code, message }) => {
+  async ({ debug = false, error, status, code, message }) => {
     const { app, send } = await start({
+      debug,
       context: async () => {
         throw error;
       },
@@ -305,12 +325,17 @@ it.each([
     try {
       const http = await send(false);
       expect.soft(http.status).toBe(status);
-      const result = { errors: [{ message, extensions: { code } }] };
-      expect.soft(await http.json()).toEqual(result);
       const response = await send(true);
       expect.soft(response.status).toBe(status);
       const event = await response.text();
-      expect.soft(event).toContain(JSON.stringify(result));
+      for (const body of [await http.json(), firstEvent(event)]) {
+        const result = { errors: [{ message, extensions: { code } }] };
+        if (debug) {
+          expect(body).toMatchObject(result);
+        } else {
+          expect(body).toEqual(result);
+        }
+      }
       expect(event).toContain("event: complete");
       expect(open).not.toHaveBeenCalled();
     } finally {
@@ -338,10 +363,7 @@ it.each([
         expect(JSON.stringify(body)).not.toContain("private details");
         expect(text).not.toContain("private details");
       }
-      const frame = text.split("\n").find((line) => line.startsWith("data: {"));
-      assert(frame);
-      const event: unknown = JSON.parse(frame.slice("data: ".length));
-      for (const result of [body, event]) {
+      for (const result of [body, firstEvent(text)]) {
         expect(result).toMatchObject({
           errors: expect.arrayContaining([
             expect.objectContaining({
@@ -396,18 +418,11 @@ it("masks serialization errors but preserves explicit GraphQL and validation err
 it.each([false, true])(
   "propagates a Yoga plugin rejection before execution (sse=%s)",
   async (sse) => {
-    const failure = new GraphQLError("plugin rejected");
+    const reject = () => {
+      throw new GraphQLError("plugin rejected");
+    };
     const { app, send } = await start({
-      plugins: [
-        {
-          onSubscribe() {
-            throw failure;
-          },
-          onExecute() {
-            throw failure;
-          },
-        },
-      ],
+      plugins: [{ onSubscribe: reject, onExecute: reject }],
     });
     try {
       const response = await send(sse);
@@ -418,29 +433,6 @@ it.each([false, true])(
     }
   },
 );
-
-it("keeps HTTP 500 for context failures while debugging", async () => {
-  const { app, send } = await start({
-    debug: true,
-    context: () => {
-      throw new Error("setup failed");
-    },
-  });
-  try {
-    const response = await send(false);
-    expect(response.status).toBe(500);
-    expect(await response.json()).toMatchObject({
-      errors: [
-        {
-          message: "setup failed",
-          extensions: { code: "INTERNAL_SERVER_ERROR" },
-        },
-      ],
-    });
-  } finally {
-    await app.close();
-  }
-});
 
 it("reports missing required variables to both HTTP and SSE", async () => {
   const { app, send } = await start({});

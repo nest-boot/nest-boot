@@ -4,9 +4,7 @@ import { setImmediate } from "node:timers/promises";
 
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
-  GraphQLForbiddenError,
   GraphQLModule,
-  GraphQLUnauthenticatedError,
   Int,
   Mutation,
   Plugin,
@@ -14,7 +12,11 @@ import {
   Resolver,
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
-import { Module } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Module,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { getOperationAST, GraphQLError } from "graphql";
 import request from "supertest";
@@ -200,17 +202,23 @@ it.each([
 );
 
 it.each([
-  [new GraphQLUnauthenticatedError(), 200],
-  [new GraphQLForbiddenError(), 200],
+  [new UnauthorizedException(), 401, "UNAUTHORIZED"],
+  [new ForbiddenException(), 403, "FORBIDDEN"],
+  [
+    new GraphQLError("Invalid", { extensions: { code: "BAD_USER_INPUT" } }),
+    200,
+    "BAD_USER_INPUT",
+  ],
   [
     new GraphQLError("Denied", {
       extensions: { code: "FORBIDDEN", http: { status: 409 } },
     }),
     409,
+    "FORBIDDEN",
   ],
 ] as const)(
   "lets Yoga choose the status of a rejected operation for %s",
-  async (error, status) => {
+  async (error, status, code) => {
     const driver = new MemoryGraphQLRateLimitDriver();
     const adjust = vi.spyOn(driver, "adjust");
     const module = await Test.createTestingModule({
@@ -237,7 +245,7 @@ it.each([
         .send({ query: "mutation { increment }" })
         .expect(status);
       expect(response.body).toMatchObject({
-        errors: [{ extensions: { code: error.extensions.code } }],
+        errors: [{ extensions: { code } }],
       });
       expect(adjust).not.toHaveBeenCalled();
       expect(write).not.toHaveBeenCalled();

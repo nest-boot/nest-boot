@@ -3,6 +3,7 @@ import {
   CONTEXT,
   Context,
   Field,
+  GraphQLBadUserInputError,
   GraphQLModule,
   ObjectType,
   Plugin,
@@ -93,6 +94,11 @@ class RequestResolver {
   @Query(() => String)
   requestId(@Context("req") req: Request) {
     return req.headers["x-request-id"];
+  }
+
+  @Query(() => String, { nullable: true })
+  invalidInput(): string {
+    throw new GraphQLBadUserInputError("Invalid value");
   }
 
   @Query(() => String)
@@ -194,6 +200,17 @@ describe("Yoga requests", () => {
       });
     },
   );
+
+  it("preserves partial data when a field rejects its input", async () => {
+    const response = await post("{ requestId invalidInput }");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: { requestId: "test", invalidInput: null },
+      errors: [
+        { path: ["invalidInput"], extensions: { code: "BAD_USER_INPUT" } },
+      ],
+    });
+  });
 
   it("honors an explicit resolver HTTP status", async () => {
     const execution = await post("{ restricted }");

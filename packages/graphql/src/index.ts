@@ -21,9 +21,7 @@ export { Root } from "./decorators/root.decorator.js";
 export { Scalar } from "./decorators/scalar.decorator.js";
 export { Subscription } from "./decorators/subscription.decorator.js";
 export { GraphQLBadUserInputError } from "./errors/graphql-bad-user-input.error.js";
-export { GraphQLForbiddenError } from "./errors/graphql-forbidden.error.js";
 export { GraphQLTooManyRequestsError } from "./errors/graphql-too-many-requests.error.js";
-export { GraphQLUnauthenticatedError } from "./errors/graphql-unauthenticated.error.js";
 export { GqlArgumentsHost } from "./gql-arguments-host.js";
 export { GqlExecutionContext } from "./gql-execution-context.js";
 export {

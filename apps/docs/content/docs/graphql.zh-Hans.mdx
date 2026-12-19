@@ -323,14 +323,17 @@ export class IssueResolver {
 
 需要业务错误码时，从 `graphql` 导入 `GraphQLError`，在 Resolver 中抛出，或在应用的异常过滤器中返回。例如，`new GraphQLError("Project not found", { extensions: { code: "PROJECT_NOT_FOUND" } })` 会将业务码传给客户端。
 
-Yoga 独立处理 HTTP 状态码。仅设置 `extensions.code` 为 `FORBIDDEN` 时，响应仍可能是 HTTP 200。要指定状态码，请设置 `extensions.http.status`。Yoga 会将 HTTP 元数据用于响应，并从 JSON 错误中移除它。若 Nest HTTP 异常在创建上下文或执行前准备参数时中止请求，Nest Boot 会将 `getStatus()` 返回的状态码传给 Yoga。字段执行阶段的错误通常返回 HTTP 200，包括部分字段成功的情况。
+HTTP 状态码表示服务器能否处理整个请求，`errors[].extensions.code` 表示具体错误。即使收到 HTTP 200，客户端也应检查 `errors`。认证和权限检查直接使用 `@nestjs/common` 的 `UnauthorizedException` 和 `ForbiddenException`。
 
-| `@nest-boot/graphql` 错误类   | `extensions.code`     | 显式 HTTP 状态码 |
-| ----------------------------- | --------------------- | ---------------- |
-| `GraphQLBadUserInputError`    | `"BAD_USER_INPUT"`    | 未指定           |
-| `GraphQLUnauthenticatedError` | `"UNAUTHENTICATED"`   | 未指定           |
-| `GraphQLForbiddenError`       | `"FORBIDDEN"`         | 未指定           |
-| `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`            |
+| 失败场景                                            | HTTP 状态码                    | `extensions.code`                    |
+| --------------------------------------------------- | ------------------------------ | ------------------------------------ |
+| 创建上下文或准备参数时，Nest HTTP 异常中止整次操作  | `getStatus()`，例如 401 或 403 | 分别为 `UNAUTHORIZED` 或 `FORBIDDEN` |
+| `GraphQLBadUserInputError` 在执行前拒绝整个请求     | 400                            | `BAD_USER_INPUT`                     |
+| 限流插件通过 `GraphQLTooManyRequestsError` 拒绝请求 | 429                            | `TOO_MANY_REQUESTS`                  |
+| Resolver 或字段守卫拒绝访问                         | 200                            | `UNAUTHORIZED` 或 `FORBIDDEN`        |
+| 字段执行时抛出 `GraphQLBadUserInputError`           | 200                            | `BAD_USER_INPUT`                     |
+
+Yoga 会保留成功字段的数据。单独设置 GraphQL 错误码不会指定 HTTP 状态。需要显式控制整个响应时，使用 `extensions.http.status` 和 `extensions.http.headers`。Yoga 会从序列化后的错误中移除这些元数据。SSE 流建立后，错误通过事件传递，HTTP 状态码保持不变。
 
 ### 配置 Resolver 类装饰器（`createDynamicResolver`）
 

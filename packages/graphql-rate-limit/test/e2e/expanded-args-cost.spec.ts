@@ -401,7 +401,7 @@ it("prepares only selected fields and rejects a whole mutation before its first 
     prepare.mockRejectedValueOnce(
       new GraphQLBadUserInputError("Invalid saved filter"),
     );
-    const invalid = await post(false).expect(200);
+    const invalid = await post(false).expect(400);
     expect(invalid.body).toMatchObject({
       errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
     });
