@@ -120,6 +120,8 @@ With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` wit
 
 > **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and static enum member.
 
+With `@Resolver(() => Book)`, Nest Boot calls the type function once during registration to read the schema name and calls it again when building the schema. Keep the function free of side effects. For list fields, specify the item type with `@Field(() => [Book])` because TypeScript only records `Array` at runtime.
+
 ### Registering Enums
 
 Export the enum and its documentation together in `enums/<stem>.enum.ts`. Register the definition in the owning module with `GraphQLModule.forFeature()`.

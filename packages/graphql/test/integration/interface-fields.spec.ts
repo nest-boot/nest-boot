@@ -32,6 +32,9 @@ abstract class Restricted extends Document {
 @ObjectType({ implements: [Document, Restricted] })
 class Invoice {}
 
+@ObjectType()
+class CreditNote extends Invoice {}
+
 @ObjectType({ implements: [Restricted, Document] })
 class Receipt {}
 
@@ -39,7 +42,7 @@ class Receipt {}
 class DocumentsResolver {
   @Query(() => [Restricted])
   documents() {
-    return [new Invoice(), new Receipt()].map((item) =>
+    return [new Invoice(), new Receipt(), new CreditNote()].map((item) =>
       Object.assign(item, { author: "Ada" }),
     );
   }
@@ -49,7 +52,7 @@ it("uses the more specific interface field metadata in either declaration order"
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLModule.forFeature({ types: [Invoice, Receipt] }),
+      GraphQLModule.forFeature({ types: [Invoice, Receipt, CreditNote] }),
     ],
     providers: [DocumentsResolver],
   }).compile();
@@ -64,7 +67,7 @@ it("uses the more specific interface field metadata in either declaration order"
     expect(restricted?.astNode?.directives?.map((d) => d.name.value)).toEqual([
       "resource",
     ]);
-    for (const name of ["Invoice", "Receipt"]) {
+    for (const name of ["Invoice", "Receipt", "CreditNote"]) {
       const type = schema.getType(name);
       assert(isObjectType(type));
       expect(type.getFields().author).toMatchObject({
@@ -81,6 +84,7 @@ it("uses the more specific interface field metadata in either declaration order"
         documents: [
           { __typename: "Invoice", author: "Ada" },
           { __typename: "Receipt", author: "Ada" },
+          { __typename: "CreditNote", author: "Ada" },
         ],
       },
     });

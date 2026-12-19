@@ -25,6 +25,12 @@ export function reflectTypeFromMetadata(
   } = reflectOptions;
 
   const options = { ...typeOptions };
+  if (explicitTypeFn) {
+    return {
+      typeFn: createWrappedExplicitTypeFn(explicitTypeFn, options),
+      options,
+    };
+  }
   const reflectedType: Type<unknown>[] | Type<unknown> = Reflect.getMetadata(
     metadataKey,
     prototype,
@@ -36,30 +42,14 @@ export function reflectTypeFromMetadata(
     index ?? 0,
   );
   const isNotAllowed = implicitType && NOT_ALLOWED_TYPES.includes(implicitType);
-  if (!explicitTypeFn && (!implicitType || isNotAllowed)) {
+  if (!implicitType || isNotAllowed) {
     throw new UndefinedTypeError(
       prototype.constructor.name,
       propertyKey,
       index,
     );
   }
-  if (explicitTypeFn) {
-    return {
-      typeFn: createWrappedExplicitTypeFn(explicitTypeFn, options),
-      options,
-    };
-  }
-  return {
-    typeFn: () => implicitType,
-    options:
-      implicitType === Array
-        ? {
-            ...options,
-            isArray: true,
-            arrayDepth: 1,
-          }
-        : options,
-  };
+  return { typeFn: () => implicitType, options };
 }
 
 /**

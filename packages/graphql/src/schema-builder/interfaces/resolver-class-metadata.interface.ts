@@ -5,5 +5,4 @@ export interface ResolverClassMetadata {
   target: Abstract<object>;
   typeFn: (of?: undefined) => Type<unknown> | Abstract<object>;
   isAbstract?: boolean;
-  parent?: ResolverClassMetadata;
 }

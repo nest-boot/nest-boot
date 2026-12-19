@@ -5,7 +5,8 @@ import { GraphQLFieldConfigMap, GraphQLObjectType } from "graphql";
 import type { BuildSchemaOptions } from "../../interfaces/build-schema-options.interface.js";
 import { MultipleFieldsWithSameNameError } from "../errors/multiple-fields-with-same-name.error.js";
 import type { ResolverTypeMetadata } from "../interfaces/resolver-type-metadata.interface.js";
-import type { FieldsFactory } from "../types/fields-factory.type.js";
+import { TypeDefinitionsStorage } from "../storages/type-definitions.storage.js";
+import { TypeMetadataStorage } from "../storages/type-metadata.storage.js";
 import { getFieldExtensions } from "../utils/get-field-extensions.util.js";
 import { ArgsFactory } from "./args.factory.js";
 import { AstDefinitionNodeFactory } from "./ast-definition-node.factory.js";
@@ -14,38 +15,49 @@ import { OutputTypeFactory } from "./output-type.factory.js";
 @Injectable()
 export class RootTypeFactory {
   constructor(
+    private readonly typeDefinitionsStorage: TypeDefinitionsStorage,
     private readonly outputTypeFactory: OutputTypeFactory,
     private readonly argsFactory: ArgsFactory,
     private readonly astDefinitionNodeFactory: AstDefinitionNodeFactory,
   ) {}
 
-  public create(
-    typeRefs: Abstract<object>[],
-    resolversMetadata: ResolverTypeMetadata[],
-    objectTypeName: "Subscription" | "Mutation" | "Query",
-    options: BuildSchemaOptions,
-    fieldsFactory: FieldsFactory = (handlers) =>
-      this.generateFields(handlers, options, objectTypeName),
-  ): GraphQLObjectType | undefined {
-    const handlers = typeRefs
-      ? resolversMetadata.filter((query) => typeRefs.includes(query.target))
-      : resolversMetadata;
+  create(resolvers: Abstract<object>[], options: BuildSchemaOptions) {
+    const active = new Set(resolvers);
+    const root = (name: string, metadata: ResolverTypeMetadata[]) => {
+      const handlers = metadata.filter(({ target }) => active.has(target));
+      if (handlers.length) {
+        return new GraphQLObjectType({
+          name,
+          fields: this.generateFields(handlers, options, name),
+        });
+      }
+    };
 
-    if (handlers.length === 0) {
-      return;
+    const mutation = root(
+      "Mutation",
+      TypeMetadataStorage.getMutationsMetadata(),
+    );
+    const query = root("Query", TypeMetadataStorage.getQueriesMetadata());
+    if (query) {
+      // Mutation payloads can reference the query root with @Field(() => "Query").
+      this.typeDefinitionsStorage.addRootType(query);
     }
-    return new GraphQLObjectType({
-      name: objectTypeName,
-      fields: fieldsFactory(handlers, options),
-    });
+    return {
+      mutation,
+      query,
+      subscription: root(
+        "Subscription",
+        TypeMetadataStorage.getSubscriptionsMetadata(),
+      ),
+    };
   }
 
-  generateFields<T = any, U = any>(
+  private generateFields(
     handlers: ResolverTypeMetadata[],
     options: BuildSchemaOptions,
     objectTypeName: string,
-  ): GraphQLFieldConfigMap<T, U> {
-    const fieldConfigMap: GraphQLFieldConfigMap<T, U> = {};
+  ): GraphQLFieldConfigMap<unknown, unknown> {
+    const fieldConfigMap: GraphQLFieldConfigMap<unknown, unknown> = {};
     const declaringClassByKey = new Map<string, Abstract<object>>();
 
     handlers
@@ -78,7 +90,6 @@ export class RootTypeFactory {
         fieldConfigMap[key] = {
           type,
           args: this.argsFactory.create(handler.methodArgs ?? [], options),
-          resolve: undefined,
           description: handler.description,
           deprecationReason: handler.deprecationReason,
           /**
