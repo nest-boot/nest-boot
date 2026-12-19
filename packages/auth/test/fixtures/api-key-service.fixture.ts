@@ -120,6 +120,7 @@ export function createService(
       execute: vi.fn().mockResolvedValue({ updatedAt: new Date() }),
     };
   const em = {
+    clear: vi.fn(),
     setSessionContext: vi.fn(),
     getContext: vi.fn().mockReturnThis(),
     getSessionContext:

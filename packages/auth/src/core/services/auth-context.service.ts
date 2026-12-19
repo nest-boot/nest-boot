@@ -34,6 +34,7 @@ import { UserRepository } from "../repositories/user.repository.js";
 import { buildRequestAbility } from "../utils/build-request-ability.util.js";
 import { clearAuthenticationContext } from "../utils/clear-authentication-context.util.js";
 import { isUserBanned } from "../utils/is-user-banned.util.js";
+import { setAuthSession } from "../utils/set-auth-session.util.js";
 
 /**
  * Internal coordinator synchronizing request identity, database RLS scope, CASL ability,
@@ -102,7 +103,7 @@ export class AuthContextService {
     }
     this.assign(identity);
     const derived = this.syncContextScope();
-    this.requestManager.setSessionContext(this.databaseScope(derived));
+    setAuthSession(this.requestManager, this.databaseScope(derived));
     RequestContext.set(AuthAbility, buildRequestAbility(this.options, derived));
   }
 
@@ -127,7 +128,7 @@ export class AuthContextService {
             ([key, value]) => current.variables?.[key] !== value,
           ))
       ) {
-        this.requestManager.setSessionContext(scope);
+        setAuthSession(this.requestManager, scope);
       }
       RequestContext.set(
         AuthAbility,
@@ -153,10 +154,7 @@ export class AuthContextService {
   /** Clears all request authentication state and resets database RLS to anonymous. */
   clear(): void {
     if (RequestContext.isActive()) {
-      if (!RequestContext.get(EntityManager)) {
-        RequestContext.set(EntityManager, this.requestManager);
-      }
-      clearAuthenticationContext();
+      clearAuthenticationContext(this.requestManager);
     }
   }
 

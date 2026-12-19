@@ -13,11 +13,11 @@ import {
   wrap,
 } from "@mikro-orm/core";
 import { SqlEntityRepository } from "@mikro-orm/sql";
-import DataLoader from "dataloader";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
 import type { IdOrEntity } from "../types/id-or-entity.type.js";
+import { createRepositoryLoader } from "../utils/create-repository-loader.util.js";
 import { getManagedRepository } from "../utils/get-managed-repository.util.js";
 import { resolveFailHandler } from "../utils/resolve-fail-handler.util.js";
 
@@ -41,11 +41,6 @@ export class EntityRepository<
   static readonly #uuidPattern =
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-  readonly #loaders = new WeakMap<
-    EntityManager,
-    Map<string | undefined, DataLoader<string, Loaded<Entity> | null>>
-  >();
-
   #isBaseEntityTarget(meta: EntityMetadata<Entity> | undefined): boolean {
     return (
       typeof this.entityName === "function" &&
@@ -55,112 +50,32 @@ export class EntityRepository<
     );
   }
 
-  #isIdentityMapHit(
-    em: EntityManager,
-    meta: EntityMetadata<Entity> | undefined,
-    uow: ReturnType<EntityManager["getUnitOfWork"]> | undefined,
-    entity: Entity | undefined,
-    schemaOptions: object,
-  ): entity is Entity {
-    if (!entity) {
-      return false;
-    }
-    const wrapped = wrap(entity, true) as {
-      isInitialized?: () => boolean;
-      __loadedProperties?: Set<string>;
-    };
-    if (!wrapped.isInitialized?.()) {
-      return false;
-    }
-    if (uow?.getRemoveStack?.()?.has(entity)) {
-      return false;
-    }
-    if (
-      meta &&
-      (
-        em as unknown as {
-          shouldRefresh?: (
-            entityMeta: EntityMetadata<Entity>,
-            target: Entity,
-            options: object,
-          ) => boolean;
+  readonly #load = createRepositoryLoader<string, Loaded<Entity> | null>(
+    async (em, ids, schema) => {
+      // Let the database check visibility even when MikroORM already manages the entity.
+      const uniqueIds = [...new Set(ids)];
+      const rows = await em.find(
+        this.entityName,
+        { id: { $in: uniqueIds } } as unknown as FilterQuery<Entity>,
+        {
+          ...(schema !== undefined ? { schema } : {}),
+          limit: uniqueIds.length,
+        },
+      );
+      const removed = em.getUnitOfWork().getRemoveStack();
+      const entities = new Map<string, Loaded<Entity>>();
+      for (const row of rows) {
+        if (!removed.has(row)) {
+          entities.set(row.id.toLowerCase(), row);
         }
-      ).shouldRefresh?.(meta, entity, schemaOptions)
-    ) {
-      return false;
-    }
-    if (
-      meta?.relations?.some(
-        (rel) => rel.eager && !wrapped.__loadedProperties?.has(rel.name),
-      )
-    ) {
-      return false;
-    }
-    return true;
-  }
-
-  #getDataLoader(
-    em: EntityManager,
-    schema: string | undefined,
-    meta: EntityMetadata<Entity> | undefined,
-  ): DataLoader<string, Loaded<Entity> | null> {
-    let loadersBySchema = this.#loaders.get(em);
-    const existing = loadersBySchema?.get(schema);
-    if (existing) {
-      return existing;
-    }
-    if (!loadersBySchema) {
-      loadersBySchema = new Map();
-      this.#loaders.set(em, loadersBySchema);
-    }
-
-    const schemaOptions = schema !== undefined ? { schema } : {};
-    const loader = new DataLoader<string, Loaded<Entity> | null>(
-      async (ids: readonly string[]) => {
-        const uow = em.getUnitOfWork?.();
-        const entitiesById = new Map<string, Loaded<Entity>>();
-        const idsToFetch: string[] = [];
-
-        for (const id of ids) {
-          const entity =
-            schema !== undefined
-              ? uow?.getById<Entity>(this.entityName, id as never, schema)
-              : uow?.getById<Entity>(this.entityName, id as never);
-          if (this.#isIdentityMapHit(em, meta, uow, entity, schemaOptions)) {
-            entitiesById.set(id, entity as Loaded<Entity>);
-          } else {
-            idsToFetch.push(id);
-          }
-        }
-
-        const uniqueIdsToFetch = [...new Set(idsToFetch)];
-        if (uniqueIdsToFetch.length > 0) {
-          const entitiesFromDb = await em.find(
-            this.entityName,
-            { id: { $in: uniqueIdsToFetch } } as unknown as FilterQuery<Entity>,
-            { ...schemaOptions, limit: uniqueIdsToFetch.length },
-          );
-          const removeStack = em.getUnitOfWork?.()?.getRemoveStack?.();
-          for (const entity of entitiesFromDb) {
-            if (removeStack?.has(entity)) {
-              continue;
-            }
-            entitiesById.set(entity.id.toLowerCase(), entity);
-          }
-        }
-
-        return ids.map((id) => entitiesById.get(id) ?? null);
-      },
-      { cache: false },
-    );
-
-    loadersBySchema.set(schema, loader);
-    return loader;
-  }
+      }
+      return ids.map((id) => entities.get(id) ?? null);
+    },
+  );
 
   /**
    * Loads a single {@link BaseEntity} by its UUID `id` string or entity instance,
-   * batching concurrent lookups per contextual `EntityManager` and `schema` via DataLoader.
+   * batching concurrent lookups within the same manager, session and schema.
    * @param idOrEntity - The UUID primary key string or entity instance to load.
    * @returns The loaded entity or `null` if not found or if the input is not a valid UUID.
    */
@@ -206,8 +121,7 @@ export class EntityRepository<
       return await super.findOne({ id } as unknown as FilterQuery<Entity>);
     }
 
-    const schema = (em as { schema?: string }).schema;
-    return await this.#getDataLoader(em, schema, meta).load(id);
+    return await this.#load(em, id, meta?.schema);
   }
 
   /**

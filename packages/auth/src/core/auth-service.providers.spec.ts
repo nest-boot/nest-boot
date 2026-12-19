@@ -79,7 +79,8 @@ describe("auth service execution boundaries", () => {
       const { em } = createWorkspaceServices();
       const { em: isolated } = createWorkspaceServices();
       Object.assign(isolated, { clearSessionContext: vi.fn() });
-      em.fork.mockReturnValue(isolated);
+      const { em: anonymous } = createWorkspaceServices();
+      em.fork.mockReturnValueOnce(isolated).mockReturnValue(anonymous);
       em.getSessionContext.mockReturnValue({
         role: "authenticated",
         variables: {
@@ -128,7 +129,9 @@ describe("auth service execution boundaries", () => {
                 : "Commit failed",
             );
           }
-          expect(RequestContext.get(EntityManager)).toBe(em);
+          expect(RequestContext.get(EntityManager)).toBe(
+            state === "failure" ? em : anonymous,
+          );
           if (state === "failure") {
             expect(RequestContext.get(User)).toBe(user);
             expect(RequestContext.get(Session)).toBe(session);
@@ -139,14 +142,18 @@ describe("auth service execution boundaries", () => {
               expect(RequestContext.get(token)).toBeUndefined();
             }
             expect(RequestContext.get(AuthAbility)).toBeUndefined();
-            expect(em.setSessionContext).toHaveBeenCalledWith({
-              role: "anonymous",
-              variables: {
-                "app.auth.user.id": "",
-                "app.auth.workspace.id": "",
-                "app.selected.workspace.id":
-                  RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id,
-                "app.auth.workspace_member.id": "",
+            expect(em.fork).toHaveBeenLastCalledWith({
+              useContext: true,
+              session: {
+                role: "anonymous",
+                variables: {
+                  "app.auth.user.id": "",
+                  "app.auth.workspace.id": "",
+                  "app.selected.workspace.id":
+                    RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)
+                      ?.id,
+                  "app.auth.workspace_member.id": "",
+                },
               },
             });
           }
@@ -172,6 +179,8 @@ describe("auth service execution boundaries", () => {
       if (failure) {
         em.transactional.mockRejectedValueOnce(new Error("Commit failed"));
       }
+      const { em: next } = createWorkspaceServices();
+      em.fork.mockReturnValue(next);
       const type = WorkspaceService;
       const service = await createProvider(type, em, {
         features: { workspace: { enabled: true } },
@@ -188,8 +197,8 @@ describe("auth service execution boundaries", () => {
           } else {
             await expect(result).resolves.toBe(workspace);
           }
-          expect(RequestContext.get(EntityManager)).toBe(em);
-          expect(em.fork).not.toHaveBeenCalled();
+          expect(RequestContext.get(EntityManager)).toBe(failure ? em : next);
+          expect(em.fork).toHaveBeenCalledTimes(failure ? 0 : 1);
           expect(RequestContext.get(WorkspaceMember)).toBe(
             failure ? member : undefined,
           );
@@ -202,13 +211,14 @@ describe("auth service execution boundaries", () => {
           if (failure) {
             expect(em.setSessionContext).not.toHaveBeenCalled();
           } else {
-            expect(em.setSessionContext).toHaveBeenCalledWith(
-              expect.objectContaining({
+            expect(em.fork).toHaveBeenCalledWith({
+              useContext: true,
+              session: expect.objectContaining({
                 variables: expect.objectContaining({
                   "app.auth.workspace.id": "",
                 }),
               }),
-            );
+            });
           }
         },
         { type: "test" },

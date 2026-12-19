@@ -144,6 +144,7 @@ describe("unified request abilities", () => {
           second.member.user = ref(User, first.user);
           const em = {
             getSessionContext: vi.fn(() => ({})),
+            clear: vi.fn(),
             setSessionContext: vi.fn(),
           };
           createTestAuthContext(
@@ -407,7 +408,11 @@ describe("unified request abilities", () => {
           expect(RequestContext.get(AuthAbility)?.can("read", "Report")).toBe(
             true,
           );
-          const em = { getSessionContext: vi.fn(), setSessionContext: vi.fn() };
+          const em = {
+            getSessionContext: vi.fn(),
+            clear: vi.fn(),
+            setSessionContext: vi.fn(),
+          };
           createTestAuthContext(
             em,
             withAuthTestFeatures(options),
@@ -439,6 +444,7 @@ describe("session transitions and profile reloads", () => {
       getContext: vi.fn().mockReturnThis(),
       getSessionContext: vi.fn(),
       getTransactionContext: vi.fn(),
+      clear: vi.fn(),
       setSessionContext: vi.fn(),
       isInTransaction: vi.fn(),
       fork: vi.fn(),

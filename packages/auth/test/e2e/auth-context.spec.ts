@@ -90,7 +90,7 @@ describe("Auth request identity and persistence boundaries", () => {
       async () => {
         RequestContext.set(EntityManager, em);
         manager.initialize({ user, apiKey: omitCredentials(key, ["key"]) });
-        await run({ em, key, user });
+        await run({ em: orm.em.getContext(), key, user });
       },
       { type: "test" },
     );
@@ -233,8 +233,8 @@ describe("Auth request identity and persistence boundaries", () => {
     const firstCleared = new Promise<void>((resolve) => {
       markFirstCleared = resolve;
     });
-    const first = orm.em.fork();
-    const second = orm.em.fork();
+    const first = orm.em.fork({ useContext: true });
+    const second = orm.em.fork({ useContext: true });
     await Promise.all([
       RequestContext.run(
         async () => {

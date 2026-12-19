@@ -53,10 +53,12 @@ Why single-table raw SQL belongs on `EntityRepository` instead of a helper Servi
 
 ## Built-In `EntityRepository` Methods
 
-- **`load(idOrEntity)` / `loadOrFail(idOrEntity)`**: Batches concurrent primary-key lookups within the same tick per `(EntityManager, schema)` via DataLoader, checking the `UnitOfWork` identity map first to avoid redundant SQL. Returns `null` (or throws NestJS `NotFoundException` in `loadOrFail`) for missing records or non-UUID strings.
+- **`load(idOrEntity)` / `loadOrFail(idOrEntity)`**: Batches concurrent primary-key reads within one manager, database session and schema. Each batch queries the database for visible rows. MikroORM still reuses managed instances for those rows. Returns `null` (or throws NestJS `NotFoundException` in `loadOrFail`) for missing records or non-UUID strings.
 - **`findOneOrFail(where, options?)`**: Standard MikroORM query with NestJS `NotFoundException` as the default `failHandler`.
 - **`chunkById(where, { limit: 500 }, async (batch) => { ... })`**: Keyset-paginated iteration (`WHERE id > lastId ORDER BY id ASC`) for bounded-memory batch jobs (`offset` and `orderBy` are intentionally excluded).
 - **`mixinLoadBy(EntityRepository<User>, "email")`**: Generates DataLoader-batched `loadByEmail` / `loadByEmailOrFail` for columns that are globally unique within the active connection/RLS view. Do not use `mixinLoadBy` for composite tenant keys like `(workspace, slug)`—use `findOne` / `findOneOrFail({ workspace, slug })` instead.
+
+Await pending `load()` and `loadBy…()` calls before switching identities. Batches use the schema captured at enqueue time and reject if the manager or session has changed at dispatch or on completion. Use `em.fork({ session })` for a separate unit of work when changing permissions manually.
 
 ## Transactions, Locking & Explicit Join Entities
 

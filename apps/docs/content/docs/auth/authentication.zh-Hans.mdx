@@ -132,7 +132,9 @@ query CurrentSessions {
 - `revokeCurrentUserOtherSessions`：吊销除当前请求会话之外的所有其他活跃设备会话。
 - `revokeCurrentUserSessions`：吊销当前用户的所有活跃会话并清空当前请求身份。
 
-> **事务边界规则：** `AuthService` 与 `SessionService` 中涉及身份变更的方法会同步切换 PostgreSQL RLS 会话变量（`em.setSessionContext`），而 PostgreSQL 与 MikroORM 禁止在活跃事务内修改会话上下文。请务必在 `em.transactional(...)` **外部**调用 `AuthService` / `SessionService`。
+> **事务边界**
+>
+> 在 `em.transactional(...)` 外调用会改变身份的 `AuthService` 和 `SessionService` 方法。切换前先等待查询完成并提交待写入的数据。Auth 会为新的 RLS 身份绑定独立的请求管理器，保留其他会话变量。切换后请通过注入的仓储重新读取实体。
 
 ## 内置 GraphQL 操作一览
 

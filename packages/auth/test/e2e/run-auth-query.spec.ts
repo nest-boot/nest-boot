@@ -146,11 +146,15 @@ describe("runAuthQuery with native RLS", () => {
           expect(RequestContext.get(User)).toBe(user);
           expect(RequestContext.get(Session)).toBe(currentSession);
           expect(em.getSessionContext()).toEqual(session);
+          expect(RequestContext.get(CoreEntityManager)).toBe(em);
         } else {
           await expect(operation).resolves.toBe("committed");
           expect(RequestContext.get(User)).toBeUndefined();
           expect(RequestContext.get(Session)).toBeUndefined();
-          expect(em.getSessionContext()).toMatchObject({
+          expect(RequestContext.get(CoreEntityManager)).not.toBe(em);
+          expect(
+            RequestContext.getOrThrow(CoreEntityManager).getSessionContext(),
+          ).toMatchObject({
             role: "anonymous",
             variables: {
               "app.auth.user.id": "",
@@ -160,7 +164,6 @@ describe("runAuthQuery with native RLS", () => {
             },
           });
         }
-        expect(RequestContext.get(CoreEntityManager)).toBe(em);
         expect(RequestContext.get<Workspace>(SELECTED_WORKSPACE)).toBe(
           workspace,
         );

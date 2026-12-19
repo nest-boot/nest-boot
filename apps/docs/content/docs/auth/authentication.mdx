@@ -132,7 +132,9 @@ query CurrentSessions {
 - `revokeCurrentUserOtherSessions` revokes every session except the one making the current request.
 - `revokeCurrentUserSessions` revokes all sessions belonging to the current user and clears the active context.
 
-> **Transaction Boundary Rule:** Identity-changing methods on `AuthService` and `SessionService` update PostgreSQL RLS session variables (`em.setSessionContext`), which PostgreSQL and MikroORM forbid inside an open transaction. Always invoke `AuthService` / `SessionService` methods **outside** `em.transactional(...)`.
+> **Transaction boundary**
+>
+> Call identity-changing methods on `AuthService` and `SessionService` outside `em.transactional(...)`. Finish pending reads and commit writes first. Auth binds a fresh request manager for the new RLS identity and preserves unrelated session variables. Reload entities through injected repositories after the switch.
 
 ## Built-In GraphQL Operations
 

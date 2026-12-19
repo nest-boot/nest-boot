@@ -328,6 +328,7 @@ describe("session management", () => {
   function createService() {
     const em = {
       getContext: vi.fn().mockReturnThis(),
+      clear: vi.fn(),
       setSessionContext: vi.fn(),
       getSessionContext:
         vi.fn<() => import("@mikro-orm/core").SessionContext | undefined>(),

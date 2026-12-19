@@ -248,6 +248,8 @@ describe("EntityRepository request context integration", () => {
           updated_at timestamptz(3) not null default statement_timestamp(),
           label text not null
         );
+        create table public.scoped_tenant_entity (like tenant_a.scoped_tenant_entity including all);
+        insert into public.scoped_tenant_entity (id, label) values ('${SHARED_UUID}', 'default');
         insert into tenant_a.scoped_tenant_entity (id, label) values ('${SHARED_UUID}', 'alpha');
         insert into tenant_b.scoped_tenant_entity (id, label) values ('${SHARED_UUID}', 'beta');
       `);
@@ -261,11 +263,13 @@ describe("EntityRepository request context integration", () => {
         async (ctx) => {
           const em = schemaOrm.em.fork({
             useContext: true,
-            schema: "tenant_a",
           });
           ctx.set(EntityManager, em);
 
+          const first = scopedRepo.loadOrFail(SHARED_UUID);
+          em.schema = "tenant_a";
           const alpha = await scopedRepo.loadOrFail(SHARED_UUID);
+          expect((await first).label).toBe("default");
           expect(alpha.label).toBe("alpha");
 
           em.schema = "tenant_b";
@@ -321,11 +325,12 @@ describe("EntityRepository request context integration", () => {
       mixedRepo.load(MISSING_UUID),
     ]);
     expect(mixedResult).toEqual([cachedFirst, unhydratedSecond, null]);
+    expect(mixedResult[0]).toBe(cachedFirst);
     expect(unhydratedSecond.label).toBe("ref-second");
     expect(findSpy).toHaveBeenCalledExactlyOnceWith(
       TestEntity,
-      { id: { $in: [second.id, MISSING_UUID] } },
-      { limit: 2 },
+      { id: { $in: [first.id, second.id, MISSING_UUID] } },
+      { limit: 3, schema: "public" },
     );
   });
 });

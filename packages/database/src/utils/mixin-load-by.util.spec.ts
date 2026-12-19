@@ -56,6 +56,8 @@ function createEntityManager(
     find: vi.fn(),
     findOne: vi.fn(),
     getContext,
+    getSessionContext: vi.fn(),
+    config: { get: vi.fn(), getSchema: vi.fn() },
     getMetadata: vi.fn(() => ({ find: findMetadata })),
     getUnitOfWork: vi.fn(() => ({
       getRemoveStack: () => removeStack,
@@ -168,7 +170,6 @@ describe("mixinLoadBy", () => {
     ]);
 
     expect(byEmail).toEqual([u1, u2, u1, null]);
-    expect(mocks.getContext).toHaveBeenCalledTimes(4);
     expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
       TestUser,
       {
@@ -339,6 +340,7 @@ describe("mixinLoadBy", () => {
         config?: { get: (key: string) => unknown };
       }
     ).config = {
+      ...failSetup.mocks.config,
       get: (key: string) =>
         key === "findOneOrFailHandler" ? globalHandler : undefined,
     };

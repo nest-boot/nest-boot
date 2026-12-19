@@ -192,7 +192,7 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
   ): Promise<T> =>
     await RequestContext.run(
       async () => {
-        const em = orm.em.fork();
+        const em = orm.em.fork({ useContext: true });
         RequestContext.set(ContextEntityManager, em);
         RequestContext.set(REQUEST, {
           headers: {

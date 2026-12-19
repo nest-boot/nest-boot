@@ -1,0 +1,153 @@
+import "reflect-metadata";
+
+import { EntityManager } from "@mikro-orm/core";
+import { MikroORM } from "@mikro-orm/pglite";
+import { RequestContext } from "@nest-boot/request-context";
+
+import { EntityRepository } from "../../src/repositories/entity.repository.js";
+import { mixinLoadBy } from "../../src/utils/mixin-load-by.util.js";
+import { TestEntity } from "../entities/test.entity.js";
+
+const Repository = mixinLoadBy(EntityRepository<TestEntity>, "label");
+const session = (label: string) => ({
+  role: "reader",
+  variables: { "app.label": label },
+});
+
+describe("Repository database session boundaries", () => {
+  let orm: MikroORM;
+  let id: string;
+
+  beforeAll(async () => {
+    orm = await MikroORM.init({
+      dbName: "memory://",
+      entities: [TestEntity],
+      context: () =>
+        RequestContext.isActive()
+          ? RequestContext.get(EntityManager)
+          : undefined,
+    });
+    await orm.schema.create();
+    id = await orm.em
+      .fork()
+      .insert(Object.assign(new TestEntity(), { label: "visible" }));
+    await orm.schema.execute(`
+      create schema tenant;
+      create table tenant.test_entity (like public.test_entity including all);
+      insert into tenant.test_entity (id, label) values ('${id}', 'tenant');
+      create role reader;
+      grant reader to current_user;
+      grant select on test_entity to reader;
+      alter table test_entity enable row level security;
+      create policy visibility on test_entity for select to reader
+        using (label = current_setting('app.label', true));
+    `);
+  });
+  afterAll(async () => {
+    await orm.close(true);
+  });
+
+  it("captures the default schema for primary and property lookups", async () => {
+    const em = orm.em.fork();
+    const repo = new Repository(em, TestEntity);
+    const original = [repo.load(id), repo.loadByLabel("visible")];
+    em.schema = "tenant";
+    const rows = await Promise.all([
+      ...original,
+      repo.load(id),
+      repo.loadByLabel("tenant"),
+    ]);
+    expect(rows.map((row) => row?.label)).toEqual([
+      "visible",
+      "visible",
+      "tenant",
+      "tenant",
+    ]);
+  });
+
+  it("honors active ORM filters when an entity is already managed without an RLS session", async () => {
+    const em = orm.em.fork();
+    const repo = new Repository(em, TestEntity);
+    await em.findOneOrFail(TestEntity, id);
+    em.addFilter({
+      name: "visibility",
+      cond: { label: "hidden" },
+      entity: TestEntity,
+      default: true,
+    });
+    await expect(repo.load(id)).resolves.toBeNull();
+    await expect(repo.loadByLabel("visible")).resolves.toBeNull();
+  });
+
+  it("checks visibility even for an entity already managed before the first load", async () => {
+    const em = orm.em.fork({ session: session("visible") });
+    const repo = new Repository(em, TestEntity);
+    const entity = await em.findOneOrFail(TestEntity, id);
+    em.setSessionContext(session("hidden"));
+    await expect(repo.load(id)).resolves.toBeNull();
+    em.setSessionContext(session("visible"));
+    await expect(repo.load(id)).resolves.toBe(entity);
+  });
+
+  it.each(["session", "manager"] as const)(
+    "rejects queued reads after a %s change and isolates the new batch",
+    async (change) => {
+      await RequestContext.run(
+        async (ctx) => {
+          const em = orm.em.fork({
+            useContext: true,
+            session: session("hidden"),
+          });
+          ctx.set(EntityManager, em);
+          const repo = new Repository(orm.em, TestEntity);
+          const pending = [repo.load(id), repo.loadByLabel("visible")];
+          if (change === "session") {
+            em.setSessionContext(session("visible"));
+          } else {
+            ctx.set(
+              EntityManager,
+              em.fork({ useContext: true, session: session("visible") }),
+            );
+          }
+          const current = [repo.load(id), repo.loadByLabel("visible")];
+          await Promise.all(
+            pending.map((read) =>
+              expect(read).rejects.toThrow(/context changed/i),
+            ),
+          );
+          const [first, second] = await Promise.all(current);
+          expect(first?.id).toBe(id);
+          expect(second).toBe(first);
+        },
+        { type: "test" },
+      );
+    },
+  );
+
+  it("keeps direct reads isolated when the identity map is disabled", async () => {
+    const previous = orm.config.get("disableIdentityMap");
+    orm.config.set("disableIdentityMap", true);
+    try {
+      const em = orm.em.fork({ session: session("hidden") });
+      const repo = new Repository(em, TestEntity);
+      const pending = [repo.load(id), repo.loadByLabel("visible")];
+      em.setSessionContext(session("visible"));
+      await expect(Promise.all(pending)).resolves.toEqual([null, null]);
+      expect((await repo.load(id))?.id).toBe(id);
+    } finally {
+      orm.config.set("disableIdentityMap", previous);
+    }
+  });
+
+  it("batches inside the active transaction and returns its managed instance", async () => {
+    const em = orm.em.fork({ session: session("visible") });
+    await em.transactional(async (tx) => {
+      const repo = new Repository(tx, TestEntity);
+      const find = vi.spyOn(tx, "find");
+      const rows = await Promise.all([repo.load(id), repo.load(id)]);
+      expect(find).toHaveBeenCalledTimes(1);
+      expect(rows[0]?.id).toBe(id);
+      expect(rows[0]).toBe(rows[1]);
+    });
+  });
+});

@@ -1,16 +1,12 @@
-import {
-  type EntityManager,
-  type FindOneOrFailOptions,
-  type Loaded,
-} from "@mikro-orm/core";
+import { type FindOneOrFailOptions, type Loaded } from "@mikro-orm/core";
 import { type Type } from "@nestjs/common";
-import DataLoader from "dataloader";
 import { upperFirst } from "lodash-es";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "../repositories/entity.repository.js";
 import type { LoadablePropertyKey } from "../types/loadable-property-key.type.js";
 import type { WithLoadBy } from "../types/with-load-by.type.js";
+import { createRepositoryLoader } from "./create-repository-loader.util.js";
 import { resolveFailHandler } from "./resolve-fail-handler.util.js";
 
 type LoadableScalar = string | number | bigint | boolean | Date;
@@ -90,96 +86,66 @@ export function mixinLoadBy<
     value instanceof Date ? value.getTime() : value;
 
   class RepositoryWithLoadBy extends (base as Type<EntityRepository>) {
-    readonly #loaders = new WeakMap<
-      EntityManager,
-      Map<
-        string | undefined,
-        DataLoader<LoadableScalar, Loaded<BaseEntity> | null>
-      >
-    >();
-
-    #getLoader(
-      em: EntityManager,
-      schema: string | undefined,
-    ): DataLoader<LoadableScalar, Loaded<BaseEntity> | null> {
-      let loadersBySchema = this.#loaders.get(em);
-      const cachedLoader = loadersBySchema?.get(schema);
-      if (cachedLoader) {
-        return cachedLoader;
-      }
-      if (!loadersBySchema) {
-        loadersBySchema = new Map();
-        this.#loaders.set(em, loadersBySchema);
-      }
-
+    readonly #load = createRepositoryLoader<
+      LoadableScalar,
+      Loaded<BaseEntity> | null
+    >(async (em, values, schema) => {
       const schemaOptions = schema !== undefined ? { schema } : {};
-      const loader = new DataLoader<LoadableScalar, Loaded<BaseEntity> | null>(
-        async (values: readonly LoadableScalar[]) => {
-          const uniqueByKey = new Map<
-            string | number | bigint | boolean,
-            LoadableScalar
-          >();
-          for (const val of values) {
-            const key = toLookupKey(val);
-            if (!uniqueByKey.has(key)) {
-              uniqueByKey.set(key, val);
-            }
-          }
+      const uniqueByKey = new Map<
+        string | number | bigint | boolean,
+        LoadableScalar
+      >();
+      for (const val of values) {
+        const key = toLookupKey(val);
+        if (!uniqueByKey.has(key)) {
+          uniqueByKey.set(key, val);
+        }
+      }
 
-          const uniqueValues = [...uniqueByKey.values()];
-          const entitiesByKey = new Map<
-            string | number | bigint | boolean,
-            Loaded<BaseEntity>
-          >();
+      const uniqueValues = [...uniqueByKey.values()];
+      const entitiesByKey = new Map<
+        string | number | bigint | boolean,
+        Loaded<BaseEntity>
+      >();
 
-          if (uniqueValues.length > 0) {
-            const entitiesFromDb = await em.find(
-              this.entityName,
-              {
-                [property]: { $in: uniqueValues },
-              },
-              {
-                ...schemaOptions,
-                populate: [property as never],
-              },
-            );
-            const removeStack = em.getUnitOfWork?.()?.getRemoveStack?.();
-            for (const entity of entitiesFromDb) {
-              if (removeStack?.has(entity)) {
-                continue;
-              }
-              const rawPropValue = (
-                entity as unknown as Record<string, unknown>
-              )[property];
-              if (
-                typeof rawPropValue === "string" ||
-                typeof rawPropValue === "number" ||
-                typeof rawPropValue === "bigint" ||
-                typeof rawPropValue === "boolean" ||
-                rawPropValue instanceof Date
-              ) {
-                const key = toLookupKey(rawPropValue);
-                const previous = entitiesByKey.get(key);
-                if (previous && previous !== entity) {
-                  throw new Error(
-                    `${loadMethod} expected at most one ${this.getEntityName()} per "${property}" value, but found multiple records.`,
-                  );
-                }
-                entitiesByKey.set(key, entity);
-              }
-            }
-          }
-
-          return values.map(
-            (val) => entitiesByKey.get(toLookupKey(val)) ?? null,
-          );
+      const entitiesFromDb = await em.find(
+        this.entityName,
+        {
+          [property]: { $in: uniqueValues },
         },
-        { cache: false },
+        {
+          ...schemaOptions,
+          populate: [property as never],
+        },
       );
+      const removeStack = em.getUnitOfWork().getRemoveStack();
+      for (const entity of entitiesFromDb) {
+        if (removeStack.has(entity)) {
+          continue;
+        }
+        const rawPropValue = (entity as unknown as Record<string, unknown>)[
+          property
+        ];
+        if (
+          typeof rawPropValue === "string" ||
+          typeof rawPropValue === "number" ||
+          typeof rawPropValue === "bigint" ||
+          typeof rawPropValue === "boolean" ||
+          rawPropValue instanceof Date
+        ) {
+          const key = toLookupKey(rawPropValue);
+          const previous = entitiesByKey.get(key);
+          if (previous && previous !== entity) {
+            throw new Error(
+              `${loadMethod} expected at most one ${this.getEntityName()} per "${property}" value, but found multiple records.`,
+            );
+          }
+          entitiesByKey.set(key, entity);
+        }
+      }
 
-      loadersBySchema.set(schema, loader);
-      return loader;
-    }
+      return values.map((val) => entitiesByKey.get(toLookupKey(val)) ?? null);
+    });
 
     async [loadMethod](value: unknown): Promise<Loaded<BaseEntity> | null> {
       const rootEm = this.getEntityManager();
@@ -241,8 +207,7 @@ export function mixinLoadBy<
         );
       }
 
-      const schema = (em as { schema?: string }).schema;
-      return await this.#getLoader(em, schema).load(value);
+      return await this.#load(em, value, meta?.schema);
     }
 
     async [loadOrFailMethod](
