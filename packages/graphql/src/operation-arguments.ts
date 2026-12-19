@@ -226,12 +226,15 @@ export class OperationArguments {
    */
   async prepare(context: object, variableValues: VariableValues) {
     const entries = [...this.selections.values()];
-    const values = await Promise.all(
-      entries.map(({ nodes, field, prepare }) => {
-        const args = getArgumentValues(field, nodes[0], variableValues);
-        return prepare(args, { fieldNodes: nodes, variableValues });
-      }),
-    );
+    const pending = entries.map(async ({ nodes, field, prepare }) => {
+      const args = getArgumentValues(field, nodes[0], variableValues);
+      return await prepare(args, { fieldNodes: nodes, variableValues });
+    });
+    const values = await Promise.all(pending).catch(async (error: unknown) => {
+      // Keep the first failure, but finish this batch before pulling another event.
+      await Promise.allSettled(pending);
+      throw error;
+    });
     if (EXECUTIONS.get(context)?.closed) {
       return false;
     }

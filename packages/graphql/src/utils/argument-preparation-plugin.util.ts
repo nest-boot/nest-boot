@@ -71,10 +71,14 @@ export function argumentPreparationPlugin(
     EXECUTIONS.set(context, execution);
 
     const prepare = async (variables: VariableValues) => {
-      if (fields.required && !(await fields.prepare(context, variables))) {
-        return;
+      const { signal } = context.request;
+      signal.throwIfAborted();
+      if (fields.required) {
+        if (!(await fields.prepare(context, variables))) {
+          return;
+        }
+        signal.throwIfAborted();
       }
-      context.request.signal.throwIfAborted();
       await hooks?.onPrepared?.(fields.required ? analyze(variables) : base);
     };
     if (subscription) {

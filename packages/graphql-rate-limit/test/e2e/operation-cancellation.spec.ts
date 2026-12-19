@@ -17,16 +17,23 @@ import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 
 it.each([
-  { operation: "query { read }", limit: true },
-  { operation: "mutation { write }", limit: true },
-  { operation: "query { read }", limit: false },
-  { operation: "mutation { write }", limit: false },
+  { operation: "query { read }", limit: true, phase: "before" },
+  { operation: "query { read }", limit: false, phase: "before" },
+  { operation: "query { read }", limit: true, phase: "during" },
+  { operation: "mutation { write }", limit: true, phase: "during" },
+  { operation: "query { read }", limit: false, phase: "during" },
+  { operation: "mutation { write }", limit: false, phase: "during" },
 ])(
-  "stops $operation on disconnect during argument preparation (limit=$limit)",
-  async ({ operation, limit }) => {
-    const preparing = Promise.withResolvers<undefined>();
+  "stops $operation on disconnect $phase argument preparation (limit=$limit)",
+  async ({ operation, limit, phase }) => {
+    const paused = Promise.withResolvers<undefined>();
     const resume = Promise.withResolvers<undefined>();
     const closed = Promise.withResolvers<undefined>();
+    const prepare = vi.fn(async (args: Record<string, unknown>) => {
+      paused.resolve(undefined);
+      await resume.promise;
+      return { ...args };
+    });
     const resolve = vi.fn(() => 1);
 
     @Resolver()
@@ -54,14 +61,20 @@ it.each([
             });
             return {};
           },
+          plugins: [
+            {
+              async onExecute() {
+                if (phase === "before") {
+                  paused.resolve(undefined);
+                  await resume.promise;
+                }
+              },
+            },
+          ],
           transformSchema: (schema) =>
             mapSchema(schema, {
               [MapperKind.ROOT_FIELD]: (field) =>
-                withFieldArgsTransform(field, async (args) => {
-                  preparing.resolve(undefined);
-                  await resume.promise;
-                  return { ...args };
-                }),
+                withFieldArgsTransform(field, prepare),
             }),
         }),
         ...(limit ? [GraphQLRateLimitModule.forRoot({ driver })] : []),
@@ -78,12 +91,13 @@ it.each([
         body: JSON.stringify({ query: operation }),
         signal: controller.signal,
       });
-      await preparing.promise;
+      await paused.promise;
       controller.abort();
       await expect(response).rejects.toMatchObject({ name: "AbortError" });
       await closed.promise;
       resume.resolve(undefined);
       await setImmediate();
+      expect(prepare).toHaveBeenCalledTimes(phase === "before" ? 0 : 1);
       expect(adjust).not.toHaveBeenCalled();
       expect(resolve).not.toHaveBeenCalled();
     } finally {

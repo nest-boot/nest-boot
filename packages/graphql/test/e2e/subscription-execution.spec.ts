@@ -114,13 +114,19 @@ it.each(["start", "parent", "field"])(
   },
 );
 
-it("prepares nested arguments before each event root and recovers after a rejected event", async () => {
+it("waits for all transforms of a rejected event before pulling the next event", async () => {
+  const order: string[] = [];
   const resolve = vi.fn(() => ({ value: 42 }));
-  const prepare = vi.fn((args: Record<string, unknown>) => args);
-  prepare.mockImplementationOnce(() => {
-    throw new GraphQLError("Invalid argument", {
+  const prepare = vi.fn(async (args: Record<string, unknown>) => args);
+  prepare.mockRejectedValueOnce(
+    new GraphQLError("Invalid argument", {
       extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
-    });
+    }),
+  );
+  prepare.mockImplementationOnce(async (args) => {
+    await setImmediate();
+    order.push("sibling finished");
+    return args;
   });
 
   @ObjectType()
@@ -139,6 +145,7 @@ it("prepares nested arguments before each event root and recovers after a reject
     @Subscription(() => Change, { resolve })
     async *changed() {
       yield 1;
+      order.push("next event");
       yield 2;
     }
   }
@@ -167,20 +174,23 @@ it("prepares nested arguments before each event root and recovers after a reject
         accept: "text/event-stream",
         "content-type": "application/json",
       },
-      body: JSON.stringify({ query: "subscription { changed { value } }" }),
+      body: JSON.stringify({
+        query: "subscription { changed { value other: value } }",
+      }),
     });
     expect(response.status).toBe(200);
     const events = (await response.text())
       .split("\n")
       .filter((line) => line.startsWith("data: {"))
       .map((line) => JSON.parse(line.slice(6)) as unknown);
+    expect(order).toEqual(["sibling finished", "next event"]);
     expect(events).toMatchObject([
       {
         errors: [{ path: ["changed"], extensions: { code: "BAD_USER_INPUT" } }],
       },
-      { data: { changed: { value: 42 } } },
+      { data: { changed: { value: 42, other: 42 } } },
     ]);
-    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(prepare).toHaveBeenCalledTimes(4);
     expect(resolve).toHaveBeenCalledOnce();
   } finally {
     await app.close();
