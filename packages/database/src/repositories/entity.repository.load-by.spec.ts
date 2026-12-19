@@ -47,14 +47,14 @@ function createEntityManager(
   const findMetadata = vi.fn(() => ({
     primaryKeys: ["id"],
     properties,
-    relations: [],
+    uniques: [],
   }));
   const em = {
     find: vi.fn(),
     getContext,
     getSessionContext: vi.fn(),
     config: { get: vi.fn(), getSchema: vi.fn() },
-    getMetadata: vi.fn(() => ({ find: findMetadata })),
+    getMetadata: vi.fn(() => ({ find: findMetadata, get: findMetadata })),
     getUnitOfWork: vi.fn(() => ({
       getRemoveStack: () => removeStack,
     })),

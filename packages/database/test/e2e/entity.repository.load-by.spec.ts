@@ -1,5 +1,5 @@
 import { EntityManager, MikroORM, t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { Entity, Property, Unique } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable, Module, NotFoundException } from "@nestjs/common";
@@ -11,17 +11,21 @@ import { BaseEntity } from "../../src/entities/base.entity.js";
 import { EntityRepository } from "../../src/repositories/entity.repository.js";
 
 @Entity()
+@Unique({ properties: ["code"] })
+@Unique({ properties: ["groupName", "code"] })
+@Unique({ properties: ["groupName"], where: { code: "G-1" } })
 class AccountItem extends BaseEntity {
   @Property({ type: t.text, unique: true })
   email!: string;
 
-  @Property({ type: t.text, unique: true })
+  @Property({ type: t.text })
   code!: string;
 
   @Property({ type: t.text, nullable: true })
   groupName?: string;
 
-  @Property({ type: t.text, unique: true, lazy: true })
+  @Unique()
+  @Property({ type: t.text, lazy: true })
   secretToken!: string;
 }
 
@@ -100,7 +104,31 @@ describe("EntityRepository.loadBy integration", () => {
     await app.close();
   });
 
-  it("selects the lowest visible ID per value in one statement and restores input order", async () => {
+  it.each([
+    ["email", "group1@example.com", "group2@example.com"],
+    ["code", "G-1", "G-2"],
+    ["secretToken", "T-1", "T-2"],
+  ] as const)(
+    "queries unique %s directly for single and batched reads",
+    async (field, first, second) => {
+      const repo = new AccountItemRepository(orm.em.fork(), AccountItem);
+      selects.length = 0;
+      const single = await repo.loadByOrFail(field, first);
+      const batch = await Promise.all([
+        repo.loadByOrFail(field, second),
+        repo.loadBy(field, first),
+      ]);
+
+      expect(batch[0].code).toBe("G-2");
+      expect(batch[1]).toBe(single);
+      expect(selects).toHaveLength(2);
+      for (const sql of selects) {
+        expect(sql).not.toMatch(/distinct on|order by/i);
+      }
+    },
+  );
+
+  it("selects the lowest visible ID per value despite partial and composite unique indexes", async () => {
     const em = orm.em.fork();
     const repo = new AccountItemRepository(em, AccountItem);
     selects.length = 0;

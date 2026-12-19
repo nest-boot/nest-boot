@@ -2,6 +2,7 @@
 import {
   type Dictionary,
   type EntityClass,
+  type EntityKey,
   type EntityManager,
   type EntityMetadata,
   type FilterQuery,
@@ -14,6 +15,7 @@ import {
   type QueryOrderMap,
   type Reference,
   ReferenceKind,
+  Utils,
 } from "@mikro-orm/core";
 import { type SqlEntityManager, SqlEntityRepository } from "@mikro-orm/sql";
 
@@ -90,6 +92,27 @@ export class EntityRepository<
     return values.map((value) => entities.get(lookupKey(value)) ?? null);
   });
 
+  #isUnique(em: SqlEntityManager, property: string) {
+    if (property === "id") {
+      return true;
+    }
+    const meta = em.getMetadata().get(this.entityName);
+    if (meta.properties[property as EntityKey<Entity>].unique) {
+      return true;
+    }
+    // Only plain single-field constraints guarantee uniqueness for every lookup.
+    return meta.uniques.some((index) => {
+      const fields = Utils.asArray(index.properties);
+      return (
+        fields.length === 1 &&
+        fields[0] === property &&
+        Object.keys(index).every(
+          (key) => key === "properties" || key === "name",
+        )
+      );
+    });
+  }
+
   async #findBy(
     em: SqlEntityManager,
     property: string,
@@ -97,19 +120,20 @@ export class EntityRepository<
     schema: string | undefined,
   ) {
     const where = { [property]: { $in: values } };
-    const options = schema !== undefined ? { schema } : {};
-    if (property === "id") {
+    const options = {
+      ...(schema !== undefined ? { schema } : {}),
+      ...(property !== "id" ? { populate: [property as never] } : {}),
+    };
+    if (this.#isUnique(em, property)) {
       return await em.find(this.entityName, where as FilterQuery<Entity>, {
         ...options,
         limit: values.length,
       });
     }
 
-    const populate = [property as never];
     if (values.length === 1) {
       return await em.find(this.entityName, where as FilterQuery<Entity>, {
         ...options,
-        populate,
         orderBy: { id: QueryOrder.ASC } as QueryOrderMap<Entity>,
         limit: 1,
       });
@@ -128,10 +152,7 @@ export class EntityRepository<
     return await em.find(
       this.entityName,
       { id: { $in: ids } } as FilterQuery<Entity>,
-      {
-        ...options,
-        populate,
-      },
+      options,
     );
   }
 

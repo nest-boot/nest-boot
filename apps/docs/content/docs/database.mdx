@@ -248,7 +248,9 @@ Inside `em.transactional(...)`, call the injected repository directly.
 - `chunkById(where, { limit: 500 }, async (batch) => { ... })`: Iterates rows in bounded-memory keyset chunks (`WHERE id > lastId ORDER BY id ASC`).
 - `loadBy("status", status)` / `loadByOrFail("status", status)` return the visible row with the lowest `id` for a scalar field value. On a miss, `loadBy` returns `null` and `loadByOrFail` throws `NotFoundException` by default. TypeScript infers the non-null value type from the field, including dates, and excludes relations, collections and methods. `loadBy("id", id)` shares a batch with `load(id)`.
 
-For multiple distinct values of one field, PostgreSQL `DISTINCT ON` selects the lowest ID per value in one statement. A single value uses `ORDER BY id ASC LIMIT 1`. With `disableIdentityMap: true`, each call queries immediately. For frequent lookups on a non-unique field in a large table, check the query plan and consider a composite index such as `(status, id)`. Use `findOne({ workspace, slug })` for composite keys.
+The repository uses a direct `IN` query for the primary key and simple single-field unique constraints declared in MikroORM metadata with `@Property({ unique: true })`, `@Unique()`, or `@Unique({ properties: ["email"] })`. These lookups skip sorting and `DISTINCT ON`.
+
+For other fields, including those covered only by composite or partial unique indexes, a single value uses `ORDER BY id ASC LIMIT 1`. Multiple distinct values use PostgreSQL `DISTINCT ON` to select the lowest visible ID per value in one statement. With `disableIdentityMap: true`, each call queries immediately. For frequent lookups on a non-unique field in a large table, check the query plan and consider a composite index such as `(status, id)`. Use `findOne({ workspace, slug })` for composite keys.
 
 Await pending `load()` and `loadBy()` calls before switching identities. Batches use the schema captured at enqueue time and reject if the manager or session has changed at dispatch or on completion. Use `em.fork({ session })` for a separate unit of work when changing permissions manually.
 
