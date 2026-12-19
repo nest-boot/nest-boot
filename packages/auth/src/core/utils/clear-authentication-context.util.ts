@@ -10,11 +10,13 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
+import { setAuthSession } from "./set-auth-session.util.js";
 
 /**
  * Clears a rejected identity, including at the non-Nest Better Auth adapter boundary.
+ * @param em - Current request manager.
  */
-export function clearAuthenticationContext(): void {
+export function clearAuthenticationContext(em?: EntityManager): void {
   if (!RequestContext.isActive()) {
     return;
   }
@@ -28,9 +30,9 @@ export function clearAuthenticationContext(): void {
   // Revocation removes the prepared ability so authorization checks fail closed.
   RequestContext.delete(AuthAbility);
 
-  const em = RequestContext.get(EntityManager);
+  em ??= RequestContext.get(EntityManager);
   if (em?.getSessionContext()) {
-    em.setSessionContext({
+    setAuthSession(em, {
       role: "anonymous",
       variables: {
         "app.auth.user.id": "",

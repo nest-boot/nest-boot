@@ -75,6 +75,7 @@ export function createWorkspaceServices(
     Pick<AuthModuleOptions, "buildAbility"> = {},
 ) {
   const em = {
+    clear: vi.fn(),
     setSessionContext: vi.fn(),
     getContext: vi.fn().mockReturnThis(),
     getSessionContext:

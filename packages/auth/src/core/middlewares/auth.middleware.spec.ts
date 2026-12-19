@@ -50,6 +50,7 @@ async function createMiddleware(
     getContext: vi.fn().mockReturnThis(),
     getSessionContext: vi.fn(),
     getTransactionContext: vi.fn(),
+    clear: vi.fn(),
     setSessionContext: vi.fn(),
     isInTransaction: vi.fn(),
     fork: vi.fn(),
@@ -809,7 +810,11 @@ describe("optional workspace behavior", () => {
           apiKey: new UserApiKey(persistedEntity(new ApiKey())),
         }),
       };
-      const em = { findOne: vi.fn(), setSessionContext: vi.fn() };
+      const em = {
+        findOne: vi.fn(),
+        clear: vi.fn(),
+        setSessionContext: vi.fn(),
+      };
       const middleware = new AuthMiddleware(
         withAuthTestFeatures({}),
         sessionService as unknown as SessionService,

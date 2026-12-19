@@ -53,10 +53,16 @@ Why single-table raw SQL belongs on `EntityRepository` instead of a helper Servi
 
 ## Built-In `EntityRepository` Methods
 
-- **`load(idOrEntity)` / `loadOrFail(idOrEntity)`**: Batches concurrent primary-key lookups within the same tick per `(EntityManager, schema)` via DataLoader, checking the `UnitOfWork` identity map first to avoid redundant SQL. Returns `null` (or throws NestJS `NotFoundException` in `loadOrFail`) for missing records or non-UUID strings.
+- **`load(idOrEntity)` / `loadOrFail(idOrEntity)`**: Batches concurrent primary-key reads within one manager, database session and schema. Each batch queries the database for visible rows. MikroORM still reuses managed instances for those rows. Returns `null` (or throws NestJS `NotFoundException` in `loadOrFail`) for missing records or non-UUID strings.
 - **`findOneOrFail(where, options?)`**: Standard MikroORM query with NestJS `NotFoundException` as the default `failHandler`.
 - **`chunkById(where, { limit: 500 }, async (batch) => { ... })`**: Keyset-paginated iteration (`WHERE id > lastId ORDER BY id ASC`) for bounded-memory batch jobs (`offset` and `orderBy` are intentionally excluded).
-- **`mixinLoadBy(EntityRepository<User>, "email")`**: Generates DataLoader-batched `loadByEmail` / `loadByEmailOrFail` for columns that are globally unique within the active connection/RLS view. Do not use `mixinLoadBy` for composite tenant keys like `(workspace, slug)`—use `findOne` / `findOneOrFail({ workspace, slug })` instead.
+- `loadBy("status", status)` / `loadByOrFail("status", status)` return the visible row with the lowest `id` for a scalar field value. On a miss, `loadBy` returns `null` and `loadByOrFail` throws `NotFoundException` by default. TypeScript infers the non-null value type from the field, including dates, and excludes relations, collections and methods. `loadBy("id", id)` shares a batch with `load(id)`.
+
+The repository uses a direct `IN` query for the primary key and simple single-field unique constraints declared in MikroORM metadata with `@Property({ unique: true })`, `@Unique()`, or `@Unique({ properties: ["email"] })`. These lookups skip sorting and `DISTINCT ON`.
+
+For other fields, including those covered only by composite or partial unique indexes, a single value uses `ORDER BY id ASC LIMIT 1`. Multiple distinct values use PostgreSQL `DISTINCT ON` to select the lowest visible ID per value in one statement. With `disableIdentityMap: true`, each call queries immediately. For frequent lookups on a non-unique field in a large table, check the query plan and consider a composite index such as `(status, id)`. Use `findOne({ workspace, slug })` for composite keys.
+
+Await pending `load()` and `loadBy()` calls before switching identities. Batches use the schema captured at enqueue time and reject if the manager or session has changed at dispatch or on completion. Use `em.fork({ session })` for a separate unit of work when changing permissions manually.
 
 ## Transactions, Locking & Explicit Join Entities
 

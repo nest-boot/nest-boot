@@ -5,9 +5,9 @@ import { NotFoundException } from "@nestjs/common";
 import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "./entity.repository.js";
 
-const ID_1 = "01945000-0000-7000-8000-000000000001";
+const ID_1 = "01945abc-0000-7000-8000-000000000001";
 const ID_2 = "01945000-0000-7000-8000-000000000002";
-const ID_3 = "01945000-0000-7000-8000-000000000003";
+const ID_3 = "01945def-0000-7000-8000-000000000003";
 const ID_4 = "01945000-0000-7000-8000-000000000004";
 const ID_404 = "01945000-0000-7000-8000-000000000404";
 
@@ -44,9 +44,7 @@ function createEntity(id: string, data: Partial<TestEntity> = {}) {
  */
 function createEntityManager(primaryKeys?: string[]) {
   const getContext = vi.fn();
-  const getById = vi.fn();
   const removeStack = new Set<unknown>();
-  const shouldRefresh = vi.fn((_meta: unknown, _target: unknown) => false);
   const findMetadata = vi.fn(() =>
     primaryKeys ? { primaryKeys, relations: [] } : undefined,
   );
@@ -57,21 +55,18 @@ function createEntityManager(primaryKeys?: string[]) {
     findOne: vi.fn(),
     findOneOrFail: vi.fn(),
     getContext,
+    getSessionContext: vi.fn(),
+    config: { get: vi.fn(), getSchema: vi.fn() },
     getMetadata: vi.fn(() => ({ find: findMetadata })),
     getUnitOfWork: vi.fn(() => ({
-      getById,
       getRemoveStack: () => removeStack,
     })),
-    shouldRefresh,
   };
   getContext.mockImplementation(() => em);
 
   return {
     em: em as unknown as SqlEntityManager,
-    findMetadata,
-    getById,
     removeStack,
-    shouldRefresh,
     mocks: em,
   };
 }
@@ -150,6 +145,7 @@ describe("EntityRepository", () => {
     const globalError = new Error("global-handler-error");
     const globalStrictError = new Error("global-strict-error");
     (mocks as { config?: { get: (key: string) => unknown } }).config = {
+      ...mocks.config,
       get: (key: string) =>
         key === "findExactlyOneOrFailHandler"
           ? () => globalStrictError
@@ -190,20 +186,6 @@ describe("EntityRepository", () => {
     expect(mocks.findOne).not.toHaveBeenCalled();
   });
 
-  it("returns initialized entities from UnitOfWork without querying", async () => {
-    const { em, getById, mocks } = createEntityManager(["id"]);
-    const entity = createEntity(ID_1);
-    Object.defineProperty(entity, "__helper", {
-      value: { isInitialized: () => true },
-    });
-    getById.mockReturnValue(entity);
-    const repository = new EntityRepository(em, TestEntity);
-
-    await expect(repository.load(ID_1)).resolves.toBe(entity);
-    expect(getById).toHaveBeenCalledWith(TestEntity, ID_1);
-    expect(mocks.find).not.toHaveBeenCalled();
-  });
-
   it("batches concurrent load calls, normalizes UUID casing, and deduplicates repeated IDs", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     mocks.find.mockImplementation((_entityClass, where) =>
@@ -214,8 +196,8 @@ describe("EntityRepository", () => {
     const results = await Promise.all([
       repository.load(ID_1),
       repository.load(ID_2),
-      repository.load(ID_1.toUpperCase()),
-      repository.load(ID_3),
+      repository.loadBy("id", ID_1.toUpperCase()),
+      repository.loadByOrFail("id", ID_3),
     ]);
 
     expect(results).toEqual([
@@ -305,22 +287,19 @@ describe("EntityRepository", () => {
     await expect(repository.load(wrongEntity)).rejects.toThrow(ValidationError);
   });
 
-  it("falls back to super.findOne when disableIdentityMap is enabled in load", async () => {
+  it("starts UUID reads immediately when the identity map is disabled", async () => {
     const { em, mocks } = createEntityManager(["id"]);
-    (mocks as { config?: { get: (key: string) => unknown } }).config = {
-      get: (key: string) => key === "disableIdentityMap",
-    };
+    mocks.config.get.mockImplementation((key) => key === "disableIdentityMap");
     const entity = createEntity(ID_1, { name: "direct" });
-    mocks.findOne.mockResolvedValue(entity);
+    mocks.find.mockResolvedValue([entity]);
     const repository = new EntityRepository(em, TestEntity);
-
-    await expect(repository.load(ID_1.toUpperCase())).resolves.toBe(entity);
-    expect(mocks.find).not.toHaveBeenCalled();
-    expect(mocks.findOne).toHaveBeenCalledWith(
+    const read = repository.load(ID_1.toUpperCase());
+    expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
       TestEntity,
-      { id: ID_1 },
-      undefined,
+      { id: { $in: [ID_1] } },
+      { limit: 1 },
     );
+    await expect(read).resolves.toBe(entity);
   });
 
   it("supports custom failHandler in loadOrFail and keeps NotFoundException fallback when failHandler is undefined", async () => {
@@ -343,6 +322,7 @@ describe("EntityRepository", () => {
 
     const globalError = new Error("global-load-error");
     (mocks as { config?: { get: (key: string) => unknown } }).config = {
+      ...mocks.config,
       get: (key: string) =>
         key === "findOneOrFailHandler" ? () => globalError : undefined,
     };
@@ -416,33 +396,11 @@ describe("EntityRepository", () => {
     expect(uninvokedCallback).not.toHaveBeenCalled();
   });
 
-  it("validates EntityManager context before reading identity map", async () => {
-    const { em, mocks } = createEntityManager(["id"]);
-    mocks.find.mockResolvedValue([createEntity(ID_1)]);
-    const repository = new EntityRepository(em, TestEntity);
-
-    await expect(repository.load(ID_1)).resolves.toEqual(createEntity(ID_1));
-    expect(mocks.getContext).toHaveBeenCalledWith();
-  });
-
-  it("skips entities queued for removal or requiring refresh in UnitOfWork", async () => {
-    const { em, getById, mocks, removeStack, shouldRefresh } =
-      createEntityManager(["id"]);
+  it("skips entities queued for removal", async () => {
+    const { em, mocks, removeStack } = createEntityManager(["id"]);
     const queuedRemoval = createEntity(ID_1);
-    const partialEntity = createEntity(ID_2);
-    const hydratedEntity = createEntity(ID_2, { name: "hydrated" });
-    for (const entry of [queuedRemoval, partialEntity]) {
-      Object.defineProperty(entry, "__helper", {
-        value: { isInitialized: () => true },
-      });
-    }
+    const hydratedEntity = createEntity(ID_2);
     removeStack.add(queuedRemoval);
-    getById.mockImplementation((_entityClass, id: string) =>
-      id === ID_1 ? queuedRemoval : id === ID_2 ? partialEntity : undefined,
-    );
-    shouldRefresh.mockImplementation(
-      (_meta, target) => target === partialEntity,
-    );
     mocks.find.mockResolvedValue([queuedRemoval, hydratedEntity]);
     const repository = new EntityRepository(em, TestEntity);
 
@@ -479,81 +437,13 @@ describe("EntityRepository", () => {
     ).rejects.toThrow("chunkById limit must be a positive integer.");
   });
 
-  it("scopes identity-map checks and batches to the captured em.schema", async () => {
-    const { em, getById, mocks, shouldRefresh } = createEntityManager(["id"]);
-    const tenantAEntity = createEntity(ID_1, { name: "tenant-a" });
-    const tenantBEntity = createEntity(ID_1, { name: "tenant-b" });
-    const tenantBEntity2 = createEntity(ID_2, { name: "tenant-b-2" });
-    const existingTenantA = createEntity(ID_2, { name: "cached-a" });
-    Object.defineProperty(existingTenantA, "__helper", {
-      value: { isInitialized: () => true },
-    });
-    getById.mockImplementation((_entityClass, id: string, schema?: string) =>
-      id === ID_2 && schema === "tenant_a" ? existingTenantA : undefined,
-    );
-    mocks.find.mockImplementation((_entityClass, _where, opts) =>
-      opts?.schema === "tenant_a"
-        ? [tenantAEntity]
-        : [tenantBEntity, tenantBEntity2],
-    );
+  it("discards results when the session changes during the database read", async () => {
+    const { em, mocks } = createEntityManager(["id"]);
     const repository = new EntityRepository(em, TestEntity);
-
-    (mocks as { schema?: string }).schema = "tenant_a";
-    const firstLookup = repository.load(ID_1);
-    const cachedLookup = repository.load(ID_2);
-    (mocks as { schema?: string }).schema = "tenant_b";
-    const secondLookup = repository.load(ID_1);
-    const missInTenantB = repository.load(ID_2);
-
-    await expect(
-      Promise.all([firstLookup, cachedLookup, secondLookup, missInTenantB]),
-    ).resolves.toEqual([
-      tenantAEntity,
-      existingTenantA,
-      tenantBEntity,
-      tenantBEntity2,
-    ]);
-
-    expect(getById).toHaveBeenCalledWith(TestEntity, ID_2, "tenant_a");
-    expect(getById).toHaveBeenCalledWith(TestEntity, ID_2, "tenant_b");
-    expect(shouldRefresh).toHaveBeenCalledWith(
-      { primaryKeys: ["id"], relations: [] },
-      existingTenantA,
-      { schema: "tenant_a" },
-    );
-    expect(mocks.find).toHaveBeenNthCalledWith(
-      1,
-      TestEntity,
-      { id: { $in: [ID_1] } },
-      { schema: "tenant_a", limit: 1 },
-    );
-    expect(mocks.find).toHaveBeenNthCalledWith(
-      2,
-      TestEntity,
-      { id: { $in: [ID_1, ID_2] } },
-      { schema: "tenant_b", limit: 2 },
-    );
-  });
-
-  it("bypasses identity map when an eager relation is not yet loaded", async () => {
-    const { em, findMetadata, getById, mocks } = createEntityManager(["id"]);
-    findMetadata.mockReturnValue({
-      primaryKeys: ["id"],
-      relations: [{ name: "owner", eager: true }] as never,
+    mocks.find.mockImplementationOnce(() => {
+      mocks.getSessionContext.mockReturnValue({ role: "anonymous" });
+      return [createEntity(ID_1)];
     });
-    const partial = createEntity(ID_1);
-    const hydrated = createEntity(ID_1, { name: "with-eager" });
-    Object.defineProperty(partial, "__helper", {
-      value: {
-        isInitialized: () => true,
-        __loadedProperties: new Set<string>(),
-      },
-    });
-    getById.mockReturnValue(partial);
-    mocks.find.mockResolvedValue([hydrated]);
-    const repository = new EntityRepository(em, TestEntity);
-
-    await expect(repository.load(ID_1)).resolves.toBe(hydrated);
-    expect(mocks.find).toHaveBeenCalledTimes(1);
+    await expect(repository.load(ID_1)).rejects.toThrow(/context changed/i);
   });
 });

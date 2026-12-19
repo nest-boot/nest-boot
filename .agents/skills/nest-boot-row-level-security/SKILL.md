@@ -35,6 +35,7 @@ Enforce defense-in-depth tenant and owner boundaries in PostgreSQL and PGlite us
    `current_setting(key, true)` returns `NULL` or `''` when unset. Always wrap UUID casts in `nullif(current_setting('app.auth.workspace.id', true), '')::uuid` so empty variables evaluate cleanly to `NULL` instead of throwing invalid UUID cast errors.
 
 5. **Establish session scope before opening transactions and never bypass EM session state.**
+   - Finish pending reads and commit writes before changing identity. Auth switches the request manager when the RLS scope changes. Resolve entities again through injected repositories and keep explicitly forked managers within their original scope.
    - `em.setSessionContext(...)` and `em.clearSessionContext()` cannot run inside an active transaction (`em.isInTransaction()`). Call Auth services and choose the database scope before entering `em.transactional(...)`.
    - Use ORM repository methods or `em.execute(...)` (on `SqlEntityManager`) for raw SQL so MikroORM applies the EntityManager's session role and variables; `em.getConnection().execute(...)` bypasses EntityManager session state completely.
    - To scope a background job or local sub-task without mutating the parent `EntityManager`, fork the contextual EM with an explicit `session` and bind it inside `await RequestContext.run(async (ctx) => { ctx.set(EntityManager, scoped); ... })` (note: `RequestContext.run` creates a child context automatically when a context is active; there is no `RequestContext.child()` method).

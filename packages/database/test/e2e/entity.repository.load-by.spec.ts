@@ -1,5 +1,5 @@
 import { EntityManager, MikroORM, t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { Entity, Property, Unique } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable, Module, NotFoundException } from "@nestjs/common";
@@ -9,25 +9,28 @@ import { DatabaseModule } from "../../src/database.module.js";
 import { Repository } from "../../src/decorators/repository.decorator.js";
 import { BaseEntity } from "../../src/entities/base.entity.js";
 import { EntityRepository } from "../../src/repositories/entity.repository.js";
-import { mixinLoadBy } from "../../src/utils/mixin-load-by.util.js";
 
 @Entity()
+@Unique({ properties: ["code"] })
+@Unique({ properties: ["groupName", "code"] })
+@Unique({ properties: ["groupName"], where: { code: "G-1" } })
 class AccountItem extends BaseEntity {
   @Property({ type: t.text, unique: true })
   email!: string;
 
-  @Property({ type: t.text, unique: true })
+  @Property({ type: t.text })
   code!: string;
 
-  @Property({ type: t.text, unique: true, lazy: true })
+  @Property({ type: t.text, nullable: true })
+  groupName?: string;
+
+  @Unique()
+  @Property({ type: t.text, lazy: true })
   secretToken!: string;
 }
 
 @Repository(AccountItem)
-class AccountItemRepository extends mixinLoadBy(
-  mixinLoadBy(mixinLoadBy(EntityRepository<AccountItem>, "email"), "code"),
-  "secretToken",
-) {}
+class AccountItemRepository extends EntityRepository<AccountItem> {}
 
 @Injectable()
 class AccountItemService {
@@ -41,12 +44,13 @@ class AccountItemService {
 })
 class AccountItemModule {}
 
-describe("mixinLoadBy integration", () => {
+describe("EntityRepository.loadBy integration", () => {
   let app: Awaited<
     ReturnType<ReturnType<typeof Test.createTestingModule>["compile"]>
   >;
-  let orm: MikroORM;
+  let orm: MikroORM<PgliteDriver>;
   let repository: AccountItemRepository;
+  const selects: string[] = [];
 
   beforeAll(async () => {
     app = await Test.createTestingModule({
@@ -55,6 +59,12 @@ describe("mixinLoadBy integration", () => {
           driver: PgliteDriver,
           dbName: "memory://",
           entities: [],
+          onQuery(sql) {
+            if (/^select/i.test(sql)) {
+              selects.push(sql);
+            }
+            return sql;
+          },
         }),
         AccountItemModule,
       ],
@@ -67,6 +77,15 @@ describe("mixinLoadBy integration", () => {
 
     const em = orm.em.fork();
     em.persist([
+      ...[4, 3, 2, 1].map((n) =>
+        em.create(AccountItem, {
+          id: `01945000-0000-7000-8000-00000000000${n}`,
+          email: `group${n}@example.com`,
+          code: `G-${n}`,
+          groupName: n % 2 ? "odd" : "even",
+          secretToken: `T-${n}`,
+        }),
+      ),
       em.create(AccountItem, {
         email: "alice@example.com",
         code: "C-1",
@@ -85,7 +104,85 @@ describe("mixinLoadBy integration", () => {
     await app.close();
   });
 
-  it("batches concurrent loadBy{Property} lookups within a request and isolates concurrent requests", async () => {
+  it.each([
+    ["email", "group1@example.com", "group2@example.com"],
+    ["code", "G-1", "G-2"],
+    ["secretToken", "T-1", "T-2"],
+  ] as const)(
+    "queries unique %s directly for single and batched reads",
+    async (field, first, second) => {
+      const repo = new AccountItemRepository(orm.em.fork(), AccountItem);
+      selects.length = 0;
+      const single = await repo.loadByOrFail(field, first);
+      const batch = await Promise.all([
+        repo.loadByOrFail(field, second),
+        repo.loadBy(field, first),
+      ]);
+
+      expect(batch[0].code).toBe("G-2");
+      expect(batch[1]).toBe(single);
+      expect(selects).toHaveLength(2);
+      for (const sql of selects) {
+        expect(sql).not.toMatch(/distinct on|order by/i);
+      }
+    },
+  );
+
+  it("selects the lowest visible ID per value despite partial and composite unique indexes", async () => {
+    const em = orm.em.fork();
+    const repo = new AccountItemRepository(em, AccountItem);
+    selects.length = 0;
+    const results = await Promise.all([
+      repo.loadBy("groupName", "odd"),
+      repo.loadBy("groupName", "absent"),
+      repo.loadByOrFail("groupName", "even"),
+      repo.loadByOrFail("groupName", "odd"),
+    ]);
+    expect(results.map((row) => row?.code ?? null)).toEqual([
+      "G-1",
+      null,
+      "G-2",
+      "G-1",
+    ]);
+    expect(results[0]).toBe(results[3]);
+    expect(selects).toHaveLength(1);
+    expect(selects[0]).toMatch(/distinct on/i);
+
+    em.addFilter({
+      name: "visibility",
+      entity: AccountItem,
+      cond: { code: { $ne: "G-1" } },
+      default: true,
+    });
+    const filtered = await Promise.all(
+      ["even", "odd"].map((group) => repo.loadByOrFail("groupName", group)),
+    );
+    expect(filtered.map((row) => row.code)).toEqual(["G-2", "G-3"]);
+  });
+
+  it.each([false, true])(
+    "returns the lowest ID for a single value with disableIdentityMap=%s",
+    async (disabled) => {
+      const previous = orm.config.get("disableIdentityMap");
+      orm.config.set("disableIdentityMap", disabled);
+      try {
+        const repo = new AccountItemRepository(orm.em.fork(), AccountItem);
+        selects.length = 0;
+        const results = await Promise.all([
+          repo.loadBy("groupName", "odd"),
+          repo.loadByOrFail("groupName", "odd"),
+        ]);
+        expect(results.map((row) => row?.code)).toEqual(["G-1", "G-1"]);
+        expect(selects).toHaveLength(disabled ? 2 : 1);
+        expect(selects[0]).not.toMatch(/distinct on/i);
+        expect(selects[0]).toMatch(/order by .*id.* asc limit/i);
+      } finally {
+        orm.config.set("disableIdentityMap", previous);
+      }
+    },
+  );
+
+  it("batches concurrent loadBy lookups within a request and isolates concurrent requests", async () => {
     const runLookup = async (emails: string[], codes: string[]) =>
       await RequestContext.run(
         async (ctx) => {
@@ -94,8 +191,12 @@ describe("mixinLoadBy integration", () => {
           ctx.set(EntityManager, em);
 
           const [emailMatches, codeMatches] = await Promise.all([
-            Promise.all(emails.map((email) => repository.loadByEmail(email))),
-            Promise.all(codes.map((code) => repository.loadByCodeOrFail(code))),
+            Promise.all(
+              emails.map((email) => repository.loadBy("email", email)),
+            ),
+            Promise.all(
+              codes.map((code) => repository.loadByOrFail("code", code)),
+            ),
           ]);
 
           return {
@@ -140,7 +241,8 @@ describe("mixinLoadBy integration", () => {
         });
         em.persist(created);
 
-        const loadedByEmail = await repository.loadByEmailOrFail(
+        const loadedByEmail = await repository.loadByOrFail(
+          "email",
           "pending@example.com",
         );
         expect(loadedByEmail.id).toBe(created.id);
@@ -148,18 +250,18 @@ describe("mixinLoadBy integration", () => {
         loadedByEmail.email = "renamed@example.com";
         em.persist(loadedByEmail);
         await expect(
-          repository.loadByEmail("pending@example.com"),
+          repository.loadBy("email", "pending@example.com"),
         ).resolves.toBeNull();
         await expect(
-          repository.loadByEmailOrFail("renamed@example.com"),
+          repository.loadByOrFail("email", "renamed@example.com"),
         ).resolves.toBe(loadedByEmail);
 
         em.remove(loadedByEmail);
         await expect(
-          repository.loadByEmail("renamed@example.com"),
+          repository.loadBy("email", "renamed@example.com"),
         ).resolves.toBeNull();
         await expect(
-          repository.loadByCodeOrFail("MISSING-CODE"),
+          repository.loadByOrFail("code", "MISSING-CODE"),
         ).rejects.toBeInstanceOf(NotFoundException);
       },
       { type: "test" },
@@ -172,7 +274,7 @@ describe("mixinLoadBy integration", () => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
 
-        const loaded = await repository.loadBySecretTokenOrFail("S-1");
+        const loaded = await repository.loadByOrFail("secretToken", "S-1");
         expect(loaded.email).toBe("alice@example.com");
         expect(loaded.secretToken).toBe("S-1");
       },
@@ -184,10 +286,13 @@ describe("mixinLoadBy integration", () => {
         const em = orm.em.fork({ useContext: true });
         ctx.set(EntityManager, em);
 
-        const preloaded = await repository.loadByEmailOrFail("bob@example.com");
+        const preloaded = await repository.loadByOrFail(
+          "email",
+          "bob@example.com",
+        );
         expect(preloaded.secretToken).toBeUndefined();
 
-        const populated = await repository.loadBySecretTokenOrFail("S-2");
+        const populated = await repository.loadByOrFail("secretToken", "S-2");
         expect(populated).toBe(preloaded);
         expect(populated.secretToken).toBe("S-2");
       },

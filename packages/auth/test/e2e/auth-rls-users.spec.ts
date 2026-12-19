@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { EntityManager } from "@mikro-orm/core";
 import type { MikroORM } from "@mikro-orm/pglite";
 import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import type { Request } from "express";
@@ -38,6 +39,63 @@ describe("Auth services and native RLS user boundaries", () => {
   });
   afterAll(async () => {
     await orm?.close();
+  });
+
+  it("isolates managed entities across identity changes and preserves unrelated session variables", async () => {
+    const admin = orm.em.fork();
+    const user = admin.create(User, {
+      name: "Scope",
+      email: `${randomUUID()}@example.test`,
+      emailVerified: true,
+      roles: ["user"],
+      permissions: [],
+    });
+    const session = admin.create(Session, {
+      user,
+      token: randomUUID(),
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    await admin.persist([user, session]).flush();
+    await RequestContext.run(
+      async (ctx) => {
+        const initial = orm.em.fork({
+          useContext: true,
+          session: { role: "anonymous", variables: { "app.locale": "en" } },
+        });
+        ctx.set(EntityManager, initial);
+        const auth = createTestAuthContext(orm.em);
+        auth.initialize({ user, session });
+        const active = orm.em.getContext();
+        expect(active).not.toBe(initial);
+        const managed = await orm.em.findOneOrFail(Session, session.id);
+        auth.update({ user });
+        expect(orm.em.getContext()).toBe(active);
+        expect(await orm.em.findOne(Session, session.id)).toBe(managed);
+        auth.clear();
+        expect(orm.em.getContext()).not.toBe(active);
+        expect(orm.em.getSessionContext()?.variables?.["app.locale"]).toBe(
+          "en",
+        );
+        await expect(orm.em.findOne(Session, session.id)).resolves.toBeNull();
+      },
+      { type: "test" },
+    );
+  });
+
+  it("clears managed references on a standalone manager when authorization changes", async () => {
+    const em = orm.em.fork();
+    const workspace = await em.findOneOrFail(
+      Workspace,
+      AUTH_RLS_BOUNDARY_WORKSPACE_ID,
+    );
+    await RequestContext.run(
+      () => {
+        createTestAuthContext(em).initialize({ user: null });
+        expect(em.getSessionContext()?.role).toBe("anonymous");
+        expect(em.getReference(Workspace, workspace.id)).not.toBe(workspace);
+      },
+      { type: "test" },
+    );
   });
 
   it("enforces management writes and atomically cascades only an RLS-authorized user deletion", async () => {

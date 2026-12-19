@@ -33,6 +33,7 @@ function manager() {
   let context: SessionContext = { role: "authenticated" };
   return {
     getSessionContext: vi.fn(() => context),
+    clear: vi.fn(),
     setSessionContext: vi.fn((scope: SessionContext) => {
       context = {
         role: scope.role ?? context.role,
