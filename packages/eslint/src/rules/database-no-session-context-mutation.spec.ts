@@ -70,3 +70,12 @@ tester.run("database-no-session-context-mutation", rule, {
     },
   ],
 });
+
+new RuleTester().run(
+  "database-no-session-context-mutation without type information",
+  rule,
+  {
+    valid: ["em.setSessionContext({ role: 'anonymous' });"],
+    invalid: [],
+  },
+);
