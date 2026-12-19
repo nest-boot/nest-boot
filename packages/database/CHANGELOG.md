@@ -1,3 +1,36 @@
+## 8.9.0
+
+### Minor Changes
+
+- 341e185: Align minimum peer versions across Nest Boot packages. Where declared, the new minimums are MikroORM 7.2.13 (core, decorators and SQL), Express 5.3.0, GraphQL.js 17.1.0, ioredis 5.3.2 and Zod 4.2.0. The NestJS adapter for MikroORM keeps its own version range.
+- d06d67c: Replace `mixinLoadBy` and `WithLoadBy` with typed `EntityRepository.loadBy(property, value)` and `loadByOrFail(property, value, options?)`. Migrate generated methods such as `loadByEmail(email)` to `loadBy("email", email)`. When a field matches multiple rows, the methods return the visible row with the lowest ID. Primary keys and simple unique fields declared in MikroORM metadata share a direct lookup without sorting or `DISTINCT ON`.
+- 341e185: Raise the minimum supported NestJS version to 12.6.0. Applications using NestJS 12.0 through 12.5 should upgrade `@nestjs/common` and `@nestjs/core` together within the NestJS 12 release line.
+- a5766eb: Database logs use NestJS Logger with the `Database` context. Filter on `context` and `msg`. MikroORM log categories stay internal. `DatabaseModuleOptions.debug` now accepts only a boolean and defaults to `configService.isDebug`. Replace namespace arrays with `true` to include ordinary queries and an entity discovery summary (`entityCount` and `entities`) or `false` to log only slow queries. Passing `undefined` for `debug` or `slowQueryThreshold` preserves the defaults. The built-in logger keeps SQL, binding values and execution statistics in separate fields. Queries taking at least `slowQueryThreshold` (500 ms by default) emit a separate warning, or an error on failure. Slow query logs include available `params` even with debugging disabled. Redact sensitive values at the logging destination.
+
+### Patch Changes
+
+- d06d67c: Isolate repository batches and managed entities across database scopes. Finish outstanding reads and writes before switching identities.
+- Updated dependencies [341e185]
+- Updated dependencies [1fbbe58]
+- Updated dependencies [efdfd52]
+- Updated dependencies [62f5fd1]
+- Updated dependencies [e8b7ab7]
+- Updated dependencies [e8b7ab7]
+- Updated dependencies [e8b7ab7]
+- Updated dependencies [e8b7ab7]
+- Updated dependencies [e8b7ab7]
+- Updated dependencies [dd003ce]
+- Updated dependencies [dd003ce]
+- Updated dependencies [e8b7ab7]
+- Updated dependencies [dd003ce]
+- Updated dependencies [e8b7ab7]
+- Updated dependencies [341e185]
+- Updated dependencies [6d5162f]
+  - @nest-boot/graphql@8.5.0
+  - @nest-boot/command@8.6.0
+  - @nest-boot/config@8.4.0
+  - @nest-boot/request-context@8.5.0
+
 ## 8.8.0
 
 ### Minor Changes

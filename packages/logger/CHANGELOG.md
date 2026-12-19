@@ -1,3 +1,19 @@
+## 8.3.0
+
+### Minor Changes
+
+- 341e185: Raise the minimum supported NestJS version to 12.6.0. Applications using NestJS 12.0 through 12.5 should upgrade `@nestjs/common` and `@nestjs/core` together within the NestJS 12 release line.
+
+### Patch Changes
+
+- 03ab728: Use `ConfigService.isProduction` for access logging. Requests with `x-logging: false` can skip automatic logging only outside production, regardless of the debug setting.
+- Updated dependencies [efdfd52]
+- Updated dependencies [62f5fd1]
+- Updated dependencies [341e185]
+- Updated dependencies [6d5162f]
+  - @nest-boot/config@8.4.0
+  - @nest-boot/request-context@8.5.0
+
 ## 8.2.2
 
 ### Patch Changes
