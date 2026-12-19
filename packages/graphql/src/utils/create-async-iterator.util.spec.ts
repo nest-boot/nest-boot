@@ -1,6 +1,14 @@
 import * as fc from "fast-check";
+import { GraphQLError } from "graphql";
 
 import { createAsyncIterator } from "./create-async-iterator.util.js";
+
+it("propagates the original error returned by a Nest subscription exception filter", async () => {
+  const failure = new GraphQLError("Denied");
+  await expect(createAsyncIterator(Promise.resolve(failure))).rejects.toBe(
+    failure,
+  );
+});
 
 it("delivers only events accepted before cancellation and closes the source once", async () => {
   await fc.assert(
@@ -37,7 +45,7 @@ it("delivers only events accepted before cancellation and closes the source once
       );
       const pending = events.next();
       const cancel = ready("cancel").then(async () => {
-        await events.return?.();
+        expect(await events.return?.()).toMatchObject({ done: true });
         await events.return?.();
       });
       const [event] = await scheduler.waitFor(Promise.all([pending, cancel]));

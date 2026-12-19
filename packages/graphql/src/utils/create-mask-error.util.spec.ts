@@ -40,9 +40,11 @@ it("distinguishes explicit resolver errors from identically worded serialization
   const render = (cause: GraphQLError) =>
     mask(new GraphQLError(cause.message, { path: ["item"], cause }));
   expect(render(exposed).message).toBe("Public message");
-  expect(render(new GraphQLError("Public message")).message).toBe(
-    "Internal server error",
-  );
+  expect(render(new GraphQLError("Public message"))).toMatchObject({
+    message: "Internal server error",
+    path: ["item"],
+    extensions: { code: "INTERNAL_SERVER_ERROR" },
+  });
 });
 
 it("keeps Nest business codes and field paths without promoting event errors to HTTP failures", async () => {
@@ -112,18 +114,20 @@ it("preserves explicit resolver messages and hides private causes at any field p
   );
 });
 
-it("preserves GraphQL source locations when masking an unexpected field failure", () => {
+it("preserves source locations and explicit HTTP status when masking a field failure", () => {
   const mask = createMaskError(false, new WeakSet());
   const error = new GraphQLError("private", {
     cause: new Error("private"),
     path: ["value"],
     source: new Source("{ value }"),
     positions: [2],
+    extensions: { http: { status: 503 } },
   });
   expect(createMaskError(true, new WeakSet())(error).message).toBe("private");
   expect(mask(error)).toMatchObject({
     message: "Internal server error",
     locations: [{ line: 1, column: 3 }],
+    extensions: { http: { status: 503 } },
     path: ["value"],
   });
 });

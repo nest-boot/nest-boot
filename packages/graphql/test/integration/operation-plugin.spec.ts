@@ -1,10 +1,14 @@
 import { EventEmitter, on, once } from "node:events";
+import { setImmediate } from "node:timers/promises";
 
 import { buildSchema, parse } from "graphql";
 import { createYoga, isAsyncIterable } from "graphql-yoga";
 
+import type { GraphQLPlugin } from "../../src/types/graphql-plugin.type.js";
 import { createAsyncIterator } from "../../src/utils/create-async-iterator.util.js";
 import { operationPlugin } from "../../src/utils/operation-plugin.util.js";
+import { prepareQuerySchema } from "../../src/utils/prepare-query-schema.util.js";
+import { setExecutionHooks } from "../../src/utils/set-execution-hooks.util.js";
 
 it("applies validation rules to the owning Yoga instance only", async () => {
   const schema = buildSchema("type Query { value: Int }");
@@ -93,4 +97,55 @@ it("releases pending sources on disconnect and ends only active responses on dis
   expect(first.res.end).not.toHaveBeenCalled();
   expect(second.res.end).toHaveBeenCalledOnce();
   expect(second.res.listenerCount("tick")).toBe(0);
+});
+
+it("skips late children of a failed event before the next event starts", async () => {
+  const schema = prepareQuerySchema(
+    buildSchema(`
+      type Query { count: Int }
+      type Subscription { change: Change! }
+      type Change { check: Int!, nested: Child }
+      type Child { value: Int }
+    `),
+  );
+  const hooks: GraphQLPlugin = {
+    onSubscribe({ context }) {
+      setExecutionHooks(context, {
+        onEvent: async () => undefined,
+        onField: () => ({ complete: () => undefined }),
+      });
+    },
+  };
+  const yoga = createYoga({ schema, plugins: [operationPlugin({}), hooks] });
+  const res = new EventEmitter();
+  const lateValue = vi.fn(() => 1);
+  try {
+    const { subscribe } = yoga.getEnveloped();
+    const stream = await subscribe({
+      schema,
+      contextValue: { res },
+      document: parse("subscription { change { check nested { value } } }"),
+      async *subscribeFieldResolver() {
+        const nested = once(res, "release").then(() => ({ value: lateValue }));
+        yield { change: { check: null, nested } };
+        // The first result has been delivered. Let its pending field finish before the next event.
+        res.emit("release");
+        await setImmediate();
+        yield { change: { check: 1, nested: { value: 2 } } };
+      },
+    });
+    assert(isAsyncIterable(stream));
+    const results = [];
+    for await (const result of stream) {
+      results.push(result);
+    }
+    expect(results).toMatchObject([
+      { errors: [{ path: ["change", "check"] }] },
+      { data: { change: { check: 1, nested: { value: 2 } } } },
+    ]);
+    expect(lateValue).not.toHaveBeenCalled();
+  } finally {
+    res.emit("close");
+    await yoga.dispose();
+  }
 });
