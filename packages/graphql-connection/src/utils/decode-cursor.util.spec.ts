@@ -27,7 +27,11 @@ describe("pagination cursors", () => {
     encodeCursor({ id, value: { title: "invalid" } }),
   ])("rejects malformed or incomplete custom boundaries", (encoded) => {
     expect(() => decodeCursor(encoded, "title")).toThrow(
-      "Invalid pagination cursor",
+      expect.objectContaining({
+        name: "GraphQLError",
+        message: expect.stringContaining("Invalid pagination cursor"),
+        extensions: { code: "BAD_USER_INPUT" },
+      }),
     );
   });
 });

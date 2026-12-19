@@ -3,7 +3,6 @@ import {
   CONTEXT,
   Context,
   Field,
-  GraphQLBadUserInputError,
   GraphQLModule,
   ObjectType,
   Plugin,
@@ -98,7 +97,9 @@ class RequestResolver {
 
   @Query(() => String, { nullable: true })
   invalidInput(): string {
-    throw new GraphQLBadUserInputError("Invalid value");
+    throw new GraphQLError("Invalid value", {
+      extensions: { code: "BAD_USER_INPUT" },
+    });
   }
 
   @Query(() => String)

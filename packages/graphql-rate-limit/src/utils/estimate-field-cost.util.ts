@@ -1,13 +1,11 @@
-import {
-  type FieldComplexityEstimatorArgs,
-  GraphQLBadUserInputError,
-} from "@nest-boot/graphql";
+import type { FieldComplexityEstimatorArgs } from "@nest-boot/graphql";
 import get from "es-toolkit/compat/get";
 import {
   DirectiveLocation,
   getDirectiveValues,
   getNamedType,
   GraphQLDirective,
+  GraphQLError,
   GraphQLInt,
   GraphQLList,
   GraphQLNonNull,
@@ -33,7 +31,7 @@ const complexity = new GraphQLDirective({
  * @param rootMutation - Whether to charge the mutation base cost.
  * @param defaultComplexity - Cost of an unconfigured leaf.
  * @returns Points for this field, including its selected children during estimation.
- * @throws {GraphQLBadUserInputError} If the calculated cost is invalid.
+ * @throws {GraphQLError} If the calculated cost is invalid.
  */
 export function estimateFieldCost(
   input: FieldComplexityEstimatorArgs,
@@ -80,8 +78,9 @@ export function estimateFieldCost(
       ? 1 + childComplexity
       : defaultComplexity;
   if (cost < 0 || base < 0 || !Number.isFinite(base + cost)) {
-    throw new GraphQLBadUserInputError(
+    throw new GraphQLError(
       "Field complexity must be a finite non-negative number.",
+      { extensions: { code: "BAD_USER_INPUT", http: { status: 400 } } },
     );
   }
   return base + cost;

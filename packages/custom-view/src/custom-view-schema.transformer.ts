@@ -1,6 +1,5 @@
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
-  GraphQLBadUserInputError,
   GraphQLSchemaTransformer,
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
@@ -12,10 +11,10 @@ import {
   intersectConnectionFilters,
   parseConnectionQuery,
 } from "@nest-boot/graphql-connection";
-import { BadRequestException, NotFoundException } from "@nestjs/common";
 import {
   coerceInputValue,
   getNullableType,
+  GraphQLError,
   type GraphQLFieldConfig,
   GraphQLID,
   type GraphQLResolveInfo,
@@ -121,7 +120,9 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
     }
     const view = await this.service.get(customViewId as string, resource.key);
     if (!view) {
-      throw new NotFoundException("Custom view not found");
+      throw new GraphQLError("Custom view not found", {
+        extensions: { code: "NOT_FOUND" },
+      });
     }
     const definition = view.definition;
     const query = args.query as string | undefined;
@@ -136,8 +137,9 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
         }
         parseConnectionQuery(effectiveQuery, resource.metadata);
       } catch {
-        throw new GraphQLBadUserInputError(
+        throw new GraphQLError(
           "The search expression is invalid or exceeds the connection limits",
+          { extensions: { code: "BAD_USER_INPUT" } },
         );
       }
       expanded.query = effectiveQuery;
@@ -151,8 +153,9 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
           args.filter,
         );
       } catch {
-        throw new GraphQLBadUserInputError(
+        throw new GraphQLError(
           "The resulting filter is invalid or exceeds the connection limits",
+          { extensions: { code: "BAD_USER_INPUT" } },
         );
       }
     }
@@ -168,7 +171,9 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
       if (order && (!explicit || args.orderBy == null)) {
         const orderBy = coerceInputValue(definition.orderBy, order.type);
         if (orderBy === undefined) {
-          throw new BadRequestException("Invalid saved view orderBy");
+          throw new GraphQLError("Invalid saved view orderBy", {
+            extensions: { code: "BAD_REQUEST" },
+          });
         }
         expanded.orderBy = orderBy;
       }

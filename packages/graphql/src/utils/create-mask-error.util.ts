@@ -1,8 +1,7 @@
-import { HttpException, HttpStatus } from "@nestjs/common";
+import { HttpException } from "@nestjs/common";
 import { GraphQLError } from "graphql";
 import { maskError } from "graphql-yoga";
 
-import { GraphQLBadUserInputError } from "../errors/graphql-bad-user-input.error.js";
 import { toGraphQLError } from "./to-graphql-error.util.js";
 import { toGraphQLRequestError } from "./to-graphql-request-error.util.js";
 
@@ -34,16 +33,6 @@ export function createMaskError(
     }
     const location = { nodes, path, source, positions };
     const { http } = error.extensions;
-    // Only input errors that stop the whole request should affect the response status.
-    if (error instanceof GraphQLBadUserInputError && !path && !http) {
-      return new GraphQLError(error.message, {
-        ...location,
-        extensions: {
-          ...error.extensions,
-          http: { status: HttpStatus.BAD_REQUEST },
-        },
-      });
-    }
     if (cause instanceof HttpException) {
       const { message, extensions } = toGraphQLError(cause, debug);
       return new GraphQLError(message, {

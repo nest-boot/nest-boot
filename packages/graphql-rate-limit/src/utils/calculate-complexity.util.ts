@@ -1,12 +1,10 @@
-import {
-  GraphQLTooManyRequestsError,
-  type OperationArguments,
-} from "@nest-boot/graphql";
+import type { OperationArguments } from "@nest-boot/graphql";
 import {
   type DocumentNode,
   type FieldNode,
   getNamedType,
   type GraphQLCompositeType,
+  GraphQLError,
   type GraphQLSchema,
   isAbstractType,
   isCompositeType,
@@ -34,7 +32,7 @@ const MAX_ANALYSIS_FIELDS = 10_000;
  * @param fields - Arguments prepared for this execution.
  * @param defaultComplexity - Cost of an unconfigured leaf.
  * @returns Maximum cost across compatible concrete selections.
- * @throws {GraphQLTooManyRequestsError} If the traversal exceeds the work limit.
+ * @throws {GraphQLError} If the traversal exceeds the work limit.
  */
 export function calculateComplexity(
   schema: GraphQLSchema,
@@ -101,8 +99,11 @@ export function calculateComplexity(
       for (const group of groupedFieldSet.values()) {
         remaining -= group.length;
         if (remaining < 0) {
-          throw new GraphQLTooManyRequestsError(
+          throw new GraphQLError(
             "Operation exceeds the complexity analysis limit.",
+            {
+              extensions: { code: "TOO_MANY_REQUESTS", http: { status: 429 } },
+            },
           );
         }
         const field = schema.getField(type, group[0].node.name.value);

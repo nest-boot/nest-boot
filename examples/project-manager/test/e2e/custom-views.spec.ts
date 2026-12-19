@@ -149,6 +149,7 @@ describe('Workspace custom views (e2e)', () => {
       'query ($id: ID!) { issuesCount(customViewId: $id) { count } }',
       { ...scope, variables: { id: invalid } },
     );
+    expect(rejected.status).toBe(200);
     expect(rejected.body.errors?.[0].extensions.code).toBe('BAD_USER_INPUT');
   });
 
@@ -192,6 +193,7 @@ describe('Workspace custom views (e2e)', () => {
       'query ($view: ID!) { issuesCount(customViewId: $view) { count } }',
       { ...scope, variables: { view: view.id } },
     );
+    expect(wrongResource.status).toBe(200);
     expect(wrongResource.body.errors?.[0]?.extensions.code).toBe('NOT_FOUND');
   });
 

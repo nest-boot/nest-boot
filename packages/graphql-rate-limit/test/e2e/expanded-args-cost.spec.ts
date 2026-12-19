@@ -3,7 +3,6 @@ import {
   Args,
   Field,
   type FieldComplexityEstimatorArgs,
-  GraphQLBadUserInputError,
   GraphQLModule,
   GraphQLSchemaTransformer,
   ID,
@@ -18,7 +17,7 @@ import {
 } from "@nest-boot/graphql";
 import { NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import type { GraphQLSchema } from "graphql";
+import { GraphQLError, type GraphQLSchema } from "graphql";
 import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
@@ -399,7 +398,9 @@ it("prepares only selected fields and rejects a whole mutation before its first 
     ]);
     expect(missing.status).toBe(404);
     prepare.mockRejectedValueOnce(
-      new GraphQLBadUserInputError("Invalid saved filter"),
+      new GraphQLError("Invalid saved filter", {
+        extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+      }),
     );
     const invalid = await post(false).expect(400);
     expect(invalid.body).toMatchObject({

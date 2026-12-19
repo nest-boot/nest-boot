@@ -1,5 +1,4 @@
 import {
-  GraphQLBadUserInputError,
   GraphQLModule,
   type GraphQLModuleOptions,
   ObjectType,
@@ -302,7 +301,9 @@ it.each([
     message: "Conflict",
   },
   {
-    error: new GraphQLBadUserInputError("Invalid input"),
+    error: new GraphQLError("Invalid input", {
+      extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+    }),
     status: 400,
     code: "BAD_USER_INPUT",
     message: "Invalid input",

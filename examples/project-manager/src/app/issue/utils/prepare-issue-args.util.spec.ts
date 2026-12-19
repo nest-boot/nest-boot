@@ -1,5 +1,4 @@
 import { authorize } from '@nest-boot/auth';
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
 
 import { IssueLabel } from '@/app/issue-label/entities/issue-label.entity.js';
 
@@ -70,7 +69,9 @@ describe('prepareIssueArgs', () => {
           includeTrashed: false,
           ...badArgs,
         }),
-      ).toThrow(GraphQLBadUserInputError);
+      ).toThrow(
+        expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+      );
     }
   });
 });

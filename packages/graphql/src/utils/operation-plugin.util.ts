@@ -1,6 +1,5 @@
-import { ServiceUnavailableException } from "@nestjs/common";
 import type { Response } from "express";
-import { Kind, NoSchemaIntrospectionCustomRule } from "graphql";
+import { GraphQLError, Kind, NoSchemaIntrospectionCustomRule } from "graphql";
 import { isAsyncIterable } from "graphql-yoga";
 
 import { EXECUTIONS } from "../execution-hooks.js";
@@ -49,7 +48,9 @@ export function operationPlugin(options: GraphQLModuleOptions): GraphQLPlugin {
     },
     onSubscribe({ context }) {
       if (disposed) {
-        throw new ServiceUnavailableException();
+        throw new GraphQLError("Service Unavailable", {
+          extensions: { code: "SERVICE_UNAVAILABLE", http: { status: 503 } },
+        });
       }
       const cancel = () => {
         subscriptions.delete(context.res);

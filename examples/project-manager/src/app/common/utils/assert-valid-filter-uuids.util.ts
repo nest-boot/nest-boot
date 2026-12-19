@@ -1,4 +1,4 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+import { GraphQLError } from 'graphql';
 
 import { uuidIdSchema } from '../schemas/uuid-id.schema.js';
 import { extractQueryFieldValues } from './extract-query-field-values.util.js';
@@ -28,9 +28,9 @@ export function assertValidFilterUuids(
       return;
     }
     if (typeof value !== 'string' || !uuidIdSchema.safeParse(value).success) {
-      throw new GraphQLBadUserInputError(
-        `Invalid UUID filter for ${fieldPath}`,
-      );
+      throw new GraphQLError(`Invalid UUID filter for ${fieldPath}`, {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
     }
   };
 
@@ -81,7 +81,9 @@ export function assertValidFilterUuids(
         (quoted || value !== 'null') &&
         !uuidIdSchema.safeParse(value).success
       ) {
-        throw new GraphQLBadUserInputError(`Invalid UUID filter for ${field}`);
+        throw new GraphQLError(`Invalid UUID filter for ${field}`, {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
       }
     }
   }

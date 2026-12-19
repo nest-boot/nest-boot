@@ -1,5 +1,3 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
-
 import { assertValidIssueQueryClauses } from './assert-valid-issue-query-clauses.util.js';
 
 describe('assertValidIssueQueryClauses', () => {
@@ -24,7 +22,9 @@ describe('assertValidIssueQueryClauses', () => {
     ]) {
       expect(() => {
         assertValidIssueQueryClauses(invalid);
-      }).toThrow(GraphQLBadUserInputError);
+      }).toThrow(
+        expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+      );
     }
   });
 });

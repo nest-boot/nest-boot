@@ -1,7 +1,6 @@
 import {
   type GraphQLContext,
   type GraphQLPlugin,
-  GraphQLTooManyRequestsError,
   OperationArguments,
   Plugin,
   setExecutionHooks,
@@ -12,6 +11,7 @@ import {
   type ExecutionResult,
   getOperationAST,
   getVariableValues,
+  GraphQLError,
   type GraphQLResolveInfo,
   OperationTypeNode,
   type VariableValues,
@@ -119,8 +119,9 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
       );
     const checkLimit = (cost: number) => {
       if (cost > maxComplexity) {
-        throw new GraphQLTooManyRequestsError(
+        throw new GraphQLError(
           `Query is too complex: ${String(cost)}. Maximum allowed complexity: ${String(maxComplexity)}`,
+          { extensions: { code: "TOO_MANY_REQUESTS", http: { status: 429 } } },
         );
       }
     };
@@ -154,7 +155,9 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
             cost.requestedQueryCost,
           );
           if (!hasReservation()) {
-            throw new GraphQLTooManyRequestsError();
+            throw new GraphQLError("Too Many Requests", {
+              extensions: { code: "TOO_MANY_REQUESTS", http: { status: 429 } },
+            });
           }
         },
         onField: (info: GraphQLResolveInfo) => {

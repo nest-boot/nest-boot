@@ -1,5 +1,3 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
-
 import { createLabelAssignmentFilter } from './create-label-assignment-filter.util.js';
 
 describe('createLabelAssignmentFilter', () => {
@@ -118,20 +116,26 @@ describe('createLabelAssignmentFilter', () => {
         operator: '$eq',
         value: 'bad',
       }),
-    ).toThrow(GraphQLBadUserInputError);
+    ).toThrow(
+      expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+    );
     expect(() =>
       createLabelAssignmentFilter({
         field: 'label_id',
         operator: '$in',
         value: [labelA, 'bad'],
       }),
-    ).toThrow(GraphQLBadUserInputError);
+    ).toThrow(
+      expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+    );
     expect(() =>
       createLabelAssignmentFilter({
         field: 'label_id',
         operator: '$prefix',
         value: labelA,
       }),
-    ).toThrow(GraphQLBadUserInputError);
+    ).toThrow(
+      expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+    );
   });
 });

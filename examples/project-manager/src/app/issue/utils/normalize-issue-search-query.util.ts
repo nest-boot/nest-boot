@@ -1,4 +1,4 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+import { GraphQLError } from 'graphql';
 
 const MAX_ISSUE_SEARCH_LENGTH = 240;
 const MAX_POSTGRES_INT4 = 2_147_483_647;
@@ -21,8 +21,9 @@ export function normalizeIssueSearchQuery(
     return null;
   }
   if (trimmed.length > MAX_ISSUE_SEARCH_LENGTH) {
-    throw new GraphQLBadUserInputError(
+    throw new GraphQLError(
       `Search query must be at most ${MAX_ISSUE_SEARCH_LENGTH} characters`,
+      { extensions: { code: 'BAD_USER_INPUT' } },
     );
   }
 

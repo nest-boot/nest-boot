@@ -201,7 +201,13 @@ it("counts free fields merged into one response key up to the analysis limit", (
   };
 
   expect(analyze(10_000)).toBe(0);
-  expect(() => analyze(10_001)).toThrow("analysis limit");
+  expect(() => analyze(10_001)).toThrow(
+    expect.objectContaining({
+      name: "GraphQLError",
+      message: expect.stringContaining("analysis limit"),
+      extensions: { code: "TOO_MANY_REQUESTS", http: { status: 429 } },
+    }),
+  );
 });
 
 it("charges shared recursive selections once per alias at every depth", async () => {

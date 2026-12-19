@@ -1,4 +1,4 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 
 import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
@@ -14,9 +14,9 @@ const int32 = z.int32();
  */
 function assertIntegerPriority(value: unknown): void {
   if (!int32.safeParse(value).success) {
-    throw new GraphQLBadUserInputError(
-      'Integer filter out of range for priority',
-    );
+    throw new GraphQLError('Integer filter out of range for priority', {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
   }
 }
 

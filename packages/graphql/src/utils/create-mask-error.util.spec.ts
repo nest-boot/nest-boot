@@ -7,7 +7,6 @@ import {
 import * as fc from "fast-check";
 import { GraphQLError, Source } from "graphql";
 
-import { GraphQLBadUserInputError } from "../errors/graphql-bad-user-input.error.js";
 import { createMaskError } from "./create-mask-error.util.js";
 
 it.each([
@@ -134,17 +133,6 @@ it.each([undefined, new Error("private")])(
     });
   },
 );
-
-it("adds a request status without mutating the input error or overriding explicit HTTP options", () => {
-  const mask = createMaskError(false, new WeakSet());
-  const input = new GraphQLBadUserInputError("Invalid selection");
-  expect(mask(input)).toMatchObject({
-    extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
-  });
-  expect(input.extensions).toEqual({ code: "BAD_USER_INPUT" });
-  input.extensions.http = { status: 422 };
-  expect(mask(input)).toBe(input);
-});
 
 it("keeps explicit Yoga response options when masking a wrapped Nest exception", () => {
   const mask = createMaskError(false, new WeakSet());

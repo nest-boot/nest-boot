@@ -1,4 +1,4 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+import { GraphQLError } from 'graphql';
 
 import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
 
@@ -48,9 +48,9 @@ function visitRelationFilter(filter: unknown): void {
   if (Object.hasOwn(record, 'type')) {
     assertOperands(record.type, (value) => {
       if (typeof value !== 'string' || !ISSUE_RELATION_TYPES.has(value)) {
-        throw new GraphQLBadUserInputError(
-          'Invalid issue relation type filter',
-        );
+        throw new GraphQLError('Invalid issue relation type filter', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
       }
     });
   }
@@ -81,9 +81,9 @@ export function assertValidIssueRelationFilter(
       RELATION_QUERY_FIELDS,
     )) {
       if ((quoted || value !== 'null') && !ISSUE_RELATION_TYPES.has(value)) {
-        throw new GraphQLBadUserInputError(
-          'Invalid issue relation type filter',
-        );
+        throw new GraphQLError('Invalid issue relation type filter', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
       }
     }
   }

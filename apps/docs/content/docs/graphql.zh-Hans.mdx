@@ -321,17 +321,25 @@ export class IssueResolver {
 
 对于 Nest `HttpException`，Nest Boot 根据 `getStatus()` 返回的状态码，将对应的状态名称写入 `extensions.code`。例如，`NotFoundException` 对应 `NOT_FOUND`，`UnauthorizedException` 对应 `UNAUTHORIZED`。带有有效 `validationErrors` 的 400 异常保留字段错误详情，错误码为 `BAD_USER_INPUT`。
 
-需要业务错误码时，从 `graphql` 导入 `GraphQLError`，在 Resolver 中抛出，或在应用的异常过滤器中返回。例如，`new GraphQLError("Project not found", { extensions: { code: "PROJECT_NOT_FOUND" } })` 会将业务码传给客户端。
+通用 Service、守卫和管道继续使用 Nest 异常。GraphQL 专用代码直接从 `graphql` 导入 `GraphQLError`。字段收到无效游标时，可以抛出 `new GraphQLError("Invalid cursor", { extensions: { code: "BAD_USER_INPUT" } })`。插件拒绝整个操作时，可以显式指定 HTTP 状态码。
+
+```typescript
+import { GraphQLError } from "graphql";
+
+throw new GraphQLError("Too Many Requests", {
+  extensions: { code: "TOO_MANY_REQUESTS", http: { status: 429 } },
+});
+```
 
 HTTP 状态码表示服务器能否处理整个请求，`errors[].extensions.code` 表示具体错误。即使收到 HTTP 200，客户端也应检查 `errors`。认证和权限检查直接使用 `@nestjs/common` 的 `UnauthorizedException` 和 `ForbiddenException`。
 
-| 失败场景                                            | HTTP 状态码                    | `extensions.code`                    |
-| --------------------------------------------------- | ------------------------------ | ------------------------------------ |
-| 创建上下文或准备参数时，Nest HTTP 异常中止整次操作  | `getStatus()`，例如 401 或 403 | 分别为 `UNAUTHORIZED` 或 `FORBIDDEN` |
-| `GraphQLBadUserInputError` 在执行前拒绝整个请求     | 400                            | `BAD_USER_INPUT`                     |
-| 限流插件通过 `GraphQLTooManyRequestsError` 拒绝请求 | 429                            | `TOO_MANY_REQUESTS`                  |
-| Resolver 或字段守卫拒绝访问                         | 200                            | `UNAUTHORIZED` 或 `FORBIDDEN`        |
-| 字段执行时抛出 `GraphQLBadUserInputError`           | 200                            | `BAD_USER_INPUT`                     |
+| 失败场景                                           | HTTP 状态码                    | `extensions.code`                    |
+| -------------------------------------------------- | ------------------------------ | ------------------------------------ |
+| 创建上下文或准备参数时，Nest HTTP 异常中止整次操作 | `getStatus()`，例如 401 或 403 | 分别为 `UNAUTHORIZED` 或 `FORBIDDEN` |
+| 执行前的复杂度检查拒绝无效成本                     | 400                            | `BAD_USER_INPUT`                     |
+| 操作超过复杂度上限或可用额度                       | 429                            | `TOO_MANY_REQUESTS`                  |
+| Resolver 或字段守卫拒绝访问                        | 200                            | `UNAUTHORIZED` 或 `FORBIDDEN`        |
+| 字段收到无效游标或搜索条件                         | 200                            | `BAD_USER_INPUT`                     |
 
 Yoga 会保留成功字段的数据。单独设置 GraphQL 错误码不会指定 HTTP 状态。需要显式控制整个响应时，使用 `extensions.http.status` 和 `extensions.http.headers`。Yoga 会从序列化后的错误中移除这些元数据。SSE 流建立后，错误通过事件传递，HTTP 状态码保持不变。
 

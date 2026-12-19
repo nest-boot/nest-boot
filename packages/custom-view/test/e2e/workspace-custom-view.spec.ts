@@ -179,9 +179,9 @@ it("binds shared views to the owning workspace member and enforces database visi
             query: deepQuery,
             id: shared.id,
           });
-          expect(result.errors).toMatchObject([
-            { extensions: { code: "BAD_USER_INPUT" } },
-          ]);
+          expect(result.errors?.[0]?.extensions).toEqual({
+            code: "BAD_USER_INPUT",
+          });
         }
         let deepFilter: Record<string, unknown> = { issue_priority: 2 };
         for (let depth = 0; depth < 5; depth++) {
