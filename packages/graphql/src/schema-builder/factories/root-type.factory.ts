@@ -21,10 +21,12 @@ export class RootTypeFactory {
     private readonly astDefinitionNodeFactory: AstDefinitionNodeFactory,
   ) {}
 
-  create(resolvers: Abstract<object>[], options: BuildSchemaOptions) {
-    const active = new Set(resolvers);
+  create(
+    resolvers: ReadonlySet<Abstract<object>>,
+    options: BuildSchemaOptions,
+  ) {
     const root = (name: string, metadata: ResolverTypeMetadata[]) => {
-      const handlers = metadata.filter(({ target }) => active.has(target));
+      const handlers = metadata.filter(({ target }) => resolvers.has(target));
       if (handlers.length) {
         return new GraphQLObjectType({
           name,

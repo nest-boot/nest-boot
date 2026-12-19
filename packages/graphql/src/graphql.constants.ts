@@ -18,6 +18,8 @@ export const ARGS_TYPE_METADATA = "graphql:args_type";
 
 export const SUBSCRIPTION_OPTIONS_METADATA = "graphql:subscription_options;";
 
+export const OBJECT_TYPE_DECLARATION = "graphql:objectDeclaration";
+
 export const CLASS_TYPE_METADATA = "graphql:class_type";
 
 export const HIDE_FIELD_METADATA = "graphql:hide_field";

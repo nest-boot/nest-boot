@@ -87,6 +87,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 
 ## 7. GraphQL & ESLint Rule IDs
 
+- `@nest-boot/graphql` no longer exports `TypeMetadataStorage`, `BaseExplorerService` or `ExploredResolverMetadata`. Replace `TypeMetadataStorage.getObjectTypeMetadataByTarget(target)?.name` with `getObjectTypeName(target)`. If you use Custom View, upgrade `@nest-boot/custom-view` alongside GraphQL.
 - Replace Apollo `playground` options with `graphiql`.
 - Replace `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN` with `GraphQLRateLimitModule.forRoot` / `forRootAsync`.
 - Update ESLint rule overrides to the unified `nest-boot/*` namespace (and delete removed v7 `@nest-boot/import-*` migration rules):

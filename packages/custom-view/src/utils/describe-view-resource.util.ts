@@ -1,6 +1,6 @@
 import { User, Workspace } from "@nest-boot/auth";
 import { getResourceOwnerType } from "@nest-boot/database";
-import { TypeMetadataStorage } from "@nest-boot/graphql";
+import { getObjectTypeName } from "@nest-boot/graphql";
 import {
   type ConnectionClass,
   getConnectionMetadata,
@@ -28,8 +28,7 @@ export function describeViewResource(connection: ConnectionClass<object>) {
       `Cannot register ${connection.name}: ${metadata.entityClass.name} must be owned by User or Workspace`,
     );
   }
-  const publicName =
-    TypeMetadataStorage.getObjectTypeMetadataByTarget(connection)?.name;
+  const publicName = getObjectTypeName(connection);
   if (!publicName) {
     throw new Error(
       `Declare a GraphQL object type for custom view connection ${connection.name}`,

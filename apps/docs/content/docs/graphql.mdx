@@ -122,6 +122,8 @@ With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` wit
 
 With `@Resolver(() => Book)`, Nest Boot calls the type function once during registration to read the schema name and calls it again when building the schema. Keep the function free of side effects. For list fields, specify the item type with `@Field(() => [Book])` because TypeScript only records `Array` at runtime.
 
+Use `getObjectTypeName(Book)` during `forFeature()` registration to read the class’s own `@ObjectType()` declaration. It returns the explicit name or, if omitted, the class name. An undecorated subclass returns `undefined`. To check which types the final schema exposes, inspect `GraphQLSchemaHost.schema` after application initialization.
+
 ### Registering Enums
 
 Export the enum and its documentation together in `enums/<stem>.enum.ts`. Register the definition in the owning module with `GraphQLModule.forFeature()`.

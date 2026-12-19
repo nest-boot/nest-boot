@@ -1,6 +1,7 @@
 import { isString } from "@nestjs/common/utils/shared.utils.js";
 
 import { ClassType } from "../enums/class-type.enum.js";
+import { OBJECT_TYPE_DECLARATION } from "../graphql.constants.js";
 import type { ObjectTypeOptions } from "../interfaces/object-type-options.interface.js";
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
@@ -37,7 +38,7 @@ export function ObjectType(
     };
 
     // Keep the declaration available before a schema is built.
-    Reflect.defineMetadata("graphql:objectDeclaration", metadata, target);
+    Reflect.defineMetadata(OBJECT_TYPE_DECLARATION, metadata, target);
     LazyMetadataStorage.store(target, () => {
       TypeMetadataStorage.addObjectTypeMetadata({ ...metadata });
     });

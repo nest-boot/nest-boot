@@ -37,6 +37,7 @@ export class AppModule {}
 - The `debug`, `graphiql` and `introspection` options each default to `!configService.isProduction`. Setting `DEBUG` no longer changes error visibility, editor access or schema introspection. Each explicit option overrides only its own default.
 - Let Yoga handle HTTP methods, content negotiation and status codes. Check `errors` even on HTTP 200. A 406 response can follow a successful write. For cookie authentication, restrict origins and enforce CSRF protection upstream of Yoga's permissive CORS defaults.
 - Use Yoga's `defaultHeaders` (JSON string) for editable defaults or `additionalHeaders` (object) for fixed headers. Only embed trusted, non-secret values in the page.
+- During feature registration, use `getObjectTypeName(target)` from `@nest-boot/graphql` for the name declared by the class’s own `@ObjectType()`. An undecorated subclass returns `undefined`. Inspect `GraphQLSchemaHost.schema` after initialization to check the final schema.
 - Control resolver exposure through Nest imports and provider registration. Resolver, scalar, plugin and feature discovery covers the entire current application.
 - Use `@ResolveField()` and inject services into the resolver for computed fields or masking.
 - Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: []`. Opt into `"guards"`, `"interceptors"` and `"filters"` independently. Root operations keep all three.

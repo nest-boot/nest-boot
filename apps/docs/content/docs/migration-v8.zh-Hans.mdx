@@ -87,6 +87,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 
 ## 7. GraphQL 与 ESLint 规则 ID 对照
 
+- `@nest-boot/graphql` 已移除 `TypeMetadataStorage`、`BaseExplorerService` 和 `ExploredResolverMetadata` 的公开导出。将 `TypeMetadataStorage.getObjectTypeMetadataByTarget(target)?.name` 替换为 `getObjectTypeName(target)`。使用 Custom View 的应用需同时升级 `@nest-boot/custom-view`。
 - Apollo `playground` 配置项统一改为 `graphiql`。
 - `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN` 改为通过 `GraphQLRateLimitModule.forRoot` / `forRootAsync` 配置。
 - 更新 ESLint 规则 ID 至统一的 `nest-boot/*` 命名空间（并删除已移除的 v7 `@nest-boot/import-*` 迁移规则）：

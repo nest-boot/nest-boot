@@ -19,6 +19,9 @@ import { getBoundArgs } from "../utils/get-bound-args.util.js";
 import { getInterfacesArray } from "../utils/get-interfaces-array.util.js";
 import { ResolverImplementationMap } from "./resolver-implementation.map.js";
 import { SchemaDeclarations } from "./schema-declarations.js";
+
+type ResolversByBaseClass = ReadonlyMap<Abstract<object>, Abstract<object>[]>;
+
 export class TypeMetadataStorageHost extends SchemaDeclarations {
   private fieldResolversByHost = new Map<
     ClassMetadata,
@@ -36,36 +39,25 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
   static current() {
     return this.scope.getStore();
   }
-  /**
-   * Compiles the metadata registered so far for one schema.
-   * @param resolvers the classes the schema is built for (`GraphQLSchemaFactory` passes the
-   * providers the resolvers explorer binds). Defaults to every registered concrete resolver.
-   */
-  compile(resolvers?: Abstract<object>[]) {
-    const classMetadata = [
+
+  /** @param resolvers Providers active in this schema. */
+  compile(resolvers: ReadonlySet<Abstract<object>>) {
+    this.compileClassMetadata([
       ...this.objects.values(),
       ...this.inputs.values(),
       ...this.args.values(),
       ...this.interfaces.values(),
-    ];
-    this.compileClassMetadata(classMetadata);
-    const servingResolvers = this.getServingResolvers(resolvers);
-    this.compileFieldResolverMetadata(this.fieldResolvers, servingResolvers);
-
-    const resolversMetadata = [
+    ]);
+    const byBaseClass = this.groupResolversByBaseClass(resolvers);
+    this.compileFieldResolverMetadata(byBaseClass);
+    this.compileResolversMetadata([
       ...this.queries,
       ...this.mutations,
       ...this.subscriptions,
-    ];
-    this.compileResolversMetadata(resolversMetadata);
-    this.compiledResolvers =
-      this.compileExtendedResolversMetadata(servingResolvers);
-  }
-
-  clear() {
-    Object.assign(
-      this,
-      new TypeMetadataStorageHost(!TypeMetadataStorageHost.current()),
+    ]);
+    this.compiledResolvers = this.compileExtendedResolversMetadata(
+      resolvers,
+      byBaseClass,
     );
   }
 
@@ -88,30 +80,18 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
   }
 
   /**
-   * Places every `@ResolveField()` on the types its handler is bound on in this schema.
-   *
-   * The resolvers explorer reads a handler from the prototype of each provider and binds it on that
-   * provider's `@Resolver()` type, so a handler is bound once per serving resolver class that
-   * declares or inherits it, and an override further down the chain is a declaration of its own.
-   * Each such type gets its own copy of the field, so the declaration the handler resolves (on the
-   * type, an ancestor or an implemented interface) and the other types sharing it are left as they
-   * are.
-   * @param metadata Declaration metadata.
-   * @param servingResolvers Resolvers active in this schema.
+   * Bind inherited handlers to each serving resolver without modifying shared declarations.
+   * @param resolversByBaseClass Active resolvers grouped by their base classes.
    */
   private compileFieldResolverMetadata(
-    metadata: FieldResolverMetadata[],
-    servingResolvers: Abstract<object>[],
+    resolversByBaseClass: ResolversByBaseClass,
   ) {
-    this.compileResolversMetadata(metadata);
-
-    const resolversByBaseClass =
-      this.groupResolversByBaseClass(servingResolvers);
+    this.compileResolversMetadata(this.fieldResolvers);
     const handlersByHost = new Map<
       ClassMetadata,
       Map<string, FieldResolverMetadata>
     >();
-    metadata
+    this.fieldResolvers
       .filter((item) => item.kind === "external")
       .forEach((item) => {
         const resolvers = (resolversByBaseClass.get(item.target) ?? []).filter(
@@ -166,15 +146,8 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
   }
 
   /**
-   * The `field` that `type` serves, with the metadata of the `@ResolveField()` handler of a
-   * supertype that the field resolver binder binds on it (see `createResolverHostLookup()`).
-   *
-   * The binder runs that handler whichever declaration of the field the type ends up with (its
-   * own, or the one of another interface it lists later), so the handler's arguments apply, and its
-   * extensions, directives and complexity fill what that declaration leaves unset. The type,
-   * nullability, description and deprecation of the declaration are kept, as are the values it
-   * sets itself. The host type of the handler already serves it (see
-   * `compileFieldResolverMetadata()`).
+   * Use the inherited handler's arguments and fill missing extensions, directives and
+   * costs. The field declaration keeps its type, nullability and documentation.
    * @param type GraphQL type of the value.
    * @param field Field being compiled.
    * @returns Field metadata with the matching resolver applied.
@@ -240,9 +213,7 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
   }
 
   /**
-   * A copy of the declared `field` for one host type, with the handler's own metadata applied over
-   * the declaration's. The declaration is shared with every type that inherits it (and with an
-   * `@InputType()` on the same class), so it is never written to.
+   * Apply handler metadata to a copy so shared declarations stay unchanged.
    * @param field Field being compiled.
    * @param item Declaration being compiled.
    * @returns Field metadata combined with resolver options.
@@ -305,8 +276,7 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
   }
 
   /**
-   * The field `schemaName` as declared on `target`, an ancestor class or an implemented interface,
-   * nearest first.
+   * Find the nearest declaration on a class, ancestor or implemented interface.
    * @param target Class or prototype declaring the member.
    * @param schemaName Name exposed in the schema.
    * @param visited Types already inspected.
@@ -350,8 +320,7 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
   }
 
   /**
-   * The object or interface type `resolver` binds its field resolvers on. As in the resolvers
-   * explorer, that is the `@Resolver()` type of the nearest class in its chain that declares one.
+   * Match the nearest class with an explicit resolver type, as the explorer does.
    * @param resolver Resolver declaration.
    * @param item Declaration being compiled.
    * @returns Metadata for the resolver’s parent type.
@@ -411,56 +380,34 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
   }
 
   /**
-   * The classes a schema is built for: the ones passed to `compile()`, else every registered
-   * resolver that is not abstract.
-   * @param resolvers Resolver classes used by this schema.
-   * @returns Resolvers used by this schema.
-   */
-  private getServingResolvers(
-    resolvers?: Abstract<object>[],
-  ): Abstract<object>[] {
-    const classes =
-      resolvers ??
-      Array.from(this.resolvers.values())
-        .filter((resolver) => !resolver.isAbstract)
-        .map((resolver) => resolver.target);
-    return [...new Set(classes.filter(Boolean))];
-  }
-
-  /**
-   * Maps every class to the serving resolvers that are, or extend, that class.
    * @param resolvers Resolver classes used by this schema.
    * @returns Resolver implementations indexed by their base class.
    */
-  private groupResolversByBaseClass(resolvers: Abstract<object>[]) {
-    const resolversByBaseClass = new Map<
-      Abstract<object>,
-      Abstract<object>[]
-    >();
-    resolvers.forEach((resolver) => {
+  private groupResolversByBaseClass(
+    resolvers: ReadonlySet<Abstract<object>>,
+  ): ResolversByBaseClass {
+    const groups = new Map<Abstract<object>, Abstract<object>[]>();
+    for (const resolver of resolvers) {
       for (
-        let classRef = resolver;
-        classRef?.prototype;
-        classRef = Object.getPrototypeOf(classRef)
+        let base = resolver;
+        base?.prototype;
+        base = Object.getPrototypeOf(base)
       ) {
-        const group = resolversByBaseClass.get(classRef);
+        const group = groups.get(base);
         if (group) {
           group.push(resolver);
         } else {
-          resolversByBaseClass.set(classRef, [resolver]);
+          groups.set(base, [resolver]);
         }
       }
-    });
-    return resolversByBaseClass;
+    }
+    return groups;
   }
 
   /**
-   * True when `resolver` runs the method `handler` is declared on, i.e. no class in between
-   * overrides it. The resolvers explorer reads handlers from the instance's prototype, so the most
-   * derived declaration is the only one it binds.
    * @param handler Resolver method declaration.
    * @param resolver Resolver declaration.
-   * @returns Whether this implementation serves the handler.
+   * @returns Whether this resolver inherits the handler without overriding it.
    */
   private isHandlerServedBy(
     handler: BaseResolverMetadata,
@@ -473,28 +420,22 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
   }
 
   /**
-   * Reassigns every handler declared on a base class to the resolver class that implements it. See
-   * {@link ResolverImplementationMap} for why that is necessary. The resolvers explorer binds a
-   * handler on every serving resolver that runs it (i.e. does not override it), so when the
-   * resolver at the end of the chain overrides it, it goes to the first other serving resolver that
-   * runs it, typed by name or not decorated with `@Resolver()` at all. A handler that no serving
-   * resolver runs keeps its own class. The class that declares a reassigned handler is kept as
-   * `declaredOn`, so that the most derived declaration of a field wins (see `RootTypeFactory`).
-   * @param servingResolvers Resolvers active in this schema.
-   * @returns Resolver metadata including inherited handlers.
+   * Bind inherited root operations to the provider serving each method. Preserve
+   * the declaring class so RootTypeFactory can prefer the most derived handler.
+   * @param resolvers Providers active in this schema.
+   * @param resolversByBaseClass Active resolvers grouped by their base classes.
+   * @returns Root operations including inherited handlers.
    */
   private compileExtendedResolversMetadata(
-    servingResolvers: Abstract<object>[],
+    resolvers: ReadonlySet<Abstract<object>>,
+    resolversByBaseClass: ResolversByBaseClass,
   ) {
-    const servingResolverSet = new Set(servingResolvers);
     const implementations = new ResolverImplementationMap(
       Array.from(this.resolvers.values()).filter((resolver) =>
-        servingResolverSet.has(resolver.target),
+        resolvers.has(resolver.target),
       ),
       [this.queries, this.mutations, this.subscriptions, this.fieldResolvers],
     );
-    const resolversByBaseClass =
-      this.groupResolversByBaseClass(servingResolvers);
 
     const findServingResolver = (handler: ResolverTypeMetadata) => {
       const implementation =
@@ -505,7 +446,7 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
       ) {
         return implementation.target;
       }
-      if (servingResolverSet.has(handler.target)) {
+      if (resolvers.has(handler.target)) {
         return undefined;
       }
       return resolversByBaseClass
@@ -521,7 +462,6 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
               ...handler,
               declaredOn: handler.target,
               target: resolver,
-              // A resolver typed by name or not decorated has none
               classMetadata: this.resolvers.get(resolver),
             }
           : handler;
@@ -545,7 +485,7 @@ function getDirectiveName({ sdl }: DirectiveMetadata): string {
   return /^\s*@(\w+)/.exec(sdl)?.[1] ?? sdl;
 }
 
-// Existing decorators can keep using their original storage import.
+// Use the active schema during compilation and class declarations outside a build.
 export const TypeMetadataStorage = new Proxy(
   new TypeMetadataStorageHost(true),
   {

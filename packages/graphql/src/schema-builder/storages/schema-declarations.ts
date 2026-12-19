@@ -2,7 +2,10 @@ import type { Abstract } from "@nestjs/common";
 import { Type } from "@nestjs/common";
 import { isUndefined } from "@nestjs/common/utils/shared.utils.js";
 
-import { RESOLVER_TYPE_METADATA } from "../../graphql.constants.js";
+import {
+  OBJECT_TYPE_DECLARATION,
+  RESOLVER_TYPE_METADATA,
+} from "../../graphql.constants.js";
 import { TargetMetadataCollection } from "../collections/target-metadata.collection.js";
 import type { ClassMetadata } from "../interfaces/class-metadata.interface.js";
 import type { FieldResolverMetadata } from "../interfaces/field-resolver-metadata.interface.js";
@@ -148,10 +151,6 @@ export class SchemaDeclarations {
     this.fieldResolvers.push(metadata);
   }
 
-  getFieldResolversMetadata(): FieldResolverMetadata[] {
-    return this.fieldResolvers;
-  }
-
   addArgsMetadata(metadata: ClassMetadata) {
     this.args.set(metadata.target, metadata);
   }
@@ -213,7 +212,7 @@ export class SchemaDeclarations {
     return (
       this.objects.get(target) ??
       (this.allowReflectedTypes && target
-        ? Reflect.getOwnMetadata("graphql:objectDeclaration", target)
+        ? Reflect.getOwnMetadata(OBJECT_TYPE_DECLARATION, target)
         : undefined)
     );
   }

@@ -122,6 +122,8 @@ Yoga 会预读部分事件，HTTP 输出缓冲区满后暂停从异步迭代器�
 
 使用 `@Resolver(() => Book)` 时，框架在注册解析器时读取一次类型名称，构建 Schema 时还会调用类型函数。请保持这个函数无副作用。列表字段要用 `@Field(() => [Book])` 显式声明元素类型，因为 TypeScript 的运行时元数据只保留了 `Array`。
 
+在 `forFeature()` 中需要对象类型名称时，可以调用 `getObjectTypeName(Book)`。它只读取类自身的 `@ObjectType()` 声明。显式命名时返回该名称，省略名称时返回类名。未声明的子类返回 `undefined`。如需检查最终 Schema 中有哪些类型，请在应用初始化后读取 `GraphQLSchemaHost.schema`。
+
 ### 注册枚举类型
 
 在 `enums/<stem>.enum.ts` 中导出枚举及其描述。将枚举定义传给所属模块的 `GraphQLModule.forFeature()`。

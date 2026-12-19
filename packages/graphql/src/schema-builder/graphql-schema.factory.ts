@@ -64,8 +64,9 @@ export class GraphQLSchemaFactory {
   ) {
     const features = getGraphQLFeatures(this.modulesContainer);
     const types = new Set(features.flatMap((feature) => feature.types ?? []));
-    LazyMetadataStorage.loadSchema([...resolvers, ...types]);
-    TypeMetadataStorage.compile(resolvers);
+    const activeResolvers = new Set(resolvers);
+    LazyMetadataStorage.loadSchema([...activeResolvers, ...types]);
+    TypeMetadataStorage.compile(activeResolvers);
     const registered = this.typeDefinitionsGenerator.generate(
       options,
       features.flatMap((feature) => feature.enums ?? []),
@@ -73,7 +74,7 @@ export class GraphQLSchemaFactory {
     );
 
     const schema = new GraphQLSchema({
-      ...this.rootTypeFactory.create(resolvers, options),
+      ...this.rootTypeFactory.create(activeResolvers, options),
       types: [
         ...registered,
         ...(options.scalarsMap ?? []).map(({ scalar }) => scalar),

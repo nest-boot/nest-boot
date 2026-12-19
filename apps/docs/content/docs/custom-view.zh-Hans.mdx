@@ -9,7 +9,7 @@ description: 使用 @nest-boot/custom-view 为用户资源和工作区资源保�
 pnpm add @nest-boot/custom-view graphql-type-json
 ```
 
-在资源所属的业务模块注册由 `ConnectionBuilder` 生成的公开列表连接。模块启动时解析资源类型及其归属范围。
+在资源所属的业务模块注册由 `ConnectionBuilder` 生成的公开列表连接。`CustomViewModule.forFeature()` 在 Schema 构建前就会解析资源类型和归属范围。请在具体连接类上声明 `@ObjectType()`，因为 `getObjectTypeName()` 只读取该类自身的声明。
 
 ```typescript title="src/app/issue/issue.module.ts"
 import { CustomViewModule } from "@nest-boot/custom-view";

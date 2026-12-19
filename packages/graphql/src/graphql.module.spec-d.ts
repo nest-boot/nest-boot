@@ -39,3 +39,11 @@ it("exposes resolver configuration without field middleware", () => {
     "UseFieldMiddleware",
   );
 });
+
+it("keeps schema storage and provider discovery internal", () => {
+  type GraphQL = typeof import("./index.js");
+  expectTypeOf<GraphQL>().not.toHaveProperty("TypeMetadataStorage");
+  expectTypeOf<GraphQL>().not.toHaveProperty("BaseExplorerService");
+  // @ts-expect-error Resolver discovery metadata is internal.
+  expectTypeOf<import("./index.js").ExploredResolverMetadata>();
+});
