@@ -305,5 +305,6 @@ When a client passes a calendar date string (`"YYYY-MM-DD"`, such as `"2026-12-0
 
 Setting `sortable: true` on `.addField({ field: "created_at", ... })` adds an uppercase `CREATED_AT` member to the generated `${Entity}OrderField` GraphQL enum (`orderBy: { field: CREATED_AT, direction: DESC }`).
 
-- **`ID` is always available by default**: `${Entity}OrderField` includes `ID` automatically unless you explicitly register `id` with `sortable: false`.
-- **Deterministic keyset cursors**: When `orderBy` sorts by a non-unique column (such as `created_at` or `priority`), `ConnectionQueryBuilder` appends `id` as the deterministic secondary sort key and encodes both the sort value and `id` into the opaque cursor so insertions or duplicate timestamps never cause skipped or duplicated items across pages.
+- The generated `orderBy` argument includes `ID` by default. Setting `sortable: false` on `id` hides this option. When there are no other sortable fields, the schema omits `orderBy` and the connection still paginates by descending ID.
+- For a to-one relation, use a string path such as `replacement: "author.name"` with `sortable: true`. Cursor creation reads the populated value through MikroORM `Ref` wrappers without issuing per-row queries. A replacement callback can only filter records.
+- For a non-unique sort key, the cursor stores the sort value and the row ID. The ID breaks ties in the same direction as the primary sort key.

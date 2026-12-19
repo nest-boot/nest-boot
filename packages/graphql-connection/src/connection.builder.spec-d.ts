@@ -55,6 +55,7 @@ describe("ConnectionBuilder field name type contracts", () => {
           field: "author_name",
           replacement: "author.name",
           type: "string",
+          sortable: true,
           filterable: true,
         })
         .addField({
@@ -113,6 +114,15 @@ describe("ConnectionBuilder field name type contracts", () => {
       replacement: "nonExistent",
       type: "number",
     });
+
+    const callback = {
+      field: "label",
+      type: "string",
+      replacement: () => ({ title: "book" }),
+    } as const;
+    builder.addField({ ...callback, sortable: false });
+    // @ts-expect-error filter callbacks do not identify sortable entity paths
+    builder.addField({ ...callback, sortable: true });
 
     const indexedBuilder = new ConnectionBuilder(SpecIndexedEntity);
     expectTypeOf(
