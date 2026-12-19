@@ -82,10 +82,12 @@ export type { GraphQLContext } from "./types/graphql-context.type.js";
 export type { GraphQLEnumOptions } from "./types/graphql-enum-options.type.js";
 export type { GraphQLExecutionContext } from "./types/graphql-execution-context.type.js";
 export type { GraphQLPlugin } from "./types/graphql-plugin.type.js";
-export type { MutationOptions } from "./types/mutation-options.type.js";
 export type { NullableList } from "./types/nullable-list.type.js";
 export type { NumberScalarMode } from "./types/number-scalar-mode.type.js";
-export type { QueryOptions } from "./types/query-options.type.js";
+export type {
+  QueryOptions as MutationOptions,
+  QueryOptions,
+} from "./types/query-options.type.js";
 export type { ResolveFieldOptions } from "./types/resolve-field-options.type.js";
 export type { ResolveTypeFn } from "./types/resolve-type-fn.type.js";
 export type { ResolverTypeFn } from "./types/resolver-type-fn.type.js";

@@ -124,11 +124,6 @@ class TestResolver {
     return this.reportSummary();
   }
 
-  @Mutation(() => ReportSummary, { mutationComplexity: 4 })
-  refreshSummaryWithCustomBase(): ReportSummary {
-    return this.reportSummary();
-  }
-
   @Mutation(() => WeightedSummary)
   refreshWeightedSummary(
     @Args("weighted", { type: () => Boolean }) weighted: boolean,
@@ -151,9 +146,9 @@ class TestResolver {
     return true;
   }
 
-  @Mutation(() => Boolean, { mutationComplexity: 0, complexity: 3 })
-  updateWithZeroBase(): boolean {
-    return true;
+  @Mutation(() => ReportSummary, { complexity: 0 })
+  refreshWithoutResultCost(): ReportSummary {
+    return this.reportSummary();
   }
 
   @Mutation(() => Boolean, {

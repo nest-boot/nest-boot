@@ -23,24 +23,19 @@ export function estimateFieldCost(
   if (field === TypeNameMetaFieldDef) {
     return 0;
   }
-  const { complexity: configured, mutationComplexity } = field.extensions;
+  const { complexity: configured } = field.extensions;
   let cost: number | undefined;
   if (typeof configured === "function") {
     cost = configured(input) as number | undefined;
   } else if (typeof configured === "number") {
     cost = addCost(configured, childComplexity);
   }
-  const base = rootMutation
-    ? typeof mutationComplexity === "number"
-      ? mutationComplexity
-      : 10
-    : 0;
   cost ??= rootMutation
     ? childComplexity
     : isCompositeType(getNamedType(field.type))
       ? 1 + childComplexity
       : defaultComplexity;
-  return addCost(base, cost);
+  return addCost(rootMutation ? 10 : 0, cost);
 }
 
 /**

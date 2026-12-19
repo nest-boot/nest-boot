@@ -232,15 +232,14 @@ describe("GraphQLRateLimitModule - e2e", () => {
     );
   });
 
-  it("adds the default or configured base cost once per root mutation field", async () => {
+  it("adds 10 points once per root mutation field", async () => {
     const http = request(defaultApp.getHttpServer());
 
     for (const [query, expectedCost] of [
       ["mutation { updateStatus }", 10],
       ["mutation { updateRecord { details { message } } }", 12],
       ["mutation { updateWithExplicitCost }", 13],
-      ["mutation { updateWithZeroBase }", 3],
-      ["mutation { refreshSummaryWithCustomBase { title } }", 11],
+      ["mutation { refreshWithoutResultCost { title } }", 12],
       ["mutation { updateStatus updateWithExplicitCost }", 23],
       [
         `mutation Merge($include: Boolean! = false) {

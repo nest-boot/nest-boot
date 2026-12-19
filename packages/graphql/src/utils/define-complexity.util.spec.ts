@@ -64,6 +64,8 @@ describe("decorator complexity types", () => {
         return 1;
       },
     });
+    // @ts-expect-error The mutation base cost is fixed by the rate limiter.
+    Mutation(() => Int, { mutationComplexity: 0 });
     Mutation(() => Int, {
       complexity: ({ resolved }) => {
         expectTypeOf(resolved?.result).toBeUnknown();

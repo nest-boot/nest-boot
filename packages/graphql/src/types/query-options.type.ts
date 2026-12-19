@@ -2,23 +2,23 @@ import type { BaseTypeOptions } from "./base-type-options.type.js";
 import type { Complexity } from "./complexity.type.js";
 
 /**
- * Interface defining options that can be passed to `@Query()` decorator.
+ * Options shared by `@Query()` and `@Mutation()`.
  */
 export type QueryOptions<T = any, Result = unknown> = BaseTypeOptions<T> & {
   /**
-   * Name of the query.
+   * Name of the root field.
    */
   name?: string;
   /**
-   * Description of the query.
+   * Description of the root field.
    */
   description?: string;
   /**
-   * Query deprecation reason (if deprecated).
+   * Field deprecation reason.
    */
   deprecationReason?: string;
   /**
-   * Query complexity options.
+   * Cost of the result, excluding the fixed mutation base cost.
    */
   complexity?: Complexity<Result>;
 };

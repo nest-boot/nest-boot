@@ -44,7 +44,7 @@ class SummaryResolver {
     return { title: String(_factor) };
   }
 
-  @Mutation(() => Summary, { name: "summary", mutationComplexity: 1 })
+  @Mutation(() => Summary, { name: "summary" })
   updateSummary(
     @Args("factor", { type: () => Int }) _factor: number,
     @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
@@ -71,7 +71,7 @@ it("prices prepared arguments using the selected children and settles using the 
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLRateLimitModule.forRoot({ maxComplexity: 10 }),
+      GraphQLRateLimitModule.forRoot({ maxComplexity: 18 }),
     ],
     providers: [SummaryResolver, SummaryTransformer],
   }).compile();
@@ -93,7 +93,7 @@ it("prices prepared arguments using the selected children and settles using the 
       };
     };
     prepare.mockClear();
-    await query(6, 2, 429);
+    await query(10, 2, 429);
     expect(prepare).not.toHaveBeenCalled();
     const increased = await query(1, 4);
     expect(increased.errors).toBeUndefined();
@@ -125,7 +125,7 @@ it("prices prepared arguments using the selected children and settles using the 
     expect(prepare).toHaveBeenCalledOnce();
     expect(mergedMutation.body).toMatchObject({
       data: { report: { title: "2", other: "2" } },
-      extensions: { cost: { requestedQueryCost: 9, actualQueryCost: 7 } },
+      extensions: { cost: { requestedQueryCost: 18, actualQueryCost: 16 } },
     });
     const reduced = await query(4, 2);
     expect(reduced.errors).toBeUndefined();
@@ -133,7 +133,7 @@ it("prices prepared arguments using the selected children and settles using the 
       requestedQueryCost: 4,
       actualQueryCost: 4,
     });
-    expect((await query(1, 6, 429)).errors?.[0]?.extensions.code).toBe(
+    expect((await query(1, 10, 429)).errors?.[0]?.extensions.code).toBe(
       "TOO_MANY_REQUESTS",
     );
   } finally {
@@ -356,7 +356,7 @@ it("prepares only selected fields and rejects a whole mutation before its first 
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true, debug: false }),
-      GraphQLRateLimitModule.forRoot({ driver, maxComplexity: 10 }),
+      GraphQLRateLimitModule.forRoot({ driver, maxComplexity: 26 }),
     ],
     providers: [SummaryResolver, SummaryTransformer],
   }).compile();

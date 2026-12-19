@@ -66,7 +66,7 @@ Default budgets (modeled on Shopify's GraphQL Admin API):
   - Scalars and enums use `defaultComplexity` (default `0`). `__typename` always costs zero.
   - Composite object/interface/union fields: `1 + childComplexity`.
   - For an interface or union, sum the selected fields for each concrete type and reserve the largest total. Overlapping fragments merge by response key. Distinct aliases are charged separately.
-  - Root `@Mutation`: `10` base points (override via `@Mutation(() => ..., { mutationComplexity: 0 })`) + selection cost.
+  - Each root mutation field costs 10 points plus its result cost. Setting `complexity: 0` still charges the base and selected children.
   - `Connection`: reserves `(2 + filterCost) + limit * (1 + childComplexity)` before execution, then on success settles to `(2 + filterCost) + edges.length` and refunds unused points to the bucket.
   - `Count`: `10 + filterCost`.
 - Let Yoga report field argument coercion failures at their response paths. Skip preparation and pricing for the invalid branch, preserving other fields and earlier mutation writes. Invalid variables and explicit rejections from argument transforms still stop the operation before resolution.

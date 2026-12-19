@@ -89,11 +89,6 @@ export class RootTypeFactory {
         }
         declaringClassByKey.set(key, declaringClass);
 
-        const extensions = getFieldExtensions(type, handler);
-        if (objectTypeName === "Mutation") {
-          extensions.mutationComplexity = handler.mutationComplexity;
-        }
-
         fieldConfigMap[key] = {
           type,
           args: this.argsFactory.create(handler.methodArgs ?? [], options),
@@ -108,7 +103,7 @@ export class RootTypeFactory {
             type,
             handler.directives,
           ),
-          extensions,
+          extensions: getFieldExtensions(type, handler),
         };
       });
     return fieldConfigMap;

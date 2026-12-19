@@ -24,7 +24,7 @@ class Books {
     return [];
   }
 
-  @Mutation(() => EditPayload, { name: "edit", mutationComplexity: 7 })
+  @Mutation(() => EditPayload, { name: "edit", complexity: 7 })
   update() {
     return { query: {} };
   }
@@ -45,7 +45,7 @@ it("keeps operation metadata on the correct root and links a mutation payload to
     const edit = schema.getMutationType()?.getFields().edit;
     const edited = schema.getSubscriptionType()?.getFields().edited;
     expect(query?.getFields().books.extensions.complexity).toBe(0);
-    expect(edit?.extensions.mutationComplexity).toBe(7);
+    expect(edit?.extensions.complexity).toBe(7);
     expect(edited?.extensions.complexity).toBe(3);
     const payload = getNamedType(edit?.type);
     assert(isObjectType(payload));

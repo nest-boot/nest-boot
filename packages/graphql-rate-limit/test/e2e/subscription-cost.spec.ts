@@ -44,7 +44,7 @@ class CounterResolver {
     yield { report: { title: "Sample" } };
   }
 
-  @Mutation(() => Int, { mutationComplexity: 1 })
+  @Mutation(() => Int)
   increment() {
     return mutate();
   }
@@ -113,7 +113,10 @@ describe("subscription cost", () => {
       .send({ query: "mutation { increment }" })
       .expect(200);
     expect(sseEvents(response.text)).toMatchObject([
-      { data: { increment: 1 } },
+      {
+        data: { increment: 1 },
+        extensions: { cost: { requestedQueryCost: 10, actualQueryCost: 10 } },
+      },
     ]);
     expect(mutate).toHaveBeenCalledOnce();
     expect(adjust).toHaveBeenCalledOnce();
@@ -178,7 +181,7 @@ it("settles each event like an HTTP operation and retains the full debit on erro
       return read(1);
     }
 
-    @Mutation(() => Int, { complexity, mutationComplexity: 0 })
+    @Mutation(() => Int, { complexity })
     updateSample() {
       return read(-1);
     }
@@ -224,7 +227,7 @@ it("settles each event like an HTTP operation and retains the full debit on erro
     };
     expect(query.body).toMatchObject({ ...success, data: { sample: 1 } });
     expect(mutation.body).toMatchObject({
-      ...failure,
+      extensions: { cost: { requestedQueryCost: 15, actualQueryCost: 15 } },
       errors: [{ path: ["updateSample"] }],
     });
     expect(sseEvents(events.text)).toMatchObject([
@@ -233,7 +236,7 @@ it("settles each event like an HTTP operation and retains the full debit on erro
       { ...success, data: { samples: 2 } },
     ]);
     expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([
-      -5, 3, -5, -5, 3, -5, -5, 3,
+      -5, 3, -15, -5, 3, -5, -5, 3,
     ]);
     // Each read changes the identity for the next operation, never for its own refund.
     expect(adjust.mock.calls.map(([input]) => input.key)).toEqual([

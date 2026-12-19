@@ -11,7 +11,7 @@ import type { PropertyMetadata } from "../interfaces/property-metadata.interface
 export function getFieldExtensions(
   type: GraphQLOutputType,
   field: Pick<PropertyMetadata, "complexity" | "extensions">,
-): Record<string, unknown> {
+) {
   const output = getNullableType(type);
   return {
     ...field.extensions,

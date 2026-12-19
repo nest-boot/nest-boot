@@ -8,4 +8,4 @@ Upgrade these three packages together. Move static class costs and class-level `
 
 Replace field-level `@Extensions({ complexity })`, the standalone `@Complexity` decorator and the complexity directive with the field’s `complexity` option. Use a number for fixed costs or an estimator for argument-based pricing. Include child costs during estimation and charge only the current field during settlement.
 
-Set the mutation base cost with `@Mutation(() => Result, { mutationComplexity })`. Generic extensions no longer override it. The rate limiter rejects negative fixed costs even when child fields would offset them.
+Remove `mutationComplexity` from `@Mutation()` options. Each root mutation field now costs a fixed 10 points plus its result cost, even with `complexity: 0`. The rate limiter rejects negative fixed costs even when child fields would offset them.

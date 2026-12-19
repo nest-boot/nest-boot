@@ -422,19 +422,19 @@ GraphQL 在每轮参数准备或复杂度分析中最多访问 10,000 个字段�
 
 ### 字段复杂度计费规则表
 
-| Schema 元素                                        | 执行前预扣成本（Estimated）                                           | 执行后结算成本（Actual）                             |
-| -------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
-| 标量与枚举（`__typename` 恒为零）                  | `defaultComplexity`                                                   | `defaultComplexity`                                  |
-| 复合 `@ObjectType`、`@InterfaceType` 或 Union 字段 | `1 + childComplexity`                                                 | 每次解析字段计 `1` 点 + 已解析子字段                 |
-| 根级 `@Mutation`                                   | `10 + resultComplexity`（可通过 `{ mutationComplexity }` 覆盖基础分） | `10` + 实际解析的返回字段                            |
-| `Connection`（`@nest-boot/graphql-connection`）    | `(2 + filterCost) + limit * (1 + childComplexity)`                    | `(2 + filterCost) + edges.length` + 实际边节点子字段 |
-| `Count`（`@nest-boot/graphql-connection`）         | `10 + filterCost`                                                     | `10 + filterCost`                                    |
+| Schema 元素                                        | 执行前预扣成本（Estimated）                        | 执行后结算成本（Actual）                             |
+| -------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------- |
+| 标量与枚举（`__typename` 恒为零）                  | `defaultComplexity`                                | `defaultComplexity`                                  |
+| 复合 `@ObjectType`、`@InterfaceType` 或 Union 字段 | `1 + childComplexity`                              | 每次解析字段计 `1` 点 + 已解析子字段                 |
+| 根级 `@Mutation`                                   | 每个根字段 `10` 点 + 返回结果的预估成本            | 每个根字段 `10` 点 + 返回结果的结算成本              |
+| `Connection`（`@nest-boot/graphql-connection`）    | `(2 + filterCost) + limit * (1 + childComplexity)` | `(2 + filterCost) + edges.length` + 实际边节点子字段 |
+| `Count`（`@nest-boot/graphql-connection`）         | `10 + filterCost`                                  | `10 + filterCost`                                    |
 
 限流器按 GraphQL 执行规则合并响应键相同的选中字段。重复片段只计费一次，不同别名分别计费。`@skip` 和 `@include` 使用本次请求的变量值及默认值。对于接口和联合类型，限流器分别计算每种具体实现的完整选择集成本，按最高总额预扣。例如，两种实现的两个字段分别耗费 20、5 分和 5、20 分，子字段预扣 25 分。执行成功后按实际返回的类型和已解析字段结算。
 
 使用 `@ObjectType({ complexity: 5 })` 为返回该类型单个对象的字段设置默认成本。子类继承最近的祖先类型声明的默认值，即使中间类没有装饰器。普通对象列表的字段基础成本默认为 1 点，与列表长度无关。预估时只计算一次子字段成本，结算时逐项计算实际解析的子字段成本。若要按多条记录预扣，请为列表字段配置估算函数。Connection 已内置分页估算。
 
-用带类型检查的 `complexity` 选项设置成本，用 `@Mutation(() => Result, { mutationComplexity })` 设置变更操作的基础成本。成本必须是有限的非负数。限流器在预估阶段发现非法成本时，会在执行 Resolver 前返回 `BAD_USER_INPUT`。通过 `@Extensions()` 设置这两个键不会影响计费，其他扩展数据仍会保留。
+每个 Mutation 根字段的基础成本固定为 10 点。用带类型检查的 `complexity` 选项设置返回结果的成本。成本必须是有限的非负数。限流器在预估阶段发现非法成本时，会在执行 Resolver 前返回 `BAD_USER_INPUT`。通过 `@Extensions()` 设置 `complexity` 不会影响计费，其他扩展数据仍会保留。
 
 在 `@Field`、`@ResolveField`、`@Query`、`@Mutation` 或 `@Subscription` 上设置 `complexity` 可覆盖类型默认值。`IntersectionType(A, B)` 的同名字段沿用 `A` 的复杂度设置，若 `A` 未指定成本，则按通常的默认规则计费。数字表示字段自身成本，设置为 `0` 时仍会计算子字段和 Mutation 基础成本。
 

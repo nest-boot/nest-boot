@@ -43,7 +43,7 @@ class ReportQueries {
     return Promise.resolve(new ReportOwner());
   }
 
-  @Mutation(() => PublishedReport, { mutationComplexity: 7 })
+  @Mutation(() => PublishedReport)
   publishReport(): Promise<PublishedReport> {
     return this.published();
   }
@@ -203,11 +203,9 @@ describe("field complexity defaults", () => {
         expect(query?.reports.extensions.complexity).toBeUndefined();
         expect(query?.owner.extensions.complexity).toBeUndefined();
         expect(
-          schema.getMutationType()?.getFields().publishReport.extensions,
-        ).toMatchObject({
-          complexity: reportCost,
-          mutationComplexity: 7,
-        });
+          schema.getMutationType()?.getFields().publishReport.extensions
+            .complexity,
+        ).toBe(reportCost);
         expect(transformSchema).toHaveBeenCalledOnce();
         expect(
           await graphql({
