@@ -1,17 +1,16 @@
 ---
 title: "GraphQL"
-description: "Build code-first Apollo Server 6 + GraphQL.js 17 + Express 5 GraphQL APIs with automatic complexity estimation, leaky-bucket rate limiting, and structured operation logging."
+description: "Build code-first GraphQL Yoga + GraphQL.js 17 + Express 5 GraphQL APIs with automatic complexity estimation, leaky-bucket rate limiting, and structured operation logging."
 ---
 
-`@nest-boot/graphql` builds a code-first schema and serves it with Apollo Server 6 and GraphQL.js 17 on Express 5. It provides automatic static field-complexity estimation, built-in error mapping, and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
+`@nest-boot/graphql` builds a code-first schema and serves it with GraphQL Yoga and GraphQL.js 17 on Express 5. It provides automatic static field-complexity estimation, built-in error mapping, and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
 
 ## Installation
 
-Install Apollo Server 6, GraphQL.js 17.1 or later in the 17.x line, and the Express 5 integration together.
+Nest Boot includes GraphQL Yoga. Install Express 5 and GraphQL.js 17.1 or later in the 17.x line.
 
 ```bash
-pnpm add @nest-boot/graphql "@apollo/server@^6" \
-  "@as-integrations/express5@^2" express "graphql@^17.1.0"
+pnpm add @nest-boot/graphql "express@^5" "graphql@^17.1.0"
 ```
 
 To enable leaky-bucket complexity rate limiting and structured operation logging, install the companion packages:
@@ -47,27 +46,33 @@ import { IssueModule } from "@/app/issue/issue.module.js";
 export class AppModule {}
 ```
 
-Pass options to `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(options)` when you need to customize Apollo Server options, and import the static module classes in any feature module that needs their providers.
+Configure the GraphQL endpoint, context and Yoga plugins with `GraphQLModule.forRoot(options)` or `GraphQLModule.forRootAsync(options)`. Import the static modules in features that need their providers.
+
+Yoga handles HTTP methods, request parsing and response formats. Use POST for mutations. Request `application/graphql-response+json` for HTTP 400 on document validation errors. With `application/json`, check the `errors` array even on HTTP 200. Yoga can return HTTP 406 after executing a mutation, so check the outcome before retrying.
+
+Yoga's default CORS policy reflects the request origin and allows credentials. For cookie-authenticated endpoints, restrict origins and enforce CSRF protection before requests reach Yoga.
 
 ### `GraphQLModule` Built-In Defaults
 
-| Option                   | Default                 | Behavior                                                                                                                                                                         |
-| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`                   | `"/graphql"`            | Base GraphQL HTTP route.                                                                                                                                                         |
-| `useGlobalPrefix`        | `true`                  | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`).                                                                 |
-| `autoSchemaFile`         | `"schema.gql"`          | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).                                                                           |
-| `maxRecursiveSelections` | `10_000`                | Apollo counts selections per operation with fragment spreads recursively expanded. Exceeding the limit returns HTTP 400 during validation. Set to `false` to disable this check. |
-| `debug`                  | `!configService.isProduction` | Include internal error details in responses.                                                                                                                                     |
-| `graphiql`               | `!configService.isProduction` | Serve the built-in editor. Accepts a boolean or a GraphiQL options object.                                                                                                       |
-| `introspection`          | `!configService.isProduction` | Allow clients to inspect the schema using `__schema` and `__type`.                                                                                                               |
+| Option                   | Default                       | Behavior                                                                                                                                                                   |
+| ------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`                   | `"/graphql"`                  | Base GraphQL HTTP route.                                                                                                                                                   |
+| `useGlobalPrefix`        | `true`                        | Respects `app.setGlobalPrefix(...)` (for example `app.setGlobalPrefix("api")` mounts GraphQL at `/api/graphql`).                                                           |
+| `autoSchemaFile`         | `"schema.gql"`                | Generates code-first SDL to `schema.gql` at runtime (`true` in-memory during non-runtime test probes).                                                                     |
+| `maxRecursiveSelections` | `10_000`                      | Nest Boot counts selections per operation with fragment spreads recursively expanded. Validation rejects operations above the limit. Set to `false` to disable this check. |
+| `debug`                  | `!configService.isProduction` | Include internal error details in responses.                                                                                                                               |
+| `graphiql`               | `!configService.isProduction` | Accepts a boolean or Yoga's GraphiQL options.                                                                                                                              |
+| `introspection`          | `!configService.isProduction` | Allow clients to inspect the schema using `__schema` and `__type`.                                                                                                         |
 
 The three options default to off in production and on elsewhere. The [configuration service’s debug flag](/docs/config) controls diagnostics independently. Enabling `DEBUG` in production leaves internal error details, GraphiQL and introspection disabled by default.
 
 An explicit option overrides only its own default. For example, set `{ debug: false, graphiql: true, introspection: true }` to let developers explore the schema in GraphiQL while keeping internal error details hidden. Setting only `debug: false` leaves the editor and introspection at their configured defaults.
 
-Nest Boot builds a code-first schema for Apollo Server on Express 5. Once the resolvers are bound, the framework runs each schema transformer and the application’s `transformSchema` callback once per build. It sorts the result and uses it for both Apollo and the generated SDL file. Set `autoSchemaFile: true` to keep the schema in memory.
+GraphiQL uses the current page URL, including any global prefix. Set `graphiql.endpoint` only to target a different endpoint. Use `defaultHeaders: JSON.stringify({ "x-locale": "en" })` for editable defaults or `additionalHeaders: { "x-client": "graphiql" }` for fixed headers. The page embeds these values, so use only trusted, non-secret configuration.
 
-Nest Boot discovers resolvers, scalars, Apollo plugins and GraphQL feature registrations across all modules in the current Nest application. Control which resolvers are exposed through module imports and provider registration. A plugin registered in the root module also applies to operations in feature modules.
+Nest Boot builds a code-first schema for GraphQL Yoga on Express 5. Once the resolvers are bound, the framework runs each schema transformer and the application’s `transformSchema` callback once per build. It sorts the result and uses it for both Yoga and the generated SDL file. Set `autoSchemaFile: true` to keep the schema in memory.
+
+Nest Boot discovers resolvers, scalars, Yoga plugins and GraphQL feature registrations across all modules in the current Nest application. Control which resolvers are exposed through module imports and provider registration. A plugin registered in the root module also applies to operations in feature modules.
 
 Root operations run Nest guards, interceptors and exception filters. Nested `@ResolveField()` handlers opt into each through `fieldResolverEnhancers`, which defaults to `[]`. For example, set `fieldResolverEnhancers: ["guards", "filters"]` to run guards and application filters on nested fields. The filter setting also applies when a request-scoped resolver fails to initialize. GraphQL always maps unhandled resolver errors.
 
@@ -77,11 +82,13 @@ Explicit field resolvers take precedence over the application’s `fieldResolver
 
 Use a return type function with `@Query`, `@Mutation`, and `@Subscription`. For example, `@Query(() => Project, { name: "project" })` sets the type and field name.
 
-Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To prepare arguments before the final resolver runs, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives shallowly read-only arguments, selection information (`fieldNodes` and `variableValues`) and the field configuration. It can run before the parent resolves. Keep it independent of the parent, path and resolver guards. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
+Feature modules can register a singleton extending `GraphQLSchemaTransformer` in their own `providers`. Implement `transform(schema: GraphQLSchema)` and return a schema or a promise. The framework applies providers in Nest discovery order, passing each result to the next transformer before calling the application’s `transformSchema`. To register a feature-specific argument transform, return `withFieldArgsTransform(field, prepare)` from a `mapSchema` field mapper. The callback receives shallowly read-only arguments, selection information (`fieldNodes` and `variableValues`) and the field configuration. It can run before the parent resolves. Keep it independent of the parent, path and resolver guards. Return the original object when values are unchanged. For nested changes, copy the changed value and return a new argument object.
+
+The Yoga endpoint prepares all selected transforms before the first query or mutation resolver, even without rate limiting. Each accepted subscription event gets fresh arguments before its root resolver runs. Keep transforms free of writes. A nested selection can be prepared even if its parent later returns no rows. Calling `graphql()` directly on the schema bypasses Yoga and runs transforms at field resolution.
 
 ### Subscriptions over SSE
 
-Declare `@Subscription()` on a resolver to enable subscriptions automatically. Queries, mutations, and subscriptions share the same path (`/graphql` by default) and respect `path` and `useGlobalPrefix`. Run subscriptions directly in the built-in GraphiQL 6 editor. Setting `graphiql: false` disables only the editor.
+Declare `@Subscription()` on a resolver to enable subscriptions automatically. Queries, mutations, and subscriptions share the same path (`/graphql` by default) and respect `path` and `useGlobalPrefix`. Yoga's built-in GraphiQL editor opens SSE subscriptions with GET. Setting `graphiql: false` disables only the editor.
 
 Singleton resolvers are shared across subscriptions. With `Scope.REQUEST` or `Scope.TRANSIENT`, Nest resolves a separate instance for each subscription. The subscription method, `filter` and `resolve` share that instance across all its events. Use method syntax for callbacks that access `this`. Keep per-subscription state small because the connection can stay open for a long time. Keep user-specific state out of singleton fields. If permissions can change while connected, check current access before sending each protected event.
 
@@ -99,19 +106,25 @@ for await (const event of events) {
 }
 ```
 
-Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Apollo operation validation run when the subscription opens.
+Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Yoga operation validation run when the subscription opens.
 
-If a subscription’s `resolve` callback throws or rejects, the GraphQL runtime formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream.
+If a subscription’s `resolve` callback throws or rejects, the GraphQL runtime formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream. A Nest HTTP exception in that event uses its HTTP status name as `extensions.code`. The stream has already started, so the HTTP status stays unchanged. Once Yoga starts shutting down, a subscription still waiting for its context receives HTTP 503 without opening the source.
 
-An Apollo plugin can return a response from `responseForOperation` before the subscription opens. The SSE endpoint sends that response once and completes without starting the event source.
+Use Yoga's `onExecute` and `onSubscribe` hooks for application plugins. Calling `setResultAndStopExecution` before the limiter skips both the reservation and resolver. For a subscription, Yoga sends the result once and completes without opening the source.
 
-The `ResolverDecoratorHost` request end hook runs once when the stream completes, fails or is cancelled. A terminal source error reaches the hook. An error confined to one event does not end the operation.
+Yoga pauses pulls from the async iterator when the HTTP output buffer fills. It can still read ahead. Bound the queue at the event source too if it pushes messages independently of the consumer.
+
+Use a Nest interceptor to instrument individual resolvers. For nested fields, enable `"interceptors"` in `fieldResolverEnhancers`.
 
 With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. The subscription uses its return type’s static `complexity` unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
 
 ## Schema Modeling
 
-> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/graphql`'s overridden `@Field`, `@Query`, `@Mutation`, `@Subscription`, and `@ResolveField` decorators attach static return-type complexity estimators automatically, and `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and static enum member.
+> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and static enum member.
+
+With `@Resolver(() => Book)`, Nest Boot calls the type function once during registration to read the schema name and calls it again when building the schema. Keep the function free of side effects. For list fields, specify the item type with `@Field(() => [Book])` because TypeScript only records `Array` at runtime.
+
+Use `getObjectTypeName(Book)` during `forFeature()` registration to read the class’s own `@ObjectType()` declaration. It returns the explicit name or, if omitted, the class name. An undecorated subclass returns `undefined`. To check which types the final schema exposes, inspect `GraphQLSchemaHost.schema` after application initialization.
 
 ### Registering Enums
 
@@ -304,22 +317,33 @@ export class IssueResolver {
 
 `GraphQLModule` does not install a global Nest exception filter. Application filters registered with `@UseFilters()` or `APP_FILTER` can handle root operation failures first. For nested fields, enable `"filters"` in `fieldResolverEnhancers`. The executable schema converts unhandled errors, including when you call `graphql()` directly. With `debug: false`, plain errors return `INTERNAL_SERVER_ERROR` and a generic message.
 
-The same error mapping applies to property getters and the `context` factory. If context creation fails, HTTP uses the exception status and SSE sends an error followed by a completion frame.
+The same error mapping applies to property getters and the `context` factory. Yoga creates the application context after document validation. A failed context or rejected subscription can return a non-2xx status before the stream opens. Check the status before reconnecting.
 
-With `debug: false`, the HTTP and SSE formatters hide internal operation hook and serialization failures. Explicit GraphQL errors from resolvers and request validation messages remain visible.
+With `debug: false`, Yoga masks unexpected errors in HTTP and SSE responses. Nest Boot also hides raw values in scalar serialization failures. Masked field errors retain their GraphQL path and available source locations. Request validation messages remain visible. When a resolver throws a GraphQL error with a private `cause`, its message and extensions remain public. Keep private details out of those fields.
 
-The built-in mapper translates a Nest `HttpException`'s `errorCode` to `extensions.code`. For example, when a service throws `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })`, the client receives `extensions.code: "PROJECT_NOT_FOUND"`. Resolvers can let the exception propagate.
+For a Nest `HttpException`, Nest Boot uses the name of the status returned by `getStatus()` as `extensions.code`. For example, `NotFoundException` produces `NOT_FOUND` and `UnauthorizedException` produces `UNAUTHORIZED`. A 400 exception with valid `validationErrors` keeps the field details and uses `BAD_USER_INPUT`.
 
-Omit `errorCode` to use the HTTP status name. For example, `UnauthorizedException` maps to `UNAUTHORIZED` and `ForbiddenException` maps to `FORBIDDEN`. Keep these defaults when clients use them for authentication or authorization. A 400 exception with valid `validationErrors` always uses `BAD_USER_INPUT` and retains its field details.
+Keep Nest exceptions in shared services, guards and pipes. In GraphQL-specific code, import `GraphQLError` from `graphql`. A field can report invalid input with `throw new GraphQLError("Invalid cursor", { extensions: { code: "BAD_USER_INPUT" } })`. A plugin rejecting the entire operation can set the HTTP status explicitly.
 
-Resolver errors that are already `GraphQLError` instances pass through unchanged. Apollo Server normally responds with HTTP 200 for execution errors, including Nest HTTP exceptions. A resolver can override that status by setting `extensions.http.status` on a `GraphQLError`. If argument preparation rejects the operation before execution, the HTTP status below applies unless the error provides an explicit status. The following classes are available from `@nest-boot/graphql`.
+```typescript
+import { GraphQLError } from "graphql";
 
-| Class                         | `extensions.code`     | HTTP Status Equivalent                       |
-| ----------------------------- | --------------------- | -------------------------------------------- |
-| `GraphQLBadUserInputError`    | `"BAD_USER_INPUT"`    | `400` (includes optional `validationErrors`) |
-| `GraphQLUnauthenticatedError` | `"UNAUTHENTICATED"`   | `401`                                        |
-| `GraphQLForbiddenError`       | `"FORBIDDEN"`         | `403`                                        |
-| `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`                                        |
+throw new GraphQLError("Too Many Requests", {
+  extensions: { code: "TOO_MANY_REQUESTS", http: { status: 429 } },
+});
+```
+
+Use HTTP status to indicate whether the server could process the request. Read `errors[].extensions.code` to identify individual failures, including on HTTP 200. For authentication and authorization, throw `UnauthorizedException` and `ForbiddenException` from `@nestjs/common`.
+
+| Failure                                                                                 | HTTP status                    | `extensions.code`                                  |
+| --------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------- |
+| Context or argument preparation rejects the entire operation with a Nest HTTP exception | `getStatus()`, e.g. 401 or 403 | `UNAUTHORIZED` or `FORBIDDEN` for those exceptions |
+| The complexity check rejects an invalid cost before execution                           | 400                            | `BAD_USER_INPUT`                                   |
+| The operation exceeds the complexity limit or available budget                          | 429                            | `TOO_MANY_REQUESTS`                                |
+| A resolver or field guard denies access                                                 | 200                            | `UNAUTHORIZED` or `FORBIDDEN`                      |
+| A field receives an invalid cursor or search filter                                     | 200                            | `BAD_USER_INPUT`                                   |
+
+Yoga preserves partial results. A GraphQL code alone does not set an HTTP status. Use `extensions.http.status` and `extensions.http.headers` to explicitly control the whole response. Yoga omits this metadata from serialized errors. Once an SSE stream opens, errors travel in events and cannot change the HTTP status.
 
 ### Configuring Resolvers (`createDynamicResolver`)
 
@@ -365,17 +389,21 @@ For Relay-style cursor pagination (`first` / `after` / `last` / `before`), `snak
 1. **Per-query complexity ceiling (`maxComplexity: 1000`)**: Rejects any single operation whose estimated pre-execution cost exceeds `1000` points.
 2. **Leaky-bucket client budget (`maximumAvailable: 2000`, `restoreRate: 100`/s)** reserves the estimated cost before execution. Insufficient points at the start of a query or mutation return HTTP `429` with `TOO_MANY_REQUESTS`.
 
-The limiter also caps each analysis at 10,000 field visits across concrete types. This separate limit applies even if you raise or disable Apollo’s `maxRecursiveSelections`. Exceeding it returns HTTP 429.
+GraphQL caps each pass for argument preparation or cost estimation at 10,000 field visits across concrete types. This separate limit applies even if you raise or disable the module’s `maxRecursiveSelections`. Exceeding it returns HTTP 429.
 
-The limiter checks the original selection against `maxComplexity` before loading saved views. For selected fields with argument transforms, it prepares the arguments asynchronously and checks the final cost again. A repeated fragment can reuse one preparation across parent rows. Each resolver gets its own copy of mutable inputs so changes in one row cannot affect another row or cost settlement. Each accepted subscription event prepares fresh arguments.
+The limiter checks the original selection against `maxComplexity` before loading saved views. After GraphQL prepares the arguments, the limiter checks the final cost. A repeated fragment can reuse one preparation across parent rows. Each resolver gets its own copy of mutable inputs so changes in one row cannot affect another row or cost settlement. Each accepted subscription event prepares fresh arguments.
 
-Queries and mutations reserve points only after all Apollo `didResolveOperation` hooks succeed. The limiter reserves the full estimate once before resolving any fields. Failed preparation or admission spends no points and prevents even the first write in a mutation. Without the limiter, transforms run when their fields resolve.
+Queries and mutations reserve points only after earlier Yoga `onExecute` hooks succeed. The limiter reserves the full estimate once before resolving any fields. Failed preparation or admission spends no points and prevents even the first write in a mutation.
+
+If a variable fails coercion, Yoga rejects the operation before any resolver runs. If a valid variable cannot be used at a particular field (for example, an explicit `null` for `$id: ID = "backup"` passed to `id: ID!`), GraphQL skips preparation and pricing for that field and its descendants. Yoga reports the error at the field path during execution. Earlier mutation writes can still take effect. Use `$id: ID! = "backup"` to reject explicit nulls before execution while keeping the default for omitted values.
+
+A disconnect during argument preparation prevents the reservation and resolver call. An in-flight debit can still complete and is retained. Once an operation ends, pending resolvers may finish but their results cannot start new child fields.
 
 The reservation is the maximum charge for a query, mutation or individual subscription event. On success, the limiter refunds unused points to the original bucket. If the measured cost exceeds the estimate, the limiter logs both values as a warning and keeps the original charge and balance. `extensions.cost.actualQueryCost` reports the points charged after refunds.
 
-Execution errors, including partial failures, retain the reservation. If pricing or a refund fails during settlement, the limiter logs the error and reports the reserved cost. It preserves the result and keeps subscriptions open without retrying the refund.
+The limiter settles queries and mutations in `onExecuteDone` and each subscription event in `onNext`, after regular application plugins have processed the result. Errors in that result, including partial failures, retain the reservation. If pricing or a refund fails during settlement, the limiter logs the error and reports the reserved cost. It preserves the result and keeps subscriptions open without retrying the refund.
 
-The limiter uses `@Plugin({ order: "last" })` so regular `@Plugin()` handlers can reject a request or serve cached data before any debit, regardless of module import order.
+Nest Boot loads entries in `plugins` first, then singleton `@Plugin()` providers, then providers marked with `@Plugin({ order: "last" })`. A `useExisting` alias does not run a plugin twice. The limiter belongs to the last group so regular plugins can reject a request or serve cached data before any debit.
 
 ### Configuration Options
 
@@ -388,7 +416,7 @@ The limiter uses `@Plugin({ order: "last" })` so regular `@Plugin()` handlers ca
 | `keyPrefix`         | `"graphql-rate-limit"` | Storage key prefix used by the active rate-limit driver.                                                                                                                                                                                                                                                         |
 | `driver`            | Auto-detected          | Accepts a `GraphQLRateLimitDriver` (`RedisGraphQLRateLimitDriver` or `MemoryGraphQLRateLimitDriver`). When omitted, automatically reuses [`RedisModule`](/docs/redis)'s shared `Redis` client if registered, creates a dedicated client if `connection` is set, or falls back to `MemoryGraphQLRateLimitDriver`. |
 | `connection`        | `undefined`            | Optional `ioredis` `RedisOptions` for a dedicated Redis connection overriding `RedisModule`.                                                                                                                                                                                                                     |
-| `getId`             | `req.ips[0] ?? req.ip` | Extracts the rate-limit bucket key from `GraphQLRequestContext`. Configure Express `app.set("trust proxy", ...)` when running behind a load balancer, or provide a custom `getId` (such as authenticated user/workspace ID with IP fallback).                                                                    |
+| `getId`             | `req.ips[0] ?? req.ip` | Extracts the rate-limit bucket key from `GraphQLContext`. Configure Express `app.set("trust proxy", ...)` when running behind a load balancer, or provide a custom `getId` (such as authenticated user/workspace ID with IP fallback).                                                                           |
 
 Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds `input.points` to the available balance. A reservation of 20 passes `-20` and a refund of 5 passes `+5`. When migrating from `update()`, change subtraction to addition. Apply time-based recovery, check the balance and commit the change atomically. If a debit would take the balance below zero, return `blocked: true` without deducting points. Cap refunds at `maximumAvailable`.
 
@@ -405,6 +433,8 @@ Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds
 The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 
 You can customize costs on non-connection fields with `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`, the `@Complexity({ value: 5, multipliers: ["limit"] })` directive decorator from `@nest-boot/graphql-rate-limit`, or `defineComplexity(ReturnTypeClass, estimator)` from `@nest-boot/graphql`.
+
+When building a field that returns a single object, `GraphQLSchemaFactory.create()` uses the return class’s static `complexity` as the default. An explicit field cost, including `0`, takes precedence. List fields do not inherit the item cost.
 
 > **Critical Rules for Connections & List Queries**:
 >
@@ -439,7 +469,7 @@ With `GraphQLRateLimitModule` enabled, queries and mutations that return data an
 
 ## Operation Logging (`@nest-boot/graphql-logger`)
 
-Registering `GraphQLLoggerModule.forRoot()` alongside [`LoggerModule.forRoot()`](/docs/logger) in `AppModule` registers an Apollo Server plugin that enriches the request-scoped Pino logger on `didResolveOperation` with structured operation metadata:
+Register `GraphQLLoggerModule.forRoot()` alongside [`LoggerModule.forRoot()`](/docs/logger) in `AppModule`. The Yoga plugin assigns operation metadata to the request logger once in `onExecute` or `onSubscribe`.
 
 ```json
 {
@@ -451,4 +481,4 @@ Registering `GraphQLLoggerModule.forRoot()` alongside [`LoggerModule.forRoot()`]
 }
 ```
 
-`operation.id` records Apollo Server's normalized `queryHash`. Raw GraphQL document strings and variable values are intentionally omitted so credentials, tokens, and PII passed in mutation inputs are never written to application logs.
+`operation.id` is the SHA-256 digest of the GraphQL document text. The plugin omits the raw document and variable values.

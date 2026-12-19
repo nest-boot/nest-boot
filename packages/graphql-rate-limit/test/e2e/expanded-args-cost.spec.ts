@@ -3,7 +3,6 @@ import {
   Args,
   Field,
   type FieldComplexityEstimatorArgs,
-  GraphQLBadUserInputError,
   GraphQLModule,
   GraphQLSchemaTransformer,
   ID,
@@ -18,7 +17,7 @@ import {
 } from "@nest-boot/graphql";
 import { NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import type { GraphQLSchema } from "graphql";
+import { GraphQLError, type GraphQLSchema } from "graphql";
 import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
@@ -399,15 +398,21 @@ it("prepares only selected fields and rejects a whole mutation before its first 
     ]);
     expect(missing.status).toBe(404);
     prepare.mockRejectedValueOnce(
-      new GraphQLBadUserInputError("Invalid saved filter"),
+      new GraphQLError("Invalid saved filter", {
+        extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+      }),
     );
-    await post(false).expect(400);
+    const invalid = await post(false).expect(400);
+    expect(invalid.body).toMatchObject({
+      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+    });
     prepare.mockRejectedValueOnce(new Error("private view details"));
-    const failed = await post(false);
+    const failed = await post(false).expect(500);
     expect(failed.body).toMatchObject({
       errors: [{ message: "Internal server error" }],
     });
     expect(adjust).toHaveBeenCalledOnce();
+    expect(write).toHaveBeenCalledOnce();
   } finally {
     await app.close();
   }

@@ -1,14 +1,11 @@
 import { MikroORM } from "@mikro-orm/core";
 import { AuthGuard, AuthModule, WorkspaceService } from "@nest-boot/auth";
-import {
-  GraphQLForbiddenError,
-  GraphQLModule,
-  GraphQLSchemaHost,
-} from "@nest-boot/graphql";
+import { GraphQLModule, GraphQLSchemaHost } from "@nest-boot/graphql";
 import { BaseJob } from "@nest-boot/queue";
 import {
   type CanActivate,
   type ExecutionContext,
+  ForbiddenException,
   Inject,
   Injectable,
   Module,
@@ -265,7 +262,7 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
       if (tag === this.expectedTag) {
         return true;
       }
-      throw new GraphQLForbiddenError("Missing extra tag");
+      throw new ForbiddenException("Missing extra tag");
     }
   }
 

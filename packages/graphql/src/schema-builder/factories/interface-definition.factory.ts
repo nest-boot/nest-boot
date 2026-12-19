@@ -1,31 +1,24 @@
 import type { Abstract } from "@nestjs/common";
 import { Injectable } from "@nestjs/common";
-import { isUndefined } from "@nestjs/common/utils/shared.utils.js";
 import {
   GraphQLAbstractType,
-  GraphQLFieldConfigMap,
   GraphQLInterfaceType,
-  GraphQLObjectType,
   GraphQLResolveInfo,
   GraphQLSchema,
   isInterfaceType,
 } from "graphql";
 
 import type { BuildSchemaOptions } from "../../interfaces/build-schema-options.interface.js";
-import { InterfaceNotRegisteredError } from "../errors/interface-not-registered.error.js";
 import { ReturnTypeCannotBeResolvedError } from "../errors/return-type-cannot-be-resolved.error.js";
 import type { InterfaceMetadata } from "../interfaces/interface-metadata.interface.js";
 import type { InterfaceTypeDefinition } from "../interfaces/interface-type-definition.interface.js";
-import type { PropertyMetadata } from "../interfaces/property-metadata.interface.js";
 import { TypeDefinitionsStorage } from "../storages/type-definitions.storage.js";
 import { TypeMetadataStorage } from "../storages/type-metadata.storage.js";
-import { TypeFieldsAccessor } from "../type-fields.accessor.js";
 import { getInterfacesArray } from "../utils/get-interfaces-array.util.js";
 import { getMostDerivedType } from "../utils/get-most-derived-type.util.js";
 import { setTypeTarget } from "../utils/set-type-target.util.js";
-import { ArgsFactory } from "./args.factory.js";
 import { AstDefinitionNodeFactory } from "./ast-definition-node.factory.js";
-import { OutputTypeFactory } from "./output-type.factory.js";
+import { OutputFieldsFactory } from "./output-fields.factory.js";
 import { ResolveTypeFactory } from "./resolve-type.factory.js";
 
 @Injectable()
@@ -33,9 +26,7 @@ export class InterfaceDefinitionFactory {
   constructor(
     private readonly resolveTypeFactory: ResolveTypeFactory,
     private readonly typeDefinitionsStorage: TypeDefinitionsStorage,
-    private readonly outputTypeFactory: OutputTypeFactory,
-    private readonly typeFieldsAccessor: TypeFieldsAccessor,
-    private readonly argsFactory: ArgsFactory,
+    private readonly outputFieldsFactory: OutputFieldsFactory,
     private readonly astDefinitionNodeFactory: AstDefinitionNodeFactory,
   ) {}
 
@@ -43,19 +34,11 @@ export class InterfaceDefinitionFactory {
     metadata: InterfaceMetadata,
     options: BuildSchemaOptions,
   ): InterfaceTypeDefinition {
-    const prototype = Object.getPrototypeOf(metadata.target);
-    const getParentType = () => {
-      const parentTypeDefinition =
-        this.typeDefinitionsStorage.getObjectTypeByTarget(prototype) ??
-        this.typeDefinitionsStorage.getInterfaceByTarget(prototype);
-      return parentTypeDefinition ? parentTypeDefinition.type : undefined;
-    };
     const resolveType = this.createResolveTypeFn(metadata, () => type);
     const type = new GraphQLInterfaceType({
       name: metadata.name,
       description: metadata.description,
-      fields: this.generateFields(metadata, options, getParentType),
-      interfaces: this.generateInterfaces(metadata, getParentType),
+      ...this.outputFieldsFactory.create(metadata, options),
       resolveType,
       /**
        * AST node has to be manually created in order to define directives
@@ -67,14 +50,12 @@ export class InterfaceDefinitionFactory {
       ),
       extensions: metadata.extensions,
     });
-    const definition: InterfaceTypeDefinition = {
+    setTypeTarget(type, metadata.target);
+    return {
       target: metadata.target,
       isAbstract: metadata.isAbstract ?? false,
-      interfaces: getInterfacesArray(metadata.interfaces),
       type,
     };
-    setTypeTarget(definition.type, definition.target);
-    return definition;
   }
 
   private createResolveTypeFn(
@@ -167,105 +148,5 @@ export class InterfaceDefinitionFactory {
           }
           return generatedObjectTypes.getName(target);
         };
-  }
-
-  private generateFields(
-    metadata: InterfaceMetadata,
-    options: BuildSchemaOptions,
-    getParentType: () => GraphQLObjectType | GraphQLInterfaceType | undefined,
-  ): () => GraphQLFieldConfigMap<any, any> {
-    const prototype = Object.getPrototypeOf(metadata.target);
-
-    return () => {
-      let fields: GraphQLFieldConfigMap<any, any> = {};
-
-      let properties: PropertyMetadata[] = [];
-      if (metadata.interfaces) {
-        properties = this.typeFieldsAccessor.getInterfaceProperties(
-          metadata,
-          getParentType(),
-          (target) =>
-            !!(
-              this.typeDefinitionsStorage.getObjectTypeByTarget(target) ??
-              this.typeDefinitionsStorage.getInterfaceByTarget(target)
-            ),
-        );
-      }
-      // With the metadata of the field resolver of a supertype it runs
-      properties = properties
-        .concat(metadata.properties ?? [])
-        .map((field) =>
-          TypeMetadataStorage.withBoundFieldResolver(metadata, field),
-        );
-
-      properties.forEach((field) => {
-        const type = this.outputTypeFactory.create(
-          field.name,
-          field.typeFn(),
-          options,
-          field.options,
-        );
-        fields[field.schemaName] = {
-          description: field.description,
-          type,
-          args: this.argsFactory.create(field.methodArgs ?? [], options),
-          resolve: this.typeFieldsAccessor.createFieldResolver(field, type),
-          deprecationReason: field.deprecationReason,
-          /**
-           * AST node has to be manually created in order to define directives
-           * (more on this topic here: https://github.com/graphql/graphql-js/issues/1343)
-           */
-          astNode: this.astDefinitionNodeFactory.createFieldNode(
-            field.name,
-            type,
-            field.directives,
-          ),
-          extensions: {
-            complexity: field.complexity,
-            ...field.extensions,
-          },
-        };
-      });
-
-      if (!isUndefined(prototype.prototype)) {
-        const parentClassRef = getParentType();
-        if (parentClassRef) {
-          fields = {
-            ...parentClassRef.toConfig().fields,
-            ...fields,
-          };
-        }
-      }
-      return fields;
-    };
-  }
-
-  private generateInterfaces(
-    metadata: InterfaceMetadata,
-    getParentType: () => GraphQLObjectType | GraphQLInterfaceType | undefined,
-  ) {
-    const prototype = Object.getPrototypeOf(metadata.target);
-
-    return () => {
-      const interfaces: GraphQLInterfaceType[] = getInterfacesArray(
-        metadata.interfaces,
-      ).map((item: Abstract<object>) => {
-        const definition =
-          this.typeDefinitionsStorage.getInterfaceByTarget(item);
-        if (!definition) {
-          throw new InterfaceNotRegisteredError(metadata.name, item);
-        }
-        return definition.type;
-      });
-      if (!isUndefined(prototype)) {
-        const parentClass = getParentType();
-        if (!parentClass) {
-          return interfaces;
-        }
-        const parentInterfaces = parentClass.getInterfaces?.() ?? [];
-        return Array.from(new Set([...interfaces, ...parentInterfaces]));
-      }
-      return interfaces;
-    };
   }
 }

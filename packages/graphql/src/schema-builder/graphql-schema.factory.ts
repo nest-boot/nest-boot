@@ -18,9 +18,7 @@ import type { ScalarsTypeMap } from "../interfaces/scalars-type-map.interface.js
 import { createScalarType } from "../utils/create-scalar-type.util.js";
 import { getGraphQLFeatures } from "../utils/get-graphql-features.util.js";
 import { SchemaGenerationError } from "./errors/schema-generation.error.js";
-import { MutationTypeFactory } from "./factories/mutation-type.factory.js";
-import { QueryTypeFactory } from "./factories/query-type.factory.js";
-import { SubscriptionTypeFactory } from "./factories/subscription-type.factory.js";
+import { RootTypeFactory } from "./factories/root-type.factory.js";
 import { LazyMetadataStorage } from "./storages/lazy-metadata.storage.js";
 import {
   TypeMetadataStorage,
@@ -33,9 +31,7 @@ export class GraphQLSchemaFactory {
   private readonly logger = new Logger(GraphQLSchemaFactory.name);
 
   constructor(
-    private readonly queryTypeFactory: QueryTypeFactory,
-    private readonly mutationTypeFactory: MutationTypeFactory,
-    private readonly subscriptionTypeFactory: SubscriptionTypeFactory,
+    private readonly rootTypeFactory: RootTypeFactory,
     private readonly typeDefinitionsGenerator: TypeDefinitionsGenerator,
     private readonly modulesContainer: ModulesContainer,
   ) {}
@@ -68,8 +64,9 @@ export class GraphQLSchemaFactory {
   ) {
     const features = getGraphQLFeatures(this.modulesContainer);
     const types = new Set(features.flatMap((feature) => feature.types ?? []));
-    LazyMetadataStorage.loadSchema([...resolvers, ...types]);
-    TypeMetadataStorage.compile(resolvers);
+    const activeResolvers = new Set(resolvers);
+    LazyMetadataStorage.loadSchema([...activeResolvers, ...types]);
+    TypeMetadataStorage.compile(activeResolvers);
     const registered = this.typeDefinitionsGenerator.generate(
       options,
       features.flatMap((feature) => feature.enums ?? []),
@@ -77,9 +74,7 @@ export class GraphQLSchemaFactory {
     );
 
     const schema = new GraphQLSchema({
-      mutation: this.mutationTypeFactory.create(resolvers, options),
-      query: this.queryTypeFactory.create(resolvers, options),
-      subscription: this.subscriptionTypeFactory.create(resolvers, options),
+      ...this.rootTypeFactory.create(activeResolvers, options),
       types: [
         ...registered,
         ...(options.scalarsMap ?? []).map(({ scalar }) => scalar),

@@ -9,26 +9,18 @@ import {
 import { InitializeOnPreviewAllowlist } from "@nestjs/core/inspector/index.js";
 import type { GraphQLError } from "graphql";
 
-import { ApolloServerService } from "./apollo/services/apollo-server.service.js";
-import {
-  GRAPHQL_MODULE_OPTIONS,
-  OMITTED_APOLLO_OPTIONS,
-} from "./graphql.constants.js";
+import { GRAPHQL_MODULE_OPTIONS } from "./graphql.constants.js";
 import { GraphQLFactory } from "./graphql.factory.js";
 import { BASE_MODULE_OPTIONS_TOKEN } from "./graphql.module-definition.js";
 import { GraphQLSchemaHost } from "./graphql-schema.host.js";
 import { GraphQLSchemaBuilderModule } from "./graphql-schema-builder.module.js";
 import { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
 import type { GraphQLModuleOptions } from "./interfaces/graphql-module-options.interface.js";
-import { ResolverDecoratorHost } from "./resolver-decorator-host.js";
 import { ResolverValidationService } from "./services/resolver-validation.service.js";
 import { ResolversExplorerService } from "./services/resolvers-explorer.service.js";
 import { ScalarsExplorerService } from "./services/scalars-explorer.service.js";
-import { configureQuerySchema } from "./utils/configure-query-schema.util.js";
-import { createErrorFormatter } from "./utils/create-error-formatter.util.js";
+import { YogaService } from "./services/yoga.service.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
-import { toGraphQLError } from "./utils/to-graphql-error.util.js";
-import { toGraphQLRequestError } from "./utils/to-graphql-request-error.util.js";
 
 // Nest skips these providers in Nest preview mode. The schema still builds in memory.
 const graphqlOptionsModule = {
@@ -46,7 +38,7 @@ const graphqlOptionsModule = {
         configService: ConfigService,
       ): GraphQLModuleOptions => {
         const { isProduction } = configService;
-        const resolved = {
+        return {
           path: "/graphql",
           useGlobalPrefix: true,
           ...options,
@@ -56,17 +48,13 @@ const graphqlOptionsModule = {
           graphiql: options?.graphiql ?? !isProduction,
           introspection: options?.introspection ?? !isProduction,
         };
-        for (const key of OMITTED_APOLLO_OPTIONS) {
-          Reflect.deleteProperty(resolved, key);
-        }
-        return resolved;
       },
     },
   ],
   exports: [GRAPHQL_MODULE_OPTIONS],
 };
 
-/** Builds the application schema and starts Apollo once per Nest container. */
+/** Builds the application schema and starts Yoga once per Nest container. */
 @Module({
   imports: [graphqlOptionsModule, DiscoveryModule, GraphQLSchemaBuilderModule],
   providers: [
@@ -76,16 +64,15 @@ const graphqlOptionsModule = {
     ResolversExplorerService,
     ScalarsExplorerService,
     GraphQLSchemaHost,
-    ResolverDecoratorHost,
-    ApolloServerService,
+    YogaService,
   ],
-  exports: [graphqlOptionsModule, GraphQLSchemaHost, ResolverDecoratorHost],
+  exports: [graphqlOptionsModule, GraphQLSchemaHost],
 })
 export class GraphQLCoreModule implements OnModuleInit {
   constructor(
     private readonly graphQLFactory: GraphQLFactory,
     private readonly graphQLSchemaHost: GraphQLSchemaHost,
-    private readonly apolloServerService: ApolloServerService,
+    private readonly yogaService: YogaService,
     private readonly discoveryService: DiscoveryService,
     @Inject(GRAPHQL_MODULE_OPTIONS)
     private readonly runtimeOptions: GraphQLModuleOptions | null,
@@ -100,7 +87,7 @@ export class GraphQLCoreModule implements OnModuleInit {
     const schema = await this.graphQLFactory.generateSchema({
       ...options,
       async transformSchema(source) {
-        let configured = configureQuerySchema(source);
+        let configured = source;
         for (const transformer of transformers) {
           configured = await transformer.transform(
             configured,
@@ -119,14 +106,10 @@ export class GraphQLCoreModule implements OnModuleInit {
       resolverErrors,
     );
     if (this.runtimeOptions) {
-      await this.apolloServerService.start(
-        {
-          ...options,
-          formatError: createErrorFormatter(options, resolverErrors),
-        },
+      this.yogaService.start(
+        options,
         this.graphQLSchemaHost.schema,
-        (error) => toGraphQLError(error, options.debug),
-        (error) => toGraphQLRequestError(error, options.debug),
+        resolverErrors,
       );
     }
   }

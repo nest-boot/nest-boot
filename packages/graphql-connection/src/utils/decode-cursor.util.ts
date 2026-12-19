@@ -1,4 +1,4 @@
-import { GraphQLBadUserInputError } from "@nest-boot/graphql";
+import { GraphQLError } from "graphql";
 import { z } from "zod";
 
 import type { Cursor } from "../types/cursor.type.js";
@@ -36,8 +36,9 @@ export function decodeCursor(encoded: string, field?: string): Cursor {
         return customCursor.parse(payload);
     }
   } catch {
-    throw new GraphQLBadUserInputError(
+    throw new GraphQLError(
       "Invalid pagination cursor for this order. Start from the first page.",
+      { extensions: { code: "BAD_USER_INPUT" } },
     );
   }
 }

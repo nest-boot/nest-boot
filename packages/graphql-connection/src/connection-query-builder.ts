@@ -7,7 +7,7 @@ import {
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import type { BaseEntity } from "@nest-boot/database";
-import { GraphQLBadUserInputError } from "@nest-boot/graphql";
+import { GraphQLError } from "graphql";
 import { get, set } from "lodash-es";
 
 import { OrderDirection, PagingType } from "./enums/index.js";
@@ -79,7 +79,9 @@ export class ConnectionQueryBuilder<
 
     const pagination = resolveConnectionPagination(args);
     if ("error" in pagination) {
-      throw new GraphQLBadUserInputError(pagination.error);
+      throw new GraphQLError(pagination.error, {
+        extensions: { code: "BAD_USER_INPUT" },
+      });
     }
     this.limit = pagination.limit;
     this.forward = pagination.pagingType === PagingType.FORWARD;

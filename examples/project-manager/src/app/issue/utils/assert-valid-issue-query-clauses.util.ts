@@ -1,7 +1,5 @@
-import {
-  calendarDateSchema,
-  GraphQLBadUserInputError,
-} from '@nest-boot/graphql';
+import { calendarDateSchema } from '@nest-boot/graphql';
+import { GraphQLError } from 'graphql';
 
 import { extractQueryFieldValues } from '@/app/common/utils/extract-query-field-values.util.js';
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
@@ -26,7 +24,9 @@ export function assertValidIssueQueryClauses(query: string): void {
   for (const { field, value, quoted } of clauses) {
     if (field === 'status_type') {
       if ((quoted || value !== 'null') && !ISSUE_STATUS_TYPES.has(value)) {
-        throw new GraphQLBadUserInputError('Invalid issue status type filter');
+        throw new GraphQLError('Invalid issue status type filter', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
       }
       continue;
     }
@@ -35,9 +35,9 @@ export function assertValidIssueQueryClauses(query: string): void {
     }
     if (field === 'due_date') {
       if (!calendarDateSchema.safeParse(value).success) {
-        throw new GraphQLBadUserInputError(
-          'Due date filters must use YYYY-MM-DD',
-        );
+        throw new GraphQLError('Due date filters must use YYYY-MM-DD', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
       }
       continue;
     }
@@ -48,9 +48,9 @@ export function assertValidIssueQueryClauses(query: string): void {
       parsed < MIN_POSTGRES_INT4 ||
       parsed > MAX_POSTGRES_INT4
     ) {
-      throw new GraphQLBadUserInputError(
-        `Integer filter out of range for ${field}`,
-      );
+      throw new GraphQLError(`Integer filter out of range for ${field}`, {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
     }
   }
 }

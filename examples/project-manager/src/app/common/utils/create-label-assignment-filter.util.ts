@@ -1,4 +1,4 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
+import { GraphQLError } from 'graphql';
 
 import { uuidIdSchema } from '../schemas/uuid-id.schema.js';
 
@@ -27,7 +27,9 @@ export function createLabelAssignmentFilter({
       typeof candidate !== 'string' ||
       !uuidIdSchema.safeParse(candidate).success
     ) {
-      throw new GraphQLBadUserInputError('Invalid label ID');
+      throw new GraphQLError('Invalid label ID', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
     }
     return candidate;
   };
@@ -48,7 +50,9 @@ export function createLabelAssignmentFilter({
 
   if (operator === '$in' || operator === '$nin') {
     if (!Array.isArray(value)) {
-      throw new GraphQLBadUserInputError('Invalid label ID');
+      throw new GraphQLError('Invalid label ID', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
     }
     const ids: string[] = [];
     let hasNull = false;
@@ -97,7 +101,7 @@ export function createLabelAssignmentFilter({
     };
   }
 
-  throw new GraphQLBadUserInputError(
-    `Unsupported ${field} operator: ${operator}`,
-  );
+  throw new GraphQLError(`Unsupported ${field} operator: ${operator}`, {
+    extensions: { code: 'BAD_USER_INPUT' },
+  });
 }

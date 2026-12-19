@@ -1,12 +1,12 @@
 # GraphQL runtime
 
-The GraphQL runtime and Apollo Server integration in `src` are adapted
+The code-first schema builder and resolver integration in `src` are adapted
 from [nestjs/graphql](https://github.com/nestjs/graphql/tree/c26cc050).
 The implementation incorporates changes from the local fork at `d20b0617`.
 It scopes metadata to schema builds, discovers types from resolvers and
 module features, and uses ESM imports.
 
-The code-first schema, scalar, module discovery, resolver and Apollo request
+The code-first schema, scalar, module discovery, resolver and HTTP request
 tests in `test/integration` and `test/e2e` adapt scenarios from the
 [GraphQL](https://github.com/nestjs/graphql/tree/c26cc050/packages/graphql/tests)
 and [Apollo](https://github.com/nestjs/graphql/tree/c26cc050/packages/apollo/tests/e2e)

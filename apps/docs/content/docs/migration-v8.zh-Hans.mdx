@@ -26,7 +26,7 @@ Nest Boot v8 全面升级至 **NestJS `^12.6.0`**、**Node.js `>= 24.21.0`**、*
 pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nestjs/platform-express@^12.6.0"
 ```
 
-- GraphQL 应用移除 `@nestjs/graphql` 和 `@nestjs/apollo` 依赖，同时升级到 `@apollo/server@^6`、`graphql@^17.1.0` 和 `@as-integrations/express5@^2`。自定义字段转换从 `info.variableValues.coerced` 读取转换后的变量。从 `@nest-boot/graphql` 导入装饰器。在所属模块通过 `GraphQLModule.forFeature({ enums, types })` 注册枚举和额外类型。
+- `@nest-boot/graphql` 内置 GraphQL Yoga。应用使用 `graphql@^17.1.0` 和 Express 5，移除 `@nestjs/graphql`、`@nestjs/apollo`、`@apollo/server`、`@as-integrations/express5` 和服务端 `graphql-sse`。服务端插件迁移到 Yoga 的 `onExecute` 和 `onSubscribe` 钩子。限流插件直接将 GraphQL 上下文传给 `getId({ req })`。自定义字段转换从 `info.variableValues.coerced` 读取转换后的变量。从 `@nest-boot/graphql` 导入装饰器。在所属模块通过 `GraphQLModule.forFeature({ enums, types })` 注册枚举和额外类型。
 - 邮件模块升级至 `nodemailer@^10.0.16` 并移除 `@types/nodemailer`（现已内置类型声明）。
 - 模板渲染模块由 Handlebars 迁移至 LiquidJS（`.liquid`，见 [`ViewModule`](/docs/view)）。
 - 测试框架由 Jest 迁移至 **Vitest 5**。
@@ -87,6 +87,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 
 ## 7. GraphQL 与 ESLint 规则 ID 对照
 
+- `@nest-boot/graphql` 已移除 `TypeMetadataStorage`、`BaseExplorerService` 和 `ExploredResolverMetadata` 的公开导出。将 `TypeMetadataStorage.getObjectTypeMetadataByTarget(target)?.name` 替换为 `getObjectTypeName(target)`。使用 Custom View 的应用需同时升级 `@nest-boot/custom-view`。
 - Apollo `playground` 配置项统一改为 `graphiql`。
 - `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN` 改为通过 `GraphQLRateLimitModule.forRoot` / `forRootAsync` 配置。
 - 更新 ESLint 规则 ID 至统一的 `nest-boot/*` 命名空间（并删除已移除的 v7 `@nest-boot/import-*` 迁移规则）：

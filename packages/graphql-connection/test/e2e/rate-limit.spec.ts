@@ -359,6 +359,7 @@ describe("Connection complexity over GraphQL HTTP", () => {
         "(last: 101)",
         "(first: 1, last: 1)",
         '(last: 1, after: "cursor")',
+        '(first: 1, after: "invalid-cursor")',
       ]) {
         const response = await query(
           url,

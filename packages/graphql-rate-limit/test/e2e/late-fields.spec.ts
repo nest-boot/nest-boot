@@ -21,13 +21,15 @@ import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 import { sseEvents } from "../sse-events.fixture.js";
 
-const start = async (resolver: Type) => {
+const start = async (resolver: Type, limit = true) => {
   const driver = new MemoryGraphQLRateLimitDriver();
   const adjust = vi.spyOn(driver, "adjust");
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true, debug: false }),
-      GraphQLRateLimitModule.forRoot({ driver, defaultComplexity: 1 }),
+      ...(limit
+        ? [GraphQLRateLimitModule.forRoot({ driver, defaultComplexity: 1 })]
+        : []),
     ],
     providers: [resolver],
   }).compile();
@@ -37,40 +39,60 @@ const start = async (resolver: Type) => {
   return { adjust, http: request(app.getHttpServer()) };
 };
 
-it("skips actual pricing for a failed field and a sibling finishing after the response", async () => {
-  const started = Promise.withResolvers<undefined>();
-  const slow = Promise.withResolvers<number>();
-  const actual = vi.fn(() => 1);
-  const complexity = ({ resolved }: FieldComplexityEstimatorArgs) =>
-    resolved ? actual() : 2;
+it.each([true, false])(
+  "skips late child resolution and pricing after a failed query (limit=%s)",
+  async (limit) => {
+    const started = Promise.withResolvers<undefined>();
+    const child = vi.fn(() => 1);
 
-  @Resolver()
-  class Queries {
-    @Query(() => Int, { complexity })
-    slow() {
-      started.resolve(undefined);
-      return slow.promise;
+    @ObjectType()
+    class Result {
+      @Field(() => Int)
+      get value() {
+        return child();
+      }
     }
 
-    @Query(() => Int, { complexity })
-    async fail() {
-      await started.promise;
-      throw new Error("failed");
-    }
-  }
+    const slow = Promise.withResolvers<Result>();
+    const actual = vi.fn(() => 1);
+    const complexity = ({ resolved }: FieldComplexityEstimatorArgs) =>
+      resolved ? actual() : 2;
 
-  const { adjust, http } = await start(Queries);
-  const response = await http.post("/graphql").send({ query: "{ slow fail }" });
-  slow.resolve(1);
-  await setImmediate();
-  expect(response.body).toMatchObject({
-    data: null,
-    errors: [{ path: ["fail"] }],
-    extensions: { cost: { requestedQueryCost: 4, actualQueryCost: 4 } },
-  });
-  expect(actual).not.toHaveBeenCalled();
-  expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-4]);
-});
+    @Resolver()
+    class Queries {
+      @Query(() => Result, { complexity })
+      slow() {
+        started.resolve(undefined);
+        return slow.promise;
+      }
+
+      @Query(() => Int, { complexity })
+      async fail() {
+        await started.promise;
+        throw new Error("failed");
+      }
+    }
+
+    const { adjust, http } = await start(Queries, limit);
+    const response = await http
+      .post("/graphql")
+      .send({ query: "{ slow { value } fail }" });
+    slow.resolve(new Result());
+    await setImmediate();
+    expect(response.body).toMatchObject({
+      data: null,
+      errors: [{ path: ["fail"] }],
+    });
+    expect(child).not.toHaveBeenCalled();
+    if (limit) {
+      expect(response.body).toMatchObject({
+        extensions: { cost: { requestedQueryCost: 4, actualQueryCost: 4 } },
+      });
+      expect(actual).not.toHaveBeenCalled();
+      expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-4]);
+    }
+  },
+);
 
 it("does not resolve or charge late children from a failed event during the next event", async () => {
   const lateValue = vi.fn(() => 1);

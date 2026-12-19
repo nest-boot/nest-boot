@@ -80,9 +80,7 @@ export function estimateFieldCost(
   if (cost < 0 || base < 0 || !Number.isFinite(base + cost)) {
     throw new GraphQLError(
       "Field complexity must be a finite non-negative number.",
-      {
-        extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
-      },
+      { extensions: { code: "BAD_USER_INPUT", http: { status: 400 } } },
     );
   }
   return base + cost;

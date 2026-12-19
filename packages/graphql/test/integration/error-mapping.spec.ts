@@ -31,7 +31,7 @@ class LocalFilter {
 class FailureResolver {
   @Query(() => String, { nullable: true })
   missing(): string {
-    throw new NotFoundException("Missing", { errorCode: "ITEM_MISSING" });
+    throw new NotFoundException("Missing");
   }
 
   @Query(() => String, { nullable: true })
@@ -80,7 +80,7 @@ it("maps unhandled errors in the executable schema after application filters run
         expect.objectContaining({
           path: ["missing"],
           message: "Missing",
-          extensions: { code: "ITEM_MISSING" },
+          extensions: { code: "NOT_FOUND" },
         }),
         expect.objectContaining({
           path: ["failed"],

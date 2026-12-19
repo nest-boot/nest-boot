@@ -1,36 +1,23 @@
-/// <reference lib="es2024.promise" />
-
-import { HeaderMap } from "@apollo/server";
 import {
   GraphQLModule,
   type GraphQLModuleOptions,
-  Mutation,
   ObjectType,
   Query,
   ResolveField,
   Resolver,
-  ResolverDecoratorHost,
   Subscription,
 } from "@nest-boot/graphql";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { GraphQLError, type GraphQLFormattedError } from "graphql";
+import { GraphQLError } from "graphql";
 
-const save = vi.fn();
 const open = vi.fn();
-const deliver = vi.fn();
 
 @ObjectType()
 class Account {}
 
 @Resolver(() => Account)
 class Operations {
-  @Mutation(() => String)
-  save() {
-    save();
-    return "saved";
-  }
-
   @Query(() => Account)
   account() {
     return {};
@@ -48,7 +35,7 @@ class Operations {
 
   @ResolveField(() => String, { nullable: true })
   missing(): string {
-    throw new NotFoundException("Missing", { errorCode: "ITEM_MISSING" });
+    throw new NotFoundException("Missing");
   }
 
   @Query(() => String)
@@ -66,23 +53,29 @@ class Operations {
     throw new GraphQLError("Public explanation");
   }
 
+  @Query(() => String, { nullable: true })
+  domainFailure() {
+    throw new GraphQLError("Insufficient balance", {
+      cause: new Error("private details"),
+      extensions: { code: "INSUFFICIENT_BALANCE" },
+    });
+  }
+
+  @Subscription(() => String)
+  async *expired() {
+    yield { expired: "ready" };
+    throw new UnauthorizedException("Please sign in");
+  }
+
   @Subscription(() => String, { nullable: true })
   async *invalidEvent() {
     yield { invalidEvent: this.invalid() };
   }
 
   @Subscription(() => String)
-  async *interrupted() {
-    deliver();
-    yield { interrupted: "ready" };
-    throw new Error("source failure");
-  }
-
-  @Subscription(() => String)
   changes() {
     open();
     return (async function* () {
-      deliver();
       yield { changes: "ready" };
     })();
   }
@@ -100,7 +93,6 @@ async function start(options: GraphQLModuleOptions) {
       GraphQLModule.forRoot({
         autoSchemaFile: true,
         debug: false,
-        includeStacktraceInErrorResponses: false,
         ...options,
       }),
     ],
@@ -119,11 +111,19 @@ async function start(options: GraphQLModuleOptions) {
         "content-type": "application/json",
         accept: sse ? "text/event-stream" : "application/json",
       },
-      body: JSON.stringify({
-        query,
-      }),
+      body: JSON.stringify({ query }),
     });
   return { app, send };
+}
+
+/**
+ * @param text - Yoga SSE response body.
+ * @returns The first GraphQL result before the completion event.
+ */
+function firstEvent(text: string): unknown {
+  const frame = text.split("\n").find((line) => line.startsWith("data: {"));
+  assert(frame);
+  return JSON.parse(frame.slice("data: ".length));
 }
 
 describe("schema access by environment", () => {
@@ -191,7 +191,9 @@ describe("schema access by environment", () => {
         const page = await fetch((await app.getUrl()) + "/graphql", {
           headers: { accept: "text/html" },
         });
-        expect((await page.text()).includes('id="graphiql"')).toBe(editor);
+        expect(
+          page.ok && page.headers.get("content-type")?.startsWith("text/html"),
+        ).toBe(editor);
 
         const result = await send(false, "{ __schema { queryType { name } } }");
         if (schema) {
@@ -199,9 +201,12 @@ describe("schema access by environment", () => {
             data: { __schema: { queryType: { name: "Query" } } },
           });
         } else {
-          expect(result.status).toBe(400);
           expect(await result.json()).toMatchObject({
-            errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }],
+            errors: expect.arrayContaining([
+              expect.objectContaining({
+                extensions: { code: "GRAPHQL_VALIDATION_FAILED" },
+              }),
+            ]),
           });
         }
         const query = await send(false, "{ account { privateField } }");
@@ -223,18 +228,22 @@ it.each([
 ])(
   "returns an application plugin response ($status) without opening the source",
   async ({ status, result }) => {
+    const response =
+      status === 403
+        ? {
+            errors: [
+              new GraphQLError("Denied", { extensions: { http: { status } } }),
+            ],
+          }
+        : { data: result.data };
     const { app, send } = await start({
       plugins: [
         {
-          async requestDidStart() {
-            return {
-              async responseForOperation() {
-                return {
-                  http: { status, headers: new HeaderMap() },
-                  body: { kind: "single", singleResult: result },
-                };
-              },
-            };
+          onExecute({ setResultAndStopExecution }) {
+            setResultAndStopExecution(response);
+          },
+          onSubscribe({ setResultAndStopExecution }) {
+            setResultAndStopExecution(response);
           },
         },
       ],
@@ -242,7 +251,10 @@ it.each([
     try {
       const http = await send(false);
       expect.soft(http.status).toBe(status);
-      const event = await (await send(true)).text();
+      expect.soft(await http.json()).toEqual(result);
+      const stream = await send(true);
+      expect.soft(stream.status).toBe(status);
+      const event = await stream.text();
       expect.soft(event).toContain(JSON.stringify(result));
       expect(event).toContain("event: complete");
       expect(open).not.toHaveBeenCalled();
@@ -260,32 +272,72 @@ it.each([
     message: "Internal server error",
   },
   {
-    error: new UnauthorizedException("Sign in", {
-      errorCode: "SESSION_REQUIRED",
+    debug: true,
+    error: new Error("setup failed"),
+    status: 500,
+    code: "INTERNAL_SERVER_ERROR",
+    message: "setup failed",
+  },
+  {
+    error: new GraphQLError("Public failure", {
+      extensions: { code: "INTERNAL_SERVER_ERROR" },
     }),
+    status: 200,
+    code: "INTERNAL_SERVER_ERROR",
+    message: "Public failure",
+  },
+  {
+    error: new GraphQLError("Denied", { extensions: { code: "FORBIDDEN" } }),
+    status: 200,
+    code: "FORBIDDEN",
+    message: "Denied",
+  },
+  {
+    error: new GraphQLError("Conflict", {
+      extensions: { code: "FORBIDDEN", http: { status: 409 } },
+    }),
+    status: 409,
+    code: "FORBIDDEN",
+    message: "Conflict",
+  },
+  {
+    error: new GraphQLError("Invalid input", {
+      extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+    }),
+    status: 400,
+    code: "BAD_USER_INPUT",
+    message: "Invalid input",
+  },
+  {
+    error: new UnauthorizedException("Sign in"),
     status: 401,
-    code: "SESSION_REQUIRED",
+    code: "UNAUTHORIZED",
     message: "Sign in",
   },
 ])(
-  "maps context failures consistently before execution ($status)",
-  async ({ error, status, code, message }) => {
-    const formatError = vi.fn((formatted: GraphQLFormattedError) => formatted);
+  "maps context failure $message consistently before execution ($status)",
+  async ({ debug = false, error, status, code, message }) => {
     const { app, send } = await start({
+      debug,
       context: async () => {
         throw error;
       },
-      formatError,
     });
     try {
       const http = await send(false);
       expect.soft(http.status).toBe(status);
-      const result = { errors: [{ message, extensions: { code } }] };
-      expect.soft(await http.json()).toEqual(result);
-      const event = await (await send(true)).text();
-      expect.soft(event).toContain(JSON.stringify(result));
+      const response = await send(true);
+      expect.soft(response.status).toBe(status);
+      const event = await response.text();
+      for (const body of [await http.json(), firstEvent(event)]) {
+        const result = { errors: [{ message, extensions: { code } }] };
+        if (debug) {
+          expect(body).toMatchObject(result);
+        } else {
+          expect(body).toEqual(result);
+        }
+      }
       expect(event).toContain("event: complete");
-      expect(formatError).toHaveBeenCalledTimes(2);
       expect(open).not.toHaveBeenCalled();
     } finally {
       await app.close();
@@ -312,10 +364,7 @@ it.each([
         expect(JSON.stringify(body)).not.toContain("private details");
         expect(text).not.toContain("private details");
       }
-      const frame = text.split("\n").find((line) => line.startsWith("data: {"));
-      assert(frame);
-      const event: unknown = JSON.parse(frame.slice("data: ".length));
-      for (const result of [body, event]) {
+      for (const result of [body, firstEvent(text)]) {
         expect(result).toMatchObject({
           errors: expect.arrayContaining([
             expect.objectContaining({
@@ -325,7 +374,7 @@ it.each([
               }),
             }),
             expect.objectContaining({
-              extensions: expect.objectContaining({ code: "ITEM_MISSING" }),
+              extensions: expect.objectContaining({ code: "NOT_FOUND" }),
             }),
           ]),
         });
@@ -367,89 +416,18 @@ it("masks serialization errors but preserves explicit GraphQL and validation err
   }
 });
 
-it.each(["changes", "interrupted"])(
-  "ends the request once after the last %s event",
-  async (field) => {
-    const { app, send } = await start({});
-    const host = app.get(ResolverDecoratorHost);
-    const end = vi.fn();
-    deliver.mockClear();
-    host.setOnRequestStartHook(() => "state");
-    host.setOnRequestEndHook(end);
-    try {
-      const response = await send(true, `subscription { ${field} }`);
-      expect(await response.text()).toContain("event: complete");
-      expect(end).toHaveBeenCalledOnce();
-      expect.soft(end).toHaveBeenCalledAfter(deliver);
-      expect(end).toHaveBeenCalledWith(
-        expect.objectContaining({
-          state: "state",
-          errors:
-            field === "changes"
-              ? undefined
-              : [expect.objectContaining({ message: "Internal server error" })],
-        }),
-      );
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-it.each(["throw", "reject"])(
-  "preserves a committed mutation when the end hook fails (%s)",
-  async (failure) => {
-    const { app, send } = await start({});
-    const end = vi.fn(() => {
-      const error = new Error("instrumentation failed");
-      if (failure === "throw") {
-        throw error;
-      }
-      return Promise.reject(error);
-    });
-    app.get(ResolverDecoratorHost).setOnRequestEndHook(end);
-    save.mockClear();
-    try {
-      const response = await send(false, "mutation { save }");
-      expect(save).toHaveBeenCalledOnce();
-      expect(end).toHaveBeenCalledOnce();
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ data: { save: "saved" } });
-    } finally {
-      await app.close();
-    }
-  },
-);
-
 it.each([false, true])(
-  "ends a late start once when a concurrent plugin rejects (sse=%s)",
+  "propagates a Yoga plugin rejection before execution (sse=%s)",
   async (sse) => {
-    const started = Promise.withResolvers<string>();
-    const failure = new GraphQLError("plugin rejected");
+    const reject = () => {
+      throw new GraphQLError("plugin rejected");
+    };
     const { app, send } = await start({
-      plugins: [
-        {
-          requestDidStart: () => Promise.reject(failure),
-          async unexpectedErrorProcessingRequest() {
-            // Resume only after Apollo has entered its failure path.
-            started.resolve("trace");
-          },
-        },
-      ],
+      plugins: [{ onSubscribe: reject, onExecute: reject }],
     });
-    const host = app.get(ResolverDecoratorHost);
-    const begin = vi.fn(() => started.promise);
-    const end = vi.fn();
-    host.setOnRequestStartHook(begin);
-    host.setOnRequestEndHook(end);
     try {
       const response = await send(sse);
-      expect(response.status).toBe(500);
-      expect(begin).toHaveBeenCalledOnce();
-      expect(end).toHaveBeenCalledOnce();
-      expect(end).toHaveBeenCalledWith(
-        expect.objectContaining({ state: "trace", errors: [failure] }),
-      );
+      expect(await response.text()).toContain("plugin rejected");
       expect(open).not.toHaveBeenCalled();
     } finally {
       await app.close();
@@ -457,24 +435,8 @@ it.each([false, true])(
   },
 );
 
-it("does not end an operation whose start hook failed", async () => {
+it("reports missing required variables to both HTTP and SSE", async () => {
   const { app, send } = await start({});
-  const host = app.get(ResolverDecoratorHost);
-  const end = vi.fn();
-  host.setOnRequestStartHook(() => Promise.reject(new Error("start failed")));
-  host.setOnRequestEndHook(end);
-  try {
-    expect((await send(false)).status).toBe(500);
-    expect(end).not.toHaveBeenCalled();
-  } finally {
-    await app.close();
-  }
-});
-
-it("applies Apollo's coercion error limit to both HTTP and SSE", async () => {
-  const { app, send } = await start({
-    executionOptions: { maxCoercionErrors: 1 },
-  });
   try {
     for (const sse of [false, true]) {
       const operation = sse ? "subscription" : "query";
@@ -490,9 +452,43 @@ it("applies Apollo's coercion error limit to both HTTP and SSE", async () => {
       }`,
       );
       const text = await response.text();
-      expect(text).toContain("Too many errors processing variables");
+      expect(text).toContain("$a");
       expect(text).not.toContain("private details");
     }
+  } finally {
+    await app.close();
+  }
+});
+
+it("keeps an explicit resolver error public without disclosing its cause", async () => {
+  const { app, send } = await start({});
+  try {
+    const body = await (await send(false, "{ domainFailure }")).text();
+    expect(body).not.toContain("private details");
+    expect(JSON.parse(body)).toMatchObject({
+      errors: [
+        {
+          message: "Insufficient balance",
+          path: ["domainFailure"],
+          extensions: { code: "INSUFFICIENT_BALANCE" },
+        },
+      ],
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+it("maps a Nest HTTP exception from the source into the final SSE error", async () => {
+  const { app, send } = await start({});
+  try {
+    const response = await send(true, "subscription { expired }");
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain('"expired":"ready"');
+    expect(body).toContain('"code":"UNAUTHORIZED"');
+    expect(body).toContain('"message":"Please sign in"');
+    expect(body).toContain("event: complete");
   } finally {
     await app.close();
   }

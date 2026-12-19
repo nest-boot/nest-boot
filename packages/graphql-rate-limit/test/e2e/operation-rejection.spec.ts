@@ -2,12 +2,10 @@
 
 import { setImmediate } from "node:timers/promises";
 
-import { HeaderMap } from "@apollo/server";
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
-  GraphQLForbiddenError,
+  type FieldArgsTransform,
   GraphQLModule,
-  GraphQLUnauthenticatedError,
   Int,
   Mutation,
   Plugin,
@@ -15,9 +13,13 @@ import {
   Resolver,
   withFieldArgsTransform,
 } from "@nest-boot/graphql";
-import { Module } from "@nestjs/common";
+import {
+  ForbiddenException,
+  Module,
+  UnauthorizedException,
+} from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-import { GraphQLError } from "graphql";
+import { getOperationAST, GraphQLError } from "graphql";
 import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
@@ -38,13 +40,68 @@ class Counter {
   }
 }
 
-it.each(["before", "after"])(
-  "does not reserve points when another plugin rejects %s argument preparation finishes",
-  async (phase) => {
-    const started = Promise.withResolvers<undefined>();
-    const resume = Promise.withResolvers<undefined>();
+it("does not prepare arguments or reserve points when an earlier plugin rejects", async () => {
+  const prepare = vi.fn();
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const adjust = vi.spyOn(driver, "adjust");
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        transformSchema: (schema) =>
+          mapSchema(schema, {
+            [MapperKind.MUTATION_ROOT_FIELD]: (field) =>
+              withFieldArgsTransform(field, async (args) => {
+                prepare();
+                return args;
+              }),
+          }),
+        plugins: [
+          {
+            async onExecute() {
+              await setImmediate();
+              throw new GraphQLError("Denied", {
+                extensions: { code: "FORBIDDEN", http: { status: 403 } },
+              });
+            },
+          },
+        ],
+      }),
+      GraphQLRateLimitModule.forRoot({ driver }),
+    ],
+    providers: [Counter],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    const response = await request(app.getHttpServer())
+      .post("/graphql")
+      .send({ query: "mutation { increment }" })
+      .expect(403);
+    expect(response.body).toMatchObject({
+      errors: [{ extensions: { code: "FORBIDDEN" } }],
+    });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(adjust).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    await app.close();
+  }
+});
+
+it.each([false, true])(
+  "prepares all selected arguments before the first mutation write (limit=%s)",
+  async (limit) => {
     const driver = new MemoryGraphQLRateLimitDriver();
     const adjust = vi.spyOn(driver, "adjust");
+    const prepare = vi.fn<FieldArgsTransform>((args, { fieldNodes }) => {
+      if (fieldNodes[0].alias?.value === "invalid") {
+        throw new GraphQLError("Invalid selection", {
+          extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+        });
+      }
+      return args;
+    });
     const module = await Test.createTestingModule({
       imports: [
         GraphQLModule.forRoot({
@@ -52,50 +109,41 @@ it.each(["before", "after"])(
           transformSchema: (schema) =>
             mapSchema(schema, {
               [MapperKind.MUTATION_ROOT_FIELD]: (field) =>
-                withFieldArgsTransform(field, async (args) => {
-                  started.resolve(undefined);
-                  if (phase === "before") {
-                    await resume.promise;
-                  }
-                  return args;
-                }),
+                withFieldArgsTransform(field, prepare),
             }),
-          plugins: [
-            {
-              requestDidStart: async () => ({
-                async didResolveOperation() {
-                  await started.promise;
-                  if (phase === "after") {
-                    await setImmediate();
-                  }
-                  throw new GraphQLError("Denied", {
-                    extensions: { code: "FORBIDDEN", http: { status: 403 } },
-                  });
-                },
-              }),
-            },
-          ],
         }),
-        GraphQLRateLimitModule.forRoot({ driver }),
+        ...(limit ? [GraphQLRateLimitModule.forRoot({ driver })] : []),
       ],
       providers: [Counter],
     }).compile();
     const app = module.createNestApplication({ logger: false });
     try {
       await app.init();
-      const response = await request(app.getHttpServer())
-        .post("/graphql")
-        .send({ query: "mutation { increment }" })
-        .expect(403);
-      expect(response.body).toMatchObject({
-        errors: [{ extensions: { code: "FORBIDDEN" } }],
-      });
-      resume.resolve(undefined);
-      await setImmediate();
+      write.mockClear();
+      const send = (skip: boolean) =>
+        request(app.getHttpServer()).post("/graphql").send({
+          query:
+            "mutation($skip: Boolean!) { first: increment invalid: increment @skip(if: $skip) }",
+          variables: { skip },
+        });
+      const rejected = await send(false);
+      expect.soft(write).not.toHaveBeenCalled();
       expect(adjust).not.toHaveBeenCalled();
-      expect(write).not.toHaveBeenCalled();
+      expect(rejected.status).toBe(400);
+      expect(rejected.body).toEqual({
+        errors: [
+          {
+            message: "Invalid selection",
+            extensions: { code: "BAD_USER_INPUT" },
+          },
+        ],
+      });
+      prepare.mockClear();
+      const accepted = await send(true).expect(200);
+      expect(accepted.body.data).toEqual({ first: 1 });
+      expect(prepare).toHaveBeenCalledOnce();
+      expect(write).toHaveBeenCalledOnce();
     } finally {
-      resume.resolve(undefined);
       await app.close();
     }
   },
@@ -108,21 +156,17 @@ it("leaves cached responses alone and formats a rejected reservation", async () 
     imports: [
       GraphQLModule.forRoot({
         autoSchemaFile: true,
-        formatError: (error) => ({ ...error, message: "Try again later" }),
+
         plugins: [
           {
-            requestDidStart: async () => ({
-              responseForOperation: async ({ operationName }) =>
-                operationName === "Cached"
-                  ? {
-                      http: { headers: new HeaderMap() },
-                      body: {
-                        kind: "single",
-                        singleResult: { data: { count: 12 } },
-                      },
-                    }
-                  : null,
-            }),
+            onExecute({ args, setResultAndStopExecution }) {
+              if (
+                getOperationAST(args.document, args.operationName)?.name
+                  ?.value === "Cached"
+              ) {
+                setResultAndStopExecution({ data: { count: 12 } });
+              }
+            },
           },
         ],
       }),
@@ -151,7 +195,7 @@ it("leaves cached responses alone and formats a rejected reservation", async () 
     expect(blocked.body).toEqual({
       errors: [
         {
-          message: "Try again later",
+          message: "Too Many Requests",
           extensions: { code: "TOO_MANY_REQUESTS" },
         },
       ],
@@ -177,7 +221,7 @@ it.each([
           maxRecursiveSelections,
           plugins: [
             {
-              requestDidStart: async () => ({ didResolveOperation: accepted }),
+              onExecute: accepted,
             },
           ],
         }),
@@ -195,6 +239,7 @@ it.each([
       const run = (extra: string) =>
         request(app.getHttpServer())
           .post("/graphql")
+          .set("Accept", "application/graphql-response+json")
           .send({
             query: `{ ${"...Part ".repeat(spreads)} ${extra} } fragment Part on Query { ${fields} }`,
           });
@@ -218,17 +263,23 @@ it.each([
 );
 
 it.each([
-  [new GraphQLUnauthenticatedError(), 401],
-  [new GraphQLForbiddenError(), 403],
+  [new UnauthorizedException(), 401, "UNAUTHORIZED"],
+  [new ForbiddenException(), 403, "FORBIDDEN"],
+  [
+    new GraphQLError("Invalid", { extensions: { code: "BAD_USER_INPUT" } }),
+    200,
+    "BAD_USER_INPUT",
+  ],
   [
     new GraphQLError("Denied", {
       extensions: { code: "FORBIDDEN", http: { status: 409 } },
     }),
     409,
+    "FORBIDDEN",
   ],
 ] as const)(
-  "preserves the rejection status before execution for %s",
-  async (error, status) => {
+  "lets Yoga choose the status of a rejected operation for %s",
+  async (error, status, code) => {
     const driver = new MemoryGraphQLRateLimitDriver();
     const adjust = vi.spyOn(driver, "adjust");
     const module = await Test.createTestingModule({
@@ -255,7 +306,7 @@ it.each([
         .send({ query: "mutation { increment }" })
         .expect(status);
       expect(response.body).toMatchObject({
-        errors: [{ extensions: { code: error.extensions.code } }],
+        errors: [{ extensions: { code } }],
       });
       expect(adjust).not.toHaveBeenCalled();
       expect(write).not.toHaveBeenCalled();
@@ -267,18 +318,8 @@ it.each([
 
 @Plugin()
 class DenyPlugin {
-  async requestDidStart() {
-    return {
-      async responseForOperation() {
-        return {
-          http: { status: 403, headers: new HeaderMap() },
-          body: {
-            kind: "single",
-            singleResult: { errors: [{ message: "Denied" }] },
-          },
-        };
-      },
-    };
+  onExecute() {
+    throw new GraphQLError("Denied", { extensions: { http: { status: 403 } } });
   }
 }
 

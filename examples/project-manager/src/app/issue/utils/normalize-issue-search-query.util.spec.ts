@@ -1,5 +1,3 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
-
 import { normalizeIssueSearchQuery } from './normalize-issue-search-query.util.js';
 
 describe('normalizeIssueSearchQuery', () => {
@@ -11,7 +9,7 @@ describe('normalizeIssueSearchQuery', () => {
 
   it('rejects queries longer than 240 characters', () => {
     expect(() => normalizeIssueSearchQuery('a'.repeat(241))).toThrow(
-      GraphQLBadUserInputError,
+      expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
     );
   });
 

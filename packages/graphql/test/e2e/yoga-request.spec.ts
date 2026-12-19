@@ -1,0 +1,461 @@
+// Adapted from nestjs/graphql's Apollo shared-context, lifecycle and HTTP status tests.
+import {
+  CONTEXT,
+  Context,
+  Field,
+  GraphQLModule,
+  ObjectType,
+  Plugin,
+  Query,
+  ResolveField,
+  Resolver,
+} from "@nest-boot/graphql";
+import {
+  BadGatewayException,
+  Catch,
+  type INestApplication,
+  Inject,
+  InternalServerErrorException,
+  Scope,
+  UnauthorizedException,
+  UseFilters,
+} from "@nestjs/common";
+import { Test } from "@nestjs/testing";
+import type { Request } from "express";
+import { GraphQLError } from "graphql";
+
+class RequestFailure extends Error {}
+
+@Catch(RequestFailure)
+class RequestFailureFilter {
+  constructor(@Inject(CONTEXT) private readonly context: { req: Request }) {}
+
+  catch() {
+    return new GraphQLError("provider failed", {
+      extensions: { requestId: this.context.req.headers["x-request-id"] },
+    });
+  }
+}
+
+@Resolver()
+@UseFilters(RequestFailureFilter)
+class ScopedResolver {
+  constructor(@Inject("REQUEST_DATA") private readonly data: string) {}
+
+  @Query(() => String)
+  requestData() {
+    return this.data;
+  }
+}
+
+@ObjectType()
+class Account {
+  @Field(() => String, { nullable: true })
+  get owner(): string {
+    throw new UnauthorizedException("Please sign in");
+  }
+
+  @Field(() => String, { nullable: true })
+  get gateway(): string {
+    throw new BadGatewayException(new Error("private upstream response"));
+  }
+
+  @Field(() => String, { nullable: true })
+  get label(): string {
+    throw new BadGatewayException("private gateway details");
+  }
+
+  @Field(() => String, { nullable: true })
+  get note(): Promise<string> {
+    return Promise.reject(new Error("private note details"));
+  }
+}
+
+@Resolver(() => Account)
+class RequestResolver {
+  @Query(() => Account)
+  account() {
+    return new Account();
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  identity(): string {
+    throw new UnauthorizedException("Sign in first");
+  }
+
+  @ResolveField(() => String, { nullable: true })
+  profile(): string {
+    throw new InternalServerErrorException(
+      new Error("private upstream details"),
+    );
+  }
+
+  @Query(() => String)
+  requestId(@Context("req") req: Request) {
+    return req.headers["x-request-id"];
+  }
+
+  @Query(() => String, { nullable: true })
+  invalidInput(): string {
+    throw new GraphQLError("Invalid value", {
+      extensions: { code: "BAD_USER_INPUT" },
+    });
+  }
+
+  @Query(() => String)
+  restricted(): string {
+    throw new GraphQLError("denied", {
+      extensions: { code: "FORBIDDEN", http: { status: 403 } },
+    });
+  }
+}
+
+describe("Yoga requests", () => {
+  const shared = { tenant: "shared" };
+  const createContext = vi.fn(() => shared);
+  let app: INestApplication;
+  let url: string;
+
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({
+      imports: [
+        GraphQLModule.forRoot({
+          autoSchemaFile: true,
+          fieldResolverEnhancers: [],
+          debug: false,
+          context: createContext,
+        }),
+      ],
+      providers: [
+        RequestResolver,
+        ScopedResolver,
+        {
+          provide: "REQUEST_DATA",
+          scope: Scope.REQUEST,
+          inject: [CONTEXT],
+          useFactory: ({ req }: { req: Request }) => {
+            const id = req.headers["x-request-id"];
+            if (id === "failed") {
+              throw new RequestFailure();
+            }
+            return id;
+          },
+        },
+      ],
+    }).compile();
+    app = module.createNestApplication({ logger: false });
+    await app.listen(0, "127.0.0.1");
+    url = (await app.getUrl()) + "/graphql";
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const post = async (query: string, id = "test") =>
+    await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-request-id": id },
+      body: JSON.stringify({ query }),
+    });
+
+  it("gives concurrent requests independent contexts when the factory returns one object", async () => {
+    const ids = ["one", "two", "three"];
+    const responses = await Promise.all(
+      ids.map(async (id) => {
+        const response = await post("{ requestId }", id);
+        return (await response.json()) as unknown;
+      }),
+    );
+    expect(responses).toEqual(
+      ids.map((requestId) => ({ data: { requestId } })),
+    );
+    expect(Reflect.ownKeys(shared)).toEqual(["tenant"]);
+  });
+
+  it("passes GET queries and CORS through to Yoga", async () => {
+    const origin = "https://example.com";
+    const response = await fetch(url + "?query={requestId}", {
+      headers: { origin, "x-request-id": "read" },
+    });
+    expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+    expect(await response.json()).toEqual({ data: { requestId: "read" } });
+  });
+
+  it.each([
+    ["application/json", 200],
+    ["application/graphql-response+json", 400],
+  ] as const)(
+    "uses Yoga's status for invalid documents with %s",
+    async (accept, status) => {
+      createContext.mockClear();
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/graphql", accept },
+        body: "{ unknown }",
+      });
+      expect(response.status).toBe(status);
+      expect(createContext).not.toHaveBeenCalled();
+      expect(await response.json()).toMatchObject({
+        errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }],
+      });
+    },
+  );
+
+  it("preserves partial data when a field rejects its input", async () => {
+    const response = await post("{ requestId invalidInput }");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: { requestId: "test", invalidInput: null },
+      errors: [
+        { path: ["invalidInput"], extensions: { code: "BAD_USER_INPUT" } },
+      ],
+    });
+  });
+
+  it("honors an explicit resolver HTTP status", async () => {
+    const execution = await post("{ restricted }");
+    expect(execution.status).toBe(403);
+    expect(await execution.json()).toMatchObject({
+      data: null,
+      errors: [{ extensions: { code: "FORBIDDEN" } }],
+    });
+  });
+
+  it("returns HTTP 400 for a missing required variable", async () => {
+    const response = await post(
+      "query ($show: Boolean!) { requestId @include(if: $show) }",
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      errors: [
+        {
+          message: expect.stringContaining("$show"),
+          extensions: { code: "BAD_USER_INPUT" },
+        },
+      ],
+    });
+  });
+
+  it("routes request-scoped provider failures through the matching request filter", async () => {
+    const failure = await post("{ requestData }", "failed");
+    expect(await failure.json()).toMatchObject({
+      errors: [
+        { message: "provider failed", extensions: { requestId: "failed" } },
+      ],
+    });
+    const success = await post("{ requestData }", "next");
+    expect(await success.json()).toEqual({ data: { requestData: "next" } });
+  });
+
+  it("maps nested failures with an empty enhancer list", async () => {
+    const response = await post("{ account { identity profile } }");
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as unknown;
+    expect(body).toMatchObject({
+      errors: expect.arrayContaining([
+        expect.objectContaining({
+          message: "Sign in first",
+          extensions: expect.objectContaining({ code: "UNAUTHORIZED" }),
+        }),
+        expect.objectContaining({
+          message: "Internal server error",
+          extensions: expect.objectContaining({
+            code: "INTERNAL_SERVER_ERROR",
+          }),
+        }),
+      ]),
+    });
+    expect(JSON.stringify(body)).not.toContain("private upstream details");
+  });
+
+  it("masks synchronous and asynchronous property errors without a field resolver", async () => {
+    const body: unknown = await (
+      await post("{ account { label note owner } }")
+    ).json();
+    expect(body).toMatchObject({
+      data: { account: { label: null, note: null } },
+      errors: expect.arrayContaining([
+        expect.objectContaining({
+          message: "Internal server error",
+          path: ["account", "label"],
+          extensions: expect.objectContaining({ code: "BAD_GATEWAY" }),
+        }),
+        expect.objectContaining({
+          message: "Internal server error",
+          path: ["account", "note"],
+        }),
+        expect.objectContaining({
+          message: "Please sign in",
+          path: ["account", "owner"],
+          extensions: expect.objectContaining({ code: "UNAUTHORIZED" }),
+        }),
+      ]),
+    });
+    expect(JSON.stringify(body)).not.toContain("private");
+  });
+
+  it("does not serve GraphQL below the endpoint path", async () => {
+    const response = await fetch(url + "/extra", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "{ requestId }" }),
+    });
+    expect(response.status).toBe(404);
+  });
+});
+
+@Plugin({ order: "last" })
+class LastPlugin {
+  readonly onExecute = vi.fn();
+}
+
+@Plugin()
+class AuditPlugin {
+  readonly onExecute = vi.fn();
+}
+
+it("runs configured and discovered plugins once, keeping last plugins last across aliases", async () => {
+  const configured = vi.fn();
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        context: { tenant: "shared" },
+        path: "api/",
+        plugins: [{ onExecute: configured }],
+      }),
+    ],
+    providers: [
+      RequestResolver,
+      LastPlugin,
+      AuditPlugin,
+      { provide: "AUDIT", useExisting: AuditPlugin },
+    ],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch((await app.getUrl()) + "/api", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-request-id": "audit" },
+      body: JSON.stringify({ query: "{ requestId }" }),
+    });
+    expect(await response.json()).toEqual({ data: { requestId: "audit" } });
+    const audit = app.get(AuditPlugin).onExecute;
+    const last = app.get(LastPlugin).onExecute;
+    expect(configured).toHaveBeenCalledOnce();
+    expect(audit).toHaveBeenCalledOnce();
+    expect(last).toHaveBeenCalledOnce();
+    expect(configured).toHaveBeenCalledBefore(audit);
+    expect(audit).toHaveBeenCalledBefore(last);
+  } finally {
+    await app.close();
+  }
+});
+
+it.each([Scope.REQUEST, Scope.TRANSIENT])(
+  "rejects non-singleton plugins at startup (scope %s)",
+  async (scope) => {
+    const module = await Test.createTestingModule({
+      imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+      providers: [
+        RequestResolver,
+        { provide: AuditPlugin, useClass: AuditPlugin, scope },
+      ],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await expect(app.init()).rejects.toThrow(/AuditPlugin.*singleton/);
+    } finally {
+      await app.close();
+    }
+  },
+);
+
+@Catch(RequestFailure)
+class PublicFailureFilter {
+  catch() {
+    return new GraphQLError("service unavailable");
+  }
+}
+
+@Resolver()
+class ServiceResolver {
+  constructor(@Inject("SERVICE") private readonly service: string) {}
+  @Query(() => String)
+  status() {
+    return this.service;
+  }
+}
+
+it("reuses the global error filter when a request-scoped factory fails", async () => {
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({ autoSchemaFile: true, context: () => undefined }),
+    ],
+    providers: [
+      ServiceResolver,
+      {
+        provide: "SERVICE",
+        scope: Scope.REQUEST,
+        useFactory: () => {
+          throw new RequestFailure();
+        },
+      },
+    ],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  app.useGlobalFilters(new PublicFailureFilter());
+  try {
+    await app.listen(0, "127.0.0.1");
+    for (let request = 0; request < 2; request++) {
+      const res = await fetch((await app.getUrl()) + "/graphql", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: "{ status }" }),
+      });
+      expect(await res.json()).toMatchObject({
+        errors: [{ message: "service unavailable" }],
+      });
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+it("omits upstream Error objects from HTTP exception responses even in debug mode", async () => {
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        debug: true,
+      }),
+    ],
+    providers: [RequestResolver],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.listen(0, "127.0.0.1");
+    const response = await fetch((await app.getUrl()) + "/graphql", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: "{ account { gateway } }" }),
+    });
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      errors: [
+        {
+          path: ["account", "gateway"],
+          message: "Bad Gateway",
+          extensions: {
+            code: "BAD_GATEWAY",
+          },
+        },
+      ],
+    });
+    expect(JSON.stringify(body)).not.toContain("private upstream response");
+  } finally {
+    await app.close();
+  }
+});

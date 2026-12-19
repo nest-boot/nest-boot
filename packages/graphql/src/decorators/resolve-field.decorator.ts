@@ -17,7 +17,6 @@ import type { ResolvedValue } from "../types/resolved-value.type.js";
 import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.js";
 import type { TypeOptions } from "../types/type-options.type.js";
-import { defaultComplexityForField } from "../utils/default-complexity-for-field.util.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
 
 interface ResolveFieldDecorator {
@@ -95,6 +94,5 @@ export const ResolveField: ResolveFieldDecorator = (
         complexity: options.complexity,
       });
     });
-    defaultComplexityForField(typeFunc)(target, key);
   };
 };

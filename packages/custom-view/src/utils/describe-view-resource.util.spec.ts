@@ -19,6 +19,7 @@ it("uses entity ownership and the public connection name", () => {
   @ObjectType("WorkspaceAssetConnection", { description: "Workspace assets." })
   class RenamedAssetPage extends Connection {}
   expect(describeViewResource(RenamedAssetPage)).toMatchObject({
+    publicName: "WorkspaceAssetConnection",
     key: "WORKSPACE_ASSET",
     scope: "workspace",
   });

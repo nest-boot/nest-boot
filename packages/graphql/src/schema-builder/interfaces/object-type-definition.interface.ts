@@ -5,5 +5,4 @@ export interface ObjectTypeDefinition {
   target: Abstract<object>;
   type: GraphQLObjectType;
   isAbstract: boolean;
-  interfaces: Abstract<object>[];
 }

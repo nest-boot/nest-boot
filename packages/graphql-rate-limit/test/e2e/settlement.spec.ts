@@ -9,7 +9,9 @@ import {
   Resolver,
   Subscription,
 } from "@nest-boot/graphql";
+import { Logger } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import * as fc from "fast-check";
 import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
@@ -68,15 +70,17 @@ const start = async (getId = () => "client", maximumAvailable?: number) => {
   const driver = new MemoryGraphQLRateLimitDriver();
   const apply = driver.adjust.bind(driver);
   const adjust = vi.spyOn(driver, "adjust");
-  const error = vi.fn();
-  const warn = vi.fn();
+  const error = vi
+    .spyOn(Logger.prototype, "error")
+    .mockImplementation(() => undefined);
+  const warn = vi
+    .spyOn(Logger.prototype, "warn")
+    .mockImplementation(() => undefined);
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({
         autoSchemaFile: true,
         debug: false,
-        includeStacktraceInErrorResponses: false,
-        logger: { error, warn, info: vi.fn(), debug: vi.fn() },
       }),
       GraphQLRateLimitModule.forRoot({ driver, getId, maximumAvailable }),
     ],
@@ -257,3 +261,130 @@ it.each(["complexity", "getId"])(
     }
   },
 );
+
+it("charges at most the reservation and refunds only successful operations", async () => {
+  let client = 0;
+  const { app, http, adjust, warn } = await start(() => String(++client));
+  const points = fc.integer({ min: 0, max: 100 });
+  try {
+    await fc.assert(
+      fc.property(
+        points,
+        points,
+        fc.boolean(),
+        async (reserved, measured, failed) => {
+          adjust.mockClear();
+          warn.mockClear();
+          estimate.mockImplementation(({ resolved }) =>
+            resolved ? measured : reserved,
+          );
+          const query = failed ? "{ summary { total } }" : "{ value }";
+          const response = await http
+            .post("/graphql")
+            .send({ query })
+            .expect(200);
+          const charged = failed ? reserved : Math.min(reserved, measured);
+          expect(response.body).toMatchObject({
+            extensions: {
+              cost: { requestedQueryCost: reserved, actualQueryCost: charged },
+            },
+          });
+          expect(adjust.mock.calls.map(([input]) => input.points)).toEqual(
+            charged < reserved ? [-reserved, reserved - charged] : [-reserved],
+          );
+          expect(warn).toHaveBeenCalledTimes(
+            !failed && measured > reserved ? 1 : 0,
+          );
+        },
+      ),
+      {
+        examples: [
+          [0, 1, false],
+          [5, 5, false],
+          [9, 0, false],
+          [9, 0, true],
+        ],
+      },
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+it("shares one balance across queries, mutations and independently settled events", async () => {
+  let client = 0;
+  const limit = 16;
+  const { app, http, adjust } = await start(() => String(client), limit);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+  const command = (
+    query: string,
+    reserve: number,
+    charge: number,
+    events = 1,
+  ) =>
+    fc.constant({
+      check: () => true,
+      toString: () => query,
+      async run(model: { balance: number }, real: typeof http) {
+        adjust.mockClear();
+        const stream = events > 1;
+        const response = await real
+          .post("/graphql")
+          .set("Accept", stream ? "text/event-stream" : "application/json")
+          .send({ query });
+        const results: unknown[] = stream
+          ? sseEvents(response.text)
+          : [response.body];
+        expect(results).toHaveLength(events);
+        const adjustments: number[] = [];
+        for (const result of results) {
+          adjustments.push(-reserve);
+          if (model.balance < reserve) {
+            expect(result).toMatchObject({
+              errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }],
+            });
+            continue;
+          }
+          model.balance -= charge;
+          if (charge < reserve) {
+            adjustments.push(reserve - charge);
+          }
+          expect(result).toMatchObject({
+            extensions: {
+              cost: {
+                actualQueryCost: charge,
+                throttleStatus: { currentlyAvailable: model.balance },
+              },
+            },
+          });
+        }
+        expect(adjust.mock.calls.map(([input]) => input.points)).toEqual(
+          adjustments,
+        );
+      },
+    });
+  try {
+    const sequences = fc.commands(
+      [
+        command("{ value }", 5, 1),
+        command("{ summary { total } }", 5, 5),
+        command("mutation { save }", 15, 11),
+        command("subscription { changes }", 5, 1, 2),
+      ],
+      { maxCommands: 8 },
+    );
+    await fc.assert(
+      fc.property(sequences, async (commands) => {
+        client++;
+        await fc.asyncModelRun(
+          () => ({ model: { balance: limit }, real: http }),
+          commands,
+        );
+      }),
+      { numRuns: 30 },
+    );
+  } finally {
+    clock.mockRestore();
+    await app.close();
+  }
+});

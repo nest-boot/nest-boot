@@ -1,16 +1,13 @@
-import type { ApolloServerOptionsWithSchema } from "@apollo/server";
-import type { GraphQLSchema } from "graphql";
+import type { GraphQLFieldResolver, GraphQLSchema } from "graphql";
+import type { GraphiQLOptions } from "graphql-yoga";
 
-import type { GraphiQLOptions } from "../apollo/graphiql/interfaces/graphi-ql-options.interface.js";
-import type { OMITTED_APOLLO_OPTIONS } from "../graphql.constants.js";
 import type { Enhancer } from "../types/enhancer.type.js";
+import type { GraphQLContext } from "../types/graphql-context.type.js";
+import type { GraphQLPlugin } from "../types/graphql-plugin.type.js";
 import type { BuildSchemaOptions } from "./build-schema-options.interface.js";
 
-/** Code-first schema generation and Apollo Server options. */
-export interface GraphQLModuleOptions extends Omit<
-  ApolloServerOptionsWithSchema<any>,
-  (typeof OMITTED_APOLLO_OPTIONS)[number]
-> {
+/** Code-first schema generation and GraphQL Yoga options. */
+export interface GraphQLModuleOptions {
   path?: string;
   useGlobalPrefix?: boolean;
   /** Write the generated schema to this path, or use true to keep it in memory. */
@@ -21,14 +18,19 @@ export interface GraphQLModuleOptions extends Omit<
   transformSchema?: (
     schema: GraphQLSchema,
   ) => GraphQLSchema | Promise<GraphQLSchema>;
-  context?: any;
-
+  fieldResolver?: GraphQLFieldResolver<unknown, unknown>;
+  context?:
+    | object
+    | ((
+        context: Pick<GraphQLContext, "req" | "res">,
+      ) => object | undefined | Promise<object | undefined>);
+  plugins?: GraphQLPlugin[];
+  /** Limit the selections per operation after fragment expansion. */
+  maxRecursiveSelections?: number | false;
   /** Include internal error details. Enabled by default outside production. */
   debug?: boolean;
-
-  /** Enable or configure the GraphiQL editor. Enabled by default outside production. */
+  /** Enable or configure Yoga's built-in GraphiQL editor. Enabled by default outside production. */
   graphiql?: boolean | GraphiQLOptions;
-
   /** Allow schema introspection queries. Enabled by default outside production. */
   introspection?: boolean;
 }

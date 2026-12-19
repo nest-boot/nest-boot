@@ -2,12 +2,15 @@ import { EventEmitter, on, once } from "node:events";
 
 import {
   type INestApplication,
+  Logger,
   NotFoundException,
   UseGuards,
 } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { Request } from "express";
+import { getOperationAST } from "graphql";
 import { createClient } from "graphql-sse";
+import { renderGraphiQL } from "graphql-yoga";
 
 import {
   Args,
@@ -17,7 +20,6 @@ import {
   Mutation,
   Query,
   Resolver,
-  ResolverDecoratorHost,
   Subscription,
 } from "../../src/index.js";
 
@@ -25,7 +27,7 @@ describe("GraphQL over SSE", () => {
   const source = new EventEmitter();
   const sourceStarts = vi.fn();
   const lateResolve = vi.fn(() => 1);
-  const logError = vi.fn();
+
   const mutate = vi.fn(() => 1);
   const canActivate = vi.fn(() => true);
   const operation = vi.fn();
@@ -65,9 +67,7 @@ describe("GraphQL over SSE", () => {
           throw new Error("internal details");
         }
         if (value === 2) {
-          return Promise.reject(
-            new NotFoundException("Missing", { errorCode: "ITEM_MISSING" }),
-          );
+          return Promise.reject(new NotFoundException("Missing"));
         }
         return value;
       },
@@ -120,33 +120,32 @@ describe("GraphQL over SSE", () => {
     }
   }
 
+  const graphiql = {
+    title: "Counter API",
+    defaultHeaders: JSON.stringify({ "x-start": "2" }),
+    additionalHeaders: { "x-client": "editor" },
+  };
+
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [
         GraphQLModule.forRoot({
           autoSchemaFile: true,
           debug: false,
-          logger: {
-            debug: vi.fn(),
-            info: vi.fn(),
-            warn: vi.fn(),
-            error: logError,
-          },
-          graphiql: { headers: { "x-label": "</script>" } },
+          graphiql,
           context: ({ req }: { req: Request }) => ({
             req,
             start: Number(req.headers["x-start"]),
           }),
           plugins: [
             {
-              requestDidStart: () =>
-                Promise.resolve({
-                  willSendResponse: sendResponse,
-                  didResolveOperation: ({ operationName }) => {
-                    operation(operationName);
-                    return Promise.resolve();
-                  },
-                }),
+              onExecutionResult: sendResponse,
+              onSubscribe({ args }) {
+                operation(
+                  getOperationAST(args.document, args.operationName)?.name
+                    ?.value,
+                );
+              },
             },
           ],
         }),
@@ -163,14 +162,10 @@ describe("GraphQL over SSE", () => {
     await app.close();
   });
 
-  it("serves GraphiQL 6 with the same URL and safely embedded headers", async () => {
+  it("serves Yoga GraphiQL with configured headers on the prefixed endpoint", async () => {
     const response = await fetch(url, { headers: { accept: "text/html" } });
-    const page = await response.text();
-    expect(page).toContain("graphiql@6.");
-    expect(page).toContain("graphql@17.");
-    expect(page).toContain("graphql-sse");
-    expect(page).toContain('"/api/graphql"');
-    expect(page).toContain("\\u003c/script>");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(renderGraphiQL(graphiql));
   });
 
   it("runs hooks, guards and filters on an AsyncIterable without a next method", async () => {
@@ -202,7 +197,7 @@ describe("GraphQL over SSE", () => {
     }
   });
 
-  it("masks internal errors and preserves business codes without ending the stream", async () => {
+  it("masks internal errors and preserves Nest status names without ending the stream", async () => {
     const client = createClient({ url, retryAttempts: 0 });
     try {
       const events = client.iterate({ query: "subscription { values }" });
@@ -218,7 +213,7 @@ describe("GraphQL over SSE", () => {
       });
       expect(JSON.stringify(first)).not.toContain("internal details");
       expect((await events.next()).value).toMatchObject({
-        errors: [{ message: "Missing", extensions: { code: "ITEM_MISSING" } }],
+        errors: [{ message: "Missing", extensions: { code: "NOT_FOUND" } }],
       });
       expect((await events.next()).value).toEqual({ data: { values: 3 } });
       expect((await events.next()).done).toBe(true);
@@ -259,90 +254,36 @@ describe("GraphQL over SSE", () => {
     expect((await invalid.next()).value).toMatchObject({
       errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }],
     });
-    const end = vi.fn();
-    app.get(ResolverDecoratorHost).setOnRequestEndHook(end);
     canActivate.mockReturnValueOnce(false);
     const denied = client.iterate({ query: "subscription { updated }" });
     expect((await denied.next()).value).toMatchObject({
       errors: [{ extensions: { code: "FORBIDDEN" } }],
     });
-    expect(end.mock.calls).toMatchObject([
-      [{ errors: [{ extensions: { code: "FORBIDDEN" } }] }],
-    ]);
   });
 
-  it("rejects subscriptions over plain HTTP and mutations over SSE", async () => {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ query: "subscription { updated }" }),
-    });
-    expect(response.status).toBe(400);
-    const client = createClient({ url, retryAttempts: 0 });
-    const events = client.iterate({ query: "mutation { increment }" });
-    expect((await events.next()).value).toMatchObject({
-      errors: [{ extensions: { code: "BAD_REQUEST" } }],
-    });
+  it("leaves GET mutation rejection to Yoga", async () => {
+    const response = await fetch(
+      url + "?query=" + encodeURIComponent("mutation { increment }"),
+    );
+    expect(response.status).toBe(405);
     expect(mutate).not.toHaveBeenCalled();
   });
 
-  it("negotiates the SSE charset and respects the preferred media type", async () => {
-    const post = (accept: string, query: string) =>
-      fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-start": "2", accept },
-        body: JSON.stringify({ query }),
-      });
-    const streamed = await post(
-      "Text/Event-Stream; charset=UTF-8",
-      "subscription { updated }",
+  it("forwards request headers to subscriptions started with a GraphiQL GET", async () => {
+    const response = await fetch(
+      url + "?query=" + encodeURIComponent("subscription { updated }"),
+      {
+        headers: { accept: "text/event-stream", "x-start": "3" },
+      },
     );
-    expect(await streamed.text()).toContain('"updated":4');
-    const json = await post(
-      "application/json, text/event-stream;q=0.1",
-      "{ count }",
-    );
-    expect(await json.json()).toEqual({ data: { count: 0 } });
-    const preferred = await post(
-      "application/json; charset=utf-8, text/event-stream;q=0.5",
-      "{ count }",
-    );
-    expect(await preferred.json()).toEqual({ data: { count: 0 } });
-    const rejected = await post(
-      "text/event-stream;q=0",
-      "mutation { increment }",
-    );
-    expect(rejected.status).toBe(406);
-    expect(mutate).not.toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toMatch(/^text\/event-stream/);
+    const stream = await response.text();
+    expect(stream).toContain('"updated":6');
+    expect(stream).toContain("event: complete");
   });
 
-  it("rejects unacceptable response types before executing a mutation", async () => {
-    mutate.mockClear();
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "text/plain" },
-      body: JSON.stringify({ query: "mutation { increment }" }),
-    });
-    expect(response.status).toBe(406);
-    expect(mutate).not.toHaveBeenCalled();
-  });
-
-  it("rejects unsupported methods and media types before calling the resolver", async () => {
-    const headers = { accept: "text/event-stream" };
-    expect((await fetch(url, { headers })).status).toBe(406);
-    expect(
-      (
-        await fetch(url, {
-          headers,
-          method: "POST",
-          body: "subscription {watch}",
-        })
-      ).status,
-    ).toBe(415);
-    expect(source.listenerCount("change")).toBe(0);
-  });
-
-  it("closes an opened iterator when an Apollo response hook fails", async () => {
+  it("closes an opened iterator when a Yoga result hook fails", async () => {
     sendResponse.mockRejectedValueOnce(new Error("response hook failed"));
     const response = await fetch(url, {
       method: "POST",
@@ -352,11 +293,14 @@ describe("GraphQL over SSE", () => {
       },
       body: JSON.stringify({ query: "subscription { watch }" }),
     });
-    expect(response.status).toBe(500);
+    expect(await response.text()).toContain("Internal server error");
     expect(source.listenerCount("change")).toBe(0);
   });
 
   it("logs failed source cleanup when a client disconnects", async () => {
+    const logError = vi
+      .spyOn(Logger, "error")
+      .mockImplementation(() => undefined);
     const client = createClient({ url, retryAttempts: 0 });
     const events = client.iterate({ query: "subscription { cleanup }" });
     try {
@@ -372,6 +316,7 @@ describe("GraphQL over SSE", () => {
     await vi.waitFor(() => {
       expect(logError).toHaveBeenCalledWith(
         expect.stringContaining("source cleanup failure"),
+        "GraphQL",
       );
     });
     expect(source.listenerCount("cleanup")).toBe(0);
@@ -402,8 +347,6 @@ describe("GraphQL over SSE", () => {
   it("releases the source iterator when the client cancels a subscription", async () => {
     const client = createClient({ url, retryAttempts: 0 });
     const events = client.iterate({ query: "subscription { watch }" });
-    const end = vi.fn();
-    app.get(ResolverDecoratorHost).setOnRequestEndHook(end);
     try {
       const first = events.next();
       await vi.waitFor(() => {
@@ -411,13 +354,11 @@ describe("GraphQL over SSE", () => {
       });
       source.emit("change", 3);
       expect((await first).value).toEqual({ data: { watch: 3 } });
-      expect(end).not.toHaveBeenCalled();
     } finally {
       client.dispose();
     }
     await vi.waitFor(() => {
       expect(source.listenerCount("change")).toBe(0);
-      expect(end).toHaveBeenCalledOnce();
     });
   });
 });
@@ -442,6 +383,7 @@ it("closes a source that opens after application shutdown", async () => {
       return stream;
     }
   }
+
   const module = await Test.createTestingModule({
     imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
     providers: [DeferredResolver],
@@ -464,4 +406,72 @@ it("closes a source that opens after application shutdown", async () => {
   await vi.waitFor(() => {
     expect(source.listenerCount("change")).toBe(0);
   });
+});
+
+it("refuses a subscription still building its context when Yoga shuts down", async () => {
+  const gate = new EventEmitter();
+  const preparing = once(gate, "preparing");
+  const disposed = once(gate, "disposed");
+  const open = vi.fn();
+
+  @Resolver()
+  class Stream {
+    @Query(() => Int)
+    count() {
+      return 0;
+    }
+
+    @Subscription(() => Int)
+    watch() {
+      open();
+      return on(gate, "change");
+    }
+  }
+
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        context: async () => {
+          gate.emit("preparing");
+          await once(gate, "release");
+          return {};
+        },
+        plugins: [
+          {
+            onDispose() {
+              gate.emit("disposed");
+            },
+          },
+        ],
+      }),
+    ],
+    providers: [Stream],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  await app.listen(0, "127.0.0.1");
+  const controller = new AbortController();
+  const response = fetch((await app.getUrl()) + "/graphql", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "text/event-stream",
+      connection: "close",
+    },
+    body: JSON.stringify({ query: "subscription { watch }" }),
+    signal: controller.signal,
+  });
+  await preparing;
+  const closing = app.close();
+  try {
+    await disposed;
+    gate.emit("release");
+    const result = await response;
+    expect(open).not.toHaveBeenCalled();
+    expect(result.status).toBe(503);
+    expect(await result.text()).toContain("SERVICE_UNAVAILABLE");
+  } finally {
+    controller.abort();
+    await closing;
+  }
 });

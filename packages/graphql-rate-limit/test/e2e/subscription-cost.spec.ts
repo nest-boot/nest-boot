@@ -9,8 +9,10 @@ import {
   Resolver,
   Subscription,
 } from "@nest-boot/graphql";
+import { Logger } from "@nestjs/common";
 import { type INestApplication, Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
+import { GraphQLError } from "graphql";
 import request from "supertest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
@@ -68,6 +70,7 @@ describe("subscription cost", () => {
   const adjust = vi.spyOn(driver, "adjust");
   let app: INestApplication;
   beforeEach(() => {
+    driver.close();
     adjust.mockClear();
   });
 
@@ -94,10 +97,10 @@ describe("subscription cost", () => {
 
   it("checks the return type's static cost before opening a subscription", async () => {
     const response = await request(app.getHttpServer())
-      .post("/graphql")
+      .get("/graphql")
       .set("Accept", "text/event-stream")
-      .send({ query: "subscription { report { title } }" })
-      .expect(200);
+      .query({ query: "subscription { report { title } }" })
+      .expect(429);
     expect(sseEvents(response.text)).toMatchObject([
       { errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }] },
     ]);
@@ -105,15 +108,17 @@ describe("subscription cost", () => {
     expect(adjust).not.toHaveBeenCalled();
   });
 
-  it("rejects a mutation over SSE before spending points or executing it", async () => {
+  it("charges a mutation once when Yoga delivers the result over SSE", async () => {
     const response = await request(app.getHttpServer())
       .post("/graphql")
       .set("Accept", "text/event-stream; charset=utf-8")
       .send({ query: "mutation { increment }" })
       .expect(200);
-    expect(response.text).toContain("BAD_REQUEST");
-    expect(mutate).not.toHaveBeenCalled();
-    expect(adjust).not.toHaveBeenCalled();
+    expect(sseEvents(response.text)).toMatchObject([
+      { data: { increment: 1 } },
+    ]);
+    expect(mutate).toHaveBeenCalledOnce();
+    expect(adjust).toHaveBeenCalledOnce();
   });
 
   it("reports independent costs for delivered, throttled and resumed events", async () => {
@@ -272,7 +277,7 @@ it("keeps application plugins active when resolvers belong to a feature module",
       .post("/graphql")
       .set("Accept", "text/event-stream")
       .send({ query: "subscription { changed }" })
-      .expect(200);
+      .expect(429);
     expect(sseEvents(response.text)).toMatchObject([
       { errors: [{ extensions: { code: "TOO_MANY_REQUESTS" } }] },
     ]);
@@ -310,12 +315,13 @@ it("retains the reservation when actual pricing fails without losing results or 
 
   const driver = new MemoryGraphQLRateLimitDriver();
   const adjust = vi.spyOn(driver, "adjust");
-  const error = vi.fn();
+  const error = vi
+    .spyOn(Logger.prototype, "error")
+    .mockImplementation(() => undefined);
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({
         autoSchemaFile: true,
-        logger: { error, warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
       }),
       GraphQLRateLimitModule.forRoot({ driver }),
     ],
@@ -341,6 +347,81 @@ it("retains the reservation when actual pricing fails without losing results or 
     expect(error).toHaveBeenCalledTimes(2);
     expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([
       -5, -5, -5, 3,
+    ]);
+  } finally {
+    await app.close();
+  }
+});
+
+it("settles queries and events after an application plugin replaces the result", async () => {
+  const complexity = ({ resolved }: FieldComplexityEstimatorArgs) =>
+    resolved ? 1 : 5;
+
+  @Resolver()
+  class Operations {
+    @Query(() => Int, { complexity })
+    read() {
+      return 1;
+    }
+
+    @Subscription(() => Int, { complexity })
+    async *updates() {
+      yield { updates: 1 };
+      yield { updates: 2 };
+    }
+  }
+
+  const failure = { data: null, errors: [new GraphQLError("Rejected")] };
+  const driver = new MemoryGraphQLRateLimitDriver();
+  const adjust = vi.spyOn(driver, "adjust");
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        plugins: [
+          {
+            onExecute() {
+              return {
+                onExecuteDone({ setResult }) {
+                  setResult(failure);
+                },
+              };
+            },
+            onSubscribe() {
+              return {
+                onSubscribeResult() {
+                  return {
+                    onNext({ setResult }) {
+                      setResult(failure);
+                    },
+                  };
+                },
+              };
+            },
+          },
+        ],
+      }),
+      GraphQLRateLimitModule.forRoot({ driver }),
+    ],
+    providers: [Operations],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  try {
+    await app.init();
+    const http = request(app.getHttpServer());
+    const query = await http.post("/graphql").send({ query: "{ read }" });
+    const events = await http
+      .post("/graphql")
+      .set("Accept", "text/event-stream")
+      .send({ query: "subscription { updates }" });
+    const rejected = {
+      errors: [{ message: "Rejected" }],
+      extensions: { cost: { requestedQueryCost: 5, actualQueryCost: 5 } },
+    };
+    expect(query.body).toMatchObject(rejected);
+    expect.soft(sseEvents(events.text)).toMatchObject([rejected, rejected]);
+    expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([
+      -5, -5, -5,
     ]);
   } finally {
     await app.close();

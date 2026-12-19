@@ -40,8 +40,6 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "devDependencies": {
-    "@apollo/server": "catalog:dev",
-    "@as-integrations/express5": "catalog:dev",
     "@nest-boot/eslint": "workspace:^",
     "@nest-boot/graphql": "workspace:^",
     "@nest-boot/logger": "workspace:^",
@@ -65,7 +63,6 @@
     "vitest": "catalog:dev"
   },
   "peerDependencies": {
-    "@apollo/server": "catalog:peer",
     "@nest-boot/graphql": "workspace:^",
     "@nest-boot/logger": "workspace:^",
     "@nestjs/common": "catalog:peer",

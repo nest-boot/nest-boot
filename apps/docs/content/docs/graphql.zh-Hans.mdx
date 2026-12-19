@@ -1,17 +1,16 @@
 ---
 title: "GraphQL"
-description: "基于 Apollo Server 6、GraphQL.js 17 与 Express 5 构建代码优先（Code-First）的 GraphQL API，内置静态复杂度估算、漏桶速率限制与结构化操作日志。"
+description: "基于 GraphQL Yoga、GraphQL.js 17 与 Express 5 构建代码优先（Code-First）的 GraphQL API，内置静态复杂度估算、漏桶速率限制与结构化操作日志。"
 ---
 
-`@nest-boot/graphql` 以代码优先的方式构建 Schema，并通过 Express 5 上的 Apollo Server 6 和 GraphQL.js 17 提供服务。模块支持自动返回类型复杂度估算、内置异常转换以及用于隔离修饰 Resolver 的 `createDynamicResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
+`@nest-boot/graphql` 以代码优先的方式构建 Schema，并通过 Express 5 上的 GraphQL Yoga 和 GraphQL.js 17 提供服务。模块支持自动返回类型复杂度估算、内置异常转换以及用于隔离修饰 Resolver 的 `createDynamicResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
 
 ## 安装
 
-请同时安装 Apollo Server 6、GraphQL.js 17.1 或更高的 17.x 版本及 Express 5 适配包。
+Nest Boot 内置 GraphQL Yoga。应用安装 Express 5 和 GraphQL.js 17.1 或更高的 17.x 版本即可。
 
 ```bash
-pnpm add @nest-boot/graphql "@apollo/server@^6" \
-  "@as-integrations/express5@^2" express "graphql@^17.1.0"
+pnpm add @nest-boot/graphql "express@^5" "graphql@^17.1.0"
 ```
 
 如需开启查询复杂度漏桶限流与结构化操作日志，请一并安装配套模块：
@@ -47,27 +46,33 @@ import { IssueModule } from "@/app/issue/issue.module.js";
 export class AppModule {}
 ```
 
-需要自定义 Apollo Server 选项时，可在根模块向 `GraphQLModule.forRoot(options)` 或 `GraphQLModule.forRootAsync(options)` 传入配置；需要注入对应 Provider 的业务模块导入静态模块类即可。
+在根模块通过 `GraphQLModule.forRoot(options)` 或 `GraphQLModule.forRootAsync(options)` 配置 GraphQL 端点、上下文及 Yoga 插件。需要注入对应 Provider 的业务模块导入静态模块类即可。
+
+Yoga 负责处理 HTTP 方法、解析请求和选择响应格式。Mutation 使用 POST。请求 `application/graphql-response+json` 时，文档校验失败返回 HTTP 400。使用 `application/json` 时，即使收到 HTTP 200 也要检查 `errors` 数组。Yoga 可能在 Mutation 已执行后返回 HTTP 406，重试前应先确认写入结果。
+
+Yoga 默认的 CORS 策略会回显请求来源，并允许携带凭据。使用 Cookie 认证时，应在请求到达 Yoga 前限制允许的来源并启用 CSRF 防护。
 
 ### `GraphQLModule` 内置默认项
 
-| 配置项                   | 默认值                  | 行为说明                                                                                                             |
-| ------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `path`                   | `"/graphql"`            | GraphQL HTTP 基础路由路径。                                                                                          |
-| `useGlobalPrefix`        | `true`                  | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
-| `autoSchemaFile`         | `"schema.gql"`          | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
-| `maxRecursiveSelections` | `10_000`                | Apollo 在校验阶段按操作统计递归展开片段后的选择数。超限返回 HTTP 400。设为 `false` 可关闭此项校验。                  |
+| 配置项                   | 默认值                        | 行为说明                                                                                                             |
+| ------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `path`                   | `"/graphql"`                  | GraphQL HTTP 基础路由路径。                                                                                          |
+| `useGlobalPrefix`        | `true`                        | 自动遵循 `app.setGlobalPrefix(...)`（例如设置 `app.setGlobalPrefix("api")` 后，GraphQL 自动挂载于 `/api/graphql`）。 |
+| `autoSchemaFile`         | `"schema.gql"`                | 运行时按代码优先方式自动生成 `schema.gql`（非运行时测试探针模式下自动切换为内存模式 `true`）。                       |
+| `maxRecursiveSelections` | `10_000`                      | Nest Boot 在校验阶段按操作统计递归展开片段后的选择数。超限时校验失败。设为 `false` 可关闭此项校验。                  |
 | `debug`                  | `!configService.isProduction` | 在响应中显示内部错误详情。                                                                                           |
-| `graphiql`               | `!configService.isProduction` | 启用内置编辑器，接受布尔值或 GraphiQL 配置对象。                                                                     |
+| `graphiql`               | `!configService.isProduction` | 接受布尔值或 Yoga 的 GraphiQL 配置对象。                                                                             |
 | `introspection`          | `!configService.isProduction` | 允许客户端通过 `__schema` 和 `__type` 查询 Schema 结构。                                                             |
 
 三个选项在生产环境默认关闭，在其他环境默认开启。[配置服务的调试开关](/docs/config) 独立控制诊断日志。生产环境开启 `DEBUG` 时，内部错误详情、GraphiQL 和内省仍默认关闭。
 
 显式设置只覆盖对应选项。例如，设置 `{ debug: false, graphiql: true, introspection: true }` 可以在 GraphiQL 中浏览 Schema，同时隐藏内部错误详情。仅设置 `debug: false` 时，编辑器和内省查询仍沿用各自的默认值。
 
-Nest Boot 通过 Code First 构建 Schema，在 Express 5 上运行 Apollo Server。绑定解析器后，框架依次执行各个 Schema 转换器和应用的 `transformSchema` 回调，每次构建各执行一次。排序后的结果同时用于 Apollo 和 SDL 文件。设置 `autoSchemaFile: true` 可仅在内存中生成 Schema。
+GraphiQL 默认使用当前页面地址，包含全局前缀。只有要访问其他端点时才需要指定 `graphiql.endpoint`。用 `defaultHeaders: JSON.stringify({ "x-locale": "en" })` 设置可编辑的默认请求头，用 `additionalHeaders: { "x-client": "graphiql" }` 设置固定请求头。页面会嵌入这些配置，只应使用可信且不含密钥等敏感信息的值。
 
-Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Apollo 插件和 GraphQL 功能注册项。通过模块导入和 Provider 注册控制暴露哪些 Resolver。根模块注册的插件同样作用于功能模块中的操作。
+Nest Boot 通过 Code First 构建 Schema，在 Express 5 上运行 GraphQL Yoga。绑定解析器后，框架依次执行各个 Schema 转换器和应用的 `transformSchema` 回调，每次构建各执行一次。排序后的结果同时用于 Yoga 和 SDL 文件。设置 `autoSchemaFile: true` 可仅在内存中生成 Schema。
+
+Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Yoga 插件和 GraphQL 功能注册项。通过模块导入和 Provider 注册控制暴露哪些 Resolver。根模块注册的插件同样作用于功能模块中的操作。
 
 根操作会运行 Nest 守卫、拦截器和异常过滤器。嵌套的 `@ResolveField()` 通过 `fieldResolverEnhancers` 按需启用这些功能，默认为 `[]`。例如，设置 `fieldResolverEnhancers: ["guards", "filters"]` 可启用守卫和应用注册的异常过滤器。请求作用域的字段 Resolver 初始化失败时也遵循此配置。GraphQL 始终会转换未处理的 Resolver 异常。
 
@@ -77,11 +82,13 @@ Nest Boot 在当前 Nest 应用的全部模块中发现 Resolver、Scalar、Apol
 
 使用 `@Query`、`@Mutation` 和 `@Subscription` 时需要传入返回类型函数。例如，`@Query(() => Project, { name: "project" })` 同时指定了返回类型和字段名。
 
-功能模块可以在自己的 `providers` 中注册继承 `GraphQLSchemaTransformer` 的单例。实现 `transform(schema: GraphQLSchema)` 并返回 schema 或 Promise。框架按 Nest 发现 provider 的顺序执行，将每次转换的结果传给下一个 transformer，最后调用应用的 `transformSchema`。若要在最终 resolver 执行前处理参数，可以在 `mapSchema` 中用 `withFieldArgsTransform(field, prepare)` 返回字段配置。回调接收浅只读参数、所选字段和变量信息（`fieldNodes`、`variableValues`）以及字段配置。准备参数时父对象可能尚未解析，回调不能依赖父对象、执行路径或 resolver 的 guard。参数相同时返回原对象。修改嵌套值时，复制要修改的值并返回新的参数对象。
+功能模块可以在自己的 `providers` 中注册继承 `GraphQLSchemaTransformer` 的单例。实现 `transform(schema: GraphQLSchema)` 并返回 schema 或 Promise。框架按 Nest 发现 provider 的顺序执行，将每次转换的结果传给下一个 transformer，最后调用应用的 `transformSchema`。若要为功能模块注册参数转换，可以在 `mapSchema` 中用 `withFieldArgsTransform(field, prepare)` 返回字段配置。回调接收浅只读参数、所选字段和变量信息（`fieldNodes`、`variableValues`）以及字段配置。准备参数时父对象可能尚未解析，回调不能依赖父对象、执行路径或 resolver 的 guard。参数相同时返回原对象。
+
+无论是否启用限流，Yoga 端点都会在查询或变更的首个 resolver 执行前准备所有选中字段的参数。每个通过过滤的订阅事件都会在根字段解析前重新准备参数。即使父列表最终为空，子字段也可能已完成准备，因此转换回调应避免写入。直接对 schema 调用 `graphql()` 会绕过 Yoga，转换回调在字段解析时执行。修改嵌套值时，复制要修改的值并返回新的参数对象。
 
 ### 通过 SSE 订阅
 
-在 Resolver 上声明 `@Subscription()` 后，框架会自动启用订阅。查询、变更和订阅共用同一路径（默认 `/graphql`），都遵循 `path` 和 `useGlobalPrefix` 配置。内置的 GraphiQL 6 可以直接调试订阅。设置 `graphiql: false` 只会关闭调试页面。
+在 Resolver 上声明 `@Subscription()` 后，框架会自动启用订阅。查询、变更和订阅共用同一路径（默认 `/graphql`），都遵循 `path` 和 `useGlobalPrefix` 配置。Yoga 内置的 GraphiQL 默认使用 GET 建立 SSE 订阅。设置 `graphiql: false` 只会关闭调试页面。
 
 单例 Resolver 由所有订阅共享。使用 `Scope.REQUEST` 或 `Scope.TRANSIENT` 时，Nest 为每个订阅单独解析一个实例。订阅方法、`filter` 和 `resolve` 在该订阅的所有事件中共用这个实例。需要访问 `this` 时，请用方法语法定义回调。订阅连接可能长期保持，注意控制实例中缓存的数据量。不要在单例字段中保存当前用户的状态。如果连接期间权限可能变更，请在发送每条受保护的事件前重新核对访问权限。
 
@@ -99,19 +106,25 @@ for await (const event of events) {
 }
 ```
 
-退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Apollo 操作校验。
+退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Yoga 操作校验。
 
-订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，GraphQL 运行时会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。
+订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，GraphQL 运行时会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。若事件源抛出 Nest HTTP 异常，最后一条事件会将 HTTP 状态名称作为 `extensions.code`。此时事件流已建立，HTTP 状态码保持不变。Yoga 开始关停后，仍在等待上下文的订阅会收到 HTTP 503，不会打开事件源。
 
-订阅建立前，Apollo 插件可以通过 `responseForOperation` 直接返回响应。SSE 端点发送一次该响应后结束连接，不启动事件源。
+业务插件使用 Yoga 的 `onExecute` 和 `onSubscribe` 钩子。在限流插件之前调用 `setResultAndStopExecution` 会跳过预扣和解析器执行。对订阅请求，Yoga 发送一次结果后结束连接，不打开事件源。
 
-订阅正常完成、事件源失败或客户端取消时，`ResolverDecoratorHost` 的请求结束钩子只执行一次。事件源抛出的终止错误会传给该钩子。单个事件的解析错误不会结束订阅。
+Yoga 会预读部分事件，HTTP 输出缓冲区满后暂停从异步迭代器拉取。对于独立推送消息的事件源，还需要在源头限制队列大小。
+
+要记录单个解析器的调用，请使用 Nest 拦截器。嵌套字段还需在 `fieldResolverEnhancers` 中启用 `"interceptors"`。
 
 启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。订阅默认使用返回类型的静态 `complexity`，可在字段上覆盖。每个通过过滤器的事件都在执行前预扣完整复杂度，与查询和变更一样独立结算。每次操作或事件只确定一次客户端 ID，退款沿用该 ID。若初始预扣被拒绝，当前事件返回 `TOO_MANY_REQUESTS` 和 `actualQueryCost: 0`，订阅保持连接。取消订阅后，服务端会丢弃等待中的事件。即使扣费或参数转换随后完成，也不会启动新的字段解析。已经执行中的 Resolver 可以完成，已成功扣除的额度会保留。
 
 ## Schema 建模规范
 
-> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@Subscription`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `GraphQLEnumOptions`。`@nest-boot/graphql` 重写的 `@Field`、`@Query`、`@Mutation`、`@Subscription` 与 `@ResolveField` 会自动根据返回类型挂载复杂度估算器；同时 `@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及静态枚举成员都必须提供非空的 `description`。
+> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@Subscription`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `GraphQLEnumOptions`。`@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及静态枚举成员都必须提供非空的 `description`。
+
+使用 `@Resolver(() => Book)` 时，框架在注册解析器时读取一次类型名称，构建 Schema 时还会调用类型函数。请保持这个函数无副作用。列表字段要用 `@Field(() => [Book])` 显式声明元素类型，因为 TypeScript 的运行时元数据只保留了 `Array`。
+
+在 `forFeature()` 中需要对象类型名称时，可以调用 `getObjectTypeName(Book)`。它只读取类自身的 `@ObjectType()` 声明。显式命名时返回该名称，省略名称时返回类名。未声明的子类返回 `undefined`。如需检查最终 Schema 中有哪些类型，请在应用初始化后读取 `GraphQLSchemaHost.schema`。
 
 ### 注册枚举类型
 
@@ -304,22 +317,33 @@ export class IssueResolver {
 
 `GraphQLModule` 不会注册全局 Nest 异常过滤器。应用通过 `@UseFilters()` 或 `APP_FILTER` 注册的过滤器可以优先处理根操作异常。嵌套字段需要在 `fieldResolverEnhancers` 中启用 `"filters"`。可执行 Schema 会转换未处理的异常，直接调用 `graphql()` 时同样生效。设置 `debug: false` 后，普通错误返回 `INTERNAL_SERVER_ERROR` 和通用消息。
 
-属性 getter 和 `context` 工厂抛出的异常也遵循相同的转换规则。上下文创建失败时，HTTP 使用异常对应的状态码，SSE 依次发送错误和结束帧。
+属性 getter 和 `context` 工厂抛出的异常也遵循相同的转换规则。Yoga 在文档校验通过后创建应用上下文。上下文创建失败或订阅被拒绝时，可能在建立事件流前返回非 2xx 状态码。重连前应先检查响应状态。
 
-设置 `debug: false` 后，HTTP 和 SSE 在格式化响应时会隐藏操作钩子和序列化过程中的内部错误。Resolver 主动返回或抛出的 GraphQL 错误以及请求校验消息仍然可见。
+设置 `debug: false` 后，Yoga 会在 HTTP 和 SSE 响应中隐藏内部错误详情。Nest Boot 还会隐藏标量序列化失败时的原始值。脱敏后的字段错误仍会保留 GraphQL 路径和已有的查询位置。请求校验消息仍然可见。即使 Resolver 抛出的 GraphQL 错误带有私有的 `cause`，客户端仍可看到错误消息和扩展字段，请勿在这些字段中放入敏感信息。
 
-内置转换逻辑将 Nest `HttpException` 的 `errorCode` 映射为 `extensions.code`。例如，Service 抛出 `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` 后，客户端会收到 `extensions.code: "PROJECT_NOT_FOUND"`。Resolver 无需捕获并转换异常。
+对于 Nest `HttpException`，Nest Boot 根据 `getStatus()` 返回的状态码，将对应的状态名称写入 `extensions.code`。例如，`NotFoundException` 对应 `NOT_FOUND`，`UnauthorizedException` 对应 `UNAUTHORIZED`。带有有效 `validationErrors` 的 400 异常保留字段错误详情，错误码为 `BAD_USER_INPUT`。
 
-省略 `errorCode` 时，GraphQL 使用 HTTP 状态名称。例如，`UnauthorizedException` 对应 `UNAUTHORIZED`，`ForbiddenException` 对应 `FORBIDDEN`。若客户端依赖这些通用码处理登录或权限，请省略自定义码。带有有效 `validationErrors` 的 400 异常始终使用 `BAD_USER_INPUT`，并保留字段错误详情。
+通用 Service、守卫和管道继续使用 Nest 异常。GraphQL 专用代码直接从 `graphql` 导入 `GraphQLError`。字段收到无效游标时，可以抛出 `new GraphQLError("Invalid cursor", { extensions: { code: "BAD_USER_INPUT" } })`。插件拒绝整个操作时，可以显式指定 HTTP 状态码。
 
-Resolver 抛出的 `GraphQLError` 会原样保留。执行阶段发生错误时（包括抛出 Nest HTTP 异常），Apollo Server 默认返回 HTTP 200。Resolver 可以在 `GraphQLError` 上显式设置 `extensions.http.status` 来指定状态码。如果参数准备阶段在执行前拒绝请求，则使用下表中的状态码，错误显式指定的状态码优先。`@nest-boot/graphql` 提供以下错误类。
+```typescript
+import { GraphQLError } from "graphql";
 
-| 错误类                        | `extensions.code`     | 对应 HTTP 语义                       |
-| ----------------------------- | --------------------- | ------------------------------------ |
-| `GraphQLBadUserInputError`    | `"BAD_USER_INPUT"`    | `400`（可选携带 `validationErrors`） |
-| `GraphQLUnauthenticatedError` | `"UNAUTHENTICATED"`   | `401`                                |
-| `GraphQLForbiddenError`       | `"FORBIDDEN"`         | `403`                                |
-| `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`                                |
+throw new GraphQLError("Too Many Requests", {
+  extensions: { code: "TOO_MANY_REQUESTS", http: { status: 429 } },
+});
+```
+
+HTTP 状态码表示服务器能否处理整个请求，`errors[].extensions.code` 表示具体错误。即使收到 HTTP 200，客户端也应检查 `errors`。认证和权限检查直接使用 `@nestjs/common` 的 `UnauthorizedException` 和 `ForbiddenException`。
+
+| 失败场景                                           | HTTP 状态码                    | `extensions.code`                    |
+| -------------------------------------------------- | ------------------------------ | ------------------------------------ |
+| 创建上下文或准备参数时，Nest HTTP 异常中止整次操作 | `getStatus()`，例如 401 或 403 | 分别为 `UNAUTHORIZED` 或 `FORBIDDEN` |
+| 执行前的复杂度检查拒绝无效成本                     | 400                            | `BAD_USER_INPUT`                     |
+| 操作超过复杂度上限或可用额度                       | 429                            | `TOO_MANY_REQUESTS`                  |
+| Resolver 或字段守卫拒绝访问                        | 200                            | `UNAUTHORIZED` 或 `FORBIDDEN`        |
+| 字段收到无效游标或搜索条件                         | 200                            | `BAD_USER_INPUT`                     |
+
+Yoga 会保留成功字段的数据。单独设置 GraphQL 错误码不会指定 HTTP 状态。需要显式控制整个响应时，使用 `extensions.http.status` 和 `extensions.http.headers`。Yoga 会从序列化后的错误中移除这些元数据。SSE 流建立后，错误通过事件传递，HTTP 状态码保持不变。
 
 ### 配置 Resolver 类装饰器（`createDynamicResolver`）
 
@@ -365,17 +389,21 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 1. **单次操作复杂度上限（`maxComplexity: 1000`）**：任何在执行前预估成本超过 `1000` 点的操作会被立即拒绝。
 2. **客户端漏桶配额（`maximumAvailable: 2000`，`restoreRate: 100`/秒）** 在执行前按预估成本预扣额度。查询或变更的初始余额不足时返回 HTTP `429` 和 `TOO_MANY_REQUESTS`。
 
-限流插件在每轮复杂度分析中最多访问 10,000 个字段，所有具体类型的字段访问次数合并计算。即使调高或关闭 Apollo 的 `maxRecursiveSelections`，此上限仍然有效，超限返回 HTTP 429。
+GraphQL 在每轮参数准备或复杂度分析中最多访问 10,000 个字段，所有具体类型的字段访问次数合并计算。即使调高或关闭 GraphQL 模块的 `maxRecursiveSelections`，此上限仍然有效，超限返回 HTTP 429。
 
-限流插件先用原始参数检查 `maxComplexity`，超限时不会读取已保存的视图。若选中的字段需要转换参数，插件会异步准备参数，再检查最终复杂度。多个父对象复用同一片段时，只需准备一次。每次调用 resolver 都会复制可变输入，修改某一行的参数不会影响其他行或费用结算。每个通过过滤的订阅事件都会重新准备参数。
+限流插件先用原始参数检查 `maxComplexity`，超限时不会读取已保存的视图。GraphQL 模块异步准备参数后，限流插件再检查最终复杂度。多个父对象复用同一片段时，只需准备一次。每次调用 resolver 都会复制可变输入，修改某一行的参数不会影响其他行或费用结算。每个通过过滤的订阅事件都会重新准备参数。
 
-查询和变更需先通过所有 Apollo `didResolveOperation` 钩子的检查。插件在解析字段前一次性预扣完整的预估成本。准备失败或额度不足时不扣费，变更中的第一项写入也不会执行。未启用限流时，参数转换仍在解析对应字段时执行。
+查询和变更需先通过排在限流插件之前的 Yoga `onExecute` 钩子的检查。插件在解析字段前一次性预扣完整的预估成本。准备失败或额度不足时不扣费，变更中的第一项写入也不会执行。
+
+变量本身不合法时，Yoga 会在执行任何 resolver 前拒绝整个操作。如果变量合法，但无法用作某个字段的参数，GraphQL 会跳过该字段及其子字段的参数准备和计费。例如，声明 `$id: ID = "backup"` 并显式传入 `null`，再将它用于 `id: ID!`。Yoga 在执行时会按字段路径报告错误，此前的变更可能已经写入。若要在执行前拒绝显式传入的 `null`，同时保留省略变量时的默认值，请声明 `$id: ID! = "backup"`。
+
+若客户端在准备参数期间断开连接，服务端不会发起预扣，也不会调用对应的 Resolver。已经发出的预扣请求可以完成，成功扣除的额度会保留。操作结束后，已开始执行的 Resolver 可以完成，但不会再根据返回结果启动新的子字段解析。
 
 每次查询、变更和每个订阅事件都以各自的预扣额度为扣费上限。执行成功后，插件把未使用的额度退回原账户。若结算成本高于预估值，插件会在警告日志中记录这两个值，保留预扣时的扣费和余额，不再补扣。`extensions.cost.actualQueryCost` 表示退款后实际扣除的点数。
 
-执行出错时，即使只有部分字段失败，也保留预扣额度。若结算时估算器出错或退款失败，插件会记录错误并按预扣额度报告成本。插件不会重试退款，业务结果和订阅连接不受影响。
+普通业务插件处理结果后，限流插件在 `onExecuteDone` 中结算查询和变更，在 `onNext` 中逐条结算订阅事件。结果中含有错误时，即使只有部分字段失败，也保留预扣额度。若结算时估算器出错或退款失败，插件会记录错误并按预扣额度报告成本。插件不会重试退款，业务结果和订阅连接不受影响。
 
-限流器使用 `@Plugin({ order: "last" })`，普通 `@Plugin()` 可以在预扣前拒绝请求或直接返回缓存结果，不受模块导入顺序影响。
+框架先加载 `plugins` 中的插件，再加载单例 `@Plugin()` 提供者，最后加载标记了 `@Plugin({ order: "last" })` 的提供者。通过 `useExisting` 注册的别名不会重复执行。限流器属于最后一组，因此普通插件可以在预扣前拒绝请求或直接返回缓存结果。
 
 ### 配置选项表
 
@@ -388,7 +416,7 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 | `keyPrefix`         | `"graphql-rate-limit"` | 限流状态存储在驱动中的键名前缀。                                                                                                                                                                                                                                                           |
 | `driver`            | 自动探测               | 接收 `GraphQLRateLimitDriver` 实例（`RedisGraphQLRateLimitDriver` 或 `MemoryGraphQLRateLimitDriver`）。省略时：若已导入 [`RedisModule`](/docs/redis) 则自动复用其共享 `Redis` 客户端；若传入了 `connection` 则新建独立 Redis 连接；否则回退至进程内存驱动 `MemoryGraphQLRateLimitDriver`。 |
 | `connection`        | `undefined`            | 可选的 `ioredis` `RedisOptions`，用于创建独立于 `RedisModule` 的专用 Redis 连接。                                                                                                                                                                                                          |
-| `getId`             | `req.ips[0] ?? req.ip` | 从 `GraphQLRequestContext` 提取限流客户端标识。部署在反向代理后方时，请务必配置 Express `app.set("trust proxy", ...)`，或提供自定义的 `getId`（例如优先按已认证用户/工作区 ID 限流并回退至 IP）。                                                                                          |
+| `getId`             | `req.ips[0] ?? req.ip` | 从 `GraphQLContext` 提取限流客户端标识。部署在反向代理后方时，请务必配置 Express `app.set("trust proxy", ...)`，或提供自定义的 `getId`（例如优先按已认证用户/工作区 ID 限流并回退至 IP）。                                                                                                 |
 
 自定义驱动需实现 `GraphQLRateLimitDriver.adjust(input)`。驱动将 `input.points` 加到可用余额上。预扣 20 点时传入 `-20`，退还 5 点时传入 `+5`。从 `update()` 迁移时，请将余额计算从减法改为加法。驱动应在同一次原子操作中按时间恢复额度、检查余额并写入变更。若扣减后余额会小于零，返回 `blocked: true` 并保留恢复后的余额。退款后的余额最多为 `maximumAvailable`。
 
@@ -405,6 +433,8 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 限流器按 GraphQL 执行规则合并响应键相同的选中字段。重复片段只计费一次，不同别名分别计费。`@skip` 和 `@include` 使用本次请求的变量值及默认值。对于接口和联合类型，限流器分别计算每种具体实现的完整选择集成本，按最高总额预扣。例如，两种实现的两个字段分别耗费 20、5 分和 5、20 分，子字段预扣 25 分。执行成功后按实际返回的类型和已解析字段结算。
 
 对于非 `Connection` 的普通字段，可通过 `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`、`@nest-boot/graphql-rate-limit` 的 `@Complexity({ value: 5, multipliers: ["limit"] })` 指令装饰器，或 `@nest-boot/graphql` 的 `defineComplexity(ReturnTypeClass, estimator)` 自定义计费逻辑。
+
+构建字段时，`GraphQLSchemaFactory.create()` 会将单个对象返回类型上的静态 `complexity` 作为默认值。显式指定的字段复杂度（包括 `0`）优先。列表字段不会继承元素的复杂度。
 
 > **关于 `Connection` 与列表查询的两条铁律**：
 >
@@ -439,7 +469,7 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 
 ## 操作日志（`@nest-boot/graphql-logger`）
 
-在 `AppModule` 中注册 `GraphQLLoggerModule.forRoot()` 并配合 [`LoggerModule.forRoot()`](/docs/logger) 后，内置的 Apollo Server 插件会在 `didResolveOperation` 阶段把当前 GraphQL 操作的结构化元数据绑定到请求级 Pino 日志上下文中：
+在 `AppModule` 中同时注册 `GraphQLLoggerModule.forRoot()` 和 [`LoggerModule.forRoot()`](/docs/logger)。Yoga 插件在 `onExecute` 或 `onSubscribe` 中为每次操作向请求级日志上下文写入一次元数据。
 
 ```json
 {
@@ -451,4 +481,4 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 }
 ```
 
-其中 `operation.id` 为 Apollo Server 归一化计算的 `queryHash`。插件刻意不记录原始 GraphQL 查询文本与 `variables` 变量载荷，确保 Mutation 入参中的密码、令牌或个人敏感信息绝不会写入应用日志。
+`operation.id` 是 GraphQL 文档文本的 SHA-256 摘要。插件不记录原始文档和变量值。

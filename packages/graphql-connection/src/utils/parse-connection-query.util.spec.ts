@@ -1,4 +1,3 @@
-import { GraphQLBadUserInputError } from "@nest-boot/graphql";
 import { z } from "zod";
 
 import type { ConnectionFieldOptions } from "../interfaces/index.js";
@@ -17,7 +16,7 @@ it("distinguishes unsupported search values from failures in a configured filter
     }),
   };
   expect(() => parseConnectionQuery("quantity:nope", metadata)).toThrow(
-    GraphQLBadUserInputError,
+    expect.objectContaining({ extensions: { code: "BAD_USER_INPUT" } }),
   );
   expect(() => parseConnectionQuery("quantity:2", metadata)).toThrow(failure);
 });

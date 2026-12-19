@@ -1,5 +1,3 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
-
 import { assertValidFilterUuids } from './assert-valid-filter-uuids.util.js';
 
 describe('assertValidFilterUuids', () => {
@@ -55,7 +53,9 @@ describe('assertValidFilterUuids', () => {
           'project.id',
           'createdBy.id',
         ]);
-      }).toThrow(GraphQLBadUserInputError);
+      }).toThrow(
+        expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+      );
     }
 
     for (const badQuery of [
@@ -72,7 +72,9 @@ describe('assertValidFilterUuids', () => {
           'assigneeId',
           'createdById',
         ]);
-      }).toThrow(GraphQLBadUserInputError);
+      }).toThrow(
+        expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+      );
     }
   });
 });

@@ -1,4 +1,4 @@
-import type { BaseContext, GraphQLRequestContext } from "@apollo/server";
+import type { GraphQLContext } from "@nest-boot/graphql";
 import { RedisModule } from "@nest-boot/redis";
 import { Module } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
@@ -93,13 +93,10 @@ describe("GraphQLRateLimitModule", () => {
         maximumAvailable: 2000,
         restoreRate: 100,
       });
-      const createContext = (
-        ips: string[],
-        ip?: string,
-      ): GraphQLRequestContext<BaseContext> =>
+      const createContext = (ips: string[], ip?: string): GraphQLContext =>
         ({
-          contextValue: { req: { ips, ip } },
-        }) as unknown as GraphQLRequestContext<BaseContext>;
+          req: { ips, ip },
+        }) as unknown as GraphQLContext;
 
       expect(
         options.getId(createContext(["proxy-client"], "direct-client")),

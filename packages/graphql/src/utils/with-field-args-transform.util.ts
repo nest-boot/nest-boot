@@ -6,7 +6,7 @@ import type { FieldArgsTransform } from "../types/field-args-transform.type.js";
 type Field = GraphQLFieldConfig<unknown, unknown>;
 
 /**
- * Appends an argument transform that runs before the final field resolver.
+ * Appends a transform that Yoga runs before any resolver in an operation or accepted event.
  * Return the original arguments when unchanged. Prepared values may serve multiple parent rows.
  * @param field - The field to configure.
  * @param transform - Receives the current arguments, selected field nodes, coerced variables and field configuration.

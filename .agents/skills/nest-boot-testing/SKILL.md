@@ -41,6 +41,12 @@ Prefer explicit examples for a few named cases. Choose properties for combinatio
 - Reset state per generated case. Prefer pure properties for large input spaces. Bound real-service runs and use unique keys. Keep deterministic examples for important boundaries.
 - On failure, record the counterexample, seed and path. Replay with the reported `{ seed, path }` in the assertion options on the same version. Preserve the smallest meaningful example, remove temporary replay options, and rerun with fresh generation.
 
+### Choose a generator that can expose the failure
+
+- For a race, use `fc.scheduler()` to control when individual promises resolve. Record observable events and check the outcome against their order. Keep a known bad schedule as an `fc.schedulerFor(...)` example. Use explicit synchronization for real sockets and timers outside the scheduler.
+- For state shared across operations, use `fc.commands()` with `fc.asyncModelRun()`. Compare the real result and side effects with a small model after each step. A bounded array is sufficient for an unconditional sequence of inputs.
+- For recursive structures, use `fc.letrec()` with a terminating first branch in `fc.oneof({ maxDepth }, ...)`. Bound fan-out too. Generate a valid input and a simple expected result together.
+
 ## Mutation testing
 
 Use targeted mutation testing when a plausible algorithm or state transition error could survive ordinary examples. Keep it optional for simple wiring and straightforward fixes.
@@ -53,13 +59,15 @@ Use targeted mutation testing when a plausible algorithm or state transition err
 
 For packages with a `test:mutation` script, run `pnpm --filter @nest-boot/graphql-rate-limit test:mutation` with the package name adjusted. The root `stryker.config.mjs` selects Vitest unit tests and mutates `src/**/*.ts`, excluding `*.spec.ts` and `*.spec-d.ts`. Each participating package re-exports the root configuration. Override `mutate` only when a package needs a different scope. Inspect `reports/mutation/mutation.html` inside the package and review survivors individually. Use `--force` after dependency or configuration changes, since Stryker can reuse local results across those changes.
 
+If a lifecycle hook has no unit coverage, target the smallest integration or E2E suite that actually drives it. Pass both `--mutate` and `--testFiles` for this run. Keep the shared default limited to unit tests. See [GraphQL contracts](references/graphql-contracts.md) for examples.
+
 ## Verify from the repository root
 
 Replace the package and file with the affected owner. Rebuild workspace dependencies when their exported code changes.
 
 ```bash
 pnpm turbo run build --filter=@nest-boot/graphql-rate-limit...
-pnpm --filter @nest-boot/graphql-rate-limit exec vitest run src/utils/calculate-complexity.util.spec.ts
+pnpm --filter @nest-boot/graphql-rate-limit exec vitest run test/integration/operation-complexity.spec.ts
 pnpm --filter @nest-boot/graphql-rate-limit typecheck
 pnpm --filter @nest-boot/graphql-rate-limit test:cov
 ```

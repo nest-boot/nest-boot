@@ -22,7 +22,11 @@ import {
   GraphQLConnectionModule,
   OrderDirection,
 } from "@nest-boot/graphql-connection";
-import { type ExecutionContext, UseGuards } from "@nestjs/common";
+import {
+  type ExecutionContext,
+  type Provider,
+  UseGuards,
+} from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
@@ -138,11 +142,13 @@ afterAll(() => {
 /**
  * @param workspaces - Enable workspace authentication and register the issue list.
  * @param onQuery - Optional observer for SQL issued by the integration database.
+ * @param providers - Extra resolvers for the current suite.
  * @returns The compiled Nest test module.
  */
 export async function compile(
   workspaces: boolean,
   onQuery?: (sql: string, params: readonly unknown[]) => string,
+  providers: Provider[] = [],
 ) {
   return await Test.createTestingModule({
     imports: [
@@ -168,6 +174,7 @@ export async function compile(
         : []),
     ],
     providers: [
+      ...providers,
       ...(workspaces ? [NoteResolver, IssueResolver] : [NoteResolver]),
       { provide: APP_GUARD, useClass: ViewGuard },
     ],

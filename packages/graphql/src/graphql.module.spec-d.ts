@@ -6,7 +6,7 @@ import type {
   ResolveFieldOptions,
 } from "./index.js";
 
-it("accepts code-first schema output and Apollo configuration", () => {
+it("accepts code-first schema output and Yoga configuration", () => {
   expectTypeOf<GraphQLModuleOptions["autoSchemaFile"]>().toEqualTypeOf<
     string | true | undefined
   >();
@@ -38,4 +38,12 @@ it("exposes resolver configuration without field middleware", () => {
   expectTypeOf<typeof import("./index.js")>().not.toHaveProperty(
     "UseFieldMiddleware",
   );
+});
+
+it("keeps schema storage and provider discovery internal", () => {
+  type GraphQL = typeof import("./index.js");
+  expectTypeOf<GraphQL>().not.toHaveProperty("TypeMetadataStorage");
+  expectTypeOf<GraphQL>().not.toHaveProperty("BaseExplorerService");
+  // @ts-expect-error Resolver discovery metadata is internal.
+  expectTypeOf<import("./index.js").ExploredResolverMetadata>();
 });

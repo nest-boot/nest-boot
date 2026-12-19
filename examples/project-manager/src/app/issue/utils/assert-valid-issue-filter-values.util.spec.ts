@@ -1,5 +1,3 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
-
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 
 import { assertValidIssueFilterValues } from './assert-valid-issue-filter-values.util.js';
@@ -33,7 +31,9 @@ describe('assertValidIssueFilterValues', () => {
     ]) {
       expect(() => {
         assertValidIssueFilterValues(invalid);
-      }).toThrow(GraphQLBadUserInputError);
+      }).toThrow(
+        expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+      );
     }
   });
 });

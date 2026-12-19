@@ -111,7 +111,7 @@ class Fields {
   @UseFilters(ItemFilter)
   @ResolveField(() => String, { nullable: true })
   missing(): string {
-    throw new NotFoundException("Missing", { errorCode: "ITEM_MISSING" });
+    throw new NotFoundException("Missing");
   }
 }
 
@@ -150,7 +150,7 @@ it("skips Nest context creation only for plain singleton fields without paramete
         }),
         expect.objectContaining({
           path: ["item", "missing"],
-          extensions: { code: "ITEM_MISSING" },
+          extensions: { code: "NOT_FOUND" },
         }),
       ]),
     );
@@ -165,13 +165,13 @@ it.each([
     enhancer: "guards",
     guarded: null,
     intercepted: "plain",
-    code: "ITEM_MISSING",
+    code: "NOT_FOUND",
   },
   {
     enhancer: "interceptors",
     guarded: "plain",
     intercepted: "intercepted",
-    code: "ITEM_MISSING",
+    code: "NOT_FOUND",
   },
   {
     enhancer: "filters",
@@ -221,7 +221,7 @@ class ScopedFields {
 }
 
 it.each([
-  { enabled: false, code: "ITEM_MISSING" },
+  { enabled: false, code: "NOT_FOUND" },
   { enabled: true, code: "HANDLED" },
 ])(
   "respects filters on request-scoped construction failures (enabled=$enabled)",
@@ -235,9 +235,7 @@ it.each([
           inject: [CONTEXT],
           useFactory: ({ label }: { label?: string }) => {
             if (!label) {
-              throw new NotFoundException("Missing", {
-                errorCode: "ITEM_MISSING",
-              });
+              throw new NotFoundException("Missing");
             }
             return label;
           },

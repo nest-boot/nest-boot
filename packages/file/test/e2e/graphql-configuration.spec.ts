@@ -8,7 +8,6 @@ import {
 } from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import {
-  GraphQLForbiddenError,
   GraphQLModule,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
@@ -24,6 +23,7 @@ import {
 import {
   type CanActivate,
   type ExecutionContext,
+  ForbiddenException,
   Injectable,
   Module,
   SetMetadata,
@@ -75,7 +75,7 @@ class UploadMetaGuard implements CanActivate {
     ) {
       return true;
     }
-    throw new GraphQLForbiddenError("Upload guard blocked");
+    throw new ForbiddenException("Upload guard blocked");
   }
 }
 

@@ -1,70 +1,18 @@
-import { Test } from "@nestjs/testing";
 import { expectTypeOf } from "vitest";
 
 import {
   defineComplexity,
-  Extensions,
   Field,
-  GraphQLSchemaBuilderModule,
-  GraphQLSchemaFactory,
   ID,
   Int,
   Mutation,
-  ObjectType,
   Query,
   ResolveField,
-  Resolver,
 } from "../index.js";
-import { configureQuerySchema } from "./configure-query-schema.util.js";
 
 class Book {
   title!: string;
 }
-
-@ObjectType()
-class PricedBook {
-  static readonly complexity = 5;
-
-  @Field(() => String)
-  title!: string;
-}
-
-@Resolver()
-class PricedBookResolver {
-  @Query(() => PricedBook)
-  @Extensions({ catalog: "books" })
-  pricedBook(): PricedBook {
-    return { title: "Book" };
-  }
-}
-
-describe("decorator complexity metadata", () => {
-  it("preserves field extensions when resolving a static complexity default", async () => {
-    const module = await Test.createTestingModule({
-      imports: [GraphQLSchemaBuilderModule],
-    }).compile();
-
-    try {
-      const schema = await module
-        .get(GraphQLSchemaFactory)
-        .create([PricedBookResolver]);
-
-      const source = schema.getQueryType()?.getFields().pricedBook;
-      assert.isDefined(source);
-      const extensions = source.extensions;
-      const mapped = configureQuerySchema(schema);
-      expect(source.extensions).toBe(extensions);
-      expect(source.extensions.complexity).toBeUndefined();
-
-      expect(mapped.getQueryType()?.getFields().pricedBook.extensions).toEqual({
-        catalog: "books",
-        complexity: 5,
-      });
-    } finally {
-      await module.close();
-    }
-  });
-});
 
 describe("decorator complexity types", () => {
   it("defines reusable complexity callbacks with inferred result types", () => {

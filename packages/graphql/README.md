@@ -1,22 +1,30 @@
 # @nest-boot/graphql
 
-Apollo-backed `GraphQLModule`, field complexity defaults, standard GraphQL error classes, and synchronous resolver configuration helpers for Nest Boot applications.
+Yoga-backed `GraphQLModule`, field complexity defaults, standard GraphQL error classes, and synchronous resolver configuration helpers for Nest Boot applications.
 
 ## Schema registration
 
-Nest Boot builds a code-first schema and serves it with Apollo Server 6 and GraphQL.js 17 on Express 5. Install the HTTP runtime with `pnpm add @nest-boot/graphql "graphql@^17.1.0" "@apollo/server@^6" "@as-integrations/express5@^2" express`.
+Nest Boot builds a code-first schema and serves it with GraphQL Yoga and GraphQL.js 17 on Express 5. Install the HTTP runtime with `pnpm add @nest-boot/graphql "graphql@^17.1.0" express`.
 
 Register `GraphQLModule.forRoot()` once. The framework binds the resolvers, runs the schema transforms once per build, and sorts the schema before serving it and writing `schema.gql`. Set `autoSchemaFile: true` for an in-memory schema.
 
 The `debug`, `graphiql` and `introspection` options each default to `!configService.isProduction`. Setting `DEBUG` no longer changes error visibility, editor access or schema introspection. Each explicit option overrides only its own default.
 
-Nest Boot discovers resolvers, scalars, Apollo plugins and feature registrations across the current application's modules. Each schema starts with the application's resolvers and follows field and argument types. Use `GraphQLModule.forFeature({ types: [Article] })` for additional roots, such as concrete implementations returned through an interface.
+Nest Boot discovers resolvers, scalars, Yoga plugins and feature registrations across the current application's modules. Each schema starts with the application's resolvers and follows field and argument types. Use `GraphQLModule.forFeature({ types: [Article] })` for additional roots, such as concrete implementations returned through an interface.
 
 Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definitions. For dynamic enums, each enabled feature can contribute its own `values` using the same type reference. Schema generation merges matching contributions and rejects conflicting definitions or ambiguous internal values. A definition supplies the mapping for a field. To expose an otherwise unused enum through introspection, include its type reference in `types` as well.
 
+Use `getObjectTypeName(Book)` to read the name declared by `@ObjectType()` before building a schema. It returns `undefined` for a class without its own declaration. To inspect the final schema, use `GraphQLSchemaHost.schema` after application initialization.
+
+For fields returning a single object, the schema builder defaults to the return class's static `complexity`. Explicit field costs, including `0`, take precedence. Lists do not inherit item costs.
+
+Use Yoga plugins for operations and Nest interceptors for individual resolvers. Nest Boot loads `plugins` first, followed by singleton `@Plugin()` providers and then `@Plugin({ order: "last" })` providers.
+
+Yoga handles HTTP requests and response formats. Check `errors` even on HTTP 200. A mutation may already have run when the server returns HTTP 406. Yoga's default CORS policy allows credentials from any origin. Restrict origins and enforce CSRF protection before Yoga when using cookie authentication.
+
 ## Subscriptions
 
-Declaring `@Subscription()` enables GraphQL over SSE on the same endpoint as queries and mutations. Use GraphiQL 6 or the `graphql-sse` client in its default distinct connection mode with `createClient({ url: "/graphql" })`. Include the application prefix in the URL when configured. Each subscription uses a JSON POST with `Accept: text/event-stream`. The `graphiql` option controls only the editor.
+Declaring `@Subscription()` enables GraphQL over SSE on the same endpoint as queries and mutations. Use Yoga's built-in GraphiQL editor or the `graphql-sse` client in its default distinct connection mode with `createClient({ url: "/graphql" })`. Include the application prefix in the URL when configured. GraphiQL uses GET and `graphql-sse` uses POST. Both send `Accept: text/event-stream`. The `graphiql` option controls only the editor.
 
 With `Scope.REQUEST` or `Scope.TRANSIENT`, each subscription gets its own resolver instance. Its subscription method, `filter` and `resolve` callbacks share the instance for the lifetime of the stream. Singleton resolvers remain shared.
 

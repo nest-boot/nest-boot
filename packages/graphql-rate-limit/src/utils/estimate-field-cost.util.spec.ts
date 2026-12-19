@@ -29,7 +29,7 @@ it.each([
     estimateFieldCost({ type, field, args: {}, childComplexity: 0 }, true, 0),
   ).toThrow(
     expect.objectContaining({
-      extensions: expect.objectContaining({ code: "BAD_USER_INPUT" }),
+      extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
     }),
   );
 });

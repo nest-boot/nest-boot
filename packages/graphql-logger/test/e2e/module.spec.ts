@@ -68,7 +68,7 @@ describe("GraphQLLoggerModule - e2e", () => {
     await app.init();
   });
 
-  it("records operation metadata from a real Apollo request", async () => {
+  it("records operation metadata from a real Yoga request", async () => {
     const response = await request(app.getHttpServer())
       .post("/graphql")
       .send({

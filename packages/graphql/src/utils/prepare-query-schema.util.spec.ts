@@ -10,6 +10,7 @@ import {
 } from "graphql";
 
 import { prepareQuerySchema } from "./prepare-query-schema.util.js";
+import { setExecutionHooks } from "./set-execution-hooks.util.js";
 import { withFieldArgsTransform } from "./with-field-args-transform.util.js";
 
 it("adds arguments and prepares executable fields without changing the source schema", async () => {
@@ -52,6 +53,17 @@ it("adds arguments and prepares executable fields without changing the source sc
   expect(
     await graphql({ schema: mapped, source: '{ greeting(value: "request") }' }),
   ).toEqual({ data: { greeting: "first-second" } });
+  const context = {};
+  const complete = vi.fn();
+  setExecutionHooks(context, { onField: () => ({ complete }) });
+  await graphql({
+    schema: mapped,
+    source: "{ greeting }",
+    contextValue: context,
+  });
+  expect(complete).toHaveBeenCalledWith("first-second", {
+    value: "first-second",
+  });
   expect(original?.args).toEqual([]);
   expect(original?.resolve).toBe(resolve);
   expect(await graphql({ schema, source: "{ greeting }" })).toEqual({

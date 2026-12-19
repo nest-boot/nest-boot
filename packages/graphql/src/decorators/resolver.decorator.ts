@@ -1,40 +1,30 @@
 import type { Abstract } from "@nestjs/common";
 import { SetMetadata, Type } from "@nestjs/common";
 import { ENTRY_PROVIDER_WATERMARK } from "@nestjs/common/constants.js";
-import { isFunction, isString } from "@nestjs/common/utils/shared.utils.js";
 
 import type { ResolverOptions } from "../interfaces/resolver-options.interface.js";
+import { UndefinedResolverTypeError } from "../schema-builder/errors/undefined-resolver-type.error.js";
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
 import type { ResolverTypeFn } from "../types/resolver-type-fn.type.js";
 import { addResolverMetadata } from "../utils/add-resolver-metadata.util.js";
-import { getClassName } from "../utils/get-class-name.util.js";
-import { getClassOrUndefined } from "../utils/get-class-or-undefined.util.js";
-import { getResolverTypeFn } from "../utils/get-resolver-type-fn.util.js";
 
 /**
- * Extracts the name property set through the `@ObjectType()` decorator (if specified)
- * @param nameOrType type reference
- * @returns Declared schema name, if available.
+ * Keep the original callback for schema builds, including inherited resolvers.
+ * @param type Class or deferred reference supplied to the decorator.
+ * @param target Decorated class or prototype.
+ * @returns The type reference for the resolver.
  */
-function getObjectOrInterfaceTypeNameIfExists(
-  nameOrType: Abstract<object>,
-): string | undefined {
-  const ctor = getClassOrUndefined(nameOrType);
-  if (!ctor) {
-    return undefined;
+function getResolverTypeFn(
+  type: Abstract<object> | ResolverTypeFn | undefined,
+  target: object,
+): ResolverTypeFn {
+  if (!type) {
+    return () => {
+      throw new UndefinedResolverTypeError((target as Abstract<object>).name);
+    };
   }
-  const objectMetadata =
-    TypeMetadataStorage.getObjectTypeMetadataByTarget(ctor);
-  if (!objectMetadata) {
-    const interfaceMetadata =
-      TypeMetadataStorage.getInterfaceMetadataByTarget(ctor);
-    if (!interfaceMetadata) {
-      return;
-    }
-    return interfaceMetadata.name;
-  }
-  return objectMetadata.name;
+  return type.prototype ? () => type : (type as ResolverTypeFn);
 }
 
 /**
@@ -64,39 +54,35 @@ export function Resolver(
       true,
     )(typeof target === "function" ? target : target.constructor);
 
-    const [nameOrType, resolverOptions] =
+    const [type, resolverOptions] =
       typeof nameOrTypeOrOptions === "object" && nameOrTypeOrOptions !== null
-        ? [undefined, nameOrTypeOrOptions]
-        : [nameOrTypeOrOptions as string | ResolverTypeFn | Type, options];
+        ? ([undefined, nameOrTypeOrOptions] as const)
+        : ([nameOrTypeOrOptions, options] as const);
 
-    let name = nameOrType && getClassName(nameOrType);
-
-    if (isFunction(nameOrType)) {
-      const objectName = getObjectOrInterfaceTypeNameIfExists(
-        nameOrType as Abstract<object>,
-      );
-
-      objectName && (name = objectName);
+    if (typeof type === "string") {
+      if (type) {
+        addResolverMetadata(undefined, type, target, key, descriptor);
+      }
+      return;
     }
-    if (name) {
-      // Without a type, the one inherited from a parent resolver class (if
-      // any) must remain in effect rather than be shadowed by "undefined"
+
+    const typeFn = getResolverTypeFn(type, target);
+    const parent = type && typeFn();
+    if (parent) {
+      const name =
+        TypeMetadataStorage.getObjectTypeMetadataByTarget(
+          parent as Type<unknown>,
+        )?.name ??
+        TypeMetadataStorage.getInterfaceMetadataByTarget(parent)?.name ??
+        parent.name;
       addResolverMetadata(undefined, name, target, key, descriptor);
     }
-
-    if (!isString(nameOrType)) {
-      LazyMetadataStorage.store(target, () => {
-        const typeFn = getResolverTypeFn(
-          nameOrType,
-          target as Abstract<object>,
-        );
-
-        TypeMetadataStorage.addResolverMetadata({
-          target: target as Abstract<object>,
-          typeFn: typeFn,
-          isAbstract: resolverOptions?.isAbstract ?? false,
-        });
+    LazyMetadataStorage.store(target, () => {
+      TypeMetadataStorage.addResolverMetadata({
+        target: target as Abstract<object>,
+        typeFn,
+        isAbstract: resolverOptions?.isAbstract ?? false,
       });
-    }
+    });
   };
 }

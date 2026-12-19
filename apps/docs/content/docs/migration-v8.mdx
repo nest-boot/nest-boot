@@ -26,7 +26,7 @@ Upgrade core dependencies together:
 pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nestjs/platform-express@^12.6.0"
 ```
 
-- GraphQL applications can remove `@nestjs/graphql` and `@nestjs/apollo`. Upgrade `@apollo/server@^6`, `graphql@^17.1.0` and `@as-integrations/express5@^2` together. Read coerced variables from `info.variableValues.coerced` in custom field transforms. Import decorators from `@nest-boot/graphql` and register enums and additional types in the owning module with `GraphQLModule.forFeature({ enums, types })`.
+- GraphQL Yoga is bundled with `@nest-boot/graphql`. Use `graphql@^17.1.0` and Express 5. Remove `@nestjs/graphql`, `@nestjs/apollo`, `@apollo/server`, `@as-integrations/express5` and server-side `graphql-sse`. Migrate server plugins to Yoga's `onExecute` and `onSubscribe` hooks. The rate limiter now passes the GraphQL context directly to `getId({ req })`. Read coerced variables from `info.variableValues.coerced` in custom field transforms. Import decorators from `@nest-boot/graphql` and register enums and additional types in the owning module with `GraphQLModule.forFeature({ enums, types })`.
 - Mailer apps upgrade to `nodemailer@^10.0.16` and remove `@types/nodemailer` (types are now bundled).
 - View apps replace Handlebars templates with LiquidJS (`.liquid`) via [`ViewModule`](/docs/view).
 - Test suites migrate from Jest to **Vitest 5**.
@@ -87,6 +87,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 
 ## 7. GraphQL & ESLint Rule IDs
 
+- `@nest-boot/graphql` no longer exports `TypeMetadataStorage`, `BaseExplorerService` or `ExploredResolverMetadata`. Replace `TypeMetadataStorage.getObjectTypeMetadataByTarget(target)?.name` with `getObjectTypeName(target)`. If you use Custom View, upgrade `@nest-boot/custom-view` alongside GraphQL.
 - Replace Apollo `playground` options with `graphiql`.
 - Replace `GRAPHQL_COMPLEXITY_MODULE_OPTIONS_TOKEN` with `GraphQLRateLimitModule.forRoot` / `forRootAsync`.
 - Update ESLint rule overrides to the unified `nest-boot/*` namespace (and delete removed v7 `@nest-boot/import-*` migration rules):

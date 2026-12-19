@@ -2,18 +2,10 @@ import { HttpException } from "@nestjs/common";
 import type { FieldNode } from "graphql";
 import { GraphQLError } from "graphql";
 
-import { isRecord } from "./is-record.util.js";
 import { toGraphQLError } from "./to-graphql-error.util.js";
 
-const requestStatus = new Map<unknown, number>([
-  ["BAD_USER_INPUT", 400],
-  ["UNAUTHENTICATED", 401],
-  ["FORBIDDEN", 403],
-  ["TOO_MANY_REQUESTS", 429],
-]);
-
 /**
- * Supplies the HTTP status for failures before Apollo starts execution.
+ * Preserves GraphQL errors and supplies the Nest status for pre-execution failures.
  * @param error - Context creation or argument preparation failure.
  * @param debug - Whether to include internal error details.
  * @param nodes - Selections that triggered the argument transform.
@@ -24,20 +16,17 @@ export function toGraphQLRequestError(
   debug = true,
   nodes?: readonly FieldNode[],
 ): GraphQLError {
-  const failure = toGraphQLError(error, debug);
-  const status =
-    error instanceof HttpException
-      ? error.getStatus()
-      : requestStatus.get(failure.extensions.code);
-  const { http } = failure.extensions;
-  if (status === undefined || (isRecord(http) && http.status !== undefined)) {
-    return failure;
+  if (error instanceof GraphQLError) {
+    return error;
   }
-  return new GraphQLError(failure.message, {
-    nodes: failure.nodes ?? nodes,
-    extensions: {
-      ...failure.extensions,
-      http: { ...(isRecord(http) ? http : {}), status },
-    },
-  });
+  const cause = error instanceof Error ? error : new Error(String(error));
+  const { message, extensions } = toGraphQLError(cause, debug);
+  if (cause instanceof HttpException) {
+    return new GraphQLError(message, {
+      nodes,
+      extensions: { ...extensions, http: { status: cause.getStatus() } },
+    });
+  }
+  // Yoga recognizes unexpected failures by their original non-GraphQL cause.
+  return new GraphQLError(message, { nodes, extensions, cause });
 }

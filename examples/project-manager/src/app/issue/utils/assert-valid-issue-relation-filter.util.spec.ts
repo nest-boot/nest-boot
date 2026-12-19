@@ -1,5 +1,3 @@
-import { GraphQLBadUserInputError } from '@nest-boot/graphql';
-
 import { assertValidIssueRelationFilter } from './assert-valid-issue-relation-filter.util.js';
 
 describe('assertValidIssueRelationFilter', () => {
@@ -22,14 +20,20 @@ describe('assertValidIssueRelationFilter', () => {
       assertValidIssueRelationFilter({
         $not: { type: { $eq: 'UNKNOWN_TYPE' } },
       });
-    }).toThrow(GraphQLBadUserInputError);
+    }).toThrow(
+      expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+    );
 
     expect(() => {
       assertValidIssueRelationFilter(undefined, 'type:UNKNOWN_TYPE');
-    }).toThrow(GraphQLBadUserInputError);
+    }).toThrow(
+      expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+    );
 
     expect(() => {
       assertValidIssueRelationFilter(undefined, 'type:"null"');
-    }).toThrow(GraphQLBadUserInputError);
+    }).toThrow(
+      expect.objectContaining({ extensions: { code: 'BAD_USER_INPUT' } }),
+    );
   });
 });

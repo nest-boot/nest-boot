@@ -32,9 +32,7 @@ export function toGraphQLError(error: unknown, debug = true): GraphQLError {
       debug || status < 500 ? message : "Internal server error",
       {
         extensions: {
-          code: validationErrors
-            ? "BAD_USER_INPUT"
-            : (error.errorCode ?? HttpStatus[status]),
+          code: validationErrors ? "BAD_USER_INPUT" : HttpStatus[status],
           ...(validationErrors ? { validationErrors } : {}),
           ...(debug && !(response instanceof Error)
             ? { stack: error.stack }
