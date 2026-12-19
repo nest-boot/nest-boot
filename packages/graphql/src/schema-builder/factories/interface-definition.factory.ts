@@ -20,6 +20,7 @@ import type { PropertyMetadata } from "../interfaces/property-metadata.interface
 import { TypeDefinitionsStorage } from "../storages/type-definitions.storage.js";
 import { TypeMetadataStorage } from "../storages/type-metadata.storage.js";
 import { TypeFieldsAccessor } from "../type-fields.accessor.js";
+import { getFieldExtensions } from "../utils/get-field-extensions.util.js";
 import { getInterfacesArray } from "../utils/get-interfaces-array.util.js";
 import { getMostDerivedType } from "../utils/get-most-derived-type.util.js";
 import { setTypeTarget } from "../utils/set-type-target.util.js";
@@ -220,10 +221,7 @@ export class InterfaceDefinitionFactory {
             type,
             field.directives,
           ),
-          extensions: {
-            complexity: field.complexity,
-            ...field.extensions,
-          },
+          extensions: getFieldExtensions(type, field),
         };
       });
 

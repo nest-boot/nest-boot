@@ -6,7 +6,6 @@ import type { MutationOptions } from "../types/mutation-options.type.js";
 import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { RootResolverDecorator } from "../types/root-resolver-decorator.type.js";
 import { addResolverMetadata } from "../utils/add-resolver-metadata.util.js";
-import { defaultComplexityForField } from "../utils/default-complexity-for-field.util.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
 import { Extensions } from "./extensions.decorator.js";
 
@@ -44,7 +43,6 @@ export const Mutation: RootResolverDecorator<MutationOptions> = (
       };
       TypeMetadataStorage.addMutationMetadata(metadata);
     });
-    defaultComplexityForField(typeFunc)(target, key);
     if (options.mutationComplexity !== undefined) {
       Extensions({ mutationComplexity: options.mutationComplexity })(
         target,

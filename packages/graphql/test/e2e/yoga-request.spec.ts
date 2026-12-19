@@ -9,7 +9,6 @@ import {
   Query,
   ResolveField,
   Resolver,
-  ResolverDecoratorHost,
 } from "@nest-boot/graphql";
 import {
   BadGatewayException,
@@ -286,67 +285,38 @@ describe("Yoga requests", () => {
     });
     expect(response.status).toBe(404);
   });
-
-  it("pairs start and end hooks once per operation, including validation failures", async () => {
-    const host = app.get(ResolverDecoratorHost);
-    const start = vi.fn(({ query }: { query?: string }) =>
-      Promise.resolve(query),
-    );
-    const end = vi.fn();
-    host.setOnRequestStartHook(start);
-    host.setOnRequestEndHook(end);
-    expect(host.getOnRequestStartHook()).toBe(start);
-    expect(host.getOnRequestEndHook()).toBe(end);
-    await post("{ requestId }");
-    await post("{ unknown }");
-    expect(start).toHaveBeenCalledTimes(2);
-    expect(end).toHaveBeenCalledTimes(2);
-    expect(end).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ state: "{ requestId }", errors: undefined }),
-    );
-    expect(end).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({
-        state: "{ unknown }",
-        errors: [expect.any(GraphQLError)],
-      }),
-    );
-  });
 });
+
+@Plugin({ order: "last" })
+class LastPlugin {
+  readonly onExecute = vi.fn();
+}
 
 @Plugin()
 class AuditPlugin {
   readonly onExecute = vi.fn();
 }
 
-it("discovers a plugin once through aliases and decorates the resolver once", async () => {
+it("runs configured and discovered plugins once, keeping last plugins last across aliases", async () => {
+  const configured = vi.fn();
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({
         autoSchemaFile: true,
         context: { tenant: "shared" },
         path: "api/",
+        plugins: [{ onExecute: configured }],
       }),
     ],
     providers: [
       RequestResolver,
+      LastPlugin,
       AuditPlugin,
       { provide: "AUDIT", useExisting: AuditPlugin },
     ],
   }).compile();
   const app = module.createNestApplication({ logger: false });
   try {
-    const host = app.get(ResolverDecoratorHost);
-    const calls = vi.fn();
-    const decorate =
-      (handler: (...args: unknown[]) => unknown) =>
-      (...args: unknown[]) => {
-        calls();
-        return handler(...args);
-      };
-    host.setDecorator(decorate);
-    expect(host.getDecorator()).toBe(decorate);
     await app.listen(0, "127.0.0.1");
     const response = await fetch((await app.getUrl()) + "/api", {
       method: "POST",
@@ -354,28 +324,36 @@ it("discovers a plugin once through aliases and decorates the resolver once", as
       body: JSON.stringify({ query: "{ requestId }" }),
     });
     expect(await response.json()).toEqual({ data: { requestId: "audit" } });
-    expect(app.get(AuditPlugin).onExecute).toHaveBeenCalledOnce();
-    expect(calls).toHaveBeenCalledOnce();
+    const audit = app.get(AuditPlugin).onExecute;
+    const last = app.get(LastPlugin).onExecute;
+    expect(configured).toHaveBeenCalledOnce();
+    expect(audit).toHaveBeenCalledOnce();
+    expect(last).toHaveBeenCalledOnce();
+    expect(configured).toHaveBeenCalledBefore(audit);
+    expect(audit).toHaveBeenCalledBefore(last);
   } finally {
     await app.close();
   }
 });
 
-it("rejects request-scoped plugins at startup", async () => {
-  const module = await Test.createTestingModule({
-    imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
-    providers: [
-      RequestResolver,
-      { provide: AuditPlugin, useClass: AuditPlugin, scope: Scope.REQUEST },
-    ],
-  }).compile();
-  const app = module.createNestApplication({ logger: false });
-  try {
-    await expect(app.init()).rejects.toThrow(/AuditPlugin.*singleton/);
-  } finally {
-    await app.close();
-  }
-});
+it.each([Scope.REQUEST, Scope.TRANSIENT])(
+  "rejects non-singleton plugins at startup (scope %s)",
+  async (scope) => {
+    const module = await Test.createTestingModule({
+      imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+      providers: [
+        RequestResolver,
+        { provide: AuditPlugin, useClass: AuditPlugin, scope },
+      ],
+    }).compile();
+    const app = module.createNestApplication({ logger: false });
+    try {
+      await expect(app.init()).rejects.toThrow(/AuditPlugin.*singleton/);
+    } finally {
+      await app.close();
+    }
+  },
+);
 
 @Catch(RequestFailure)
 class PublicFailureFilter {

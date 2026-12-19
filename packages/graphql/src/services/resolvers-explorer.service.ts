@@ -33,7 +33,6 @@ import {
 import type { ExtractedResolverMetadata } from "../interfaces/extracted-resolver-metadata.interface.js";
 import type { GqlEntrypointMetadata } from "../interfaces/gql-entrypoint-metadata.interface.js";
 import type { ResolverMetadata } from "../interfaces/resolver-metadata.interface.js";
-import { ResolverDecoratorHost } from "../resolver-decorator-host.js";
 import type { GqlContextType } from "../types/gql-context-type.type.js";
 import type { SubscriptionOptions } from "../types/subscription-options.type.js";
 import { createArgsMapper } from "../utils/create-args-mapper.util.js";
@@ -61,7 +60,6 @@ export class ResolversExplorerService extends BaseExplorerService {
     private readonly externalContextCreator: ExternalContextCreator,
     private readonly resolverValidationService: ResolverValidationService,
     private readonly serializedGraph: SerializedGraph,
-    private readonly resolverDecoratorHost: ResolverDecoratorHost,
   ) {
     super();
   }
@@ -163,7 +161,6 @@ export class ResolversExplorerService extends BaseExplorerService {
     onSubscribe?: OnSubscribe,
   ) {
     const paramsFactory = this.gqlParamsFactory;
-    const isPropertyResolver = resolver.isPropertyResolver;
     const mapArgs = createArgsMapper(instance.constructor, resolver.methodName);
     const contextOptions =
       this.resolverValidationService.getContextOptions(resolver);
@@ -251,10 +248,7 @@ export class ResolversExplorerService extends BaseExplorerService {
           return await exceptionsHandler.next(err as Error, host);
         }
       };
-      const wrappedCallback = this.withMappedArgs(resolverCallback, mapArgs);
-      return isPropertyResolver
-        ? wrappedCallback
-        : this.resolverDecoratorHost.decorate(wrappedCallback);
+      return this.withMappedArgs(resolverCallback, mapArgs);
     }
 
     if (
@@ -290,15 +284,13 @@ export class ResolversExplorerService extends BaseExplorerService {
     );
     const wrappedCallback = this.withMappedArgs(resolverCallback, mapArgs);
     if (onSubscribe) {
-      return this.resolverDecoratorHost.decorate(async (...args: any[]) => {
+      return async (...args: any[]) => {
         const result = await wrappedCallback(...args);
         onSubscribe(args[2], args[3], instance);
         return result;
-      });
+      };
     }
-    return isPropertyResolver
-      ? wrappedCallback
-      : this.resolverDecoratorHost.decorate(wrappedCallback);
+    return wrappedCallback;
   }
 
   /**

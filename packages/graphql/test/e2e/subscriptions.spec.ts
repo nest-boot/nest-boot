@@ -20,7 +20,6 @@ import {
   Mutation,
   Query,
   Resolver,
-  ResolverDecoratorHost,
   Subscription,
 } from "../../src/index.js";
 
@@ -257,16 +256,11 @@ describe("GraphQL over SSE", () => {
     expect((await invalid.next()).value).toMatchObject({
       errors: [{ extensions: { code: "GRAPHQL_VALIDATION_FAILED" } }],
     });
-    const end = vi.fn();
-    app.get(ResolverDecoratorHost).setOnRequestEndHook(end);
     canActivate.mockReturnValueOnce(false);
     const denied = client.iterate({ query: "subscription { updated }" });
     expect((await denied.next()).value).toMatchObject({
       errors: [{ extensions: { code: "FORBIDDEN" } }],
     });
-    expect(end.mock.calls).toMatchObject([
-      [{ errors: [{ extensions: { code: "FORBIDDEN" } }] }],
-    ]);
   });
 
   it("leaves GET mutation rejection to Yoga", async () => {
@@ -355,8 +349,6 @@ describe("GraphQL over SSE", () => {
   it("releases the source iterator when the client cancels a subscription", async () => {
     const client = createClient({ url, retryAttempts: 0 });
     const events = client.iterate({ query: "subscription { watch }" });
-    const end = vi.fn();
-    app.get(ResolverDecoratorHost).setOnRequestEndHook(end);
     try {
       const first = events.next();
       await vi.waitFor(() => {
@@ -364,13 +356,11 @@ describe("GraphQL over SSE", () => {
       });
       source.emit("change", 3);
       expect((await first).value).toEqual({ data: { watch: 3 } });
-      expect(end).not.toHaveBeenCalled();
     } finally {
       client.dispose();
     }
     await vi.waitFor(() => {
       expect(source.listenerCount("change")).toBe(0);
-      expect(end).toHaveBeenCalledOnce();
     });
   });
 });

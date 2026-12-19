@@ -42,7 +42,8 @@ export class AppModule {}
 - Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: []`. Opt into `"guards"`, `"interceptors"` and `"filters"` independently. Root operations keep all three.
 - Singleton resolvers are shared. For `Scope.REQUEST` and `Scope.TRANSIENT`, the subscription method, `filter` and `resolve` share one resolver instance per subscription. Yoga's built-in GraphiQL editor and `graphql-sse` clients use the same GraphQL path for subscriptions (`Accept: text/event-stream`, GET from GraphiQL or POST from `graphql-sse`). Yoga handles server-side SSE and slows pulls when the writer stalls. Bound push-based sources separately. Errors from `resolve` affect one event. An error from the event source ends the stream after a final GraphQL error.
 - Maps unhandled resolver errors after application filters without installing an `APP_FILTER`.
-- Auto-attaches static `complexity` estimators from concrete `@ObjectType` return classes, including subscription results.
+- The schema builder uses the static `complexity` of a single concrete object return type, including subscription results. Explicit field costs (even `0`) take precedence. Lists do not inherit item costs.
+- Use Yoga plugins for operations and Nest interceptors for individual resolvers. Nest Boot loads `plugins`, then singleton `@Plugin()` providers, then `@Plugin({ order: "last" })` providers such as the rate limiter.
 
 For a domain error, throw a Nest exception such as `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` in the service. GraphQL exposes `errorCode` as `extensions.code`. Omit it to keep the HTTP status name (e.g. `UNAUTHORIZED` or `FORBIDDEN`). Structured validation failures keep `BAD_USER_INPUT`.
 

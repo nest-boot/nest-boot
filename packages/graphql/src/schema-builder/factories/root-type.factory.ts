@@ -6,6 +6,7 @@ import type { BuildSchemaOptions } from "../../interfaces/build-schema-options.i
 import { MultipleFieldsWithSameNameError } from "../errors/multiple-fields-with-same-name.error.js";
 import type { ResolverTypeMetadata } from "../interfaces/resolver-type-metadata.interface.js";
 import type { FieldsFactory } from "../types/fields-factory.type.js";
+import { getFieldExtensions } from "../utils/get-field-extensions.util.js";
 import { ArgsFactory } from "./args.factory.js";
 import { AstDefinitionNodeFactory } from "./ast-definition-node.factory.js";
 import { OutputTypeFactory } from "./output-type.factory.js";
@@ -89,10 +90,7 @@ export class RootTypeFactory {
             type,
             handler.directives,
           ),
-          extensions: {
-            complexity: handler.complexity,
-            ...handler.extensions,
-          },
+          extensions: getFieldExtensions(type, handler),
         };
       });
     return fieldConfigMap;

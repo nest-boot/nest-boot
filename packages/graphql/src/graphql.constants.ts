@@ -1,11 +1,3 @@
-import type { GraphQLResolveInfo } from "graphql";
-
-// The cost hook and resolver share one info object for this field invocation.
-export const PREPARED_FIELD_ARGS = new WeakMap<
-  GraphQLResolveInfo,
-  Record<string, unknown>
->();
-
 export const PREPARED_ARGS_EXTENSION = "nestBootPreparedArgs";
 
 export const GRAPHQL_FEATURE = Symbol("GRAPHQL_FEATURE");

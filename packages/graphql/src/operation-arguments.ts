@@ -7,10 +7,7 @@ import type {
 import { getArgumentValues } from "graphql";
 
 import { EXECUTIONS } from "./execution-hooks.js";
-import {
-  PREPARED_ARGS_EXTENSION,
-  PREPARED_FIELD_ARGS,
-} from "./graphql.constants.js";
+import { PREPARED_ARGS_EXTENSION } from "./graphql.constants.js";
 import type { FieldArgsTransform } from "./types/field-args-transform.type.js";
 
 type Args = Record<string, unknown>;
@@ -111,26 +108,17 @@ export class OperationArguments {
   }
 
   /**
-   * Shares the prepared snapshot with the resolver wrapper before it copies inputs.
-   * @param info - Concrete invocation.
-   * @param args - Original GraphQL arguments.
-   * @returns Effective arguments for cost settlement.
+   * @param info Concrete field invocation.
+   * @returns The prepared snapshot for this field, if one was registered.
    */
-  bind(info: GraphQLResolveInfo, args: Args): Args {
+  getPrepared(info: GraphQLResolveInfo): Args | undefined {
     if (!this.required) {
-      return args;
+      return;
     }
     const field = info.parentType.getFields()[info.fieldName];
-    if (!field?.extensions[PREPARED_ARGS_EXTENSION]) {
-      return args;
+    if (field?.extensions[PREPARED_ARGS_EXTENSION]) {
+      return this.selections.get(this.selectionKey(field, info.fieldNodes))
+        ?.args;
     }
-    const prepared = this.selections.get(
-      this.selectionKey(field, info.fieldNodes),
-    )?.args;
-    if (!prepared) {
-      return args;
-    }
-    PREPARED_FIELD_ARGS.set(info, prepared);
-    return prepared;
   }
 }

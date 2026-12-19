@@ -16,12 +16,10 @@ import { GraphQLSchemaHost } from "./graphql-schema.host.js";
 import { GraphQLSchemaBuilderModule } from "./graphql-schema-builder.module.js";
 import { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
 import type { GraphQLModuleOptions } from "./interfaces/graphql-module-options.interface.js";
-import { ResolverDecoratorHost } from "./resolver-decorator-host.js";
 import { ResolverValidationService } from "./services/resolver-validation.service.js";
 import { ResolversExplorerService } from "./services/resolvers-explorer.service.js";
 import { ScalarsExplorerService } from "./services/scalars-explorer.service.js";
 import { YogaService } from "./services/yoga.service.js";
-import { configureQuerySchema } from "./utils/configure-query-schema.util.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
 
 // Nest skips these providers in Nest preview mode. The schema still builds in memory.
@@ -66,10 +64,9 @@ const graphqlOptionsModule = {
     ResolversExplorerService,
     ScalarsExplorerService,
     GraphQLSchemaHost,
-    ResolverDecoratorHost,
     YogaService,
   ],
-  exports: [graphqlOptionsModule, GraphQLSchemaHost, ResolverDecoratorHost],
+  exports: [graphqlOptionsModule, GraphQLSchemaHost],
 })
 export class GraphQLCoreModule implements OnModuleInit {
   constructor(
@@ -90,7 +87,7 @@ export class GraphQLCoreModule implements OnModuleInit {
     const schema = await this.graphQLFactory.generateSchema({
       ...options,
       async transformSchema(source) {
-        let configured = configureQuerySchema(source);
+        let configured = source;
         for (const transformer of transformers) {
           configured = await transformer.transform(
             configured,

@@ -8,10 +8,7 @@ import type {
 import { defaultFieldResolver } from "graphql";
 
 import { EXECUTIONS } from "../execution-hooks.js";
-import {
-  PREPARED_ARGS_EXTENSION,
-  PREPARED_FIELD_ARGS,
-} from "../graphql.constants.js";
+import { PREPARED_ARGS_EXTENSION } from "../graphql.constants.js";
 import { cloneFieldArguments } from "../schema-builder/utils/clone-field-arguments.util.js";
 import type { FieldArgsTransform } from "../types/field-args-transform.type.js";
 import { toGraphQLError } from "./to-graphql-error.util.js";
@@ -108,18 +105,17 @@ export function prepareQuerySchema(
           return null;
         }
       }
-      const complete = hooks?.onField(info, args);
-      if (complete === false) {
+      const invocation = hooks?.onField(info);
+      if (invocation === false) {
         return null;
       }
       const expanded =
-        PREPARED_FIELD_ARGS.get(info) ??
-        (prepare ? await prepare(args, info, field) : args);
+        invocation?.args ?? (prepare ? await prepare(args, info, field) : args);
       if (prepare && execution?.cancelled) {
         return null;
       }
       const result: unknown = await resolve(source, expanded, context, info);
-      complete?.(result);
+      invocation?.complete(result, expanded);
       return result;
     });
     const prepared = { ...field, resolve: execute };

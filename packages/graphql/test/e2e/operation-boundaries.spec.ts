@@ -1,35 +1,23 @@
-/// <reference lib="es2024.promise" />
-
 import {
   GraphQLModule,
   type GraphQLModuleOptions,
-  Mutation,
   ObjectType,
   Query,
   ResolveField,
   Resolver,
-  ResolverDecoratorHost,
   Subscription,
 } from "@nest-boot/graphql";
 import { NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import { GraphQLError } from "graphql";
 
-const save = vi.fn();
 const open = vi.fn();
-const deliver = vi.fn();
 
 @ObjectType()
 class Account {}
 
 @Resolver(() => Account)
 class Operations {
-  @Mutation(() => String)
-  save() {
-    save();
-    return "saved";
-  }
-
   @Query(() => Account)
   account() {
     return {};
@@ -71,17 +59,9 @@ class Operations {
   }
 
   @Subscription(() => String)
-  async *interrupted() {
-    deliver();
-    yield { interrupted: "ready" };
-    throw new Error("source failure");
-  }
-
-  @Subscription(() => String)
   changes() {
     open();
     return (async function* () {
-      deliver();
       yield { changes: "ready" };
     })();
   }
@@ -383,62 +363,8 @@ it("masks serialization errors but preserves explicit GraphQL and validation err
   }
 });
 
-it.each(["changes", "interrupted"])(
-  "ends the request once after the last %s event",
-  async (field) => {
-    const { app, send } = await start({});
-    const host = app.get(ResolverDecoratorHost);
-    const end = vi.fn();
-    deliver.mockClear();
-    host.setOnRequestStartHook(() => "state");
-    host.setOnRequestEndHook(end);
-    try {
-      const response = await send(true, `subscription { ${field} }`);
-      expect(await response.text()).toContain("event: complete");
-      expect(end).toHaveBeenCalledOnce();
-      expect.soft(end).toHaveBeenCalledAfter(deliver);
-      expect(end).toHaveBeenCalledWith(
-        expect.objectContaining({
-          state: "state",
-          errors:
-            field === "changes"
-              ? undefined
-              : [expect.objectContaining({ message: "Internal server error" })],
-        }),
-      );
-    } finally {
-      await app.close();
-    }
-  },
-);
-
-it.each(["throw", "reject"])(
-  "preserves a committed mutation when the end hook fails (%s)",
-  async (failure) => {
-    const { app, send } = await start({});
-    const end = vi.fn(() => {
-      const error = new Error("instrumentation failed");
-      if (failure === "throw") {
-        throw error;
-      }
-      return Promise.reject(error);
-    });
-    app.get(ResolverDecoratorHost).setOnRequestEndHook(end);
-    save.mockClear();
-    try {
-      const response = await send(false, "mutation { save }");
-      expect(save).toHaveBeenCalledOnce();
-      expect(end).toHaveBeenCalledOnce();
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ data: { save: "saved" } });
-    } finally {
-      await app.close();
-    }
-  },
-);
-
 it.each([false, true])(
-  "ends a started operation once when a plugin rejects (sse=%s)",
+  "propagates a Yoga plugin rejection before execution (sse=%s)",
   async (sse) => {
     const failure = new GraphQLError("plugin rejected");
     const { app, send } = await start({
@@ -453,19 +379,9 @@ it.each([false, true])(
         },
       ],
     });
-    const host = app.get(ResolverDecoratorHost);
-    const begin = vi.fn(() => Promise.resolve("trace"));
-    const end = vi.fn();
-    host.setOnRequestStartHook(begin);
-    host.setOnRequestEndHook(end);
     try {
       const response = await send(sse);
       expect(await response.text()).toContain("plugin rejected");
-      expect(begin).toHaveBeenCalledOnce();
-      expect(end).toHaveBeenCalledOnce();
-      expect(end).toHaveBeenCalledWith(
-        expect.objectContaining({ state: "trace", errors: [failure] }),
-      );
       expect(open).not.toHaveBeenCalled();
     } finally {
       await app.close();
@@ -491,20 +407,6 @@ it("keeps HTTP 500 for context failures while debugging", async () => {
         },
       ],
     });
-  } finally {
-    await app.close();
-  }
-});
-
-it("does not end an operation whose start hook failed", async () => {
-  const { app, send } = await start({});
-  const host = app.get(ResolverDecoratorHost);
-  const end = vi.fn();
-  host.setOnRequestStartHook(() => Promise.reject(new Error("start failed")));
-  host.setOnRequestEndHook(end);
-  try {
-    expect((await send(false)).status).toBe(500);
-    expect(end).not.toHaveBeenCalled();
   } finally {
     await app.close();
   }

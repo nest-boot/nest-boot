@@ -51,8 +51,6 @@ export type { ComplexityEstimatorArgs } from "./interfaces/complexity-estimator-
 export type { CustomScalar } from "./interfaces/custom-scalar.interface.js";
 export type { ExploredResolverMetadata } from "./interfaces/explored-resolver-metadata.interface.js";
 export type { GqlExceptionFilter } from "./interfaces/gql-exception-filter.interface.js";
-export type { GqlRequestEndHookContext } from "./interfaces/gql-request-end-hook-context.interface.js";
-export type { GqlRequestStartHookContext } from "./interfaces/gql-request-start-hook-context.interface.js";
 export type { GraphQLArgumentsHost } from "./interfaces/graphql-arguments-host.interface.js";
 export type { GraphQLFeatureOptions } from "./interfaces/graphql-feature-options.interface.js";
 export type { GraphQLModuleOptions } from "./interfaces/graphql-module-options.interface.js";
@@ -63,7 +61,6 @@ export type { ResolverOptions } from "./interfaces/resolver-options.interface.js
 export type { ScalarsTypeMap } from "./interfaces/scalars-type-map.interface.js";
 export type { UnionOptions } from "./interfaces/union-options.interface.js";
 export { OperationArguments } from "./operation-arguments.js";
-export { ResolverDecoratorHost } from "./resolver-decorator-host.js";
 export { GraphQLDate } from "./scalars/date.scalar.js";
 export { GraphQLISODateTime } from "./scalars/iso-date.scalar.js";
 export { Float, ID, Int } from "./scalars/scalars.js";
@@ -87,8 +84,6 @@ export type { FieldArgsTransform } from "./types/field-args-transform.type.js";
 export type { FieldComplexityEstimatorArgs } from "./types/field-complexity-estimator-args.type.js";
 export type { FieldOptions } from "./types/field-options.type.js";
 export type { GqlContextType } from "./types/gql-context-type.type.js";
-export type { GqlRequestEndHook } from "./types/gql-request-end-hook.type.js";
-export type { GqlRequestStartHook } from "./types/gql-request-start-hook.type.js";
 export type { GqlTypeReference } from "./types/gql-type-reference.type.js";
 export type { GraphQLContext } from "./types/graphql-context.type.js";
 export type { GraphQLEnumOptions } from "./types/graphql-enum-options.type.js";

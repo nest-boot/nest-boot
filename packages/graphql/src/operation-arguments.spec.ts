@@ -16,6 +16,7 @@ import { EXECUTIONS } from "./execution-hooks.js";
 import { PREPARED_ARGS_EXTENSION } from "./graphql.constants.js";
 import { OperationArguments } from "./operation-arguments.js";
 import { prepareQuerySchema } from "./utils/prepare-query-schema.util.js";
+import { setExecutionHooks } from "./utils/set-execution-hooks.util.js";
 import { withFieldArgsTransform } from "./utils/with-field-args-transform.util.js";
 
 it("shares a transform across repeated selections but isolates concrete fields and executions", async () => {
@@ -63,13 +64,12 @@ it("shares a transform across repeated selections but isolates concrete fields a
   });
   const node = nodes[1];
   const plan = new OperationArguments();
-  const original = { size: 3 };
   const simpleInfo = {
     parentType: simple,
     fieldNodes: [node],
     fieldName: "rows",
   } as unknown as GraphQLResolveInfo;
-  expect(plan.bind(simpleInfo, original)).toBe(original);
+  expect(plan.getPrepared(simpleInfo)).toBeUndefined();
   const get = (type: typeof parentType) =>
     plan.get(type.getFields().rows, [node], variables(3));
   expect(get(simple)).toEqual({ size: 3 });
@@ -85,12 +85,10 @@ it("shares a transform across repeated selections but isolates concrete fields a
   expect(await load(3)).toBe(true);
   expect(transform).toHaveBeenCalledOnce();
   expect(get(simple)).toEqual({ size: 3 });
-  expect(plan.bind(simpleInfo, original)).toBe(original);
+  expect(plan.getPrepared(simpleInfo)).toBeUndefined();
   expect(get(parentType)).toEqual({ size: 6 });
-  expect(plan.bind(info, {})).toEqual({ size: 6 });
-  expect(plan.bind({ ...info, fieldNodes: [nodes[0]] }, { size: 1 })).toEqual({
-    size: 1,
-  });
+  expect(plan.getPrepared(info)).toEqual({ size: 6 });
+  expect(plan.getPrepared({ ...info, fieldNodes: [nodes[0]] })).toBeUndefined();
   transform.mockRejectedValueOnce(new Error("sensitive details"));
   await expect(load(4)).rejects.toThrow("Internal server error");
   transform.mockRejectedValueOnce(new NotFoundException("Unknown view"));
@@ -98,7 +96,7 @@ it("shares a transform across repeated selections but isolates concrete fields a
     extensions: { http: { status: 404 }, code: "NOT_FOUND" },
   });
   expect(await load(5)).toBe(true);
-  expect(plan.bind(info, {})).toEqual({ size: 10 });
+  expect(plan.getPrepared(info)).toEqual({ size: 10 });
   EXECUTIONS.set(context, { cancelled: true });
   expect(await load(6)).toBe(false);
 });
@@ -139,11 +137,16 @@ it("copies nested input lists for a resolver without cloning object-valued enum 
     fieldName: "search",
     parentType,
   } as unknown as GraphQLResolveInfo;
-  const priced = plan.bind(info, {});
+  const context = {};
+  const complete = vi.fn();
+  setExecutionHooks(context, {
+    onField: (fieldInfo) => ({ args: plan.getPrepared(fieldInfo), complete }),
+  });
   assert(field.resolve);
-  expect(await field.resolve(null, {}, {}, info)).toBe("ok");
+  expect(await field.resolve(null, {}, context, info)).toBe("ok");
   expect(prepare).toHaveBeenCalledOnce();
-  expect(priced.filter).toEqual({ owners: [owner] });
+  expect(complete).toHaveBeenCalledWith("ok", { filter: { owners: [owner] } });
+  expect(filter.owners).toEqual([owner]);
 });
 
 it("shares prepared arguments only across identical ordered field selections", async () => {
@@ -202,7 +205,7 @@ it("shares prepared arguments only across identical ordered field selections", a
           expect(plan.get(field, fieldNodes, noVariables)).toEqual({
             positions,
           });
-          expect(plan.bind(info, {})).toEqual({ positions });
+          expect(plan.getPrepared(info)).toEqual({ positions });
         }
       },
     ),

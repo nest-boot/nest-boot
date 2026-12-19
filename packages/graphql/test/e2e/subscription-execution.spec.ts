@@ -71,7 +71,7 @@ it.each(["start", "parent", "field"])(
                   onField: (info) =>
                     phase === "field" && info.fieldName === "value"
                       ? false
-                      : () => undefined,
+                      : { complete: () => undefined },
                   onEventEnd: end,
                 });
               },

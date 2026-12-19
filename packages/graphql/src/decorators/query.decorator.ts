@@ -6,7 +6,6 @@ import type { QueryOptions } from "../types/query-options.type.js";
 import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { RootResolverDecorator } from "../types/root-resolver-decorator.type.js";
 import { addResolverMetadata } from "../utils/add-resolver-metadata.util.js";
-import { defaultComplexityForField } from "../utils/default-complexity-for-field.util.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
 
 export const Query: RootResolverDecorator<QueryOptions> = (
@@ -37,6 +36,5 @@ export const Query: RootResolverDecorator<QueryOptions> = (
       };
       TypeMetadataStorage.addQueryMetadata(metadata);
     });
-    defaultComplexityForField(typeFunc)(target, key);
   };
 };

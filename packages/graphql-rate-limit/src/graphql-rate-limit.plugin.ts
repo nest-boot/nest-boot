@@ -75,8 +75,7 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
         event = plan.createExecution();
         await event.reserve(info.variableValues);
       },
-      onField: (info, original) =>
-        event ? event.onField(info, original) : false,
+      onField: (info) => event?.onField(info) ?? false,
       onEventEnd: async (failed) => {
         const completed = event;
         event = undefined;
@@ -152,33 +151,35 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
             throw new GraphQLTooManyRequestsError();
           }
         },
-        onField: (info: GraphQLResolveInfo, args: Record<string, unknown>) => {
-          const effectiveArgs = fields.bind(info, args);
+        onField: (info: GraphQLResolveInfo) => {
           const isRootMutation =
             info.operation?.operation === OperationTypeNode.MUTATION &&
             !info.path.prev;
-          return (result: unknown) => {
-            if (closed || pricingFailed) {
-              return;
-            }
-            try {
-              measuredCost += estimateFieldCost(
-                {
-                  field: info.parentType.getFields()[info.fieldName],
-                  type: info.parentType,
-                  args: effectiveArgs,
-                  childComplexity: 0,
-                  resolved: { result },
-                },
-                isRootMutation,
-                defaultComplexity,
-              );
-            } catch (error) {
-              pricingFailed = true;
-              this.logger.error(
-                `Failed to settle ${info.parentType.name}.${info.fieldName}, keeping the reservation: ${String(error)}`,
-              );
-            }
+          return {
+            args: fields.getPrepared(info),
+            complete: (result: unknown, args: Record<string, unknown>) => {
+              if (closed || pricingFailed) {
+                return;
+              }
+              try {
+                measuredCost += estimateFieldCost(
+                  {
+                    field: info.parentType.getFields()[info.fieldName],
+                    type: info.parentType,
+                    args,
+                    childComplexity: 0,
+                    resolved: { result },
+                  },
+                  isRootMutation,
+                  defaultComplexity,
+                );
+              } catch (error) {
+                pricingFailed = true;
+                this.logger.error(
+                  `Failed to settle ${info.parentType.name}.${info.fieldName}, keeping the reservation: ${String(error)}`,
+                );
+              }
+            },
           };
         },
         settle: async (failed: boolean) => {

@@ -112,13 +112,13 @@ for await (const event of events) {
 
 Yoga 会预读部分事件，HTTP 输出缓冲区满后暂停从异步迭代器拉取。对于独立推送消息的事件源，还需要在源头限制队列大小。
 
-订阅正常完成、事件源失败或客户端取消时，`ResolverDecoratorHost` 的请求结束钩子只执行一次。事件源抛出的终止错误会传给该钩子。单个事件的解析错误不会结束订阅。
+要记录单个解析器的调用，请使用 Nest 拦截器。嵌套字段还需在 `fieldResolverEnhancers` 中启用 `"interceptors"`。
 
 启用 `GraphQLRateLimitModule` 后，建立订阅时只校验 `maxComplexity`，不扣额度。订阅默认使用返回类型的静态 `complexity`，可在字段上覆盖。每个通过过滤器的事件都在执行前预扣完整复杂度，与查询和变更一样独立结算。每次操作或事件只确定一次客户端 ID，退款沿用该 ID。若初始预扣被拒绝，当前事件返回 `TOO_MANY_REQUESTS` 和 `actualQueryCost: 0`，订阅保持连接。取消订阅后，服务端会丢弃等待中的事件。即使扣费或参数转换随后完成，也不会启动新的字段解析。已经执行中的 Resolver 可以完成，已成功扣除的额度会保留。
 
 ## Schema 建模规范
 
-> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@Subscription`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `GraphQLEnumOptions`。`@nest-boot/graphql` 重写的 `@Field`、`@Query`、`@Mutation`、`@Subscription` 与 `@ResolveField` 会自动根据返回类型挂载复杂度估算器；同时 `@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及静态枚举成员都必须提供非空的 `description`。
+> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@Subscription`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `GraphQLEnumOptions`。`@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及静态枚举成员都必须提供非空的 `description`。
 
 ### 注册枚举类型
 
@@ -382,7 +382,7 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 
 执行出错时，即使只有部分字段失败，也保留预扣额度。若结算时估算器出错或退款失败，插件会记录错误并按预扣额度报告成本。插件不会重试退款，业务结果和订阅连接不受影响。
 
-限流器使用 `@Plugin({ order: "last" })`，普通 `@Plugin()` 可以在预扣前拒绝请求或直接返回缓存结果，不受模块导入顺序影响。
+框架先加载 `plugins` 中的插件，再加载单例 `@Plugin()` 提供者，最后加载标记了 `@Plugin({ order: "last" })` 的提供者。通过 `useExisting` 注册的别名不会重复执行。限流器属于最后一组，因此普通插件可以在预扣前拒绝请求或直接返回缓存结果。
 
 ### 配置选项表
 
@@ -412,6 +412,8 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 限流器按 GraphQL 执行规则合并响应键相同的选中字段。重复片段只计费一次，不同别名分别计费。`@skip` 和 `@include` 使用本次请求的变量值及默认值。对于接口和联合类型，限流器分别计算每种具体实现的完整选择集成本，按最高总额预扣。例如，两种实现的两个字段分别耗费 20、5 分和 5、20 分，子字段预扣 25 分。执行成功后按实际返回的类型和已解析字段结算。
 
 对于非 `Connection` 的普通字段，可通过 `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`、`@nest-boot/graphql-rate-limit` 的 `@Complexity({ value: 5, multipliers: ["limit"] })` 指令装饰器，或 `@nest-boot/graphql` 的 `defineComplexity(ReturnTypeClass, estimator)` 自定义计费逻辑。
+
+构建字段时，`GraphQLSchemaFactory.create()` 会将单个对象返回类型上的静态 `complexity` 作为默认值。显式指定的字段复杂度（包括 `0`）优先。列表字段不会继承元素的复杂度。
 
 > **关于 `Connection` 与列表查询的两条铁律**：
 >
