@@ -200,8 +200,8 @@ it.each([
 );
 
 it.each([
-  [new GraphQLUnauthenticatedError(), 401],
-  [new GraphQLForbiddenError(), 403],
+  [new GraphQLUnauthenticatedError(), 200],
+  [new GraphQLForbiddenError(), 200],
   [
     new GraphQLError("Denied", {
       extensions: { code: "FORBIDDEN", http: { status: 409 } },
@@ -209,7 +209,7 @@ it.each([
     409,
   ],
 ] as const)(
-  "preserves the rejection status before execution for %s",
+  "lets Yoga choose the status of a rejected operation for %s",
   async (error, status) => {
     const driver = new MemoryGraphQLRateLimitDriver();
     const adjust = vi.spyOn(driver, "adjust");

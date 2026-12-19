@@ -22,21 +22,14 @@ describe("toGraphQLError", () => {
     expect(toGraphQLError(error)).toBe(error);
   });
 
-  it("uses the Nest errorCode as the single GraphQL error code", () => {
-    const error = new NotFoundException("Project not found", {
-      errorCode: "PROJECT_NOT_FOUND",
-    });
-
-    expect(toGraphQLError(error, false).extensions).toEqual({
-      code: "PROJECT_NOT_FOUND",
-    });
-  });
-
   it.each([
     [new UnauthorizedException(), "UNAUTHORIZED"],
     [new ForbiddenException(), "FORBIDDEN"],
-    [new NotFoundException(), "NOT_FOUND"],
-  ] as const)("falls back to the HTTP status name for %s", (error, code) => {
+    [
+      new NotFoundException("Missing", { errorCode: "PROJECT_NOT_FOUND" }),
+      "NOT_FOUND",
+    ],
+  ] as const)("uses the HTTP status name for %s", (error, code) => {
     expect(toGraphQLError(error, false).extensions).toEqual({ code });
   });
 
@@ -93,26 +86,23 @@ describe("toGraphQLError", () => {
   it("transforms structured and Zod validation errors into BAD_USER_INPUT and ignores malformed ones", () => {
     expect(
       toGraphQLError(
-        new BadRequestException(
-          {
-            statusCode: 400,
-            message: "Validation failed",
-            error: "Bad Request",
-            validationErrors: [
-              {
-                code: "invalid_format",
-                field: ["email"],
-                message: "Invalid email address",
-              },
-              {
-                code: "too_small",
-                field: ["users", 0, "password"],
-                message: "Too small",
-              },
-            ],
-          },
-          { errorCode: "INVALID_PROFILE" },
-        ),
+        new BadRequestException({
+          statusCode: 400,
+          message: "Validation failed",
+          error: "Bad Request",
+          validationErrors: [
+            {
+              code: "invalid_format",
+              field: ["email"],
+              message: "Invalid email address",
+            },
+            {
+              code: "too_small",
+              field: ["users", 0, "password"],
+              message: "Too small",
+            },
+          ],
+        }),
       ),
     ).toMatchObject({
       message: "Validation failed",
@@ -180,10 +170,8 @@ describe("toGraphQLError", () => {
         "Bad Gateway",
       ],
       [
-        new ServiceUnavailableException("offline", {
-          errorCode: "SERVICE_DOWN",
-        }),
-        "SERVICE_DOWN",
+        new ServiceUnavailableException("offline"),
+        "SERVICE_UNAVAILABLE",
         "offline",
       ],
     ] as const) {

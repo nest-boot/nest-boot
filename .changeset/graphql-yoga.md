@@ -13,4 +13,4 @@ Use Yoga's built-in GraphiQL editor with GET for SSE subscriptions. The editor t
 
 Let Yoga parse requests, create the context after validation, negotiate response formats and set HTTP statuses. Clients using `application/json` should check `errors` on HTTP 200. A mutation may already have executed when the server returns HTTP 406. SSE clients should handle non-2xx responses during setup. Yoga's default CORS policy allows credentials from any origin. For cookie-based authentication, restrict origins and enforce CSRF protection before requests reach Yoga.
 
-Preserve field paths and source locations when Yoga masks unexpected failures. Nest HTTP exceptions keep their business codes in queries and subscription events.
+Preserve field paths and source locations when Yoga masks unexpected failures. Nest HTTP exceptions use the status name from `getStatus()` as the GraphQL code. Move custom domain codes to `GraphQLError.extensions.code` in resolvers or exception filters. Yoga no longer receives a status inferred from a GraphQL error code. Set `extensions.http.status` for an explicit override. Nest HTTP exceptions still supply their status before execution.

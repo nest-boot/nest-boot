@@ -106,7 +106,7 @@ for await (const event of events) {
 
 退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Yoga 操作校验。
 
-订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，GraphQL 运行时会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。若事件源抛出 Nest HTTP 异常，最后一条事件会保留业务错误码。Yoga 开始关停后，仍在等待上下文的订阅会收到 HTTP 503，不会打开事件源。
+订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，GraphQL 运行时会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。若事件源抛出 Nest HTTP 异常，最后一条事件会将 HTTP 状态名称作为 `extensions.code`。此时事件流已建立，HTTP 状态码保持不变。Yoga 开始关停后，仍在等待上下文的订阅会收到 HTTP 503，不会打开事件源。
 
 业务插件使用 Yoga 的 `onExecute` 和 `onSubscribe` 钩子。在限流插件之前调用 `setResultAndStopExecution` 会跳过预扣和解析器执行。对订阅请求，Yoga 发送一次结果后结束连接，不打开事件源。
 
@@ -319,18 +319,18 @@ export class IssueResolver {
 
 设置 `debug: false` 后，Yoga 会在 HTTP 和 SSE 响应中隐藏内部错误详情。Nest Boot 还会隐藏标量序列化失败时的原始值。脱敏后的字段错误仍会保留 GraphQL 路径和已有的查询位置。请求校验消息仍然可见。即使 Resolver 抛出的 GraphQL 错误带有私有的 `cause`，客户端仍可看到错误消息和扩展字段，请勿在这些字段中放入敏感信息。
 
-内置转换逻辑将 Nest `HttpException` 的 `errorCode` 映射为 `extensions.code`。例如，Service 抛出 `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` 后，客户端会收到 `extensions.code: "PROJECT_NOT_FOUND"`。Resolver 无需捕获并转换异常。
+对于 Nest `HttpException`，Nest Boot 根据 `getStatus()` 返回的状态码，将对应的状态名称写入 `extensions.code`。例如，`NotFoundException` 对应 `NOT_FOUND`，`UnauthorizedException` 对应 `UNAUTHORIZED`。带有有效 `validationErrors` 的 400 异常保留字段错误详情，错误码为 `BAD_USER_INPUT`。
 
-省略 `errorCode` 时，GraphQL 使用 HTTP 状态名称。例如，`UnauthorizedException` 对应 `UNAUTHORIZED`，`ForbiddenException` 对应 `FORBIDDEN`。若客户端依赖这些通用码处理登录或权限，请省略自定义码。带有有效 `validationErrors` 的 400 异常始终使用 `BAD_USER_INPUT`，并保留字段错误详情。
+需要业务错误码时，从 `graphql` 导入 `GraphQLError`，在 Resolver 中抛出，或在应用的异常过滤器中返回。例如，`new GraphQLError("Project not found", { extensions: { code: "PROJECT_NOT_FOUND" } })` 会将业务码传给客户端。
 
-Resolver 抛出的 `GraphQLError` 会原样保留。执行阶段发生错误时（包括抛出 Nest HTTP 异常），GraphQL Yoga 默认返回 HTTP 200。Resolver 可以在 `GraphQLError` 上显式设置 `extensions.http.status` 来指定状态码。如果参数准备阶段在执行前拒绝请求，则使用下表中的状态码，错误显式指定的状态码优先。`@nest-boot/graphql` 提供以下错误类。
+Yoga 独立处理 HTTP 状态码。仅设置 `extensions.code` 为 `FORBIDDEN` 时，响应仍可能是 HTTP 200。要指定状态码，请设置 `extensions.http.status`。Yoga 会将 HTTP 元数据用于响应，并从 JSON 错误中移除它。若 Nest HTTP 异常在创建上下文或执行前准备参数时中止请求，Nest Boot 会将 `getStatus()` 返回的状态码传给 Yoga。字段执行阶段的错误通常返回 HTTP 200，包括部分字段成功的情况。
 
-| 错误类                        | `extensions.code`     | 对应 HTTP 语义                       |
-| ----------------------------- | --------------------- | ------------------------------------ |
-| `GraphQLBadUserInputError`    | `"BAD_USER_INPUT"`    | `400`（可选携带 `validationErrors`） |
-| `GraphQLUnauthenticatedError` | `"UNAUTHENTICATED"`   | `401`                                |
-| `GraphQLForbiddenError`       | `"FORBIDDEN"`         | `403`                                |
-| `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`                                |
+| `@nest-boot/graphql` 错误类   | `extensions.code`     | 显式 HTTP 状态码 |
+| ----------------------------- | --------------------- | ---------------- |
+| `GraphQLBadUserInputError`    | `"BAD_USER_INPUT"`    | 未指定           |
+| `GraphQLUnauthenticatedError` | `"UNAUTHENTICATED"`   | 未指定           |
+| `GraphQLForbiddenError`       | `"FORBIDDEN"`         | 未指定           |
+| `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`            |
 
 ### 配置 Resolver 类装饰器（`createDynamicResolver`）
 

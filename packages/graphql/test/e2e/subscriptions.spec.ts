@@ -67,9 +67,7 @@ describe("GraphQL over SSE", () => {
           throw new Error("internal details");
         }
         if (value === 2) {
-          return Promise.reject(
-            new NotFoundException("Missing", { errorCode: "ITEM_MISSING" }),
-          );
+          return Promise.reject(new NotFoundException("Missing"));
         }
         return value;
       },
@@ -199,7 +197,7 @@ describe("GraphQL over SSE", () => {
     }
   });
 
-  it("masks internal errors and preserves business codes without ending the stream", async () => {
+  it("masks internal errors and preserves Nest status names without ending the stream", async () => {
     const client = createClient({ url, retryAttempts: 0 });
     try {
       const events = client.iterate({ query: "subscription { values }" });
@@ -215,7 +213,7 @@ describe("GraphQL over SSE", () => {
       });
       expect(JSON.stringify(first)).not.toContain("internal details");
       expect((await events.next()).value).toMatchObject({
-        errors: [{ message: "Missing", extensions: { code: "ITEM_MISSING" } }],
+        errors: [{ message: "Missing", extensions: { code: "NOT_FOUND" } }],
       });
       expect((await events.next()).value).toEqual({ data: { values: 3 } });
       expect((await events.next()).done).toBe(true);

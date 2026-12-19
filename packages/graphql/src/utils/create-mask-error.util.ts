@@ -24,9 +24,6 @@ export function createMaskError(
         : maskError(error, INTERNAL_MESSAGE, false);
     }
     const { cause, nodes, path, source, positions } = error;
-    if (!path && !cause) {
-      return toGraphQLRequestError(error, debug);
-    }
     // A located resolver error may wrap a public GraphQLError with a private cause.
     if (
       resolverErrors.has(error) ||

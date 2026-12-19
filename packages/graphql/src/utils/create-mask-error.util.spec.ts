@@ -1,5 +1,6 @@
 import {
   HttpException,
+  HttpStatus,
   InternalServerErrorException,
   NotFoundException,
 } from "@nestjs/common";
@@ -10,9 +11,9 @@ import { createMaskError } from "./create-mask-error.util.js";
 
 it.each([
   {
-    cause: new NotFoundException("Missing", { errorCode: "ITEM_MISSING" }),
+    cause: new NotFoundException("Missing"),
     message: "Missing",
-    code: "ITEM_MISSING",
+    code: "NOT_FOUND",
   },
   {
     cause: new InternalServerErrorException("private details"),
@@ -47,7 +48,7 @@ it("distinguishes explicit resolver errors from identically worded serialization
   });
 });
 
-it("keeps Nest business codes and field paths without promoting event errors to HTTP failures", async () => {
+it("keeps Nest status names and field paths without promoting event errors to HTTP failures", async () => {
   await fc.assert(
     fc.property(
       fc.integer({ min: 400, max: 599 }),
@@ -56,9 +57,7 @@ it("keeps Nest business codes and field paths without promoting event errors to 
       (status, debug, index) => {
         const path = index === undefined ? undefined : ["orders", index, "id"];
         const mask = createMaskError(debug, new WeakSet());
-        const cause = new HttpException("Order failure", status, {
-          errorCode: "ORDER_FAILED",
-        });
+        const cause = new HttpException("Order failure", status);
         const error = new GraphQLError(cause.message, { cause, path });
         const result = mask(error);
         assert(result instanceof GraphQLError);
@@ -66,7 +65,7 @@ it("keeps Nest business codes and field paths without promoting event errors to 
           debug || status < 500 ? cause.message : "Internal server error",
         );
         expect(result.path).toEqual(path);
-        expect(result.extensions.code).toBe("ORDER_FAILED");
+        expect(result.extensions.code).toBe(HttpStatus[status]);
         expect(result.extensions).not.toHaveProperty("http");
         if (!debug) {
           expect(result.extensions).not.toHaveProperty("stack");
@@ -138,12 +137,11 @@ it("defers unexpected context errors to Yoga and preserves the status for Nest f
     message: "Internal server error",
     extensions: { code: "INTERNAL_SERVER_ERROR" },
   });
-  expect(
-    mask(new GraphQLError("Denied", { extensions: { code: "FORBIDDEN" } })),
-  ).toMatchObject({
-    message: "Denied",
-    extensions: { code: "FORBIDDEN", http: { status: 403 } },
+  const denied = new GraphQLError("Denied", {
+    extensions: { code: "FORBIDDEN" },
   });
+  expect(mask(denied)).toBe(denied);
+  expect(denied.extensions).toEqual({ code: "FORBIDDEN" });
   expect(mask(new NotFoundException("Missing"))).toMatchObject({
     message: "Missing",
     extensions: { code: "NOT_FOUND", http: { status: 404 } },

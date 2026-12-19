@@ -19,7 +19,7 @@ class RecordView {
 
   @Field(() => String, { nullable: true })
   get missing(): string | null {
-    throw new NotFoundException("Missing", { errorCode: "ITEM_GONE" });
+    throw new NotFoundException("Missing");
   }
 
   @Field(() => String, { name: "renamed", nullable: true })
@@ -91,7 +91,7 @@ it.each([false, true])(
           ...["missing", "renamed"].map((name) =>
             expect.objectContaining({
               path: ["record", name],
-              extensions: expect.objectContaining({ code: "ITEM_GONE" }),
+              extensions: expect.objectContaining({ code: "NOT_FOUND" }),
             }),
           ),
           expect.objectContaining({

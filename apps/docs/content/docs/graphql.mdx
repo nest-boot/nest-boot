@@ -106,7 +106,7 @@ for await (const event of events) {
 
 Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Yoga operation validation run when the subscription opens.
 
-If a subscription’s `resolve` callback throws or rejects, the GraphQL runtime formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream. A Nest HTTP exception keeps its business error code in that event. Once Yoga starts shutting down, a subscription still waiting for its context receives HTTP 503 without opening the source.
+If a subscription’s `resolve` callback throws or rejects, the GraphQL runtime formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream. A Nest HTTP exception in that event uses its HTTP status name as `extensions.code`. The stream has already started, so the HTTP status stays unchanged. Once Yoga starts shutting down, a subscription still waiting for its context receives HTTP 503 without opening the source.
 
 Use Yoga's `onExecute` and `onSubscribe` hooks for application plugins. Calling `setResultAndStopExecution` before the limiter skips both the reservation and resolver. For a subscription, Yoga sends the result once and completes without opening the source.
 
@@ -319,18 +319,18 @@ The same error mapping applies to property getters and the `context` factory. Yo
 
 With `debug: false`, Yoga masks unexpected errors in HTTP and SSE responses. Nest Boot also hides raw values in scalar serialization failures. Masked field errors retain their GraphQL path and available source locations. Request validation messages remain visible. When a resolver throws a GraphQL error with a private `cause`, its message and extensions remain public. Keep private details out of those fields.
 
-The built-in mapper translates a Nest `HttpException`'s `errorCode` to `extensions.code`. For example, when a service throws `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })`, the client receives `extensions.code: "PROJECT_NOT_FOUND"`. Resolvers can let the exception propagate.
+For a Nest `HttpException`, Nest Boot uses the name of the status returned by `getStatus()` as `extensions.code`. For example, `NotFoundException` produces `NOT_FOUND` and `UnauthorizedException` produces `UNAUTHORIZED`. A 400 exception with valid `validationErrors` keeps the field details and uses `BAD_USER_INPUT`.
 
-Omit `errorCode` to use the HTTP status name. For example, `UnauthorizedException` maps to `UNAUTHORIZED` and `ForbiddenException` maps to `FORBIDDEN`. Keep these defaults when clients use them for authentication or authorization. A 400 exception with valid `validationErrors` always uses `BAD_USER_INPUT` and retains its field details.
+For a domain code, import `GraphQLError` from `graphql` and throw it from a resolver or return it from an application exception filter. For example, `new GraphQLError("Project not found", { extensions: { code: "PROJECT_NOT_FOUND" } })` exposes the code to clients.
 
-Resolver errors that are already `GraphQLError` instances pass through unchanged. GraphQL Yoga normally responds with HTTP 200 for execution errors, including Nest HTTP exceptions. A resolver can override that status by setting `extensions.http.status` on a `GraphQLError`. If argument preparation rejects the operation before execution, the HTTP status below applies unless the error provides an explicit status. The following classes are available from `@nest-boot/graphql`.
+Yoga handles HTTP status independently of `extensions.code`. A code such as `FORBIDDEN` alone can accompany HTTP 200. Set `extensions.http.status` to request a specific status. Yoga uses the HTTP metadata for the response and omits it from the JSON error. When a Nest HTTP exception stops context creation or argument preparation before execution, Nest Boot supplies the status from `getStatus()`. Errors during field execution normally return HTTP 200, including when only part of the operation succeeds.
 
-| Class                         | `extensions.code`     | HTTP Status Equivalent                       |
-| ----------------------------- | --------------------- | -------------------------------------------- |
-| `GraphQLBadUserInputError`    | `"BAD_USER_INPUT"`    | `400` (includes optional `validationErrors`) |
-| `GraphQLUnauthenticatedError` | `"UNAUTHENTICATED"`   | `401`                                        |
-| `GraphQLForbiddenError`       | `"FORBIDDEN"`         | `403`                                        |
-| `GraphQLTooManyRequestsError` | `"TOO_MANY_REQUESTS"` | `429`                                        |
+| Error class from `@nest-boot/graphql` | `extensions.code`     | Explicit HTTP status |
+| ------------------------------------- | --------------------- | -------------------- |
+| `GraphQLBadUserInputError`            | `"BAD_USER_INPUT"`    | None                 |
+| `GraphQLUnauthenticatedError`         | `"UNAUTHENTICATED"`   | None                 |
+| `GraphQLForbiddenError`               | `"FORBIDDEN"`         | None                 |
+| `GraphQLTooManyRequestsError`         | `"TOO_MANY_REQUESTS"` | `429`                |
 
 ### Configuring Resolvers (`createDynamicResolver`)
 

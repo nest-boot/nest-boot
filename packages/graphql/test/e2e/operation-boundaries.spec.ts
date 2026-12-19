@@ -35,7 +35,7 @@ class Operations {
 
   @ResolveField(() => String, { nullable: true })
   missing(): string {
-    throw new NotFoundException("Missing", { errorCode: "ITEM_MISSING" });
+    throw new NotFoundException("Missing");
   }
 
   @Query(() => String)
@@ -64,9 +64,7 @@ class Operations {
   @Subscription(() => String)
   async *expired() {
     yield { expired: "ready" };
-    throw new UnauthorizedException("Please sign in", {
-      errorCode: "SESSION_EXPIRED",
-    });
+    throw new UnauthorizedException("Please sign in");
   }
 
   @Subscription(() => String, { nullable: true })
@@ -269,21 +267,35 @@ it.each([
     message: "Internal server error",
   },
   {
+    error: new GraphQLError("Public failure", {
+      extensions: { code: "INTERNAL_SERVER_ERROR" },
+    }),
+    status: 200,
+    code: "INTERNAL_SERVER_ERROR",
+    message: "Public failure",
+  },
+  {
     error: new GraphQLError("Denied", { extensions: { code: "FORBIDDEN" } }),
-    status: 403,
+    status: 200,
     code: "FORBIDDEN",
     message: "Denied",
   },
   {
-    error: new UnauthorizedException("Sign in", {
-      errorCode: "SESSION_REQUIRED",
+    error: new GraphQLError("Conflict", {
+      extensions: { code: "FORBIDDEN", http: { status: 409 } },
     }),
+    status: 409,
+    code: "FORBIDDEN",
+    message: "Conflict",
+  },
+  {
+    error: new UnauthorizedException("Sign in"),
     status: 401,
-    code: "SESSION_REQUIRED",
+    code: "UNAUTHORIZED",
     message: "Sign in",
   },
 ])(
-  "maps context failures consistently before execution ($status)",
+  "maps context failure $message consistently before execution ($status)",
   async ({ error, status, code, message }) => {
     const { app, send } = await start({
       context: async () => {
@@ -295,7 +307,9 @@ it.each([
       expect.soft(http.status).toBe(status);
       const result = { errors: [{ message, extensions: { code } }] };
       expect.soft(await http.json()).toEqual(result);
-      const event = await (await send(true)).text();
+      const response = await send(true);
+      expect.soft(response.status).toBe(status);
+      const event = await response.text();
       expect.soft(event).toContain(JSON.stringify(result));
       expect(event).toContain("event: complete");
       expect(open).not.toHaveBeenCalled();
@@ -337,7 +351,7 @@ it.each([
               }),
             }),
             expect.objectContaining({
-              extensions: expect.objectContaining({ code: "ITEM_MISSING" }),
+              extensions: expect.objectContaining({ code: "NOT_FOUND" }),
             }),
           ]),
         });
@@ -479,7 +493,7 @@ it("maps a Nest HTTP exception from the source into the final SSE error", async 
     expect(response.status).toBe(200);
     const body = await response.text();
     expect(body).toContain('"expired":"ready"');
-    expect(body).toContain('"code":"SESSION_EXPIRED"');
+    expect(body).toContain('"code":"UNAUTHORIZED"');
     expect(body).toContain('"message":"Please sign in"');
     expect(body).toContain("event: complete");
   } finally {

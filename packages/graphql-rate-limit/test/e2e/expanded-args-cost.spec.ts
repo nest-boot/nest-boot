@@ -401,13 +401,17 @@ it("prepares only selected fields and rejects a whole mutation before its first 
     prepare.mockRejectedValueOnce(
       new GraphQLBadUserInputError("Invalid saved filter"),
     );
-    await post(false).expect(400);
+    const invalid = await post(false).expect(200);
+    expect(invalid.body).toMatchObject({
+      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+    });
     prepare.mockRejectedValueOnce(new Error("private view details"));
-    const failed = await post(false);
+    const failed = await post(false).expect(500);
     expect(failed.body).toMatchObject({
       errors: [{ message: "Internal server error" }],
     });
     expect(adjust).toHaveBeenCalledOnce();
+    expect(write).toHaveBeenCalledOnce();
   } finally {
     await app.close();
   }

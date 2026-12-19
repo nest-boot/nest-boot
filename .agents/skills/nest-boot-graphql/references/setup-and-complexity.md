@@ -46,7 +46,7 @@ export class AppModule {}
 - The schema builder uses the static `complexity` of a single concrete object return type, including subscription results. Explicit field costs (even `0`) take precedence. Lists do not inherit item costs.
 - Use Yoga plugins for operations and Nest interceptors for individual resolvers. Nest Boot loads `plugins`, then singleton `@Plugin()` providers, then `@Plugin({ order: "last" })` providers such as the rate limiter.
 
-For a domain error, throw a Nest exception such as `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` in the service. GraphQL exposes `errorCode` as `extensions.code`. Omit it to keep the HTTP status name (e.g. `UNAUTHORIZED` or `FORBIDDEN`). Structured validation failures keep `BAD_USER_INPUT`.
+A Nest `HttpException` uses its HTTP status name as `extensions.code`, e.g. `NOT_FOUND`. Structured validation failures keep `BAD_USER_INPUT`. For a domain code, throw `new GraphQLError("Project not found", { extensions: { code: "PROJECT_NOT_FOUND" } })` from a resolver or return it from an application filter. Import `GraphQLError` from `graphql`. Yoga uses `extensions.http.status` for explicit HTTP status overrides. A GraphQL code alone never selects the status. Before execution, Nest HTTP exceptions supply the status from `getStatus()`.
 
 To extend the schema from a feature module, register a singleton provider extending `GraphQLSchemaTransformer`. Its `transform(schema)` method returns a schema or a promise. The framework awaits each transformer before calling the application’s `transformSchema`. Use `withFieldArgsTransform` on a mapped field to prepare arguments before its final resolver.
 
