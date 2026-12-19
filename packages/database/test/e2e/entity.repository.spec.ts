@@ -279,6 +279,27 @@ describe("EntityRepository request context integration", () => {
     }
   });
 
+  it("batches detached reads without returning or overwriting a managed entity", async () => {
+    const em = orm.em.fork();
+    const repo = new EntityRepository(em, TestEntity);
+    const managed = em.create(TestEntity, { label: "old" });
+    await em.persist(managed).flush();
+    await orm.em.fork().nativeUpdate(TestEntity, managed.id, { label: "new" });
+    const find = vi.spyOn(em, "find");
+
+    const [cached, fresh, duplicate] = await Promise.all([
+      repo.load(managed.id),
+      repo.load(managed.id, { disableIdentityMap: true }),
+      repo.loadOrFail(managed.id, { disableIdentityMap: true }),
+    ]);
+
+    expect(cached).toBe(managed);
+    expect(managed.label).toBe("old");
+    expect(fresh?.label).toBe("new");
+    expect(duplicate).toBe(fresh);
+    expect(find).toHaveBeenCalledTimes(1);
+  });
+
   it("hydrates identity-map references, skips missing references, and batches mixed lookups", async () => {
     const setupEm = orm.em.fork();
     const first = setupEm.create(TestEntity, { label: "ref-first" });
@@ -325,7 +346,7 @@ describe("EntityRepository request context integration", () => {
     expect(findSpy).toHaveBeenCalledExactlyOnceWith(
       TestEntity,
       { id: { $in: [second.id, MISSING_UUID] } },
-      { limit: 2 },
+      { limit: 2, disableIdentityMap: false },
     );
   });
 });

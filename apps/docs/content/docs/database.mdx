@@ -243,7 +243,7 @@ Inside `em.transactional(...)`, call the injected repository directly.
 
 `EntityRepository<T>` extends MikroORM's `SqlEntityRepository<T>` with:
 
-- `load(idOrEntity)` / `loadOrFail(idOrEntity)`: Batches concurrent primary-key lookups within the same tick per `(EntityManager, schema)` using DataLoader, checking the `UnitOfWork` identity map first. Returns `null` (or throws `NotFoundException` in `loadOrFail`) when missing or given a non-UUID string.
+- `load(idOrEntity, options?)` / `loadOrFail(idOrEntity, options?)`: Batches concurrent primary-key lookups within the same tick per `(EntityManager, schema)` using DataLoader, checking the `UnitOfWork` identity map first. Returns `null` (or throws `NotFoundException` in `loadOrFail`) when missing or given a non-UUID string. Pass `{ disableIdentityMap: true }` to read a fresh snapshot in a separate batch without reusing or overwriting managed entities. Concurrent reads still batch when the identity map is disabled globally.
 - `findOneOrFail(where, options?)`: Queries a single row and throws NestJS `NotFoundException` when absent.
 - `chunkById(where, { limit: 500 }, async (batch) => { ... })`: Iterates rows in bounded-memory keyset chunks (`WHERE id > lastId ORDER BY id ASC`).
 - `mixinLoadBy(EntityRepository<User>, "email")`: Adds DataLoader-batched `loadByEmail` and `loadByEmailOrFail` methods for columns that are globally unique within the active database scope.

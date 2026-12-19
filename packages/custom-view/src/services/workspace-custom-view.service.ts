@@ -42,7 +42,8 @@ export class WorkspaceCustomViewService {
     const { workspace, owner } = this.membership;
     return await this.cm.find(WorkspaceCustomViewConnection, args, {
       where: {
-        ...this.workspaceCustomViewRepository.visibleTo(workspace.id, owner.id),
+        workspace: workspace.id,
+        $or: [{ owner: owner.id }, { shared: true }],
         resourceType,
       },
     });
@@ -53,13 +54,18 @@ export class WorkspaceCustomViewService {
       this.customViewRegistryService.require("workspace", resourceType);
     }
     const { workspace, owner } = this.membership;
-    const view = await this.workspaceCustomViewRepository.loadVisible(
+    const view = await this.workspaceCustomViewRepository.load(
       this.customViewRegistryService.id(id),
-      workspace.id,
-      owner.id,
-      resourceType,
+      { disableIdentityMap: true },
     );
-    if (view && resourceType === undefined) {
+    if (
+      view?.workspace.id !== workspace.id ||
+      (!view.shared && view.owner.id !== owner.id) ||
+      (resourceType !== undefined && view.resourceType !== resourceType)
+    ) {
+      return null;
+    }
+    if (resourceType === undefined) {
       this.customViewRegistryService.require("workspace", view.resourceType);
     }
     return view;

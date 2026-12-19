@@ -228,7 +228,7 @@ describe("EntityRepository", () => {
     expect(mocks.find).toHaveBeenCalledWith(
       TestEntity,
       { id: { $in: [ID_1, ID_2, ID_3] } },
-      { limit: 3 },
+      { limit: 3, disableIdentityMap: false },
     );
   });
 
@@ -305,21 +305,24 @@ describe("EntityRepository", () => {
     await expect(repository.load(wrongEntity)).rejects.toThrow(ValidationError);
   });
 
-  it("falls back to super.findOne when disableIdentityMap is enabled in load", async () => {
-    const { em, mocks } = createEntityManager(["id"]);
+  it("still batches concurrent reads when the identity map is disabled globally", async () => {
+    const { em, mocks, getById } = createEntityManager(["id"]);
     (mocks as { config?: { get: (key: string) => unknown } }).config = {
       get: (key: string) => key === "disableIdentityMap",
     };
-    const entity = createEntity(ID_1, { name: "direct" });
-    mocks.findOne.mockResolvedValue(entity);
+    const entity = createEntity(ID_1);
+    mocks.find.mockResolvedValue([entity]);
     const repository = new EntityRepository(em, TestEntity);
 
-    await expect(repository.load(ID_1.toUpperCase())).resolves.toBe(entity);
-    expect(mocks.find).not.toHaveBeenCalled();
-    expect(mocks.findOne).toHaveBeenCalledWith(
+    await expect(
+      Promise.all([repository.load(ID_1), repository.load(ID_2)]),
+    ).resolves.toEqual([entity, null]);
+    expect(getById).not.toHaveBeenCalled();
+    expect(mocks.find).toHaveBeenCalledTimes(1);
+    expect(mocks.find).toHaveBeenCalledWith(
       TestEntity,
-      { id: ID_1 },
-      undefined,
+      { id: { $in: [ID_1, ID_2] } },
+      { limit: 2, disableIdentityMap: true },
     );
   });
 
@@ -454,7 +457,7 @@ describe("EntityRepository", () => {
     expect(mocks.find).toHaveBeenCalledWith(
       TestEntity,
       { id: { $in: [ID_1, ID_2] } },
-      { limit: 2 },
+      { limit: 2, disableIdentityMap: false },
     );
   });
 
@@ -525,13 +528,13 @@ describe("EntityRepository", () => {
       1,
       TestEntity,
       { id: { $in: [ID_1] } },
-      { schema: "tenant_a", limit: 1 },
+      { schema: "tenant_a", limit: 1, disableIdentityMap: false },
     );
     expect(mocks.find).toHaveBeenNthCalledWith(
       2,
       TestEntity,
       { id: { $in: [ID_1, ID_2] } },
-      { schema: "tenant_b", limit: 2 },
+      { schema: "tenant_b", limit: 2, disableIdentityMap: false },
     );
   });
 

@@ -42,12 +42,18 @@ export class UserCustomViewService {
     if (resourceType !== undefined) {
       this.customViewRegistryService.require("user", resourceType);
     }
-    const view = await this.userCustomViewRepository.loadVisible(
+    const user = this.user;
+    const view = await this.userCustomViewRepository.load(
       this.customViewRegistryService.id(id),
-      this.user.id,
-      resourceType,
+      { disableIdentityMap: true },
     );
-    if (view && resourceType === undefined) {
+    if (
+      view?.user.id !== user.id ||
+      (resourceType !== undefined && view.resourceType !== resourceType)
+    ) {
+      return null;
+    }
+    if (resourceType === undefined) {
       this.customViewRegistryService.require("user", view.resourceType);
     }
     return view;

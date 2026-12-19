@@ -243,7 +243,7 @@ MikroORM 负责创建仓储实例，Nest 通过工厂获取该实例。仓储中
 
 `EntityRepository<T>` 继承自 MikroORM `SqlEntityRepository<T>`，并额外内置：
 
-- `load(idOrEntity)` / `loadOrFail(idOrEntity)`：按 `(EntityManager, schema)` 维度在同一事件循环 tick 内使用 DataLoader 批量合并主键查询，并优先命中 `UnitOfWork` Identity Map。记录不存在或传入非 UUID 字符串时返回 `null`（`loadOrFail` 则抛出 `NotFoundException`）。
+- `load(idOrEntity, options?)` / `loadOrFail(idOrEntity, options?)`：按 `(EntityManager, schema)` 维度在同一事件循环 tick 内使用 DataLoader 批量合并主键查询，并优先命中 `UnitOfWork` Identity Map。记录不存在或传入非 UUID 字符串时返回 `null`（`loadOrFail` 则抛出 `NotFoundException`）。传入 `{ disableIdentityMap: true }` 可在独立批次中读取最新的数据库快照，不会复用或覆盖当前会话中的受管实体。全局关闭 Identity Map 时仍会合并并发读取。
 - `findOneOrFail(where, options?)`：查询单条记录，不存在时默认抛出 NestJS `NotFoundException`。
 - `chunkById(where, { limit: 500 }, async (batch) => { ... })`：采用游标键集分页（`WHERE id > lastId ORDER BY id ASC`）按固定内存上限分批遍历数据。
 - `mixinLoadBy(EntityRepository<User>, "email")`：为在当前数据库视图内全局唯一的单列生成支持 DataLoader 批处理的 `loadByEmail` 与 `loadByEmailOrFail` 方法。
