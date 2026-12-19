@@ -97,7 +97,7 @@ it("shares a transform across repeated selections but isolates concrete fields a
   });
   expect(await load(5)).toBe(true);
   expect(plan.getPrepared(info)).toEqual({ size: 10 });
-  EXECUTIONS.set(context, { cancelled: true });
+  EXECUTIONS.set(context, { closed: true });
   expect(await load(6)).toBe(false);
 });
 
@@ -135,6 +135,7 @@ it("copies nested input lists for a resolver without cloning object-valued enum 
   const info = {
     fieldNodes: [selection],
     fieldName: "search",
+    getAbortSignal: () => undefined,
     parentType,
   } as unknown as GraphQLResolveInfo;
   const context = {};

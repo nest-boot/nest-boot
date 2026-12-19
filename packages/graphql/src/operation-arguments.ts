@@ -98,7 +98,7 @@ export class OperationArguments {
         return prepare(args, { fieldNodes: nodes, variableValues });
       }),
     );
-    if (EXECUTIONS.get(context)?.cancelled) {
+    if (EXECUTIONS.get(context)?.closed) {
       return false;
     }
     entries.forEach((entry, index) => {

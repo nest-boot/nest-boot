@@ -20,7 +20,15 @@ export function createMaskError(
       return toGraphQLRequestError(error, debug);
     }
     const cause = error.cause ?? error;
-    if (error.path && cause instanceof HttpException) {
+    // A located resolver error may wrap a public GraphQLError with a private cause.
+    if (
+      resolverErrors.has(error) ||
+      (cause instanceof GraphQLError && resolverErrors.has(cause))
+    ) {
+      return error;
+    }
+    // Yoga locates field errors by path, but source failures only have operation nodes.
+    if (cause instanceof HttpException) {
       const mapped = toGraphQLError(cause, debug);
       return new GraphQLError(mapped.message, {
         nodes: error.nodes,
@@ -32,11 +40,7 @@ export function createMaskError(
       return error;
     }
     // GraphQL also reports scalar serialization failures as GraphQLErrors.
-    if (
-      error.path &&
-      !(cause instanceof GraphQLError && resolverErrors.has(cause)) &&
-      !error.extensions.code
-    ) {
+    if (error.path && !error.extensions.code) {
       return new GraphQLError("Internal server error", {
         path: error.path,
         nodes: error.nodes,

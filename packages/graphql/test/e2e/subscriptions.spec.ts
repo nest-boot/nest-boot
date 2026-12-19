@@ -385,6 +385,7 @@ it("closes a source that opens after application shutdown", async () => {
       return stream;
     }
   }
+
   const module = await Test.createTestingModule({
     imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
     providers: [DeferredResolver],
@@ -407,4 +408,72 @@ it("closes a source that opens after application shutdown", async () => {
   await vi.waitFor(() => {
     expect(source.listenerCount("change")).toBe(0);
   });
+});
+
+it("refuses a subscription still building its context when Yoga shuts down", async () => {
+  const gate = new EventEmitter();
+  const preparing = once(gate, "preparing");
+  const disposed = once(gate, "disposed");
+  const open = vi.fn();
+
+  @Resolver()
+  class Stream {
+    @Query(() => Int)
+    count() {
+      return 0;
+    }
+
+    @Subscription(() => Int)
+    watch() {
+      open();
+      return on(gate, "change");
+    }
+  }
+
+  const module = await Test.createTestingModule({
+    imports: [
+      GraphQLModule.forRoot({
+        autoSchemaFile: true,
+        context: async () => {
+          gate.emit("preparing");
+          await once(gate, "release");
+          return {};
+        },
+        plugins: [
+          {
+            onDispose() {
+              gate.emit("disposed");
+            },
+          },
+        ],
+      }),
+    ],
+    providers: [Stream],
+  }).compile();
+  const app = module.createNestApplication({ logger: false });
+  await app.listen(0, "127.0.0.1");
+  const controller = new AbortController();
+  const response = fetch((await app.getUrl()) + "/graphql", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "text/event-stream",
+      connection: "close",
+    },
+    body: JSON.stringify({ query: "subscription { watch }" }),
+    signal: controller.signal,
+  });
+  await preparing;
+  const closing = app.close();
+  try {
+    await disposed;
+    gate.emit("release");
+    const result = await response;
+    expect(open).not.toHaveBeenCalled();
+    expect(result.status).toBe(503);
+    expect(await result.text()).toContain("SERVICE_UNAVAILABLE");
+  } finally {
+    controller.abort();
+    await closing;
+  }
 });

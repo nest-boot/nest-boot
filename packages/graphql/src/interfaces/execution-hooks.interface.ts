@@ -13,6 +13,4 @@ export interface ExecutionHooks {
   onEvent?(info: GraphQLResolveInfo): Promise<void>;
   /** Supply a field's prepared arguments and completion callback, or skip it. */
   onField(info: GraphQLResolveInfo): FieldExecution | false;
-  /** Finalize this event and return its result extensions. */
-  onEventEnd?(failed: boolean): Promise<Record<string, unknown>>;
 }

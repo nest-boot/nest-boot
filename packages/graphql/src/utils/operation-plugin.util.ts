@@ -1,3 +1,4 @@
+import { ServiceUnavailableException } from "@nestjs/common";
 import type { Response } from "express";
 import { Kind, NoSchemaIntrospectionCustomRule } from "graphql";
 import { isAsyncIterable } from "graphql-yoga";
@@ -16,8 +17,10 @@ export function operationPlugin(options: GraphQLModuleOptions): GraphQLPlugin {
   const limit = options.maxRecursiveSelections;
   const rule = typeof limit === "number" ? limitSelections(limit) : undefined;
   const subscriptions = new Set<Response>();
+  let disposed = false;
   return {
     onDispose() {
+      disposed = true;
       for (const response of subscriptions) {
         response.end();
       }
@@ -30,23 +33,31 @@ export function operationPlugin(options: GraphQLModuleOptions): GraphQLPlugin {
         addValidationRule(rule);
       }
     },
-    onSubscribe({ context }) {
-      const settle = (failed: boolean) => {
-        const execution = EXECUTIONS.get(context);
-        if (!execution?.root) {
-          return;
-        }
-        execution.root = undefined;
-        return execution.hooks?.onEventEnd?.(failed);
+    onExecute({ context }) {
+      // A non-null failure can finish the operation before sibling fields resolve.
+      const finish = () => {
+        EXECUTIONS.set(context, { closed: true });
       };
+      return {
+        onExecuteDone({ result }) {
+          if (isAsyncIterable(result)) {
+            return { onEnd: finish };
+          }
+          finish();
+        },
+      };
+    },
+    onSubscribe({ context }) {
+      if (disposed) {
+        throw new ServiceUnavailableException();
+      }
       const cancel = () => {
         subscriptions.delete(context.res);
         const execution = EXECUTIONS.get(context);
         if (execution) {
-          execution.cancelled = true;
+          execution.closed = true;
           void execution.close?.();
         }
-        void settle(true);
       };
       subscriptions.add(context.res);
       EXECUTIONS.set(context, {});
@@ -57,13 +68,10 @@ export function operationPlugin(options: GraphQLModuleOptions): GraphQLPlugin {
       return {
         onSubscribeResult() {
           return {
-            async onNext({ result, setResult }) {
-              const extensions = await settle(!!result.errors?.length);
-              if (extensions) {
-                setResult({
-                  ...result,
-                  extensions: { ...result.extensions, ...extensions },
-                });
+            onNext() {
+              const execution = EXECUTIONS.get(context);
+              if (execution) {
+                execution.root = undefined;
               }
             },
           };

@@ -53,6 +53,22 @@ class Operations {
     throw new GraphQLError("Public explanation");
   }
 
+  @Query(() => String, { nullable: true })
+  domainFailure() {
+    throw new GraphQLError("Insufficient balance", {
+      cause: new Error("private details"),
+      extensions: { code: "INSUFFICIENT_BALANCE" },
+    });
+  }
+
+  @Subscription(() => String)
+  async *expired() {
+    yield { expired: "ready" };
+    throw new UnauthorizedException("Please sign in", {
+      errorCode: "SESSION_EXPIRED",
+    });
+  }
+
   @Subscription(() => String, { nullable: true })
   async *invalidEvent() {
     yield { invalidEvent: this.invalid() };
@@ -432,6 +448,40 @@ it("reports missing required variables to both HTTP and SSE", async () => {
       expect(text).toContain("$a");
       expect(text).not.toContain("private details");
     }
+  } finally {
+    await app.close();
+  }
+});
+
+it("keeps an explicit resolver error public without disclosing its cause", async () => {
+  const { app, send } = await start({});
+  try {
+    const body = await (await send(false, "{ domainFailure }")).text();
+    expect(body).not.toContain("private details");
+    expect(JSON.parse(body)).toMatchObject({
+      errors: [
+        {
+          message: "Insufficient balance",
+          path: ["domainFailure"],
+          extensions: { code: "INSUFFICIENT_BALANCE" },
+        },
+      ],
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+it("maps a Nest HTTP exception from the source into the final SSE error", async () => {
+  const { app, send } = await start({});
+  try {
+    const response = await send(true, "subscription { expired }");
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain('"expired":"ready"');
+    expect(body).toContain('"code":"SESSION_EXPIRED"');
+    expect(body).toContain('"message":"Please sign in"');
+    expect(body).toContain("event: complete");
   } finally {
     await app.close();
   }

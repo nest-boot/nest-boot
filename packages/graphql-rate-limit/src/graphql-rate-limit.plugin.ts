@@ -9,6 +9,7 @@ import {
 import { Inject, Logger } from "@nestjs/common";
 import {
   type ExecutionArgs,
+  type ExecutionResult,
   getOperationAST,
   getVariableValues,
   type GraphQLResolveInfo,
@@ -48,12 +49,8 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
     setExecutionHooks(context, { onField: current.onField });
     return {
       async onExecuteDone({ result, setResult }) {
-        if ("data" in result) {
-          const extensions = await current.settle(!!result.errors?.length);
-          setResult({
-            ...result,
-            extensions: { ...result.extensions, ...extensions },
-          });
+        if (!(Symbol.asyncIterator in result)) {
+          setResult(await current.settle(result));
         }
       },
     };
@@ -76,12 +73,20 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
         await event.reserve(info.variableValues);
       },
       onField: (info) => event?.onField(info) ?? false,
-      onEventEnd: async (failed) => {
-        const completed = event;
-        event = undefined;
-        return completed ? await completed.settle(failed) : {};
-      },
     });
+    return {
+      onSubscribeResult() {
+        return {
+          async onNext({ result, setResult }) {
+            const completed = event;
+            event = undefined;
+            if (completed) {
+              setResult(await completed.settle(result));
+            }
+          },
+        };
+      },
+    };
   };
 
   private plan(
@@ -143,6 +148,7 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
             checkLimit(cost.requestedQueryCost);
           }
 
+          context.request.signal.throwIfAborted();
           cost.throttleStatus = await this.storage.reserve(
             clientId,
             cost.requestedQueryCost,
@@ -158,7 +164,7 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
           return {
             args: fields.getPrepared(info),
             complete: (result: unknown, args: Record<string, unknown>) => {
-              if (closed || pricingFailed) {
+              if (closed || pricingFailed || context.request.signal.aborted) {
                 return;
               }
               try {
@@ -182,16 +188,24 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
             },
           };
         },
-        settle: async (failed: boolean) => {
+        settle: async (result: ExecutionResult) => {
           closed = true;
+          const settled = {
+            ...result,
+            extensions: { ...result.extensions, cost },
+          };
           if (!hasReservation()) {
-            return { cost };
+            return settled;
           }
 
           const reserved = cost.requestedQueryCost;
           cost.actualQueryCost = reserved;
-          if (failed || pricingFailed) {
-            return { cost };
+          if (
+            result.errors?.length ||
+            pricingFailed ||
+            context.request.signal.aborted
+          ) {
+            return settled;
           }
 
           if (measuredCost > reserved) {
@@ -211,7 +225,7 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
               );
             }
           }
-          return { cost };
+          return settled;
         },
       };
     };

@@ -106,7 +106,7 @@ for await (const event of events) {
 
 退出循环会取消当前订阅。建立订阅时会执行 HTTP 中间件、Nest 守卫和 Yoga 操作校验。
 
-订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，GraphQL 运行时会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。
+订阅的 `resolve` 回调抛出异常或返回的 Promise 被拒绝时，GraphQL 运行时会格式化当前事件的错误，订阅保持连接。若事件源在生成下一个值时抛出异常，服务端会发送最后一条 GraphQL 错误并结束订阅。若事件源抛出 Nest HTTP 异常，最后一条事件会保留业务错误码。Yoga 开始关停后，仍在等待上下文的订阅会收到 HTTP 503，不会打开事件源。
 
 业务插件使用 Yoga 的 `onExecute` 和 `onSubscribe` 钩子。在限流插件之前调用 `setResultAndStopExecution` 会跳过预扣和解析器执行。对订阅请求，Yoga 发送一次结果后结束连接，不打开事件源。
 
@@ -317,7 +317,7 @@ export class IssueResolver {
 
 属性 getter 和 `context` 工厂抛出的异常也遵循相同的转换规则。Yoga 在文档校验通过后创建应用上下文。上下文创建失败或订阅被拒绝时，可能在建立事件流前返回非 2xx 状态码。重连前应先检查响应状态。
 
-设置 `debug: false` 后，HTTP 和 SSE 在格式化响应时会隐藏操作钩子和序列化过程中的内部错误。Resolver 主动返回或抛出的 GraphQL 错误以及请求校验消息仍然可见。
+设置 `debug: false` 后，HTTP 和 SSE 在格式化响应时会隐藏操作钩子和序列化过程中的内部错误。请求校验消息仍然可见。即使 Resolver 抛出的 GraphQL 错误带有私有的 `cause`，客户端仍可看到错误消息和扩展字段，请勿在这些字段中放入敏感信息。
 
 内置转换逻辑将 Nest `HttpException` 的 `errorCode` 映射为 `extensions.code`。例如，Service 抛出 `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })` 后，客户端会收到 `extensions.code: "PROJECT_NOT_FOUND"`。Resolver 无需捕获并转换异常。
 
@@ -382,9 +382,11 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 
 查询和变更需先通过排在限流插件之前的 Yoga `onExecute` 钩子的检查。插件在解析字段前一次性预扣完整的预估成本。准备失败或额度不足时不扣费，变更中的第一项写入也不会执行。未启用限流时，参数转换仍在解析对应字段时执行。
 
+若客户端在准备参数期间断开连接，服务端不会发起预扣，也不会调用对应的 Resolver。已经发出的预扣请求可以完成，成功扣除的额度会保留。操作结束后，已开始执行的 Resolver 可以完成，但不会再根据返回结果启动新的子字段解析。
+
 每次查询、变更和每个订阅事件都以各自的预扣额度为扣费上限。执行成功后，插件把未使用的额度退回原账户。若结算成本高于预估值，插件会在警告日志中记录这两个值，保留预扣时的扣费和余额，不再补扣。`extensions.cost.actualQueryCost` 表示退款后实际扣除的点数。
 
-执行出错时，即使只有部分字段失败，也保留预扣额度。若结算时估算器出错或退款失败，插件会记录错误并按预扣额度报告成本。插件不会重试退款，业务结果和订阅连接不受影响。
+普通业务插件处理结果后，限流插件在 `onExecuteDone` 中结算查询和变更，在 `onNext` 中逐条结算订阅事件。结果中含有错误时，即使只有部分字段失败，也保留预扣额度。若结算时估算器出错或退款失败，插件会记录错误并按预扣额度报告成本。插件不会重试退款，业务结果和订阅连接不受影响。
 
 框架先加载 `plugins` 中的插件，再加载单例 `@Plugin()` 提供者，最后加载标记了 `@Plugin({ order: "last" })` 的提供者。通过 `useExisting` 注册的别名不会重复执行。限流器属于最后一组，因此普通插件可以在预扣前拒绝请求或直接返回缓存结果。
 

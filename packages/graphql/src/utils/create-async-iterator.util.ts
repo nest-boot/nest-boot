@@ -38,7 +38,7 @@ export async function createAsyncIterator<T>(
   const execution = context && EXECUTIONS.get(context);
   if (execution) {
     execution.close = close;
-    if (execution.cancelled) {
+    if (execution.closed) {
       await close();
     }
   }

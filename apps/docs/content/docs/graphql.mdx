@@ -106,7 +106,7 @@ for await (const event of events) {
 
 Exiting the loop cancels the subscription. HTTP middleware, Nest guards, and Yoga operation validation run when the subscription opens.
 
-If a subscription’s `resolve` callback throws or rejects, the GraphQL runtime formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream.
+If a subscription’s `resolve` callback throws or rejects, the GraphQL runtime formats the error for that event. The stream stays open. If the event source throws while producing the next value, the server sends a final GraphQL error and completes the stream. A Nest HTTP exception keeps its business error code in that event. Once Yoga starts shutting down, a subscription still waiting for its context receives HTTP 503 without opening the source.
 
 Use Yoga's `onExecute` and `onSubscribe` hooks for application plugins. Calling `setResultAndStopExecution` before the limiter skips both the reservation and resolver. For a subscription, Yoga sends the result once and completes without opening the source.
 
@@ -317,7 +317,7 @@ export class IssueResolver {
 
 The same error mapping applies to property getters and the `context` factory. Yoga creates the application context after document validation. A failed context or rejected subscription can return a non-2xx status before the stream opens. Check the status before reconnecting.
 
-With `debug: false`, Yoga masks internal operation hook and serialization failures. Explicit GraphQL errors from resolvers and request validation messages remain visible.
+With `debug: false`, Yoga masks internal operation hook and serialization failures. Request validation messages remain visible. When a resolver throws a GraphQL error with a private `cause`, its message and extensions remain public. Keep private details out of those fields.
 
 The built-in mapper translates a Nest `HttpException`'s `errorCode` to `extensions.code`. For example, when a service throws `new NotFoundException("Project not found", { errorCode: "PROJECT_NOT_FOUND" })`, the client receives `extensions.code: "PROJECT_NOT_FOUND"`. Resolvers can let the exception propagate.
 
@@ -382,9 +382,11 @@ The limiter checks the original selection against `maxComplexity` before loading
 
 Queries and mutations reserve points only after earlier Yoga `onExecute` hooks succeed. The limiter reserves the full estimate once before resolving any fields. Failed preparation or admission spends no points and prevents even the first write in a mutation. Without the limiter, transforms run when their fields resolve.
 
+A disconnect during argument preparation prevents the reservation and resolver call. An in-flight debit can still complete and is retained. Once an operation ends, pending resolvers may finish but their results cannot start new child fields.
+
 The reservation is the maximum charge for a query, mutation or individual subscription event. On success, the limiter refunds unused points to the original bucket. If the measured cost exceeds the estimate, the limiter logs both values as a warning and keeps the original charge and balance. `extensions.cost.actualQueryCost` reports the points charged after refunds.
 
-Execution errors, including partial failures, retain the reservation. If pricing or a refund fails during settlement, the limiter logs the error and reports the reserved cost. It preserves the result and keeps subscriptions open without retrying the refund.
+The limiter settles queries and mutations in `onExecuteDone` and each subscription event in `onNext`, after regular application plugins have processed the result. Errors in that result, including partial failures, retain the reservation. If pricing or a refund fails during settlement, the limiter logs the error and reports the reserved cost. It preserves the result and keeps subscriptions open without retrying the refund.
 
 Nest Boot loads entries in `plugins` first, then singleton `@Plugin()` providers, then providers marked with `@Plugin({ order: "last" })`. A `useExisting` alias does not run a plugin twice. The limiter belongs to the last group so regular plugins can reject a request or serve cached data before any debit.
 

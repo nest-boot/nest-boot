@@ -84,14 +84,14 @@ export function prepareQuerySchema(
 
     const execute = withErrors(async (source, args, context, info) => {
       const execution = EXECUTIONS.get(context as object);
-      if (execution?.cancelled) {
+      if (execution?.closed) {
         return null;
       }
       const hooks = execution?.hooks;
       if (execution && subscriptionRoot && hooks?.onEvent) {
         execution.root = info.path;
         await hooks.onEvent(info);
-        if (execution?.cancelled) {
+        if (execution?.closed) {
           return null;
         }
       }
@@ -111,7 +111,11 @@ export function prepareQuerySchema(
       }
       const expanded =
         invocation?.args ?? (prepare ? await prepare(args, info, field) : args);
-      if (prepare && execution?.cancelled) {
+      if (
+        prepare &&
+        (EXECUTIONS.get(context as object)?.closed ||
+          info.getAbortSignal()?.aborted)
+      ) {
         return null;
       }
       const result: unknown = await resolve(source, expanded, context, info);
