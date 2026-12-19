@@ -2,7 +2,6 @@ import "reflect-metadata";
 
 export { Args } from "./decorators/args.decorator.js";
 export { ArgsType } from "./decorators/args-type.decorator.js";
-export { Complexity } from "./decorators/complexity.decorator.js";
 export { Context } from "./decorators/context.decorator.js";
 export { Directive } from "./decorators/directive.decorator.js";
 export { Extensions } from "./decorators/extensions.decorator.js";
@@ -70,6 +69,7 @@ export { CONTEXT } from "./tokens.js";
 export type { ArgsOptions } from "./types/args-options.type.js";
 export type { ArrayElement } from "./types/array-element.type.js";
 export type { BaseTypeOptions } from "./types/base-type-options.type.js";
+export type { Complexity } from "./types/complexity.type.js";
 export type { ComplexityEstimator } from "./types/complexity-estimator.type.js";
 export type { DateScalarMode } from "./types/date-scalar-mode.type.js";
 export type { Enhancer } from "./types/enhancer.type.js";

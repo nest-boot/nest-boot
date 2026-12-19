@@ -1,6 +1,6 @@
 import type { Abstract } from "@nestjs/common";
 
-import type { Complexity } from "../decorators/complexity.decorator.js";
+import type { Complexity } from "../types/complexity.type.js";
 
 /**
  * Interface defining options that can be passed to `@ObjectType()` decorator

@@ -3,7 +3,7 @@ title: "GraphQL"
 description: "Build code-first GraphQL Yoga + GraphQL.js 17 + Express 5 GraphQL APIs with automatic complexity estimation, leaky-bucket rate limiting, and structured operation logging."
 ---
 
-`@nest-boot/graphql` builds a code-first schema and serves it with GraphQL Yoga and GraphQL.js 17 on Express 5. It provides automatic static field-complexity estimation, built-in error mapping, and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
+`@nest-boot/graphql` builds a code-first schema and serves it with GraphQL Yoga and GraphQL.js 17 on Express 5. It provides object and field complexity defaults, built-in error mapping, and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
 
 ## Installation
 
@@ -432,9 +432,9 @@ Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds
 
 The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 
-Import `Complexity` from `@nest-boot/graphql`. Use `@ObjectType({ complexity: 5 })` or `@Complexity(5)` on a class to set the default cost of fields that return a single object of that type. Subclasses inherit this default. Price list fields separately.
+Use `@ObjectType({ complexity: 5 })` on a class to set the default cost of fields that return a single object of that type. Subclasses inherit this default. Price list fields separately.
 
-The `complexity` option on `@Field`, `@ResolveField`, `@Query`, `@Mutation` and `@Subscription` is equivalent to applying `@Complexity(cost)` to that field. An explicit cost overrides the object default. A number prices the field itself. Setting it to `0` still counts children and the mutation base cost.
+Set `complexity` on `@Field`, `@ResolveField`, `@Query`, `@Mutation` or `@Subscription` to override the object default. For a field shared by both inputs to `IntersectionType(A, B)`, the field options come from `A`. If `A` omits the cost, the usual defaults apply. A number prices the field itself. Setting it to `0` still counts children and the mutation base cost.
 
 To price arguments, pass an estimator. During reservation, use the prepared `args` and include `childComplexity` in the returned cost. During settlement, use `resolved.result` to price only the current field. Children settle separately. Use `defineComplexity(ReturnType, estimator)` to reuse an estimator with an inferred result type.
 

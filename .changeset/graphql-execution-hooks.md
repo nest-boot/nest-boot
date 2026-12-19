@@ -3,7 +3,7 @@
 "@nest-boot/graphql-rate-limit": minor
 ---
 
-Replace `ResolverDecoratorHost` and its request hook types with Yoga plugins for operations and Nest interceptors for resolvers. Register plugins as singletons. The schema builder now applies static field costs even when using `GraphQLSchemaFactory.create()` directly.
+Replace `ResolverDecoratorHost` and its request hook types with Yoga plugins for operations and Nest interceptors for resolvers. Register plugins as singletons. The schema builder now applies field costs even when using `GraphQLSchemaFactory.create()` directly.
 
 Upgrade both packages together. GraphQL shares prepared arguments between resolvers and the rate limiter for estimation and settlement.
 

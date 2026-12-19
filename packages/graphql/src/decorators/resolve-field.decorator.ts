@@ -18,7 +18,6 @@ import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.js";
 import type { TypeOptions } from "../types/type-options.type.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
-import { Complexity } from "./complexity.decorator.js";
 
 interface ResolveFieldDecorator {
   (options?: ResolveFieldOptions): MethodDecorator;
@@ -64,9 +63,6 @@ export const ResolveField: ResolveFieldDecorator = (
         ? { name: propertyName }
         : {};
 
-    if (options.complexity !== undefined) {
-      Complexity(options.complexity)(target, key);
-    }
     LazyMetadataStorage.store(target.constructor, () => {
       let typeOptions: TypeOptions,
         typeFn: ((type?: any) => GqlTypeReference) | undefined;
@@ -95,6 +91,7 @@ export const ResolveField: ResolveFieldDecorator = (
         typeOptions,
         description: options.description,
         deprecationReason: options.deprecationReason,
+        complexity: options.complexity,
       });
     });
   };

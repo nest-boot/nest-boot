@@ -1,7 +1,6 @@
 import { expectTypeOf } from "vitest";
 
 import {
-  Complexity,
   defineComplexity,
   Field,
   ID,
@@ -30,9 +29,8 @@ describe("decorator complexity types", () => {
     );
     Query(() => Book, { complexity: bookComplexity });
     ObjectType({ complexity: bookComplexity });
-    Complexity(bookComplexity);
     // @ts-expect-error Costs are numbers or estimators.
-    Complexity({ value: 5 });
+    ObjectType({ complexity: { value: 5 } });
 
     const booksComplexity = defineComplexity([Book], ({ resolved }) => {
       expectTypeOf(resolved?.result).toEqualTypeOf<Book[] | null | undefined>();

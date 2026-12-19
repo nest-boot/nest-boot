@@ -3,7 +3,7 @@ title: "GraphQL"
 description: "基于 GraphQL Yoga、GraphQL.js 17 与 Express 5 构建代码优先（Code-First）的 GraphQL API，内置静态复杂度估算、漏桶速率限制与结构化操作日志。"
 ---
 
-`@nest-boot/graphql` 以代码优先的方式构建 Schema，并通过 Express 5 上的 GraphQL Yoga 和 GraphQL.js 17 提供服务。模块支持自动返回类型复杂度估算、内置异常转换以及用于隔离修饰 Resolver 的 `createDynamicResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
+`@nest-boot/graphql` 以代码优先的方式构建 Schema，并通过 Express 5 上的 GraphQL Yoga 和 GraphQL.js 17 提供服务。模块支持对象和字段的复杂度默认值、内置异常转换以及用于隔离修饰 Resolver 的 `createDynamicResolver`。可搭配 `@nest-boot/graphql-rate-limit` 实现 Shopify 风格的漏桶复杂度限流，搭配 `@nest-boot/graphql-logger` 记录结构化操作日志，并使用 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 实现游标分页。
 
 ## 安装
 
@@ -432,9 +432,9 @@ GraphQL 在每轮参数准备或复杂度分析中最多访问 10,000 个字段�
 
 限流器按 GraphQL 执行规则合并响应键相同的选中字段。重复片段只计费一次，不同别名分别计费。`@skip` 和 `@include` 使用本次请求的变量值及默认值。对于接口和联合类型，限流器分别计算每种具体实现的完整选择集成本，按最高总额预扣。例如，两种实现的两个字段分别耗费 20、5 分和 5、20 分，子字段预扣 25 分。执行成功后按实际返回的类型和已解析字段结算。
 
-从 `@nest-boot/graphql` 导入 `Complexity`。在对象类上使用 `@ObjectType({ complexity: 5 })` 或 `@Complexity(5)`，可为返回单个该对象的字段设置默认成本。子类会继承默认值。列表字段需要单独定价。
+使用 `@ObjectType({ complexity: 5 })` 为返回该类型单个对象的字段设置默认成本。子类会继承默认值。列表字段需要单独定价。
 
-`@Field`、`@ResolveField`、`@Query`、`@Mutation` 和 `@Subscription` 的 `complexity` 选项与字段上的 `@Complexity(cost)` 等效。显式成本优先于类型默认值。数字表示字段自身成本，设置为 `0` 时仍会计算子字段和 Mutation 基础成本。
+在 `@Field`、`@ResolveField`、`@Query`、`@Mutation` 或 `@Subscription` 上设置 `complexity` 可覆盖类型默认值。`IntersectionType(A, B)` 的同名字段沿用 `A` 的复杂度设置，若 `A` 未指定成本，则按通常的默认规则计费。数字表示字段自身成本，设置为 `0` 时仍会计算子字段和 Mutation 基础成本。
 
 需要按参数计费时，传入估算函数。预扣阶段使用展开后的 `args`，并在返回值中计入 `childComplexity`。结算阶段可通过 `resolved.result` 读取实际结果，此时只计算当前字段，子字段会单独结算。可用 `defineComplexity(ReturnType, estimator)` 复用带类型推断的估算函数。
 

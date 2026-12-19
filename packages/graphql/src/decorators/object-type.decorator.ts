@@ -6,7 +6,6 @@ import type { ObjectTypeOptions } from "../interfaces/object-type-options.interf
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
 import { addClassTypeMetadata } from "../utils/add-class-type-metadata.util.js";
-import { Complexity } from "./complexity.decorator.js";
 
 /**
  * Decorator that marks a class as a GraphQL type.
@@ -24,9 +23,6 @@ export function ObjectType<Result = unknown>(
     : [undefined, nameOrOptions];
 
   return (target) => {
-    if (options.complexity !== undefined) {
-      Complexity(options.complexity)(target);
-    }
     const parentType = TypeMetadataStorage.getObjectTypeMetadataByTarget(
       Object.getPrototypeOf(target),
     );
@@ -37,6 +33,7 @@ export function ObjectType<Result = unknown>(
       description: parentType?.inheritDescription
         ? (options.description ?? parentType?.description)
         : options.description,
+      complexity: options.complexity ?? parentType?.complexity,
       interfaces: options.implements,
       isAbstract: options.isAbstract,
       inheritDescription: options.inheritDescription,

@@ -1,6 +1,5 @@
 import {
   Args,
-  Complexity,
   Field,
   GraphQLModule,
   ID,
@@ -52,8 +51,7 @@ class MutationPayload {
   details!: MutationDetails;
 }
 
-@Complexity(5)
-@ObjectType()
+@ObjectType({ complexity: 5 })
 class ReportSummary {
   @Field(() => String, { complexity: 2 })
   title!: string;
@@ -145,10 +143,10 @@ class TestResolver {
     return true;
   }
 
-  @Mutation(() => Boolean)
-  @Complexity(({ args, resolved }) =>
-    resolved ? 2 : 2 * (args.weight as number),
-  )
+  @Mutation(() => Boolean, {
+    complexity: ({ args, resolved }) =>
+      resolved ? 2 : 2 * (args.weight as number),
+  })
   updateWithWeight(
     @Args("weight", { type: () => Int }) _weight: number,
   ): boolean {

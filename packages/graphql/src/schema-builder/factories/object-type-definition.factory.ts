@@ -26,7 +26,10 @@ export class ObjectTypeDefinitionFactory {
         metadata.name,
         metadata.directives,
       ),
-      extensions: metadata.extensions,
+      extensions:
+        metadata.complexity === undefined
+          ? metadata.extensions
+          : { ...metadata.extensions, complexity: metadata.complexity },
       ...this.outputFieldsFactory.create(metadata, options),
     });
     setTypeTarget(type, metadata.target);

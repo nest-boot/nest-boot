@@ -1,19 +1,23 @@
 import { getNullableType, type GraphQLOutputType, isObjectType } from "graphql";
 
+import type { PropertyMetadata } from "../interfaces/property-metadata.interface.js";
+
 /**
- * Inherit only the cost of a single object, never the cost of a list's items.
- * @param type - Resolved output type.
- * @param extensions - Merged field and resolver extensions.
- * @returns Extensions for the executable field.
+ * Inherit the cost of a single object only when the field has no explicit cost.
+ * @param type Resolved output type, including list and nullability wrappers.
+ * @param field Merged field or operation metadata.
+ * @returns Field extensions for the executable schema.
  */
 export function getFieldExtensions(
   type: GraphQLOutputType,
-  extensions?: Record<string, unknown>,
+  field: Pick<PropertyMetadata, "complexity" | "extensions">,
 ) {
   const output = getNullableType(type);
-  if (extensions?.complexity !== undefined || !isObjectType(output)) {
-    return extensions;
-  }
-  const { complexity } = output.extensions;
-  return complexity === undefined ? extensions : { ...extensions, complexity };
+  const complexity =
+    field.complexity ??
+    field.extensions?.complexity ??
+    (isObjectType(output) ? output.extensions.complexity : undefined);
+  return complexity === undefined
+    ? field.extensions
+    : { ...field.extensions, complexity };
 }

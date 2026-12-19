@@ -21,7 +21,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
     /* typescript */ `
       @ObjectType()
       class User {
-        static readonly complexity = 4;
+        static readonly category = "users";
 
         @Field(() => String)
         name!: string;

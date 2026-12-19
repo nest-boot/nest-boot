@@ -103,7 +103,7 @@ export class RootTypeFactory {
             type,
             handler.directives,
           ),
-          extensions: getFieldExtensions(type, handler.extensions),
+          extensions: getFieldExtensions(type, handler),
         };
       });
     return fieldConfigMap;

@@ -112,7 +112,7 @@ await app.listen(configService.getNumber("PORT", 3000));
 | `@nest-boot/database`           | [数据库持久化](/docs/database)                              | MikroORM 7.2、UUIDv7 `BaseEntity`、`EntityRepository`、PostgreSQL RLS、实体 Mixin 与 `nb database` CLI |
 | `@nest-boot/database-crypt`     | [数据库持久化](/docs/database#encrypted-properties)         | 基于 AES-256-GCM 的 `@EncryptedProperty()` 透明列加密                                                  |
 | `@nest-boot/validator`          | [数据校验](/docs/validator)                                 | Zod v4 DTO 校验（`@ZodField`、`@ZodObject`、`ZodPartialType`、`toZodSchema`）                          |
-| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | GraphQL Yoga Code-First GraphQL、静态复杂度估算、标准错误类与动态 Resolver                          |
+| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | GraphQL Yoga Code-First GraphQL、字段默认成本、错误转换与动态 Resolver                                 |
 | `@nest-boot/graphql-connection` | [GraphQL 游标分页](/docs/graphql-connection)                | `snake_case` `ConnectionBuilder` 游标分页、MongoDB 风格过滤、搜索语法与独立有界 `Count`                |
 | `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql#query-complexity-and-rate-limiting) | 查询复杂度预算与漏桶限流（支持内存与 Redis 驱动）                                                      |
 | `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | 自动将 GraphQL 操作元数据（`id`、`name`、`type`）绑定至请求日志                                        |

@@ -8,7 +8,6 @@ import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.js";
 import type { WithComplexity } from "../types/with-complexity.type.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
-import { Complexity } from "./complexity.decorator.js";
 
 interface FieldDecorator {
   (): PropertyDecorator & MethodDecorator;
@@ -40,9 +39,6 @@ export const Field: FieldDecorator = (
     descriptor?: PropertyDescriptor,
   ) => {
     const propertyKey = String(key);
-    if (options.complexity !== undefined) {
-      Complexity(options.complexity)(prototype, propertyKey);
-    }
     const applyMetadataFn = () => {
       if (Reflect.getOwnMetadata(HIDE_FIELD_METADATA, prototype, propertyKey)) {
         return;
@@ -68,6 +64,7 @@ export const Field: FieldDecorator = (
         target: prototype.constructor,
         description: options.description,
         deprecationReason: options.deprecationReason,
+        complexity: options.complexity,
       });
 
       if (isResolver) {
@@ -76,6 +73,7 @@ export const Field: FieldDecorator = (
           methodName: propertyKey,
           schemaName: options.name ?? propertyKey,
           target: prototype.constructor,
+          complexity: options.complexity,
         });
       }
     };
