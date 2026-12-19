@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-generated-empty-object-type -- MikroORM QueryOrderMap resolves its fields only after the entity generic is supplied. */
 import {
+  type Dictionary,
+  type EntityClass,
   type EntityManager,
   type EntityMetadata,
   type FilterQuery,
@@ -13,7 +15,7 @@ import {
   type Reference,
   ReferenceKind,
 } from "@mikro-orm/core";
-import { SqlEntityRepository } from "@mikro-orm/sql";
+import { type SqlEntityManager, SqlEntityRepository } from "@mikro-orm/sql";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
@@ -40,7 +42,7 @@ function lookupKey(value: LoadableScalar) {
 
 /**
  * Generic custom MikroORM SQL repository for {@link BaseEntity} subclasses with
- * contextual DataLoader batching for unique field lookups and keyset-paginated chunk iteration.
+ * contextual DataLoader batching for scalar field lookups and keyset-paginated chunk iteration.
  * @template Entity - The `BaseEntity` subclass managed by this repository.
  */
 export class EntityRepository<
@@ -72,17 +74,7 @@ export class EntityRepository<
     Loaded<Entity> | null
   >(async (em, property, values, schema) => {
     const unique = new Map(values.map((value) => [lookupKey(value), value]));
-    // Let the database check visibility even when MikroORM already manages the entity.
-    const rows = await em.find(
-      this.entityName,
-      { [property]: { $in: [...unique.values()] } } as FilterQuery<Entity>,
-      {
-        ...(schema !== undefined ? { schema } : {}),
-        ...(property === "id"
-          ? { limit: unique.size }
-          : { populate: [property as never] }),
-      },
-    );
+    const rows = await this.#findBy(em, property, [...unique.values()], schema);
     const removed = em.getUnitOfWork().getRemoveStack();
     const entities = new Map<ReturnType<typeof lookupKey>, Loaded<Entity>>();
     for (const row of rows) {
@@ -93,16 +85,55 @@ export class EntityRepository<
         property === "id"
           ? row.id.toLowerCase()
           : lookupKey(Reflect.get(row, property) as LoadableScalar);
-      const previous = entities.get(key);
-      if (previous && previous !== row) {
-        throw new Error(
-          `loadBy expected at most one ${this.getEntityName()} per "${property}" value, but found multiple records.`,
-        );
-      }
       entities.set(key, row);
     }
     return values.map((value) => entities.get(lookupKey(value)) ?? null);
   });
+
+  async #findBy(
+    em: SqlEntityManager,
+    property: string,
+    values: LoadableScalar[],
+    schema: string | undefined,
+  ) {
+    const where = { [property]: { $in: values } };
+    const options = schema !== undefined ? { schema } : {};
+    if (property === "id") {
+      return await em.find(this.entityName, where as FilterQuery<Entity>, {
+        ...options,
+        limit: values.length,
+      });
+    }
+
+    const populate = [property as never];
+    if (values.length === 1) {
+      return await em.find(this.entityName, where as FilterQuery<Entity>, {
+        ...options,
+        populate,
+        orderBy: { id: QueryOrder.ASC } as QueryOrderMap<Entity>,
+        limit: 1,
+      });
+    }
+
+    // Rank visible IDs before hydration so eager joins cannot truncate groups.
+    const ids = em
+      .createQueryBuilder<Dictionary>(this.entityName as EntityClass<Entity>)
+      .withSchema(schema)
+      .select("id")
+      .distinctOn(property)
+      .where(where)
+      .orderBy({ [property]: QueryOrder.ASC, id: QueryOrder.ASC })
+      .limit(values.length);
+    await ids.applyFilters();
+    return await em.find(
+      this.entityName,
+      { id: { $in: ids } } as FilterQuery<Entity>,
+      {
+        ...options,
+        populate,
+      },
+    );
+  }
 
   #primaryKey(input: IdOrEntity<Entity>): string {
     if (typeof input === "object" && input !== null) {
@@ -136,7 +167,7 @@ export class EntityRepository<
   }
 
   /**
-   * Batches lookups by a scalar property unique within the current database scope.
+   * Batches scalar lookups, taking the lowest visible ID for each value.
    * @template Key - Entity property name.
    * @param property - Mapped scalar field.
    * @param value - Non-null value of the selected field.
@@ -190,7 +221,7 @@ export class EntityRepository<
   }
 
   /**
-   * Loads by a unique scalar field, failing if missing.
+   * Loads the lowest visible ID matching a scalar field, failing if missing.
    * @template Key - Entity property name.
    * @param property - Mapped scalar field.
    * @param value - Non-null value of the selected field.

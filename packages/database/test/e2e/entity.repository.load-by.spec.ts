@@ -18,6 +18,9 @@ class AccountItem extends BaseEntity {
   @Property({ type: t.text, unique: true })
   code!: string;
 
+  @Property({ type: t.text, nullable: true })
+  groupName?: string;
+
   @Property({ type: t.text, unique: true, lazy: true })
   secretToken!: string;
 }
@@ -41,8 +44,9 @@ describe("EntityRepository.loadBy integration", () => {
   let app: Awaited<
     ReturnType<ReturnType<typeof Test.createTestingModule>["compile"]>
   >;
-  let orm: MikroORM;
+  let orm: MikroORM<PgliteDriver>;
   let repository: AccountItemRepository;
+  const selects: string[] = [];
 
   beforeAll(async () => {
     app = await Test.createTestingModule({
@@ -51,6 +55,12 @@ describe("EntityRepository.loadBy integration", () => {
           driver: PgliteDriver,
           dbName: "memory://",
           entities: [],
+          onQuery(sql) {
+            if (/^select/i.test(sql)) {
+              selects.push(sql);
+            }
+            return sql;
+          },
         }),
         AccountItemModule,
       ],
@@ -63,6 +73,15 @@ describe("EntityRepository.loadBy integration", () => {
 
     const em = orm.em.fork();
     em.persist([
+      ...[4, 3, 2, 1].map((n) =>
+        em.create(AccountItem, {
+          id: `01945000-0000-7000-8000-00000000000${n}`,
+          email: `group${n}@example.com`,
+          code: `G-${n}`,
+          groupName: n % 2 ? "odd" : "even",
+          secretToken: `T-${n}`,
+        }),
+      ),
       em.create(AccountItem, {
         email: "alice@example.com",
         code: "C-1",
@@ -80,6 +99,60 @@ describe("EntityRepository.loadBy integration", () => {
   afterAll(async () => {
     await app.close();
   });
+
+  it("selects the lowest visible ID per value in one statement and restores input order", async () => {
+    const em = orm.em.fork();
+    const repo = new AccountItemRepository(em, AccountItem);
+    selects.length = 0;
+    const results = await Promise.all([
+      repo.loadBy("groupName", "odd"),
+      repo.loadBy("groupName", "absent"),
+      repo.loadByOrFail("groupName", "even"),
+      repo.loadByOrFail("groupName", "odd"),
+    ]);
+    expect(results.map((row) => row?.code ?? null)).toEqual([
+      "G-1",
+      null,
+      "G-2",
+      "G-1",
+    ]);
+    expect(results[0]).toBe(results[3]);
+    expect(selects).toHaveLength(1);
+    expect(selects[0]).toMatch(/distinct on/i);
+
+    em.addFilter({
+      name: "visibility",
+      entity: AccountItem,
+      cond: { code: { $ne: "G-1" } },
+      default: true,
+    });
+    const filtered = await Promise.all(
+      ["even", "odd"].map((group) => repo.loadByOrFail("groupName", group)),
+    );
+    expect(filtered.map((row) => row.code)).toEqual(["G-2", "G-3"]);
+  });
+
+  it.each([false, true])(
+    "returns the lowest ID for a single value with disableIdentityMap=%s",
+    async (disabled) => {
+      const previous = orm.config.get("disableIdentityMap");
+      orm.config.set("disableIdentityMap", disabled);
+      try {
+        const repo = new AccountItemRepository(orm.em.fork(), AccountItem);
+        selects.length = 0;
+        const results = await Promise.all([
+          repo.loadBy("groupName", "odd"),
+          repo.loadByOrFail("groupName", "odd"),
+        ]);
+        expect(results.map((row) => row?.code)).toEqual(["G-1", "G-1"]);
+        expect(selects).toHaveLength(disabled ? 2 : 1);
+        expect(selects[0]).not.toMatch(/distinct on/i);
+        expect(selects[0]).toMatch(/order by .*id.* asc limit/i);
+      } finally {
+        orm.config.set("disableIdentityMap", previous);
+      }
+    },
+  );
 
   it("batches concurrent loadBy lookups within a request and isolates concurrent requests", async () => {
     const runLookup = async (emails: string[], codes: string[]) =>

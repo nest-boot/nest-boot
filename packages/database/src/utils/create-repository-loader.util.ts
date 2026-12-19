@@ -1,4 +1,5 @@
-import type { EntityManager, SessionContext } from "@mikro-orm/core";
+import type { SessionContext } from "@mikro-orm/core";
+import type { SqlEntityManager } from "@mikro-orm/sql";
 import DataLoader from "dataloader";
 
 /**
@@ -10,14 +11,14 @@ import DataLoader from "dataloader";
  */
 export function createRepositoryLoader<Key, Value>(
   batch: (
-    em: EntityManager,
+    em: SqlEntityManager,
     property: string,
     keys: readonly Key[],
     schema: string | undefined,
   ) => Promise<Value[]>,
 ) {
   const loaders = new WeakMap<
-    EntityManager,
+    SqlEntityManager,
     {
       session: SessionContext | undefined;
       schema: string | undefined;
@@ -26,7 +27,7 @@ export function createRepositoryLoader<Key, Value>(
   >();
 
   return (
-    em: EntityManager,
+    em: SqlEntityManager,
     property: string,
     key: Key,
     entitySchema?: string,

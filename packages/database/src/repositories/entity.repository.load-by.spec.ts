@@ -95,45 +95,21 @@ describe("EntityRepository.loadBy", () => {
       1,
       TestUser,
       { email: { $in: ["alice@example.com"] } },
-      { populate: ["email"] },
+      { populate: ["email"], orderBy: { id: "ASC" }, limit: 1 },
     );
     expect(mocks.find).toHaveBeenNthCalledWith(
       2,
       SecondUser,
       { email: { $in: ["bob@example.com"] } },
-      { populate: ["email"] },
+      { populate: ["email"], orderBy: { id: "ASC" }, limit: 1 },
     );
   });
 
-  it("restores input order and deduplicates repeated scalar and Date keys", async () => {
+  it("deduplicates distinct Date instances with the same timestamp", async () => {
     const { em, mocks } = createEntityManager();
     const ts = new Date("2026-12-03T12:00:00.000Z");
     const u1 = createUser(ID_1, { email: "a@example.com", verifiedAt: ts });
-    const u2 = createUser(ID_2, { email: "b@example.com" });
-
-    mocks.find.mockResolvedValue([u2, u1]);
-
     const repo = new EntityRepository(em, TestUser);
-
-    const byEmail = await Promise.all([
-      repo.loadBy("email", "a@example.com"),
-      repo.loadBy("email", "b@example.com"),
-      repo.loadBy("email", "a@example.com"),
-      repo.loadBy("email", "missing@example.com"),
-    ]);
-
-    expect(byEmail).toEqual([u1, u2, u1, null]);
-    expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
-      TestUser,
-      {
-        email: {
-          $in: ["a@example.com", "b@example.com", "missing@example.com"],
-        },
-      },
-      { populate: ["email"] },
-    );
-
-    mocks.find.mockClear();
     mocks.find.mockResolvedValue([u1]);
 
     const tsCopy = new Date(ts.getTime());
@@ -178,9 +154,8 @@ describe("EntityRepository.loadBy", () => {
     root.mocks.getContext.mockImplementation(() => activeCtx);
 
     const tenantAUser = createUser(ID_1, { email: "shared@example.com" });
-    const removedAUser = createUser(ID_2, { email: "removed@example.com" });
-    ctxA.removeStack.add(removedAUser);
-    ctxA.mocks.find.mockResolvedValue([tenantAUser, removedAUser]);
+    ctxA.removeStack.add(tenantAUser);
+    ctxA.mocks.find.mockResolvedValue([tenantAUser]);
 
     const tenantBUser = createUser(ID_2, { email: "shared@example.com" });
     ctxB.mocks.find.mockResolvedValue([tenantBUser]);
@@ -188,42 +163,22 @@ describe("EntityRepository.loadBy", () => {
     const repo = new EntityRepository(root.em, TestUser);
 
     (ctxA.mocks as { schema?: string }).schema = "tenant_a";
-    const batchA1 = repo.loadBy("email", "shared@example.com");
-    const batchA2 = repo.loadBy("email", "removed@example.com");
+    const batchA = repo.loadBy("email", "shared@example.com");
 
     activeCtx = ctxB.em;
     (ctxB.mocks as { schema?: string }).schema = "tenant_b";
     const batchB = repo.loadBy("email", "shared@example.com");
 
-    await expect(Promise.all([batchA1, batchA2, batchB])).resolves.toEqual([
-      tenantAUser,
+    await expect(Promise.all([batchA, batchB])).resolves.toEqual([
       null,
       tenantBUser,
     ]);
     expect(ctxA.mocks.find).toHaveBeenCalledWith(
       TestUser,
-      { email: { $in: ["shared@example.com", "removed@example.com"] } },
-      { schema: "tenant_a", populate: ["email"] },
+      { email: { $in: ["shared@example.com"] } },
+      expect.objectContaining({ schema: "tenant_a" }),
     );
   });
-
-  it.each([true, false])(
-    "rejects ambiguous matches with disableIdentityMap=%s",
-    async (disabled) => {
-      const dupCtx = createEntityManager();
-      dupCtx.mocks.config.get.mockImplementation(
-        (key) => key === "disableIdentityMap" && disabled,
-      );
-      dupCtx.mocks.find.mockResolvedValue([
-        createUser(ID_1, { email: "dup@example.com" }),
-        createUser(ID_2, { email: "dup@example.com" }),
-      ]);
-      const dupRepo = new EntityRepository(dupCtx.em, TestUser);
-      await expect(dupRepo.loadBy("email", "dup@example.com")).rejects.toThrow(
-        'loadBy expected at most one TestUser per "email" value, but found multiple records.',
-      );
-    },
-  );
 
   it("rejects unmapped properties before querying", async () => {
     const unmappedSetup = createEntityManager(["id"]);
@@ -243,7 +198,7 @@ describe("EntityRepository.loadBy", () => {
     expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
       TestUser,
       { email: { $in: [user.email] } },
-      { populate: ["email"] },
+      { populate: ["email"], orderBy: { id: "ASC" }, limit: 1 },
     );
     await expect(read).resolves.toBe(user);
   });

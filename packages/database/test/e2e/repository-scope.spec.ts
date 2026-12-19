@@ -48,18 +48,25 @@ describe("Repository database session boundaries", () => {
   it("captures the default schema for primary and property lookups", async () => {
     const em = orm.em.fork();
     const repo = new EntityRepository(em, TestEntity);
-    const original = [repo.load(id), repo.loadBy("label", "visible")];
+    const original = [
+      repo.load(id),
+      repo.loadBy("label", "visible"),
+      repo.loadBy("label", "tenant"),
+    ];
     em.schema = "tenant";
     const rows = await Promise.all([
       ...original,
       repo.load(id),
       repo.loadBy("label", "tenant"),
+      repo.loadBy("label", "visible"),
     ]);
     expect(rows.map((row) => row?.label)).toEqual([
       "visible",
       "visible",
+      undefined,
       "tenant",
       "tenant",
+      undefined,
     ]);
   });
 
@@ -83,6 +90,12 @@ describe("Repository database session boundaries", () => {
     const entity = await em.findOneOrFail(TestEntity, id);
     em.setSessionContext(session("hidden"));
     await expect(repo.load(id)).resolves.toBeNull();
+    await expect(
+      Promise.all([
+        repo.loadBy("label", "visible"),
+        repo.loadBy("label", "hidden"),
+      ]),
+    ).resolves.toEqual([null, null]);
     em.setSessionContext(session("visible"));
     await expect(repo.load(id)).resolves.toBe(entity);
   });

@@ -246,7 +246,9 @@ MikroORM 负责创建仓储实例，Nest 通过工厂获取该实例。仓储中
 - `load(idOrEntity)` / `loadOrFail(idOrEntity)`：在相同的 `EntityManager`、数据库会话和 Schema 内合并同一轮主键查询。每批都通过数据库查询检查行可见性，MikroORM 仍会复用可见行对应的托管实例。记录不存在或传入非 UUID 字符串时返回 `null`（`loadOrFail` 则抛出 `NotFoundException`）。
 - `findOneOrFail(where, options?)`：查询单条记录，不存在时默认抛出 NestJS `NotFoundException`。
 - `chunkById(where, { limit: 500 }, async (batch) => { ... })`：采用游标键集分页（`WHERE id > lastId ORDER BY id ASC`）按固定内存上限分批遍历数据。
-- `loadBy("email", email)` / `loadByOrFail("email", email)` 按当前作用域内唯一的标量字段批量查询。TypeScript 根据字段名推断非空值类型，支持日期，排除关系、集合和方法。不同字段分别合并查询。同一个值匹配到多条记录时会抛出异常。设置 `disableIdentityMap: true` 时，每次调用都会立即查询。`loadBy("id", id)` 与 `load(id)` 共用同一批次，后者也接受实体实例。组合条件请使用 `findOne({ workspace, slug })`。
+- `loadBy("status", status)` / `loadByOrFail("status", status)` 按标量字段查询，返回当前可见记录中 `id` 最小的一条。无匹配时，前者返回 `null`，后者默认抛出 `NotFoundException`。TypeScript 根据字段名推断非空值类型，支持日期，排除关系、集合和方法。`loadBy("id", id)` 与 `load(id)` 共用同一批次。
+
+同一字段的多个不同值通过 PostgreSQL `DISTINCT ON` 在一条 SQL 中分别选出最小的 `id`。单值查询使用 `ORDER BY id ASC LIMIT 1`。设置 `disableIdentityMap: true` 时，每次调用立即查询。对于频繁按非唯一字段查询的大表，可根据执行计划考虑建立联合索引，例如 `(status, id)`。需要组合条件时请使用 `findOne({ workspace, slug })`。
 
 切换身份前，先等待 `load()` 和 `loadBy()` 完成。批量读取会使用入队时的 Schema。如果派发时或返回结果前发现管理器或会话已更换，旧批次会被拒绝。手动切换权限时，用 `em.fork({ session })` 取得独立的工作单元。
 
