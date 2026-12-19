@@ -1,7 +1,6 @@
 import {
   Args,
   Field,
-  type FieldComplexityEstimatorArgs,
   GraphQLModule,
   ID,
   InputType,
@@ -13,8 +12,6 @@ import {
 } from "@nest-boot/graphql";
 import { type DynamicModule, type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-
-import { Complexity } from "../src/decorators/index.js";
 
 @InputType()
 class SkillOwnerInput {
@@ -54,30 +51,23 @@ class MutationPayload {
   details!: MutationDetails;
 }
 
-@ObjectType()
+@ObjectType({ complexity: 5 })
 class ReportSummary {
-  static readonly complexity = 5;
-
   @Field(() => String, { complexity: 2 })
   title!: string;
 }
 
-@ObjectType()
+@ObjectType<WeightedSummary>({
+  complexity: ({ args, childComplexity, resolved }) =>
+    args.weighted === true
+      ? resolved
+        ? (resolved.result?.title.length ?? 0)
+        : 5 + childComplexity
+      : undefined,
+})
 class WeightedSummary {
   @Field(() => String, { complexity: 2 })
   title!: string;
-
-  static complexity({
-    args,
-    childComplexity,
-    resolved,
-  }: FieldComplexityEstimatorArgs<WeightedSummary>): number | undefined {
-    if (args.weighted === true) {
-      return resolved
-        ? (resolved.result?.title.length ?? 0)
-        : 5 + childComplexity;
-    }
-  }
 }
 
 @Resolver()
@@ -153,9 +143,11 @@ class TestResolver {
     return true;
   }
 
-  @Mutation(() => Boolean, { complexity: 9 })
-  @Complexity({ value: 2, multipliers: ["weight"] })
-  updateWithDirective(
+  @Mutation(() => Boolean, {
+    complexity: ({ args, resolved }) =>
+      resolved ? 2 : 2 * (args.weight as number),
+  })
+  updateWithWeight(
     @Args("weight", { type: () => Int }) _weight: number,
   ): boolean {
     return true;

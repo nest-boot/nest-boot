@@ -2,7 +2,6 @@ import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
   Args,
   Field,
-  type FieldComplexityEstimatorArgs,
   GraphQLModule,
   GraphQLSchemaTransformer,
   ID,
@@ -24,18 +23,13 @@ import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 import { sseEvents } from "../sse-events.fixture.js";
 
-@ObjectType()
+@ObjectType({
+  complexity: ({ args, childComplexity, resolved }) =>
+    (args.factor as number) * (resolved ? 1 : childComplexity),
+})
 class Summary {
   @Field(() => String, { complexity: 2 })
   title!: string;
-
-  static complexity({
-    args,
-    childComplexity,
-    resolved,
-  }: FieldComplexityEstimatorArgs<Summary>) {
-    return (args.factor as number) * (resolved ? 1 : childComplexity);
-  }
 }
 
 const write = vi.fn();

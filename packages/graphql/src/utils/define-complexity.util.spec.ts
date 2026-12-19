@@ -6,6 +6,7 @@ import {
   ID,
   Int,
   Mutation,
+  ObjectType,
   Query,
   ResolveField,
 } from "../index.js";
@@ -27,6 +28,14 @@ describe("decorator complexity types", () => {
       },
     );
     Query(() => Book, { complexity: bookComplexity });
+    ObjectType({ complexity: bookComplexity })(Book);
+    class Author {
+      name!: string;
+    }
+    // @ts-expect-error The estimator expects a Book, not an Author.
+    ObjectType("Author", { complexity: bookComplexity })(Author);
+    // @ts-expect-error Costs are numbers or estimators.
+    ObjectType({ complexity: { value: 5 } });
 
     const booksComplexity = defineComplexity([Book], ({ resolved }) => {
       expectTypeOf(resolved?.result).toEqualTypeOf<Book[] | null | undefined>();

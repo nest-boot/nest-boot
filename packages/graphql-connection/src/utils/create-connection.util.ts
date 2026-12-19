@@ -1,9 +1,5 @@
 import type { EntityClass, FilterQuery } from "@mikro-orm/core";
-import {
-  type ComplexityEstimator,
-  Field,
-  ObjectType,
-} from "@nest-boot/graphql";
+import { Field, ObjectType } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 import { pluralize } from "inflection";
 import type { ZodType } from "zod";
@@ -41,9 +37,7 @@ export function createConnection<Entity extends object>(
   EdgeClass: Type<EdgeInterface<Entity>>,
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
   filterQuerySchema: ZodType<FilterQuery<Entity>>,
-): Type<ConnectionInterface<Entity>> & {
-  readonly complexity: ComplexityEstimator;
-} {
+): Type<ConnectionInterface<Entity>> {
   const pluralizeEntityName = pluralize(entityName);
 
   @Reflect.metadata(GRAPHQL_CONNECTION_METADATA, {
@@ -53,14 +47,13 @@ export function createConnection<Entity extends object>(
   } satisfies ConnectionMetadata<Entity>)
   @ObjectType(`${entityName}Connection`, {
     isAbstract: true,
+    complexity: createConnectionComplexity({
+      fieldOptionsMap,
+      filterQuerySchema,
+    }),
     description: `An auto-generated type for paginating through multiple ${pluralizeEntityName}.`,
   })
   class Connection implements ConnectionInterface<Entity> {
-    static readonly complexity = createConnectionComplexity({
-      fieldOptionsMap,
-      filterQuerySchema,
-    });
-
     @Field(() => [EdgeClass], {
       complexity: 0,
       description: `A list of edges.`,

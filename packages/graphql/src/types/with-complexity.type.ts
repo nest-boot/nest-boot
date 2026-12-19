@@ -1,7 +1,7 @@
-import type { ComplexityCallback } from "./complexity-callback.type.js";
+import type { Complexity } from "./complexity.type.js";
 
 export type WithComplexity<Options, Result> = Options extends unknown
   ? Omit<Options, "complexity"> & {
-      complexity?: number | ComplexityCallback<Result>;
+      complexity?: Complexity<Result>;
     }
   : never;

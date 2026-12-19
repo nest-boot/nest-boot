@@ -42,8 +42,7 @@
   },
   "dependencies": {
     "@isaacs/ttlcache": "^2.1.5",
-    "@nest-boot/common": "workspace:^",
-    "es-toolkit": "^1.53.2"
+    "@nest-boot/common": "workspace:^"
   },
   "devDependencies": {
     "@graphql-tools/utils": "^12.1.0",

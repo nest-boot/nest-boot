@@ -3,7 +3,7 @@ title: "GraphQL"
 description: "Build code-first GraphQL Yoga + GraphQL.js 17 + Express 5 GraphQL APIs with automatic complexity estimation, leaky-bucket rate limiting, and structured operation logging."
 ---
 
-`@nest-boot/graphql` builds a code-first schema and serves it with GraphQL Yoga and GraphQL.js 17 on Express 5. It provides automatic static field-complexity estimation, built-in error mapping, and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
+`@nest-boot/graphql` builds a code-first schema and serves it with GraphQL Yoga and GraphQL.js 17 on Express 5. It provides object and field complexity defaults, built-in error mapping, and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
 
 ## Installation
 
@@ -116,7 +116,7 @@ Yoga pauses pulls from the async iterator when the HTTP output buffer fills. It 
 
 Use a Nest interceptor to instrument individual resolvers. For nested fields, enable `"interceptors"` in `fieldResolverEnhancers`.
 
-With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. The subscription uses its return type’s static `complexity` unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
+With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. A subscription returning one object inherits its `@ObjectType({ complexity })` default unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
 
 ## Schema Modeling
 
@@ -432,14 +432,13 @@ Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds
 
 The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 
-You can customize costs on non-connection fields with `@Field(() => ..., { complexity: ({ args, childComplexity }) => ... })`, the `@Complexity({ value: 5, multipliers: ["limit"] })` directive decorator from `@nest-boot/graphql-rate-limit`, or `defineComplexity(ReturnTypeClass, estimator)` from `@nest-boot/graphql`.
+Use `@ObjectType({ complexity: 5 })` on a class to set the default cost of fields that return a single object of that type. Subclasses inherit the nearest declared default, even through an undecorated base class. Price list fields separately. Use the typed `complexity` option for pricing. GraphQL ignores the `complexity` key in `@Extensions()` and preserves other extension data.
 
-When building a field that returns a single object, `GraphQLSchemaFactory.create()` uses the return class’s static `complexity` as the default. An explicit field cost, including `0`, takes precedence. List fields do not inherit the item cost.
+Set `complexity` on `@Field`, `@ResolveField`, `@Query`, `@Mutation` or `@Subscription` to override the object default. For a field shared by both inputs to `IntersectionType(A, B)`, the field options come from `A`. If `A` omits the cost, the usual defaults apply. A number prices the field itself. Setting it to `0` still counts children and the mutation base cost.
 
-> **Critical Rules for Connections & List Queries**:
->
-> 1. **Never put `@Complexity` on a `Connection` query or `@ResolveField`**: `ConnectionBuilder` already attaches a specialized pre-execution reservation and post-execution edge-count settlement estimator via `defineComplexity`. Adding `@Complexity` overrides that estimator and breaks unused-edge refunds.
-> 2. **Never nest 1:N `Connection` fields inside list queries**: Querying `comments(first: 20)` inside `issues(first: 30)` multiplies the inner connection reservation by `30` and immediately exceeds `maxComplexity: 1000` (`TOO_MANY_REQUESTS`). Always fetch 1:N sub-connections on single-resource detail views.
+To price arguments, pass an estimator. During reservation, use the prepared `args` and include `childComplexity` in the returned cost. During settlement, use `resolved.result` to price only the current field. Children settle separately. Use `defineComplexity(ReturnType, estimator)` to reuse an estimator with an inferred result type.
+
+`Connection` and `Count` already declare estimators. Overriding them replaces their built-in filter, pagination or refund logic. Nesting `comments(first: 20)` inside `issues(first: 30)` multiplies the inner connection estimate by 30. When nearing the budget, load comments on the detail page instead.
 
 ### `extensions.cost` Response Envelope
 

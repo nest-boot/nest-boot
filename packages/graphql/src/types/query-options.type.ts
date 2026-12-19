@@ -1,5 +1,5 @@
 import type { BaseTypeOptions } from "./base-type-options.type.js";
-import type { ComplexityCallback } from "./complexity-callback.type.js";
+import type { Complexity } from "./complexity.type.js";
 
 /**
  * Interface defining options that can be passed to `@Query()` decorator.
@@ -20,5 +20,5 @@ export type QueryOptions<T = any, Result = unknown> = BaseTypeOptions<T> & {
   /**
    * Query complexity options.
    */
-  complexity?: number | ComplexityCallback<Result>;
+  complexity?: Complexity<Result>;
 };

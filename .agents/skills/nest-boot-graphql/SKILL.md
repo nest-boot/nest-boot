@@ -15,7 +15,7 @@ description: Design, expose, query, and review GraphQL schemas, resolvers, curso
 
 - Share a `ConnectionBuilder` definition between the connection and its standalone `Count` query. Pass the same visibility predicate to `cm.find` and `cm.count`. Return count precision because a capped result is a lower bound.
 - Request one of `first` or `last` (1–100). Use structured `filter` variables for programmatic filters and `query` for human search input.
-- With `GraphQLRateLimitModule`, a connection reserves `2 + filterCost + limit * (1 + childComplexity)`. A nested connection on 30 parents multiplies its cost by 30. Move expensive child lists to detail views to stay under the default 1,000-point limit. Declare list costs explicitly because lists do not inherit the item's static complexity.
+- With `GraphQLRateLimitModule`, a connection reserves `2 + filterCost + limit * (1 + childComplexity)`. A nested connection on 30 parents multiplies its cost by 30. Move expensive child lists to detail views to stay under the default 1,000-point limit. Price lists explicitly. Only single objects inherit the `@ObjectType({ complexity })` default.
 - Prepare transformed arguments before any mutation writes, even when rate limiting is disabled. With rate limiting, each accepted subscription event reserves independently. Success refunds unused capacity. Failure or interruption retains the reservation.
 
 ## Errors and subscriptions
