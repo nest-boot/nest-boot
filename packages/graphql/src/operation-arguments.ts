@@ -165,17 +165,29 @@ export class OperationArguments {
             continue;
           }
           const target = getNamedType(field.type);
-          const childComplexity = isCompositeType(target)
-            ? price(target, group)
-            : 0;
-          if (!estimateField && !field.extensions[PREPARED_ARGS_EXTENSION]) {
+          const composite = isCompositeType(target);
+          if (
+            !estimateField &&
+            !composite &&
+            !field.extensions[PREPARED_ARGS_EXTENSION]
+          ) {
             continue;
           }
-          const args = this.get(
-            field,
-            group.map(({ node }) => node),
-            variables,
-          );
+          let args: Args;
+          try {
+            args = this.get(
+              field,
+              group.map(({ node }) => node),
+              variables,
+            );
+          } catch (error) {
+            // Yoga reports argument coercion errors at the field's actual response path.
+            if (error instanceof GraphQLError) {
+              continue;
+            }
+            throw error;
+          }
+          const childComplexity = composite ? price(target, group) : 0;
           total +=
             estimateField?.(
               { type, field, args, childComplexity },
@@ -201,20 +213,22 @@ export class OperationArguments {
     nodes: readonly FieldNode[],
     variables: VariableValues,
   ): Args {
-    const node = nodes[0];
     const prepare = field.extensions[PREPARED_ARGS_EXTENSION] as
       | Prepare
       | undefined;
-    if (prepare) {
-      const key = this.selectionKey(field, nodes);
-      const entry = this.selections.get(key);
-      if (!entry) {
-        this.selections.set(key, { nodes, field, prepare });
-      } else if (entry.args) {
-        return entry.args;
-      }
+    if (!prepare) {
+      return getArgumentValues(field, nodes[0], variables);
     }
-    return getArgumentValues(field, node, variables);
+    const key = this.selectionKey(field, nodes);
+    const entry = this.selections.get(key);
+    if (entry?.args) {
+      return entry.args;
+    }
+    const args = getArgumentValues(field, nodes[0], variables);
+    if (!entry) {
+      this.selections.set(key, { nodes, field, prepare });
+    }
+    return args;
   }
 
   /**

@@ -395,6 +395,8 @@ The limiter checks the original selection against `maxComplexity` before loading
 
 Queries and mutations reserve points only after earlier Yoga `onExecute` hooks succeed. The limiter reserves the full estimate once before resolving any fields. Failed preparation or admission spends no points and prevents even the first write in a mutation.
 
+If a variable fails coercion, Yoga rejects the operation before any resolver runs. If a valid variable cannot be used at a particular field (for example, an explicit `null` for `$id: ID = "backup"` passed to `id: ID!`), GraphQL skips preparation and pricing for that field and its descendants. Yoga reports the error at the field path during execution. Earlier mutation writes can still take effect. Use `$id: ID! = "backup"` to reject explicit nulls before execution while keeping the default for omitted values.
+
 A disconnect during argument preparation prevents the reservation and resolver call. An in-flight debit can still complete and is retained. Once an operation ends, pending resolvers may finish but their results cannot start new child fields.
 
 The reservation is the maximum charge for a query, mutation or individual subscription event. On success, the limiter refunds unused points to the original bucket. If the measured cost exceeds the estimate, the limiter logs both values as a warning and keeps the original charge and balance. `extensions.cost.actualQueryCost` reports the points charged after refunds.

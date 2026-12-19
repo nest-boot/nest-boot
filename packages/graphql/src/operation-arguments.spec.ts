@@ -222,3 +222,26 @@ it("shares prepared arguments only across identical ordered field selections", a
     { numRuns: 30, examples: [[reordered]] },
   );
 });
+
+it("does not register or price a transform when its own arguments cannot be coerced", () => {
+  const schema = buildSchema("type Query { score(factor: Int!): Int }");
+  const query = schema.getQueryType();
+  assert(query);
+  query.getFields().score.extensions = { [PREPARED_ARGS_EXTENSION]: vi.fn() };
+  const document = parse("query ($factor: Int = 1) { score(factor: $factor) }");
+  const operation = document.definitions[0];
+  assert(operation.kind === Kind.OPERATION_DEFINITION);
+  const { variableValues } = getVariableValues(
+    schema,
+    operation.variableDefinitions ?? [],
+    { factor: null },
+  );
+  assert(variableValues);
+  const plan = new OperationArguments();
+  const estimate = vi.fn(() => 5);
+  expect(
+    plan.analyze(schema, document, operation, variableValues, estimate),
+  ).toBe(0);
+  expect(estimate).not.toHaveBeenCalled();
+  expect(plan.required).toBe(false);
+});
