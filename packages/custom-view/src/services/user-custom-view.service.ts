@@ -12,6 +12,7 @@ import type { CreateUserCustomViewInput } from "../dtos/create-user-custom-view.
 import type { UpdateUserCustomViewInput } from "../dtos/update-user-custom-view.input.js";
 import { UserCustomViewConnection } from "../dtos/user-custom-view.connection.js";
 import type { UserCustomViewConnectionArgs } from "../dtos/user-custom-view-connection.args.js";
+import type { UserCustomView } from "../entities/user-custom-view.entity.js";
 import { UserCustomViewRepository } from "../repositories/user-custom-view.repository.js";
 import { CustomViewRegistryService } from "./custom-view-registry.service.js";
 
@@ -38,16 +39,21 @@ export class UserCustomViewService {
     });
   }
 
-  async get(id: string, resourceType?: string) {
+  async get(id: string, resourceType?: string): Promise<UserCustomView | null> {
     if (resourceType !== undefined) {
       this.customViewRegistryService.require("user", resourceType);
     }
-    const view = await this.userCustomViewRepository.loadVisible(
+    const user = this.user;
+    const view = await this.userCustomViewRepository.load(
       this.customViewRegistryService.id(id),
-      this.user.id,
-      resourceType,
     );
-    if (view && resourceType === undefined) {
+    if (
+      view?.user.id !== user.id ||
+      (resourceType !== undefined && view.resourceType !== resourceType)
+    ) {
+      return null;
+    }
+    if (resourceType === undefined) {
       this.customViewRegistryService.require("user", view.resourceType);
     }
     return view;

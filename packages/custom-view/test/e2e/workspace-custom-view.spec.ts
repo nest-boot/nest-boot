@@ -55,6 +55,14 @@ it("binds shared views to the owning workspace member and enforces database visi
       workspace: otherWorkspace,
       name: "Other",
     });
+    const retired = seed.create(WorkspaceCustomView, {
+      workspace,
+      owner: alice,
+      name: "Retired view",
+      shared: true,
+      resourceType: "RETIRED",
+      definition: {},
+    });
     for (const priority of [0, 1, 2, 3, 4, 5]) {
       seed.create(Issue, { workspace, priority });
     }
@@ -101,6 +109,7 @@ it("binds shared views to the owning workspace member and enforces database visi
           },
         };
         const personal = await service.create(input);
+        expect((await service.get(personal.id))?.id).toBe(personal.id);
         await expect(
           service.create({ ...input, shared: true }),
         ).rejects.toMatchObject({ status: 403 });
@@ -126,17 +135,21 @@ it("binds shared views to the owning workspace member and enforces database visi
         );
         const bobEm = select(bob);
         viewReads.length = 0;
-        const batch = await Promise.all(
-          [personal.id, shared.id.toUpperCase(), alice.id, shared.id].map(
-            (id) => service.get(id, "ISSUE"),
-          ),
-        );
+        const batch = await Promise.all([
+          service.get(personal.id, "ISSUE"),
+          service.get(shared.id.toUpperCase(), "ISSUE"),
+          service.get(alice.id, "ISSUE"),
+          service.get(shared.id),
+          service.get(retired.id, "ISSUE"),
+        ]);
         expect(batch.map((view) => view?.id ?? null)).toEqual([
           null,
           shared.id,
           null,
           shared.id,
+          null,
         ]);
+        expect(batch[1]).toBe(batch[3]);
         expect(viewReads).toHaveLength(1);
         const apply = (id: string, overrides: Record<string, unknown> = {}) =>
           graphql({
@@ -304,6 +317,9 @@ it("binds shared views to the owning workspace member and enforces database visi
         const other = select(outsider);
         expect(await other.findOne(WorkspaceCustomView, shared.id)).toBeNull();
         expect((await service.list("ISSUE", { first: 10 })).edges).toEqual([]);
+        // Check the service boundary even when the manager can read every row.
+        RequestContext.set(EntityManager, seed.fork());
+        expect(await service.get(shared.id)).toBeNull();
         select(alice);
         expect(
           await execute(
