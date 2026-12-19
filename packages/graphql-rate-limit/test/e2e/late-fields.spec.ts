@@ -4,7 +4,6 @@ import { setImmediate } from "node:timers/promises";
 
 import {
   Field,
-  type FieldComplexityEstimatorArgs,
   GraphQLModule,
   Int,
   ObjectType,
@@ -55,8 +54,7 @@ it.each([true, false])(
 
     const slow = Promise.withResolvers<Result>();
     const actual = vi.fn(() => 1);
-    const complexity = ({ resolved }: FieldComplexityEstimatorArgs) =>
-      resolved ? actual() : 2;
+    const complexity = { estimate: () => 2, actual };
 
     @Resolver()
     class Queries {

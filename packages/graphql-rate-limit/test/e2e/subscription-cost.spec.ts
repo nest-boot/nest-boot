@@ -1,6 +1,6 @@
 import {
+  type Complexity,
   Field,
-  type FieldComplexityEstimatorArgs,
   GraphQLModule,
   Int,
   Mutation,
@@ -163,8 +163,7 @@ describe("subscription cost", () => {
 });
 
 it("settles each event like an HTTP operation and retains the full debit on errors", async () => {
-  const complexity = ({ resolved }: FieldComplexityEstimatorArgs) =>
-    resolved ? 2 : 5;
+  const complexity = { estimate: () => 5, actual: () => 2 };
   let client = 0;
   const read = (value: number) => {
     client++;
@@ -288,17 +287,17 @@ it("keeps application plugins active when resolvers belong to a feature module",
 });
 
 it("retains the reservation when actual pricing fails without losing results or poisoning later events", async () => {
-  const complexity = ({ resolved }: FieldComplexityEstimatorArgs) => {
-    if (!resolved) {
-      return 5;
-    }
-    if (resolved.result === 1) {
-      return -1;
-    }
-    if (resolved.result === 2) {
-      throw new Error("estimator failed");
-    }
-    return 2;
+  const complexity: Complexity = {
+    estimate: () => 5,
+    actual: ({ result }) => {
+      if (result === 1) {
+        return -1;
+      }
+      if (result === 2) {
+        throw new Error("estimator failed");
+      }
+      return 2;
+    },
   };
   @Resolver()
   class PriceResolver {
@@ -355,8 +354,7 @@ it("retains the reservation when actual pricing fails without losing results or 
 });
 
 it("settles queries and events after an application plugin replaces the result", async () => {
-  const complexity = ({ resolved }: FieldComplexityEstimatorArgs) =>
-    resolved ? 1 : 5;
+  const complexity = { estimate: () => 5, actual: () => 1 };
 
   @Resolver()
   class Operations {

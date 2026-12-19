@@ -47,7 +47,10 @@ it.each([
       }
 
       @Subscription(() => Int, {
-        complexity: ({ args, resolved }) => (resolved ? 0 : (args.n as number)),
+        complexity: {
+          estimate: ({ args }) => args.n as number,
+          actual: () => 0,
+        },
         resolve,
       })
       async *changed(@Args("n", { type: () => Int }) _n: number) {

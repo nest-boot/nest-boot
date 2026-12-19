@@ -13,6 +13,7 @@ import {
 } from "../interfaces/index.js";
 import { PageInfo } from "../objects/index.js";
 import { createConnectionComplexity } from "./create-connection-complexity.util.js";
+import { resolveConnectionPagination } from "./resolve-connection-pagination.util.js";
 
 /**
  * Creates a GraphQL Connection type for cursor-based pagination.
@@ -55,7 +56,13 @@ export function createConnection<Entity extends object>(
   })
   class Connection implements ConnectionInterface<Entity> {
     @Field(() => [EdgeClass], {
-      complexity: 0,
+      complexity: {
+        estimate: ({ parentArgs, childComplexity }) => {
+          const pagination = resolveConnectionPagination(parentArgs);
+          return "error" in pagination ? 0 : pagination.limit * childComplexity;
+        },
+        actual: ({ childComplexity }) => childComplexity,
+      },
       description: `A list of edges.`,
     })
     edges!: EdgeInterface<Entity>[];

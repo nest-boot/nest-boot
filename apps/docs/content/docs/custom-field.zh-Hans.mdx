@@ -260,7 +260,7 @@ export class IssueService {
 使用 `mixinCustomFields` 的 GraphQL 对象类型会公开两个支持 DataLoader 批处理的字段：
 
 - `customField(key: String!): CustomField`：按 `key` 读取单个自定义字段。若定义不存在或调用方当前 `WorkspaceRole` 不在 `readRoles` 中则返回 `null`；若定义可读但当前记录未赋值，则返回对象且 `jsonValue` 为 `null`。
-- `customFields(keys: [String!]!): [CustomField]!`：按传入的 `keys` 顺序批量解析最多 128 个自定义字段，复杂度计费为 `Math.max(1, keys.length * (1 + childComplexity))`。
+- `customFields(keys: [String!]!): [CustomField]!`：按传入的 `keys` 顺序批量解析最多 128 个自定义字段，按 `Math.max(1, keys.length * (1 + childComplexity))` 预扣。结算时每个键计 1 点（至少 1 点），再加上实际执行的子字段成本。
 
 ```graphql
 mutation CreateEnterpriseIssue {

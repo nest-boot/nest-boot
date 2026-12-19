@@ -186,15 +186,21 @@ it("exposes field reads and optional value patches on the resource schema", asyn
     assert(isObjectType(issue));
     expect(String(issue.getFields().customField.type)).toBe("CustomField");
     expect(String(issue.getFields().customFields.type)).toBe("[CustomField]!");
-    const complexity = issue.getFields().customFields.extensions
-      .complexity as (selection: {
-      args: { keys: string[] };
-      childComplexity: number;
-    }) => number;
-    expect(complexity({ args: { keys: [] }, childComplexity: 2 })).toBe(1);
-    expect(
-      complexity({ args: { keys: ["size", "priority"] }, childComplexity: 2 }),
-    ).toBe(6);
+    const { estimate, actual } = issue.getFields().customFields.extensions
+      .complexity as Record<
+      "estimate" | "actual",
+      (selection: {
+        args: { keys: string[] };
+        childComplexity: number;
+      }) => number
+    >;
+    expect(estimate({ args: { keys: [] }, childComplexity: 2 })).toBe(1);
+    const selection = {
+      args: { keys: ["size", "priority"] },
+      childComplexity: 2,
+    };
+    expect(estimate(selection)).toBe(6);
+    expect(actual(selection)).toBe(4);
     const input = schema.getType("EditIssueInput");
     assert(isInputObjectType(input));
     expect(String(input.getFields().customFields.type)).toBe(

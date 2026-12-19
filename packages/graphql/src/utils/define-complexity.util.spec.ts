@@ -20,13 +20,13 @@ describe("decorator complexity types", () => {
     const callback = () => 1;
     expect(defineComplexity(Book, callback)).toBe(callback);
 
-    const bookComplexity = defineComplexity(
-      Book,
-      ({ childComplexity, resolved }) => {
-        expectTypeOf(resolved?.result).toEqualTypeOf<Book | null | undefined>();
-        return resolved ? 1 : 1 + childComplexity;
+    const bookComplexity = defineComplexity(Book, {
+      estimate: ({ childComplexity }) => 1 + childComplexity,
+      actual: ({ childComplexity, result }) => {
+        expectTypeOf(result).toEqualTypeOf<Book | null | undefined>();
+        return (result?.title.length ?? 0) + childComplexity;
       },
-    );
+    });
     Query(() => Book, { complexity: bookComplexity });
     ObjectType({ complexity: bookComplexity })(Book);
     class Author {
@@ -34,50 +34,70 @@ describe("decorator complexity types", () => {
     }
     // @ts-expect-error The estimator expects a Book, not an Author.
     ObjectType("Author", { complexity: bookComplexity })(Author);
+    // @ts-expect-error Both phases are required when pricing them independently.
+    Query(() => Book, { complexity: { estimate: () => 1 } });
+    // @ts-expect-error A shared estimator has no resolver result during preflight.
+    Query(() => Book, { complexity: ({ result }) => result.title.length });
     // @ts-expect-error Costs are numbers or estimators.
     ObjectType({ complexity: { value: 5 } });
 
-    const booksComplexity = defineComplexity([Book], ({ resolved }) => {
-      expectTypeOf(resolved?.result).toEqualTypeOf<Book[] | null | undefined>();
-      return resolved?.result?.length ?? 1;
+    const booksComplexity = defineComplexity([Book], {
+      estimate: () => 1,
+      actual: ({ result }) => {
+        expectTypeOf(result).toEqualTypeOf<Book[] | null | undefined>();
+        return result?.length ?? 1;
+      },
     });
     ResolveField(() => [Book], { complexity: booksComplexity });
 
-    defineComplexity(ID, ({ resolved }) => {
-      expectTypeOf(resolved?.result).toBeUnknown();
-      return 1;
+    defineComplexity(ID, {
+      estimate: () => 1,
+      actual: ({ result }) => {
+        expectTypeOf(result).toBeUnknown();
+        return 1;
+      },
     });
   });
 
   it("infers result types from GraphQL return type functions", () => {
     Query(() => Book, {
-      complexity: ({ resolved }) => {
-        expectTypeOf(resolved?.result).toEqualTypeOf<Book | null | undefined>();
-        return 1;
+      complexity: {
+        estimate: () => 1,
+        actual: ({ result }) => {
+          expectTypeOf(result).toEqualTypeOf<Book | null | undefined>();
+          return 1;
+        },
       },
     });
     ResolveField("books", () => [Book], {
-      complexity: ({ resolved }) => {
-        expectTypeOf(resolved?.result).toEqualTypeOf<
-          Book[] | null | undefined
-        >();
-        return 1;
+      complexity: {
+        estimate: () => 1,
+        actual: ({ result }) => {
+          expectTypeOf(result).toEqualTypeOf<Book[] | null | undefined>();
+          return 1;
+        },
       },
     });
     // @ts-expect-error The mutation base cost is fixed by the rate limiter.
     Mutation(() => Int, { mutationComplexity: 0 });
     Mutation(() => Int, {
-      complexity: ({ resolved }) => {
-        expectTypeOf(resolved?.result).toBeUnknown();
-        return 1;
+      complexity: {
+        estimate: () => 1,
+        actual: ({ result }) => {
+          expectTypeOf(result).toBeUnknown();
+          return 1;
+        },
       },
     });
     Field(() => String, {
-      complexity: ({ resolved }) => {
-        expectTypeOf(resolved?.result).toEqualTypeOf<
-          InstanceType<StringConstructor> | null | undefined
-        >();
-        return 1;
+      complexity: {
+        estimate: () => 1,
+        actual: ({ result }) => {
+          expectTypeOf(result).toEqualTypeOf<
+            InstanceType<StringConstructor> | null | undefined
+          >();
+          return 1;
+        },
       },
     });
   });
@@ -85,9 +105,12 @@ describe("decorator complexity types", () => {
   it("preserves native field default values for GraphQL scalar types", () => {
     Field(() => ID, {
       defaultValue: 123,
-      complexity: ({ resolved }) => {
-        expectTypeOf(resolved?.result).toBeUnknown();
-        return 1;
+      complexity: {
+        estimate: () => 1,
+        actual: ({ result }) => {
+          expectTypeOf(result).toBeUnknown();
+          return 1;
+        },
       },
     });
     Field(() => [ID], { defaultValue: [123] });
@@ -95,15 +118,21 @@ describe("decorator complexity types", () => {
 
   it("supports options-only overloads with an unknown result", () => {
     ResolveField({
-      complexity: ({ resolved }) => {
-        expectTypeOf(resolved?.result).toEqualTypeOf<unknown>();
-        return 1;
+      complexity: {
+        estimate: () => 1,
+        actual: ({ result }) => {
+          expectTypeOf(result).toEqualTypeOf<unknown>();
+          return 1;
+        },
       },
     });
     Field({
-      complexity: ({ resolved }) => {
-        expectTypeOf(resolved?.result).toEqualTypeOf<unknown>();
-        return 1;
+      complexity: {
+        estimate: () => 1,
+        actual: ({ result }) => {
+          expectTypeOf(result).toEqualTypeOf<unknown>();
+          return 1;
+        },
       },
     });
     ResolveField("books", { complexity: 0 });

@@ -245,3 +245,34 @@ it("does not register or price a transform when its own arguments cannot be coer
   expect(estimate).not.toHaveBeenCalled();
   expect(plan.required).toBe(false);
 });
+
+it("prices shared child selections with the concrete parent's prepared arguments", async () => {
+  const schema = buildSchema(`
+    type Query { owner: Owner }
+    interface Owner { page(first: Int): Page }
+    type Small implements Owner { page(first: Int): Page }
+    type Large implements Owner { page(first: Int): Page }
+    type Page { rows: [Int] }
+  `);
+  const large = schema.getType("Large");
+  assert(isObjectType(large));
+  large.getFields().page.extensions = {
+    [PREPARED_ARGS_EXTENSION]: () => ({ first: 5 }),
+  };
+  const document = parse("{ owner { page(first: 1) { rows } } }");
+  const operation = document.definitions[0];
+  assert(operation.kind === Kind.OPERATION_DEFINITION);
+  const plan = new OperationArguments();
+  const price = () =>
+    plan.analyze(
+      schema,
+      document,
+      operation,
+      noVariables,
+      ({ field, parentArgs, childComplexity }) =>
+        field.name === "rows" ? Number(parentArgs.first) : childComplexity,
+    );
+  expect(price()).toBe(1);
+  await plan.prepare({}, noVariables);
+  expect(price()).toBe(5);
+});

@@ -9,9 +9,9 @@ import {
   type ExecutionResult,
   GraphQLError,
   type GraphQLResolveInfo,
-  OperationTypeNode,
 } from "graphql";
 
+import { ExecutionCost } from "./execution-cost.js";
 import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import { GraphQLRateLimitStorage } from "./graphql-rate-limit.storage.js";
 import type {
@@ -77,7 +77,7 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
         requestedQueryCost: baseCost,
         actualQueryCost: 0,
       };
-      let measuredCost = 0;
+      const execution = new ExecutionCost(defaultComplexity);
       let closed = false;
       let pricingFailed = false;
       const hasReservation = () => cost.throttleStatus?.blocked === false;
@@ -97,26 +97,13 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
           }
         },
         onField: (info: GraphQLResolveInfo) => {
-          const isRootMutation =
-            info.operation?.operation === OperationTypeNode.MUTATION &&
-            !info.path.prev;
           return {
             complete: (result: unknown, args: Record<string, unknown>) => {
               if (closed || pricingFailed || context.request.signal.aborted) {
                 return;
               }
               try {
-                measuredCost += estimateFieldCost(
-                  {
-                    field: info.parentType.getFields()[info.fieldName],
-                    type: info.parentType,
-                    args,
-                    childComplexity: 0,
-                    resolved: { result },
-                  },
-                  isRootMutation,
-                  defaultComplexity,
-                );
+                execution.complete(info, result, args);
               } catch (error) {
                 pricingFailed = true;
                 this.logger.error(
@@ -146,6 +133,15 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
             return settled;
           }
 
+          let measuredCost: number;
+          try {
+            measuredCost = execution.finish();
+          } catch (error) {
+            this.logger.error(
+              `Failed to settle GraphQL cost, keeping the reservation: ${String(error)}`,
+            );
+            return settled;
+          }
           if (measuredCost > reserved) {
             this.logger.warn(
               `GraphQL cost underestimated: reserved ${String(reserved)}, measured ${String(measuredCost)}`,

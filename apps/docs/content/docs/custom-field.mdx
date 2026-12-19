@@ -260,7 +260,7 @@ export class IssueService {
 GraphQL objects using `mixinCustomFields` expose two DataLoader-batched fields:
 
 - `customField(key: String!): CustomField`: Resolves a single custom field by `key` (returns `null` when the key does not exist or the caller's `WorkspaceRole` is not in `readRoles`; returns `jsonValue: null` when the definition exists and is readable, with no value set on the record).
-- `customFields(keys: [String!]!): [CustomField]!`: Resolves up to 128 keys in the exact order requested, charging `Math.max(1, keys.length * (1 + childComplexity))` query complexity points.
+- `customFields(keys: [String!]!): [CustomField]!`: Resolves up to 128 keys in the exact order requested, reserving `Math.max(1, keys.length * (1 + childComplexity))` points. Settlement charges one point per key (minimum one), plus the cost of executed children.
 
 ```graphql
 mutation CreateEnterpriseIssue {

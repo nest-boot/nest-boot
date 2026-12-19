@@ -2,7 +2,7 @@ import "reflect-metadata";
 
 import { BaseEntity } from "@nest-boot/database";
 import {
-  type FieldComplexityEstimatorArgs,
+  type CostEstimatorArgs,
   getFieldsAndDecoratorForType,
 } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
@@ -21,7 +21,6 @@ import { GRAPHQL_CONNECTION_METADATA } from "./graphql-connection.constants.js";
 import type {
   ConnectionFieldOptions,
   ConnectionMetadata,
-  ConnectionResult,
 } from "./interfaces/index.js";
 import { PageInfo } from "./objects/index.js";
 import { countComplexity } from "./utils/count-complexity.util.js";
@@ -80,43 +79,40 @@ describe("ConnectionBuilder", () => {
       .addField({ field: "title", type: "string", filterable: true })
       .addField({ field: "id", type: "string", sortable: true })
       .build();
-    const estimate = createConnectionComplexity(
+    const { estimate, actual } = createConnectionComplexity(
       getConnectionMetadata(Connection),
     );
-    type Context = FieldComplexityEstimatorArgs<ConnectionResult<CostBook>>;
-    const cost = (
-      args: Record<string, unknown>,
-      resolved?: Context["resolved"],
-    ) =>
-      estimate({
-        args,
-        childComplexity: 1,
-        resolved,
-      } as Context);
+    const input = (args: Record<string, unknown>) =>
+      ({ args, childComplexity: 1 }) as CostEstimatorArgs;
+    const cost = (args: Record<string, unknown>) => estimate(input(args));
 
-    expect(cost({ first: 10 })).toBe(22);
+    expect(cost({ first: 10 })).toBe(13);
     expect(
       cost({
         first: 10,
         query: "title:book",
         filter: { title: { $ne: "other" } },
       }),
-    ).toBe(25);
+    ).toBe(16);
     expect(
       cost({ last: 10, filter: { $or: [{ title: "a" }, { title: "b" }] } }),
-    ).toBe(25);
+    ).toBe(16);
     expect(
       cost({ first: 10, filter: { title: { $in: ["a", "b", "c"] } } }),
-    ).toBe(25);
+    ).toBe(16);
     expect(
       cost({
         first: 10,
         query: "title:",
         filter: { title: { $ne: "other" } },
       }),
-    ).toBe(23);
+    ).toBe(14);
     expect(
-      cost({ first: 10, filter: { title: "book" } }, { result: null }),
+      actual({
+        ...input({ first: 10, filter: { title: "book" } }),
+        result: null,
+        childComplexity: 0,
+      }),
     ).toBe(3);
     expect(cost({})).toBe(0);
     for (const filterType of [Filter, new GraphQLNonNull(Filter)]) {
@@ -133,10 +129,11 @@ describe("ConnectionBuilder", () => {
         countComplexity({
           args: { query: "title:book", filter: { title: { $ne: "other" } } },
           childComplexity: 5,
+          parentArgs: {},
           field: queryType.getFields().booksCount,
           type: queryType,
         }),
-      ).toBe(13);
+      ).toBe(18);
     }
     expect(cost({ last: 1, after: "cursor" })).toBe(0);
   });

@@ -19,7 +19,7 @@
       "expected_output": "Explains @nest-boot/graphql-rate-limit's static reservation formula (multiplying child connection cost across 30 parent items), removes nested 1:N children from the list query in favor of fetching children on the detail page, and switches programmatic type filtering from query to structured filter.",
       "files": [],
       "expectations": [
-        "Explains how @nest-boot/graphql-rate-limit reserves baseCost + limit * (1 + childComplexity) recursively up to maxComplexity: 1000",
+        "Explains how @nest-boot/graphql-rate-limit reserves page rows and multiplies only the children of edges by the page limit up to maxComplexity: 1000",
         "Removes nested 1:N connection children(...) from the 30-item list query and loads children on the issue detail view instead",
         "Replaces programmatic query: \"type:DUPLICATE\" with typed filter: { type: \"DUPLICATE\" } (or $eq), reserving query for user search inputs"
       ]

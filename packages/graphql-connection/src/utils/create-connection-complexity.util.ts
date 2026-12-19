@@ -1,4 +1,4 @@
-import type { ComplexityEstimator } from "@nest-boot/graphql";
+import type { ActualCostEstimator, CostEstimator } from "@nest-boot/graphql";
 
 import type {
   ConnectionMetadata,
@@ -18,21 +18,21 @@ export function createConnectionComplexity<Entity extends object>(
     ConnectionMetadata<Entity>,
     "fieldOptionsMap" | "filterQuerySchema"
   >,
-): ComplexityEstimator<ConnectionResult<Entity>> {
-  return ({ args, childComplexity, resolved }) => {
-    const pagination = resolveConnectionPagination(args);
-    if ("error" in pagination) {
-      return 0;
-    }
-
-    const baseCost = 2 + estimateConnectionFilterComplexity(args, metadata);
-    if (resolved) {
-      const { result } = resolved;
-      return (
-        baseCost + (Array.isArray(result?.edges) ? result.edges.length : 0)
-      );
-    }
-
-    return baseCost + pagination.limit * (1 + Math.max(0, childComplexity));
+): {
+  estimate: CostEstimator;
+  actual: ActualCostEstimator<ConnectionResult<Entity>>;
+} {
+  const baseCost = (args: Record<string, unknown>) =>
+    2 + estimateConnectionFilterComplexity(args, metadata);
+  return {
+    estimate: ({ args, childComplexity }) => {
+      const pagination = resolveConnectionPagination(args);
+      if ("error" in pagination) {
+        return 0;
+      }
+      return baseCost(args) + pagination.limit + childComplexity;
+    },
+    actual: ({ args, result, childComplexity }) =>
+      baseCost(args) + (result?.edges.length ?? 0) + childComplexity,
   };
 }

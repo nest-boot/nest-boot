@@ -24,8 +24,12 @@ import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 import { sseEvents } from "../sse-events.fixture.js";
 
 @ObjectType({
-  complexity: ({ args, childComplexity, resolved }) =>
-    (args.factor as number) * (resolved ? 1 : childComplexity),
+  complexity: {
+    estimate: ({ args, childComplexity }) =>
+      (args.factor as number) * childComplexity,
+    actual: ({ args, childComplexity }) =>
+      (args.factor as number) + childComplexity,
+  },
 })
 class Summary {
   @Field(() => String, { complexity: 2 })
@@ -158,8 +162,11 @@ class GroupResolver {
   }
 
   @Query(() => [Group], {
-    complexity: ({ args, childComplexity, resolved }) =>
-      resolved ? 0 : (args.first as number) * childComplexity,
+    complexity: {
+      estimate: ({ args, childComplexity }) =>
+        (args.first as number) * childComplexity,
+      actual: ({ childComplexity }) => childComplexity,
+    },
   })
   groups(@Args("first", { type: () => Int }) first: number) {
     return Array.from({ length: Math.min(first, 2) }, () => ({

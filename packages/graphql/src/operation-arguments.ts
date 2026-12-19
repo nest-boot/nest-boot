@@ -104,26 +104,23 @@ export class OperationArguments {
     // Scope memoization to this pass. Prepared arguments and subscription events
     // can change costs even when the document and field nodes are identical.
     const costs = new Map<string, number>();
-    const ids = new Map<FieldNode, number>();
-    const identify = ({ node }: { node: FieldNode }) => {
-      if (!ids.has(node)) {
-        ids.set(node, ids.size);
-      }
-      return ids.get(node);
-    };
     let remaining = MAX_ANALYSIS_FIELDS;
 
     /**
      * Sums fields that execute together, including all fragments for this type.
      * @param type - Parent type at this selection.
      * @param nodes - Merged parent fields, empty at the operation root.
+     * @param parentArgs - Effective arguments of the enclosing field.
+     * @param selection - Concrete parent field and merged selection identity.
      * @returns Cost of this selection set.
      */
     const price = (
       type: GraphQLCompositeType,
       nodes: FieldDetailsList,
+      parentArgs: Args,
+      selection: string,
     ): number => {
-      const key = type.name + ":" + nodes.map(identify).join(",");
+      const key = type.name + ":" + selection;
       const cached = costs.get(key);
       if (cached !== undefined) {
         return cached;
@@ -132,7 +129,10 @@ export class OperationArguments {
       if (isAbstractType(type)) {
         // A single object cannot combine expensive fields from different implementations.
         for (const concrete of schema.getPossibleTypes(type)) {
-          total = Math.max(total, price(concrete, nodes));
+          total = Math.max(
+            total,
+            price(concrete, nodes, parentArgs, selection),
+          );
         }
       } else {
         const { groupedFieldSet } = nodes.length
@@ -173,13 +173,10 @@ export class OperationArguments {
           ) {
             continue;
           }
+          const fieldNodes = group.map(({ node }) => node);
           let args: Args;
           try {
-            args = this.get(
-              field,
-              group.map(({ node }) => node),
-              variables,
-            );
+            args = this.get(field, fieldNodes, variables);
           } catch (error) {
             // Yoga reports argument coercion errors at the field's actual response path.
             if (error instanceof GraphQLError) {
@@ -187,10 +184,12 @@ export class OperationArguments {
             }
             throw error;
           }
-          const childComplexity = composite ? price(target, group) : 0;
+          const childComplexity = composite
+            ? price(target, group, args, this.selectionKey(field, fieldNodes))
+            : 0;
           total +=
             estimateField?.(
-              { type, field, args, childComplexity },
+              { type, field, args, parentArgs, childComplexity },
               rootMutation,
             ) ?? 0;
         }
@@ -198,7 +197,7 @@ export class OperationArguments {
       costs.set(key, total);
       return total;
     };
-    return price(root, []);
+    return price(root, [], {}, "");
   }
 
   /**

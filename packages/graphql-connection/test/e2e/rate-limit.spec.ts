@@ -7,6 +7,7 @@ import {
   GraphQLModule,
   ID,
   ObjectType,
+  Parent,
   Query,
   ResolveField,
   Resolver,
@@ -128,8 +129,27 @@ class BookResolver {
   }
 }
 
+@Resolver(() => BookPage)
+class BookPageResolver {
+  @ResolveField(() => String, { complexity: 4 })
+  label() {
+    return "books";
+  }
+}
+
 @Resolver(() => CostBook)
 class CostBookResolver {
+  constructor(private readonly cm: ConnectionManager) {}
+
+  @ResolveField(() => Connection)
+  related(
+    @Parent() book: CostBook,
+    @Args({ type: () => ConnectionArgs })
+    args: ConnectionArgsInterface<CostBook>,
+  ) {
+    return this.cm.find(Connection, args, { where: { name: book.name } });
+  }
+
   @ResolveField(() => BookOwner)
   owner(): BookOwner {
     return { present: true };
@@ -174,6 +194,18 @@ describe("Connection complexity over GraphQL HTTP", () => {
     );
 
     const cases = [
+      {
+        selection: "books(last: 5) { pageInfo { hasPreviousPage } }",
+        books: { pageInfo: { hasPreviousPage: false } },
+        requested: 8,
+        actual: 6,
+      },
+      {
+        selection: "books(first: 5) { label edges { node { id } } }",
+        books: { label: "books", edges: expect.any(Array) },
+        requested: 17,
+        actual: 13,
+      },
       {
         selection: "books(first: 1) { items: edges { cursor } }",
         books: {
@@ -252,6 +284,38 @@ describe("Connection complexity over GraphQL HTTP", () => {
     );
     expect(rejected.status).toBe(429);
     expect(adjust).not.toHaveBeenCalled();
+  });
+
+  it("settles nested pages with different row counts and charges each page once", async () => {
+    const url = await startApp(GraphQLRateLimitModule.forRoot({}));
+    const response = await query(
+      url,
+      `{
+      catalog(first: 2) {
+        edges { node { related(last: 5) { edges { node { id } } } } }
+      }
+    }`,
+    );
+    expect(await response.json()).toMatchObject({
+      data: {
+        catalog: {
+          edges: [
+            { node: { related: { edges: [{ node: { id: fixtureId(3) } }] } } },
+            {
+              node: {
+                related: {
+                  edges: [
+                    { node: { id: fixtureId(2) } },
+                    { node: { id: fixtureId(1) } },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      },
+      extensions: { cost: { requestedQueryCost: 28, actualQueryCost: 14 } },
+    });
   });
 
   it("uses the default query field cost and honors an explicit zero cost", async () => {
@@ -403,6 +467,7 @@ describe("Connection complexity over GraphQL HTTP", () => {
       providers: [
         BookResolver,
         CostBookResolver,
+        BookPageResolver,
         {
           provide: ConnectionManager,
           useValue: new ConnectionManager(orm.em.fork()),

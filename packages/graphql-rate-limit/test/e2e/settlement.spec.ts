@@ -1,6 +1,6 @@
 import {
+  type ActualCostEstimatorArgs,
   Field,
-  type FieldComplexityEstimatorArgs,
   GraphQLModule,
   Int,
   Mutation,
@@ -19,12 +19,15 @@ import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 import { sseEvents } from "../sse-events.fixture.js";
 
 const write = vi.fn(() => 1);
-const estimate = vi.fn(({ resolved }: FieldComplexityEstimatorArgs): number =>
-  resolved ? 1 : 5,
-);
+const estimate = vi.fn(() => 5);
+const actual = vi.fn((_input: ActualCostEstimatorArgs) => 1);
+const complexity = { estimate, actual };
 
 @ObjectType()
 class Summary {
+  @Field(() => Int, { complexity: 3 })
+  units = 1;
+
   @Field(() => Int)
   count = 1;
 
@@ -34,32 +37,39 @@ class Summary {
 
 @Resolver()
 class Operations {
-  @Query(() => Summary, { complexity: estimate })
+  @Query(() => Summary, {
+    complexity: ({ childComplexity }) => 2 * childComplexity,
+  })
+  doubled() {
+    return new Summary();
+  }
+
+  @Query(() => Summary, { complexity })
   summary() {
     return new Summary();
   }
 
-  @Mutation(() => Summary, { complexity: estimate })
+  @Mutation(() => Summary, { complexity })
   saveSummary() {
     return new Summary();
   }
 
-  @Subscription(() => Summary, { complexity: estimate })
+  @Subscription(() => Summary, { complexity })
   async *summaries() {
     yield { summaries: new Summary() };
   }
 
-  @Query(() => Int, { complexity: estimate })
+  @Query(() => Int, { complexity })
   value() {
     return 1;
   }
 
-  @Mutation(() => Int, { complexity: estimate })
+  @Mutation(() => Int, { complexity })
   save() {
     return write();
   }
 
-  @Subscription(() => Int, { complexity: estimate })
+  @Subscription(() => Int, { complexity })
   async *changes() {
     yield { changes: 1 };
     yield { changes: 2 };
@@ -95,6 +105,22 @@ const start = async (getId = () => "client", maximumAvailable?: number) => {
 beforeEach(() => {
   write.mockClear();
   estimate.mockReset();
+  actual.mockReset();
+});
+
+it("weights the complete subtree once per alias during both phases", async () => {
+  const { app, http } = await start();
+  try {
+    const response = await http.post("/graphql").send({
+      query:
+        "{ small: doubled { units } large: doubled { a: units b: units } }",
+    });
+    expect(response.body).toMatchObject({
+      extensions: { cost: { requestedQueryCost: 18, actualQueryCost: 18 } },
+    });
+  } finally {
+    await app.close();
+  }
 });
 
 it.each([
@@ -105,12 +131,8 @@ it.each([
   "keeps the original debit and balance for an underestimated $operation",
   async ({ operation, field, reserved }) => {
     const { app, http, adjust, warn } = await start(undefined, 20);
-    estimate.mockImplementation(({ resolved }) => {
-      if (!resolved) {
-        return 2;
-      }
-      return resolved.result === 1 ? 25 : 1;
-    });
+    estimate.mockReturnValue(2);
+    actual.mockImplementation(({ result }) => (result === 1 ? 25 : 1));
     try {
       const stream = operation === "subscription";
       const response = await http
@@ -190,6 +212,27 @@ it.each([
     }
   },
 );
+
+it("keeps the reservation when a parent fails to price its completed children", async () => {
+  const { app, http, adjust, error } = await start();
+  actual.mockReturnValueOnce(Number.NaN);
+  try {
+    const response = await http
+      .post("/graphql")
+      .send({ query: "{ summary { units } }" });
+    expect(actual).toHaveBeenCalledWith(
+      expect.objectContaining({ childComplexity: 3 }),
+    );
+    expect(response.body).toMatchObject({
+      data: { summary: { units: 1 } },
+      extensions: { cost: { requestedQueryCost: 5, actualQueryCost: 5 } },
+    });
+    expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-5]);
+    expect(error).toHaveBeenCalledOnce();
+  } finally {
+    await app.close();
+  }
+});
 
 it("keeps a completed mutation and the stream alive when a refund fails", async () => {
   const { app, apply, adjust, http, error } = await start();
@@ -275,9 +318,8 @@ it("charges at most the reservation and refunds only successful operations", asy
         async (reserved, measured, failed) => {
           adjust.mockClear();
           warn.mockClear();
-          estimate.mockImplementation(({ resolved }) =>
-            resolved ? measured : reserved,
-          );
+          estimate.mockReturnValue(reserved);
+          actual.mockReturnValue(measured);
           const query = failed ? "{ summary { total } }" : "{ value }";
           const response = await http
             .post("/graphql")

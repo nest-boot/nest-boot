@@ -422,13 +422,14 @@ Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds
 
 ### Field Complexity Cost Table
 
-| Schema Element                                            | Pre-Execution Estimated Cost                       | Post-Execution Settled Cost                                |
-| --------------------------------------------------------- | -------------------------------------------------- | ---------------------------------------------------------- |
-| Scalar or enum (`__typename` always costs zero)           | `defaultComplexity`                                | `defaultComplexity`                                        |
-| Composite `@ObjectType`, `@InterfaceType`, or Union field | `1 + childComplexity`                              | `1` per field resolution + resolved children               |
-| Root `@Mutation`                                          | `10` per root field + estimated result cost        | `10` per root field + settled result cost                  |
-| `Connection` (`@nest-boot/graphql-connection`)            | `(2 + filterCost) + limit * (1 + childComplexity)` | `(2 + filterCost) + edges.length` + resolved edge children |
-| `Count` (`@nest-boot/graphql-connection`)                 | `10 + filterCost`                                  | `10 + filterCost`                                          |
+| Schema Element                                            | Pre-Execution Estimated Cost                | Post-Execution Settled Cost                              |
+| --------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- |
+| Scalar or enum (`__typename` always costs zero)           | `defaultComplexity`                         | `defaultComplexity`                                      |
+| Composite `@ObjectType`, `@InterfaceType`, or Union field | `1 + childComplexity`                       | `1` per field resolution + resolved children             |
+| Root `@Mutation`                                          | `10` per root field + estimated result cost | `10` per root field + settled result cost                |
+| `Connection`                                              | `2 + filterCost + limit + childComplexity`  | `2 + filterCost + result.edges.length + childComplexity` |
+| `Connection.edges`                                        | `limit * childComplexity`                   | `childComplexity`                                        |
+| `Count`                                                   | `10 + filterCost + childComplexity`         | `10 + filterCost + childComplexity`                      |
 
 The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 
@@ -438,7 +439,11 @@ Each root mutation field has a fixed base cost of 10 points. Use the typed `comp
 
 Set `complexity` on `@Field`, `@ResolveField`, `@Query`, `@Mutation` or `@Subscription` to override the object default. For a field shared by both inputs to `IntersectionType(A, B)`, the field options come from `A`. If `A` omits the cost, the usual defaults apply. A number prices the field itself. Setting it to `0` still counts children and the mutation base cost.
 
-To price arguments, pass an estimator. During reservation, use the prepared `args` and include `childComplexity` in the returned cost. During settlement, use `resolved.result` to price only the current field. Children settle separately. Use `defineComplexity(ReturnType, estimator)` to reuse an estimator with an inferred result type.
+A function returns the cost of the entire subtree. Use a single function such as `({ childComplexity }) => 2 + childComplexity` for a shared formula, or provide `{ estimate, actual }` for separate formulas. Both receive the field’s `args` and its immediate parent’s `parentArgs` (empty at the root). Only `actual` receives the resolver’s `result`. Use `defineComplexity(ReturnType, pricing)` for result type inference.
+
+For a list, `childComplexity` estimates the selection for one item. At settlement it already sums all executed child fields. Two lists returning 3 and 5 items with one point per item contribute 8 child points in total. Multiplying by the list length again would overcharge.
+
+A `Connection` loads the page even if only `pageInfo` is selected. It reserves rows using `first` or `last` and settles using `result.edges.length`. Only `edges` multiplies the estimated child cost by the page size. Sibling fields are charged per execution.
 
 `Connection` and `Count` already declare estimators. Overriding them replaces their built-in filter, pagination or refund logic. Nesting `comments(first: 20)` inside `issues(first: 30)` multiplies the inner connection estimate by 30. When nearing the budget, load comments on the detail page instead.
 

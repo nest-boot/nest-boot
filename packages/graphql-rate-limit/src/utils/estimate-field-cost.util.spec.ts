@@ -22,7 +22,11 @@ function estimateMutation(
     fields: { publish: { type: book, extensions } },
   });
   const field = type.getFields().publish;
-  return estimateFieldCost({ type, field, args: {}, childComplexity }, true, 0);
+  return estimateFieldCost(
+    { type, field, args: {}, parentArgs: {}, childComplexity },
+    true,
+    0,
+  );
 }
 
 it("charges the fixed mutation base even with a legacy extension and zero field cost", () => {

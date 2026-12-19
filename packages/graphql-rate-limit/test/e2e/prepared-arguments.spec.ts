@@ -45,8 +45,10 @@ class RowResolver {
   }
 
   @Query(() => [Row], {
-    complexity: ({ childComplexity, resolved }) =>
-      resolved ? 0 : 2 * childComplexity,
+    complexity: {
+      estimate: ({ childComplexity }) => 2 * childComplexity,
+      actual: ({ childComplexity }) => childComplexity,
+    },
   })
   rows() {
     return [{ id: 1 }, { id: 2 }];

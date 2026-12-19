@@ -58,12 +58,14 @@ class ReportSummary {
 }
 
 @ObjectType<WeightedSummary>({
-  complexity: ({ args, childComplexity, resolved }) =>
-    args.weighted === true
-      ? resolved
-        ? (resolved.result?.title.length ?? 0)
-        : 5 + childComplexity
-      : undefined,
+  complexity: {
+    estimate: ({ args, childComplexity }) =>
+      args.weighted === true ? 5 + childComplexity : undefined,
+    actual: ({ args, childComplexity, result }) =>
+      args.weighted === true
+        ? (result?.title.length ?? 0) + childComplexity
+        : undefined,
+  },
 })
 class WeightedSummary {
   @Field(() => String, { complexity: 2 })
@@ -91,11 +93,10 @@ class TestResolver {
   }
 
   @Query(() => String, {
-    complexity: ({ args, childComplexity, resolved }) => {
-      const weight = (args.weight as number | undefined) ?? 0;
-      return resolved
-        ? Math.min(weight, resolved.result?.length ?? 0)
-        : weight + childComplexity;
+    complexity: {
+      estimate: ({ args }) => args.weight as number,
+      actual: ({ args, result }) =>
+        Math.min(args.weight as number, result?.length ?? 0),
     },
   })
   weighted(@Args("weight", { type: () => Int }) weight: number): string {
@@ -152,8 +153,10 @@ class TestResolver {
   }
 
   @Mutation(() => Boolean, {
-    complexity: ({ args, resolved }) =>
-      resolved ? 2 : 2 * (args.weight as number),
+    complexity: {
+      estimate: ({ args }) => 2 * (args.weight as number),
+      actual: () => 2,
+    },
   })
   updateWithWeight(
     @Args("weight", { type: () => Int }) _weight: number,
@@ -162,11 +165,9 @@ class TestResolver {
   }
 
   @Mutation(() => Int, {
-    complexity: ({ resolved }) => {
-      if (!resolved) {
-        return 7;
-      }
-      return typeof resolved.result === "number" ? resolved.result : 0;
+    complexity: {
+      estimate: () => 7,
+      actual: ({ result }) => (typeof result === "number" ? result : 0),
     },
   })
   updateWithResolvedCost(): number {
