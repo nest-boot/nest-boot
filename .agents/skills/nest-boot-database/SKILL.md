@@ -3,35 +3,27 @@ name: nest-boot-database
 description: Build and maintain NestJS persistence layers with @nest-boot/database, @nest-boot/database-crypt, and MikroORM 7.2 (PostgreSQL and PGlite). Use when configuring DatabaseModule, modeling BaseEntity UUIDv7 entities, MikroORM Ref associations, EntityRepository and @Repository(Entity), fractional ordering (mixinPosition / generatePositions), soft-delete, full-text search (@SearchableProperty), pgvector (VectorType), encrypted columns (@EncryptedProperty), or running nb database migrations.
 ---
 
-# Nest Boot v8 Database & MikroORM 7.2 Guide
+# Nest Boot persistence
 
-Use `@nest-boot/database` (`^8.5.0`) and MikroORM `^7.2.13` with UUIDv7 `BaseEntity` models, `@Repository(Entity)` classes extending `EntityRepository`, and unified `nb database` CLI commands.
+## Model and register entities
 
-> **Important v8 removals**: `EntityService`, `IdEntity`, `@InjectRepository()`, `getRepositoryToken()`, `getDatabaseConfig()`, `mikro-orm.config.ts`, and `@mikro-orm/cli` are removed in Nest Boot v8. Never use or recommend them.
+- `BaseEntity` assigns a UUIDv7 before insertion. PostgreSQL triggers maintain timestamps, so reload when a caller needs the database's final values.
+- Read a to-one ID from `entity.project?.id` without fetching the target. Use `ref.load({ dataloader: true })` when traversing relations. Choose the workspace or tenant decorator when a foreign key must also enforce scope.
+- Register `@Repository(Issue)` classes as providers alongside the owning service and import `DatabaseModule`. MikroORM constructs repositories. Inject collaborators in the service and pass values into queries. Repository providers drive entity discovery. Use `forFeature` or `forFeatureAsync` for additional entities and discovery hooks.
 
-## Core Principles
+## Choose the query boundary
 
-1. **Every concrete entity extends `BaseEntity`.**
-   `BaseEntity` provides an application-assigned UUIDv7 primary key (`id: Opt<string> = uuidv7()`, `t.uuid`) and millisecond-precision `createdAt` / `updatedAt` timestamps maintained by PostgreSQL `statement_timestamp()` triggers. Import decorators from `@mikro-orm/decorators/legacy`, core types (`Ref`, `Opt`, `Collection`, `EntityManager`, `LockMode`, `t`) from `@mikro-orm/core`, and SQL helpers from `@mikro-orm/sql`.
+- Call standard repository methods directly. Add custom methods for reusable queries, locks or raw SQL. Use `this.getEntityManager().execute(...)` to preserve the repository's transaction and session.
+- Batch independent point reads with `load(id)` or `loadBy("email", email)`. A non-unique key returns the first match by ascending ID. Use `find` for all matches and `chunkById` for bounded scans.
+- Finish reads and commit writes before changing identity. For an isolated task, use `repository.withManager(em.fork({ session }))`. See [row-level security](../nest-boot-row-level-security/SKILL.md).
 
-2. **All to-one associations use `Ref<T>` (`ref: true`).**
-   `@ManyToOne` and `@OneToOne` properties must pass `ref: true` (or use `@TenantManyToOne` / `@WorkspaceManyToOne` / `@UserManyToOne`, which enable `ref: true` automatically) and type the property as `Ref<Target>` (or `Ref<Target> | null`). This keeps foreign-key IDs accessible (`entity.project?.id`) without hidden lazy loads and powers DataLoader batching via `await entity.project.load({ dataloader: true })`.
+## Migrations
 
-3. **Register `@Repository(Entity)` classes in module `providers`.**
-   - Declare `@Repository(Issue) export class IssueRepository extends EntityRepository<Issue> {}` without `@Injectable()` and without `@Entity({ repository })`.
-   - Let MikroORM construct repositories. Omit constructors and Nest property injection (`@Inject()`, `@Optional()`). Inject dependencies into the service and pass values to query methods. Reserve static `provide`, `inject`, `useFactory`, `useClass`, `useValue`, and `useExisting` for Nest.
-   - Register `DatabaseModule.forRoot()` / `forRootAsync(...)` once in `AppModule`. In the owning module, use `imports: [DatabaseModule]` and `providers: [IssueRepository, IssueService]`. Export individual repositories only when needed. Use `DatabaseModule.forFeature(...)` / `forFeatureAsync(...)` for extra entities and discovery hooks. These imports already expose `DatabaseModule`.
-   - Declare a repository when one does not exist. Resolvers and other entry points call the owning service. Moving a direct entity query into a standalone function also violates the rule. `@nest-boot/eslint` (`nest-boot/database-prefer-repository`) requires calling query/factory methods (`find*`, `count*`, `create`, `assign`, `upsert*`, `nativeUpdate`, `nativeDelete`, `qb`) on the injected `*Repository`, reserving `EntityManager` (`em`) strictly for Unit-of-Work boundaries (`persist`, `remove`, `flush`, `transactional`).
-
-4. **Keep custom repositories thin.**
-   `EntityRepository<T>` already inherits all of `SqlEntityRepository<T>` plus `load(idOrEntity)`, `loadOrFail(idOrEntity)`, `findOneOrFail(where)` (throwing NestJS `NotFoundException`), and keyset-paginated `chunkById(where, { limit }, callback)`. Call standard `find`, `findOne`, `assign`, and `nativeDelete` directly inside domain Services instead of writing single-caller pass-through wrapper methods. Add custom methods on a Repository only when encapsulating raw SQL / recursive CTEs (`this.getEntityManager().execute(...)`), complex `QueryBuilder` pipelines, or cross-service locking primitives.
-
-5. **Run migrations through `nb database` (never `@mikro-orm/cli`).**
-   Import `AppModule` in the CLI to share entities registered by repositories and feature modules. Import the generated migration index and register `DatabaseModule.forFeature({ migrations })` in the CLI only. Default discovery does not scan application directories.
+Start with `CommandFactory.run(AppModule)` and run `nb database migration init` before importing the first index. Register the generated migration index via `DatabaseModule.forFeature({ migrations })` in the CLI only. Discovery uses registrations, so verify new entities appear in the generated migration.
 
 ## References
 
-- [Installation, Configuration & `nb database` CLI](references/install-and-cli.md) — `DATABASE_URL` (PostgreSQL & PGlite), `forRoot` / `forRootAsync`, structured query logs, and exact migration and schema commands.
-- [Entities, Mixins, Search, Vectors & Encryption](references/entities-and-mixins.md) — `BaseEntity`, `Ref<T>`, `mixinSoftDelete`, `mixinPosition` / `generatePositions`, `mixinTenant` / `@TenantManyToOne`, `@SearchableProperty`, `VectorType`, and `@EncryptedProperty`.
-- [Repositories, Services, Batch Loading & Joins](references/repositories-and-services.md) — `EntityRepository` (`load`, `loadBy`, `loadByOrFail`, `chunkById`), raw SQL in transactions, locking, explicit join entities, and DI-managed `EventSubscriber` providers.
-- [Migrations & Provider-Neutral Schemas](references/migrations.md) — `migration init/create/up/down/check` and external provider modeling.
+- [Installation, Configuration & `nb database` CLI](references/install-and-cli.md)
+- [Entities, Mixins, Search, Vectors & Encryption](references/entities-and-mixins.md)
+- [Repositories, Services, Batch Loading & Joins](references/repositories-and-services.md)
+- [Migrations & Provider-Neutral Schemas](references/migrations.md)

@@ -3,42 +3,28 @@ name: nest-boot-file
 description: Manage database-backed user and workspace files, staged direct-to-S3 uploads, tracked FileReference ownership, JWT-signed download redirects, and Markdown embedded images with @nest-boot/file in Nest Boot v8. Use when configuring FileModule.forRoot / forRootAsync (fileRedirectController, temporaryFileUploadResolver), enabling UserFileModule / WorkspaceFileModule and their .forFeature([Owner]) registrations, calling createTemporaryFileUploads / createWorkspaceFile / createUserFile, streaming server uploads via uploadWorkspaceFile / importWorkspaceFile, maintaining FileReference rows with replaceFileReferences, rewriting Markdown image URLs, or running file and schedule cleanup workers.
 ---
 
-# Nest Boot v8 Staged S3 Files, References & Signed Links (`@nest-boot/file`)
+# Nest Boot file uploads and references
 
-`@nest-boot/file` (`^8.2.0`) manages `UserFile` and `WorkspaceFile` records across PostgreSQL (with RLS) and an S3-compatible bucket—completely replacing legacy `@nest-boot/staged-upload` and `@nest-boot/staged-upload-graphql`.
+## Configure ownership
 
-The scoped services return managed `UserFile` and `WorkspaceFile` entities. They use MikroORM single-table inheritance on `File`, which the lifecycle service queries across both kinds.
+Configure `FileModule` once. Pass `fileRedirectController` and `temporaryFileUploadResolver` at registration time because Nest scans their decorators before `useFactory` runs. Resolve storage, redirect, upload and queue options in the factory.
 
-## Core Principles
+Register owners in the domain with `WorkspaceFileModule.forFeature([Document])` or `UserFileModule.forFeature([Owner])`. This wires reference foreign keys and the scoped service. Service-only consumers import the static scope module.
 
-1. **Configure `FileModule.forRoot` / `forRootAsync` at root and register scoped owners via `UserFileModule` / `WorkspaceFileModule`.**
-   - Call `FileModule.forRoot(options)` (or `FileModule.forRootAsync(options)`) once in `AppModule`. Pass structural options synchronously at the top level of `forRoot` / `forRootAsync` (not inside `useFactory`):
-     - `fileRedirectController?: { path?: string; decorators?: readonly ClassDecorator[] }` — mounts `FileRedirectController` (defaults to `{ path: "files", decorators: [Public()] }`).
-     - `temporaryFileUploadResolver?: { decorators?: readonly ClassDecorator[] }` — mounts `TemporaryFileUploadResolver` and configures its class decorators (defaults to `{ decorators: [] }`).
-   - Runtime options (`s3`, `queue`, `redirect: { baseURL?, expiresIn? }`, `upload: { ssrf?, expiresIn?, timeout?, limits? }`) stay in `FileModuleOptions` (or `useFactory` return value); by default it reads `S3_BUCKET`, `S3_*` credentials/endpoint, `DATABASE_URL`, `APP_SECRET`, and `APP_URL` (JWT issuer). (`FileModule.forFeature`, `owners`, and `scopes` do not exist.)
-   - Enable user- and/or workspace-scoped files in each domain module whose entity owns file references via `UserFileModule.forFeature([UserOwner])` or `WorkspaceFileModule.forFeature([WorkspaceOwner])` to wire the generated foreign keys on `file_reference` and inject the scope service. Compose `mixinUserFileReferences` or `mixinWorkspaceFileReferences` on GraphQL owners that expose paginated `files(first: ...)`.
-   - Keep GraphQL-decorated bases adjacent. If a plain superclass separates the concrete `@ObjectType` from the mixin, declare `HasUserFileReferences` or `HasWorkspaceFileReferences` explicitly in `implements`.
-   - For direct SDL generation with `GraphQLSchemaFactory.create()`, include the enabled scopes' `UserFileReferenceOwnerResolver` or `WorkspaceFileReferenceOwnerResolver` to capture pagination arguments.
-   - Import static `FileModule` (for `FileService`), `UserFileModule` (for `UserFileService`), or `WorkspaceFileModule` (for `WorkspaceFileService`) in service-only feature modules—never call `FileModule.forRoot()` / `forRootAsync()` in feature modules. Because `UserFileModule` and `WorkspaceFileModule` are non-configurable modules (no `.forRoot()`), they may also be imported directly in `AppModule` if you want a scope enabled without any domain `.forFeature(...)` registration.
+Compose the matching file reference mixin for paginated reads. If a plain base interrupts GraphQL inheritance, explicitly implement `HasWorkspaceFileReferences` or `HasUserFileReferences`. Include the scope's owner resolver when generating SDL directly so pagination arguments appear.
 
-2. **All uploads stage through `tmp/` before promotion to `files/YYYY/MM/DD/<uuidv7>.<ext>`.**
-   - **Browser uploads**: Call GraphQL `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])` (up to 100 files, validated against `upload.limits`), `POST` multipart form data directly to S3 `url` with `fields` + `file`, then call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` (or `createUserFile`, or pass an external HTTP(S) URL protected by `upload.ssrf`).
-   - **Server streams/buffers**: Call `workspaceFileService.uploadWorkspaceFile(workspace, { filename, contentType, data })` (or `userFileService.uploadUserFile`).
-   - Configure a 1-day S3 bucket expiration rule on the `tmp/` prefix (respecting any configured storage `rootPath`).
+## Upload and promote
 
-3. **Keep permanent references synchronized inside write transactions via `replaceFileReferences`.**
-   Inside the owner entity's create/update `em.transactional(...)` callback, call `await replaceFileReferences(em, ownerEntity, fileIds)`. Hard-deleting an owner cascades to its `file_reference` rows; soft-deleted/archived/trashed owners retain their references until permanently purged.
+- Browser uploads start with `createTemporaryFileUploads`. POST the returned fields and file to S3, then pass `resourceUrl` as `originalSource` to `createWorkspaceFile` or `createUserFile`. Poll for `READY` or `FAILED`. Keep SSRF checks enabled for external sources.
+- For server-side streams or buffers call `workspaceFileService.uploadWorkspaceFile(workspace, { filename, contentType, data })` or the user equivalent.
+- Expire staged objects under `tmp/` after one day, accounting for the storage root path. Run `nb queue start --queue file --queue schedule` for promotion, stalled work and retention.
 
-4. **Store unsigned `/files/<key>` addresses at rest and sign 24-hour JWT links on read.**
-   - The example excludes `/files/{*path}` from the Nest global prefix and proxies `/files/` to the server. `FileRedirectController` serves `GET /files/*key` (`@Public()`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`). Verifying `?token=<jwt>` (`/.well-known/jwks.json`) issues a `302` redirect to a matching-TTL presigned S3 `GetObject` URL. `/files/404` returns HTTP `404`.
-   - Never persist expiring `?token=...` query strings in Markdown columns. Strip query parameters on write (keeping `#file=<id>` or extracting the UUIDv7 from `files/YYYY/MM/DD/<id>.<ext>`), lock and verify referenced `WorkspaceFile` rows, call `replaceFileReferences`, and re-sign image URLs dynamically in `@ResolveField` when the caller has `can("read", WorkspaceFile)`.
+## Keep references consistent
 
-5. **Run both `file` and `schedule` queue workers in production.**
-   `createUserFile` / `createWorkspaceFile` promote staged files asynchronously on the `file` queue (`PENDING -> PROCESSING -> READY | FAILED`), while `FileRetentionScheduler` (`schedule` queue) reconciles stalled imports every minute and purges `DELETING`, orphaned (`user_id IS NULL AND workspace_id IS NULL`), and abandoned >24h rows from S3 and PostgreSQL hourly:
-   ```bash
-   pnpm exec nb queue start --queue file --queue schedule
-   ```
+Persist unsigned file addresses in Markdown. Strip token query strings and retain the file ID. Inside the owner write transaction, lock and verify the scoped file rows, then call `replaceFileReferences(em, owner, fileIds)` with the complete set. Soft deletion keeps references until hard deletion.
+
+Use `fileService.missingFileUrl` for deleted images. Sign links in `@ResolveField` after checking read permission. Ensure the public redirect route matches the deployed prefix and proxy. The redirect verifies the token and issues a short-lived S3 URL.
 
 ## References
 
-- [Upload Flows, Owners, Markdown Signing & Workers](references/uploads-references-and-markdown.md) — Complete configuration, CASL subjects (`UserFile` / `WorkspaceFile`), `replaceFileReferences`, and the `FileMarkdownService` persist/sign pattern.
+- [Upload Flows, Owners, Markdown Signing & Workers](references/uploads-references-and-markdown.md)

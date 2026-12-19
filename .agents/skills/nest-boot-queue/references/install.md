@@ -8,7 +8,7 @@ pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/reques
 
 ## Module Registration
 
-`QueueModule` resolves `REDIS_URL` and optional `QUEUE_PREFIX` automatically via `ConfigService`. Register `QueueModule.forRoot()` (or `QueueModule.forRoot(options)` / `forRootAsync(options)` when overriding `connection`, `prefix`, `defaultJobOptions`, or `healthCheck`) once in `AppModule`, and import static `QueueModule` directly in every domain module declaring a `BaseQueue` subclass (never call `.forRoot()` / `.forRootAsync()` in feature modules):
+`QueueModule` reads `REDIS_URL` and `QUEUE_PREFIX` from configuration. Override shared options at startup.
 
 ```ts
 // src/app/notification/notification.module.ts

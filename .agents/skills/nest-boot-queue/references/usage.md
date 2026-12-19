@@ -51,7 +51,7 @@ Register the queue, its jobs and their processors as singleton Nest providers. Q
 
 Set `concurrency`, `lockDuration` and other Worker options directly on the queue. The producer and Worker share common options such as `prefix`, `skipVersionCheck` and `settings.repeatStrategy`. Options passed to `super(...)` override root defaults.
 
-`EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. An explicit name must be a kebab-case string literal. Use an explicit name to keep the Redis identity stable when renaming a class.
+`EmailQueue` defaults to `email` and `SendEmailJob` to `send-email`. Use an explicit name to keep the Redis identity stable when renaming a class.
 
 ### Submitting jobs from a service
 

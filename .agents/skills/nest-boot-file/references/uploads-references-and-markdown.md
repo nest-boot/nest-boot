@@ -14,7 +14,7 @@ if (workspace && permissions.includes("project-management:write")) {
 }
 ```
 
-Configure `FileModule.forRoot` (or `FileModule.forRootAsync`, keeping `fileRedirectController` and `temporaryFileUploadResolver` synchronously at the top level while `s3`, `queue`, `redirect`, and `upload` stay in `useFactory`) once in `AppModule` (you do not need to import `WorkspaceFileModule` or `UserFileModule` in `AppModule` when domain modules register owners via `.forFeature(...)`):
+Register `FileModule.forRoot()` in the root module. Domain owner registrations also enable their file scopes.
 
 ```ts
 // src/app/app.module.ts
@@ -27,7 +27,7 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-Register each domain's file reference owners in its own module via `WorkspaceFileModule.forFeature([Owner])` (or `UserFileModule.forFeature([UserOwner])`), which also re-exports `WorkspaceFileModule` (or `UserFileModule`) so the module can inject `WorkspaceFileService` (or `UserFileService`) directly. Service-only feature modules import static `FileModule` (for `FileService`, never `.forRoot()`), `UserFileModule` (for `UserFileService`), or `WorkspaceFileModule` (for `WorkspaceFileService`); `UserFileModule` and `WorkspaceFileModule` are non-configurable modules (no `.forRoot()`):
+`WorkspaceFileModule.forFeature([Comment])` re-exports `WorkspaceFileModule`, so the same feature can inject `WorkspaceFileService`. Use `UserFileModule` for user ownership.
 
 ```ts
 import { DatabaseModule } from "@nest-boot/database";

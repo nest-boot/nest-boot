@@ -2,7 +2,7 @@
 
 ## Dependencies
 
-Install `@nest-boot/database`, MikroORM `^7.2.13` peers, and either `@mikro-orm/postgresql` or `@mikro-orm/pglite`. The `nb database` commands run through `AppModule` without `@mikro-orm/cli`. Declare `@mikro-orm/migrations` in the application when migrations import it.
+Install `@nest-boot/database`, the matching MikroORM peers, and either `@mikro-orm/postgresql` or `@mikro-orm/pglite`. The `nb database` commands run through `AppModule` without `@mikro-orm/cli`. Declare `@mikro-orm/migrations` in the application when migrations import it.
 
 ```bash
 pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/graphql \
@@ -13,14 +13,10 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/gra
 
 ## Module Registration
 
-Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRoot(options)` / `forRootAsync(options)`) once in `AppModule`, and import `DatabaseModule` and register repositories in `providers` in feature modules (never call `.forRoot()` / `.forRootAsync()` in feature modules).
-
 `DatabaseModule` reads `DATABASE_URL` via `ConfigService` by default:
 
 - **PostgreSQL**: `DATABASE_URL=postgres://user:pass@localhost:5432/app` (supports `sslmode=disable|require|verify-ca|verify-full`, `sslrootcert`, `sslcert`, `sslkey`).
 - **PGlite**: `DATABASE_URL=file:///absolute/path/to/db` or `DATABASE_URL=memory://`.
-
-Set scalar types, nullable columns and relation targets explicitly. The default provider reads decorator metadata directly. Use `eslint --fix` to align supported decorators and enable `ref: true` on to-one relations typed as `Ref<T>`.
 
 Database logs go through NestJS `Logger("Database")`. Register [`@nest-boot/logger`](../../nest-boot-logger/SKILL.md) with `app.useLogger()` for Pino JSON and request correlation. Inspect `query`, `params`, `took` (ms), `results` and `affected` as separate fields. `DatabaseModuleOptions.debug` accepts only a boolean and defaults to `configService.isDebug`. Set `debug: true` to log ordinary queries and a single `Entity discovery completed` record at info level. For startup diagnostics, enable `bufferLogs: true` and filter on `select(.context == "Database" and .msg == "Entity discovery completed")` to inspect `entityCount` and the `entities` class names. Every query record includes available bindings in `params`.
 

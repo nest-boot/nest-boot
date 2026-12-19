@@ -9,8 +9,6 @@ pnpm add @nest-boot/graphql @nest-boot/graphql-connection @nest-boot/graphql-rat
   express "graphql@^17.1.0" ioredis zod
 ```
 
-Register `GraphQLModule.forRoot()`, `GraphQLRateLimitModule.forRoot()`, `GraphQLLoggerModule.forRoot()`, and `ValidatorModule.forRoot()` (or `.forRootAsync(...)`) in `AppModule`:
-
 ```ts
 import { GraphQLModule } from "@nest-boot/graphql";
 import { GraphQLLoggerModule } from "@nest-boot/graphql-logger";
@@ -52,7 +50,7 @@ In GraphQL-specific code import `GraphQLError` from `graphql`. For a field failu
 
 To extend the schema from a feature module, register a singleton provider extending `GraphQLSchemaTransformer`. Its `transform(schema)` method returns a schema or a promise. The framework awaits each transformer before calling the application’s `transformSchema`. Use `withFieldArgsTransform` for feature-specific expansion and validation. GraphQL prepares the selected fields before the first resolver even without a rate limiter. Keep transforms read-only. Custom View rejects invalid IDs and invalid combined criteria with HTTP 400 and `BAD_USER_INPUT`. Test admission through the Yoga endpoint. Direct `graphql()` calls run transforms at field resolution.
 
-Import static `GraphQLConnectionModule` directly in each feature module whose Service injects `ConnectionManager` (never call `.forRoot()` / `.forRootAsync()` in feature modules).
+Import `GraphQLConnectionModule` where a service injects `ConnectionManager`.
 
 ## Query Complexity & Leaky-Bucket Rate Limiting (`@nest-boot/graphql-rate-limit`)
 
