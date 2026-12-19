@@ -13,11 +13,10 @@ export function getFieldExtensions(
   field: Pick<PropertyMetadata, "complexity" | "extensions">,
 ) {
   const output = getNullableType(type);
-  const complexity =
-    field.complexity ??
-    field.extensions?.complexity ??
-    (isObjectType(output) ? output.extensions.complexity : undefined);
-  return complexity === undefined
-    ? field.extensions
-    : { ...field.extensions, complexity };
+  return {
+    ...field.extensions,
+    complexity:
+      field.complexity ??
+      (isObjectType(output) ? output.extensions.complexity : undefined),
+  };
 }

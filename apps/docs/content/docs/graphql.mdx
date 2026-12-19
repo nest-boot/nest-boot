@@ -432,7 +432,7 @@ Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds
 
 The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 
-Use `@ObjectType({ complexity: 5 })` on a class to set the default cost of fields that return a single object of that type. Subclasses inherit this default. Price list fields separately.
+Use `@ObjectType({ complexity: 5 })` on a class to set the default cost of fields that return a single object of that type. Subclasses inherit the nearest declared default, even through an undecorated base class. Price list fields separately. Use the typed `complexity` option for pricing. GraphQL ignores the `complexity` key in `@Extensions()` and preserves other extension data.
 
 Set `complexity` on `@Field`, `@ResolveField`, `@Query`, `@Mutation` or `@Subscription` to override the object default. For a field shared by both inputs to `IntersectionType(A, B)`, the field options come from `A`. If `A` omits the cost, the usual defaults apply. A number prices the field itself. Setting it to `0` still counts children and the mutation base cost.
 
