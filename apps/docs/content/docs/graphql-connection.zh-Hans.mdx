@@ -305,5 +305,6 @@ export class IssueResolver {
 
 在 `.addField({ field: "created_at", ... })` 上声明 `sortable: true` 后，生成的 `${Entity}OrderField` GraphQL 枚举会自动包含大写的 `CREATED_AT` 枚举值（调用方式：`orderBy: { field: CREATED_AT, direction: DESC }`）。
 
-- **默认始终提供 `ID` 排序项**：除非你显式将 `id` 注册为 `sortable: false`，否则 `${Entity}OrderField` 默认包含 `ID`。
-- **确定性键集游标（Keyset Cursor）**：当按非唯一列（如 `created_at` 或 `priority`）排序时，`ConnectionQueryBuilder` 会自动追加主键 `id` 作为确定性次级排序键，并将主排序值与 `id` 一同编码进不透明游标中，确保存在相同时间戳或并发插入新行时翻页绝不漏行或重行。
+- `orderBy` 默认提供 `ID` 排序项。在 `id` 上设置 `sortable: false` 可以隐藏该选项。如果没有其他可排序字段，Schema 会省略 `orderBy` 参数，分页仍按 ID 降序进行。
+- 按单值关联字段排序时，使用 `replacement: "author.name"` 和 `sortable: true`。生成游标时会逐层解包 MikroORM 的 `Ref`，读取已加载的值，不会逐行查询数据库。函数形式的 `replacement` 仅用于过滤。
+- 排序值可能重复时，游标同时记录排序值和行 ID。排序值相同的行按 ID 排序，方向与主排序字段一致。

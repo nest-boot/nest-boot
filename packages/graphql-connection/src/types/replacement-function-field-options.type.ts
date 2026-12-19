@@ -7,7 +7,6 @@ import type {
 } from "mikro-orm-filter-query-schema";
 
 import type { BaseFieldOptions } from "../interfaces/base-field-options.interface.js";
-import type { SortableFieldOptions } from "../interfaces/sortable-field-options.interface.js";
 
 /**
  * Options for a field with a replacement callback function.
@@ -24,8 +23,9 @@ export type ReplacementFunctionFieldOptions<
   Field extends string = never,
   FieldName extends string = never,
 > = FilterReplacementCallbackFieldOptions<Entity, Type, Field> &
-  BaseFieldOptions &
-  SortableFieldOptions & {
+  BaseFieldOptions & {
+    /** Filter callbacks do not supply an entity path for ordering. */
+    sortable?: false;
     field: FieldName & SnakeCaseIdentifier<FieldName>;
     replacement: (args: ReplacementCallbackArgs<Type>) => FilterQuery<Entity>;
   };

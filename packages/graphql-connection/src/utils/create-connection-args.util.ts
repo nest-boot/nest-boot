@@ -11,6 +11,7 @@ import type {
   OrderInterface,
 } from "../interfaces/index.js";
 import { createCountArgs } from "./create-count-args.util.js";
+import { getSortableFields } from "./get-sortable-fields.util.js";
 
 /**
  * Creates a GraphQL Args type for connection queries.
@@ -71,12 +72,13 @@ export function createConnectionArgs<Entity extends object>(
       nullable: true,
     })
     before?: string | null;
+  }
 
-    @Field(() => OrderClass, {
+  if (getSortableFields(fieldOptionsMap).size) {
+    Field(() => OrderClass, {
       nullable: true,
       description: `Ordering options for the returned ${humanizeAndPluralizeEntityName}.`,
-    })
-    orderBy?: OrderInterface<Entity> | null;
+    })(ConnectionArgs.prototype, "orderBy");
   }
 
   return ConnectionArgs;

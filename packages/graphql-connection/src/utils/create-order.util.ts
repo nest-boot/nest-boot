@@ -9,8 +9,8 @@ import type {
   OrderFieldType,
   OrderFieldValue,
   OrderInterface,
-  SortableFieldOptions,
 } from "../interfaces/index.js";
+import { getSortableFields } from "./get-sortable-fields.util.js";
 
 /**
  * Creates GraphQL Order input type and OrderField enum.
@@ -36,38 +36,17 @@ export function createOrder<Entity extends object>(
   const humanizeEntityName = humanize(underscore(entityName), true);
   const humanizeAndPluralizeEntityName = pluralize(humanizeEntityName);
 
-  const sortableFields = [...fieldOptionsMap.values()].filter(
-    (field) => (field as SortableFieldOptions)?.sortable,
-  );
-
-  const OrderField = sortableFields.reduce<OrderFieldType<Entity>>(
-    (result, fieldOptions) => {
-      return {
-        ...result,
-        [underscore(fieldOptions.field).toUpperCase()]:
-          (fieldOptions as { replacement?: string }).replacement ??
-          fieldOptions.field,
-      };
-    },
-    (fieldOptionsMap.get("id")?.sortable === false
-      ? {}
-      : { ID: "id" }) as OrderFieldType<Entity>,
-  );
-
-  const values: GraphQLEnumValueConfigMap =
-    fieldOptionsMap.get("id")?.sortable === false
-      ? {}
-      : {
-          ID: {
-            value: "id",
-            description: `Order ${humanizeAndPluralizeEntityName} by unique identifier.`,
-          },
-        };
-  for (const fieldOptions of sortableFields) {
-    const key = underscore(fieldOptions.field).toUpperCase();
+  const OrderField: Record<string, string> = {};
+  const values: GraphQLEnumValueConfigMap = {};
+  for (const [field, path] of getSortableFields(fieldOptionsMap)) {
+    const key = underscore(field).toUpperCase();
+    OrderField[key] = path;
     values[key] = {
-      value: (OrderField as Record<string, string>)[key],
-      description: `Order ${humanizeAndPluralizeEntityName} by \`${fieldOptions.field}\`.`,
+      value: path,
+      description:
+        field === "id" && !fieldOptionsMap.get("id")?.sortable
+          ? `Order ${humanizeAndPluralizeEntityName} by unique identifier.`
+          : `Order ${humanizeAndPluralizeEntityName} by \`${field}\`.`,
     };
   }
 
@@ -90,5 +69,5 @@ export function createOrder<Entity extends object>(
     direction!: OrderDirection;
   }
 
-  return { Order, OrderField };
+  return { Order, OrderField: OrderField as OrderFieldType<Entity> };
 }

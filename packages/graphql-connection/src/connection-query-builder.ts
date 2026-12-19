@@ -4,11 +4,12 @@ import {
   type FilterQuery,
   type FindOptions,
   QueryOrder,
+  Reference,
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import type { BaseEntity } from "@nest-boot/database";
 import { GraphQLError } from "graphql";
-import { get, set } from "lodash-es";
+import { set } from "lodash-es";
 
 import { OrderDirection, PagingType } from "./enums/index.js";
 import type { ConnectionFindOptions } from "./interfaces/connection-find-options.interface.js";
@@ -179,6 +180,17 @@ export class ConnectionQueryBuilder<
     } as FilterQuery<Entity>;
   }
 
+  private getSortValue(node: Entity, path: string[]): unknown {
+    let value: unknown = node;
+    for (const key of path) {
+      if (typeof value !== "object" || value === null) {
+        return null;
+      }
+      value = Reflect.get(Reference.unwrapReference(value), key);
+    }
+    return value ?? null;
+  }
+
   /**
    * Executes the paginated query and returns the connection result.
    * @returns A promise that resolves to the page of edges and its pagination info.
@@ -195,11 +207,12 @@ export class ConnectionQueryBuilder<
       page.reverse();
     }
     const field = this.orderFields[0];
+    const path = field.split(".");
     const edges = page.map<EdgeInterface<Entity>>((node) => ({
       node,
       cursor: encodeCursor({
         id: node.id,
-        ...(field !== "id" && { value: get(node, field) ?? null }),
+        ...(field !== "id" && { value: this.getSortValue(node, path) }),
       }),
     }));
 

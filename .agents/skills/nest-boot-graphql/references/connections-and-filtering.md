@@ -64,7 +64,7 @@ export const issueConnectionDefinition = new ConnectionBuilder(Issue)
 - **`filterable` (default `true`)**: Supports `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$and`, `$or`, `$not`, `$regex`, `$fulltext`, `$prefix`, `$contains`, `$overlap`, `$between`. Pass `filterable: false` on sort-only fields.
 - **`searchable` & `fulltext`**: `searchable: true` (string fields only) enables `search-syntax` clauses in the `query` argument (for example `query: "crash status_type:STARTED"`). Pair with `fulltext: "searchableText"` (backed by `@SearchableProperty` on the entity) so both `query` and `$fulltext` automatically tokenize terms via `@nest-boot/database`'s `tokenizer`.
 - **`type: "date"` whole-day expansion**: Date-only strings (`"2026-12-08"`) in `filter` expand to the caller's full local day using the `X-Timezone-Offset` HTTP header (integer minutes `UTC - local` in `[-840, 840]`, e.g. `-480` for `UTC+8`, defaulting to `0`). Full ISO timestamps remain exact instants.
-- **`sortable`**: Generates `${EntityName}OrderField` (`CREATED_AT`, `POSITION`, etc.). `id` (`ID`) is sortable by default and always serves as the deterministic cursor tie-breaker.
+- Use `sortable: true` with an entity field or a to-one path such as `replacement: "author.name"`. Callback replacements are filter-only. Hiding the last sort key removes `orderBy` from the schema and leaves ID-descending pagination.
 
 ## 2. Create Concrete DTO Subclasses (`dtos/`)
 

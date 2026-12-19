@@ -273,6 +273,24 @@ it("can exclude ID from public sorting while preserving another sortable field",
   expect(result.OrderField).toEqual({ CREATED_AT: "createdAt" });
 });
 
+it("excludes filter callbacks from the generated sort enum", () => {
+  const { OrderField } = createOrder<BuilderBook>(
+    "Book",
+    new Map([
+      [
+        "label",
+        {
+          field: "label",
+          type: "string",
+          sortable: true,
+          replacement: () => ({ title: "book" }),
+        },
+      ],
+    ]),
+  );
+  expect(OrderField).toEqual({ ID: "id" });
+});
+
 it("preserves calendar dates for equality and range filters", () => {
   class Deadline extends BaseEntity {
     dueDate!: string;
