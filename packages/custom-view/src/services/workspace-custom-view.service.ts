@@ -13,6 +13,7 @@ import type { CreateWorkspaceCustomViewInput } from "../dtos/create-workspace-cu
 import type { UpdateWorkspaceCustomViewInput } from "../dtos/update-workspace-custom-view.input.js";
 import { WorkspaceCustomViewConnection } from "../dtos/workspace-custom-view.connection.js";
 import type { WorkspaceCustomViewConnectionArgs } from "../dtos/workspace-custom-view-connection.args.js";
+import type { WorkspaceCustomView } from "../entities/workspace-custom-view.entity.js";
 import { WorkspaceCustomViewRepository } from "../repositories/workspace-custom-view.repository.js";
 import { CustomViewRegistryService } from "./custom-view-registry.service.js";
 
@@ -42,24 +43,32 @@ export class WorkspaceCustomViewService {
     const { workspace, owner } = this.membership;
     return await this.cm.find(WorkspaceCustomViewConnection, args, {
       where: {
-        ...this.workspaceCustomViewRepository.visibleTo(workspace.id, owner.id),
+        workspace: workspace.id,
+        $or: [{ owner: owner.id }, { shared: true }],
         resourceType,
       },
     });
   }
 
-  async get(id: string, resourceType?: string) {
+  async get(
+    id: string,
+    resourceType?: string,
+  ): Promise<WorkspaceCustomView | null> {
     if (resourceType !== undefined) {
       this.customViewRegistryService.require("workspace", resourceType);
     }
     const { workspace, owner } = this.membership;
-    const view = await this.workspaceCustomViewRepository.loadVisible(
+    const view = await this.workspaceCustomViewRepository.load(
       this.customViewRegistryService.id(id),
-      workspace.id,
-      owner.id,
-      resourceType,
     );
-    if (view && resourceType === undefined) {
+    if (
+      view?.workspace.id !== workspace.id ||
+      (!view.shared && view.owner.id !== owner.id) ||
+      (resourceType !== undefined && view.resourceType !== resourceType)
+    ) {
+      return null;
+    }
+    if (resourceType === undefined) {
       this.customViewRegistryService.require("workspace", view.resourceType);
     }
     return view;

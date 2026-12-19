@@ -52,6 +52,12 @@ it("creates user views without workspace support and emits only registered opera
       email: "other@example.test",
       emailVerified: true,
     });
+    const retired = em.create(UserCustomView, {
+      user,
+      name: "Retired view",
+      resourceType: "RETIRED",
+      definition: {},
+    });
     em.create(Note, {
       user,
       title: "Notes",
@@ -90,6 +96,7 @@ it("creates user views without workspace support and emits only registered opera
           },
         });
         const view = created.data?.createUserCustomView as { id: string };
+        await expect(service.get(retired.id, "NOTE")).resolves.toBeNull();
         const notes = () =>
           execute(
             "query Notes($id: ID!) { notes(first: 1, customViewId: $id) { edges { node { title } } } }",

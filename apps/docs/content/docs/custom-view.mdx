@@ -25,7 +25,7 @@ CustomView uses `getResourceOwnerType()` from `@nest-boot/database` to read the 
 
 Generate and apply an application database migration after registering the first resource in each scope. A user-only registration needs only the user view table and works with workspace authentication disabled.
 
-The feature module exports `UserCustomViewService` or `WorkspaceCustomViewService` for each registered scope. Concurrent fields that apply the same saved view share a database read when their session, identity and resource type match.
+The feature module exports `UserCustomViewService` or `WorkspaceCustomViewService` for each registered scope. By default, concurrent ID lookups in the same database session share one query per view entity type through `EntityRepository.load()`. Each call checks ownership, sharing and the requested resource type. Each subscription event reads the view again so that filter changes and revoked sharing take effect on the next event.
 
 ## Saving and using views
 

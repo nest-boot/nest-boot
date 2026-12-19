@@ -25,7 +25,7 @@ CustomView 通过 `@nest-boot/database` 的 `getResourceOwnerType()` 读取 `mix
 
 首次注册某个范围的资源后，生成并应用业务应用的数据库迁移。仅注册用户资源时，只需用户视图表，且可关闭工作区认证功能。
 
-`forFeature` 会按已注册的范围导出 `UserCustomViewService` 或 `WorkspaceCustomViewService`。在同一数据库会话中，身份和资源类型相同的多个字段并发使用同一视图时，只查询一次视图表。
+`forFeature` 会按已注册的范围导出 `UserCustomViewService` 或 `WorkspaceCustomViewService`。默认情况下，同一数据库会话中按 ID 并发读取视图时，`EntityRepository.load()` 会将同一种视图实体的读取合并为一次查询。每次调用都会独立校验归属、共享状态和请求的资源类型。订阅会在每个事件中重新读取视图，修改筛选条件或取消共享后，下一个事件就会使用最新状态。
 
 ## 保存和使用视图
 
