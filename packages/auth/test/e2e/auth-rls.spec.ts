@@ -383,6 +383,7 @@ describe("Auth services and native RLS boundaries", () => {
         const session = await admin.findOneOrFail(Session, {
           token: signup.token,
         });
+        // eslint-disable-next-line nest-boot/database-no-session-context-mutation -- Simulate sign-in on the standalone manager used by the deletion hooks.
         em.setSessionContext({
           role: "authenticated",
           variables: { "app.auth.user.id": user.id },
@@ -616,17 +617,16 @@ describe("Auth services and native RLS boundaries", () => {
       }),
     );
     await admin.persist([...sessions, ...accounts]).flush();
-    const scoped = (id: string, role = "authenticated") => {
-      const em = orm.em.fork();
-      em.setSessionContext({
-        role,
-        variables: {
-          "app.auth.user.id": id,
-          "app.auth.workspace.id": "",
+    const scoped = (id: string, role = "authenticated") =>
+      orm.em.fork({
+        session: {
+          role,
+          variables: {
+            "app.auth.user.id": id,
+            "app.auth.workspace.id": "",
+          },
         },
       });
-      return em;
-    };
     try {
       const sessionIds = sessions.map((s) => s.id);
       const accountIds = accounts.map((a) => a.id);

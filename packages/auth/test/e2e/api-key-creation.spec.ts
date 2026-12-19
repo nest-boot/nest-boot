@@ -144,9 +144,7 @@ describe("atomic API key and service-account creation", () => {
    * @returns Isolated base-role entity manager.
    */
   function reader() {
-    const em = orm.em.fork();
-    em.clearSessionContext();
-    return em;
+    return orm.em.fork({ session: {} });
   }
 
   it("creates a system account and key from one input", async () => {
@@ -340,7 +338,6 @@ describe("atomic API key and service-account creation", () => {
       const name = crypto.randomUUID();
       await expect(
         inRequest(async ({ system, workspace: keys, em }) => {
-          em.clearSessionContext();
           await em.transactional(async () => {
             if (scope === "system") {
               await system.createSystemApiKey({

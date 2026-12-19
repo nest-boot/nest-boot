@@ -102,8 +102,7 @@ describe("Auth request identity and persistence boundaries", () => {
    * @returns Credential reloaded through the base database role.
    */
   async function readStoredKey(id: string): Promise<ApiKey> {
-    const admin = orm.em.fork();
-    admin.clearSessionContext();
+    const admin = orm.em.fork({ session: {} });
     return await admin.findOneOrFail(ApiKey, id);
   }
 
@@ -135,6 +134,7 @@ describe("Auth request identity and persistence boundaries", () => {
       await inRequest(async ({ em, key, user }) => {
         const identity = RequestContext.get<ApiKeyRecord>(ApiKey);
         if (mode !== "scoped") {
+          // eslint-disable-next-line nest-boot/database-no-session-context-mutation -- Exercise the same request under a base-role transaction.
           em.clearSessionContext();
         }
         const scope = em.getSessionContext();

@@ -1,3 +1,4 @@
+/* eslint-disable nest-boot/database-no-session-context-mutation -- Exercise native session transitions and transaction restrictions. */
 import { randomUUID } from "node:crypto";
 
 import { EntityManager, type ForkOptions, MikroORM, t } from "@mikro-orm/core";

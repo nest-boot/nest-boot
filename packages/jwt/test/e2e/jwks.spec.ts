@@ -831,8 +831,10 @@ describe("standalone JWT module", () => {
       jwt.sign({}, { ...scope, subject: "user:1", expiresIn: 0 }),
     ).rejects.toThrow("JWT expiry must be a positive number of seconds");
 
-    const rlsFork = sharedOrm.em.fork({ useContext: true });
-    rlsFork.setSessionContext({ variables: { "app.tenant_id": "t1" } });
+    const rlsFork = sharedOrm.em.fork({
+      useContext: true,
+      session: { variables: { "app.tenant_id": "t1" } },
+    });
     const rlsJwt = new JwtService(
       testRepositories(rlsFork).jwk,
       rlsFork,

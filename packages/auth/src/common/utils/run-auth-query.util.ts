@@ -31,6 +31,7 @@ export async function runAuthQuery<T>(
   // A clean identity map is intentional: flushing auth changes must not also
   // flush unrelated, pending application writes under the base database role.
   const fork = current.fork();
+  // eslint-disable-next-line nest-boot/database-no-session-context-mutation -- Auth persistence drops the inherited role on a fresh, isolated fork.
   fork.clearSessionContext();
   const run = () => {
     RequestContext.set(EntityManager, fork);
