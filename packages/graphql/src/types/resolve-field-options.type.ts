@@ -1,13 +1,11 @@
+import type { ListSize } from "../interfaces/list-size.interface.js";
 import type { BaseTypeOptions } from "./base-type-options.type.js";
-import type { Complexity } from "./complexity.type.js";
+import type { Cost } from "./cost.type.js";
 
 /**
  * Interface defining options that can be passed to `@ResolveField()` decorator.
  */
-export type ResolveFieldOptions<
-  T = any,
-  Result = unknown,
-> = BaseTypeOptions<T> & {
+export type ResolveFieldOptions<T = any> = BaseTypeOptions<T> & {
   /**
    * Name of the field.
    */
@@ -21,7 +19,8 @@ export type ResolveFieldOptions<
    */
   deprecationReason?: string;
   /**
-   * Field complexity options.
+   * Field cost options.
    */
-  complexity?: Complexity<Result>;
+  cost?: Cost<any>;
+  listSize?: ListSize;
 };

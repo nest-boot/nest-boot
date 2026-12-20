@@ -29,7 +29,7 @@ import { parseJson } from "./parse-json.util.js";
  * @template Entity - The entity type being filtered
  * @param entityName - The name to use for the GraphQL scalar
  * @param fieldOptionsMap - Map of field configurations
- * @param filterOptions - Options for filter complexity limits
+ * @param filterOptions - Structural limits for filter inputs
  * @returns An object containing the Filter scalar and filterQuerySchema
  * @internal
  */

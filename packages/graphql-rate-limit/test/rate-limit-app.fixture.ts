@@ -47,34 +47,25 @@ class MutationPayload {
   @Field(() => String)
   status!: string;
 
-  @Field(() => MutationDetails, { complexity: 2 })
+  @Field(() => MutationDetails, { cost: 2 })
   details!: MutationDetails;
 }
 
-@ObjectType({ complexity: 5 })
+@ObjectType({ cost: 5 })
 class ReportSummary {
-  @Field(() => String, { complexity: 2 })
+  @Field(() => String, { cost: 2 })
   title!: string;
 }
 
-@ObjectType<WeightedSummary>({
-  complexity: {
-    estimate: ({ args, childComplexity }) =>
-      args.weighted === true ? 5 + childComplexity : undefined,
-    actual: ({ args, childComplexity, result }) =>
-      args.weighted === true
-        ? (result?.title.length ?? 0) + childComplexity
-        : undefined,
-  },
-})
+@ObjectType()
 class WeightedSummary {
-  @Field(() => String, { complexity: 2 })
+  @Field(() => String, { cost: 2 })
   title!: string;
 }
 
-@ObjectType({ complexity: -2 })
+@ObjectType({ cost: -2 })
 class InvalidSummary {
-  @Field(() => String, { complexity: 3 })
+  @Field(() => String, { cost: 3 })
   title!: string;
 }
 
@@ -93,11 +84,7 @@ class TestResolver {
   }
 
   @Query(() => String, {
-    complexity: {
-      estimate: ({ args }) => args.weight as number,
-      actual: ({ args, result }) =>
-        Math.min(args.weight as number, result?.length ?? 0),
-    },
+    cost: ({ weight }: { weight: number }) => weight,
   })
   weighted(@Args("weight", { type: () => Int }) weight: number): string {
     return String(weight);
@@ -113,7 +100,9 @@ class TestResolver {
     return [this.reportSummary()];
   }
 
-  @Query(() => WeightedSummary)
+  @Query(() => WeightedSummary, {
+    cost: ({ weighted }: { weighted: boolean }) => (weighted ? 5 : 1),
+  })
   weightedSummary(
     @Args("weighted", { type: () => Boolean }) _weighted: boolean,
   ): WeightedSummary {
@@ -125,7 +114,9 @@ class TestResolver {
     return this.reportSummary();
   }
 
-  @Mutation(() => WeightedSummary)
+  @Mutation(() => WeightedSummary, {
+    cost: ({ weighted }: { weighted: boolean }) => (weighted ? 5 : 0),
+  })
   refreshWeightedSummary(
     @Args("weighted", { type: () => Boolean }) weighted: boolean,
   ): WeightedSummary {
@@ -142,36 +133,23 @@ class TestResolver {
     return { status: "updated", details: { message: "saved" } };
   }
 
-  @Mutation(() => Boolean, { complexity: 3 })
+  @Mutation(() => Boolean, { cost: 3 })
   updateWithExplicitCost(): boolean {
     return true;
   }
 
-  @Mutation(() => ReportSummary, { complexity: 0 })
+  @Mutation(() => ReportSummary, { cost: 0 })
   refreshWithoutResultCost(): ReportSummary {
     return this.reportSummary();
   }
 
   @Mutation(() => Boolean, {
-    complexity: {
-      estimate: ({ args }) => 2 * (args.weight as number),
-      actual: () => 2,
-    },
+    cost: ({ weight }: { weight: number }) => 2 * weight,
   })
   updateWithWeight(
     @Args("weight", { type: () => Int }) _weight: number,
   ): boolean {
     return true;
-  }
-
-  @Mutation(() => Int, {
-    complexity: {
-      estimate: () => 7,
-      actual: ({ result }) => (typeof result === "number" ? result : 0),
-    },
-  })
-  updateWithResolvedCost(): number {
-    return 3;
   }
 
   @Mutation(() => ID)

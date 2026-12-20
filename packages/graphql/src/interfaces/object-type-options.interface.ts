@@ -1,13 +1,11 @@
 import type { Abstract } from "@nestjs/common";
 
-import type { Complexity } from "../types/complexity.type.js";
-
 /**
  * Interface defining options that can be passed to `@ObjectType()` decorator
  */
-export interface ObjectTypeOptions<Result = unknown> {
+export interface ObjectTypeOptions {
   /** Default cost of fields returning one instance of this object type. */
-  complexity?: Complexity<Result>;
+  cost?: number;
   /**
    * Description of the object type.
    */

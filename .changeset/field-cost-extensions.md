@@ -1,12 +1,11 @@
 ---
+"@nest-boot/auth": patch
 "@nest-boot/custom-field": patch
 "@nest-boot/graphql": minor
 "@nest-boot/graphql-connection": minor
 "@nest-boot/graphql-rate-limit": minor
 ---
 
-Upgrade these packages together. Move static class costs and class-level `@Extensions({ complexity })` to `@ObjectType({ complexity })`. Fields returning a single object inherit its default unless they declare their own cost, including zero. Lists need explicit pricing. Connections charge for page rows even when edges are omitted. Only edges multiply child estimates by page size. Count includes selected child costs.
+Upgrade these packages together. Replace `complexity`, `maxComplexity` and `defaultComplexity` with `cost`, `maxCost` and `defaultCost`. Use numeric `@ObjectType` and `@Field` costs. Resolver decorators accept a fixed price or a function of the effective arguments returning only the invocation cost. Replace subtree estimators with `listSize` for list cardinality. Remove static class pricing, the standalone complexity decorator and directive, and raw pricing extensions.
 
-Replace field-level `@Extensions({ complexity })`, the standalone `@Complexity` decorator and the complexity directive with the field’s `complexity` option. Use a number for fixed costs or an estimator for argument-based pricing. Functions return the full subtree cost in both phases. Replace `resolved.result` callbacks with `{ estimate, actual }` and read `result` directly in `actual`. Both callbacks receive `parentArgs` and `childComplexity`. During settlement the latter already includes every executed list item. Replace `ComplexityEstimator` with `CostEstimator` or `ActualCostEstimator<Result>`. Use `CostEstimatorArgs` and `ActualCostEstimatorArgs<Result>` in place of `ComplexityEstimatorArgs` and `FieldComplexityEstimatorArgs<Result>`.
-
-Remove `mutationComplexity` from `@Mutation()` options. Each root mutation field now costs a fixed 10 points plus its result cost, even with `complexity: 0`. The rate limiter rejects negative fixed costs even when child fields would offset them.
+Root mutations add 10 points per field. Connections and counts automatically price search and filters. Each connection reserves its requested rows once and measures the original edges on resolution, even for page-info-only selections. An explicit field cost overrides the resolver price independently of row and child costs.

@@ -19,8 +19,8 @@ vi.mock("ioredis", () => ({
 
 describe("createGraphQLRateLimitDriver", () => {
   const options: GraphQLRateLimitOptions = {
-    maxComplexity: 1000,
-    defaultComplexity: 0,
+    maxCost: 1000,
+    defaultCost: 0,
     keyPrefix: "graphql-rate-limit",
     restoreRate: 50,
     maximumAvailable: 1000,

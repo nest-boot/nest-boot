@@ -110,14 +110,14 @@ export class OperationArguments {
      * Sums fields that execute together, including all fragments for this type.
      * @param type - Parent type at this selection.
      * @param nodes - Merged parent fields, empty at the operation root.
-     * @param parentArgs - Effective arguments of the enclosing field.
+     * @param parent - Enclosing field and its effective arguments.
      * @param selection - Concrete parent field and merged selection identity.
      * @returns Cost of this selection set.
      */
     const price = (
       type: GraphQLCompositeType,
       nodes: FieldDetailsList,
-      parentArgs: Args,
+      parent: { field: Field; args: Args } | undefined,
       selection: string,
     ): number => {
       const key = type.name + ":" + selection;
@@ -129,10 +129,7 @@ export class OperationArguments {
       if (isAbstractType(type)) {
         // A single object cannot combine expensive fields from different implementations.
         for (const concrete of schema.getPossibleTypes(type)) {
-          total = Math.max(
-            total,
-            price(concrete, nodes, parentArgs, selection),
-          );
+          total = Math.max(total, price(concrete, nodes, parent, selection));
         }
       } else {
         const { groupedFieldSet } = nodes.length
@@ -184,20 +181,23 @@ export class OperationArguments {
             }
             throw error;
           }
-          const childComplexity = composite
-            ? price(target, group, args, this.selectionKey(field, fieldNodes))
+          const childCost = composite
+            ? price(
+                target,
+                group,
+                { field, args },
+                this.selectionKey(field, fieldNodes),
+              )
             : 0;
           total +=
-            estimateField?.(
-              { type, field, args, parentArgs, childComplexity },
-              rootMutation,
-            ) ?? 0;
+            estimateField?.({ field, args, parent, childCost }, rootMutation) ??
+            0;
         }
       }
       costs.set(key, total);
       return total;
     };
-    return price(root, [], {}, "");
+    return price(root, [], undefined, "");
   }
 
   /**

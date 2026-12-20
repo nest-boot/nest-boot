@@ -115,4 +115,4 @@ export class IssueResolver {
 
 1. Start or build the server / run tests that emit `schema.gql`, and inspect the diff in `schema.gql` for unintended nullable shifts, duplicate type names, or unexposed `Ref<T>` fields.
 2. Regenerate typed client artifacts (`pnpm --filter <client> codegen`) whenever `schema.gql` or client GraphQL documents change—never hand-edit generated `gql.ts` / `graphql.ts` files.
-3. Verify list queries pass explicit `first` (for example `first: 30`), omit nested 1:N connections on list views to stay well below `maxComplexity: 1000`, and pass programmatic constraints via `filter` rather than string-concatenated `query`.
+3. Verify list queries pass explicit `first` (for example `first: 30`), omit nested 1:N connections on list views to stay well below `maxCost: 1000`, and pass programmatic constraints via `filter` rather than string-concatenated `query`.

@@ -11,22 +11,22 @@ import {
 import { Test } from "@nestjs/testing";
 import { isObjectType } from "graphql";
 
-@ObjectType({ complexity: 5, description: "Book", inheritDescription: true })
+@ObjectType({ cost: 5, description: "Book", inheritDescription: true })
 class PricedBook {
   @Field(() => String)
   title!: string;
 }
 
-@ObjectType({ complexity: 8, inheritDescription: true })
+@ObjectType({ cost: 8, inheritDescription: true })
 class FeaturedBook extends PricedBook {
-  @Field(() => String, { complexity: 0 })
+  @Field(() => String, { cost: 0 })
   label!: string;
 }
 
 @Resolver()
 class PricedBookResolver {
   @Query(() => PricedBook)
-  @Extensions({ catalog: "books", complexity: 99 })
+  @Extensions({ catalog: "books", cost: 99 })
   pricedBook(): PricedBook {
     return { title: "Book" };
   }
@@ -41,7 +41,7 @@ class PricedBookResolver {
     return [];
   }
 
-  @Query(() => PricedBook, { complexity: 0 })
+  @Query(() => PricedBook, { cost: 0 })
   freeBook() {
     return this.pricedBook();
   }
@@ -66,14 +66,14 @@ describe("GraphQLSchemaFactory.create", () => {
     async (first, second, expected) => {
       @ObjectType()
       class A {
-        @Field(() => PricedBook, { complexity: first })
+        @Field(() => PricedBook, { cost: first })
         book!: PricedBook;
       }
 
       @ObjectType()
       class B {
         @Extensions({ catalog: "books" })
-        @Field(() => PricedBook, { complexity: second })
+        @Field(() => PricedBook, { cost: second })
         book!: PricedBook;
       }
 
@@ -93,17 +93,17 @@ describe("GraphQLSchemaFactory.create", () => {
       assert(isObjectType(shelf));
       expect(shelf.getFields().book.extensions).toEqual({
         catalog: "books",
-        complexity: expected,
+        cost: expected,
       });
     },
   );
 
-  it("ignores raw complexity extensions on types and fields", async () => {
+  it("ignores raw cost extensions on types and fields", async () => {
     @ObjectType()
-    @Extensions({ complexity: 99, catalog: "books" })
+    @Extensions({ cost: 99, catalog: "books" })
     class Book {
       @Field(() => String)
-      @Extensions({ complexity: 99, searchable: true })
+      @Extensions({ cost: 99, searchable: true })
       title!: string;
     }
 
@@ -119,11 +119,11 @@ describe("GraphQLSchemaFactory.create", () => {
     const book = schema.getType("Book");
     assert(isObjectType(book));
     expect(book.extensions.catalog).toBe("books");
-    expect(book.extensions.complexity).toBeUndefined();
+    expect(book.extensions.cost).toBeUndefined();
     expect(book.getFields().title.extensions.searchable).toBe(true);
-    expect(book.getFields().title.extensions.complexity).toBeUndefined();
+    expect(book.getFields().title.extensions.cost).toBeUndefined();
     expect(
-      schema.getQueryType()?.getFields().book.extensions.complexity,
+      schema.getQueryType()?.getFields().book.extensions.cost,
     ).toBeUndefined();
   });
 
@@ -144,9 +144,7 @@ describe("GraphQLSchemaFactory.create", () => {
     }
 
     const schema = await factory.create([EditionResolver]);
-    expect(
-      schema.getQueryType()?.getFields().edition.extensions.complexity,
-    ).toBe(8);
+    expect(schema.getQueryType()?.getFields().edition.extensions.cost).toBe(8);
     expect(schema.getType("Edition")?.description).toBeUndefined();
   });
 
@@ -168,9 +166,7 @@ describe("GraphQLSchemaFactory.create", () => {
     }
 
     const schema = await factory.create([EditionResolver]);
-    expect(
-      schema.getQueryType()?.getFields().edition.extensions.complexity,
-    ).toBe(5);
+    expect(schema.getQueryType()?.getFields().edition.extensions.cost).toBe(5);
   });
 
   it("preserves field extensions when resolving an object type default", async () => {
@@ -180,14 +176,14 @@ describe("GraphQLSchemaFactory.create", () => {
     assert.isDefined(fields);
     expect(fields.pricedBook.extensions).toEqual({
       catalog: "books",
-      complexity: 5,
+      cost: 5,
     });
-    expect(fields.featuredBook.extensions.complexity).toBe(8);
+    expect(fields.featuredBook.extensions.cost).toBe(8);
     const featured = schema.getType("FeaturedBook");
     assert(isObjectType(featured));
     expect(featured.description).toBe("Book");
-    expect(featured.getFields().label.extensions.complexity).toBe(0);
-    expect(fields.freeBook.extensions.complexity).toBe(0);
-    expect(fields.books.extensions.complexity).toBeUndefined();
+    expect(featured.getFields().label.extensions.cost).toBe(0);
+    expect(fields.freeBook.extensions.cost).toBe(0);
+    expect(fields.books.extensions.cost).toBeUndefined();
   });
 });

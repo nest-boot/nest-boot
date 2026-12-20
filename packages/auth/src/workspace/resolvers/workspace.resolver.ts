@@ -293,7 +293,7 @@ export class WorkspaceResolver {
    * @returns Whether a workspace already uses the slug.
    */
   @Query(() => Boolean, {
-    complexity: 1,
+    cost: 1,
     description:
       "Checks whether a URL slug is already claimed by an existing workspace.",
   })

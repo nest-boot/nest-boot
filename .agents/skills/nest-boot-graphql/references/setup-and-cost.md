@@ -41,7 +41,7 @@ export class AppModule {}
 - Nested `@ResolveField()` handlers default to `fieldResolverEnhancers: []`. Opt into `"guards"`, `"interceptors"` and `"filters"` independently. Root operations keep all three.
 - Singleton resolvers are shared. For `Scope.REQUEST` and `Scope.TRANSIENT`, the subscription method, `filter` and `resolve` share one resolver instance per subscription. Yoga's built-in GraphiQL editor and `graphql-sse` clients use the same GraphQL path for subscriptions (`Accept: text/event-stream`, GET from GraphiQL or POST from `graphql-sse`). Yoga handles server-side SSE and slows pulls when the writer stalls. Bound push-based sources separately. Errors from `resolve` affect one event. An error from the event source ends the stream after a final GraphQL error.
 - Maps unhandled resolver errors after application filters without installing an `APP_FILTER`.
-- Use `@ObjectType({ complexity })` for the default cost of a single object, including subscription results. Explicit field costs (even `0`) take precedence. Lists do not inherit item costs.
+- Use `@ObjectType({ cost })` for the default cost of a single object, including subscription results. Explicit field costs (even `0`) take precedence. Use `listSize` to apply the declared element cost to each row.
 - Use Yoga plugins for operations and Nest interceptors for individual resolvers. Nest Boot loads `plugins`, then singleton `@Plugin()` providers, then `@Plugin({ order: "last" })` providers such as the rate limiter.
 
 Use Nest exceptions in shared services, guards and pipes. `UnauthorizedException` and `ForbiddenException` produce `UNAUTHORIZED` and `FORBIDDEN`. Before execution, a Nest HTTP exception supplies its status from `getStatus()`. Structured validation failures keep `BAD_USER_INPUT` and `validationErrors`.
@@ -52,7 +52,7 @@ To extend the schema from a feature module, register a singleton provider extend
 
 Import `GraphQLConnectionModule` where a service injects `ConnectionManager`.
 
-## Query Complexity & Leaky-Bucket Rate Limiting (`@nest-boot/graphql-rate-limit`)
+## Query Cost & Leaky-Bucket Rate Limiting (`@nest-boot/graphql-rate-limit`)
 
 `GraphQLRateLimitModule` uses `RedisModule`'s shared `Redis` client automatically when `RedisModule.forRoot()` is registered in `AppModule` (falling back to `MemoryGraphQLRateLimitDriver` per process unless explicit `driver` or `connection` options are supplied).
 
@@ -61,18 +61,18 @@ Import `GraphQLConnectionModule` where a service injects `ConnectionManager`.
 Default budgets (modeled on Shopify's GraphQL Admin API):
 
 - Bucket capacity `maximumAvailable`: `2000` points, `restoreRate`: `100` points/second per client IP (`getId({ req })` accepts the GraphQL context).
-- Single-operation ceiling `maxComplexity`: **`1000` points** (`HTTP 429` + GraphQL `TOO_MANY_REQUESTS` when exceeded).
+- Single-operation ceiling `maxCost`: **`1000` points** (`HTTP 429` + GraphQL `TOO_MANY_REQUESTS` when exceeded).
 - Field costs:
-  - Scalars and enums use `defaultComplexity` (default `0`). `__typename` always costs zero.
-  - Composite object/interface/union fields: `1 + childComplexity`.
+  - Scalars and enums use `defaultCost` (default `0`). `__typename` always costs zero.
+  - Composite object/interface/union fields: `1 + childCost`.
   - For an interface or union, sum the selected fields for each concrete type and reserve the largest total. Overlapping fragments merge by response key. Distinct aliases are charged separately.
-  - Each root mutation field costs 10 points plus its result cost. Setting `complexity: 0` still charges the base and selected children.
-  - `Connection`: reserves `2 + filterCost + limit + childComplexity`. Settle rows using `result.edges.length` even if only page info was selected. Only `edges` multiplies its estimated child cost by the parent’s `first` or `last`.
-  - `Count`: `10 + filterCost + childComplexity`.
+  - Each root mutation field costs 10 points plus its result cost. Setting `cost: 0` still charges the base and selected children.
+  - `Connection`: reserves `2 + filterCost + limit + childCost`. Settle rows using `result.edges.length` even if only page info was selected. Only `edges` multiplies its estimated child cost by the parent’s `first` or `last`.
+  - `Count`: `10 + filterCost + childCost`.
 - Let Yoga report field argument coercion failures at their response paths. Skip preparation and pricing for the invalid branch, preserving other fields and earlier mutation writes. Invalid variables and explicit rejections from argument transforms still stop the operation before resolution.
-- Opening a subscription checks the static complexity limit without spending points. Prepare arguments once per selection for each query, mutation or accepted event. Use only `fieldNodes` and `variableValues` from transform info. The parent object and path may not exist yet. After preparation the limiter checks the final cost and reserves it once before resolution. A failed preparation, disconnect during preparation or rejected debit spends nothing. Settle queries and mutations in `onExecuteDone` and individual events in `onNext` after regular application plugins have processed the result. Successful execution refunds unused points to the same client bucket. When measured cost exceeds the reservation, log both amounts and keep the original debit. `actualQueryCost` reports the points charged after refunds. Failed or interrupted execution retains the reservation. On a settlement error, log the failure and report the reserved cost. Never retry a refund or interrupt the operation or subscription. In-flight work can finish. Do not start new child fields after the operation ends.
+- Opening a subscription checks the static cost limit without spending points. Prepare arguments once per selection for each query, mutation or accepted event. Use only `fieldNodes` and `variableValues` from transform info. The parent object and path may not exist yet. After preparation the limiter checks the final cost and reserves it once before resolution. A failed preparation, disconnect during preparation or rejected debit spends nothing. Settle queries and mutations in `onExecuteDone` and individual events in `onNext` after regular application plugins have processed the result. Successful execution refunds unused points to the same client bucket. When measured cost exceeds the reservation, log both amounts and keep the original debit. `actualQueryCost` reports the points charged after refunds. Failed or interrupted execution retains the reservation. On a settlement error, log the failure and report the reserved cost. Never retry a refund or interrupt the operation or subscription. In-flight work can finish. Do not start new child fields after the operation ends.
 - Successful queries, mutations and individual subscription events expose `extensions.cost` (`requestedQueryCost`, `actualQueryCost`, `throttleStatus`).
-- Set the field’s `complexity` option to a number or an estimator. A number adds to child costs. A function returns the subtree total in both phases. Use `{ estimate, actual }` for separate formulas. Both receive `args`, `parentArgs` and `childComplexity`. Only `actual` receives `result`. Its child cost already sums all executed list items. Use `defineComplexity(ReturnType, estimator)` for typed reuse.
+- Set a numeric `cost` on fields and object types. Resolver decorators also accept a pure function of the effective arguments. Price only the resolver itself. For lists use `listSize` with `slicingArguments` (integer or array lengths), optional `assumedSize` and `sizedFields` for arrays materialized on the result. Count selected child work separately from the one-time row charge.
 
 ## Operation Logging (`@nest-boot/graphql-logger`)
 

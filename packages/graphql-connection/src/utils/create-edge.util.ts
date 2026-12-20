@@ -26,17 +26,18 @@ export function createEdge<Entity extends object>(
 ): Type<EdgeInterface<Entity>> {
   @ObjectType(`${entityName}Edge`, {
     isAbstract,
+    cost: 1,
     description: `An auto-generated type which holds one ${entityName} and a cursor during pagination.`,
   })
   class Edge implements EdgeInterface<Entity> {
     @Field(() => entityClass, {
-      complexity: 0,
+      cost: 0,
       description: `The item at the end of ${entityName}Edge.`,
     })
     node!: Entity;
 
     @Field(() => String, {
-      complexity: 0,
+      cost: 0,
       description: `A cursor for use in pagination.`,
     })
     cursor!: string;

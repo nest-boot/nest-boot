@@ -1,22 +1,34 @@
-import { getNullableType, type GraphQLOutputType, isObjectType } from "graphql";
+import {
+  getNullableType,
+  type GraphQLFieldConfigArgumentMap,
+  type GraphQLOutputType,
+  isObjectType,
+} from "graphql";
 
+import type { fieldCostDefaults } from "../../utils/field-cost-defaults.util.js";
 import type { PropertyMetadata } from "../interfaces/property-metadata.interface.js";
 
+type Defaults = Parameters<typeof fieldCostDefaults>[0];
+
 /**
- * Inherit the cost of a single object only when the field has no explicit cost.
- * @param type Resolved output type, including list and nullability wrappers.
+ * @param type Resolved field output type.
  * @param field Merged field or operation metadata.
- * @returns Field extensions for the executable schema.
+ * @param args Argument definitions for this field.
+ * @returns Field options take precedence over generated and static type defaults.
  */
 export function getFieldExtensions(
   type: GraphQLOutputType,
-  field: Pick<PropertyMetadata, "complexity" | "extensions">,
+  field: Pick<PropertyMetadata, "cost" | "listSize" | "extensions">,
+  args: GraphQLFieldConfigArgumentMap,
 ) {
   const output = getNullableType(type);
+  const extensions = isObjectType(output) ? output.extensions : undefined;
+  const defaults = (
+    extensions?.nestBootFieldCostDefaults as Defaults | undefined
+  )?.(args);
   return {
     ...field.extensions,
-    complexity:
-      field.complexity ??
-      (isObjectType(output) ? output.extensions.complexity : undefined),
+    cost: field.cost ?? defaults?.cost ?? extensions?.cost,
+    listSize: field.listSize ?? defaults?.listSize,
   };
 }

@@ -45,18 +45,16 @@ class RowResolver {
   }
 
   @Query(() => [Row], {
-    complexity: {
-      estimate: ({ childComplexity }) => 2 * childComplexity,
-      actual: ({ childComplexity }) => childComplexity,
-    },
+    cost: 0,
+    listSize: { assumedSize: 2 },
   })
   rows() {
     return [{ id: 1 }, { id: 2 }];
   }
 
   @ResolveField(() => Int, {
-    complexity: ({ args }) => {
-      const { factor, values } = args as ScoreArgs;
+    cost: (args: ScoreArgs) => {
+      const { factor, values } = args;
       return factor * values.length;
     },
   })

@@ -38,7 +38,7 @@ it.each([
 
     @Resolver()
     class Operations {
-      @Query(() => Int, { complexity: 5 })
+      @Query(() => Int, { cost: 5 })
       read() {
         return resolve();
       }

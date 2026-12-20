@@ -44,11 +44,11 @@ describe("GraphQLRateLimitModule - e2e", () => {
     await defaultApp?.close();
   });
 
-  it("applies configured default complexity to a real GraphQL request", async () => {
+  it("applies configured default cost to a real GraphQL request", async () => {
     const app = await createApp(
       GraphQLRateLimitModule.forRoot({
-        maxComplexity: 8,
-        defaultComplexity: 7,
+        maxCost: 8,
+        defaultCost: 7,
         getId: () => "client",
       }),
     );
@@ -89,8 +89,8 @@ describe("GraphQLRateLimitModule - e2e", () => {
     async ({ query, cost }) => {
       const app = await createApp(
         GraphQLRateLimitModule.forRoot({
-          maxComplexity: 13,
-          defaultComplexity: 7,
+          maxCost: 13,
+          defaultCost: 7,
         }),
       );
       apps.push(app);
@@ -108,7 +108,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
     },
   );
 
-  it("passes field arguments and results to query and mutation cost callbacks", async () => {
+  it("uses effective arguments for both estimates and charges", async () => {
     const response = await request(defaultApp.getHttpServer())
       .post("/graphql")
       .send({
@@ -120,18 +120,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
     expect(body.errors).toBeUndefined();
     expect(body.extensions?.cost).toMatchObject({
       requestedQueryCost: 7,
-      actualQueryCost: 1,
-    });
-
-    const mutation = await request(defaultApp.getHttpServer())
-      .post("/graphql")
-      .send({ query: "mutation { updateWithResolvedCost }" })
-      .expect(200);
-    const mutationBody = mutation.body as GraphQLResponse;
-    expect(mutationBody.errors).toBeUndefined();
-    expect(mutationBody.extensions?.cost).toMatchObject({
-      requestedQueryCost: 17,
-      actualQueryCost: 13,
+      actualQueryCost: 7,
     });
   });
 
@@ -146,7 +135,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
     expect(invalidSummaryResolver).not.toHaveBeenCalled();
   });
 
-  it("rejects negative estimator costs before adding the mutation base", async () => {
+  it("rejects negative resolver costs before adding the mutation base", async () => {
     const response = await request(defaultApp.getHttpServer())
       .post("/graphql")
       .send({ query: "mutation { updateWithWeight(weight: -1) }" })
@@ -156,37 +145,37 @@ describe("GraphQLRateLimitModule - e2e", () => {
     });
   });
 
-  it("uses numeric and callback defaults from field complexity metadata", async () => {
+  it("uses numeric and callback defaults from field cost metadata", async () => {
     const http = request(defaultApp.getHttpServer());
 
-    for (const [query, requested, actual = requested] of [
+    for (const [query, requested] of [
       ["{ reportSummary { title } }", 7],
       ["{ reportSummaries { title } }", 3],
-      ["{ weightedSummary(weighted: true) { title } }", 7, 5],
+      ["{ weightedSummary(weighted: true) { title } }", 7],
       ["{ weightedSummary(weighted: false) { title } }", 3],
       ["mutation { refreshSummary { __typename } }", 15],
       ["mutation { refreshSummary { title } }", 17],
-      ["mutation { refreshWeightedSummary(weighted: true) { title } }", 17, 15],
+      ["mutation { refreshWeightedSummary(weighted: true) { title } }", 17],
       ["mutation { refreshWeightedSummary(weighted: false) { title } }", 12],
-      ["mutation { updateWithWeight(weight: 3) }", 16, 12],
+      ["mutation { updateWithWeight(weight: 3) }", 16],
     ] as const) {
       const response = await http.post("/graphql").send({ query }).expect(200);
       const body = response.body as GraphQLResponse;
       expect(body.errors).toBeUndefined();
       expect(body.extensions?.cost).toMatchObject({
         requestedQueryCost: requested,
-        actualQueryCost: actual,
+        actualQueryCost: requested,
       });
     }
   });
 
-  it("applies asynchronously configured maximum complexity", async () => {
+  it("applies asynchronously configured maximum cost", async () => {
     const app = await createApp(
       GraphQLRateLimitModule.forRootAsync({
         useFactory: () =>
           Promise.resolve({
-            maxComplexity: 6,
-            defaultComplexity: 7,
+            maxCost: 6,
+            defaultCost: 7,
             getId: () => "client",
           }),
       }),
@@ -201,7 +190,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
 
     expect(body.data).toBeUndefined();
     expect(body.errors?.[0]).toMatchObject({
-      message: "Query is too complex: 7. Maximum allowed complexity: 6",
+      message: "Query cost exceeds the limit: 7. Maximum allowed cost: 6",
       extensions: { code: "TOO_MANY_REQUESTS" },
     });
   });
@@ -228,7 +217,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
       .send({ query: "{ weighted(weight: 1001) }" })
       .expect(429);
     expect((rejected.body as GraphQLResponse).errors?.[0]?.message).toBe(
-      "Query is too complex: 1001. Maximum allowed complexity: 1000",
+      "Query cost exceeds the limit: 1001. Maximum allowed cost: 1000",
     );
   });
 
@@ -319,7 +308,7 @@ describe("GraphQLRateLimitModule - e2e", () => {
   it("returns HTTP 429 when the client has insufficient points", async () => {
     const app = await createApp(
       GraphQLRateLimitModule.forRoot({
-        defaultComplexity: 15,
+        defaultCost: 15,
         maximumAvailable: 20,
         restoreRate: 1,
         getId: () => "client",

@@ -1,9 +1,9 @@
 ---
 title: "GraphQL"
-description: "Build code-first GraphQL Yoga + GraphQL.js 17 + Express 5 GraphQL APIs with automatic complexity estimation, leaky-bucket rate limiting, and structured operation logging."
+description: "Build code-first GraphQL Yoga + GraphQL.js 17 + Express 5 GraphQL APIs with automatic cost estimation, leaky-bucket rate limiting, and structured operation logging."
 ---
 
-`@nest-boot/graphql` builds a code-first schema and serves it with GraphQL Yoga and GraphQL.js 17 on Express 5. It provides object and field complexity defaults, built-in error mapping, and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
+`@nest-boot/graphql` builds a code-first schema and serves it with GraphQL Yoga and GraphQL.js 17 on Express 5. It provides object and field cost defaults, built-in error mapping, and `createDynamicResolver` for isolated resolver decoration. Pair it with `@nest-boot/graphql-rate-limit` for Shopify-style leaky-bucket query cost throttling, `@nest-boot/graphql-logger` for structured operation logs, and [`@nest-boot/graphql-connection`](/docs/graphql-connection) for cursor-based pagination.
 
 ## Installation
 
@@ -13,7 +13,7 @@ Nest Boot includes GraphQL Yoga. Install Express 5 and GraphQL.js 17.1 or later 
 pnpm add @nest-boot/graphql "express@^5" "graphql@^17.1.0"
 ```
 
-To enable leaky-bucket complexity rate limiting and structured operation logging, install the companion packages:
+To enable leaky-bucket cost rate limiting and structured operation logging, install the companion packages:
 
 ```bash
 pnpm add @nest-boot/graphql-rate-limit @nest-boot/graphql-logger @nest-boot/logger ioredis
@@ -116,7 +116,7 @@ Yoga pauses pulls from the async iterator when the HTTP output buffer fills. It 
 
 Use a Nest interceptor to instrument individual resolvers. For nested fields, enable `"interceptors"` in `fieldResolverEnhancers`.
 
-With `GraphQLRateLimitModule`, opening a subscription checks `maxComplexity` without spending points. A subscription returning one object inherits its `@ObjectType({ complexity })` default unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
+With `GraphQLRateLimitModule`, opening a subscription checks `maxCost` without spending points. A subscription returning one object inherits its `@ObjectType({ cost })` default unless the field overrides it. Each event that passes the filter reserves the full selection cost before resolution and settles independently, just like a query or mutation. Each operation or event selects its client bucket once, so refunds use the original client ID. If the initial debit is rejected, the event reports `TOO_MANY_REQUESTS` with `actualQueryCost: 0` and the stream stays open. Cancellation discards pending events and stops new field work after an in-flight debit or argument transform finishes. Resolvers already running may finish. Successful debits for an interrupted event are retained.
 
 ## Schema Modeling
 
@@ -338,8 +338,8 @@ Use HTTP status to indicate whether the server could process the request. Read `
 | Failure                                                                                 | HTTP status                    | `extensions.code`                                  |
 | --------------------------------------------------------------------------------------- | ------------------------------ | -------------------------------------------------- |
 | Context or argument preparation rejects the entire operation with a Nest HTTP exception | `getStatus()`, e.g. 401 or 403 | `UNAUTHORIZED` or `FORBIDDEN` for those exceptions |
-| The complexity check rejects an invalid cost before execution                           | 400                            | `BAD_USER_INPUT`                                   |
-| The operation exceeds the complexity limit or available budget                          | 429                            | `TOO_MANY_REQUESTS`                                |
+| The cost check rejects an invalid cost before execution                           | 400                            | `BAD_USER_INPUT`                                   |
+| The operation exceeds the cost limit or available budget                          | 429                            | `TOO_MANY_REQUESTS`                                |
 | A resolver or field guard denies access                                                 | 200                            | `UNAUTHORIZED` or `FORBIDDEN`                      |
 | A field receives an invalid cursor or search filter                                     | 200                            | `BAD_USER_INPUT`                                   |
 
@@ -382,16 +382,16 @@ export const { ConfigurableModuleClass, OPTIONS_TYPE, ASYNC_OPTIONS_TYPE } =
 
 For Relay-style cursor pagination (`first` / `after` / `last` / `before`), `snake_case` `ConnectionBuilder` definitions, MongoDB-style `filter` scalars, `search-syntax` free-text `query` parsing, and bounded standalone `Count` queries, see [GraphQL Connection](/docs/graphql-connection).
 
-## Complexity & Rate Limiting (`@nest-boot/graphql-rate-limit`)
+## Cost & Rate Limiting (`@nest-boot/graphql-rate-limit`)
 
 `GraphQLRateLimitModule` protects your GraphQL server with two complementary defenses modeled on Shopify's GraphQL Admin API:
 
-1. **Per-query complexity ceiling (`maxComplexity: 1000`)**: Rejects any single operation whose estimated pre-execution cost exceeds `1000` points.
+1. **Per-query cost ceiling (`maxCost: 1000`)**: Rejects any single operation whose estimated pre-execution cost exceeds `1000` points.
 2. **Leaky-bucket client budget (`maximumAvailable: 2000`, `restoreRate: 100`/s)** reserves the estimated cost before execution. Insufficient points at the start of a query or mutation return HTTP `429` with `TOO_MANY_REQUESTS`.
 
 GraphQL caps each pass for argument preparation or cost estimation at 10,000 field visits across concrete types. This separate limit applies even if you raise or disable the module’s `maxRecursiveSelections`. Exceeding it returns HTTP 429.
 
-The limiter checks the original selection against `maxComplexity` before loading saved views. After GraphQL prepares the arguments, the limiter checks the final cost. A repeated fragment can reuse one preparation across parent rows. Each resolver gets its own copy of mutable inputs so changes in one row cannot affect another row or cost settlement. Each accepted subscription event prepares fresh arguments.
+The limiter checks the original selection against `maxCost` before loading saved views. After GraphQL prepares the arguments, the limiter checks the final cost. A repeated fragment can reuse one preparation across parent rows. Each resolver gets its own copy of mutable inputs so changes in one row cannot affect another row or cost settlement. Each accepted subscription event prepares fresh arguments.
 
 Queries and mutations reserve points only after earlier Yoga `onExecute` hooks succeed. The limiter reserves the full estimate once before resolving any fields. Failed preparation or admission spends no points and prevents even the first write in a mutation.
 
@@ -409,10 +409,10 @@ Nest Boot loads entries in `plugins` first, then singleton `@Plugin()` providers
 
 | Option              | Default                | Description                                                                                                                                                                                                                                                                                                      |
 | ------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `maxComplexity`     | `1000`                 | Maximum estimated query cost allowed for a single GraphQL operation.                                                                                                                                                                                                                                             |
+| `maxCost`     | `1000`                 | Maximum estimated query cost allowed for a single GraphQL operation.                                                                                                                                                                                                                                             |
 | `maximumAvailable`  | `2000`                 | Maximum point capacity of each client's leaky bucket.                                                                                                                                                                                                                                                            |
 | `restoreRate`       | `100`                  | Points replenished per second per client identifier.                                                                                                                                                                                                                                                             |
-| `defaultComplexity` | `0`                    | Fallback cost for leaf scalar and enum fields (`__typename` always costs `0`).                                                                                                                                                                                                                                   |
+| `defaultCost` | `0`                    | Fallback cost for leaf scalar and enum fields (`__typename` always costs `0`).                                                                                                                                                                                                                                   |
 | `keyPrefix`         | `"graphql-rate-limit"` | Storage key prefix used by the active rate-limit driver.                                                                                                                                                                                                                                                         |
 | `driver`            | Auto-detected          | Accepts a `GraphQLRateLimitDriver` (`RedisGraphQLRateLimitDriver` or `MemoryGraphQLRateLimitDriver`). When omitted, automatically reuses [`RedisModule`](/docs/redis)'s shared `Redis` client if registered, creates a dedicated client if `connection` is set, or falls back to `MemoryGraphQLRateLimitDriver`. |
 | `connection`        | `undefined`            | Optional `ioredis` `RedisOptions` for a dedicated Redis connection overriding `RedisModule`.                                                                                                                                                                                                                     |
@@ -420,32 +420,34 @@ Nest Boot loads entries in `plugins` first, then singleton `@Plugin()` providers
 
 Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds `input.points` to the available balance. A reservation of 20 passes `-20` and a refund of 5 passes `+5`. When migrating from `update()`, change subtraction to addition. Apply time-based recovery, check the balance and commit the change atomically. If a debit would take the balance below zero, return `blocked: true` without deducting points. Cap refunds at `maximumAvailable`.
 
-### Field Complexity Cost Table
+### Field and list costs
 
-| Schema Element                                            | Pre-Execution Estimated Cost                | Post-Execution Settled Cost                              |
-| --------------------------------------------------------- | ------------------------------------------- | -------------------------------------------------------- |
-| Scalar or enum (`__typename` always costs zero)           | `defaultComplexity`                         | `defaultComplexity`                                      |
-| Composite `@ObjectType`, `@InterfaceType`, or Union field | `1 + childComplexity`                       | `1` per field resolution + resolved children             |
-| Root `@Mutation`                                          | `10` per root field + estimated result cost | `10` per root field + settled result cost                |
-| `Connection`                                              | `2 + filterCost + limit + childComplexity`  | `2 + filterCost + result.edges.length + childComplexity` |
-| `Connection.edges`                                        | `limit * childComplexity`                   | `childComplexity`                                        |
-| `Count`                                                   | `10 + filterCost + childComplexity`         | `10 + filterCost + childComplexity`                      |
+| Field | Own cost |
+| --- | --- |
+| Scalar or enum | `defaultCost`, always zero for `__typename` |
+| Object, interface or union | 1 point by default |
+| Root mutation | 10 points per root field plus any explicit or inherited result cost |
+| Connection | 2 points plus filters, with rows priced by the Edge type |
+| Count | 10 points plus filters |
 
 The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 
-Use `@ObjectType({ complexity: 5 })` on a class to set the default cost of fields that return a single object of that type. Subclasses inherit the nearest declared default, even through an undecorated base class. For a plain list of objects, the default base cost is 1 for the list field, regardless of its length. The estimate includes the child selection once. Settlement counts the child fields resolved for each item. Use an estimator to reserve for multiple items. Connections already account for page size.
+`@ObjectType({ cost: 5 })` supplies the default for fields returning one such object. Subclasses inherit the nearest declaration. `@Field` accepts a number. `@Query`, `@Mutation`, `@ResolveField` and `@Subscription` also accept a pure function of the current field's arguments. Return only the cost of one invocation. The framework adds child costs. Costs must be finite and non-negative. An explicit `cost: 0` overrides the field's own cost. List elements, children and the mutation base still count. For shared fields, `IntersectionType(A, B)` keeps A's options. `@Extensions({ cost })` does not set prices.
 
-Each root mutation field has a fixed base cost of 10 points. Use the typed `complexity` option to price the result. Costs must be finite and non-negative. The limiter rejects invalid costs during estimation with `BAD_USER_INPUT` before resolvers run. Setting `complexity` via `@Extensions()` has no effect on pricing. Other extension data is preserved.
+```ts
+import type { QueryOptions } from "@nest-boot/graphql";
 
-Set `complexity` on `@Field`, `@ResolveField`, `@Query`, `@Mutation` or `@Subscription` to override the object default. For a field shared by both inputs to `IntersectionType(A, B)`, the field options come from `A`. If `A` omits the cost, the usual defaults apply. A number prices the field itself. Setting it to `0` still counts children and the mutation base cost.
+const booksOptions: QueryOptions = {
+  cost: ({ archived }: { archived: boolean }) => (archived ? 3 : 1),
+  listSize: { slicingArguments: ["limit"], assumedSize: 20 },
+};
+```
 
-A function returns the cost of the entire subtree. Use a single function such as `({ childComplexity }) => 2 + childComplexity` for a shared formula, or provide `{ estimate, actual }` for separate formulas. Both receive the field’s `args` and its immediate parent’s `parentArgs` (empty at the root). Only `actual` receives the resolver’s `result`. Use `defineComplexity(ReturnType, pricing)` for result type inference.
+Use `listSize` to bound a list. The estimate reads integer limits or array lengths from `slicingArguments`. Supply `assumedSize` as a fallback. By default, provide exactly one slicing argument. Set `requireOneSlicingArgument: false` to use the largest supplied value. Each item contributes its declared object type cost and the cost of its selected children. Ordinary lists without `listSize` estimate the child selection once. Settlement counts actual child invocations.
 
-For a list, `childComplexity` estimates the selection for one item. At settlement it already sums all executed child fields. Two lists returning 3 and 5 items with one point per item contribute 8 child points in total. Multiplying by the list length again would overcharge.
+Use `sizedFields` for arrays materialized on a returned object. Connections automatically configure `first`, `last` and `sizedFields: ["edges"]`. Generated Edge types declare `cost: 1`. Even a selection of only `pageInfo` reserves the requested rows and measures the original `edges.length` immediately on resolution. Aliases of `edges` share one row charge and pay for their own selected children. The page size never multiplies `pageInfo`. Nested pages returning 3 and 5 rows contribute 8 rows in total.
 
-A `Connection` loads the page even if only `pageInfo` is selected. It reserves rows using `first` or `last` and settles using `result.edges.length`. Only `edges` multiplies the estimated child cost by the page size. Sibling fields are charged per execution.
-
-`Connection` and `Count` already declare estimators. Overriding them replaces their built-in filter, pagination or refund logic. Nesting `comments(first: 20)` inside `issues(first: 30)` multiplies the inner connection estimate by 30. When nearing the budget, load comments on the detail page instead.
+Connection and Count price filters and search after Custom View expansion. Overriding `cost` replaces the base and filter cost. The field's `listSize` still applies.
 
 ### `extensions.cost` Response Envelope
 

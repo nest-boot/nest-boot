@@ -23,16 +23,11 @@ import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 import { sseEvents } from "../sse-events.fixture.js";
 
-@ObjectType({
-  complexity: {
-    estimate: ({ args, childComplexity }) =>
-      (args.factor as number) * childComplexity,
-    actual: ({ args, childComplexity }) =>
-      (args.factor as number) + childComplexity,
-  },
-})
+const summaryCost = ({ factor }: { factor: number }) => factor;
+
+@ObjectType()
 class Summary {
-  @Field(() => String, { complexity: 2 })
+  @Field(() => String, { cost: 2 })
   title!: string;
 }
 
@@ -40,7 +35,7 @@ const write = vi.fn();
 
 @Resolver()
 class SummaryResolver {
-  @Query(() => Summary)
+  @Query(() => Summary, { cost: summaryCost })
   summary(
     @Args("factor", { type: () => Int }) _factor: number,
     @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
@@ -48,7 +43,7 @@ class SummaryResolver {
     return { title: String(_factor) };
   }
 
-  @Mutation(() => Summary, { name: "summary" })
+  @Mutation(() => Summary, { name: "summary", cost: summaryCost })
   updateSummary(
     @Args("factor", { type: () => Int }) _factor: number,
     @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
@@ -75,7 +70,7 @@ it("prices prepared arguments using the selected children and settles using the 
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLRateLimitModule.forRoot({ maxComplexity: 18 }),
+      GraphQLRateLimitModule.forRoot({ maxCost: 18 }),
     ],
     providers: [SummaryResolver, SummaryTransformer],
   }).compile();
@@ -97,12 +92,12 @@ it("prices prepared arguments using the selected children and settles using the 
       };
     };
     prepare.mockClear();
-    await query(10, 2, 429);
+    await query(17, 2, 429);
     expect(prepare).not.toHaveBeenCalled();
     const increased = await query(1, 4);
     expect(increased.errors).toBeUndefined();
     expect(increased.extensions.cost).toMatchObject({
-      requestedQueryCost: 8,
+      requestedQueryCost: 6,
       actualQueryCost: 6,
     });
     const aliased = await request(app.getHttpServer())
@@ -114,7 +109,7 @@ it("prices prepared arguments using the selected children and settles using the 
       .expect(200);
     expect(aliased.body).toMatchObject({
       data: { a: { title: "2" }, b: { title: "3" } },
-      extensions: { cost: { requestedQueryCost: 10, actualQueryCost: 9 } },
+      extensions: { cost: { requestedQueryCost: 9, actualQueryCost: 9 } },
     });
     prepare.mockClear();
     const mergedMutation = await request(app.getHttpServer())
@@ -129,7 +124,7 @@ it("prices prepared arguments using the selected children and settles using the 
     expect(prepare).toHaveBeenCalledOnce();
     expect(mergedMutation.body).toMatchObject({
       data: { report: { title: "2", other: "2" } },
-      extensions: { cost: { requestedQueryCost: 18, actualQueryCost: 16 } },
+      extensions: { cost: { requestedQueryCost: 16, actualQueryCost: 16 } },
     });
     const reduced = await query(4, 2);
     expect(reduced.errors).toBeUndefined();
@@ -137,7 +132,7 @@ it("prices prepared arguments using the selected children and settles using the 
       requestedQueryCost: 4,
       actualQueryCost: 4,
     });
-    expect((await query(1, 10, 429)).errors?.[0]?.extensions.code).toBe(
+    expect((await query(1, 17, 429)).errors?.[0]?.extensions.code).toBe(
       "TOO_MANY_REQUESTS",
     );
   } finally {
@@ -162,11 +157,8 @@ class GroupResolver {
   }
 
   @Query(() => [Group], {
-    complexity: {
-      estimate: ({ args, childComplexity }) =>
-        (args.first as number) * childComplexity,
-      actual: ({ childComplexity }) => childComplexity,
-    },
+    cost: 0,
+    listSize: { slicingArguments: ["first"] },
   })
   groups(@Args("first", { type: () => Int }) first: number) {
     return Array.from({ length: Math.min(first, 2) }, () => ({
@@ -174,7 +166,7 @@ class GroupResolver {
     }));
   }
 
-  @ResolveField(() => Summary, { nullable: true })
+  @ResolveField(() => Summary, { nullable: true, cost: summaryCost })
   summary(
     @Args("factor", { type: () => Int }) _factor: number,
     @Args("savedFactor", { type: () => Int, nullable: true }) _saved?: number,
@@ -187,7 +179,7 @@ it("prepares a shared fragment once and prices every requested parent before res
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLRateLimitModule.forRoot({ maxComplexity: 24 }),
+      GraphQLRateLimitModule.forRoot({ maxCost: 24 }),
     ],
     providers: [GroupResolver, SummaryTransformer],
   }).compile();
@@ -221,7 +213,7 @@ it("prepares a shared fragment once and prices every requested parent before res
     expect(prepare).toHaveBeenCalledOnce();
     expect(expanded.errors).toBeUndefined();
     expect(expanded.extensions.cost).toMatchObject({
-      requestedQueryCost: 24,
+      requestedQueryCost: 20,
       actualQueryCost: 20,
     });
     expect(expanded.extensions.cost.requestedQueryCost).toBe(
@@ -239,7 +231,7 @@ it("prepares a shared fragment once and prices every requested parent before res
       actualQueryCost: 0,
     });
     expect(resolvedSummary).not.toHaveBeenCalled();
-    const rejected = await run(2, 1, 4, 429);
+    const rejected = await run(2, 1, 5, 429);
     expect(rejected.errors?.[0]?.extensions.code).toBe("TOO_MANY_REQUESTS");
     expect(resolvedSummary).not.toHaveBeenCalled();
   } finally {
@@ -255,7 +247,7 @@ it("rejects the entire prepared operation without a partial charge", async () =>
       GraphQLModule.forRoot({ autoSchemaFile: true }),
       GraphQLRateLimitModule.forRoot({
         driver,
-        maxComplexity: 12,
+        maxCost: 12,
         maximumAvailable: 4,
       }),
     ],
@@ -276,7 +268,7 @@ it("rejects the entire prepared operation without a partial charge", async () =>
       { extensions: { code: "TOO_MANY_REQUESTS" } },
     ]);
     expect(resolvedSummary).not.toHaveBeenCalled();
-    expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-8]);
+    expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-6]);
     expect(await adjust.mock.results[0].value).toMatchObject({
       blocked: true,
       currentlyAvailable: 4,
@@ -292,7 +284,7 @@ it("checks expanded arguments before resolving each subscription event", async (
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
-      GraphQLRateLimitModule.forRoot({ driver, maxComplexity: 8 }),
+      GraphQLRateLimitModule.forRoot({ driver, maxCost: 8 }),
     ],
     providers: [GroupResolver, SummaryTransformer],
   }).compile();
@@ -310,7 +302,7 @@ it("checks expanded arguments before resolving each subscription event", async (
       return response.text;
     };
     resolvedSummary.mockClear();
-    const rejected = await subscribe(5);
+    const rejected = await subscribe(8);
     expect(rejected).toContain("TOO_MANY_REQUESTS");
     const base = { requestedQueryCost: 11, actualQueryCost: 0 };
     expect(sseEvents(rejected)).toMatchObject([
@@ -323,14 +315,12 @@ it("checks expanded arguments before resolving each subscription event", async (
     const expanded = await subscribe(3);
     expect(prepare).toHaveBeenCalledTimes(2);
     expect(expanded).not.toContain("errors");
-    const settled = { requestedQueryCost: 7, actualQueryCost: 6 };
+    const settled = { requestedQueryCost: 6, actualQueryCost: 6 };
     expect(sseEvents(expanded)).toMatchObject([
       { extensions: { cost: settled } },
       { extensions: { cost: settled } },
     ]);
-    expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([
-      -7, 1, -7, 1,
-    ]);
+    expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-6, -6]);
     expect(resolvedSummary).toHaveBeenCalledTimes(2);
     resolvedSummary.mockClear();
     adjust.mockClear();
@@ -363,7 +353,7 @@ it("prepares only selected fields and rejects a whole mutation before its first 
   const module = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true, debug: false }),
-      GraphQLRateLimitModule.forRoot({ driver, maxComplexity: 26 }),
+      GraphQLRateLimitModule.forRoot({ driver, maxCost: 27 }),
     ],
     providers: [SummaryResolver, SummaryTransformer],
   }).compile();

@@ -72,9 +72,10 @@ export class OutputFieldsFactory {
             options,
             field.options,
           );
+          const args = this.argsFactory.create(field.methodArgs ?? [], options);
           fields[field.schemaName] = {
             type,
-            args: this.argsFactory.create(field.methodArgs ?? [], options),
+            args,
             resolve: this.typeFieldsAccessor.createFieldResolver(field, type),
             description: field.description,
             deprecationReason: field.deprecationReason,
@@ -83,7 +84,7 @@ export class OutputFieldsFactory {
               type,
               field.directives,
             ),
-            extensions: getFieldExtensions(type, field),
+            extensions: getFieldExtensions(type, field, args),
           };
         }
         return fields;

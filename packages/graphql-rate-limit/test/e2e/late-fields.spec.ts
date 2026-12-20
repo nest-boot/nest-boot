@@ -27,7 +27,7 @@ const start = async (resolver: Type, limit = true) => {
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true, debug: false }),
       ...(limit
-        ? [GraphQLRateLimitModule.forRoot({ driver, defaultComplexity: 1 })]
+        ? [GraphQLRateLimitModule.forRoot({ driver, defaultCost: 1 })]
         : []),
     ],
     providers: [resolver],
@@ -53,18 +53,17 @@ it.each([true, false])(
     }
 
     const slow = Promise.withResolvers<Result>();
-    const actual = vi.fn(() => 1);
-    const complexity = { estimate: () => 2, actual };
+    const cost = vi.fn(() => 1);
 
     @Resolver()
     class Queries {
-      @Query(() => Result, { complexity })
+      @Query(() => Result, { cost })
       slow() {
         started.resolve(undefined);
         return slow.promise;
       }
 
-      @Query(() => Int, { complexity })
+      @Query(() => Int, { cost: 2 })
       async fail() {
         await started.promise;
         throw new Error("failed");
@@ -86,7 +85,7 @@ it.each([true, false])(
       expect(response.body).toMatchObject({
         extensions: { cost: { requestedQueryCost: 4, actualQueryCost: 4 } },
       });
-      expect(actual).not.toHaveBeenCalled();
+      expect(cost).toHaveBeenCalledOnce();
       expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-4]);
     }
   },

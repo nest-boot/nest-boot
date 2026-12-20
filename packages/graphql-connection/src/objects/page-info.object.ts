@@ -27,7 +27,7 @@ export class PageInfo {
    * Whether there are more pages to fetch following the current page.
    */
   @Field(() => Boolean, {
-    complexity: 0,
+    cost: 0,
     description: `Whether there are more pages to fetch following the current page.`,
   })
   hasNextPage!: boolean;
@@ -36,7 +36,7 @@ export class PageInfo {
    * Whether there are any pages prior to the current page.
    */
   @Field(() => Boolean, {
-    complexity: 0,
+    cost: 0,
     description: `Whether there are any pages prior to the current page.`,
   })
   hasPreviousPage!: boolean;

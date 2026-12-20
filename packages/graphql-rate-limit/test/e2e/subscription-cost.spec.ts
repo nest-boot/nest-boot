@@ -1,5 +1,4 @@
 import {
-  type Complexity,
   Field,
   GraphQLModule,
   Int,
@@ -23,7 +22,7 @@ const mutate = vi.fn(() => 1);
 const refill = vi.fn();
 const resolve = vi.fn((value: number) => value);
 
-@ObjectType({ complexity: 17 })
+@ObjectType({ cost: 17 })
 class Report {
   @Field(() => String)
   title!: string;
@@ -78,8 +77,8 @@ describe("subscription cost", () => {
         GraphQLModule.forRoot({ autoSchemaFile: true }),
         GraphQLRateLimitModule.forRoot({
           driver,
-          defaultComplexity: 5,
-          maxComplexity: 10,
+          defaultCost: 5,
+          maxCost: 10,
           maximumAvailable: 10,
           restoreRate: 5,
         }),
@@ -163,29 +162,34 @@ describe("subscription cost", () => {
 });
 
 it("settles each event like an HTTP operation and retains the full debit on errors", async () => {
-  const complexity = { estimate: () => 5, actual: () => 2 };
+  @ObjectType({ cost: 1 })
+  class Sample {
+    @Field(() => Int)
+    value!: number;
+  }
+  const page = { cost: 1, listSize: { assumedSize: 4 } };
   let client = 0;
   const read = (value: number) => {
     client++;
     if (value < 0) {
       throw new Error("failed after starting work");
     }
-    return value;
+    return [{ value }];
   };
 
   @Resolver()
   class SampleResolver {
-    @Query(() => Int, { complexity })
+    @Query(() => [Sample], page)
     sample() {
       return read(1);
     }
 
-    @Mutation(() => Int, { complexity })
+    @Mutation(() => [Sample], page)
     updateSample() {
       return read(-1);
     }
 
-    @Subscription(() => Int, { complexity, resolve: read })
+    @Subscription(() => [Sample], { ...page, resolve: read })
     async *samples() {
       yield 1;
       yield -1;
@@ -210,29 +214,34 @@ it("settles each event like an HTTP operation and retains the full debit on erro
   try {
     await app.init();
     const http = request(app.getHttpServer());
-    const query = await http.post("/graphql").send({ query: "{ sample }" });
+    const query = await http
+      .post("/graphql")
+      .send({ query: "{ sample { value } }" });
     const mutation = await http
       .post("/graphql")
-      .send({ query: "mutation { updateSample }" });
+      .send({ query: "mutation { updateSample { value } }" });
     const events = await http
       .post("/graphql")
       .set("Accept", "text/event-stream")
-      .send({ query: "subscription { samples }" });
+      .send({ query: "subscription { samples { value } }" });
     const success = {
       extensions: { cost: { requestedQueryCost: 5, actualQueryCost: 2 } },
     };
     const failure = {
       extensions: { cost: { requestedQueryCost: 5, actualQueryCost: 5 } },
     };
-    expect(query.body).toMatchObject({ ...success, data: { sample: 1 } });
+    expect(query.body).toMatchObject({
+      ...success,
+      data: { sample: [{ value: 1 }] },
+    });
     expect(mutation.body).toMatchObject({
       extensions: { cost: { requestedQueryCost: 15, actualQueryCost: 15 } },
       errors: [{ path: ["updateSample"] }],
     });
     expect(sseEvents(events.text)).toMatchObject([
-      { ...success, data: { samples: 1 } },
+      { ...success, data: { samples: [{ value: 1 }] } },
       { ...failure, errors: [{ path: ["samples"] }] },
-      { ...success, data: { samples: 2 } },
+      { ...success, data: { samples: [{ value: 2 }] } },
     ]);
     expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([
       -5, 3, -15, -5, 3, -5, -5, 3,
@@ -263,8 +272,8 @@ it("keeps application plugins active when resolvers belong to a feature module",
       CounterModule,
       GraphQLModule.forRoot(options),
       GraphQLRateLimitModule.forRoot({
-        defaultComplexity: 5,
-        maxComplexity: 1,
+        defaultCost: 5,
+        maxCost: 1,
       }),
     ],
   }).compile();
@@ -287,26 +296,15 @@ it("keeps application plugins active when resolvers belong to a feature module",
 });
 
 it("retains the reservation when actual pricing fails without losing results or poisoning later events", async () => {
-  const complexity: Complexity = {
-    estimate: () => 5,
-    actual: ({ result }) => {
-      if (result === 1) {
-        return -1;
-      }
-      if (result === 2) {
-        throw new Error("estimator failed");
-      }
-      return 2;
-    },
-  };
+  const cost = vi.fn(() => 5);
   @Resolver()
   class PriceResolver {
-    @Query(() => Int, { complexity })
+    @Query(() => Int, { cost })
     async value() {
       return 1;
     }
 
-    @Subscription(() => Int, { complexity })
+    @Subscription(() => Int, { cost })
     async *values() {
       yield { values: 2 };
       yield { values: 3 };
@@ -331,7 +329,14 @@ it("retains the reservation when actual pricing fails without losing results or 
   try {
     await app.init();
     const http = request(app.getHttpServer());
+    cost.mockReturnValueOnce(5).mockReturnValueOnce(-1);
     const query = await http.post("/graphql").send({ query: "{ value }" });
+    cost
+      .mockReturnValueOnce(5)
+      .mockImplementationOnce(() => {
+        throw new Error("pricing failed");
+      })
+      .mockReturnValueOnce(2);
     const events = await http
       .post("/graphql")
       .set("Accept", "text/event-stream")
@@ -354,16 +359,16 @@ it("retains the reservation when actual pricing fails without losing results or 
 });
 
 it("settles queries and events after an application plugin replaces the result", async () => {
-  const complexity = { estimate: () => 5, actual: () => 1 };
+  const cost = 5;
 
   @Resolver()
   class Operations {
-    @Query(() => Int, { complexity })
+    @Query(() => Int, { cost })
     read() {
       return 1;
     }
 
-    @Subscription(() => Int, { complexity })
+    @Subscription(() => Int, { cost })
     async *updates() {
       yield { updates: 1 };
       yield { updates: 2 };

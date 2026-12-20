@@ -4,7 +4,7 @@ import type {
   ConnectionMetadata,
   CountArgsInterface,
 } from "../interfaces/index.js";
-import { filterComplexity } from "./filter-complexity.util.js";
+import { filterCost } from "./filter-cost.util.js";
 import { parseConnectionQuery } from "./parse-connection-query.util.js";
 
 /**
@@ -13,14 +13,14 @@ import { parseConnectionQuery } from "./parse-connection-query.util.js";
  * @param metadata - Filterable fields and the connection's filter schema.
  * @returns The cost of applying the filters once.
  */
-export function estimateConnectionFilterComplexity<Entity extends object>(
+export function estimateConnectionFilterCost<Entity extends object>(
   args: CountArgsInterface<Entity>,
   metadata: Pick<
     ConnectionMetadata<Entity>,
     "fieldOptionsMap" | "filterQuerySchema"
   >,
 ): number {
-  const explicitCost = filterComplexity(args.filter);
+  const explicitCost = filterCost(args.filter);
   let searchFilter: FilterQuery<Entity> | null;
   try {
     searchFilter = parseConnectionQuery(args.query, metadata);
@@ -29,7 +29,7 @@ export function estimateConnectionFilterComplexity<Entity extends object>(
     return explicitCost;
   }
 
-  const searchCost = filterComplexity(searchFilter);
+  const searchCost = filterCost(searchFilter);
   const combineCost = explicitCost > 0 && searchCost > 0 ? 1 : 0;
   return explicitCost + searchCost + combineCost;
 }

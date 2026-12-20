@@ -3,7 +3,7 @@ title: "介绍"
 description: "Nest Boot v8 框架概览、运行时基线、快速上手与完整模块目录。"
 ---
 
-Nest Boot v8 是基于 **NestJS 12**、**Node.js 24.21+** 与**原生 ESM** 构建的生产级模块化框架。它将高内聚的运行时能力——带 PostgreSQL 原生行级安全（RLS）的持久化层、带复杂度限流的 Code-First GraphQL、多工作区身份认证与 CASL 授权、强类型 BullMQ 队列以及 Mastra AI 智能体——与编译期 `@nest-boot/tsconfig` 和 `@nest-boot/eslint` 架构守卫相结合，使人类工程师与 AI 编码代理都能高效产出边界清晰、安全一致的应用代码。
+Nest Boot v8 是基于 **NestJS 12**、**Node.js 24.21+** 与**原生 ESM** 构建的生产级模块化框架。它将高内聚的运行时能力——带 PostgreSQL 原生行级安全（RLS）的持久化层、带成本限流的 Code-First GraphQL、多工作区身份认证与 CASL 授权、强类型 BullMQ 队列以及 Mastra AI 智能体——与编译期 `@nest-boot/tsconfig` 和 `@nest-boot/eslint` 架构守卫相结合，使人类工程师与 AI 编码代理都能高效产出边界清晰、安全一致的应用代码。
 
 ## 运行时基线
 
@@ -114,7 +114,7 @@ await app.listen(configService.getNumber("PORT", 3000));
 | `@nest-boot/validator`          | [数据校验](/docs/validator)                                 | Zod v4 DTO 校验（`@ZodField`、`@ZodObject`、`ZodPartialType`、`toZodSchema`）                          |
 | `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | GraphQL Yoga Code-First GraphQL、字段默认成本、错误转换与动态 Resolver                                 |
 | `@nest-boot/graphql-connection` | [GraphQL 游标分页](/docs/graphql-connection)                | `snake_case` `ConnectionBuilder` 游标分页、MongoDB 风格过滤、搜索语法与独立有界 `Count`                |
-| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql#query-complexity-and-rate-limiting) | 查询复杂度预算与漏桶限流（支持内存与 Redis 驱动）                                                      |
+| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql) | 查询成本预算与漏桶限流（支持内存与 Redis 驱动）                                                      |
 | `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | 自动将 GraphQL 操作元数据（`id`、`name`、`type`）绑定至请求日志                                        |
 | `@nest-boot/custom-field`       | [动态自定义字段](/docs/custom-field)                        | 工作区级动态自定义字段（16 种类型）、角色读写子集规则与事务内 JSONB 校验                               |
 | `@nest-boot/file`               | [文件存储与引用](/docs/file)                                | S3 直传暂存、`FileReference` 引用追踪、JWT 签名下载重定向与 Markdown 图片动态签名                      |

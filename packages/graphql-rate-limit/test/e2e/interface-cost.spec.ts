@@ -24,25 +24,25 @@ abstract class Document {
   @Field(() => String)
   description!: string;
 
-  @Field(() => Int, { complexity: ({ args }) => Number(args.pages ?? 1) })
+  @Field(() => Int)
   pages!: number;
 }
 
 @ObjectType({ implements: [Document] })
 class Invoice {
-  @Field(() => String, { complexity: 20 })
+  @Field(() => String, { cost: 20 })
   title = "Invoice";
 
-  @Field(() => String, { complexity: 5 })
+  @Field(() => String, { cost: 5 })
   description = "Details";
 }
 
 @ObjectType({ implements: [Document] })
 class Receipt {
-  @Field(() => String, { complexity: 5 })
+  @Field(() => String, { cost: 5 })
   title = "Receipt";
 
-  @Field(() => String, { complexity: 20 })
+  @Field(() => String, { cost: 20 })
   description = "Details";
 }
 
@@ -65,7 +65,16 @@ class DocumentTransformer extends GraphQLSchemaTransformer {
     return mapSchema(schema, {
       [MapperKind.OBJECT_FIELD]: (field, name, type) =>
         name === "pages"
-          ? withFieldArgsTransform(field, () => load(type))
+          ? withFieldArgsTransform(
+              {
+                ...field,
+                extensions: {
+                  ...field.extensions,
+                  cost: (args: { pages?: number }) => args.pages ?? 1,
+                },
+              },
+              () => load(type),
+            )
           : undefined,
     });
   }
@@ -76,7 +85,7 @@ it("reserves the largest complete implementation and settles the returned object
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true }),
       GraphQLModule.forFeature({ types: [Invoice, Receipt] }),
-      GraphQLRateLimitModule.forRoot({ maxComplexity: 26 }),
+      GraphQLRateLimitModule.forRoot({ maxCost: 26 }),
     ],
     providers: [DocumentResolver, DocumentTransformer],
   }).compile();

@@ -11,15 +11,14 @@ import { addClassTypeMetadata } from "../utils/add-class-type-metadata.util.js";
 
 /**
  * Decorator that marks a class as a GraphQL type.
- * @template Result - Object returned by the resolver.
  * @param nameOrOptions Schema name or type options.
  * @param objectTypeOptions Options for the object type.
  * @returns Class decorator registering the object type.
  */
-export function ObjectType<Result = unknown>(
-  nameOrOptions?: string | ObjectTypeOptions<Result>,
-  objectTypeOptions?: ObjectTypeOptions<Result>,
-): (target: Abstract<Result & object>) => void {
+export function ObjectType(
+  nameOrOptions?: string | ObjectTypeOptions,
+  objectTypeOptions?: ObjectTypeOptions,
+): (target: Abstract<object>) => void {
   const [name, options = {}] = isString(nameOrOptions)
     ? [nameOrOptions, objectTypeOptions]
     : [undefined, nameOrOptions];
@@ -38,7 +37,7 @@ export function ObjectType<Result = unknown>(
         ancestor?.target === parent && ancestor.inheritDescription
           ? (options.description ?? ancestor.description)
           : options.description,
-      complexity: options.complexity ?? ancestor?.complexity,
+      cost: options.cost ?? ancestor?.cost,
       interfaces: options.implements,
       isAbstract: options.isAbstract,
       inheritDescription: options.inheritDescription,

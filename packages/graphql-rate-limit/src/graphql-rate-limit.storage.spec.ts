@@ -10,8 +10,8 @@ describe("GraphQLRateLimitStorage", () => {
   const storage = new GraphQLRateLimitStorage(
     { adjust, close: vi.fn() },
     {
-      maxComplexity: 100,
-      defaultComplexity: 0,
+      maxCost: 100,
+      defaultCost: 0,
       keyPrefix: "graphql-rate-limit",
       restoreRate: 5,
       maximumAvailable: 100,

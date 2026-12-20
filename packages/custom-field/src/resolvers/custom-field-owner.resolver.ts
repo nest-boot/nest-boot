@@ -31,12 +31,8 @@ export class CustomFieldOwnerResolver {
     nullable: "items",
     description:
       "Reads multiple custom fields on this resource in the same order as `keys`, returning null entries for unknown or unreadable keys.",
-    complexity: {
-      estimate: ({ args, childComplexity }) =>
-        Math.max(1, (args.keys as string[]).length * (1 + childComplexity)),
-      actual: ({ args, childComplexity }) =>
-        Math.max(1, (args.keys as string[]).length) + childComplexity,
-    },
+    cost: ({ keys }: { keys: string[] }) => Math.max(1, keys.length),
+    listSize: { slicingArguments: ["keys"] },
   })
   customFields(
     @Parent() owner: CustomFieldOwner,

@@ -25,8 +25,8 @@ describe("Yoga validation with rate limiting", () => {
     rateLimitedApp = await createApp(
       GraphQLRateLimitModule.forRoot({
         driver,
-        maxComplexity: 10,
-        defaultComplexity: 10,
+        maxCost: 10,
+        defaultCost: 10,
         maximumAvailable: 10,
         restoreRate: 1,
         getId: () => "client",

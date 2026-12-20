@@ -89,9 +89,10 @@ export class RootTypeFactory {
         }
         declaringClassByKey.set(key, declaringClass);
 
+        const args = this.argsFactory.create(handler.methodArgs ?? [], options);
         fieldConfigMap[key] = {
           type,
-          args: this.argsFactory.create(handler.methodArgs ?? [], options),
+          args,
           description: handler.description,
           deprecationReason: handler.deprecationReason,
           /**
@@ -103,7 +104,7 @@ export class RootTypeFactory {
             type,
             handler.directives,
           ),
-          extensions: getFieldExtensions(type, handler),
+          extensions: getFieldExtensions(type, handler, args),
         };
       });
     return fieldConfigMap;

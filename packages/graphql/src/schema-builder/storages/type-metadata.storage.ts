@@ -168,7 +168,8 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
     const directiveNames = new Set(directives.map(getDirectiveName));
     return {
       ...field,
-      complexity: field.complexity ?? item.complexity,
+      cost: field.cost ?? item.cost,
+      listSize: field.listSize ?? item.listSize,
       methodArgs: item.methodArgs?.length ? item.methodArgs : field.methodArgs,
       directives: [
         ...directives,
@@ -235,7 +236,8 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
         : { ...field.options, nullable },
       description: item.description ?? field.description,
       deprecationReason: item.deprecationReason ?? field.deprecationReason,
-      complexity: item.complexity ?? field.complexity,
+      cost: item.cost ?? field.cost,
+      listSize: item.listSize ?? field.listSize,
       methodArgs: item.methodArgs?.length ? item.methodArgs : field.methodArgs,
       directives: [
         ...directives,
@@ -271,7 +273,8 @@ export class TypeMetadataStorageHost extends SchemaDeclarations {
       methodArgs: item.methodArgs,
       directives: item.directives,
       extensions: item.extensions,
-      complexity: item.complexity,
+      cost: item.cost,
+      listSize: item.listSize,
     };
   }
 

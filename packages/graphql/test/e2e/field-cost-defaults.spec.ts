@@ -28,7 +28,7 @@ class ReportQueries {
     return Promise.resolve({ title: "Report" });
   }
 
-  @Query(() => PublishedReport, { complexity: 0 })
+  @Query(() => PublishedReport, { cost: 0 })
   freeReport(): Promise<PublishedReport> {
     return this.published();
   }
@@ -49,9 +49,9 @@ class ReportQueries {
   }
 }
 
-const reportCost = () => 4;
+const reportCost = 4;
 
-@ObjectType({ isAbstract: true, complexity: reportCost })
+@ObjectType({ isAbstract: true, cost: reportCost })
 class BaseReport {
   @Field(() => String)
   title!: string;
@@ -60,7 +60,7 @@ class BaseReport {
 @ObjectType("Report")
 class PublishedReport extends BaseReport {}
 
-@ObjectType({ complexity: 0 })
+@ObjectType({ cost: 0 })
 class FreeReport {
   @Field(() => String)
   title!: string;
@@ -69,7 +69,7 @@ class FreeReport {
 @ObjectType()
 class ReportOwner {
   // Unrelated class properties must never supply schema defaults.
-  static readonly complexity = 99;
+  static readonly cost = 99;
 
   // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- Exercise Nest's reflected return type.
   @Field()
@@ -78,10 +78,10 @@ class ReportOwner {
   @Field(() => FreeReport)
   freeType!: FreeReport;
 
-  @Field(() => PublishedReport, { complexity: 0 })
+  @Field(() => PublishedReport, { cost: 0 })
   freeField!: PublishedReport;
 
-  @Field(() => PublishedReport, { complexity: 2 })
+  @Field(() => PublishedReport, { cost: 2 })
   overrideField!: PublishedReport;
 }
 
@@ -102,13 +102,13 @@ class ReportOwnerResolver {
     return this.latestReport();
   }
 
-  @ResolveField(() => PublishedReport, { complexity: 7 })
+  @ResolveField(() => PublishedReport, { cost: 7 })
   overrideField(): PublishedReport {
     return this.latestReport();
   }
 }
 
-describe("field complexity defaults", () => {
+describe("field cost defaults", () => {
   it.each(["file", "memory"] as const)(
     "applies discovered schema transformers and application transforms before sorting in %s mode",
     async (mode) => {
@@ -151,7 +151,7 @@ describe("field complexity defaults", () => {
       }
       const transformSchema = vi.fn((schema: GraphQLSchema) => {
         expect(
-          schema.getQueryType()?.getFields().published.extensions.complexity,
+          schema.getQueryType()?.getFields().published.extensions.cost,
         ).toBe(reportCost);
         const names = Object.keys(schema.getQueryType()?.getFields() ?? {});
         expect(names.indexOf("published")).toBeLessThan(
@@ -198,13 +198,12 @@ describe("field complexity defaults", () => {
         await app.init();
         const { schema } = app.get(GraphQLSchemaHost);
         const query = schema.getQueryType()?.getFields();
-        expect(query?.published.extensions.complexity).toBe(reportCost);
-        expect(query?.freeReport.extensions.complexity).toBe(0);
-        expect(query?.reports.extensions.complexity).toBeUndefined();
-        expect(query?.owner.extensions.complexity).toBeUndefined();
+        expect(query?.published.extensions.cost).toBe(reportCost);
+        expect(query?.freeReport.extensions.cost).toBe(0);
+        expect(query?.reports.extensions.cost).toBeUndefined();
+        expect(query?.owner.extensions.cost).toBeUndefined();
         expect(
-          schema.getMutationType()?.getFields().publishReport.extensions
-            .complexity,
+          schema.getMutationType()?.getFields().publishReport.extensions.cost,
         ).toBe(reportCost);
         expect(transformSchema).toHaveBeenCalledOnce();
         expect(
@@ -236,11 +235,11 @@ describe("field complexity defaults", () => {
           throw new Error("Expected a ReportOwner object type");
         }
         const fields = owner.getFields();
-        expect(fields.report.extensions.complexity).toBe(reportCost);
-        expect(fields.freeType.extensions.complexity).toBe(0);
-        expect(fields.freeField.extensions.complexity).toBe(0);
-        expect(fields.overrideField.extensions.complexity).toBe(7);
-        expect(fields.latest.extensions.complexity).toBe(reportCost);
+        expect(fields.report.extensions.cost).toBe(reportCost);
+        expect(fields.freeType.extensions.cost).toBe(0);
+        expect(fields.freeField.extensions.cost).toBe(0);
+        expect(fields.overrideField.extensions.cost).toBe(7);
+        expect(fields.latest.extensions.cost).toBe(reportCost);
       } finally {
         await app.close();
         await rm(directory, { recursive: true, force: true });

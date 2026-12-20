@@ -1,19 +1,10 @@
 import "reflect-metadata";
 
 import { BaseEntity } from "@nest-boot/database";
-import {
-  type CostEstimatorArgs,
-  getFieldsAndDecoratorForType,
-} from "@nest-boot/graphql";
+import { getFieldsAndDecoratorForType } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 import * as fc from "fast-check";
-import {
-  GraphQLInt,
-  GraphQLNonNull,
-  GraphQLObjectType,
-  isEnumType,
-  Kind,
-} from "graphql";
+import { GraphQLNonNull, isEnumType, Kind } from "graphql";
 import { expectTypeOf } from "vitest";
 
 import { ConnectionBuilder } from "./connection.builder.js";
@@ -23,9 +14,9 @@ import type {
   ConnectionMetadata,
 } from "./interfaces/index.js";
 import { PageInfo } from "./objects/index.js";
-import { countComplexity } from "./utils/count-complexity.util.js";
-import { createConnectionComplexity } from "./utils/create-connection-complexity.util.js";
+import { countCost } from "./utils/count-cost.util.js";
 import { createOrder } from "./utils/create-order.util.js";
+import { estimateConnectionFilterCost } from "./utils/estimate-connection-filter-cost.util.js";
 import { getConnectionMetadata } from "./utils/get-connection-metadata.util.js";
 
 interface BuilderBook {
@@ -79,63 +70,37 @@ describe("ConnectionBuilder", () => {
       .addField({ field: "title", type: "string", filterable: true })
       .addField({ field: "id", type: "string", sortable: true })
       .build();
-    const { estimate, actual } = createConnectionComplexity(
-      getConnectionMetadata(Connection),
-    );
-    const input = (args: Record<string, unknown>) =>
-      ({ args, childComplexity: 1 }) as CostEstimatorArgs;
-    const cost = (args: Record<string, unknown>) => estimate(input(args));
-
-    expect(cost({ first: 10 })).toBe(13);
+    const metadata = getConnectionMetadata(Connection);
+    const cost = (args: Record<string, unknown>) =>
+      estimateConnectionFilterCost(args, metadata);
+    expect(cost({ first: 10 })).toBe(0);
     expect(
       cost({
         first: 10,
         query: "title:book",
         filter: { title: { $ne: "other" } },
       }),
-    ).toBe(16);
+    ).toBe(3);
     expect(
       cost({ last: 10, filter: { $or: [{ title: "a" }, { title: "b" }] } }),
-    ).toBe(16);
+    ).toBe(3);
     expect(
       cost({ first: 10, filter: { title: { $in: ["a", "b", "c"] } } }),
-    ).toBe(16);
+    ).toBe(3);
     expect(
       cost({
         first: 10,
         query: "title:",
         filter: { title: { $ne: "other" } },
       }),
-    ).toBe(14);
-    expect(
-      actual({
-        ...input({ first: 10, filter: { title: "book" } }),
-        result: null,
-        childComplexity: 0,
-      }),
-    ).toBe(3);
-    expect(cost({})).toBe(0);
-    for (const filterType of [Filter, new GraphQLNonNull(Filter)]) {
-      const queryType = new GraphQLObjectType({
-        name: "CountCostQuery",
-        fields: {
-          booksCount: {
-            type: GraphQLInt,
-            args: { filter: { type: filterType } },
-          },
-        },
-      });
+    ).toBe(1);
+    for (const type of [Filter, new GraphQLNonNull(Filter)]) {
+      const price = countCost(type);
+      assert(typeof price === "function");
       expect(
-        countComplexity({
-          args: { query: "title:book", filter: { title: { $ne: "other" } } },
-          childComplexity: 5,
-          parentArgs: {},
-          field: queryType.getFields().booksCount,
-          type: queryType,
-        }),
-      ).toBe(18);
+        price({ query: "title:book", filter: { title: { $ne: "other" } } }),
+      ).toBe(13);
     }
-    expect(cost({ last: 1, after: "cursor" })).toBe(0);
   });
 
   it("builds connection types with ordering metadata and filter parsing", () => {

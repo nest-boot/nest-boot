@@ -1,5 +1,5 @@
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
-import { type Complexity, OperationArguments } from "@nest-boot/graphql";
+import { type Cost, OperationArguments } from "@nest-boot/graphql";
 import * as fc from "fast-check";
 import {
   buildSchema,
@@ -9,18 +9,16 @@ import {
   validate,
 } from "graphql";
 
-import { estimateFieldCost } from "../../src/utils/estimate-field-cost.util.js";
+import { getFieldCost } from "../../src/utils/get-field-cost.util.js";
 
-const costs: Record<string, Complexity> = {
+const costs: Record<string, Cost> = {
   "Note.name": 2,
   "Note.text": 6,
   "Book.name": 7,
   "Book.pages": 3,
-  "Query.print": ({ args, childComplexity }) => {
+  "Query.print": (args) => {
     const filter = args.filter as { copies?: number; ids?: string[] };
-    return (
-      (3 + childComplexity) * (filter.copies ?? 1) * (filter.ids?.length ?? 1)
-    );
+    return 3 * (filter.copies ?? 1) * (filter.ids?.length ?? 1);
   },
 };
 
@@ -50,7 +48,7 @@ const schema = mapSchema(
   {
     [MapperKind.OBJECT_FIELD]: (field, name, parent) => ({
       ...field,
-      extensions: { complexity: costs[`${parent}.${name}`] },
+      extensions: { cost: costs[`${parent}.${name}`] },
     }),
   },
 );
@@ -71,7 +69,7 @@ const estimate = (source: string, inputs = {}) => {
     document,
     operation,
     variableValues,
-    (input, mutation) => estimateFieldCost(input, mutation, 1),
+    (input, mutation) => getFieldCost(input, mutation, 1),
   );
 };
 
@@ -172,7 +170,7 @@ it("prices nested arguments equally for variables and literals", async () => {
         const literal = `{ print(filter: { copies: ${String(copies)}, ids: ${JSON.stringify(ids)} }) { name } }`;
         const variable =
           "query ($filter: Filter!) { print(filter: $filter) { name } }";
-        const expected = (3 + 7) * copies * ids.length;
+        const expected = 3 * copies * ids.length + 7;
         expect(estimate(literal)).toBe(expected);
         expect(estimate(variable, { filter: { copies, ids } })).toBe(expected);
       },
@@ -186,9 +184,9 @@ it("uses defaulted nested arguments and array lengths in an estimator", () => {
       print(filter: $filter) { name }
     }
   `;
-  expect(estimate(source)).toBe((3 + 7) * 2 * 3);
-  expect(estimate(source, { filter: { copies: 4 } })).toBe(40);
-  expect(estimate(source, { filter: { ids: [] } })).toBe(0);
+  expect(estimate(source)).toBe(3 * 2 * 3 + 7);
+  expect(estimate(source, { filter: { copies: 4 } })).toBe(19);
+  expect(estimate(source, { filter: { ids: [] } })).toBe(7);
   expect(() => estimate(source, { filter: { copies: -1 } })).toThrow(
     "non-negative",
   );
@@ -215,7 +213,7 @@ it("counts free fields merged into one response key up to the analysis limit", (
       document,
       operation,
       { sources: {}, coerced: {} },
-      (input, mutation) => estimateFieldCost(input, mutation, 0),
+      (input, mutation) => getFieldCost(input, mutation, 0),
     );
   };
 

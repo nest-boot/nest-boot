@@ -260,7 +260,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         @ObjectType()
         class PageInfo {
           @Field({
-            complexity: 0,
+            cost: 0,
             description: "Whether there are any pages prior to the current page.",
           })
           hasPreviousPage!: boolean;
@@ -270,7 +270,7 @@ ruleTester.run("graphql-field-config-from-types", rule, {
         import { Field } from "@nest-boot/graphql";
         @ObjectType()
         class PageInfo {
-          @Field(() => Boolean, { complexity: 0, description: "Whether there are any pages prior to the current page." })
+          @Field(() => Boolean, { cost: 0, description: "Whether there are any pages prior to the current page." })
           hasPreviousPage!: boolean;
         }
       `,

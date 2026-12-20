@@ -1,5 +1,10 @@
 import type { EntityClass, FilterQuery } from "@mikro-orm/core";
-import { Field, ObjectType } from "@nest-boot/graphql";
+import {
+  Extensions,
+  Field,
+  fieldCostDefaults,
+  ObjectType,
+} from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
 import { pluralize } from "inflection";
 import type { ZodType } from "zod";
@@ -12,8 +17,7 @@ import {
   EdgeInterface,
 } from "../interfaces/index.js";
 import { PageInfo } from "../objects/index.js";
-import { createConnectionComplexity } from "./create-connection-complexity.util.js";
-import { resolveConnectionPagination } from "./resolve-connection-pagination.util.js";
+import { estimateConnectionFilterCost } from "./estimate-connection-filter-cost.util.js";
 
 /**
  * Creates a GraphQL Connection type for cursor-based pagination.
@@ -41,34 +45,37 @@ export function createConnection<Entity extends object>(
 ): Type<ConnectionInterface<Entity>> {
   const pluralizeEntityName = pluralize(entityName);
 
-  @Reflect.metadata(GRAPHQL_CONNECTION_METADATA, {
+  const metadata = {
     entityClass,
     fieldOptionsMap,
     filterQuerySchema,
-  } satisfies ConnectionMetadata<Entity>)
+  } satisfies ConnectionMetadata<Entity>;
+
+  @Reflect.metadata(GRAPHQL_CONNECTION_METADATA, metadata)
+  @Extensions(
+    fieldCostDefaults(() => ({
+      cost: (args) => 2 + estimateConnectionFilterCost(args, metadata),
+      listSize: {
+        slicingArguments: ["first", "last"],
+        sizedFields: ["edges"],
+        // Preserve the connection resolver's field-level pagination errors.
+        requireOneSlicingArgument: false,
+      },
+    })),
+  )
   @ObjectType(`${entityName}Connection`, {
     isAbstract: true,
-    complexity: createConnectionComplexity({
-      fieldOptionsMap,
-      filterQuerySchema,
-    }),
     description: `An auto-generated type for paginating through multiple ${pluralizeEntityName}.`,
   })
   class Connection implements ConnectionInterface<Entity> {
     @Field(() => [EdgeClass], {
-      complexity: {
-        estimate: ({ parentArgs, childComplexity }) => {
-          const pagination = resolveConnectionPagination(parentArgs);
-          return "error" in pagination ? 0 : pagination.limit * childComplexity;
-        },
-        actual: ({ childComplexity }) => childComplexity,
-      },
+      cost: 0,
       description: `A list of edges.`,
     })
     edges!: EdgeInterface<Entity>[];
 
     @Field(() => PageInfo, {
-      complexity: 0,
+      cost: 0,
       description: `Information to aid in pagination.`,
     })
     pageInfo!: PageInfo;

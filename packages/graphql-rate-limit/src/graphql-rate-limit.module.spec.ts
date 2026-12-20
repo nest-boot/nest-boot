@@ -89,7 +89,7 @@ describe("GraphQLRateLimitModule", () => {
       const options =
         moduleRef.get<GraphQLRateLimitOptions>(MODULE_OPTIONS_TOKEN);
       expect(options).toMatchObject({
-        maxComplexity: 1000,
+        maxCost: 1000,
         maximumAvailable: 2000,
         restoreRate: 100,
       });

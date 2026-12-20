@@ -9,16 +9,16 @@ import {
   type ExecutionResult,
   GraphQLError,
   type GraphQLResolveInfo,
+  OperationTypeNode,
 } from "graphql";
 
-import { ExecutionCost } from "./execution-cost.js";
 import { MODULE_OPTIONS_TOKEN } from "./graphql-rate-limit.constants.js";
 import { GraphQLRateLimitStorage } from "./graphql-rate-limit.storage.js";
 import type {
   CostResponse,
   GraphQLRateLimitOptions,
 } from "./interfaces/index.js";
-import { estimateFieldCost } from "./utils/estimate-field-cost.util.js";
+import { getFieldCost } from "./utils/get-field-cost.util.js";
 
 // Run after application plugins have accepted the operation.
 @Plugin({ order: "last" })
@@ -59,11 +59,11 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
   };
 
   private track(context: GraphQLContext, subscription: boolean) {
-    const { maxComplexity, defaultComplexity } = this.options;
+    const { maxCost, defaultCost } = this.options;
     const checkLimit = (cost: number) => {
-      if (cost > maxComplexity) {
+      if (cost > maxCost) {
         throw new GraphQLError(
-          `Query is too complex: ${String(cost)}. Maximum allowed complexity: ${String(maxComplexity)}`,
+          `Query cost exceeds the limit: ${String(cost)}. Maximum allowed cost: ${String(maxCost)}`,
           { extensions: { code: "TOO_MANY_REQUESTS", http: { status: 429 } } },
         );
       }
@@ -77,7 +77,7 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
         requestedQueryCost: baseCost,
         actualQueryCost: 0,
       };
-      const execution = new ExecutionCost(defaultComplexity);
+      let measuredCost = 0;
       let closed = false;
       let pricingFailed = false;
       const hasReservation = () => cost.throttleStatus?.blocked === false;
@@ -103,7 +103,16 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
                 return;
               }
               try {
-                execution.complete(info, result, args);
+                measuredCost += getFieldCost(
+                  {
+                    field: info.parentType.getFields()[info.fieldName],
+                    args,
+                    result,
+                  },
+                  !info.path.prev &&
+                    info.operation.operation === OperationTypeNode.MUTATION,
+                  defaultCost,
+                );
               } catch (error) {
                 pricingFailed = true;
                 this.logger.error(
@@ -133,15 +142,6 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
             return settled;
           }
 
-          let measuredCost: number;
-          try {
-            measuredCost = execution.finish();
-          } catch (error) {
-            this.logger.error(
-              `Failed to settle GraphQL cost, keeping the reservation: ${String(error)}`,
-            );
-            return settled;
-          }
           if (measuredCost > reserved) {
             this.logger.warn(
               `GraphQL cost underestimated: reserved ${String(reserved)}, measured ${String(measuredCost)}`,
@@ -167,7 +167,7 @@ export class GraphQLRateLimitPlugin implements GraphQLPlugin {
     let current: ReturnType<typeof createExecution> | undefined;
     setExecutionHooks(context, {
       estimateField: (input, rootMutation) =>
-        estimateFieldCost(input, rootMutation, defaultComplexity),
+        getFieldCost(input, rootMutation, defaultCost),
       onPlan(cost) {
         checkLimit(cost);
         baseCost = cost;

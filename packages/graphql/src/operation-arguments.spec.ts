@@ -91,7 +91,7 @@ it("shares a transform across repeated selections but isolates concrete fields a
     doc,
     operation,
     variables(3),
-    ({ args, childComplexity }) => Number(args.size ?? 1) + childComplexity,
+    ({ args, childCost }) => Number(args.size ?? 1) + childCost,
   );
   expect(cost).toBe(7);
   expect(get(parentType)).toEqual({ size: 6 });
@@ -269,8 +269,8 @@ it("prices shared child selections with the concrete parent's prepared arguments
       document,
       operation,
       noVariables,
-      ({ field, parentArgs, childComplexity }) =>
-        field.name === "rows" ? Number(parentArgs.first) : childComplexity,
+      ({ field, parent, childCost }) =>
+        field.name === "rows" ? Number(parent?.args.first) : childCost,
     );
   expect(price()).toBe(1);
   await plan.prepare({}, noVariables);

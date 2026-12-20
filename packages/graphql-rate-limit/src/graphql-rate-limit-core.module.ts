@@ -73,8 +73,8 @@ import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-
         return {
           driver: options?.driver,
           connection: options?.connection,
-          maxComplexity: options?.maxComplexity ?? 1000,
-          defaultComplexity: options?.defaultComplexity ?? 0,
+          maxCost: options?.maxCost ?? 1000,
+          defaultCost: options?.defaultCost ?? 0,
           keyPrefix: options?.keyPrefix ?? "graphql-rate-limit",
           restoreRate: options?.restoreRate ?? 100,
           maximumAvailable: options?.maximumAvailable ?? 2000,
