@@ -14,6 +14,7 @@ import {
   GraphQLRateLimitOptions,
 } from "./interfaces/index.js";
 import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-driver.util.js";
+import { validateRateLimit } from "./utils/validate-rate-limit.util.js";
 
 /** Singleton core module hosting GraphQL rate limit plugin, storage, and driver. */
 @Module({
@@ -70,7 +71,7 @@ import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-
       useFactory: (
         options?: GraphQLRateLimitModuleOptions,
       ): GraphQLRateLimitOptions => {
-        return {
+        const resolved: GraphQLRateLimitOptions = {
           driver: options?.driver,
           connection: options?.connection,
           maxCost: options?.maxCost ?? 1000,
@@ -92,6 +93,8 @@ import { createGraphQLRateLimitDriver } from "./utils/create-graphql-rate-limit-
               return ip;
             }),
         };
+        validateRateLimit(resolved);
+        return resolved;
       },
     },
   ],

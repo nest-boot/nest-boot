@@ -418,7 +418,9 @@ Nest Boot loads entries in `plugins` first, then singleton `@Plugin()` providers
 | `connection`        | `undefined`            | Optional `ioredis` `RedisOptions` for a dedicated Redis connection overriding `RedisModule`.                                                                                                                                                                                                                     |
 | `getId`             | `req.ips[0] ?? req.ip` | Extracts the rate-limit bucket key from `GraphQLContext`. Configure Express `app.set("trust proxy", ...)` when running behind a load balancer, or provide a custom `getId` (such as authenticated user/workspace ID with IP fallback).                                                                           |
 
-Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds `input.points` to the available balance. A reservation of 20 passes `-20` and a refund of 5 passes `+5`. When migrating from `update()`, change subtraction to addition. Apply time-based recovery, check the balance and commit the change atomically. If a debit would take the balance below zero, return `blocked: true` without deducting points. Cap refunds at `maximumAvailable`.
+Set `maxCost` and `defaultCost` to non-negative safe integers. Both `maximumAvailable` and `restoreRate` require positive safe integers. Invalid settings prevent startup.
+
+Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds the signed safe integer `input.points` to the available balance. A reservation of 20 passes `-20` and a refund of 5 passes `+5`. When migrating from `update()`, change subtraction to addition. Apply time-based recovery, check the balance and commit the change atomically. If a debit would take the balance below zero, return `blocked: true` without deducting points. Cap refunds at `maximumAvailable`.
 
 ### Field and list costs
 
@@ -432,7 +434,7 @@ Custom drivers implement `GraphQLRateLimitDriver.adjust(input)`. The driver adds
 
 The limiter merges fields with the same response key as GraphQL does during execution. Repeated fragments count once and distinct aliases count separately. `@skip` and `@include` use the operation’s variables and defaults. For an interface or union, the limiter sums the selected fields for each concrete type and reserves the largest total. For example, if two fields cost 20 and 5 points on one type and 5 and 20 on another, the child selection reserves 25 points. Successful execution settles the fields resolved on the returned type.
 
-`@ObjectType({ cost: 5 })` supplies the default for fields returning one such object. Subclasses inherit the nearest declaration. `@Field` accepts a number. `@Query`, `@Mutation`, `@ResolveField` and `@Subscription` also accept a pure function of the current field's arguments. Return only the cost of one invocation. The framework adds child costs. Costs must be finite and non-negative. An explicit `cost: 0` overrides the field's own cost. List elements, children and the mutation base still count. For shared fields, `IntersectionType(A, B)` keeps A's options. `@Extensions({ cost })` does not set prices.
+`@ObjectType({ cost: 5 })` supplies the default for fields returning one such object. Subclasses inherit the nearest declaration. `@Field` accepts a number. `@Query`, `@Mutation`, `@ResolveField` and `@Subscription` also accept a pure function of the current field's arguments. Return only the cost of one invocation. The framework adds child costs. Costs must be non-negative safe integers. Fractional costs are rejected before execution, even when the total would be an integer. An explicit `cost: 0` overrides the field's own cost. List elements, children and the mutation base still count. For shared fields, `IntersectionType(A, B)` keeps A's options. `@Extensions({ cost })` does not set prices.
 
 ```ts
 import type { QueryOptions } from "@nest-boot/graphql";

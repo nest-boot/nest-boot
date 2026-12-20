@@ -102,6 +102,26 @@ beforeEach(() => {
   rows.mockReset();
 });
 
+it("rejects fractional resolver costs before reserving or writing", async () => {
+  const { app, http, adjust } = await start();
+  cost.mockReturnValue(0.5);
+  try {
+    const response = await http
+      .post("/graphql")
+      .send({
+        query: "mutation { save { count } saveSummary { count } }",
+      })
+      .expect(400);
+    expect(response.body).toMatchObject({
+      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+    });
+    expect(adjust).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    await app.close();
+  }
+});
+
 it("charges the resolver and its children once per alias during both phases", async () => {
   const { app, http } = await start();
   try {

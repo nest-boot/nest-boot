@@ -57,7 +57,13 @@ describe("GraphQLRateLimitStorage", () => {
   it.each(["reserve", "refund"] as const)(
     "rejects invalid %s amounts before touching the driver",
     async (operation) => {
-      for (const points of [-1, Number.NaN, Infinity]) {
+      for (const points of [
+        -1,
+        Number.NaN,
+        Infinity,
+        0.5,
+        Number.MAX_SAFE_INTEGER + 1,
+      ]) {
         await expect(storage[operation]("client", points)).rejects.toThrow(
           RangeError,
         );

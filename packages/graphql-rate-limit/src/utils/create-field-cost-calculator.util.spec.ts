@@ -37,10 +37,10 @@ it("charges the fixed mutation base even with zero field cost", () => {
   expect(estimateMutation({ cost: 0 }, 3)).toBe(13);
 });
 
-it("rejects overflow when adding finite field and child costs", () => {
-  expect(() =>
-    estimateMutation({ cost: Number.MAX_VALUE }, Number.MAX_VALUE),
-  ).toThrow(
+it("rejects totals above the safe integer boundary including the mutation base", () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  expect(estimateMutation({ cost: max - 11 }, 1)).toBe(max);
+  expect(() => estimateMutation({ cost: max - 10 }, 1)).toThrow(
     expect.objectContaining({
       extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
     }),
@@ -55,7 +55,7 @@ it("rejects a negative fixed cost even when child fields offset it", async () =>
       (offset, extra) => {
         expect(() =>
           estimateMutation({ cost: -offset }, offset + extra),
-        ).toThrow("Field cost must be a finite non-negative number.");
+        ).toThrow("Field cost must be a non-negative safe integer.");
       },
     ),
   );
@@ -87,6 +87,25 @@ function fixture(weight: number, listSize: ListSize) {
   items.extensions = { cost: 0 };
   return { items, rows: fields.rows, page: fields.page };
 }
+
+it("rejects fractional row weights even when the list total would be an integer", async () => {
+  await fc.assert(
+    fc.property(
+      fc.nat(1000),
+      fc.integer({ min: 1, max: 50 }),
+      (base, pairs) => {
+        const { rows: field } = fixture(base + 0.5, { assumedSize: 2 * pairs });
+        expect(() =>
+          estimateFieldCost({ field, args: {}, childCost: 0 }, false),
+        ).toThrow(
+          expect.objectContaining({
+            extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+          }),
+        );
+      },
+    ),
+  );
+});
 
 it("charges materialized items once independently of selected aliases, and each selected child per returned row", async () => {
   await fc.assert(

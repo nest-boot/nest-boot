@@ -33,6 +33,18 @@ describeWithRedis("RedisGraphQLRateLimitDriver integration", () => {
     await driver.close();
   });
 
+  it("settles an existing fractional bucket at its last reported whole balance", async () => {
+    await redis.hset(key, "currentlyAvailable", "1999.5");
+    const result = await driver.adjust({
+      key,
+      maximumAvailable: 2000,
+      restoreRate: 1,
+      points: -1,
+    });
+    expect(result.currentlyAvailable).toBe(1998);
+    expect(await redis.hget(key, "currentlyAvailable")).toBe("1998");
+  });
+
   it.each([
     { name: "elapsed restoration", elapsed: 2, expired: false },
     { name: "multiple in-flight refunds", elapsed: 1, expired: false },

@@ -13,15 +13,15 @@ export interface GraphQLRateLimitOptions {
   driver?: GraphQLRateLimitDriver;
   /** Options for a separate Redis connection, overriding RedisModule's client. */
   connection?: RedisOptions;
-  /** Maximum allowed query cost per request. */
+  /** Maximum allowed query cost per request, a non-negative safe integer. */
   maxCost: number;
-  /** Fallback for unpriced scalar and enum fields. `__typename` always costs zero. */
+  /** Non-negative safe integer for unpriced scalar and enum fields. `__typename` always costs zero. */
   defaultCost: number;
   /** Key prefix for rate limit state. */
   keyPrefix: string;
-  /** Rate at which cost budget restores (points per second). */
+  /** Points restored per second, a positive safe integer. */
   restoreRate: number;
-  /** Maximum cost budget available per client. */
+  /** Maximum cost budget available per client, a positive safe integer. */
   maximumAvailable: number;
   /** Function to extract a unique client identifier from the request context. */
   getId: (args: GraphQLContext) => string;

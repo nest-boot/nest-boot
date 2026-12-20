@@ -418,7 +418,9 @@ GraphQL 在每轮参数准备或成本分析中最多访问 10,000 个字段，�
 | `connection`        | `undefined`            | 可选的 `ioredis` `RedisOptions`，用于创建独立于 `RedisModule` 的专用 Redis 连接。                                                                                                                                                                                                          |
 | `getId`             | `req.ips[0] ?? req.ip` | 从 `GraphQLContext` 提取限流客户端标识。部署在反向代理后方时，请务必配置 Express `app.set("trust proxy", ...)`，或提供自定义的 `getId`（例如优先按已认证用户/工作区 ID 限流并回退至 IP）。                                                                                                 |
 
-自定义驱动需实现 `GraphQLRateLimitDriver.adjust(input)`。驱动将 `input.points` 加到可用余额上。预扣 20 点时传入 `-20`，退还 5 点时传入 `+5`。从 `update()` 迁移时，请将余额计算从减法改为加法。驱动应在同一次原子操作中按时间恢复额度、检查余额并写入变更。若扣减后余额会小于零，返回 `blocked: true` 并保留恢复后的余额。退款后的余额最多为 `maximumAvailable`。
+`maxCost` 和 `defaultCost` 必须为非负安全整数，`maximumAvailable` 和 `restoreRate` 必须为正安全整数。配置无效时应用无法启动。
+
+自定义驱动需实现 `GraphQLRateLimitDriver.adjust(input)`。驱动将带符号的安全整数 `input.points` 加到可用余额上。预扣 20 点时传入 `-20`，退还 5 点时传入 `+5`。从 `update()` 迁移时，请将余额计算从减法改为加法。驱动应在同一次原子操作中按时间恢复额度、检查余额并写入变更。若扣减后余额会小于零，返回 `blocked: true` 并保留恢复后的余额。退款后的余额最多为 `maximumAvailable`。
 
 ### 字段与列表成本
 
@@ -432,7 +434,7 @@ GraphQL 在每轮参数准备或成本分析中最多访问 10,000 个字段，�
 
 限流器按 GraphQL 执行规则合并响应键相同的选中字段。重复片段只计费一次，不同别名分别计费。`@skip` 和 `@include` 使用本次请求的变量值及默认值。对于接口和联合类型，限流器分别计算每种具体实现的完整选择集成本，按最高总额预扣。例如，两种实现的两个字段分别耗费 20、5 分和 5、20 分，子字段预扣 25 分。执行成功后按实际返回的类型和已解析字段结算。
 
-`@ObjectType({ cost: 5 })` 为返回单个该类型对象的字段提供默认成本。子类继承最近的声明。`@Field` 接受数值成本。`@Query`、`@Mutation`、`@ResolveField` 和 `@Subscription` 也接受只读取当前字段参数的纯函数。函数只返回本次调用的自身成本，框架负责累计子字段。所有成本必须是有限的非负数。显式 `cost: 0` 覆盖自身成本，仍计算列表元素、子字段和 Mutation 固定费用。`IntersectionType(A, B)` 的重名字段沿用 A 的配置。`@Extensions({ cost })` 不参与计费。
+`@ObjectType({ cost: 5 })` 为返回单个该类型对象的字段提供默认成本。子类继承最近的声明。`@Field` 接受数值成本。`@Query`、`@Mutation`、`@ResolveField` 和 `@Subscription` 也接受只读取当前字段参数的纯函数。函数只返回本次调用的自身成本，框架负责累计子字段。所有成本必须是非负安全整数。即使合计为整数，单项成本出现小数也会在执行前被拒绝。显式 `cost: 0` 覆盖自身成本，仍计算列表元素、子字段和 Mutation 固定费用。`IntersectionType(A, B)` 的重名字段沿用 A 的配置。`@Extensions({ cost })` 不参与计费。
 
 ```ts
 import type { QueryOptions } from "@nest-boot/graphql";

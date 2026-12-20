@@ -2,6 +2,7 @@ import type { Redis } from "ioredis";
 
 import type { GraphQLRateLimitDriverInput } from "../interfaces/graphql-rate-limit-driver-input.interface.js";
 import type { GraphQLRateLimitDriverResult } from "../interfaces/graphql-rate-limit-driver-result.interface.js";
+import { validateRateLimit } from "../utils/validate-rate-limit.util.js";
 import { GraphQLRateLimitDriver } from "./graphql-rate-limit.driver.js";
 
 const REDIS_COMMAND = "GRAPHQL_RATE_LIMIT_ADJUST";
@@ -39,36 +40,24 @@ export class RedisGraphQLRateLimitDriver extends GraphQLRateLimitDriver {
 
         local keyExpireSeconds = math.ceil(maximumAvailable / restoreRate)
 
-        local currentlyAvailable = redis.call("HGET", bucketKey, "currentlyAvailable")
-        if not currentlyAvailable then
-          currentlyAvailable = maximumAvailable
-        end
-
-        local updatedTimestamp = redis.call("HGET", bucketKey, "updatedTimestamp")
-        if not updatedTimestamp then
-          updatedTimestamp = currentTimestamp
-        end
-
-        redis.call("HSET", bucketKey, "updatedTimestamp", currentTimestamp)
-        redis.call("EXPIRE", bucketKey, keyExpireSeconds)
-
+        -- Older buckets can contain fractions. Keep the whole balance previously reported by Redis.
+        local stored = redis.call("HGET", bucketKey, "currentlyAvailable")
+        local currentlyAvailable = math.floor(stored or maximumAvailable)
+        local updatedTimestamp = redis.call("HGET", bucketKey, "updatedTimestamp") or currentTimestamp
         local intervalSeconds = currentTimestamp - updatedTimestamp
         if intervalSeconds > 0 then
-          currentlyAvailable = math.min(
-            (restoreRate * intervalSeconds) + currentlyAvailable,
-            maximumAvailable
-          )
-          redis.call("HSET", bucketKey, "currentlyAvailable", currentlyAvailable)
+          currentlyAvailable = math.min(maximumAvailable, currentlyAvailable + restoreRate * intervalSeconds)
         end
 
         local nextAvailable = currentlyAvailable + points
-        if nextAvailable >= 0 then
+        local blocked = nextAvailable < 0
+        if not blocked then
           currentlyAvailable = math.min(maximumAvailable, nextAvailable)
-          redis.call("HSET", bucketKey, "currentlyAvailable", currentlyAvailable)
-          return { false, currentlyAvailable }
         end
 
-        return { true, currentlyAvailable }
+        redis.call("HSET", bucketKey, "updatedTimestamp", currentTimestamp, "currentlyAvailable", currentlyAvailable)
+        redis.call("EXPIRE", bucketKey, keyExpireSeconds)
+        return { blocked, currentlyAvailable }
       `,
     });
   }
@@ -81,6 +70,7 @@ export class RedisGraphQLRateLimitDriver extends GraphQLRateLimitDriver {
   async adjust(
     input: GraphQLRateLimitDriverInput,
   ): Promise<GraphQLRateLimitDriverResult> {
+    validateRateLimit(input);
     const [blocked, currentlyAvailable] = await (
       this.redis as unknown as RedisRateLimitClient
     )[REDIS_COMMAND](

@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { Redis } from "ioredis";
 
 import {
+  type GraphQLRateLimitDriver,
   MemoryGraphQLRateLimitDriver,
   RedisGraphQLRateLimitDriver,
 } from "../../src/drivers/index.js";
@@ -9,14 +10,48 @@ import {
 const redisUrl = process.env.REDIS_URL;
 
 describe.each(["memory", "redis"])("%s rate limit driver", (backend) => {
-  it.skipIf(backend === "redis" && !redisUrl)(
+  const testDriver = it.skipIf(backend === "redis" && !redisUrl);
+  let redis: Redis | undefined;
+  let driver: GraphQLRateLimitDriver;
+
+  beforeEach(() => {
+    redis = backend === "redis" && redisUrl ? new Redis(redisUrl) : undefined;
+    driver = redis
+      ? new RedisGraphQLRateLimitDriver(redis)
+      : new MemoryGraphQLRateLimitDriver();
+  });
+
+  afterEach(async () => {
+    await driver.close();
+  });
+
+  testDriver(
+    "rejects fractional adjustments without changing the bucket",
+    async () => {
+      const key = `graphql-rate-limit:contract:${crypto.randomUUID()}`;
+      const input = { key, maximumAvailable: 2000, restoreRate: 100 };
+      try {
+        for (const points of [-0.5, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+          await expect(driver.adjust({ ...input, points })).rejects.toThrow(
+            RangeError,
+          );
+        }
+        if (redis) {
+          expect(await redis.exists(key)).toBe(0);
+        }
+        await expect(driver.adjust({ ...input, points: -1 })).resolves.toEqual({
+          blocked: false,
+          currentlyAvailable: 1999,
+        });
+      } finally {
+        await redis?.del(key);
+      }
+    },
+  );
+
+  testDriver(
     "admits only the reservations that fit and restores the balance on refund",
     async () => {
-      const redis =
-        backend === "redis" && redisUrl ? new Redis(redisUrl) : undefined;
-      const driver = redis
-        ? new RedisGraphQLRateLimitDriver(redis)
-        : new MemoryGraphQLRateLimitDriver();
       const keys: string[] = [];
       try {
         await fc.assert(
@@ -54,7 +89,6 @@ describe.each(["memory", "redis"])("%s rate limit driver", (backend) => {
         if (keys.length) {
           await redis?.del(...keys);
         }
-        await driver.close();
       }
     },
   );

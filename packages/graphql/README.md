@@ -16,7 +16,7 @@ Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definiti
 
 Use `getObjectTypeName(Book)` to read the name declared by `@ObjectType()` before building a schema. It returns `undefined` for a class without its own declaration. To inspect the final schema, use `GraphQLSchemaHost.schema` after application initialization.
 
-Use `@ObjectType({ cost: 5 })` for a static default and `@Field({ cost: 0 })` for an override. Resolver decorators also accept `cost: (args) => number` for one invocation. Use `listSize: { slicingArguments: ["limit"] }` for lists. The limiter accounts for selected children automatically, measures array lengths when resolvers return and adds 10 points per root mutation field. All costs must be finite and non-negative.
+Use `@ObjectType({ cost: 5 })` for a static default and `@Field({ cost: 0 })` for an override. Resolver decorators also accept `cost: (args) => number` for one invocation. Use `listSize: { slicingArguments: ["limit"] }` for lists. The limiter accounts for selected children automatically, measures array lengths when resolvers return and adds 10 points per root mutation field. All costs must be non-negative safe integers.
 
 Use Yoga plugins for operations and Nest interceptors for individual resolvers. Nest Boot loads `plugins` first, followed by singleton `@Plugin()` providers and then `@Plugin({ order: "last" })` providers.
 

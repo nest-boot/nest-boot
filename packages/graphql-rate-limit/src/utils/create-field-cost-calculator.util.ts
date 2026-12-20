@@ -28,8 +28,8 @@ function invalid(message: string): never {
  * @returns Validated points before another term can offset them.
  */
 function checked(value: number): number {
-  if (!Number.isFinite(value) || value < 0) {
-    invalid("Field cost must be a finite non-negative number.");
+  if (!Number.isSafeInteger(value) || value < 0) {
+    invalid("Field cost must be a non-negative safe integer.");
   }
   return value;
 }

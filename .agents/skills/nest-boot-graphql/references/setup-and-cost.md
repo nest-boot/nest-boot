@@ -56,7 +56,7 @@ Import `GraphQLConnectionModule` where a service injects `ConnectionManager`.
 
 `GraphQLRateLimitModule` uses `RedisModule`'s shared `Redis` client automatically when `RedisModule.forRoot()` is registered in `AppModule` (falling back to `MemoryGraphQLRateLimitDriver` per process unless explicit `driver` or `connection` options are supplied).
 
-`GraphQLRateLimitStorage.reserve()` and `refund()` take finite, non-negative amounts. Custom drivers implement `adjust(input)` and atomically add signed `input.points` after time-based recovery. Reservations decrease the balance and refunds increase it. Reject overdrafts without deducting points and cap refunds at `maximumAvailable`.
+`GraphQLRateLimitStorage.reserve()` and `refund()` take non-negative safe integers. Custom drivers implement `adjust(input)` and atomically add the signed safe integer `input.points` after time-based recovery. Reservations decrease the balance and refunds increase it. Reject overdrafts without deducting points and cap refunds at `maximumAvailable`.
 
 Default budgets (modeled on Shopify's GraphQL Admin API):
 

@@ -6,6 +6,6 @@ export interface GraphQLRateLimitDriverInput {
   maximumAvailable: number;
   /** Number of points restored per second. */
   restoreRate: number;
-  /** Signed change in available points. Negative values debit, positive values refund. */
+  /** Signed safe integer change in available points. Negative values debit, positive values refund. */
   points: number;
 }

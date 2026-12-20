@@ -28,9 +28,9 @@ export class GraphQLRateLimitStorage {
     points: number,
     operation: "reserve" | "refund",
   ): Promise<CostThrottleStatus> {
-    if (!Number.isFinite(points) || points < 0) {
+    if (!Number.isSafeInteger(points) || points < 0) {
       throw new RangeError(
-        "Rate limit points must be finite and non-negative.",
+        "Rate limit points must be non-negative safe integers.",
       );
     }
 
