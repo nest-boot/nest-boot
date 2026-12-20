@@ -608,25 +608,14 @@ import { Entity, Property as Column } from "@mikro-orm/decorators/legacy";
 class Item {
   enabled = true;
 }`,
-      output: [
-        /* typescript */ `import { t, Opt } from "@mikro-orm/core";
-import { Entity, Property as Column } from "@mikro-orm/decorators/legacy";
-@Entity()
-class Item {
-  enabled: Opt<boolean> = true;
-}`,
-        /* typescript */ `import { t, Opt } from "@mikro-orm/core";
+      output: `import { t } from "@mikro-orm/core";
 import { Entity, Property as Column } from "@mikro-orm/decorators/legacy";
 @Entity()
 class Item {
   @Column({ type: t.boolean })
-  enabled: Opt<boolean> = true;
+  enabled = true;
 }`,
-      ],
-      errors: [
-        { messageId: "useOptTypeForInitializedProperty" },
-        { messageId: "alignPropertyDecoratorWithTsType" },
-      ],
+      errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
     },
     // Preserves computed/quoted/method options, hidden on @Enum conversion, BigIntType runtimeType, and const enum
     {

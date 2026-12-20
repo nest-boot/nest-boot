@@ -1,45 +1,34 @@
-import { AST_NODE_TYPES, type TSESTree } from "@typescript-eslint/utils";
+import { AST_NODE_TYPES } from "@typescript-eslint/utils";
 import type { RuleFix, RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 
 import { createRule } from "../utils/createRule.js";
-import { promoteTypeImportFixes } from "../utils/import-fixes.js";
-import { isTypeOnlyImportReference } from "../utils/imports.js";
-import {
-  isAlignedColumnType,
-  resolveColumnTypeSpec,
-} from "./database-entity-property-config-from-types/column-type-validators.js";
-import { computeTypeInfo } from "./database-entity-property-config-from-types/compute-type-info.js";
+import { isAlignedColumnType } from "../utils/entity-property/column-type-validators.js";
+import { computeTypeInfo } from "../utils/entity-property/compute-type-info.js";
 import {
   addEnumImport,
-  addOptImport,
   addPropertyDecorator,
   addPropertyDecoratorImports,
   buildEnumDecorator,
   collectRuntimeReferences,
-  findMissingOptIdentifiers,
   hasSpreadArgumentOrOption,
   isEntityClass,
   isInheritedDecoratedColumn,
   parseEnumDecorator,
   parsePropertyDecorator,
   resolveAlignedDecoratorText,
-} from "./database-entity-property-config-from-types/decorator-helpers.js";
-import { isEncryptedPropertyStringCompatible } from "./database-entity-property-config-from-types/json-and-ts-inference.js";
-import {
-  findRedundantOptTargets,
-  inspectMemberDecorators,
-  resolveInitializerOptFixPlan,
-} from "./database-entity-property-config-from-types/member-helpers.js";
+} from "../utils/entity-property/decorator-helpers.js";
+import { isEncryptedPropertyStringCompatible } from "../utils/entity-property/json-and-ts-inference.js";
+import { inspectMemberDecorators } from "../utils/entity-property/member-helpers.js";
 import {
   type CallDecorator,
   CORE_MODULE,
   createEntityPropertyContext,
   DECORATORS_MODULE,
-  type EntityPropertyContext,
   evaluateManagedPropertyOptions,
-  formatRedundantOptReplacement,
   type TypeInfo,
-} from "./database-entity-property-config-from-types/shared.js";
+} from "../utils/entity-property/shared.js";
+import { promoteTypeImportFixes } from "../utils/import-fixes.js";
+import { isTypeOnlyImportReference } from "../utils/imports.js";
 
 export default createRule<
   [],
@@ -48,15 +37,13 @@ export default createRule<
   | "alignSearchablePropertyOptions"
   | "encryptedPropertyRequiresStringType"
   | "useEnumDecorator"
-  | "useOptTypeForInitializedProperty"
-  | "redundantNullableOpt"
 >({
   name: "database-entity-property-config-from-types",
   meta: {
     type: "problem",
     docs: {
       description:
-        "enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties",
+        "enforce @Property and @Enum decorator configuration from TypeScript types",
       recommended: true,
       requiresTypeChecking: true,
     },
@@ -73,37 +60,11 @@ export default createRule<
         "@EncryptedProperty and EncryptedType require a string-compatible property type.",
       useEnumDecorator:
         "Enum types should use @Enum decorator instead of @Property decorator.",
-      redundantNullableOpt:
-        "Nullable entity properties are already optional in em.create(). Remove Opt<T> and preserve the nullable type.",
-      useOptTypeForInitializedProperty:
-        "Properties with non-null initializers should use the Opt<T> type wrapper.",
     },
   },
   create(context) {
     const baseCtx = createEntityPropertyContext(context);
     const { source } = baseCtx;
-
-    const checkInitializerOptWrapper = (
-      ctx: EntityPropertyContext,
-      member: TSESTree.PropertyDefinition,
-      typeInfo: TypeInfo,
-    ): void => {
-      const fixPlan = resolveInitializerOptFixPlan(ctx, member, typeInfo);
-      if (!fixPlan) {
-        return;
-      }
-      const needsImport = !ctx.hasImport(CORE_MODULE, "Opt", false);
-      context.report({
-        node: member,
-        messageId: "useOptTypeForInitializedProperty",
-        fix: (fixer) => [
-          fixPlan.replace
-            ? fixer.replaceText(fixPlan.target, fixPlan.text)
-            : fixer.insertTextAfter(fixPlan.target, fixPlan.text),
-          ...(needsImport ? addOptImport(ctx, fixer) : []),
-        ],
-      });
-    };
 
     const alignManagedPropertyDecorator = (
       decorator: CallDecorator,
@@ -165,43 +126,14 @@ export default createRule<
           return;
         }
 
-        const missingOpt = findMissingOptIdentifiers(ctx, node);
-        if (missingOpt.length > 0) {
-          context.report({
-            node,
-            messageId: "useOptTypeForInitializedProperty",
-            fix: (fixer) => [
-              ...addOptImport(ctx, fixer),
-              ...missingOpt.map((identifier) =>
-                fixer.replaceText(identifier, ctx.coreBinding("Opt")),
-              ),
-            ],
-          });
-        }
-
         for (const member of node.body.body) {
           if (member.type !== AST_NODE_TYPES.PropertyDefinition) {
             continue;
           }
 
-          for (const target of findRedundantOptTargets(ctx, member)) {
-            context.report({
-              node: target.type,
-              messageId: "redundantNullableOpt",
-              fix: (fixer) =>
-                fixer.replaceText(
-                  target.type,
-                  formatRedundantOptReplacement(
-                    source,
-                    target.inner,
-                    target.memberCount,
-                  ),
-                ),
-            });
-          }
-
           const {
             hasRelationDecorator,
+            hasEncryptedType,
             searchableDecorator,
             encryptedDecorator,
             enumDecorator,
@@ -216,9 +148,6 @@ export default createRule<
           const typeInfo = computeTypeInfo(ctx, member);
 
           if (searchableDecorator) {
-            if (typeInfo) {
-              checkInitializerOptWrapper(ctx, member, typeInfo);
-            }
             alignManagedPropertyDecorator(
               searchableDecorator,
               "searchable",
@@ -237,8 +166,6 @@ export default createRule<
                 node: member,
                 messageId: "encryptedPropertyRequiresStringType",
               });
-            } else if (typeInfo) {
-              checkInitializerOptWrapper(ctx, member, typeInfo);
             }
             alignManagedPropertyDecorator(
               encryptedDecorator,
@@ -248,36 +175,20 @@ export default createRule<
             continue;
           }
 
-          let hasStringCompatibleEncryptedType = false;
-          if (!enumDecorator && propertyDecorator) {
-            const parsedCandidate = parsePropertyDecorator(
-              ctx,
-              propertyDecorator,
-            );
-            if (
-              resolveColumnTypeSpec(
-                ctx,
-                parsedCandidate.type,
-                parsedCandidate.typeNode,
-              ).canonical === "EncryptedType"
-            ) {
-              if (!isEncryptedPropertyStringCompatible(ctx, member)) {
-                context.report({
-                  node: member,
-                  messageId: "encryptedPropertyRequiresStringType",
-                });
-                continue;
-              }
-              hasStringCompatibleEncryptedType =
-                currentDecoratorName === "Property";
-            }
+          if (
+            hasEncryptedType &&
+            !isEncryptedPropertyStringCompatible(ctx, member)
+          ) {
+            context.report({
+              node: member,
+              messageId: "encryptedPropertyRequiresStringType",
+            });
+            continue;
           }
 
           if (!typeInfo) {
             continue;
           }
-
-          checkInitializerOptWrapper(ctx, member, typeInfo);
 
           if (enumDecorator) {
             const enumCall = enumDecorator.expression;
@@ -320,7 +231,10 @@ export default createRule<
             continue;
           }
 
-          if (typeInfo.isEnum && !hasStringCompatibleEncryptedType) {
+          if (
+            typeInfo.isEnum &&
+            !(hasEncryptedType && currentDecoratorName === "Property")
+          ) {
             const enumRefFixes = (fixer: RuleFixer): RuleFix[] =>
               typeInfo.typeReference &&
               isTypeOnlyImportReference(source, typeInfo.typeReference)

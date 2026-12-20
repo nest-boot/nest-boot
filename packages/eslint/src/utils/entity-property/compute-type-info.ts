@@ -76,28 +76,6 @@ function isCollectionType(
 }
 
 /**
- * Checks whether a property type annotation is wrapped at the top level with `Opt<T>`.
- * @param ctx - Entity property context.
- * @param property - Class property AST node.
- * @returns True when annotated as `Opt<...>`.
- */
-export function isWrappedWithOpt(
-  ctx: EntityPropertyContext,
-  property: TSESTree.PropertyDefinition,
-): boolean {
-  const typeAnnotation = property.typeAnnotation;
-  if (typeAnnotation?.type !== AST_NODE_TYPES.TSTypeAnnotation) {
-    return false;
-  }
-
-  const typeNode = typeAnnotation.typeAnnotation;
-  return (
-    typeNode.type === AST_NODE_TYPES.TSTypeReference &&
-    ctx.coreName(typeNode.typeName) === "Opt"
-  );
-}
-
-/**
  * Computes normalized MikroORM property metadata for a class property declaration.
  * @param ctx - Entity property context.
  * @param property - Class property AST node.

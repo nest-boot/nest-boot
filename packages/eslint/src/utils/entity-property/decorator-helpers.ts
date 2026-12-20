@@ -7,7 +7,7 @@ import type { RuleFix, RuleFixer } from "@typescript-eslint/utils/ts-eslint";
 import { isSymbolFlagSet } from "ts-api-utils";
 import * as ts from "typescript";
 
-import { getImportedName, getSymbolOriginName } from "../../utils/imports.js";
+import { getImportedName, getSymbolOriginName } from "../imports.js";
 import { isAlignedColumnType } from "./column-type-validators.js";
 import {
   CORE_MODULE,
@@ -27,19 +27,6 @@ import {
   type RuntimeTypeSpec,
   type TypeInfo,
 } from "./shared.js";
-
-/**
- * Generates fixes adding the `Opt` type import from `@mikro-orm/core`.
- * @param ctx - Entity property context.
- * @param fixer - ESLint `RuleFixer`.
- * @returns Array of `RuleFix` edits.
- */
-export function addOptImport(
-  ctx: EntityPropertyContext,
-  fixer: RuleFixer,
-): RuleFix[] {
-  return ctx.importFixes(fixer, CORE_MODULE, ["Opt"], false);
-}
 
 /**
  * Generates fixes adding the `Enum` decorator import.
@@ -72,19 +59,6 @@ export function addPropertyDecoratorImports(
       ? ctx.importFixes(fixer, CORE_MODULE, ["t"])
       : []),
   ];
-}
-
-/**
- * Wraps a type text string with the locally bound `Opt<...>` wrapper.
- * @param ctx - Entity property context.
- * @param typeString - Existing TypeScript type text.
- * @returns Wrapped `Opt<typeString>` text.
- */
-export function wrapWithOpt(
-  ctx: EntityPropertyContext,
-  typeString: string,
-): string {
-  return `${ctx.coreBinding("Opt")}<${typeString}>`;
 }
 
 /**
@@ -400,36 +374,6 @@ export function parseEnumDecorator(
   }
 
   return { items, nullable, otherProps };
-}
-
-/**
- * Finds unimported `Opt` type references inside an entity class's property annotations.
- * @param ctx - Entity property context.
- * @param node - Entity class declaration node.
- * @returns Identifier nodes referencing an unbound `Opt`.
- */
-export function findMissingOptIdentifiers(
-  ctx: EntityPropertyContext,
-  node: TSESTree.ClassDeclaration,
-): TSESTree.Identifier[] {
-  const annotations = node.body.body
-    .filter(ASTUtils.isNodeOfType(AST_NODE_TYPES.PropertyDefinition))
-    .flatMap((member) =>
-      member.typeAnnotation ? [member.typeAnnotation] : [],
-    );
-  return (ctx.source.scopeManager?.globalScope?.through ?? []).flatMap(
-    (reference) =>
-      ASTUtils.isIdentifier(reference.identifier) &&
-      reference.identifier.name === "Opt" &&
-      reference.identifier.parent.type === AST_NODE_TYPES.TSTypeReference &&
-      annotations.some(
-        (annotation) =>
-          annotation.range[0] <= reference.identifier.range[0] &&
-          annotation.range[1] >= reference.identifier.range[1],
-      )
-        ? [reference.identifier]
-        : [],
-  );
 }
 
 /**

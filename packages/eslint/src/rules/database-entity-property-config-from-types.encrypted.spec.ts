@@ -224,10 +224,9 @@ class User {
         { messageId: "alignSearchablePropertyOptions" },
       ],
     },
-    // Initialized @EncryptedProperty requires Opt<string>, and aliased/namespace/untyped managed decorators align cleanly
+    // Aliased/namespace/untyped managed decorators align cleanly
     {
-      code: /* typescript */ `import type { Opt } from "@mikro-orm/core";
-import { Entity } from "@mikro-orm/decorators/legacy";
+      code: /* typescript */ `import { Entity } from "@mikro-orm/decorators/legacy";
 import { SearchableProperty } from "@nest-boot/database";
 import { EncryptedProperty as Secret } from "@nest-boot/database-crypt";
 import * as crypt from "@nest-boot/database-crypt";
@@ -248,15 +247,14 @@ class User {
   @SearchableProperty<User>({ properties: "initializedSecret", index: true })
   untypedSearch;
 }`,
-      output: /* typescript */ `import type { Opt } from "@mikro-orm/core";
-import { Entity } from "@mikro-orm/decorators/legacy";
+      output: /* typescript */ `import { Entity } from "@mikro-orm/decorators/legacy";
 import { SearchableProperty } from "@nest-boot/database";
 import { EncryptedProperty as Secret } from "@nest-boot/database-crypt";
 import * as crypt from "@nest-boot/database-crypt";
 @Entity()
 class User {
   @Secret()
-  initializedSecret: Opt<string> = "default";
+  initializedSecret: string = "default";
 
   @Secret({ nullable: true })
   nullableAliased?: string;
@@ -271,7 +269,6 @@ class User {
   untypedSearch;
 }`,
       errors: [
-        { messageId: "useOptTypeForInitializedProperty" },
         { messageId: "alignEncryptedPropertyOptions" },
         { messageId: "alignEncryptedPropertyOptions" },
         { messageId: "alignEncryptedPropertyOptions" },

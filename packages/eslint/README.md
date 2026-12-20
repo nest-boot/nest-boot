@@ -109,6 +109,7 @@ export default [
     },
     rules: {
       "nest-boot/database-entity-property-config-from-types": "error",
+      "nest-boot/database-entity-property-opt": "error",
       "nest-boot/graphql-field-config-from-types": "error",
     },
   },
@@ -136,9 +137,10 @@ For TypeScript source files, `recommended` enables every rule below except `logg
 
 | Name                                                                                                       | Description                                                                                                             | 🔧  | 💭  |
 | :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- | :-- | :-- |
-| [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties  | 🔧  | 💭  |
+| [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types                                               | 🔧  | 💭  |
 | [database-entity-property-definite-assignment](docs/rules/database-entity-property-definite-assignment.md) | require definite assignment assertions on uninitialized entity properties                                               | 🔧  |     |
 | [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                     |     |     |
+| [database-entity-property-opt](docs/rules/database-entity-property-opt.md)                                 | require Opt<T> for initialized non-nullable entity properties and remove redundant nullable wrappers                    | 🔧  | 💭  |
 | [database-no-redundant-module-import](docs/rules/database-no-redundant-module-import.md)                   | disallow the direct DatabaseModule import when a feature registration already provides it                               | 🔧  |     |
 | [database-no-repository-lookup](docs/rules/database-no-repository-lookup.md)                               | disallow @InjectRepository, getRepositoryToken, and EntityManager.getRepository() in favor of custom repository classes |     | 💭  |
 | [database-no-session-context-mutation](docs/rules/database-no-session-context-mutation.md)                 | disallow changing the session of an existing MikroORM EntityManager                                                     |     | 💭  |
@@ -168,3 +170,13 @@ For TypeScript source files, `recommended` enables every rule below except `logg
 | `@nest-boot/graphql-field-config-from-types`     | `nest-boot/graphql-field-config-from-types`              |
 | `@nest-boot/graphql-field-definite-assignment`   | `nest-boot/graphql-field-definite-assignment`            |
 | `@nest-boot/queue/processor-name`                | `nest-boot/queue-processor-name`                         |
+
+The recommended preset also enables `nest-boot/database-entity-property-opt`. Add it to custom configurations to keep checking `Opt<T>` separately from column mappings.
+
+## Testing rules
+
+Use RuleTester for individual diagnostics and exact fixes. Use fast-check with Vitest for combinations of inputs, such as verifying that repeated fixes leave an entity unchanged. Run Stryker against one rule and its tests from the workspace root.
+
+```bash
+pnpm --filter @nest-boot/eslint test:mutation --mutate 'src/rules/database-entity-property-opt.ts' --testFiles 'src/rules/database-entity-property-opt.spec.ts'
+```
