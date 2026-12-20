@@ -14,7 +14,7 @@ Start with the package whose public behavior changed. Add a second layer only fo
 | `file`                    | A disabled file scope still exposes operations                            | Inspect the registered query and mutation names. Exercise storage separately against S3.                       |
 | `job-history`             | A queue status fails to serialize after registration                      | Inspect the application's status enum and exercise the history query.                                          |
 | `eslint`                  | An enum declaration bypasses the description rule                         | Pair a valid and invalid source example in RuleTester.                                                         |
-| `tanstack-start`          | A hot reload leaves old fields or enum members visible                    | Edit and revert a real Vite fixture. Query the active schema after each reload.                                |
+| `vite`                    | A hot reload leaves old fields or enum members visible                    | Edit and revert a real Vite fixture. Query the active schema after each reload.                                |
 
 ## Core operation matrix
 
@@ -56,6 +56,6 @@ Run `pnpm turbo run test:mutation --filter=@nest-boot/graphql` to build the runt
 
 - Run `pnpm --filter @nest-boot/auth test:integration` for schema contracts without starting the full service stack.
 - Run `pnpm --filter @nest-boot/graphql-rate-limit exec vitest run test/e2e/rate-limit-driver.contract.spec.ts` with an isolated `REDIS_URL`. Verify both memory and Redis cases ran. The memory case alone cannot prove Redis atomicity.
-- Run `pnpm --filter @nest-boot/tanstack-start exec vitest run test/e2e/graphql-hmr.spec.ts` for Vite reload behavior.
+- Run `pnpm --filter @nest-boot/vite exec vitest run test/e2e/graphql-hmr.spec.ts` for Vite reload behavior.
 
 Use `packages/graphql-rate-limit/src/drivers/memory-graphql-rate-limit.driver.spec.ts` for bounded stateful properties and `packages/graphql-rate-limit/test/e2e/prepared-arguments.spec.ts` for equivalent literal and variable requests. Keep service credentials outside fixtures.

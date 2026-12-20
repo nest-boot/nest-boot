@@ -1,5 +1,17 @@
 # Examples
 
+## Standalone Nest API
+
+The [Vite example](vite/) runs without a web entry. From the workspace root, start the API and open the URL printed by Vite. Edit the greeting controller and request `/` again to see the change.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm turbo run build --filter=@nest-boot/example-vite^...
+pnpm --filter @nest-boot/example-vite dev
+```
+
+For production, run `pnpm turbo run build --filter=@nest-boot/example-vite` and `pnpm --filter @nest-boot/example-vite start`.
+
 ## Nest Boot and TanStack Start in one process
 
 The [TanStack Start example](tanstack-start/) runs Nest Express and React on one port. It needs no database or external services.

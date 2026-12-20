@@ -1,10 +1,9 @@
 import type { RequestListener } from "node:http";
 
 import type { INestApplication } from "@nestjs/common";
-import type { ServerEntry } from "@tanstack/react-start/server-entry";
 import type { ViteDevServer } from "vite";
 
-import { configureStart } from "./configure-start.util.js";
+import { appId } from "../vite.constants.js";
 
 type CreateApp = () => Promise<INestApplication>;
 
@@ -15,16 +14,6 @@ type CreateApp = () => Promise<INestApplication>;
  * @returns Hooks to install the middleware and await Nest shutdown.
  */
 export function configureDevServer(server: ViteDevServer, main: string) {
-  // Reload Start independently so page edits keep the Nest application alive.
-  const serverEntry: ServerEntry = {
-    async fetch(request) {
-      const { default: start } = (await server.ssrLoadModule(
-        "virtual:tanstack-start-server-entry",
-      )) as { default: ServerEntry };
-      return await start.fetch(request);
-    },
-  };
-
   let closed = false;
   let current:
     | { createApp: CreateApp; app: Promise<INestApplication> }
@@ -39,7 +28,10 @@ export function configureDevServer(server: ViteDevServer, main: string) {
     await closeApp();
     const app = await createApp();
     try {
-      configureStart(app, serverEntry);
+      const { configureApp } = (await server.ssrLoadModule(appId)) as {
+        configureApp: (app: INestApplication) => void;
+      };
+      configureApp(app);
       return await app.init();
     } catch (error) {
       await app.close();

@@ -1,0 +1,43 @@
+---
+title: "Vite"
+description: "Run a standalone Nest Express API with Vite and build the Node server and CLI."
+---
+
+Use `@nest-boot/vite` in a Nest Express project with Vite 8. The [standalone example](https://github.com/nest-boot/nest-boot/tree/main/examples/vite) needs no web entry.
+
+```bash
+pnpm add -D vite @nest-boot/vite
+```
+
+```ts title="vite.config.ts"
+import { nestBoot } from "@nest-boot/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [nestBoot()],
+});
+```
+
+Export `createApp()` from `src/main.ts`. Configure the application here and return it before calling `init()` or `listen()`. To use a different entry, set `nestBoot({ entry: "src/http.ts" })` relative to the Vite root.
+
+```ts title="src/main.ts"
+import { NestFactory } from "@nestjs/core";
+
+import { AppModule } from "./app/app.module.js";
+
+export async function createApp() {
+  const app = await NestFactory.create(AppModule, { abortOnError: false });
+  app.enableShutdownHooks();
+  return app;
+}
+```
+
+## Development
+
+Run `vite` locally. Vite owns the port and resolves TypeScript paths by default. The first backend request after an edit closes the previous Nest application and starts another in the same process. Concurrent requests share that initialization. Singleton state resets. Long-running requests may still be using services during shutdown.
+
+## Production
+
+Run `vite build` and deploy the complete `dist/` directory with the application's production dependencies. Start the API with `node dist/server.js`. The default listener uses `HOST` and `PORT` with defaults of `127.0.0.1` and `3000`. Export `listen(app)` alongside `createApp()` for custom binding. An optional `src/cli.ts` builds to `dist/cli.js`.
+
+To add a web application, compose the [TanStack Start plugin](/docs/tanstack-start) with `nestBoot()`. The full-stack server then runs from `dist/server/server.js`.

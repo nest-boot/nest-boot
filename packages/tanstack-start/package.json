@@ -6,7 +6,7 @@
     "url": "https://github.com/nest-boot/nest-boot.git",
     "directory": "packages/tanstack-start"
   },
-  "description": "Run Nest and TanStack Start together with Vite and Express.",
+  "description": "Integrate TanStack Start with Nest Express via the Nest Boot Vite plugin.",
   "author": {
     "name": "Xudong Huang",
     "email": "me@huangxudong.com",
@@ -41,9 +41,9 @@
   },
   "devDependencies": {
     "@nest-boot/eslint": "workspace:^",
-    "@nest-boot/graphql": "workspace:^",
     "@nest-boot/request-context": "workspace:^",
     "@nest-boot/tsconfig": "workspace:^",
+    "@nest-boot/vite": "workspace:^",
     "@nestjs/common": "catalog:dev",
     "@nestjs/core": "catalog:dev",
     "@nestjs/platform-express": "catalog:dev",

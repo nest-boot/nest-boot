@@ -132,11 +132,10 @@ Expose the supported API through `src/index.ts`. Keep configuration in the modul
 
 For `@nest-boot/i18n`, keep `locales/` beside `src/` at the application root. See [internationalization](../../nest-boot-i18n/SKILL.md) for request and worker language selection, dynamic key extraction and deployment.
 
-## Optional TanStack Start application
+## Vite development and production builds
 
-Follow `examples/tanstack-start` to build Nest and TanStack Start together with Vite. Import `RequestContextModule` in `src/app/app.module.ts` to resolve Nest services during Start requests.
-Export `createApp()` from `src/main.ts`. Import `NestFactory` from `@nestjs/core`. Enable `rawBody`, call `app.enableShutdownHooks()` and return the configured app before initialization. The production entry uses `HOST` and `PORT` (defaults `127.0.0.1` and `3000`). Export `listen(app)` only for custom binding.
-Use `nestBoot()` from `@nest-boot/tanstack-start` before `react()`. It registers `tanstackStart()` internally, defaults to `web/`, enables TypeScript paths, and externalizes `@nest-boot/request-context`. Pass Start options directly to `nestBoot()`. Keep Nest imports in `web/**/*.server.ts` and call these helpers from `createServerFn` handlers.
-Run `vite` for development. Vite handles assets before Nest. Backend edits rebuild Nest in the same process, so restart Vite if process-wide metadata becomes stale.
-Run `vite build` once and launch `node dist/server/server.js`. Static files take priority over Nest routes in both modes and bypass managed middleware. Set `clientDirectory` on `nestBoot()`. Unmatched paths, including unknown API URLs, reach Start. Keep catch-all controllers scoped to paths the backend owns. Use `web/server.ts` with `RequestContext` for a custom Start context.
-For singleton services, register a stable token with `useExisting` and call `RequestContext.getOrThrow` during the request. Keep validation and authorization in the appropriate entry and service layers.
+For a Nest Express API, follow `examples/vite`. Use `nestBoot()` from `@nest-boot/vite`. Export an uninitialized application from `createApp()` in `src/main.ts` and enable shutdown hooks there. Run `vite` for development. The first backend request after an edit recreates Nest in the same process. Build with `vite build` and run `node dist/server.js`. The plugin also builds `src/cli.ts` when present.
+
+For a full-stack app, follow `examples/tanstack-start`. Use `[nestBoot(), tanstackStart(), react()]`. Keep the Nest `entry` on `nestBoot()`. Pass Start options and `clientDirectory` to `tanstackStart()` from `@nest-boot/tanstack-start`. It wraps the official plugin and defaults to `web/`. Run `node dist/server/server.js` in production. Static files take priority, then Nest routes, then Start.
+
+Enable `rawBody` and import `RequestContextModule` for server functions. Resolve Nest services in `web/**/*.server.ts` helpers via `RequestContext.getOrThrow` with stable tokens. Use `web/server.ts` for custom Start context.

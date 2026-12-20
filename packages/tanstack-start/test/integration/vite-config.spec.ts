@@ -1,9 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { nestBoot } from "@nest-boot/vite";
 import { normalizePath, resolveConfig } from "vite";
 
-import { nestBoot } from "../../src/index.js";
+import { tanstackStart } from "../../src/index.js";
 import { createViteProject } from "../fixtures/vite-project.fixture.js";
 
 it.each([
@@ -19,11 +20,12 @@ it.each([
         root,
         configFile: false,
         resolve: defaults ? {} : { tsconfigPaths: false },
-        ssr: { external: ["custom-package"] },
+        ssr: { external: defaults ? ["custom-package"] : true },
         plugins: [
+          nestBoot(),
           defaults
-            ? nestBoot()
-            : nestBoot({
+            ? tanstackStart()
+            : tanstackStart({
                 srcDirectory: source,
                 router: { routesDirectory: routes },
                 server: { entry },
@@ -36,11 +38,13 @@ it.each([
     expect(tree).toContain(`./${routes}/__root`);
     expect(config.resolve.tsconfigPaths).toBe(defaults);
     expect(config.ssr.external).toEqual(
-      expect.arrayContaining([
-        "custom-package",
-        "@nest-boot/request-context",
-        "@nest-boot/tanstack-start/runtime",
-      ]),
+      defaults
+        ? expect.arrayContaining([
+            "custom-package",
+            "@nest-boot/request-context",
+            "@nest-boot/tanstack-start/runtime",
+          ])
+        : true,
     );
     expect(config.resolve.alias).toContainEqual({
       find: "virtual:tanstack-start-server-entry",
@@ -48,3 +52,13 @@ it.each([
     });
   },
 );
+
+it("explains how to install the missing Nest plugin", async () => {
+  const { root } = await createViteProject();
+  await expect(
+    resolveConfig(
+      { root, configFile: false, plugins: [tanstackStart()] },
+      "serve",
+    ),
+  ).rejects.toThrow("Add nestBoot() from @nest-boot/vite");
+});
