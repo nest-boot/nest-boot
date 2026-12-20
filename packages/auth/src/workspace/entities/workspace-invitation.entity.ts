@@ -90,6 +90,7 @@ export class WorkspaceInvitation extends BaseEntity {
   /** Time after which the invitation can no longer be accepted. */
   @Property({
     type: t.datetime,
+    length: 3,
   })
   @Field(() => Date, {
     description:

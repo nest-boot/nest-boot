@@ -109,6 +109,7 @@ export default [
     },
     rules: {
       "nest-boot/database-entity-property-config-from-types": "error",
+      "nest-boot/database-entity-property-datetime-precision": "error",
       "nest-boot/database-entity-property-opt": "error",
       "nest-boot/graphql-field-config-from-types": "error",
     },
@@ -138,6 +139,7 @@ For TypeScript source files, `recommended` enables every rule below except `logg
 | Name                                                                                                       | Description                                                                                                             | 🔧  | 💭  |
 | :--------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------- | :-- | :-- |
 | [database-entity-property-config-from-types](docs/rules/database-entity-property-config-from-types.md)     | enforce @Property and @Enum decorator configuration from TypeScript types                                               | 🔧  | 💭  |
+| [database-entity-property-datetime-precision](docs/rules/database-entity-property-datetime-precision.md)   | require millisecond or coarser precision for MikroORM datetime columns                                                  | 🔧  |     |
 | [database-entity-property-definite-assignment](docs/rules/database-entity-property-definite-assignment.md) | require definite assignment assertions on uninitialized entity properties                                               | 🔧  |     |
 | [database-entity-property-no-spread](docs/rules/database-entity-property-no-spread.md)                     | require explicit options in entity field decorators                                                                     |     |     |
 | [database-entity-property-opt](docs/rules/database-entity-property-opt.md)                                 | require Opt<T> for initialized non-nullable entity properties and remove redundant nullable wrappers                    | 🔧  | 💭  |

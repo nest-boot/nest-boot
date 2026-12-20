@@ -308,3 +308,4 @@ export class IssueResolver {
 - `orderBy` 默认提供 `ID` 排序项。在 `id` 上设置 `sortable: false` 可以隐藏该选项。如果没有其他可排序字段，Schema 会省略 `orderBy` 参数，分页仍按 ID 降序进行。
 - 按单值关联字段排序时，使用 `replacement: "author.name"` 和 `sortable: true`。生成游标时会逐层解包 MikroORM 的 `Ref`，读取已加载的值，不会逐行查询数据库。函数形式的 `replacement` 仅用于过滤。
 - 排序值可能重复时，游标同时记录排序值和行 ID。排序值相同的行按 ID 排序，方向与主排序字段一致。
+- 按 `Date` 排序时，数据库列的精度最多为毫秒（例如 `timestamptz(3)`）。游标无法保留额外的微秒，翻页时可能重复返回同一行。请同时核对实体映射和数据库实际列定义。

@@ -76,12 +76,12 @@ export class Account extends BaseEntity {
   idToken?: string;
 
   /** Expiration timestamp of the access token. */
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   @HideField()
   accessTokenExpiresAt?: Date;
 
   /** Expiration timestamp of the refresh token. */
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   @HideField()
   refreshTokenExpiresAt?: Date;
 

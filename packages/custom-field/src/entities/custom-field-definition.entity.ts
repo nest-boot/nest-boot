@@ -90,7 +90,7 @@ export class CustomFieldDefinition extends mixinWorkspace(BaseEntity) {
   @Property({ type: t.text, collation: "C", nullable: true })
   position: string | null = null;
   @HideField()
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   deletedAt: Date | null = null;
   @Field(() => Date, {
     description: "When the custom field definition was created, in UTC.",

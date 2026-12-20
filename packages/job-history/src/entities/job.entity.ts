@@ -91,7 +91,7 @@ export class Job extends BaseEntity {
   })
   declare createdAt: Opt<Date>;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   @Field(() => Date, {
     nullable: true,
     description:
@@ -99,7 +99,7 @@ export class Job extends BaseEntity {
   })
   startedAt!: Date | null;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   @Field(() => Date, {
     nullable: true,
     description:

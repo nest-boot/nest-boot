@@ -144,6 +144,7 @@ Under `@nest-boot/eslint/app`, MikroORM column types, nullability, and GraphQL f
 - **Required uninitialized columns**: Declare with definite assignment `!` (for example `title!: string`).
 - **Initialized or DB-defaulted non-null columns**: Wrap in `Opt<T>` so `repository.create(...)` treats the field as optional (for example `priority: Opt<IssuePriority> = IssuePriority.MEDIUM`).
 - **Nullable columns**: Type as `T | null = null` (never `Opt<T> | null`) and set `nullable: true` on `@Property` and `@Field`.
+- **Datetime columns** should use `@Property({ type: t.datetime, length: 3 })` to match JavaScript `Date` precision. ESLint fills in a missing length, preserves 0 through 3 and reports higher values without changing them. Existing tables need a migration. Review data and unique constraints before lowering precision, as this can round stored values.
 - **To-one relations (`@ManyToOne` / `@OneToOne`)**: Always enable `{ ref: true }` and type the property as `Ref<Target>` (or `Ref<Target> | null`). Keeping foreign keys wrapped in `Ref<T>` lets you read `issue.project?.id` synchronously without triggering accidental lazy queries and enables batched GraphQL resolution via `await issue.project.load({ dataloader: true })`.
 
 ```typescript title="src/app/issue/enums/issue-priority.enum.ts"

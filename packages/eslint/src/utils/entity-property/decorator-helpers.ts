@@ -205,7 +205,7 @@ export function resolveAlignedDecoratorText(
  * @returns True when decorated with `@Entity(...)`.
  */
 export function isEntityClass(
-  ctx: EntityPropertyContext,
+  ctx: Pick<EntityPropertyContext, "decoratorName">,
   node: TSESTree.ClassDeclaration,
 ): boolean {
   return node.decorators.some(

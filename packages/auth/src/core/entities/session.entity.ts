@@ -51,7 +51,7 @@ export class Session extends BaseEntity {
   user!: Ref<User>;
 
   /** Timestamp when the session expires. */
-  @Property({ type: t.datetime })
+  @Property({ type: t.datetime, length: 3 })
   @Field(() => Date, {
     description:
       "When the session expires and stops authenticating requests, in UTC.",

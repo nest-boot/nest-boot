@@ -65,10 +65,10 @@ export class OAuthAccessToken extends BaseEntity {
   })
   refreshToken?: Ref<OAuthRefreshToken> | null;
 
-  @Property({ type: t.datetime })
+  @Property({ type: t.datetime, length: 3 })
   expiresAt!: Date;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   revoked?: Date | null;
 
   @Property({ type: t.json, nullable: true })

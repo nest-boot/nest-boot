@@ -57,7 +57,7 @@ export abstract class File extends BaseEntity {
   @HideField()
   lastModifiedBy: Ref<WorkspaceMember> | null = null;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   @Field(() => Date, {
     nullable: true,
     description:

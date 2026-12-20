@@ -28,13 +28,18 @@ it("converges on stable entity decorators, Opt wrappers and imports across field
       { filename: path.join(root, "item.ts") },
     );
 
-  const field = fc.record({ nullable: fc.boolean(), decorated: fc.boolean() });
+  const field = fc.record({
+    nullable: fc.boolean(),
+    decorated: fc.boolean(),
+    datetime: fc.boolean(),
+  });
   await fc.assert(
     fc.property(fc.array(field, { minLength: 1, maxLength: 5 }), (fields) => {
-      const properties = fields.map(
-        ({ nullable, decorated }, i) =>
-          `${decorated ? "@Column() " : ""}value${i}${nullable ? ": Opt<string> | null = null" : ' = "title"'};`,
-      );
+      const properties = fields.map(({ nullable, decorated, datetime }, i) => {
+        const type = datetime ? "Date" : "string";
+        const initial = datetime ? ": Date = new Date()" : ' = "title"';
+        return `${decorated ? "@Column() " : ""}value${i}${nullable ? `: Opt<${type}> | null = null` : initial};`;
+      });
       const result =
         fix(`import { Entity, Property as Column } from "@mikro-orm/decorators/legacy";
 @Entity() class Item {
@@ -45,11 +50,17 @@ it("converges on stable entity decorators, Opt wrappers and imports across field
       expect(result.output).toMatch(
         /@Column\(\{ type: t.boolean \}\)\s+enabled: Opt<boolean> = true/,
       );
-      fields.forEach(({ nullable }, i) => {
+      fields.forEach(({ nullable, datetime }, i) => {
+        const type = datetime ? "Date" : "string";
+        if (datetime) {
+          expect(result.output.replaceAll(/\s+/g, " ")).toContain(
+            `@Column({ type: t.datetime, length: 3${nullable ? ", nullable: true" : ""} }) value${i}:`,
+          );
+        }
         expect(result.output).toContain(
           nullable
-            ? `value${i}: string | null = null`
-            : `value${i}: Opt<string> = "title"`,
+            ? `value${i}: ${type} | null = null`
+            : `value${i}: Opt<${type}> =`,
         );
       });
       expect(fix(result.output).fixed).toBe(false);
