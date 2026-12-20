@@ -62,12 +62,12 @@ export class SessionResolver {
    */
   @Mutation(() => Boolean, {
     description:
-      "Revokes a single active session belonging to the current authenticated user by UUID.",
+      "Revokes a single active session belonging to the current authenticated user by ID.",
   })
   async revokeCurrentUserSession(
     @Args("id", {
       type: () => ID,
-      description: "The UUID of the current user's session to revoke.",
+      description: "The ID of the current user's session to revoke.",
     })
     id: string,
   ): Promise<boolean> {
@@ -106,7 +106,7 @@ export class SessionResolver {
   @ResolveField(() => ID, {
     nullable: true,
     description:
-      "UUID of the platform administrator who created this impersonation session, or null for normal sessions.",
+      "ID of the platform administrator who created this impersonation session, or null for normal sessions.",
   })
   impersonatedById(@Parent() session: Session): string | null {
     return session.impersonatedBy ? String(session.impersonatedBy.id) : null;

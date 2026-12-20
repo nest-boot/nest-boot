@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class AddWorkspaceMemberPayload {
   /** Identifier of the affected resource. */
   @Field(() => ID, {
-    description: "UUID of the newly created workspace member.",
+    description: "ID of the newly created workspace member.",
   })
   id!: string;
 }

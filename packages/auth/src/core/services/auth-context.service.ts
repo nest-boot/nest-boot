@@ -1,4 +1,5 @@
 import { EntityManager } from "@mikro-orm/core";
+import { nullOnInvalidId } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 import {
   BadRequestException,
@@ -7,7 +8,6 @@ import {
   Optional,
   UnauthorizedException,
 } from "@nestjs/common";
-import { z } from "zod";
 
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
@@ -67,19 +67,25 @@ export class AuthContextService {
   ) {}
 
   /**
-   * @param selector - Workspace UUID or slug selected by the request.
+   * @param selector - Workspace ID or slug selected by the request.
    * @returns A matching workspace visible to the current manager.
    */
   async findSelectedWorkspace(selector: string) {
     if (!this.workspaceRepository) {
       return null;
     }
-    if (z.uuid().safeParse(selector).success) {
-      return await this.workspaceRepository.findOne({ id: selector });
-    }
     const parsed = urlIdentifierSchema.safeParse(selector);
-    if (!parsed.success) {
-      throw new BadRequestException("Invalid workspace slug");
+    // Only text keys can also be valid slugs. Prefer an exact ID in that case.
+    if (!parsed.success || this.options.primaryKey?.type === "text") {
+      const workspace = await this.workspaceRepository
+        .findOne({ id: selector })
+        .catch((error: unknown) => {
+          nullOnInvalidId(error);
+          throw new BadRequestException("Invalid workspace slug");
+        });
+      if (workspace || !parsed.success) {
+        return workspace;
+      }
     }
     return await this.workspaceRepository.findOne({ slug: parsed.data });
   }

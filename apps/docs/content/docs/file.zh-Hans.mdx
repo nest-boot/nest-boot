@@ -7,6 +7,8 @@ description: "使用 @nest-boot/file 管理基于 PostgreSQL 与 S3 的用户及
 
 `UserFile` 和 `WorkspaceFile` 是共用 `file` 表的 MikroORM 实体。通过对应作用域的服务创建文件；后台任务可以查询根实体 `File`，同时读取两种类型。
 
+在 `FileModule.forRoot` 中设置 `primaryKey` 可配置文件和引用的主键，宿主主键独立配置。永久路径保留小写 UUIDv4 和 UUIDv7 文件名，其他 ID 使用 `id-` 加 ID 的 base64url 编码。临时上传仍使用 UUID 文件名。 详见[主键配置](/docs/database)。
+
 ## 安装
 
 安装 `@nest-boot/file` 及其 Nest Boot、MikroORM、BullMQ 与 Zod 对等依赖：
@@ -135,7 +137,7 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-`WorkspaceFileModule.forFeature([Comment])` 会在 `file_reference` 表上注册带 `ON DELETE CASCADE` 的生成外键。要公开 `Comment.files(first: 20)`，在带 `@ObjectType()` 的实体上继承 `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))`。用户作用域实体使用 `mixinUserFileReferences(mixinUser(BaseEntity))`。两个 mixin 均由 `@nest-boot/file` 导出。
+`WorkspaceFileModule.forFeature([Comment])` 会在 `Comment` 对应的表上注册 `AFTER DELETE` 触发器。要公开 `Comment.files(first: 20)`，在带 `@ObjectType()` 的实体上继承 `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))`。用户作用域实体使用 `mixinUserFileReferences(mixinUser(BaseEntity))`。两个 mixin 均由 `@nest-boot/file` 导出。
 
 将文件引用 mixin 放在普通基类和纯 ORM mixin 的外层。如果文件引用 mixin 和具体 GraphQL 类型之间有普通基类，在 `@ObjectType({ implements: ... })` 中显式声明对应的 `HasWorkspaceFileReferences` 或 `HasUserFileReferences` 接口。
 
@@ -196,7 +198,7 @@ ALTER TABLE "file_reference"
      }
    }
    ```
-   `createWorkspaceFile` 会写入初始状态为 `PENDING` 的数据库记录，并通过 `file` 队列异步将临时对象校验并转正至永久路径 `files/YYYY/MM/DD/<uuidv7>.png`（状态流转：`PENDING -> PROCESSING -> READY | FAILED`）。客户端轮询 `currentWorkspace { file(id: $id) { id status url } }` 直至 `status` 变为 `READY` 即可获取签名下载链接。
+   `createWorkspaceFile` 会写入初始状态为 `PENDING` 的数据库记录，并通过 `file` 队列异步将临时对象校验并转正至永久路径 `files/YYYY/MM/DD/<file-key>.png`（状态流转：`PENDING -> PROCESSING -> READY | FAILED`）。客户端轮询 `currentWorkspace { file(id: $id) { id status url } }` 直至 `status` 变为 `READY` 即可获取签名下载链接。
 
 ### 服务端流式上传与外部 URL 导入（内置 SSRF 防护）
 
@@ -291,7 +293,11 @@ export class CommentService {
 }
 ```
 
-- **级联清理机制**：物理删除宿主实体（`em.remove(comment)`）时，PostgreSQL `ON DELETE CASCADE` 会自动清理其 `file_reference` 行；而处于软删除或归档回收站状态的宿主实体会保留其引用，确保恢复记录时附件完好无损。
+- **级联清理机制**：物理删除宿主实体（`em.remove(comment)`）时，触发器会按 `owner_type` 和 `owner_id` 清理对应的引用，保留文件本身。软删除、归档和移入回收站时仍保留引用。
+
+`file_reference` 使用宿主表名 `owner_type` 和文本列 `owner_id` 标识宿主，支持 UUID、bigint 和区分大小写的文本主键。写入引用时，触发器校验宿主的规范 ID 和所属用户或工作区，并用 `FOR KEY SHARE` 锁住宿主行。宿主仍有引用时，触发器会拒绝修改其主键、所属用户或工作区。转移宿主前请先移除引用。对于 `id` 和常规 `*_id` 列，主键和归属均未变时 PostgreSQL 会跳过触发器函数。对于是否需要引号取决于 PostgreSQL 关键字的自定义列名，函数会先检查主键或归属是否变化，再决定是否查询引用表。请使用 `DELETE` 逐行清理。文件、用户和工作区仍使用原生外键。
+
+升级旧库时，请检查迁移顺序。先移除依赖的策略和旧的宿主生成列，再通过 `USING owner_id::text` 转换旧值，保留 `(owner_type, owner_id, file_id)` 唯一约束。在同一迁移中重建策略并安装触发器。回滚时须先恢复 UUID 类型，再恢复生成列。增删宿主类型也需要迁移，以同步触发器、类型约束和 RLS 策略。
 
 ### 查询 `files`、`isUsed` 与删除文件
 

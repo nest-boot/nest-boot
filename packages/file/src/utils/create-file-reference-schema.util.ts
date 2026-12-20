@@ -1,11 +1,11 @@
 import {
   type EntityClass,
-  type EntityKey,
   EntitySchema,
   MetadataStorage,
   Utils,
 } from "@mikro-orm/core";
 import { User, Workspace } from "@nest-boot/auth";
+import { primaryKeySql } from "@nest-boot/database";
 
 import { FileReference } from "../entities/file-reference.entity.js";
 import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
@@ -13,14 +13,14 @@ import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
 
 /**
  * Clones FileReference metadata with the enabled user/workspace owner mappings, checks and RLS policy.
- * @param owners - Registered owner entity constructors.
+ * @param _owners - Retained for compatibility. Owner triggers are bound by createFileMapping after discovery.
  * @param options - Enabled file ownership scopes.
  * @param options.user - Whether user-owned file references are enabled.
  * @param options.workspace - Whether workspace-owned file references are enabled.
  * @returns Independent EntitySchema for the FileReference entity.
  */
 export function createFileReferenceSchema(
-  owners: readonly EntityClass<FileReferenceOwner>[] = [],
+  _owners: readonly EntityClass<FileReferenceOwner>[] = [],
   { user = true, workspace = true }: FileMappingOptions = {},
 ): EntitySchema<FileReference> {
   if (!user && !workspace) {
@@ -95,28 +95,31 @@ export function createFileReferenceSchema(
     });
   }
 
-  const rlsPredicate = (columns: Record<keyof FileReference, string>) => {
-    const clauses: string[] = [];
-    const userColumn = user ? columns.user.replaceAll('"', '""') : undefined;
-    const workspaceColumn = workspace
-      ? columns.workspace.replaceAll('"', '""')
-      : undefined;
-    if (userColumn) {
-      clauses.push(
-        workspaceColumn
-          ? `("${userColumn}" = nullif(current_setting('app.auth.user.id', true), '')::uuid and "${workspaceColumn}" is null)`
-          : `"${userColumn}" = nullif(current_setting('app.auth.user.id', true), '')::uuid`,
-      );
-    }
-    if (workspaceColumn) {
-      clauses.push(
-        userColumn
-          ? `("${workspaceColumn}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and "${userColumn}" is null)`
-          : `"${workspaceColumn}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
-      );
-    }
-    return clauses.length > 1 ? `(${clauses.join(" or ")})` : clauses[0];
-  };
+  const rlsPredicate = primaryKeySql(
+    () => User,
+    (columns, type) => {
+      const clauses: string[] = [];
+      const userColumn = user ? columns.user.replaceAll('"', '""') : undefined;
+      const workspaceColumn = workspace
+        ? columns.workspace.replaceAll('"', '""')
+        : undefined;
+      if (userColumn) {
+        clauses.push(
+          workspaceColumn
+            ? `("${userColumn}" = nullif(current_setting('app.auth.user.id', true), '')::${type} and "${workspaceColumn}" is null)`
+            : `"${userColumn}" = nullif(current_setting('app.auth.user.id', true), '')::${type}`,
+        );
+      }
+      if (workspaceColumn) {
+        clauses.push(
+          userColumn
+            ? `("${workspaceColumn}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type} and "${userColumn}" is null)`
+            : `"${workspaceColumn}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+        );
+      }
+      return clauses.length > 1 ? `(${clauses.join(" or ")})` : clauses[0];
+    },
+  );
 
   reference.meta.policies.unshift({
     command: "all",
@@ -124,21 +127,6 @@ export function createFileReferenceSchema(
     using: rlsPredicate,
     check: rlsPredicate,
   });
-
-  for (const owner of owners) {
-    reference.addManyToOne(
-      `owner${owner.name}` as EntityKey<FileReference>,
-      owner.name,
-      {
-        entity: () => owner,
-        ref: true,
-        hidden: true,
-        nullable: true,
-        index: true,
-        deleteRule: "cascade",
-      },
-    );
-  }
 
   return reference;
 }

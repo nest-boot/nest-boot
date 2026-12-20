@@ -9,9 +9,10 @@ import { createPostgresFixture } from "./postgres.fixture.js";
 
 /**
  * Creates a unique Redis prefix, leaving other applications untouched.
+ * @param initializeSchema - Create the default schema before the application starts.
  * @returns Connection, prefix and isolated cleanup.
  */
-export async function createRedisFixture() {
+export async function createRedisFixture(initializeSchema = true) {
   const prefix = `queue-test-${randomUUID()}`;
   const connection: ConnectionOptions = parseRedisUrl(
     process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
@@ -24,11 +25,13 @@ export async function createRedisFixture() {
     schema: database.connection.schema,
     entities: [JobEntity],
   };
-  const orm = await MikroORM.init(databaseOptions);
-  try {
-    await orm.schema.create();
-  } finally {
-    await orm.close();
+  if (initializeSchema) {
+    const orm = await MikroORM.init(databaseOptions);
+    try {
+      await orm.schema.create();
+    } finally {
+      await orm.close();
+    }
   }
   const cleanup = new BullmqQueue("fixture", options);
   await cleanup.waitUntilReady();

@@ -3,9 +3,9 @@ import { MetadataStorage, t } from "@mikro-orm/core";
 import { WorkspaceInvitation } from "./workspace-invitation.entity.js";
 
 describe("entity defaults", () => {
-  it("assigns an ID before persistence and leaves timestamps to the database", () => {
+  it("defers the ID to onCreate and leaves timestamps to the database", () => {
     const entity = new WorkspaceInvitation();
-    expect(entity.id).toEqual(expect.any(String));
+    expect(entity.id).toBeUndefined();
     expect(entity.createdAt).toBeUndefined();
     expect(entity.updatedAt).toBeUndefined();
     expect(entity.status).toBe("pending");

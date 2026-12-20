@@ -55,9 +55,9 @@ describe("entity metadata", () => {
 });
 
 describe("entity defaults", () => {
-  it("assigns an ID before persistence and leaves generated columns and timestamps to the database", () => {
+  it("defers the ID to onCreate and leaves generated columns and timestamps to the database", () => {
     const entity = new WorkspaceMember();
-    expect(entity.id).toEqual(expect.any(String));
+    expect(entity.id).toBeUndefined();
     expect(entity.createdAt).toBeUndefined();
     expect(entity.updatedAt).toBeUndefined();
     expect(entity.permissions).toEqual([]);

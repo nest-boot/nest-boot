@@ -8,7 +8,7 @@ import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
 import { Field, ID, ObjectType } from "@nest-boot/graphql";
 import { v7 as uuidv7 } from "uuid";
 
-/** Application-generated UUIDv7 identity with PostgreSQL-managed timestamps. */
+/** Application-generated identity (UUIDv7 by default) with PostgreSQL-managed timestamps. */
 @ObjectType({ isAbstract: true })
 @Entity({
   abstract: true,
@@ -25,10 +25,10 @@ import { v7 as uuidv7 } from "uuid";
 export abstract class BaseEntity extends MikroOrmBaseEntity {
   @Field(() => ID, {
     description:
-      "The resource's unique UUIDv7 identifier, stable across updates and renames.",
+      "The resource's unique identifier, stable across updates and renames.",
   })
   @PrimaryKey({ type: t.uuid, onCreate: () => uuidv7() })
-  id: Opt<string> = uuidv7();
+  declare id: Opt<string>;
 
   @Field(() => Date, {
     description: "When the resource was created, in UTC.",

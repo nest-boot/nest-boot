@@ -1,6 +1,5 @@
 import { Workspace } from "@nest-boot/auth";
 import { Args, ID, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
-import { ParseUUIDPipe } from "@nestjs/common";
 
 import { WorkspaceFileConnection } from "../dtos/workspace-file.connection.js";
 import { WorkspaceFileConnectionArgs } from "../dtos/workspace-file-connection.args.js";
@@ -14,18 +13,14 @@ export class WorkspaceFilesResolver {
   @ResolveField(() => WorkspaceFile, {
     nullable: true,
     description:
-      "Finds a managed file owned by this workspace by UUID, or returns null if not found.",
+      "Finds a managed file owned by this workspace by ID, or returns null if not found.",
   })
   async file(
     @Parent() workspace: Workspace,
-    @Args(
-      "id",
-      {
-        type: () => ID,
-        description: "The UUID of the workspace file to fetch.",
-      },
-      new ParseUUIDPipe(),
-    )
+    @Args("id", {
+      type: () => ID,
+      description: "The ID of the workspace file to fetch.",
+    })
     id: string,
   ) {
     return await this.workspaceFileService.getWorkspaceFile(id, workspace);

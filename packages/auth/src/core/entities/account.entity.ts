@@ -6,7 +6,7 @@ import {
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, primaryKeySql } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
 import { User } from "./user.entity.js";
@@ -17,8 +17,11 @@ import { User } from "./user.entity.js";
     {
       command: "select",
       roles: ["authenticated"],
-      using: ({ user }) =>
-        `"${user}" = nullif(current_setting('app.auth.user.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => User,
+        ({ user }, type) =>
+          `"${user}" = nullif(current_setting('app.auth.user.id', true), '')::${type}`,
+      ),
     },
   ],
 })
@@ -28,9 +31,9 @@ import { User } from "./user.entity.js";
 })
 @Unique({ properties: ["providerId", "accountId"] })
 export class Account extends BaseEntity {
-  /** Primary key (UUID v7, auto-generated). */
+  /** Primary key (auto-generated). */
   @Field(() => ID, {
-    description: "The linked account record's unique UUIDv7 identifier.",
+    description: "The linked account record's unique identifier.",
   })
   declare id: Opt<string>;
 

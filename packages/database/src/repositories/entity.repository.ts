@@ -59,9 +59,6 @@ export class EntityRepository<
     return getManagedRepository(manager, this.entityName);
   }
 
-  static readonly #uuidPattern =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
   #isBaseEntityTarget(meta: EntityMetadata<Entity> | undefined): boolean {
     return (
       typeof this.entityName === "function" &&
@@ -85,7 +82,7 @@ export class EntityRepository<
       }
       const key =
         property === "id"
-          ? row.id.toLowerCase()
+          ? row.id
           : lookupKey(Reflect.get(row, property) as LoadableScalar);
       entities.set(key, row);
     }
@@ -165,17 +162,18 @@ export class EntityRepository<
   }
 
   /**
-   * Loads an entity by UUID or entity instance using the same batch as `loadBy("id", id)`.
-   * @param idOrEntity - UUID or entity instance.
-   * @returns The entity or null for missing or invalid IDs.
+   * Loads an entity by string ID or entity instance using the same batch as `loadBy("id", id)`.
+   * IDs must match the database representation exactly. The database can reject the entire batch if a value cannot be cast.
+   * @param idOrEntity - String ID or entity instance.
+   * @returns The entity or null for missing or non-string IDs.
    */
   async load(idOrEntity: IdOrEntity<Entity>): Promise<Loaded<Entity> | null> {
     return await this.loadBy("id", this.#primaryKey(idOrEntity));
   }
 
   /**
-   * Loads an entity by UUID or entity instance, failing if missing.
-   * @param idOrEntity - UUID or entity instance.
+   * Loads an entity by string ID or entity instance, failing if missing.
+   * @param idOrEntity - String ID or entity instance.
    * @param options - Optional failure handler.
    * @returns The loaded entity.
    * @throws {NotFoundException} When the entity is missing and no custom handler is configured.
@@ -207,12 +205,11 @@ export class EntityRepository<
     }
     const fields: Record<string, { kind: ReferenceKind }> | undefined =
       meta?.properties;
-    let key: unknown = value;
+    const key: unknown = value;
     if (property === "id") {
-      if (typeof key !== "string" || !EntityRepository.#uuidPattern.test(key)) {
+      if (typeof key !== "string") {
         return null;
       }
-      key = key.toLowerCase();
     } else if (fields?.[property]?.kind !== ReferenceKind.SCALAR) {
       throw new TypeError(
         `loadBy requires a mapped scalar property "${property}" on ${this.getEntityName()}.`,
@@ -383,7 +380,7 @@ export class EntityRepository<
       }
 
       const nextId = (entities[count - 1] as { id?: unknown } | undefined)?.id;
-      if (typeof nextId !== "string" || nextId.length === 0) {
+      if (typeof nextId !== "string") {
         throw new Error(
           `chunkById requires a string "id" primary key on ${this.getEntityName()}.`,
         );

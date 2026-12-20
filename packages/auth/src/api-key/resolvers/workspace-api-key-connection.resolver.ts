@@ -38,13 +38,13 @@ export class WorkspaceApiKeyConnectionResolver {
   @ResolveField(() => WorkspaceApiKey, {
     nullable: true,
     description:
-      "Finds a workspace API key belonging to this workspace by UUID, or returns null if not found.",
+      "Finds a workspace API key belonging to this workspace by ID, or returns null if not found.",
   })
   async apiKey(
     @Parent() workspace: Workspace,
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace API key to fetch.",
+      description: "ID of the workspace API key to fetch.",
     })
     id: string,
   ): Promise<WorkspaceApiKey | null> {

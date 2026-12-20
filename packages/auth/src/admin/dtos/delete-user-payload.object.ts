@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class DeleteUserPayload {
   /** Identifier of the deleted user. */
   @Field(() => ID, {
-    description: "UUID of the deleted user account.",
+    description: "ID of the deleted user account.",
   })
   id!: string;
 }

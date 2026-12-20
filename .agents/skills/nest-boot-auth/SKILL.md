@@ -9,9 +9,11 @@ description: Configure and use authentication, multi-workspace tenancy, three-ti
 
 Declare roles, permissions, API key policies and OAuth scopes in the top-level `features` of `AuthModule.forRoot` or `forRootAsync`. Nest needs these before the factory runs to register entities and GraphQL enums. User identity is always available. Opt into workspace, admin and each API key scope with `{ enabled: true }`. Keep secrets, URLs, mail callbacks and `buildAbility` in the factory. Auth installs its middleware and global guard.
 
+Set `primaryKey` in the root options or async factory to share one key strategy across all enabled Auth entities. Use canonical strings for UUID, bigint or text keys.
+
 ## Verify identity and access
 
-- `@SelectedWorkspace()` reflects the requested UUID or slug. The `x-workspace` header takes precedence over the cookie. Use `@AuthWorkspace()` for authorization after membership or system access has been verified.
+- `@SelectedWorkspace()` reflects the requested ID or slug. The `x-workspace` header takes precedence over the cookie. Use `@AuthWorkspace()` for authorization after membership or system access has been verified.
 - Display and search the member's workspace-specific `name` and `email`. The linked user profile is private to the user and callers with global `user:read`.
 - Build CASL rules synchronously from effective permissions after role expansion and key restrictions. In the service, use `@PreAuthorize` for a class check, then `authorize("update", issue)` on the loaded instance **before writing**. Use `authorizeUnrestricted` for operations requiring unconditional access across the type.
 - Establish identity before opening a transaction. Apply [RLS policies and scoped foreign keys](../nest-boot-row-level-security/SKILL.md) for row isolation.
@@ -24,7 +26,7 @@ For delegated OAuth access, enable workspace and `features.oauthProvider`, set `
 
 - Register each audience explicitly via `oauthProvider.resources` or `AuthModule.forFeature({ oauthProvider: { resources } })`. The empty default yields `invalid_target`. A controller path follows the Nest prefix and exclusions. `MastraMcpModule` already registers its path. Request one resource per grant, using the full public endpoint URL for MCP.
 - Register `JwtModule.forRoot()` once. Include JWK and OAuth tables in migrations. Keep `/.well-known/` discoverable outside the global prefix and proxy it when the frontend is separate.
-- Preserve the signed query through login and consent. Select the workspace by UUID on the authenticated consent request.
+- Preserve the signed query through login and consent. Select the workspace by ID on the authenticated consent request.
 
 ## References
 

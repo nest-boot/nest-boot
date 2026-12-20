@@ -24,6 +24,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "database-entity-property-definite-assignment",
       "database-entity-property-no-spread",
       "database-entity-property-opt",
+      "database-no-entity-construction",
       "database-no-redundant-module-import",
       "database-no-repository-lookup",
       "database-no-session-context-mutation",
@@ -54,6 +55,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/database-entity-property-definite-assignment": "error",
       "nest-boot/database-entity-property-no-spread": "error",
       "nest-boot/database-entity-property-opt": "error",
+      "nest-boot/database-no-entity-construction": "error",
       "nest-boot/database-no-redundant-module-import": "error",
       "nest-boot/database-no-repository-lookup": "error",
       "nest-boot/database-no-session-context-mutation": "error",
@@ -88,6 +90,7 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(tsTestEntry.languageOptions).toBeUndefined();
     expect(tsTestEntry.plugins).toEqual({ "nest-boot": nestBoot });
     expect(tsTestEntry.rules).toEqual({
+      "nest-boot/database-no-entity-construction": "off",
       "nest-boot/graphql-require-description": "off",
     });
 

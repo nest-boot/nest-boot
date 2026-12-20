@@ -122,12 +122,12 @@ export class WorkspaceMemberResolver {
   @Query(() => WorkspaceMember, {
     nullable: true,
     description:
-      "Finds a workspace member in the selected workspace by UUID, or returns null if not found.",
+      "Finds a workspace member in the selected workspace by ID, or returns null if not found.",
   })
   async workspaceMember(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace member to fetch.",
+      description: "ID of the workspace member to fetch.",
     })
     id: string,
   ): Promise<WorkspaceMember | null> {
@@ -191,7 +191,7 @@ export class WorkspaceMemberResolver {
   async updateWorkspaceMember(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace member to update.",
+      description: "ID of the workspace member to update.",
     })
     id: string,
     @Args("input", {
@@ -219,7 +219,7 @@ export class WorkspaceMemberResolver {
   async setWorkspaceMemberRoles(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace member whose roles will be replaced.",
+      description: "ID of the workspace member whose roles will be replaced.",
     })
     id: string,
     @Args("input", {
@@ -248,7 +248,7 @@ export class WorkspaceMemberResolver {
     @Args("id", {
       type: () => ID,
       description:
-        "UUID of the workspace member whose explicit permissions will be replaced.",
+        "ID of the workspace member whose explicit permissions will be replaced.",
     })
     id: string,
     @Args("input", {
@@ -276,7 +276,7 @@ export class WorkspaceMemberResolver {
   async removeWorkspaceMember(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace member to remove.",
+      description: "ID of the workspace member to remove.",
     })
     id: string,
   ): Promise<RemoveWorkspaceMemberPayload> {

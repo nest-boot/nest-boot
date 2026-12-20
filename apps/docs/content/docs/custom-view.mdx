@@ -27,6 +27,8 @@ Generate and apply an application database migration after registering the first
 
 The feature module exports `UserCustomViewService` or `WorkspaceCustomViewService` for each registered scope. By default, concurrent ID lookups in the same database session share one query per view entity type through `EntityRepository.load()`. Each call checks ownership, sharing and the requested resource type. Each subscription event reads the view again so that filter changes and revoked sharing take effect on the next event.
 
+`CustomViewModule.forRoot({ primaryKey })` configures view IDs for both user and workspace views, independently of their owners. See [database configuration](/docs/database).
+
 ## Saving and using views
 
 ```graphql
@@ -60,7 +62,7 @@ Each scope exposes list, get-by-ID, create, update and delete operations. For ex
 
 Pass the ID to `issues(customViewId: $id, first: 20)` or `issuesCount(customViewId: $id)`. The same registration enables the argument on matching nested lists and counts. For example, `project(id: $projectId) { issues(first: 20, customViewId: $id) { edges { node { id } } } }` returns matching issues in that project. Custom View registers a transform with `withFieldArgsTransform`. GraphQL runs it before the first resolver, with or without rate limiting. The limiter uses the expanded arguments to reserve the full cost once. A nested view can be loaded even when the parent later returns no rows. The auth middleware establishes the current identity before view lookup. The framework checks resource read access and view visibility before passing the effective arguments to resolver guards and pipes. Counts use only the search and filter. A request can narrow the view with its own `query` and `filter`. A record must match both the saved and requested conditions. A non-null `orderBy` overrides the saved order for this request. Supply pagination on each list request.
 
-A malformed, missing, invisible or mismatched `customViewId` rejects the entire query with HTTP 400 and `BAD_USER_INPUT`. The same applies if the combined search or filter is invalid or the saved order can no longer be used. No resolver runs and no points are spent. Errors raised later by domain services remain field errors. An open SSE stream reports preparation failures on the affected event.
+If the selected view is missing, invisible to the caller or associated with a different resource, the server rejects the entire query with HTTP 400 and `BAD_USER_INPUT`. The same applies if the combined search or filter is invalid or the saved order can no longer be used. No resolver runs and no points are spent. Errors raised later by domain services remain field errors. An open SSE stream reports preparation failures on the affected event. The repository passes `customViewId` strings through unchanged. An incompatible ID can raise a database error.
 
 ## Ownership and sharing
 

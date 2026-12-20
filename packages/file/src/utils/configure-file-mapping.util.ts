@@ -5,6 +5,25 @@ import type { FileMappingOptions } from "../interfaces/file-mapping-options.inte
 import { resolveOwnerMetadataScope } from "./resolve-owner-metadata-scope.util.js";
 
 /**
+ * MikroORM compares WHEN verbatim with information_schema.triggers.action_condition.
+ * PostgreSQL removes quotes from conventional ID columns and retains required quotes.
+ * For other simple names the server's keyword list determines the spelling.
+ * @param field - Physical column name from discovery.
+ * @param quoted - Identifier quoted by the database platform.
+ * @returns A stable WHEN expression, or undefined to check inside the function.
+ */
+function ownerKeyChanged(field: string, quoted: string): string | undefined {
+  let column = quoted;
+  if (/^[a-z_][a-z0-9_]*$/.test(field)) {
+    if (field !== "id" && !field.endsWith("_id")) {
+      return undefined;
+    }
+    column = field;
+  }
+  return `(new.${column} IS DISTINCT FROM old.${column})`;
+}
+
+/**
  * Binds user/workspace access and usage checks to this connection's discovered SQL mappings.
  * @param file - File entity mapping.
  * @param reference - File reference entity mapping.
@@ -76,29 +95,90 @@ export function configureFileMapping(
     return workspaceScope;
   };
 
+  const ownerType = column(reference, "ownerType");
+  const ownerId = column(reference, "ownerId");
+  const ownerLocks: string[] = [];
   const ownerChecks = owners.map((owner) => {
     const ownerScope = resolveOwnerMetadataScope(owner);
-    let scopeCondition: string;
-    if (ownerScope === "workspace") {
-      const scope = requireWorkspaceScope(owner.className);
-      const ownerColumn =
-        owner.class === Workspace
-          ? column(owner, "id")
-          : column(owner, "workspace");
-      scopeCondition = `${scope.guard} and ${target}.${ownerColumn} = ${ref}.${scope.refColumn}`;
-    } else {
-      const scope = requireUserScope(owner.className);
-      const ownerColumn =
-        owner.class === User ? column(owner, "id") : column(owner, "user");
-      scopeCondition = `${scope.guard} and ${target}.${ownerColumn} = ${ref}.${scope.refColumn}`;
+    const scope =
+      ownerScope === "workspace"
+        ? requireWorkspaceScope(owner.className)
+        : requireUserScope(owner.className);
+    const scopeProperty =
+      owner.class === Workspace || owner.class === User ? "id" : ownerScope;
+    const scopeColumn = column(owner, scopeProperty);
+    const id = column(owner, "id");
+    const ownerName = platform.quoteValue(owner.tableName);
+    const type = owner.properties.id.columnTypes[0];
+    if (type !== "uuid" && type !== "bigint" && type !== "text") {
+      throw new Error(
+        `Unsupported file reference owner key type for ${owner.className}: ${type}`,
+      );
     }
 
-    return `(${column(reference, "ownerType")} = ${platform.quoteValue(owner.tableName)} and exists (
+    owner.triggers.push({
+      name: "delete_file_references",
+      timing: "after",
+      events: ["delete"],
+      body: `delete from ${table(reference)} where ${ownerType} = ${ownerName} and ${ownerId} = old.${id}::text; return old;`,
+    });
+
+    const keyChanged = ownerKeyChanged(owner.properties.id.fieldNames[0], id);
+    const scopeChanged = ownerKeyChanged(
+      owner.properties[scopeProperty].fieldNames[0],
+      scopeColumn,
+    );
+    const when =
+      scopeColumn === id
+        ? keyChanged
+        : keyChanged && scopeChanged && `(${keyChanged} OR ${scopeChanged})`;
+    const guard = when
+      ? ""
+      : `if new.${id} is not distinct from old.${id} and new.${scopeColumn} is not distinct from old.${scopeColumn} then return new; end if; `;
+    // A custom scope column need not be a key. Serialize scope moves with
+    // reference writers without blocking ordinary updates to the owner.
+    const lock =
+      scopeColumn === id
+        ? ""
+        : `perform 1 from ${table(owner)} where ${id} = new.${id} for update; `;
+    owner.triggers.push({
+      name: "restrict_file_owner_key_update",
+      timing: "after",
+      events: ["update"],
+      when,
+      body: `${guard}${lock}if exists (
+        select 1 from ${table(reference)} where ${ownerType} = ${ownerName} and ${ownerId} = old.${id}::text
+      ) then raise exception 'Cannot change a referenced file owner ID or scope' using errcode = '23503'; end if;
+      return new;`,
+    });
+
+    // Serialize inserts with hard deletes, including writes by roles exempt from RLS.
+    // Require the canonical text form so alternate spellings cannot bypass the unique key.
+    ownerLocks.push(`when ${ownerName} then
+        perform 1 from ${table(owner)} as ${target}
+        where ${target}.${id} = new.${ownerId}::${type}
+          and ${target}.${id}::text = new.${ownerId}
+          and ${target}.${scopeColumn} = new.${scope.refColumn}
+        for key share of ${target};`);
+
+    // Keep the cast inside CASE. PostgreSQL can reorder AND terms across owner types.
+    return `(${ref}.${ownerType} = ${ownerName} and exists (
       select 1 from ${table(owner)} as ${target}
-      where ${target}.${column(owner, "id")} = ${ref}.${column(reference, "ownerId")}
-        and ${scopeCondition}
+      where ${target}.${id} = case when ${ref}.${ownerType} = ${ownerName} then ${ref}.${ownerId}::${type} else null end
+        and ${scope.guard} and ${target}.${scopeColumn} = ${ref}.${scope.refColumn}
     ))`;
   });
+
+  if (ownerLocks.length) {
+    reference.triggers.push({
+      name: "check_file_owner",
+      timing: "after",
+      events: ["insert", "update"],
+      body: `case new.${ownerType} ${ownerLocks.join(" ")} end case;
+      if not found then raise exception 'File reference owner does not exist in this scope' using errcode = '23503'; end if;
+      return new;`,
+    });
+  }
 
   const fileScopeChecks: string[] = [];
   if (userScope) {

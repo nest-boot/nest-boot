@@ -1,5 +1,6 @@
 import type { EntityCtor } from "@mikro-orm/core";
 import { AuthModule } from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
 import { type DynamicModule, Module } from "@nestjs/common";
 
 import { FILE_REFERENCE_OWNERS } from "./file.constants.js";
@@ -50,11 +51,12 @@ export class UserFileModule {
 
     return {
       module: FileFeatureModule,
-      imports: entities.some((owner) =>
-        hasFileReferenceObjectType(owner, "user"),
-      )
-        ? [UserFileModule, UserFileModule.referencesModule]
-        : [UserFileModule],
+      imports: [
+        DatabaseModule.forFeature({ entities }),
+        ...(entities.some((owner) => hasFileReferenceObjectType(owner, "user"))
+          ? [UserFileModule, UserFileModule.referencesModule]
+          : [UserFileModule]),
+      ],
       providers: [{ provide: FILE_REFERENCE_OWNERS, useValue: entities }],
       exports: [UserFileModule],
     };

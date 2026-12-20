@@ -3,7 +3,9 @@ title: "自定义字段 (Custom Field)"
 description: "使用 @nest-boot/custom-field 为领域实体添加工作区级动态自定义字段定义、基于角色的读写可见性、16 种数据类型的 RE2 安全校验与 JSONB 事务存储。"
 ---
 
-`@nest-boot/custom-field` 支持在工作区维度动态定义业务实体的自定义字段（`CustomFieldDefinition`），无需为租户个性化字段执行数据库表结构迁移。它内置覆盖 16 种标量与列表类型的校验引擎（包含线性时间复杂度的 `re2js` 正则校验与有界流式 JSON 解析），使用以定义 UUID 为键、带 `GIN` 索引的 `custom_fields` JSONB 列持久化数据，结合 CASL 与 `WorkspaceRole` 实现字段级读写权限控制，并自动挂载 GraphQL 字段解析器。
+`@nest-boot/custom-field` 支持在工作区维度动态定义业务实体的自定义字段（`CustomFieldDefinition`），无需为租户个性化字段执行数据库表结构迁移。它内置覆盖 16 种标量与列表类型的校验引擎（包含线性时间复杂度的 `re2js` 正则校验与有界流式 JSON 解析），使用以定义 ID 为键、带 `GIN` 索引的 `custom_fields` JSONB 列持久化数据，结合 CASL 与 `WorkspaceRole` 实现字段级读写权限控制，并自动挂载 GraphQL 字段解析器。
+
+`CustomFieldModule.forRoot({ primaryKey })` 配置定义表的主键。JSONB 原样使用定义 ID 作为键，迁移已有定义时也要同步更新这些键。 详见[主键配置](/docs/database)。
 
 ## 安装
 
@@ -101,7 +103,7 @@ export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity)) {
 }
 ```
 
-`mixinCustomFields` 会为实体添加映射到 `custom_fields` JSONB 列（`DEFAULT '{}'::jsonb` 且带 `GIN` 索引）的 `customFields: Record<string, JsonValue>` 属性。JSONB 内部以 `CustomFieldDefinition.id`（UUID）而非 `key` 作为字典键，因此重命名自定义字段的 `key` 仅是一次 $O(1)$ 的元数据更新，无需重写任何业务表数据。
+`mixinCustomFields` 会为实体添加映射到 `custom_fields` JSONB 列（`DEFAULT '{}'::jsonb` 且带 `GIN` 索引）的 `customFields: Record<string, JsonValue>` 属性。JSONB 内部以 `CustomFieldDefinition.id`而非 `key` 作为字典键，因此重命名自定义字段的 `key` 仅是一次 $O(1)$ 的元数据更新，无需重写任何业务表数据。
 
 ### 输入 DTO 组合（`mixinCustomFieldsInput`）
 
@@ -189,7 +191,7 @@ export class UpdateIssueInput extends ZodPartialType(
 
 > **强制事务与创建校验铁律**：
 >
-> 1. `applyValueChanges` 必须在活跃事务内调用（否则立即抛出 `"Custom field changes require a transaction"`），因为它需要按 UUID 升序对工作区内的 `CustomFieldDefinition` 行加 `LockMode.PESSIMISTIC_READ` 共享锁以防止并发定义变更竞态。
+> 1. `applyValueChanges` 必须在活跃事务内调用（否则立即抛出 `"Custom field changes require a transaction"`），因为它需要按 ID 升序对工作区内的 `CustomFieldDefinition` 行加 `LockMode.PESSIMISTIC_READ` 共享锁以防止并发定义变更竞态。
 > 2. **在 `"create"` 创建分支中必须始终调用 `applyValueChanges(owner, input.customFields ?? [])`**——即使客户端未传 `customFields`，也必须执行该调用以强制校验所有 `validations.required: true` 的必填自定义字段！
 
 ```typescript title="src/app/issue/services/issue.service.ts"
@@ -297,7 +299,7 @@ mutation CreateEnterpriseIssue {
 
 调用 `deleteCustomFieldDefinition(id)` 会对字段定义执行软删除（设置 `deletedAt`），立即在所有 GraphQL 读取中隐藏该字段的值，并立即释放该 `key` 供同一工作区重新创建同名字段。
 
-若要从业务表的 `custom_fields` JSONB 列中异步剥离已删除的定义 UUID 并最终物理删除 `CustomFieldDefinition` 记录，请在生产环境启动 [`@nest-boot/schedule`](/docs/schedule) 队列消费者：
+若要从业务表的 `custom_fields` JSONB 列中异步剥离已删除的定义 ID 并最终物理删除 `CustomFieldDefinition` 记录，请在生产环境启动 [`@nest-boot/schedule`](/docs/schedule) 队列消费者：
 
 ```bash
 pnpm exec nb queue start --queue schedule

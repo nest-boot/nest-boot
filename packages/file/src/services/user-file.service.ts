@@ -122,7 +122,7 @@ export class UserFileService {
   }
 
   private newUserFile(user: IdOrEntity<User>): UserFile {
-    const file = new UserFile();
+    const file = this.fileService.createDraft(UserFile);
     file.user = ref(User, typeof user === "string" ? user : user.id);
     file.lastModifiedAt = new Date();
     return file;

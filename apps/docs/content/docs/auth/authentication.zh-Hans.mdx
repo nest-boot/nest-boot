@@ -128,7 +128,7 @@ query CurrentSessions {
 }
 ```
 
-- `revokeCurrentUserSession(id)`：按 UUID 吊销当前用户的单个会话（若吊销的是当前请求自身会话，会同步清空上下文认证状态）。
+- `revokeCurrentUserSession(id)`：按 ID 吊销当前用户的单个会话（若吊销的是当前请求自身会话，会同步清空上下文认证状态）。
 - `revokeCurrentUserOtherSessions`：吊销除当前请求会话之外的所有其他活跃设备会话。
 - `revokeCurrentUserSessions`：吊销当前用户的所有活跃会话并清空当前请求身份。
 
@@ -159,7 +159,7 @@ query CurrentSessions {
 | `deleteCurrentUser`                           | Mutation | Cookie 会话           | `input: AuthDeleteUserInput`             | `AuthDeleteUserResultType!`           | 请求或确认自助注销当前账号（需 `user.deleteUser.enabled`）。            |
 | `linkCurrentUserAccount`                      | Mutation | Cookie 会话           | `input: AuthLinkSocialAccountInput!`     | `AuthLinkSocialAccountResultType!`    | 发起第三方 OAuth 账号绑定握手（`{ url, redirect }`）。                  |
 | `unlinkCurrentUserAccount`                    | Mutation | Cookie 会话           | `id: ID!`                                | `Boolean!`                            | 解绑当前用户关联的指定第三方 `accountId`。                              |
-| `revokeCurrentUserSession`                    | Mutation | Cookie 会话           | `id: ID!`                                | `Boolean!`                            | 按 UUID 吊销当前用户的单个活跃会话。                                    |
+| `revokeCurrentUserSession`                    | Mutation | Cookie 会话           | `id: ID!`                                | `Boolean!`                            | 按 ID 吊销当前用户的单个活跃会话。                                      |
 | `revokeCurrentUserOtherSessions`              | Mutation | Cookie 会话           | —                                        | `Boolean!`                            | 吊销当前用户除本次请求外的所有其他活跃会话。                            |
 | `revokeCurrentUserSessions`                   | Mutation | Cookie 会话           | —                                        | `Boolean!`                            | 吊销当前用户的全部活跃会话（含当前会话）。                              |
 | `User.sessions`                               | Field    | 本人或 `session:read` | `SessionConnectionArgs`                  | `SessionConnection!`                  | 游标分页查询用户的活跃会话（自动隐藏 `token`）。                        |
@@ -201,7 +201,7 @@ query CurrentSessions {
 | `SessionService.getCurrentAuthenticatedSession` | `() => Promise<AuthenticatedSession \| null>`                                                               | 从请求 Cookie 解析有效 `{ user, session }`（自动拦截封禁用户）。        |
 | `SessionService.getSessionConnectionByUser`     | `(user: User, args: ConnectionArgsInterface<Session>) => Promise<ConnectionResult<Omit<Session, "token">>>` | 游标分页查询指定用户的活跃会话（需本人会话或 `session:read`）。         |
 | `SessionService.listCurrentUserSessions`        | `() => Promise<Session[]>`                                                                                  | 列出当前会话用户的全部活跃 `Session` 实体。                             |
-| `SessionService.revokeCurrentUserSession`       | `(id: string) => Promise<boolean>`                                                                          | 按 UUID 吊销当前会话用户拥有的单个会话。                                |
+| `SessionService.revokeCurrentUserSession`       | `(id: string) => Promise<boolean>`                                                                          | 按 ID 吊销当前会话用户拥有的单个会话。                                  |
 | `SessionService.revokeCurrentUserOtherSessions` | `() => Promise<boolean>`                                                                                    | 吊销当前会话用户的其他所有设备会话。                                    |
 | `SessionService.revokeCurrentUserSessions`      | `() => Promise<boolean>`                                                                                    | 吊销当前会话用户的全部会话。                                            |
 | `SessionService.revokeSession`                  | `(target: User \| string, id: string) => Promise<boolean>`                                                  | 管理员按会话 ID 吊销指定用户的单个会话（需 `session:revoke`）。         |

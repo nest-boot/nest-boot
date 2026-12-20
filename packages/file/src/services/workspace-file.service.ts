@@ -137,7 +137,7 @@ export class WorkspaceFileService {
   }
 
   private newWorkspaceFile(workspace: IdOrEntity<Workspace>): WorkspaceFile {
-    const file = new WorkspaceFile();
+    const file = this.fileService.createDraft(WorkspaceFile);
     file.workspace = ref(
       Workspace,
       typeof workspace === "string" ? workspace : workspace.id,

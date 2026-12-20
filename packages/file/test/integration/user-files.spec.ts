@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { MikroORM } from "@mikro-orm/pglite";
 import { AuthAbility, User, UserService, Workspace } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
@@ -152,7 +154,7 @@ it("isolates user files from other users and from workspace files even when both
       }),
     ).rejects.toThrow("Invalid filename");
     vi.spyOn(storage, "prepareUpload").mockImplementation(async () => {
-      const id = new UserFile().id;
+      const id = randomUUID();
       return {
         id,
         key: `files/2026/12/07/${id}.txt`,

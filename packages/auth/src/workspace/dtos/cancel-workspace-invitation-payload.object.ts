@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class CancelWorkspaceInvitationPayload {
   /** Identifier of the affected resource. */
   @Field(() => ID, {
-    description: "UUID of the canceled workspace invitation.",
+    description: "ID of the canceled workspace invitation.",
   })
   id!: string;
 }

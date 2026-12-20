@@ -38,6 +38,7 @@ export { UserFileModule } from "./user-file.module.js";
 export { createFileMapping } from "./utils/create-file-mapping.util.js";
 export { createFileReferenceSchema } from "./utils/create-file-reference-schema.util.js";
 export { createFileSchema } from "./utils/create-file-schema.util.js";
+export { isPermanentFileKey } from "./utils/is-permanent-file-key.util.js";
 export { mixinUserFileReferences } from "./utils/mixin-user-file-references.util.js";
 export { mixinWorkspaceFileReferences } from "./utils/mixin-workspace-file-references.util.js";
 export { replaceFileReferences } from "./utils/replace-file-references.util.js";

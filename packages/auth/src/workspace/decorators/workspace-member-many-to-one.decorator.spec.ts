@@ -26,8 +26,6 @@ describe("WorkspaceMemberManyToOne", () => {
       updateRule: "no action",
       joinColumns: ["thread_id", "workspace_member_id"],
       referencedColumnNames: ["id", "workspace_member_id"],
-      ownColumns: ["thread_id"],
-      columnTypes: ["uuid", "uuid"],
     });
   });
 });

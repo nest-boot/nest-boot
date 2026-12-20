@@ -7,7 +7,11 @@ import {
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
-import { BaseEntity, SearchableProperty } from "@nest-boot/database";
+import {
+  BaseEntity,
+  primaryKeySql,
+  SearchableProperty,
+} from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
 import { User } from "../../core/entities/user.entity.js";
@@ -32,16 +36,25 @@ import { Workspace } from "./workspace.entity.js";
     {
       command: "select",
       roles: ["authenticated"],
-      using: ({ user }) =>
-        `"${user}" = nullif(current_setting('app.auth.user.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => User,
+        ({ user }, type) =>
+          `"${user}" = nullif(current_setting('app.auth.user.id', true), '')::${type}`,
+      ),
     },
     {
       command: "all",
       roles: ["authenticated"],
-      using: ({ workspace }) =>
-        `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
-      check: ({ workspace }) =>
-        `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => Workspace,
+        ({ workspace }, type) =>
+          `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+      ),
+      check: primaryKeySql(
+        () => Workspace,
+        ({ workspace }, type) =>
+          `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+      ),
     },
   ],
 })
@@ -50,9 +63,9 @@ import { Workspace } from "./workspace.entity.js";
 @Index({ properties: ["user"] })
 @Index({ properties: ["workspace"] })
 export class WorkspaceMember extends BaseEntity {
-  /** Primary key (UUID v7, auto-generated). */
+  /** Primary key (auto-generated). */
   @Field(() => ID, {
-    description: "The workspace member's unique UUIDv7 identifier.",
+    description: "The workspace member's unique identifier.",
   })
   declare id: Opt<string>;
 
@@ -153,7 +166,7 @@ export class WorkspaceMember extends BaseEntity {
    * @returns Identifier of the associated workspace.
    */
   @Field(() => ID, {
-    description: "UUID of the workspace that owns this member.",
+    description: "ID of the workspace that owns this member.",
   })
   get workspaceId(): Opt<string> {
     return this.workspace.id;

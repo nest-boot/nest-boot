@@ -55,6 +55,10 @@ export class FileService {
     private readonly em: EntityManager,
   ) {}
 
+  createDraft<TFile extends File>(type: Type<TFile>): TFile {
+    return this.fileRepository.createDraft(type);
+  }
+
   getFileUrl(key: string): string {
     return this.fileLinkService.getFileDownloadUrl(key);
   }
@@ -180,7 +184,7 @@ export class FileService {
         mimeType: file.mimeType,
       },
     );
-    return `${url}#file=${file.id}`;
+    return `${url}#file=${encodeURIComponent(file.id)}`;
   }
 
   async importScopedFile<TFile extends File>(
@@ -314,9 +318,13 @@ export class FileService {
   }
 
   private fileWhere(fileIdOrEntity: IdOrEntity<File>) {
+    const id =
+      typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id;
+    if (typeof id !== "string") {
+      throw new BadRequestException("Invalid file ID");
+    }
     return {
-      id:
-        typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id,
+      id,
       status: { $ne: FileStatus.DELETING },
     };
   }

@@ -8,7 +8,7 @@ export class CustomFieldValueInput {
   @Field(() => ID, {
     nullable: true,
     description:
-      "UUID of the target `CustomFieldDefinition`. Provide either `definitionId` or `key`.",
+      "ID of the target `CustomFieldDefinition`. Provide either `definitionId` or `key`.",
   })
   definitionId?: string | null;
   @Field(() => String, {

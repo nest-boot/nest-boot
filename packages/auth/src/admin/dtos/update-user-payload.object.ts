@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class UpdateUserPayload {
   /** Identifier of the affected user. */
   @Field(() => ID, {
-    description: "UUID of the updated user account.",
+    description: "ID of the updated user account.",
   })
   id!: string;
 }

@@ -32,9 +32,12 @@ export class FileReferenceRepository extends EntityRepository<FileReference> {
       }
     }
     for (const file of requested) {
-      const reference = new FileReference();
+      const reference = em.create(
+        FileReference,
+        { file: ref(em.getReference(File, file)) },
+        { partial: true, persist: false },
+      );
       reference.setOwner(owner);
-      reference.file = ref(em.getReference(File, file));
       em.persist(reference);
     }
   }

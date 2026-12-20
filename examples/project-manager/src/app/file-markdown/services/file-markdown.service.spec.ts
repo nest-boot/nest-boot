@@ -63,8 +63,8 @@ beforeEach(() => {
   );
   vi.spyOn(workspaceFiles, 'listWorkspaceFiles').mockImplementation(
     async (_args, where) => {
-      const ids: unknown = get(where, 'id.$in');
-      const found = Array.isArray(ids) && ids.includes(file.id);
+      const keys: unknown = get(where, 'storageKey.$in');
+      const found = Array.isArray(keys) && keys.includes(file.storageKey);
       return {
         edges: found ? [{ node: file, cursor: file.id }] : [],
         pageInfo: {
@@ -94,7 +94,7 @@ it('stores the unsigned download address for inline and reference images', async
   const saved = await service.persist(description);
   expect(workspaceFiles.listWorkspaceFiles).toHaveBeenCalledExactlyOnceWith(
     { first: 1, orderBy: { field: 'id', direction: 'ASC' } },
-    { id: { $in: [file.id] } },
+    { storageKey: { $in: [storageKey] } },
     { lockMode: LockMode.PESSIMISTIC_READ },
   );
   expect(saved.fileIds).toEqual([file.id]);
@@ -171,10 +171,32 @@ it('propagates lookup errors instead of replacing images', async () => {
   await expect(service.persist(`![Image](${signedUrl})`)).rejects.toBe(error);
 });
 
-it('rejects invalid file IDs and mismatched storage keys', async () => {
-  await expect(
-    service.persist(`![Image](${signedUrl.replace('.png', '.jpg')})`),
-  ).rejects.toThrow('Image file is unavailable in this workspace');
+it.each(['9007199254740993', 'Case/Sensitive'])(
+  'preserves file ID %s from the matching storage key',
+  async (id) => {
+    const key = `files/2026/11/26/id-${Buffer.from(id).toString('base64url')}.png`;
+    vi.mocked(workspaceFiles.listWorkspaceFiles).mockResolvedValueOnce({
+      edges: [
+        { node: Object.assign({}, file, { storageKey: key, id }), cursor: id },
+      ],
+      pageInfo: {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor: id,
+        endCursor: id,
+      },
+    });
+    const saved = await service.persist(`![Image](/files/${key})`);
+    expect(saved.fileIds).toEqual([id]);
+  },
+);
+
+it('rejects malformed paths and never links a different storage key', async () => {
+  const missing = await service.persist(
+    `![Image](${signedUrl.replace('.png', '.jpg')})`,
+  );
+  expect(missing.fileIds).toEqual([]);
+  expect(missing.markdown).toContain(files.missingFileUrl);
   await expect(
     service.persist('![Image](/files/files/not-a-uuid.png)'),
   ).rejects.toThrow('Invalid image file reference');
@@ -194,8 +216,9 @@ it('looks up every distinct Markdown file across connection pages in stable lock
   expect(saved.fileIds).toEqual([file.id]);
   const calls = vi.mocked(workspaceFiles.listWorkspaceFiles).mock.calls;
   expect(calls.map(([args]) => args.first)).toEqual([100, 1]);
+  const keys = ids.map((id) => `files/2026/11/26/${id}.png`);
   expect(calls.map(([, where]) => where)).toEqual([
-    { id: { $in: ids.slice(0, 100) } },
-    { id: { $in: ids.slice(100) } },
+    { storageKey: { $in: keys.slice(0, 100) } },
+    { storageKey: { $in: keys.slice(100) } },
   ]);
 });

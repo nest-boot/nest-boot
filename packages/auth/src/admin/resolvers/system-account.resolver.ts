@@ -67,12 +67,12 @@ export class SystemAccountResolver {
   @Query(() => SystemAccount, {
     nullable: true,
     description:
-      "Finds a platform system account by UUID, or returns null if not found.",
+      "Finds a platform system account by ID, or returns null if not found.",
   })
   systemAccount(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the system account to fetch.",
+      description: "ID of the system account to fetch.",
     })
     id: string,
   ) {
@@ -126,7 +126,7 @@ export class SystemAccountResolver {
   updateSystemAccount(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the system account to update.",
+      description: "ID of the system account to update.",
     })
     id: string,
     @Args("input", {
@@ -149,7 +149,7 @@ export class SystemAccountResolver {
   deleteSystemAccount(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the system account to delete.",
+      description: "ID of the system account to delete.",
     })
     id: string,
   ) {

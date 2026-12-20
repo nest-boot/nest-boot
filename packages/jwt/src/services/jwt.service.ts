@@ -14,15 +14,12 @@ import {
   SignJWT,
 } from "jose";
 
-import { Jwk } from "../entities/jwk.entity.js";
+import type { Jwk } from "../entities/jwk.entity.js";
 import type { JwtSignOptions } from "../interfaces/jwt-sign-options.interface.js";
 import type { JwtVerifyOptions } from "../interfaces/jwt-verify-options.interface.js";
 import type { ResolvedJwtOptions } from "../interfaces/resolved-jwt-options.interface.js";
 import { MODULE_OPTIONS_TOKEN } from "../jwt.constants.js";
 import { JwkRepository } from "../repositories/jwk.repository.js";
-
-const uuidPattern =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Signs application tokens and publishes their public verification keys. */
 @Injectable()
@@ -110,25 +107,15 @@ export class JwtService {
       const { payload } = await jwtVerify(
         token,
         async ({ alg, kid }) => {
-          if (
-            typeof alg !== "string" ||
-            !alg ||
-            typeof kid !== "string" ||
-            !uuidPattern.test(kid)
-          ) {
+          if (typeof alg !== "string" || !alg || typeof kid !== "string") {
             throw new UnauthorizedException("Invalid token");
           }
-          const key = await this.jwkRepository.findOne(
-            {
-              id: kid,
-              expiresAt: { $gt: this.verificationCutoff() },
-            },
-            { disableIdentityMap: true, connectionType: "write" },
-          );
-          if (key?.publicKey.alg !== alg) {
+          const { keys } = await this.getJwks();
+          const key = keys.find((candidate) => candidate.kid === kid);
+          if (key?.alg !== alg) {
             throw new UnauthorizedException("Invalid token");
           }
-          return await importJWK(key.publicKey, key.publicKey.alg);
+          return await importJWK(key, alg);
         },
         {
           issuer: this.issuer,
@@ -236,8 +223,11 @@ export class JwtService {
   }
 
   private async createAndPersistKey(): Promise<Jwk> {
-    const key = Object.assign(new Jwk(), await this.createKey());
-    await this.jwkRepository.insert(key);
+    const repository = this.em.isInTransaction()
+      ? this.jwkRepository
+      : this.jwkRepository.withManager(this.em.fork());
+    const key = repository.create(await this.createKey(), { persist: false });
+    await repository.insert(key);
     return key;
   }
 

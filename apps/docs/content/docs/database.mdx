@@ -79,20 +79,20 @@ export class AppModule {}
 
 ### Built-In Defaults
 
-| Option                         | Default                                                | Behavior                                                                                                                                                                                            |
-| ------------------------------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `debug` | `configService.isDebug` | Accepts a boolean. Set to `true` to log an entity discovery summary and ordinary queries. With `false`, the built-in logger records only SQL that reaches the slow query threshold. |
-| `slowQueryThreshold` | `500` | Queries that reach the threshold in milliseconds produce a separate slow query log with bound values even when `debug: false`. |
-| `dataloader`                   | `DataloaderType.ALL`                                   | Batches concurrent `Ref.load()` and `Collection.load()` calls automatically per contextual `EntityManager`.                                                                                         |
-| `entityRepository`             | `EntityRepository`                                     | Base SQL repository providing DataLoader `load` / `loadOrFail`, `findOneOrFail`, and `chunkById`.                                                                                                   |
-| `findOneOrFailHandler`         | `NotFoundException`                                    | Throws NestJS HTTP `404` (`"<Entity> not found"`) on missing records.                                                                                                                               |
-| `timezone`                     | `"UTC"`                                                | Normalizes database timestamp serialization to UTC.                                                                                                                                                 |
-| `metadataProvider`             | `MetadataProvider`                                     | Reads explicit column types and relation targets.                                                                                                                                                   |
-| `metadataCache`                | `{ enabled: false }`                                   | Disabled by default so dynamic `@Entity({ policies })` SQL callbacks evaluate cleanly.                                                                                                              |
-| `schemaGenerator.ignoreSchema` | `["mastra"]`                                           | Leaves external `@nest-boot/mastra` storage schemas untouched during schema diffs and migrations.                                                                                                   |
-| `entities` / `entitiesTs` | No directory scans | Collect entities from repository providers, `forFeature()` and `forFeatureAsync()`. |
-| `migrations` | `src/database/migrations` | Generating a TypeScript migration also rebuilds `index.ts`. |
-| `healthCheck`                  | `true`                                                 | Registers a database connectivity probe into `HealthCheckRegistry` unless `healthCheck: false` is passed (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`).               |
+| Option                         | Default                   | Behavior                                                                                                                                                                              |
+| ------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `debug`                        | `configService.isDebug`   | Accepts a boolean. Set to `true` to log an entity discovery summary and ordinary queries. With `false`, the built-in logger records only SQL that reaches the slow query threshold.   |
+| `slowQueryThreshold`           | `500`                     | Queries that reach the threshold in milliseconds produce a separate slow query log with bound values even when `debug: false`.                                                        |
+| `dataloader`                   | `DataloaderType.ALL`      | Batches concurrent `Ref.load()` and `Collection.load()` calls automatically per contextual `EntityManager`.                                                                           |
+| `entityRepository`             | `EntityRepository`        | Base SQL repository providing DataLoader `load` / `loadOrFail`, `findOneOrFail`, and `chunkById`.                                                                                     |
+| `findOneOrFailHandler`         | `NotFoundException`       | Throws NestJS HTTP `404` (`"<Entity> not found"`) on missing records.                                                                                                                 |
+| `timezone`                     | `"UTC"`                   | Normalizes database timestamp serialization to UTC.                                                                                                                                   |
+| `metadataProvider`             | `MetadataProvider`        | Reads explicit column types and relation targets.                                                                                                                                     |
+| `metadataCache`                | `{ enabled: false }`      | Disabled by default so dynamic `@Entity({ policies })` SQL callbacks evaluate cleanly.                                                                                                |
+| `schemaGenerator.ignoreSchema` | `["mastra"]`              | Leaves external `@nest-boot/mastra` storage schemas untouched during schema diffs and migrations.                                                                                     |
+| `entities` / `entitiesTs`      | No directory scans        | Collect entities from repository providers, `forFeature()` and `forFeatureAsync()`.                                                                                                   |
+| `migrations`                   | `src/database/migrations` | Generating a TypeScript migration also rebuilds `index.ts`.                                                                                                                           |
+| `healthCheck`                  | `true`                    | Registers a database connectivity probe into `HealthCheckRegistry` unless `healthCheck: false` is passed (call `HealthCheckModule.forRoot()` in `AppModule` to expose `GET /health`). |
 
 MikroORM can load bundled entities without TypeScript sources or declaration files. Specify column types, nullability and relation targets in the decorators. For to-one relations typed as `Ref<T>`, run `eslint --fix` to add `ref: true`. If existing entities rely on source inference, install `@mikro-orm/reflection`, set `metadataProvider: TsMorphMetadataProvider` in `DatabaseModule.forRoot()` and keep the corresponding entity sources or declarations available.
 
@@ -134,8 +134,47 @@ With `debug: true`, the built-in logger emits one summary when entity discovery 
 
 Every concrete domain entity extends `BaseEntity`, which provides:
 
-- `id: Opt<string> = uuidv7()` (`t.uuid` primary key assigned in application memory on creation, exposed as GraphQL `ID!`).
+- `id: Opt<string>` is an application-generated string, exposed as GraphQL `ID!`. The default is UUIDv7 stored as `t.uuid`.
 - `createdAt!: Opt<Date>` and `updatedAt!: Opt<Date>` (`timestamptz(3)` columns maintained by PostgreSQL `statement_timestamp()`, including a `BEFORE UPDATE` trigger on `updatedAt`).
+
+### Configuring primary keys by entity
+
+Extend `BaseEntity` and set `primaryKey` on `DatabaseModule.forFeature` for the registered entities. This order table keeps its existing `bigint` keys. Other entities default to UUIDv7.
+
+```ts
+import { Entity } from "@mikro-orm/decorators/legacy";
+import {
+  BaseEntity,
+  DatabaseModule,
+  type EntityPrimaryKey,
+} from "@nest-boot/database";
+import { Module } from "@nestjs/common";
+
+import { sonyflake } from "@/app/ids/sonyflake.js";
+
+export const primaryKey = {
+  type: "bigint",
+  generate: () => String(sonyflake.nextId()),
+} satisfies EntityPrimaryKey;
+
+@Entity()
+export class Order extends BaseEntity {}
+
+@Module({
+  imports: [DatabaseModule.forFeature({ entities: [Order], primaryKey })],
+})
+export class OrderModule {}
+```
+
+`type` accepts `uuid`, `bigint` or `text`. The synchronous `generate` function must return globally unique strings. The application supplies `sonyflake` in this example. Return a `bigint` or string from `nextId()` to avoid rounding through a JavaScript `number`. PostgreSQL `bigint` is a signed 64-bit integer.
+
+A `forFeatureAsync` factory can also return `{ entities: [Order], primaryKey }`. List classes or class-backed `EntitySchema` instances explicitly. Repeated configurations for one entity must use the same type and generator function. The strategy replaces storage and ID generation options while preserving an explicit column name, visibility and serialization settings.
+
+Use `orderRepository.create(data)` to get an ID immediately. MikroORM runs `onCreate` using the repository's connection and preserves an explicit ID. For a draft use `orderRepository.create(data, { persist: false })`. Direct `new Order()` leaves `id` unset until `em.persist(order)` and `await em.flush()`. Native `insert` skips this hook, so supply the ID or create a draft first. The recommended ESLint rule `nest-boot/database-no-entity-construction` flags direct construction in application code.
+
+`AuthModule`, `CustomFieldModule`, `CustomViewModule`, `FileModule`, `JobHistoryModule` and `JwtModule` each accept an independent `primaryKey` in `forRoot` or the `forRootAsync` factory. Keep the built-in entity classes.
+
+The application passes IDs through as strings. Use the exact representation returned by the database, especially for case-sensitive text keys. The database still rejects values incompatible with the column. Changing existing key types requires an explicit migration of data, foreign keys and other references.
 
 ### Property & Relation Conventions
 
@@ -244,7 +283,7 @@ Inside `em.transactional(...)`, call the injected repository directly.
 
 `EntityRepository<T>` extends MikroORM's `SqlEntityRepository<T>` with:
 
-- `load(idOrEntity)` / `loadOrFail(idOrEntity)`: Batches concurrent primary-key reads within one manager, database session and schema. Each batch queries the database for visible rows. MikroORM still reuses managed instances for those rows. Returns `null` (or throws `NotFoundException` in `loadOrFail`) when missing or given a non-UUID string.
+- `load(idOrEntity)` / `loadOrFail(idOrEntity)`: Batches concurrent primary-key reads within one manager, database session and schema. Each batch queries the database for visible rows. MikroORM still reuses managed instances for those rows. For missing rows or non-string IDs, `load` returns `null` and `loadOrFail` throws `NotFoundException` by default. DataLoader matches string IDs exactly, including case. Pass the representation returned by the database (for example, lowercase UUIDs). String IDs are passed unchanged to the database in a single `$in` query. A string the column cannot accept can cause the entire batch to fail and abort an active transaction.
 - `findOneOrFail(where, options?)`: Queries a single row and throws NestJS `NotFoundException` when absent.
 - `chunkById(where, { limit: 500 }, async (batch) => { ... })`: Iterates rows in bounded-memory keyset chunks (`WHERE id > lastId ORDER BY id ASC`).
 - `loadBy("status", status)` / `loadByOrFail("status", status)` return the visible row with the lowest `id` for a scalar field value. On a miss, `loadBy` returns `null` and `loadByOrFail` throws `NotFoundException` by default. TypeScript infers the non-null value type from the field, including dates, and excludes relations, collections and methods. `loadBy("id", id)` shares a batch with `load(id)`.
@@ -401,7 +440,10 @@ import { DatabaseModule } from "@nest-boot/database";
 import { AppModule } from "./app/app.module.js";
 import { migrations } from "./database/migrations/index.js";
 
-await CommandFactory.run([AppModule, DatabaseModule.forFeature({ migrations })]);
+await CommandFactory.run([
+  AppModule,
+  DatabaseModule.forFeature({ migrations }),
+]);
 ```
 
 Each time `nb database migration init` or `create` writes a TypeScript migration, it scans the output directory and rebuilds `index.ts` in ascending filename order. Keep the generated `Migration<timestamp>` filenames and matching class exports. Each class must extend `Migration` from `@mikro-orm/migrations`. Nest Boot passes the classes to MikroORM in registration order.
@@ -410,21 +452,21 @@ Commit the index with the migrations and rebuild the CLI. Vite bundles the stati
 
 When upgrading, replace the old `migrationsList` option with `forFeature({ migrations })`. If existing migrations have no index, import their classes in filename order and export the `migrations` array once. An explicit `migrations.glob` enables file discovery only when no array is registered.
 
-| Command                            | Flags                                                           | Description                                                                                                                                         |
-| ---------------------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nb database create`               | —                                                               | Creates the target database if it does not already exist (`orm.schema.ensureDatabase()`).                                                           |
-| `nb database migration init`       | `-p/--path`, `-d/--dump`, `--schema`                            | Generates `Migration00000000000000` to provision the `anonymous` and `authenticated` roles and default privileges in the selected schema for RLS.   |
-| `nb database migration create`     | `-i/--initial`, `-d/--dump`                                     | Generates a timestamped migration from the schema diff. `--initial` creates a full baseline. `--dump` also prints the `up` SQL.                     |
-| `nb database migration up`         | `-t/--to <ver>`, `-f/--from <ver>`, `-o/--only <list>`          | Applies pending migrations inside a transaction.                                                                                                    |
-| `nb database migration down`       | `-t/--to <ver>`, `-f/--from <ver>`, `-o/--only <list>`          | Reverts the last applied migration (pass `--to 0` to revert all migrations).                                                                        |
-| `nb database migration list`       | —                                                               | Lists all executed migrations.                                                                                                                      |
-| `nb database migration pending`    | —                                                               | Lists unapplied migration files.                                                                                                                    |
-| `nb database migration check`      | —                                                               | Exits with code `1` if entity metadata has unmigrated schema drift, or `0` when migrations are up to date. Ideal for CI gates.                      |
-| `nb database migration fresh`      | `--drop-db`                                                     | Drops the schema and reruns all migrations. |
-| `nb database schema create`        | `-r/--run`, `-d/--dump`, `--schema <name>`                      | Prints `CREATE` DDL by default, or executes it directly when `--run` is passed (for disposable test databases).                                     |
-| `nb database schema update`        | `-r/--run`, `-d/--dump`, `--safe`, `--drop-tables`              | Prints incremental schema diff SQL, or executes it with `--run`.                                                                                    |
-| `nb database schema drop`          | `-r/--run`, `-d/--dump`, `--drop-migrations-table`, `--drop-db` | Prints `DROP` DDL, or drops tables/database when `--run` is supplied.                                                                               |
-| `nb database schema fresh`         | `-r/--run`, `--schema <name>` | Recreates the selected schema from entity metadata. Requires `--run`. |
+| Command                         | Flags                                                           | Description                                                                                                                                       |
+| ------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nb database create`            | —                                                               | Creates the target database if it does not already exist (`orm.schema.ensureDatabase()`).                                                         |
+| `nb database migration init`    | `-p/--path`, `-d/--dump`, `--schema`                            | Generates `Migration00000000000000` to provision the `anonymous` and `authenticated` roles and default privileges in the selected schema for RLS. |
+| `nb database migration create`  | `-i/--initial`, `-d/--dump`                                     | Generates a timestamped migration from the schema diff. `--initial` creates a full baseline. `--dump` also prints the `up` SQL.                   |
+| `nb database migration up`      | `-t/--to <ver>`, `-f/--from <ver>`, `-o/--only <list>`          | Applies pending migrations inside a transaction.                                                                                                  |
+| `nb database migration down`    | `-t/--to <ver>`, `-f/--from <ver>`, `-o/--only <list>`          | Reverts the last applied migration (pass `--to 0` to revert all migrations).                                                                      |
+| `nb database migration list`    | —                                                               | Lists all executed migrations.                                                                                                                    |
+| `nb database migration pending` | —                                                               | Lists unapplied migration files.                                                                                                                  |
+| `nb database migration check`   | —                                                               | Exits with code `1` if entity metadata has unmigrated schema drift, or `0` when migrations are up to date. Ideal for CI gates.                    |
+| `nb database migration fresh`   | `--drop-db`                                                     | Drops the schema and reruns all migrations.                                                                                                       |
+| `nb database schema create`     | `-r/--run`, `-d/--dump`, `--schema <name>`                      | Prints `CREATE` DDL by default, or executes it directly when `--run` is passed (for disposable test databases).                                   |
+| `nb database schema update`     | `-r/--run`, `-d/--dump`, `--safe`, `--drop-tables`              | Prints incremental schema diff SQL, or executes it with `--run`.                                                                                  |
+| `nb database schema drop`       | `-r/--run`, `-d/--dump`, `--drop-migrations-table`, `--drop-db` | Prints `DROP` DDL, or drops tables/database when `--run` is supplied.                                                                             |
+| `nb database schema fresh`      | `-r/--run`, `--schema <name>`                                   | Recreates the selected schema from entity metadata. Requires `--run`.                                                                             |
 
 ## Native PostgreSQL & PGlite Row-Level Security (RLS)
 
@@ -505,7 +547,7 @@ export class Invoice extends mixinTenant(BaseEntity, {
 
 When declaring custom `@Entity({ policies: [...] })` rules:
 
-- Always cast session variables using `nullif(current_setting('...', true), '')::uuid` so empty `""` session values evaluate to `NULL` instead of throwing an invalid UUID cast error.
+- This example uses a UUID column. Convert empty settings to `NULL` with `nullif(current_setting('...', true), '')` and cast to the referenced column type. Use `primaryKeySql` for configurable Auth keys.
 - Specify explicit `roles: ["authenticated"]` and `command` (`"select"`, `"insert"`, `"update"`, `"delete"`, or `"all"`).
 - Layer `type: "restrictive"` policies when narrowing rows inside an inherited permissive tenant policy (permissive policies combine with `OR`, whereas restrictive policies combine with `AND`).
 

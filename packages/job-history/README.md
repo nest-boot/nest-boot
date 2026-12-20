@@ -15,7 +15,7 @@ to attach additional class decorators to `JobResolver`). `JobHistoryModule` impo
 and does not depend on `@nest-boot/schedule`. Create the `job` table through standard
 application migrations, and import `JobHistoryModule` directly in any feature module that
 injects `JobService`.
-The application generates UUIDv7 IDs; `(queue, jobId)` identifies the source Redis job.
+History IDs default to UUIDv7. Configure them with `JobHistoryModule.forRoot({ primaryKey })`. `(queue, jobId)` identifies the source Redis job.
 
 All registered business queues synchronize to the `job` table. Call `JobHistoryModule.forFeature` in the business module that provides the job. In this example, `ReportModule` belongs to the application. Visibility matches the exact Redis queue and job name together. Include `userId` or `workspaceId` in the payload for the corresponding ownership scope.
 
@@ -61,7 +61,7 @@ GraphQL exposes `id`, `queue`, `name`, `status`, finite numeric `progress`,
 `createdAt`, `startedAt` and `finishedAt`. Other progress values return null.
 Payloads, results, errors, native job IDs and event versions remain private.
 Connections support queue, name, status and creation-time filters. CREATED_AT is
-the only selectable sort key and defaults to descending; UUID breaks timestamp
+the only selectable sort key and defaults to descending. The history ID breaks timestamp
 ties internally. User/workspace expression indexes and a partial system index
 support these scoped cursor reads.
 
@@ -91,7 +91,7 @@ The built-in JobQueue handles `sync` and `cleanup`. One shared BullMQ scheduler 
 the `job` queue runs cleanup daily at 00:00 UTC. Cleanup deletes records inactive
 for more than 30 days in guarded batches of 1000, regardless of status. Records
 without an applied event use `createdAt`. Redis jobs remain intact; later events
-recreate deleted records with a new UUID. Cleanup requires the Job Worker.
+recreate deleted records with a new ID. Cleanup requires the Job Worker.
 
 ## Tests
 
@@ -101,7 +101,7 @@ Unit tests sit beside their source files. End-to-end suites live in `test/`:
 - `job-queries`: synchronized Redis history through the GraphQL API.
 - `job.processor`: atomic event ordering and retention against PostgreSQL.
 - `job.service`: producer-only event forwarding without historical replay.
-- `job.entity`: schema, UUID primary keys, bigint columns and query indexes.
+- `job.entity`: schema, configurable primary keys, bigint columns and query indexes.
 - `job-history`: multiple application instances, deduplication, retries and shutdown.
 
 Build before running end-to-end tests because they import the package output:

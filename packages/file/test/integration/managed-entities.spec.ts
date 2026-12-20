@@ -134,6 +134,7 @@ it("registers user and workspace files, cascades references, and purges only orp
     note.user = ref(user);
 
     em.persist([workspace, user, workspaceFile, userFile, doc, note]);
+    await em.flush();
     await replaceFileReferences(em, doc, [workspaceFile.id]);
     await replaceFileReferences(em, note, [userFile.id]);
     await replaceFileReferences(em, user, [userFile.id]);
@@ -202,7 +203,7 @@ it("registers user and workspace files, cascades references, and purges only orp
   }
 });
 
-it("uses discovered owner, file and reference mappings for foreign keys, usage and cross-scope RLS policies", async () => {
+it("uses discovered owner, file and reference mappings for cleanup triggers, usage and cross-scope RLS policies", async () => {
   @Entity({ schema: "content" })
   class MeetingNote extends mixinWorkspace(BaseEntity) {}
 
@@ -245,7 +246,6 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
   const orm = await MikroORM.init({
     dbName: "memory://",
     ...mapping,
-    entities: [...mapping.entities, MeetingNote, UserDraft],
     namingStrategy: StorageNamingStrategy,
   });
   try {
@@ -467,7 +467,6 @@ it("supports user-only schema mapping without registering Workspace or Workspace
   const orm = await MikroORM.init({
     dbName: "memory://",
     ...mapping,
-    entities: [...mapping.entities, UserBookmark],
   });
   try {
     expect(orm.getMetadata().has(Workspace)).toBe(false);
@@ -552,7 +551,6 @@ it("classifies user owners with nullable workspace relations consistently across
   const orm = await MikroORM.init({
     dbName: "memory://",
     ...mapping,
-    entities: [...mapping.entities, UserNoteWithOptionalWorkspace],
   });
   try {
     await orm.em.execute("create role authenticated nologin");
@@ -621,7 +619,11 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
     const storage = app.get(FileStorageService);
     const workspace = em.create(Workspace, { name: "Uploads" });
     await em.flush();
-    const file = new WorkspaceFile();
+    const file = em.create(
+      WorkspaceFile,
+      {},
+      { partial: true, persist: false },
+    );
     await expect(
       files.createReadyFile(em, file, {
         data: "bytes",

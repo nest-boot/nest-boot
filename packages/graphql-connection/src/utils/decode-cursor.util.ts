@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import type { Cursor } from "../types/cursor.type.js";
 
-export const idCursor = z.strictObject({ id: z.uuid() });
+export const idCursor = z.strictObject({ id: z.string() });
 
 const timestamp = z
   .string()

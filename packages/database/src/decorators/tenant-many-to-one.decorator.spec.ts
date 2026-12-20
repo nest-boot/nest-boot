@@ -8,7 +8,7 @@ describe("TenantManyToOne", () => {
   @Entity()
   class ParentEntity extends BaseEntity {}
 
-  it("derives composite joinColumns, ownColumns, referencedColumnNames, and defaults", () => {
+  it("derives composite joinColumns, referencedColumnNames, and defaults", () => {
     @Entity()
     class ChildEntity extends BaseEntity {
       @TenantManyToOne(() => ParentEntity, {
@@ -28,8 +28,6 @@ describe("TenantManyToOne", () => {
       updateRule: "no action",
       joinColumns: ["workflow_state_id", "tenant_id"],
       referencedColumnNames: ["id", "tenant_id"],
-      ownColumns: ["workflow_state_id"],
-      columnTypes: ["uuid", "uuid"],
     });
   });
 
@@ -51,8 +49,6 @@ describe("TenantManyToOne", () => {
       ref: true,
       joinColumns: ["state_id", "org_id"],
       referencedColumnNames: ["id", "org_id"],
-      ownColumns: ["state_id"],
-      columnTypes: ["uuid", "uuid"],
       foreignKeyName: "custom_fk",
     });
   });

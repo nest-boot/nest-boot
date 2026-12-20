@@ -23,7 +23,6 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { z } from "zod";
 
 import { CUSTOM_FIELD_OWNERS } from "../custom-field.constants.js";
 import type { CreateCustomFieldDefinitionInput } from "../dtos/create-custom-field-definition.input.js";
@@ -99,7 +98,7 @@ export class CustomFieldService {
     return this.customFieldDefinitionRepository.findOne(
       {
         workspace: this.workspace.id,
-        id: parseCustomFieldInput(z.uuid(), id),
+        id,
       },
       lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : {},
     );
@@ -306,9 +305,8 @@ export class CustomFieldService {
     );
     const touched = new Set<CustomFieldDefinition>();
     for (const { key, definitionId, value } of validatedChanges) {
-      const d = definitionId
-        ? byId.get(definitionId.toLowerCase())
-        : byKey.get(key ?? "");
+      const d =
+        definitionId != null ? byId.get(definitionId) : byKey.get(key ?? "");
       if (!d || touched.has(d)) {
         throw new BadRequestException("Unknown or repeated custom field");
       }
