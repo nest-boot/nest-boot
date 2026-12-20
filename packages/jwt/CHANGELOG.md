@@ -1,5 +1,24 @@
 # @nest-boot/jwt
 
+## 8.3.1
+
+### Patch Changes
+
+- ab4628f: Align datetime columns with JavaScript `Date` precision so cursor pagination preserves timestamp boundaries. The recommended `nest-boot/database-entity-property-datetime-precision` rule adds missing `length: 3` and reports higher precision without changing it.
+  
+  Generate and review a migration for existing tables. Reducing timestamp precision rounds sub-millisecond values and can introduce ties.
+- Updated dependencies [341e185]
+- Updated dependencies [efdfd52]
+- Updated dependencies [62f5fd1]
+- Updated dependencies [d06d67c]
+- Updated dependencies [d06d67c]
+- Updated dependencies [341e185]
+- Updated dependencies [a5766eb]
+- Updated dependencies [6d5162f]
+  - @nest-boot/database@8.9.0
+  - @nest-boot/config@8.4.0
+  - @nest-boot/crypt@8.3.0
+
 ## 8.3.0
 
 ### Minor Changes

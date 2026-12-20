@@ -1,5 +1,21 @@
 # @nest-boot/command
 
+## 8.6.0
+
+### Minor Changes
+
+- 1fbbe58: Use `ConfigService.isProduction` to choose the CLI entry. The CLI now reads the working directory’s optional `.env` before selecting an entry. Call `runCli()` without arguments. The `RunCliOptions` type and its `cwd` and `production` options have been removed. Set `NODE_ENV=production` to prefer `dist/cli.js`. To target another application, run `pnpm --dir path/to/app exec nb`.
+- 341e185: Raise the minimum supported NestJS version to 12.6.0. Applications using NestJS 12.0 through 12.5 should upgrade `@nestjs/common` and `@nestjs/core` together within the NestJS 12 release line.
+
+### Patch Changes
+
+- Updated dependencies [efdfd52]
+- Updated dependencies [62f5fd1]
+- Updated dependencies [341e185]
+- Updated dependencies [6d5162f]
+  - @nest-boot/config@8.4.0
+  - @nest-boot/request-context@8.5.0
+
 ## 8.5.0
 
 ### Minor Changes

@@ -1,5 +1,27 @@
 # @nest-boot/mastra
 
+## 8.5.0
+
+### Minor Changes
+
+- 341e185: Align minimum peer versions across Nest Boot packages. Where declared, the new minimums are MikroORM 7.2.13 (core, decorators and SQL), Express 5.3.0, GraphQL.js 17.1.0, ioredis 5.3.2 and Zod 4.2.0. The NestJS adapter for MikroORM keeps its own version range.
+
+### Patch Changes
+
+- Updated dependencies [341e185]
+- Updated dependencies [dd003ce]
+- Updated dependencies [efdfd52]
+- Updated dependencies [ab4628f]
+- Updated dependencies [62f5fd1]
+- Updated dependencies [250a3c1]
+- Updated dependencies [dd003ce]
+- Updated dependencies [d06d67c]
+- Updated dependencies [dd003ce]
+- Updated dependencies [341e185]
+- Updated dependencies [6d5162f]
+  - @nest-boot/auth@8.12.0
+  - @nest-boot/config@8.4.0
+
 ## 8.4.0
 
 ### Minor Changes

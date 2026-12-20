@@ -1,5 +1,14 @@
 # @nest-boot/config
 
+## 8.4.0
+
+### Minor Changes
+
+- efdfd52: Expose `isProduction`, `isDevelopment`, `isTesting` and `isDebug` on the injected service and on `ConfigService`. Empty or unset `NODE_ENV` counts as development. Only `NODE_ENV=testing` enables `isTesting`. The debug flag reads `getBoolean("DEBUG", false)`, so `DEBUG=true`, `DEBUG=TRUE` and `DEBUG=1` all enable it.
+- 62f5fd1: Enable `ConfigService.isDebug` only when `DEBUG` parses as true. It defaults to false even outside production. GraphQL uses `!configService.isProduction` for its `debug`, `graphiql` and `introspection` defaults. Applications that used `DEBUG` to change those defaults should set the corresponding module options explicitly.
+- 341e185: Raise the minimum supported NestJS version to 12.6.0. Applications using NestJS 12.0 through 12.5 should upgrade `@nestjs/common` and `@nestjs/core` together within the NestJS 12 release line.
+- 6d5162f: Read finite numbers and booleans through `getNumber`, `getBoolean`, `getNumberOrThrow` and `getBooleanOrThrow` on ConfigService or the injected instance. Numeric and boolean readers ignore surrounding whitespace. Boolean readers accept `true` and `false` in any letter case, plus `1` and `0`. Missing or invalid settings use the supplied fallback. Without a fallback the optional methods return `undefined` and the required methods throw a `TypeError`.
+
 ## 8.3.0
 
 ### Minor Changes
