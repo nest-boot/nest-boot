@@ -198,7 +198,17 @@ it("keeps the invocation cost when a nullable list returns no rows", () => {
   expect(measureFieldCost({ field: rows, args: {}, result: null }, false)).toBe(
     2,
   );
+  expect(measureFieldCost({ field: page, args: {}, result: null }, false)).toBe(
+    2,
+  );
   expect(
     measureFieldCost({ field: page, args: {}, result: { items: null } }, false),
   ).toBe(2);
+});
+
+it("leaves non-array iterables unmeasured", () => {
+  const { rows: field } = fixture(3, { assumedSize: 4 });
+  expect(
+    measureFieldCost({ field, args: {}, result: new Set([{}]) }, false),
+  ).toBeUndefined();
 });

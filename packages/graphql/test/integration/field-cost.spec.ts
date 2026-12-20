@@ -5,9 +5,11 @@ import {
   GraphQLModule,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
+  InterfaceType,
   IntersectionType,
   ObjectType,
   Query,
+  ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
 import { Test } from "@nestjs/testing";
@@ -127,6 +129,72 @@ describe("GraphQLSchemaFactory.create", () => {
     expect(
       schema.getQueryType()?.getFields().book.extensions.cost,
     ).toBeUndefined();
+  });
+
+  it("inherits interface resolver pricing and overrides cost and list size independently", async () => {
+    @InterfaceType()
+    abstract class Catalog {
+      @Field(() => [PricedBook])
+      books!: PricedBook[];
+    }
+
+    @ObjectType({ implements: [Catalog] })
+    class Shelf {
+      @Field(() => [PricedBook])
+      books!: PricedBook[];
+
+      @Field(() => [PricedBook], { cost: 3, listSize: { assumedSize: 2 } })
+      featured!: PricedBook[];
+
+      @Field(() => [PricedBook], { cost: 6, listSize: { assumedSize: 8 } })
+      recent!: PricedBook[];
+    }
+
+    @Resolver(() => Catalog)
+    class CatalogResolver {
+      @ResolveField(() => [PricedBook], {
+        cost: 4,
+        listSize: { assumedSize: 5 },
+      })
+      books() {
+        return [];
+      }
+    }
+
+    @Resolver(() => Shelf)
+    class ShelfResolver {
+      @Query(() => Shelf)
+      shelf() {
+        return new Shelf();
+      }
+
+      @ResolveField(() => [PricedBook], { cost: 7 })
+      featured() {
+        return [];
+      }
+
+      @ResolveField(() => [PricedBook], { listSize: { assumedSize: 1 } })
+      recent() {
+        return [];
+      }
+    }
+
+    const schema = await factory.create([CatalogResolver, ShelfResolver]);
+    const shelf = schema.getType("Shelf");
+    assert(isObjectType(shelf));
+    const { books, featured, recent } = shelf.getFields();
+    expect(books.extensions).toMatchObject({
+      cost: 4,
+      listSize: { assumedSize: 5 },
+    });
+    expect(featured.extensions).toMatchObject({
+      cost: 7,
+      listSize: { assumedSize: 2 },
+    });
+    expect(recent.extensions).toMatchObject({
+      cost: 6,
+      listSize: { assumedSize: 1 },
+    });
   });
 
   it("inherits the nearest object cost across an undecorated base class", async () => {

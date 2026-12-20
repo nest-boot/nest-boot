@@ -63,11 +63,13 @@ class CounterResolver {
 }
 
 describe("subscription cost", () => {
+  const getId = vi.fn(() => "client");
   const driver = new MemoryGraphQLRateLimitDriver();
   const adjust = vi.spyOn(driver, "adjust");
   let app: INestApplication;
   beforeEach(() => {
     driver.close();
+    getId.mockClear();
     adjust.mockClear();
   });
 
@@ -77,6 +79,7 @@ describe("subscription cost", () => {
         GraphQLModule.forRoot({ autoSchemaFile: true }),
         GraphQLRateLimitModule.forRoot({
           driver,
+          getId,
           defaultCost: 5,
           maxCost: 10,
           maximumAvailable: 10,
@@ -151,6 +154,7 @@ describe("subscription cost", () => {
         },
         { data: { changed: 4 }, extensions: { cost: cost(0) } },
       ]);
+      expect(getId).toHaveBeenCalledTimes(events.length);
       expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([
         -5, -5, -5, -5,
       ]);
