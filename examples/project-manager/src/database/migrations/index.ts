@@ -2,9 +2,11 @@
 import { Migration00000000000000 } from './Migration00000000000000.js';
 import { Migration20261214093858 } from './Migration20261214093858.js';
 import { Migration20261215024256 } from './Migration20261215024256.js';
+import { Migration20261220063346 } from './Migration20261220063346.js';
 
 export const migrations = [
   Migration00000000000000,
   Migration20261214093858,
   Migration20261215024256,
+  Migration20261220063346,
 ];

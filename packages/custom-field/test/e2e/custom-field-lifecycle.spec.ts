@@ -37,7 +37,7 @@ class Issue extends mixinCustomFields(BaseEntity) {
   @ManyToOne(() => Workspace, { ref: true })
   workspace!: Ref<Workspace>;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   deletedAt: Date | null = null;
 }
 

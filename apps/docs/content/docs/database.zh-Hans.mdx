@@ -144,6 +144,7 @@ export class AppModule {}
 - **必填且无初始值的列**：使用确定赋值断言 `!`（例如 `title!: string`）。
 - **带默认值或初始值的非空列**：使用 `Opt<T>` 包装，使 `repository.create(...)` 将其识别为可选入参（例如 `priority: Opt<IssuePriority> = IssuePriority.MEDIUM`）。
 - **可空列**：声明为 `T | null = null`（切勿写成 `Opt<T> | null`），并在 `@Property` 与 `@Field` 上同时声明 `nullable: true`。
+- **日期时间列** 使用 `@Property({ type: t.datetime, length: 3 })` 与 JavaScript `Date` 的毫秒精度对齐。ESLint 会补全缺失的 `length`，保留 0 到 3 的显式配置，对更高精度只报错。已有表需要迁移，降低精度会对已有值进行舍入，应用前请检查数据和唯一约束。
 - **对一关联（`@ManyToOne` / `@OneToOne`）**：必须开启 `{ ref: true }` 并将属性类型声明为 `Ref<Target>`（或 `Ref<Target> | null`）。通过 `Ref<T>` 可以在不触发隐式懒加载查询的前提下同步读取外键 ID（`issue.project?.id`），并在 GraphQL 字段解析器中通过 `await issue.project.load({ dataloader: true })` 实现无 N+1 的批量加载。
 
 ```typescript title="src/app/issue/enums/issue-priority.enum.ts"

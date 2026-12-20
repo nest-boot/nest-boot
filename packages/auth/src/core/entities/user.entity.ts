@@ -137,7 +137,7 @@ export class User extends BaseEntity {
   banReason?: string | null = null;
 
   /** Time when the current ban expires; `null` means it is permanent. */
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   @Field(() => Date, {
     nullable: true,
     description:

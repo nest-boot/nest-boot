@@ -16,7 +16,7 @@ TypeScript types are erased at compile time, and `reflect-metadata` cannot prese
 
 See [database-entity-property-opt](database-entity-property-opt.md) for optional inputs to `em.create()`.
 
-MikroORM 7 hydrates `t.date` and `t.time` columns as `string` values. When storing an exact instant in time, declare `dueAt: Date | null = null` with `@Property({ type: t.datetime, nullable: true })`.
+MikroORM 7 hydrates `t.date` and `t.time` columns as `string` values. When storing an exact instant in time, declare `dueAt: Date | null = null` with `@Property({ type: t.datetime, length: 3, nullable: true })`.
 
 `@EncryptedProperty()` is restricted to properties whose non-nullish type is string-compatible (`string`, string literal unions, template literal types, string enums, or `Opt<string>`). The rule infers the owning entity generic automatically, aligns `nullable`, and removes managed `type`, `columnType`, `columnTypes`, and `length` options. Explicit `EncryptedType` (or `new EncryptedType(...)`) from `@nest-boot/database-crypt` configured inside `@Property` is likewise recognized as a valid string column type.
 

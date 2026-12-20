@@ -17,6 +17,6 @@ export class Jwk extends BaseEntity {
   privateKey!: string;
 
   /** When this key stops signing new tokens. */
-  @Property({ type: t.datetime })
+  @Property({ type: t.datetime, length: 3 })
   expiresAt!: Date;
 }

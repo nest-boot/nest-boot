@@ -49,7 +49,7 @@ const BookSchema = new EntitySchema({
   extends: BaseEntity,
   properties: {
     title: { type: "string" },
-    lastUsedAt: { type: "Date", nullable: true },
+    lastUsedAt: { type: "Date", length: 3, nullable: true },
   },
 });
 
@@ -655,19 +655,17 @@ describe("GraphQL connection and official SQL driver integration", () => {
     expect(empty.edges).toEqual([]);
   });
 
-  it("paginates null sort values across ASC/DESC and forward/backward cursors", async () => {
+  it("paginates millisecond ties and nulls across ASC/DESC and forward/backward cursors", async () => {
     const em = sharedOrm.em.fork();
     await em.insertMany(ConnectionBook, [
       {
         id: fixtureId(1),
         title: "First",
-        lastUsedAt: new Date("2026-01-01"),
       },
       { id: fixtureId(2), title: "Unused", lastUsedAt: null },
       {
         id: fixtureId(3),
         title: "Same date",
-        lastUsedAt: new Date("2026-01-01"),
       },
       {
         id: fixtureId(4),
@@ -676,6 +674,13 @@ describe("GraphQL connection and official SQL driver integration", () => {
       },
       { id: fixtureId(5), title: "Also unused", lastUsedAt: null },
     ]);
+    // Bypass JS Date so PostgreSQL receives the sub-millisecond fraction.
+    await em
+      .getConnection()
+      .execute(
+        "update connection_book set last_used_at = '2026-01-01T00:00:00.000123Z' where id in (?, ?)",
+        [fixtureId(1), fixtureId(3)],
+      );
     const { Connection } = new ConnectionBuilder(ConnectionBook)
       .addField({
         field: "last_used_at",

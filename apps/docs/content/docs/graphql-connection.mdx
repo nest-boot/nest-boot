@@ -308,3 +308,4 @@ Setting `sortable: true` on `.addField({ field: "created_at", ... })` adds an up
 - The generated `orderBy` argument includes `ID` by default. Setting `sortable: false` on `id` hides this option. When there are no other sortable fields, the schema omits `orderBy` and the connection still paginates by descending ID.
 - For a to-one relation, use a string path such as `replacement: "author.name"` with `sortable: true`. Cursor creation reads the populated value through MikroORM `Ref` wrappers without issuing per-row queries. A replacement callback can only filter records.
 - For a non-unique sort key, the cursor stores the sort value and the row ID. The ID breaks ties in the same direction as the primary sort key.
+- When sorting by a JavaScript `Date`, keep the database column at millisecond precision or coarser, e.g. `timestamptz(3)`. A cursor loses sub-millisecond digits and can return the same row again. Check both the entity mapping and the deployed column.

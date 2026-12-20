@@ -46,6 +46,6 @@ export class IssueStatus extends mixinPosition(mixinWorkspace(BaseEntity)) {
     description:
       'When the issue status was archived, in UTC. Null while the issue status is active.',
   })
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   archivedAt: Date | null = null;
 }

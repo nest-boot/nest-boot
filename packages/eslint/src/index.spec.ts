@@ -20,6 +20,7 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(typeof nestBoot.meta.version).toBe("string");
     expect(Object.keys(nestBoot.rules).sort()).toEqual([
       "database-entity-property-config-from-types",
+      "database-entity-property-datetime-precision",
       "database-entity-property-definite-assignment",
       "database-entity-property-no-spread",
       "database-entity-property-opt",
@@ -49,6 +50,7 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(recommendedEntry.plugins).toEqual({ "nest-boot": nestBoot });
     expect(recommendedEntry.rules).toEqual({
       "nest-boot/database-entity-property-config-from-types": "error",
+      "nest-boot/database-entity-property-datetime-precision": "error",
       "nest-boot/database-entity-property-definite-assignment": "error",
       "nest-boot/database-entity-property-no-spread": "error",
       "nest-boot/database-entity-property-opt": "error",

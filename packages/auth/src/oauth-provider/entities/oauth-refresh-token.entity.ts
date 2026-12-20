@@ -55,22 +55,22 @@ export class OAuthRefreshToken extends BaseEntity {
   @Property({ type: t.array, nullable: true })
   requestedUserInfoClaims?: string[] | null;
 
-  @Property({ type: t.datetime })
+  @Property({ type: t.datetime, length: 3 })
   expiresAt!: Date;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   revoked?: Date | null;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   rotatedAt?: Date | null;
 
   @Property({ type: t.text, nullable: true })
   rotationReplayResponse?: string | null;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   rotationReplayExpiresAt?: Date | null;
 
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   authTime?: Date | null;
 
   @Property({ type: t.json, nullable: true })

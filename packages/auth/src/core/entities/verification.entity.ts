@@ -24,6 +24,6 @@ export class Verification extends BaseEntity {
   value!: string;
 
   /** Timestamp when this verification expires. */
-  @Property({ type: t.datetime })
+  @Property({ type: t.datetime, length: 3 })
   expiresAt!: Date;
 }

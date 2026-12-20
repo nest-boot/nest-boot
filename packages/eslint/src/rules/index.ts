@@ -2,6 +2,7 @@ import type { TSESLint } from "@typescript-eslint/utils";
 
 import type { PluginDocs } from "../utils/createRule.js";
 import databaseEntityPropertyConfigFromTypes from "./database-entity-property-config-from-types.js";
+import databaseEntityPropertyDatetimePrecision from "./database-entity-property-datetime-precision.js";
 import databaseEntityPropertyDefiniteAssignment from "./database-entity-property-definite-assignment.js";
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
 import databaseEntityPropertyOpt from "./database-entity-property-opt.js";
@@ -27,6 +28,8 @@ export const rules: Record<
 > = {
   "database-entity-property-config-from-types":
     databaseEntityPropertyConfigFromTypes,
+  "database-entity-property-datetime-precision":
+    databaseEntityPropertyDatetimePrecision,
   "database-entity-property-definite-assignment":
     databaseEntityPropertyDefiniteAssignment,
   "database-entity-property-no-spread": databaseEntityPropertyNoSpread,

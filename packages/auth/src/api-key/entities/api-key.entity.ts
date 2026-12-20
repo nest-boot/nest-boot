@@ -186,11 +186,11 @@ export class ApiKey extends BaseApiKey {
   key!: string;
 
   /** Timestamp of the latest management change; unaffected by credential usage tracking. */
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   lastModifiedAt: Date | null = null;
 
   /** Permanent revocation timestamp; null means the key has not been revoked. */
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   revokedAt: Date | null = null;
 
   /** Operations that this API key may perform. */
@@ -198,10 +198,10 @@ export class ApiKey extends BaseApiKey {
   permissions: Opt<string[]> = [];
 
   /** Last successful usage timestamp. */
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   lastUsedAt?: Date | null = null;
 
   /** Expiration timestamp; `null` means the key does not expire. */
-  @Property({ type: t.datetime, nullable: true })
+  @Property({ type: t.datetime, length: 3, nullable: true })
   expiresAt?: Date | null = null;
 }
