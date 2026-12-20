@@ -1,6 +1,6 @@
 # nest-boot/database-entity-property-config-from-types
 
-📝 Enforce @Property and @Enum decorator configuration from TypeScript types and require Opt<T> on initialized properties.
+📝 Enforce @Property and @Enum decorator configuration from TypeScript types.
 
 🔧 This rule is automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/latest/user-guide/command-line-interface#--fix).
 
@@ -8,13 +8,13 @@
 
 <!-- end auto-generated rule header -->
 
-Derives and aligns `@Property`, `@PrimaryKey`, `@Enum`, `@EncryptedProperty`, and `@SearchableProperty` decorator options on MikroORM `@Entity()` classes directly from TypeScript property types as the single source of truth, and requires `Opt<T>` on non-nullable properties with default initializers.
+Derives and aligns `@Property`, `@PrimaryKey`, `@Enum`, `@EncryptedProperty`, and `@SearchableProperty` decorator options on MikroORM `@Entity()` classes directly from TypeScript property types as the single source of truth.
 
 ## Rationale
 
 TypeScript types are erased at compile time, and `reflect-metadata` cannot preserve union types, array element types, or nullability. This rule deterministically synchronizes TypeScript property types with MikroORM runtime decorators at lint time—preventing silent drift between TypeScript annotations, database column types, and `NOT NULL` constraints—and automatically adds or updates decorators and runtime imports via `eslint --fix`.
 
-Nullable properties are already optional in MikroORM's `em.create()` input types. Declare calendar-date fields such as `dueDate: string | null = null` with `@Property({ type: t.date, nullable: true })`. Wrapping nullable fields as `Opt<string> | null` is redundant, and `Opt<string | null>` drops `null` under strict mode; the rule autofixes both forms. Non-nullable properties with default initializers continue to use `Opt<T>`.
+See [database-entity-property-opt](database-entity-property-opt.md) for optional inputs to `em.create()`.
 
 MikroORM 7 hydrates `t.date` and `t.time` columns as `string` values. When storing an exact instant in time, declare `dueAt: Date | null = null` with `@Property({ type: t.datetime, nullable: true })`.
 
@@ -41,16 +41,13 @@ class User {
 
   @Property()
   role!: Role;
-
-  @Property({ type: t.boolean })
-  isActive: boolean = true;
 }
 ```
 
 ### Correct
 
 ```ts
-import { type Opt, t } from "@mikro-orm/core";
+import { t } from "@mikro-orm/core";
 import { Entity, Enum, Property } from "@mikro-orm/decorators/legacy";
 
 enum Role {
@@ -68,8 +65,5 @@ class User {
 
   @Enum({ items: () => Role })
   role!: Role;
-
-  @Property({ type: t.boolean })
-  isActive: Opt<boolean> = true;
 }
 ```

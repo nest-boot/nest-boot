@@ -13,12 +13,12 @@ import type {
 import { isTypeFlagSet } from "ts-api-utils";
 import * as ts from "typescript";
 
-import { ensureNamedImportFixes } from "../../utils/import-fixes.js";
+import { ensureNamedImportFixes } from "../import-fixes.js";
 import {
   getImportedName,
   getLocalImportBinding,
   hasNamedImport,
-} from "../../utils/imports.js";
+} from "../imports.js";
 
 /** Call-expression decorator AST node. */
 export type CallDecorator = TSESTree.Decorator & {
@@ -174,7 +174,7 @@ export interface ManagedPropertyEditPlan {
   replacementObjectText?: string;
 }
 
-/** Shared per-file analysis context for `database-entity-property-config-from-types`. */
+/** Shared per-file context for entity property rules. */
 export interface EntityPropertyContext {
   source: Readonly<SourceCode>;
   filename: string;
@@ -454,27 +454,4 @@ export function evaluateManagedPropertyOptions(
     replacementObjectText:
       options.length === 0 ? "{}" : `{ ${options.join(", ")} }`,
   };
-}
-
-/**
- * Formats the inner type text replacing a redundant `Opt<T>` wrapper inside a union.
- * @param source - ESLint source code.
- * @param inner - Inner type argument node of `Opt<T>`.
- * @param memberCount - Total number of union members in the annotation.
- * @returns Replacement type text, parenthesized when required by union precedence.
- */
-export function formatRedundantOptReplacement(
-  source: Readonly<SourceCode>,
-  inner: TSESTree.TypeNode,
-  memberCount: number,
-): string {
-  const text = source.getText(inner);
-  const needsParens =
-    memberCount > 1 &&
-    [
-      AST_NODE_TYPES.TSFunctionType,
-      AST_NODE_TYPES.TSConstructorType,
-      AST_NODE_TYPES.TSConditionalType,
-    ].some((kind) => kind === inner.type);
-  return needsParens ? `(${text})` : text;
 }

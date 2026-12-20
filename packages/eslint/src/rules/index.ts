@@ -4,6 +4,7 @@ import type { PluginDocs } from "../utils/createRule.js";
 import databaseEntityPropertyConfigFromTypes from "./database-entity-property-config-from-types.js";
 import databaseEntityPropertyDefiniteAssignment from "./database-entity-property-definite-assignment.js";
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
+import databaseEntityPropertyOpt from "./database-entity-property-opt.js";
 import databaseNoRedundantModuleImport from "./database-no-redundant-module-import.js";
 import databaseNoRepositoryLookup from "./database-no-repository-lookup.js";
 import databaseNoSessionContextMutation from "./database-no-session-context-mutation.js";
@@ -29,6 +30,7 @@ export const rules: Record<
   "database-entity-property-definite-assignment":
     databaseEntityPropertyDefiniteAssignment,
   "database-entity-property-no-spread": databaseEntityPropertyNoSpread,
+  "database-entity-property-opt": databaseEntityPropertyOpt,
   "database-no-redundant-module-import": databaseNoRedundantModuleImport,
   "database-no-repository-lookup": databaseNoRepositoryLookup,
   "database-no-session-context-mutation": databaseNoSessionContextMutation,

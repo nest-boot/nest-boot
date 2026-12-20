@@ -6,7 +6,7 @@ import {
 import { isTypeFlagSet, unionConstituents } from "ts-api-utils";
 import * as ts from "typescript";
 
-import { getImportedName } from "../../utils/imports.js";
+import { getImportedName } from "../imports.js";
 import {
   type ColumnTypeSpec,
   CRYPT_MODULE,

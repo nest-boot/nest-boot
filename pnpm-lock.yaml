@@ -1454,6 +1454,9 @@ importers:
       eslint-doc-generator:
         specifier: ^3.7.1
         version: 3.7.1(eslint@9.39.3(jiti@2.7.0))(typescript@6.0.3)
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
       graphql-type-json:
         specifier: 0.3.2
         version: 0.3.2(graphql@17.1.0)

@@ -254,33 +254,6 @@ import { Entity, Property } from "@mikro-orm/decorators/legacy";
       };
     }),
 
-    ...[
-      [
-        "@Property({ type: t.date, nullable: true })",
-        "Marker<string> | null",
-        "string | null",
-      ],
-      [
-        "@Property({ type: t.date, nullable: true })",
-        "Marker<string | null>",
-        "string | null",
-      ],
-      [
-        "@ManyToOne(() => Item, { ref: true, nullable: true })",
-        "Marker<Ref<Item>> | null",
-        "Ref<Item> | null",
-      ],
-    ].map(([decorator, before, after]) => {
-      const code = `import { t, type Opt as Marker, type Ref } from "@mikro-orm/core";
-import { Entity, Property, ManyToOne } from "@mikro-orm/decorators/legacy";
-@Entity() class Item { ${decorator} value: ${before} = null; }`;
-      return {
-        code,
-        output: code.replace(before, after),
-        errors: [{ messageId: "redundantNullableOpt" as const }],
-      };
-    }),
-
     {
       code: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { t } from "@mikro-orm/core";
@@ -473,23 +446,6 @@ const extras = { hidden: false };
       errors: [{ messageId: "alignSearchablePropertyOptions" }],
     },
     {
-      code: `import { Entity } from "@mikro-orm/decorators/legacy";
-import { SearchableProperty } from "@nest-boot/database";
-import type { Opt } from "@mikro-orm/core";
-@Entity() class Book {
-  @SearchableProperty({ properties: "search" })
-  search: string = "initial";
-}`,
-      output: `import { Entity } from "@mikro-orm/decorators/legacy";
-import { SearchableProperty } from "@nest-boot/database";
-import type { Opt } from "@mikro-orm/core";
-@Entity() class Book {
-  @SearchableProperty({ properties: "search" })
-  search: Opt<string> = "initial";
-}`,
-      errors: [{ messageId: "useOptTypeForInitializedProperty" }],
-    },
-    {
       code: `import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { FullTextType } from "@mikro-orm/postgresql";
 import { onFullTextCreate, onFullTextUpdate } from "@nest-boot/database";
@@ -568,29 +524,6 @@ class Book {
         }
       `,
       errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
-    },
-    // Has initializer but not using Opt<T>
-    {
-      code: /* typescript */ `
-        import { Entity, Property } from "@mikro-orm/decorators/legacy";
-
-        @Entity()
-        class User {
-          @Property({ type: t.boolean })
-          isActive: boolean = false;
-        }
-      `,
-      output: /* typescript */ `
-        import { Opt } from "@mikro-orm/core";
-        import { Entity, Property } from "@mikro-orm/decorators/legacy";
-
-        @Entity()
-        class User {
-          @Property({ type: t.boolean })
-          isActive: Opt<boolean> = false;
-        }
-      `,
-      errors: [{ messageId: "useOptTypeForInitializedProperty" }],
     },
     // Empty @Property() should add type: t.boolean
     {
@@ -693,138 +626,19 @@ class User {
 }`,
       errors: [{ messageId: "alignPropertyDecoratorWithTsType" }],
     },
-    // Literal initializers without annotations should add Opt<T> and align @Property
-    {
-      code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property()
-  enabled = true;
-}`,
-      output: [
-        /* typescript */ `import { t } from "@mikro-orm/core";
+    ...[
+      ["true", "boolean"],
+      ["1", "float"],
+      ['"hello"', "string"],
+    ].map(([value, column]) => {
+      const code = `import { t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.boolean })
-  enabled = true;
-}`,
-        /* typescript */ `import { t, Opt } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.boolean })
-  enabled: Opt<boolean> = true;
-}`,
-      ],
-      errors: [
-        { messageId: "useOptTypeForInitializedProperty" },
-        { messageId: "alignPropertyDecoratorWithTsType" },
-      ],
-    },
-    // Number literal initializers without annotations should infer Opt<number>
-    {
-      code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property()
-  score = 1;
-}`,
-      output: [
-        /* typescript */ `import { t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.float })
-  score = 1;
-}`,
-        /* typescript */ `import { t, Opt } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.float })
-  score: Opt<number> = 1;
-}`,
-      ],
-      errors: [
-        { messageId: "useOptTypeForInitializedProperty" },
-        { messageId: "alignPropertyDecoratorWithTsType" },
-      ],
-    },
-    // String literal initializers without annotations should infer Opt<string>
-    {
-      code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property()
-  title = "hello";
-}`,
-      output: [
-        /* typescript */ `import { t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.string })
-  title = "hello";
-}`,
-        /* typescript */ `import { t, Opt } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.string })
-  title: Opt<string> = "hello";
-}`,
-      ],
-      errors: [
-        { messageId: "useOptTypeForInitializedProperty" },
-        { messageId: "alignPropertyDecoratorWithTsType" },
-      ],
-    },
-    // Opt import should be inserted when there is no @mikro-orm/core import
-    {
-      code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property()
-  enabled: boolean = true;
-}`,
-      output: [
-        /* typescript */ `import { t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.boolean })
-  enabled: boolean = true;
-}`,
-        /* typescript */ `import { t, Opt } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.boolean })
-  enabled: Opt<boolean> = true;
-}`,
-      ],
-      errors: [
-        { messageId: "useOptTypeForInitializedProperty" },
-        { messageId: "alignPropertyDecoratorWithTsType" },
-      ],
-    },
-    // Opt import should be inserted into multiline @mikro-orm/core imports
-    {
-      code: /* typescript */ `import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.boolean })
-  enabled: boolean = true;
-}`,
-      output: /* typescript */ `import { Opt } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
-@Entity()
-class User {
-  @Property({ type: t.boolean })
-  enabled: Opt<boolean> = true;
-}`,
-      errors: [{ messageId: "useOptTypeForInitializedProperty" }],
-    },
+@Entity() class Item { @Property() value = ${value}; }`;
+      return {
+        code,
+        output: code.replace("@Property()", `@Property({ type: t.${column} })`),
+        errors: [{ messageId: "alignPropertyDecoratorWithTsType" as const }],
+      };
+    }),
   ],
 });
