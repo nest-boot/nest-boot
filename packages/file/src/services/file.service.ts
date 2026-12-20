@@ -8,7 +8,7 @@ import {
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { ApiKey, authorize, getAuthAbility, User } from "@nest-boot/auth";
-import type { IdOrEntity } from "@nest-boot/database";
+import { type IdOrEntity, nullOnInvalidId } from "@nest-boot/database";
 import {
   type ConnectionArgsInterface,
   type ConnectionInterface,
@@ -42,6 +42,16 @@ import { FileStorageService } from "./file-storage.service.js";
 interface ScopedFileConfig<TFile extends File> {
   subjectType: Type<TFile>;
   scopeWhere: FilterQuery<File>;
+}
+
+/**
+ * Converts a rejected key literal into the same client error as a non-string ID.
+ * @param error - Error from a scoped file lookup.
+ * @throws {BadRequestException} The database cannot represent the supplied ID.
+ */
+function invalidFileId(error: unknown): never {
+  nullOnInvalidId(error);
+  throw new BadRequestException("Invalid file ID");
 }
 
 @Injectable()
@@ -156,10 +166,12 @@ export class FileService {
       $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere],
     };
     this.requireAuthenticatedManager();
-    const file = await this.fileRepository.findOne(where, {
-      filters: { activeFile: false },
-      refresh: true,
-    });
+    const file = await this.fileRepository
+      .findOne(where, {
+        filters: { activeFile: false },
+        refresh: true,
+      })
+      .catch(invalidFileId);
     return file instanceof config.subjectType ? file : null;
   }
 
@@ -334,13 +346,15 @@ export class FileService {
     fileIdOrEntity: IdOrEntity<File>,
     action: "update" | "delete",
   ) {
-    const file = await this.fileRepository.findOne(
-      { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
-      {
-        filters: { activeFile: action === "update" },
-        lockMode: LockMode.PESSIMISTIC_WRITE,
-      },
-    );
+    const file = await this.fileRepository
+      .findOne(
+        { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
+        {
+          filters: { activeFile: action === "update" },
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        },
+      )
+      .catch(invalidFileId);
     if (!(file instanceof config.subjectType)) {
       throw new NotFoundException("File not found");
     }
