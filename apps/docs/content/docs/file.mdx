@@ -141,6 +141,21 @@ Place the file mixin above plain base classes and ORM-only mixins. If a plain ba
 
 When generating SDL directly with `GraphQLSchemaFactory.create()`, include `WorkspaceFileReferenceOwnerResolver` or `UserFileReferenceOwnerResolver` for the file scopes in that schema to include the pagination arguments.
 
+### Upgrading a database with no registered reference owners
+
+Without registered owners, you can store standalone files. The database rejects all rows in `file_reference`. Older schemas used `CHECK (false)`, which MikroORM could miss when comparing the live schema.
+
+If your database still has `file_reference_owner_type_check` defined as `CHECK (false)` and you still have no owners, replace the constraint once in a migration. If the generated migration only adds the constraint, replace that statement with the following SQL.
+
+```sql
+ALTER TABLE "file_reference"
+  DROP CONSTRAINT "file_reference_owner_type_check",
+  ADD CONSTRAINT "file_reference_owner_type_check"
+    CHECK ("owner_type" = ANY ('{}'::text[]));
+```
+
+Use your mapped table and column names. Skip this step for new databases and constraints that already list registered owners. After applying the migration, run `nb database schema update --dump` to verify that the constraint no longer appears in the diff.
+
 ## Upload & Ingestion Flows
 
 ### Direct-to-S3 Staged Browser Upload (3 Steps)
