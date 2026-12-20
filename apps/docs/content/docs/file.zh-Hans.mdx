@@ -141,6 +141,21 @@ export class CommentModule {}
 
 直接用 `GraphQLSchemaFactory.create()` 生成 SDL 时，将对应作用域的 `WorkspaceFileReferenceOwnerResolver` 或 `UserFileReferenceOwnerResolver` 加入 resolver 列表，以包含分页参数。
 
+### 升级未注册文件引用所有者的数据库
+
+未注册引用所有者时，可以独立保存文件，数据库会拒绝向 `file_reference` 写入任何记录。旧版使用 `CHECK (false)`，MikroORM 对比实际数据库结构时可能漏掉这条约束。
+
+如果数据库中的 `file_reference_owner_type_check` 仍为 `CHECK (false)`，且应用仍未注册任何引用所有者，请在迁移中一次性替换该约束。如果生成的迁移只包含添加约束的语句，请将该语句替换为以下 SQL。
+
+```sql
+ALTER TABLE "file_reference"
+  DROP CONSTRAINT "file_reference_owner_type_check",
+  ADD CONSTRAINT "file_reference_owner_type_check"
+    CHECK ("owner_type" = ANY ('{}'::text[]));
+```
+
+表名和列名以实际映射为准。新数据库和约束中已列出引用所有者的数据库可跳过此步骤。迁移后运行 `nb database schema update --dump`，确认差异中不再出现该约束。
+
 ## 文件上传与导入流程
 
 ### 浏览器直传 S3 三步暂存上传（Staged Upload）

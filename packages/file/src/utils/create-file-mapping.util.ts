@@ -60,11 +60,12 @@ export function createFileMapping(
           const relation = usage.properties[`owner${target.className}`];
           relation.generated = `(case when ${ownerType} = ${platform.quoteValue(target.tableName)} then ${ownerId} else null end) stored`;
         }
+        // PostgreSQL only lists checks that reference a column in constraint_column_usage.
         usage.checks.push({
           name: "file_reference_owner_type_check",
           expression: tables.length
             ? platform.getEnumCheckConstraintExpression(ownerTypeColumn, tables)
-            : "false",
+            : `${ownerType} = any ('{}'::text[])`,
         });
         // Recompute the dirty-checking metadata now that the owner columns are generated.
         usage.sync();
