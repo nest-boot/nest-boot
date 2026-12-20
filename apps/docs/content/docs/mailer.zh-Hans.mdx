@@ -96,7 +96,7 @@ export class AppModule {}
 
 ### 停机自动回收连接
 
-`MailerCoreModule` 实现了 NestJS 的 `OnApplicationShutdown` 生命周期钩子，会在应用或 CLI 命令退出时自动调用 `this.mailer.close()` 释放所有 SMTP 连接池套接字。在容器化生产部署中，请在 `src/main.ts` 中调用 `app.enableShutdownHooks()` 以确保收到 `SIGTERM` / `SIGINT` 信号时触发优雅关闭。
+`MailerCoreModule` 实现了 NestJS 的 `OnApplicationShutdown` 生命周期钩子，会在应用或 CLI 命令退出时自动调用 `this.mailer.close()` 释放所有 SMTP 连接池套接字。在容器化生产部署中，请在 [`createApp()`](/docs/vite) 中调用 `app.enableShutdownHooks()` 以确保收到 `SIGTERM` / `SIGINT` 信号时触发优雅关闭。
 
 ## 结合 `ViewModule` 渲染并发送 HTML 邮件
 

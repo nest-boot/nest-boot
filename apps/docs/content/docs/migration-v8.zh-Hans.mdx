@@ -37,6 +37,8 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 2. 继承 `@nest-boot/tsconfig/app.json`（或 `library.json`），启用 `"module": "nodenext"`、`"moduleResolution": "nodenext"` 与 `"target": "ES2023"`。
 3. 为所有相对导入与 `@/app/...` 导入显式补齐 `.js` 后缀，并重新生成 MikroORM 迁移与 GraphQL codegen。
 
+新建 Nest Express 应用推荐使用 [Vite](/docs/vite)。迁移构建工具时，将 HTTP 初始化配置移入导出的 `createApp()`，移除顶层的 `app.listen()`，启动脚本改为 `node dist/server.js`。[TanStack Start](/docs/tanstack-start) 全栈应用使用 `node dist/server/server.js`。库包可继续使用 `tsc` 构建。
+
 ## 3. 非全局单例核心模块与 `forRoot`
 
 所有 `@nest-boot/*` 模块均已移除 `@Global()` 与 `isGlobal` 选项：

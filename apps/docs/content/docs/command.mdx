@@ -39,27 +39,20 @@ await CommandFactory.run(AppModule, {
 
 For CLI-only features, pass an array such as `await CommandFactory.run([AppModule, ReportModule])`. The array can contain both module classes and dynamic modules. All modules share one Nest application context.
 
-### 2. Add the `package.json` Script
+### 2. Run and build the CLI
 
-Expose the `nb` binary in your application's `package.json`:
+Add `"nb": "nb"` to the [quick start](/docs) scripts for the `pnpm nb` shorthand, or use `pnpm exec nb` directly. In an HTTP app using [`nestBoot()`](/docs/vite), `pnpm build` builds `src/cli.ts` alongside the server. CLI-only development needs Vite but does not need the HTTP plugin.
 
-```json title="package.json"
-{
-  "type": "module",
-  "scripts": {
-    "build": "nest build",
-    "nb": "nb",
-    "start": "node dist/main.js"
-  }
-}
+```bash
+pnpm exec nb --help
+pnpm build
+NODE_ENV=production node dist/cli.js --help
 ```
-
-When you run `pnpm exec nb` (or `pnpm nb`), `@nest-boot/command` locates and executes your project's CLI entry automatically:
 
 `nb` calls `runCli()` without arguments. It uses `ConfigService.isProduction` to choose the entry in the current working directory. The process environment takes precedence over that directory’s `.env` file. To target another application, run `pnpm --dir path/to/app exec nb`.
 
 - In development, `nb` prefers `src/cli.ts`. Install Vite in the application even when using a global `nb`. Vite resolves `compilerOptions.paths` aliases and transforms `import.meta.glob` without loading `vite.config.ts` or starting a dev server.
-- With `NODE_ENV=production`, `nb` prefers `dist/cli.js`. Node runs this entry without Vite. You can also run `node dist/cli.js` directly. If CLI code uses `import.meta.glob`, build it with Vite.
+- With `NODE_ENV=production`, `nb` prefers `dist/cli.js`. Node runs this entry without Vite. You can also run `node dist/cli.js` directly.
 
 Enable `experimentalDecorators` and `emitDecoratorMetadata` in the application tsconfig for Nest dependency injection. In either mode, `nb` tries the other entry only if the preferred file is missing. Use top-level `await` so Vite keeps the runner open until the command finishes, including any dynamic imports.
 

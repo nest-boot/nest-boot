@@ -59,6 +59,18 @@
         "Explains that both entry points share ConfigService.instance in the same process and that first access loads the working directory's optional .env",
         "Uses the test runner's existing DATABASE_URL and explains that .testing.env is ignored"
       ]
+    },
+    {
+      "id": 6,
+      "prompt": "准备新建一个 Nest Boot v8 的 Express API，开发时需要热重载，还要用同一个 AppModule 跑 CLI。先不做前端，生产环境只安装生产依赖。配置、入口和启动命令怎么写？",
+      "expected_output": "Scaffolds a standalone Nest Express application using Vite for development and builds, with a shared module and separate Node server and CLI entry points.",
+      "files": [],
+      "expectations": [
+        "Uses nestBoot() from @nest-boot/vite in vite.config.ts without requiring a frontend",
+        "Exports createApp() from src/main.ts and returns the configured app without calling init() or listen()",
+        "Shares AppModule with src/cli.ts through await CommandFactory.run(AppModule) and uses nb in development",
+        "Runs vite for development, vite build and tsc --noEmit for verification, then Node for dist/server.js and dist/cli.js with production dependencies"
+      ]
     }
   ]
 }

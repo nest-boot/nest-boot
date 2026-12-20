@@ -39,27 +39,20 @@ await CommandFactory.run(AppModule, {
 
 如果需要 CLI 专用模块，可以传入模块数组，例如 `await CommandFactory.run([AppModule, ReportModule])`。数组可以同时包含模块类和动态模块。所有模块共享同一个 Nest 应用上下文。
 
-### 2. 配置 `package.json` 脚本
+### 2. 运行与构建 CLI
 
-在应用的 `package.json` 中暴露 `nb` 命令入口：
+在[快速入门](/docs)的 `scripts` 中添加 `"nb": "nb"` 即可使用 `pnpm nb` 简写，也可以直接运行 `pnpm exec nb`。接入 [`nestBoot()`](/docs/vite) 的 HTTP 应用执行 `pnpm build` 时会同时构建服务端和 `src/cli.ts`。仅在开发环境运行 CLI 时需要 Vite，无需安装 HTTP 插件。
 
-```json title="package.json"
-{
-  "type": "module",
-  "scripts": {
-    "build": "nest build",
-    "nb": "nb",
-    "start": "node dist/main.js"
-  }
-}
+```bash
+pnpm exec nb --help
+pnpm build
+NODE_ENV=production node dist/cli.js --help
 ```
-
-执行 `pnpm exec nb`（或 `pnpm nb`）时，`@nest-boot/command` 会自动定位并运行项目的 CLI 入口文件：
 
 `nb` 调用无参函数 `runCli()`，根据 `ConfigService.isProduction` 在当前工作目录选择入口。进程中的 `NODE_ENV` 优先于该目录的 `.env`。要从其他目录运行应用的命令，请使用 `pnpm --dir path/to/app exec nb`。
 
 - 开发环境优先执行 `src/cli.ts`。即使全局安装了 `nb`，也要在应用中安装 Vite。Vite 会解析 `compilerOptions.paths` 路径别名并转换 `import.meta.glob`，不会加载 `vite.config.ts` 或启动开发服务器。
-- 设置 `NODE_ENV=production` 后，`nb` 优先执行 `dist/cli.js`。Node 运行该文件时无需安装 Vite，也可以直接执行 `node dist/cli.js`。如果 CLI 代码使用了 `import.meta.glob`，请用 Vite 构建 CLI。
+- 设置 `NODE_ENV=production` 后，`nb` 优先执行 `dist/cli.js`。Node 运行该文件时无需安装 Vite，也可以直接执行 `node dist/cli.js`。
 
 请在应用的 tsconfig 中启用 `experimentalDecorators` 和 `emitDecoratorMetadata`，以便 Nest 解析注入的依赖。两种模式都只在首选入口文件不存在时尝试另一个入口。请使用顶层 `await` 等待命令执行完毕，以便 Vite 在命令执行期间仍能处理动态导入。
 

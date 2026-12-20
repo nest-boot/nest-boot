@@ -3,7 +3,7 @@ title: "介绍"
 description: "Nest Boot v8 框架概览、运行时基线、快速上手与完整模块目录。"
 ---
 
-Nest Boot v8 是基于 **NestJS 12**、**Node.js 24.21+** 与**原生 ESM** 构建的生产级模块化框架。它将高内聚的运行时能力——带 PostgreSQL 原生行级安全（RLS）的持久化层、带成本限流的 Code-First GraphQL、多工作区身份认证与 CASL 授权、强类型 BullMQ 队列以及 Mastra AI 智能体——与编译期 `@nest-boot/tsconfig` 和 `@nest-boot/eslint` 架构守卫相结合，使人类工程师与 AI 编码代理都能高效产出边界清晰、安全一致的应用代码。
+Nest Boot v8 提供构建 API、后台任务和全栈应用的 NestJS 模块。新建 Nest Express 应用时，推荐用 [Vite](/docs/vite) 开发和构建，用 Node.js 运行生产产物。需要前端时，再接入 [TanStack Start](/docs/tanstack-start)。
 
 ## 运行时基线
 
@@ -11,35 +11,59 @@ Nest Boot v8 是基于 **NestJS 12**、**Node.js 24.21+** 与**原生 ESM** 构�
 | ---------- | ------------------------------------------------------------------------------------------ |
 | Node.js    | `>= 24.21.0`（`"type": "module"` 原生 ESM，不提供 CommonJS `require` 导出）                |
 | TypeScript | `^6.0.0`（`"module": "nodenext"`、`"moduleResolution": "nodenext"`、`"target": "ES2023"`） |
-| NestJS     | `^12.0.0`（Express 5 HTTP 适配器）                                                         |
+| NestJS     | `^12.6.0`（Express 5 HTTP 适配器）                                                         |
 | 数据持久化 | MikroORM `^7.2.13`（PostgreSQL 或进程内 PGlite）                                           |
 | 测试框架   | Vitest 5（`unit`、`integration`、`e2e` 三层工程）                                          |
 
 ## 快速开始
 
-### 1. 安装核心包与工程工具
+可以直接运行仓库中的[纯后端示例](https://github.com/nest-boot/nest-boot/tree/main/examples/vite)，也可以在新应用目录中按以下步骤配置。
+
+### 1. 安装应用依赖与构建工具
+
+所需的插件版本尚未发布到 npm 时，请按 [Vite 指南](/docs/vite) 使用本地包。
 
 ```bash
-pnpm add @nestjs/common @nestjs/core @nestjs/platform-express express reflect-metadata rxjs \
+pnpm add @nestjs/common@^12.6.0 @nestjs/core@^12.6.0 @nestjs/platform-express@^12.6.0 express@5 reflect-metadata rxjs \
   @nest-boot/common @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
-  @nest-boot/validator @nest-boot/health-check zod
-
-pnpm add -D typescript@6 eslint@9 @types/node@24 vitest@5 @nest-boot/tsconfig @nest-boot/eslint
+  @nest-boot/validator @nest-boot/health-check zod@4
+pnpm add -D vite@^8.3.8 @nest-boot/vite typescript@6 eslint@9 @types/node@24 @types/express@5 \
+  vitest@5 @nest-boot/tsconfig @nest-boot/eslint
 ```
 
-同时将官方 [AI Agent Skills](/docs/agent-skills) 安装至 `.agents/skills/`，让 Codex、Antigravity 等编码 Agent 自动遵循 v8 架构规范：
+### 2. 配置 Vite、TypeScript 和 ESLint
 
-```bash
-npx skills add https://github.com/nest-boot/nest-boot --agent universal --copy -y
+将以下脚本合并到 `package.json`。Vite 负责转换 TypeScript，`tsc --noEmit` 单独检查类型。
+
+```json title="package.json"
+{
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && pnpm typecheck",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/server.js"
+  }
+}
 ```
 
-### 2. 配置 ESM、TypeScript 与 ESLint
+```ts title="vite.config.ts"
+import { nestBoot } from "@nest-boot/vite";
+import { defineConfig } from "vite";
 
-在 `package.json` 中设置 `"type": "module"`，继承 `@nest-boot/tsconfig/app.json` 并启用 `@nest-boot/eslint/app`：
+export default defineConfig({
+  plugins: [nestBoot()],
+});
+```
 
 ```json title="tsconfig.json"
 {
-  "extends": "@nest-boot/tsconfig/app.json"
+  "extends": "@nest-boot/tsconfig/app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
 }
 ```
 
@@ -50,9 +74,9 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([...app]);
 ```
 
-### 3. 启动 `AppModule` 与 `main.ts`
+### 3. 创建 Nest 应用
 
-Nest Boot v8 所有模块均不使用 `@Global()`：在 `AppModule` 中通过 `.forRoot()` / `.forRootAsync()`注册所有可配置模块且至多一次，在需要注入对应 Provider 的业务模块中显式导入静态模块类（或调用 `.forFeature(...)`）以共享单例：
+在 `AppModule` 中注册根配置。`HealthCheckModule.forRoot()` 提供 `GET /health` 端点。
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -74,36 +98,54 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
+导出 `createApp()`，在初始化前返回配置好的应用。开发时由 Vite 监听端口，生产时由生成的 Node 入口启动监听。
+
 ```ts title="src/main.ts"
-import { ConfigService } from "@nest-boot/config";
 import { Logger } from "@nest-boot/logger";
 import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
-const app = await NestFactory.create(AppModule, { bufferLogs: true });
-app.useLogger(await app.resolve(Logger));
-app.enableShutdownHooks();
-
-const configService = app.get(ConfigService);
-await app.listen(configService.getNumber("PORT", 3000));
+/** @returns The Nest application before Vite initializes it. */
+export async function createApp() {
+  const app = await NestFactory.create(AppModule, {
+    abortOnError: false,
+    bufferLogs: true,
+  });
+  app.useLogger(await app.resolve(Logger));
+  app.enableShutdownHooks();
+  return app;
+}
 ```
+
+### 4. 运行与验证
+
+运行 `pnpm dev`，在 Vite 打印的地址后加上 `/health` 验证服务。停止开发服务器后，在应用根目录构建并启动生产版本。
+
+```bash
+pnpm build
+NODE_ENV=production pnpm start
+```
+
+访问 `http://127.0.0.1:3000/health`。需要命令行功能时，添加 [`src/cli.ts`](/docs/command)，下次构建会一并生成 `dist/cli.js`。
 
 ## 全量包目录
 
-主仓库全部 33 个 `@nest-boot/*` 包按职责分层如下：
+主仓库的 `@nest-boot/*` 包按职责分层如下：
 
 ### 工程工具与基础原语
 
 | 包名                         | 文档入口                            | 核心职责                                                                        |
 | ---------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
-| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)     | ESLint v9 flat config 预设（`app`、`library`、`base`）及 15 条领域/类型同步规则 |
+| `@nest-boot/vite` | [Vite](/docs/vite) | Nest 服务端热重载、API 与 CLI 生产构建 |
+| `@nest-boot/tanstack-start` | [TanStack Start](/docs/tanstack-start) | 可选的 React 前端、服务端渲染和 Server Functions |
+| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)     | ESLint v9 flat config 预设（`app`、`library`、`base`）及领域与类型同步规则 |
 | `@nest-boot/tsconfig`        | [工程规范与预设](/docs/tooling)     | 面向应用与库的 TypeScript 6 `NodeNext` 原生 ESM 共享配置                        |
 | `@nest-boot/common`          | [通用基础原语](/docs/common)        | `@Public()`、单例核心 `ConfigurableModuleBuilder` 与 `createDynamicController`  |
 | `@nest-boot/config`          | [环境配置](/docs/config)            | 原生 `.env` 文件加载与 `ConfigService` |
 | `@nest-boot/request-context` | [请求上下文](/docs/request-context) | 贯通 HTTP、GraphQL、队列、定时任务、CLI 与 REPL 的 `AsyncLocalStorage` 上下文   |
 | `@nest-boot/repl`            | [REPL](/docs/repl)                  | 在独立进程内启动带请求上下文的 Nest 交互式会话                                  |
-| `@nest-boot/middleware`      | [中间件编排](/docs/middleware)      | 支持拓扑顺序（`before`、`after`、`dependencies`）与路由排除的中间件管理         |
+| `@nest-boot/middleware` | [中间件编排](/docs/middleware) | HTTP 中间件顺序与路由匹配 |
 
 ### 数据持久化与 GraphQL API
 
@@ -116,6 +158,7 @@ await app.listen(configService.getNumber("PORT", 3000));
 | `@nest-boot/graphql-connection` | [GraphQL 游标分页](/docs/graphql-connection)                | `snake_case` `ConnectionBuilder` 游标分页、MongoDB 风格过滤、搜索语法与独立有界 `Count`                |
 | `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql) | 查询成本预算与漏桶限流（支持内存与 Redis 驱动）                                                      |
 | `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | 自动将 GraphQL 操作元数据（`id`、`name`、`type`）绑定至请求日志                                        |
+| `@nest-boot/custom-view` | [自定义视图](/docs/custom-view) | 保存并复用查询筛选条件与排序 |
 | `@nest-boot/custom-field`       | [动态自定义字段](/docs/custom-field)                        | 工作区级动态自定义字段（16 种类型）、角色读写子集规则与事务内 JSONB 校验                               |
 | `@nest-boot/file`               | [文件存储与引用](/docs/file)                                | S3 直传暂存、`FileReference` 引用追踪、JWT 签名下载重定向与 Markdown 图片动态签名                      |
 

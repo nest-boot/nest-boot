@@ -3,11 +3,11 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "帮我在 Nest Boot v8 应用的 main.ts 和 PaymentModule / PaymentService 中接入 @nest-boot/logger，在发起扣款时把 workspaceId 和 paymentId 绑定到当前请求上下文的日志里，并在第三方网关抛错时规范记录错误堆栈，同时脱敏自定义请求头 x-gateway-key。",
+      "prompt": "帮我在使用 Vite 的 Nest Boot v8 应用的 main.ts 和 PaymentModule / PaymentService 中接入 @nest-boot/logger，在发起扣款时把 workspaceId 和 paymentId 绑定到当前请求上下文的日志里，并在第三方网关抛错时规范记录错误堆栈，同时脱敏自定义请求头 x-gateway-key。",
       "expected_output": "Bootstraps NestFactory with bufferLogs: true and app.useLogger(await app.resolve(Logger)), configures LoggerModule.forRoot({ redact }) in AppModule, imports LoggerModule directly in PaymentModule (without @Global() wrappers or EntityService), calls logger.assign({ workspaceId, paymentId }), and logs errors via { err: error } without logging secret values.",
       "files": [],
       "expectations": [
-        "Uses bufferLogs: true and app.useLogger(await app.resolve(Logger)) in main.ts",
+        "Uses bufferLogs: true and app.useLogger(await app.resolve(Logger)) inside the exported createApp() in main.ts and leaves listening to the plugin",
         "Imports LoggerModule directly in PaymentModule rather than creating a @Global() wrapper module",
         "Injects Logger from @nest-boot/logger (relying on automatic INQUIRER context) and calls logger.assign({ workspaceId, paymentId })",
         "Covers x-gateway-key alongside credential headers, response cookies and sensitive query fields, using wildcards or explicit paths, and serializes caught errors under err"

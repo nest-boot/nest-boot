@@ -7,7 +7,7 @@ description: Design, scaffold, split, or refactor Nest Boot v8 and NestJS 12 app
 
 ## Runtime baseline
 
-Check the host's package versions, TypeScript and ESLint presets before scaffolding. Follow the nearest sibling module. For a new application or library, use the setup and layout examples below.
+Check the host's package versions, TypeScript and ESLint presets before scaffolding. Follow the nearest sibling module. For new Nest Express apps, use [Vite with `nestBoot()`](references/v8-usage.md) for development and production builds. Export `createApp()` from `src/main.ts` and return the configured app before initialization. Keep existing build systems unless migrating. Build reusable libraries with `tsc`.
 
 ## Domain ownership
 

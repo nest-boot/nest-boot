@@ -83,7 +83,7 @@ export class AppModule {}
 
 ### 全局路由前缀排除与优雅停机钩子
 
-`GET /health` 默认遵循 NestJS 全局路由前缀（调用 `app.setGlobalPrefix("api")` 后路径为 `/api/health`）。若希望将 `/health` 保持在根路径并启用收到 `SIGTERM` 时的优雅流量摘除，请在 `src/main.ts` 中配置 `exclude` 与 `app.enableShutdownHooks()`：
+[Vite 快速入门](/docs) 默认提供 `GET /health`。如果应用设置了全局 `api` 前缀，可在 `createApp()` 内排除健康检查路由，保留 `/health` 地址。启用关闭钩子后，应用可在收到 `SIGTERM` 时优雅摘流。
 
 ```ts title="src/main.ts"
 import { RequestMethod } from "@nestjs/common";
@@ -91,14 +91,15 @@ import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
-const app = await NestFactory.create(AppModule);
-
-app.setGlobalPrefix("api", {
-  exclude: [{ path: "health", method: RequestMethod.GET }],
-});
-app.enableShutdownHooks();
-
-await app.listen(process.env.PORT ?? 3000);
+/** @returns The Nest application before Vite initializes it. */
+export async function createApp() {
+  const app = await NestFactory.create(AppModule, { abortOnError: false });
+  app.setGlobalPrefix("api", {
+    exclude: [{ path: "health", method: RequestMethod.GET }],
+  });
+  app.enableShutdownHooks();
+  return app;
+}
 ```
 
 ## 响应状态码与优雅停机摘流语义

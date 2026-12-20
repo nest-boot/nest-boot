@@ -1,12 +1,35 @@
 ---
 title: "Vite"
-description: "Run a standalone Nest Express API with Vite and build the Node server and CLI."
+description: "Develop a Nest Express API with hot reload and build its production server and CLI."
 ---
 
-Use `@nest-boot/vite` in a Nest Express project with Vite 8. The [standalone example](https://github.com/nest-boot/nest-boot/tree/main/examples/vite) needs no web entry.
+Vite 8 is the recommended development and build tool for new Nest Express apps. Use `@nest-boot/vite` as a development dependency. The compiled server runs on Node.js without Vite, React or a web entry.
+
+## Run the example
+
+From the Nest Boot repository root, run the [standalone API](https://github.com/nest-boot/nest-boot/tree/main/examples/vite) using the workspace plugin.
 
 ```bash
-pnpm add -D vite @nest-boot/vite
+pnpm install --frozen-lockfile
+pnpm turbo run build --filter=@nest-boot/example-vite^...
+pnpm --filter @nest-boot/example-vite dev
+```
+
+Open the URL printed by Vite. Edit the greeting in `examples/vite/src/app/greeting/controllers/greeting.controller.ts` and request `/` again.
+
+## Configure an application
+
+For a new project, follow the [quick start](/docs). To add Vite to an existing Nest Express application, install the plugin and Vite in the application directory.
+
+```bash
+pnpm add -D vite@^8.3.8 @nest-boot/vite
+```
+
+For an unpublished version, run the following commands from the repository root after installing dependencies. In your app’s install command, replace `@nest-boot/vite` with the path to the resulting `.tgz` file.
+
+```bash
+pnpm turbo run build --filter=@nest-boot/vite
+pnpm --filter @nest-boot/vite pack --pack-destination "$PWD"
 ```
 
 ```ts title="vite.config.ts"
@@ -18,13 +41,14 @@ export default defineConfig({
 });
 ```
 
-Export `createApp()` from `src/main.ts`. Configure the application here and return it before calling `init()` or `listen()`. To use a different entry, set `nestBoot({ entry: "src/http.ts" })` relative to the Vite root.
+Export `createApp()` from `src/main.ts`. Configure the app here and return it uninitialized. The plugin handles initialization and listening. To use a different entry, set `nestBoot({ entry: "src/http.ts" })` relative to the Vite root.
 
 ```ts title="src/main.ts"
 import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
+/** @returns The Nest application before Vite initializes it. */
 export async function createApp() {
   const app = await NestFactory.create(AppModule, { abortOnError: false });
   app.enableShutdownHooks();
@@ -34,10 +58,10 @@ export async function createApp() {
 
 ## Development
 
-Run `vite` locally. Vite owns the port and resolves TypeScript paths by default. The first backend request after an edit closes the previous Nest application and starts another in the same process. Concurrent requests share that initialization. Singleton state resets. Long-running requests may still be using services during shutdown.
+Run `pnpm exec vite` locally. Use `server.host` and `server.port` in `vite.config.ts` to change the development address. Vite owns the port and resolves TypeScript paths by default. The first backend request after an edit closes the previous Nest application and starts another in the same process. Concurrent requests share that initialization. Singleton state resets. Long-running requests may still be using services during shutdown.
 
 ## Production
 
-Run `vite build` and deploy the complete `dist/` directory with the application's production dependencies. Start the API with `node dist/server.js`. The default listener uses `HOST` and `PORT` with defaults of `127.0.0.1` and `3000`. Export `listen(app)` alongside `createApp()` for custom binding. An optional `src/cli.ts` builds to `dist/cli.js`.
+Run `pnpm build` with the [quick start](/docs) scripts. This runs `vite build` and `tsc --noEmit`. Deploy the complete `dist/` directory together with `package.json` and production dependencies. Start the API with `node dist/server.js`. The default listener uses `HOST` and `PORT` with defaults of `127.0.0.1` and `3000`. Export `listen(app)` alongside `createApp()` for custom binding. If [`src/cli.ts`](/docs/command) exists, the same build emits `dist/cli.js`. Keep the server and CLI runtime dependencies in `dependencies`.
 
 To add a web application, compose the [TanStack Start plugin](/docs/tanstack-start) with `nestBoot()`. The full-stack server then runs from `dist/server/server.js`.

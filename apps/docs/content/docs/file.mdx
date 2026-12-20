@@ -301,7 +301,7 @@ export class CommentService {
 
 ## Markdown Embedded Images Pattern
 
-The example server excludes `/files/{*path}` from the Nest global prefix. Vite proxies `/files/` to the backend. The first `files` segment is the download route and the second belongs to the storage key. A signed `WorkspaceFile.url` looks like this.
+Project Manager serves `/files/` through Nest on the same port as [TanStack Start](/docs/tanstack-start). No development proxy is needed. In the signed `WorkspaceFile.url` below, the first `files` segment is the download route and the second belongs to the storage key.
 
 ```text
 /files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566

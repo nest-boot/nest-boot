@@ -165,7 +165,7 @@ export class AppModule {}
 
 在根模块注册一次 `JwtModule.forRoot()`，并为 `jwk` 和 `oauth_*` 表生成并应用迁移。如果 `APP_URL` 指向前端服务，请将 `/api/auth/*`、`/.well-known/*` 以及已启用的 `/graphql`、`/mcp` 等端点代理到后端。请根据全局前缀和认证基础路径调整这些地址。
 
-Auth 的发现接口独立于全局前缀。`jwks_uri` 由签发服务的源地址和 `JwtModule` 配置的 `path`（默认 `/.well-known/jwks.json`）生成。若设置了全局前缀，请将 JWKS 控制器路径加入排除列表，确保公钥地址可访问。
+Auth 的发现接口独立于全局前缀。`jwks_uri` 由签发服务的源地址和 `JwtModule` 配置的 `path`（默认 `/.well-known/jwks.json`）生成。若设置了全局前缀，请在 [`createApp()`](/docs/vite) 中将 JWKS 控制器路径加入排除列表，确保公钥地址可访问。
 
 ```typescript title="src/main.ts"
 app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });

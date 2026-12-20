@@ -165,7 +165,7 @@ Enable `features.workspace.enabled` and `features.oauthProvider.enabled` to issu
 
 Register `JwtModule.forRoot()` once in the root module and apply migrations for the `jwk` and `oauth_*` tables. If a frontend server handles `APP_URL`, proxy `/api/auth/*`, `/.well-known/*` and any enabled endpoints such as `/graphql` and `/mcp` to the backend. Adjust these paths to match your global prefix and auth base path.
 
-Auth mounts discovery outside the global prefix. The `jwks_uri` uses the issuer origin and the `path` configured on `JwtModule` (default `/.well-known/jwks.json`). Exclude the JWKS controller path from any global prefix to keep the public key URL reachable.
+Auth mounts discovery outside the global prefix. The `jwks_uri` uses the issuer origin and the `path` configured on `JwtModule` (default `/.well-known/jwks.json`). If you use a global prefix, exclude the JWKS controller path inside [`createApp()`](/docs/vite) to keep the public key URL reachable.
 
 ```typescript title="src/main.ts"
 app.setGlobalPrefix("api", { exclude: ["/.well-known/{*path}"] });

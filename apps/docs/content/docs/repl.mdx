@@ -19,7 +19,7 @@ import { AppModule } from "./app/app.module.js";
 await CommandFactory.run([AppModule, ReplModule]);
 ```
 
-If you previously registered `ReplCommand` in `AppModule.providers`, remove it to avoid registering the command twice.
+With the [Vite plugin](/docs/vite), `pnpm build` includes the REPL in `dist/cli.js`. No separate REPL entry is needed.
 
 Run `pnpm exec nb repl` from the application directory. The CLI prefers `src/cli.ts` in development and `dist/cli.js` with `NODE_ENV=production`. A compiled deployment can run `node dist/cli.js repl` directly. Use `nb repl --help` to check registration without opening a session.
 
