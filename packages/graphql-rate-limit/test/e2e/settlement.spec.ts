@@ -102,14 +102,17 @@ beforeEach(() => {
   rows.mockReset();
 });
 
-it("rejects fractional resolver costs before reserving or writing", async () => {
+it.each([
+  ["fractional resolver costs", "saveSummary"],
+  ["negative list sizes", "save(n: -1)"],
+])("rejects %s before reserving or writing", async (_, field) => {
   const { app, http, adjust } = await start();
   cost.mockReturnValue(0.5);
   try {
     const response = await http
       .post("/graphql")
       .send({
-        query: "mutation { save { count } saveSummary { count } }",
+        query: `mutation { save { count } invalid: ${field} { count } }`,
       })
       .expect(400);
     expect(response.body).toMatchObject({

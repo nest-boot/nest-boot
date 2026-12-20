@@ -1,7 +1,9 @@
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
 import {
+  Extensions,
   Field,
   GraphQLModule,
+  GraphQLSchemaHost,
   GraphQLSchemaTransformer,
   Int,
   InterfaceType,
@@ -16,6 +18,7 @@ import request from "supertest";
 
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
 
+@Extensions({ cost: 4 })
 @InterfaceType()
 abstract class Document {
   @Field(() => String)
@@ -50,6 +53,11 @@ const read = vi.fn(() => Object.assign(new Receipt(), { pages: 3 }));
 
 @Resolver()
 class DocumentResolver {
+  @Query(() => [Document], { listSize: { assumedSize: 1 } })
+  documents() {
+    return [read()];
+  }
+
   @Query(() => Document)
   document() {
     return read();
@@ -102,6 +110,16 @@ it("reserves the largest complete implementation and settles the returned object
     expect(both.body).toMatchObject({
       data: { document: { title: "Receipt", description: "Details" } },
       extensions: { cost: { requestedQueryCost: 26, actualQueryCost: 26 } },
+    });
+    const schema = app.get(GraphQLSchemaHost).schema;
+    expect(schema.getType("Document")?.extensions.cost).toBe(4);
+    const list = await request(app.getHttpServer())
+      .post("/graphql")
+      .send({ query: "{ documents { title } }" })
+      .expect(200);
+    expect(list.body).toMatchObject({
+      data: { documents: [{ title: "Receipt" }] },
+      extensions: { cost: { requestedQueryCost: 21, actualQueryCost: 6 } },
     });
     const single = await run("title").expect(200);
     expect(single.body).toMatchObject({

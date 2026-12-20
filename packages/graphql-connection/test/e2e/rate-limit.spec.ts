@@ -448,6 +448,18 @@ describe("Connection cost over GraphQL HTTP", () => {
     }
   });
 
+  it("rejects negative page sizes before execution when rate limiting is enabled", async () => {
+    const url = await startApp(GraphQLRateLimitModule.forRoot({}));
+    const response = await query(
+      url,
+      "{ status catalog(first: -1) { pageInfo { hasNextPage } } }",
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+    });
+  });
+
   it.each([false, true])(
     "keeps pagination errors on the executed field with rate limiting=%s",
     async (rateLimited) => {
@@ -457,7 +469,7 @@ describe("Connection cost over GraphQL HTTP", () => {
 
       for (const args of [
         "",
-        "(first: -1)",
+        ...(rateLimited ? [] : ["(first: -1)"]),
         "(first: 0)",
         "(last: 0)",
         "(first: 101)",

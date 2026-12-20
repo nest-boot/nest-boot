@@ -5,6 +5,7 @@ import type { FieldOptions } from "../types/field-options.type.js";
 import type { FieldOptionsExtractor } from "../types/field-options-extractor.type.js";
 import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.js";
+import type { WithListSize } from "../types/with-list-size.type.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
 
 interface FieldDecorator {
@@ -14,7 +15,7 @@ interface FieldDecorator {
   ): PropertyDecorator & MethodDecorator;
   <T extends ReturnTypeFuncValue>(
     typeFunc?: ReturnTypeFunc<T>,
-    options?: FieldOptionsExtractor<T>,
+    options?: WithListSize<FieldOptionsExtractor<T>, T>,
   ): PropertyDecorator & MethodDecorator;
 }
 

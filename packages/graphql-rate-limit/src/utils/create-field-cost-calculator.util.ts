@@ -25,11 +25,12 @@ function invalid(message: string): never {
 
 /**
  * @param value A cost component or total.
- * @returns Validated points before another term can offset them.
+ * @param label Name of the component in a validation error.
+ * @returns Validated value before aggregation.
  */
-function checked(value: number): number {
-  if (!Number.isSafeInteger(value) || value < 0) {
-    invalid("Field cost must be a non-negative safe integer.");
+function checked(value: unknown, label = "Field cost"): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    invalid(`${label} must be a non-negative safe integer.`);
   }
   return value;
 }
@@ -43,9 +44,11 @@ function requestedSize(size: ListSize, args: FieldCostInput["args"]): number {
   const limits = (size.slicingArguments ?? [])
     .map((name) => args[name])
     .filter((value) => value != null)
-    .map((value) => (Array.isArray(value) ? value.length : Number(value)));
+    .map((value) =>
+      checked(Array.isArray(value) ? value.length : value, "List size"),
+    );
   if (!limits.length && size.assumedSize !== undefined) {
-    return checked(size.assumedSize);
+    return checked(size.assumedSize, "List size");
   }
   if (
     size.slicingArguments?.length &&
@@ -54,7 +57,7 @@ function requestedSize(size: ListSize, args: FieldCostInput["args"]): number {
   ) {
     invalid("Provide exactly one list slicing argument.");
   }
-  return limits.length ? checked(Math.max(0, ...limits)) : 1;
+  return limits.length ? Math.max(...limits) : 1;
 }
 
 /**
@@ -63,8 +66,11 @@ function requestedSize(size: ListSize, args: FieldCostInput["args"]): number {
  * @returns The explicitly declared object cost across all items.
  */
 function listElementCost(field: GraphQLField, count: number): number {
-  const weight = getNamedType(field.type).extensions.cost as number | undefined;
-  return count * checked(weight ?? 0);
+  const element = getNamedType(field.type);
+  if (!isObjectType(element)) {
+    return 0;
+  }
+  return count * checked(element.extensions.cost ?? 0);
 }
 
 /**

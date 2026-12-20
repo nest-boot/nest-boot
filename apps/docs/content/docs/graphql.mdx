@@ -439,19 +439,19 @@ The limiter merges fields with the same response key as GraphQL does during exec
 ```ts
 import type { QueryOptions } from "@nest-boot/graphql";
 
-const booksOptions: QueryOptions = {
+const booksOptions = {
   cost: ({ archived }: { archived: boolean }) => (archived ? 3 : 1),
   listSize: { slicingArguments: ["limit"], assumedSize: 20 },
-};
+} satisfies QueryOptions;
 ```
 
-Use `listSize` to bound a list. The estimate reads integer limits or array lengths from `slicingArguments`. Supply `assumedSize` as a fallback. By default, provide exactly one slicing argument. Set `requireOneSlicingArgument: false` to use the largest supplied value. Each item contributes its declared object type cost and the cost of its selected children. Ordinary lists without `listSize` estimate the child selection once. Settlement counts actual child invocations.
+Use `listSize` to bound a list. Each argument named in `slicingArguments` must be a non-negative safe integer or an array, measured by its length. With rate limiting enabled, a negative limit triggers HTTP 400 (`BAD_USER_INPUT`) before reservation or execution. Supply `assumedSize` as a fallback. By default, provide exactly one slicing argument. Set `requireOneSlicingArgument: false` to use the largest supplied value. Each item contributes its declared object type cost and the cost of its selected children. Ordinary lists without `listSize` estimate the child selection once. Settlement counts actual child invocations.
 
-Use GraphQL field names in `sizedFields` for arrays materialized on a returned object. For `@Field(() => [Row], { name: "items" }) data`, specify `["items"]`. The limiter reads `data` even when the client omits or aliases `items`. Startup fails if a named field is missing, returns a non-list type or declares its own `listSize`.
+Decorators use `ListSizeFor<T>` to check explicit return types. Omit `sizedFields` on direct lists. When setting `listSize` on an object, use `sizedFields` to name at least one materialized array by its GraphQL field name. Scalars and enums do not support `listSize`. For `@Field(() => [Row], { name: "items" }) data`, specify `["items"]`. The limiter reads `data` even when the client omits or aliases `items`. Startup fails if a named field is missing, returns a non-list type or declares its own `listSize`.
 
 A null list has zero rows. For a non-array iterable such as a Set or generator, the limiter keeps the entire reservation without iterating the result. For introspection, `__schema` and `__type` retain their estimated cost. Other fields in the same query still qualify for refunds.
 
-Connections automatically configure `first`, `last` and `sizedFields: ["edges"]`. Generated Edge types declare `cost: 1`. Even a selection of only `pageInfo` reserves the requested rows and measures the original `edges.length` immediately on resolution. Aliases of `edges` share one row charge and pay for their own selected children. The page size never multiplies `pageInfo`. Nested pages returning 3 and 5 rows contribute 8 rows in total.
+Connections automatically configure `first`, `last` and `sizedFields: ["edges"]`. An explicit `listSize` replaces the entire default configuration. Generated Edge types declare `cost: 1`. Even a selection of only `pageInfo` reserves the requested rows and measures the original `edges.length` immediately on resolution. Aliases of `edges` share one row charge and pay for their own selected children. The page size never multiplies `pageInfo`. Nested pages returning 3 and 5 rows contribute 8 rows in total.
 
 Connection and Count price filters and search after Custom View expansion. Overriding `cost` replaces the base and filter cost. The field's `listSize` still applies.
 

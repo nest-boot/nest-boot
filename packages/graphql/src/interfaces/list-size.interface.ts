@@ -2,9 +2,9 @@
 export interface ListSize {
   /** Fallback size when the caller provides no slicing argument. */
   assumedSize?: number;
-  /** Integer limits or array arguments whose lengths bound the list. */
+  /** Non-negative safe integer limits or array arguments whose lengths bound the list. */
   slicingArguments?: readonly string[];
-  /** GraphQL names of lists materialized on the result. Each list has a single sizing declaration. */
+  /** Required on object results. Name each materialized list by its GraphQL field name. */
   sizedFields?: readonly string[];
   /** Require exactly one slicing argument. Defaults to true. */
   requireOneSlicingArgument?: boolean;

@@ -13,13 +13,24 @@ import type { ListSize } from "../interfaces/list-size.interface.js";
  */
 export function validateListSize(field: GraphQLFieldConfig<unknown, unknown>) {
   const size = field.extensions?.listSize as ListSize | undefined;
-  if (!size?.sizedFields?.length) {
+  if (!size) {
     return;
   }
   const type = getNullableType(field.type);
+  if (isListType(type)) {
+    if (size.sizedFields) {
+      throw new Error(`List ${String(type)} cannot declare sizedFields.`);
+    }
+    return;
+  }
   if (!isObjectType(type)) {
     throw new Error(
-      `sizedFields requires an object result, received ${String(type)}.`,
+      `listSize requires a list or object, received ${String(type)}.`,
+    );
+  }
+  if (!size.sizedFields?.length) {
+    throw new Error(
+      `${type.name} requires non-empty sizedFields for listSize.`,
     );
   }
   for (const name of size.sizedFields) {

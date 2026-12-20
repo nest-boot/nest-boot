@@ -16,19 +16,20 @@ import type { ResolveFieldOptions } from "../types/resolve-field-options.type.js
 import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.js";
 import type { TypeOptions } from "../types/type-options.type.js";
+import type { WithListSize } from "../types/with-list-size.type.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
 
 interface ResolveFieldDecorator {
   (options?: ResolveFieldOptions): MethodDecorator;
   <T extends ReturnTypeFuncValue>(
     typeFunc: ReturnTypeFunc<T>,
-    options?: ResolveFieldOptions,
+    options?: WithListSize<ResolveFieldOptions, T>,
   ): MethodDecorator;
   (name?: string, options?: ResolveFieldOptions): MethodDecorator;
   <T extends ReturnTypeFuncValue>(
     name: string | undefined,
     typeFunc?: ReturnTypeFunc<T>,
-    options?: ResolveFieldOptions,
+    options?: WithListSize<ResolveFieldOptions, T>,
   ): MethodDecorator;
 }
 

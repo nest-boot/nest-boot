@@ -81,6 +81,7 @@ export type { GraphQLContext } from "./types/graphql-context.type.js";
 export type { GraphQLEnumOptions } from "./types/graphql-enum-options.type.js";
 export type { GraphQLExecutionContext } from "./types/graphql-execution-context.type.js";
 export type { GraphQLPlugin } from "./types/graphql-plugin.type.js";
+export type { ListSizeFor } from "./types/list-size-for.type.js";
 export type { NullableList } from "./types/nullable-list.type.js";
 export type { NumberScalarMode } from "./types/number-scalar-mode.type.js";
 export type {

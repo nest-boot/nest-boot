@@ -58,7 +58,7 @@ export function createConnection<Entity extends object>(
       listSize: {
         slicingArguments: ["first", "last"],
         sizedFields: ["edges"],
-        // Preserve the connection resolver's field-level pagination errors.
+        // Let the resolver enforce exactly one of first and last.
         requireOneSlicingArgument: false,
       },
     })),

@@ -162,6 +162,27 @@ it.each([
   expect(measureFieldCost({ field, args, result: [{}] }, false)).toBe(4);
 });
 
+it("rejects negative slicing arguments before taking the largest limit", async () => {
+  const { rows: field } = fixture(1, {
+    slicingArguments: ["first", "last"],
+    requireOneSlicingArgument: false,
+  });
+  await fc.assert(
+    fc.property(fc.integer({ max: -1 }), fc.nat(100), (first, last) => {
+      expect(() =>
+        estimateFieldCost(
+          { field, args: { first, last }, childCost: 0 },
+          false,
+        ),
+      ).toThrow(
+        expect.objectContaining({
+          extensions: { code: "BAD_USER_INPUT", http: { status: 400 } },
+        }),
+      );
+    }),
+  );
+});
+
 it.each([{}, { first: 1, last: 2 }])(
   "requires a single slicing argument by default for %o",
   (args) => {

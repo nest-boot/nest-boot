@@ -1,6 +1,7 @@
 import {
   Extensions,
   Field,
+  type GqlTypeReference,
   GraphQLModule,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
@@ -190,12 +191,14 @@ describe("GraphQLSchemaFactory.create", () => {
 });
 
 it.each([
-  ["missing", /Shelf\.missing.*list field/],
-  ["title", /Shelf\.title.*list field/],
-  ["books", /Shelf\.books.*listSize/],
+  [undefined, /Shelf.*sizedFields/],
+  [[], /Shelf.*sizedFields/],
+  [["missing"], /Shelf\.missing.*list field/],
+  [["title"], /Shelf\.title.*list field/],
+  [["books"], /Shelf\.books.*listSize/],
 ] as const)(
   "rejects invalid sizedFields at startup (%s)",
-  async (name, error) => {
+  async (sizedFields, error) => {
     @ObjectType()
     class Shelf {
       @Field(() => String)
@@ -207,7 +210,10 @@ it.each([
 
     @Resolver()
     class ShelfResolver {
-      @Query(() => Shelf, { listSize: { assumedSize: 3, sizedFields: [name] } })
+      // A dynamic reference defers list validation to the executable schema.
+      @Query((): GqlTypeReference => Shelf, {
+        listSize: { assumedSize: 3, sizedFields },
+      })
       shelf() {
         return new Shelf();
       }
