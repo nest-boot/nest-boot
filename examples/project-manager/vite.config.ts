@@ -1,4 +1,5 @@
-import { nestBoot } from '@nest-boot/tanstack-start';
+import { tanstackStart } from '@nest-boot/tanstack-start';
+import { nestBoot } from '@nest-boot/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { devtools } from '@tanstack/devtools-vite';
 import viteReact from '@vitejs/plugin-react';
@@ -25,7 +26,8 @@ export default defineConfig(({ command, mode }) => {
       command === 'serve' &&
         codegen({ config: codegenConfig, matchOnSchemas: true }),
       tailwindcss(),
-      nestBoot({
+      nestBoot(),
+      tanstackStart({
         router: {
           routesDirectory: './app',
           indexToken: 'page',

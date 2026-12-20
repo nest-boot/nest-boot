@@ -4,9 +4,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
+import { nestBoot } from "@nest-boot/vite";
 import { createBuilder } from "vite";
 
-import { nestBoot } from "../../src/index.js";
+import { tanstackStart } from "../../src/index.js";
 import { createViteProject } from "../fixtures/vite-project.fixture.js";
 
 it.each([
@@ -45,11 +46,13 @@ it.each([
       root,
       configFile: false,
       logLevel: "silent",
-      plugins: nestBoot({
-        entry: "http.ts",
-        server: { entry: "custom.ts" },
-        clientDirectory,
-      }),
+      plugins: [
+        nestBoot({ entry: "http.ts" }),
+        tanstackStart({
+          server: { entry: "custom.ts" },
+          clientDirectory,
+        }),
+      ],
     });
     await builder.build(builder.environments.ssr);
     await mkdir(join(root, "dist/client"), { recursive: true });
@@ -104,7 +107,7 @@ it.each([false, true])(
       configFile: false,
       logLevel: "silent",
       build: { outDir: "build" },
-      plugins: nestBoot({ client: { entry: "client.ts" } }),
+      plugins: [nestBoot(), tanstackStart({ client: { entry: "client.ts" } })],
     });
     await builder.buildApp();
     expect(existsSync(join(output, "server/server.js"))).toBe(true);

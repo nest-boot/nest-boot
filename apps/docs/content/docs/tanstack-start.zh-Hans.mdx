@@ -22,6 +22,7 @@ pnpm --filter @nest-boot/example-tanstack-start dev
 在已有的 Nest Boot Express 项目中配置好 TanStack Start 和 Vite 8 后，安装 Vite 集成包。在根模块导入 `RequestContextModule`，让 Start 能访问当前请求的 Nest 服务。该模块依赖 `@nest-boot/middleware`。
 
 ```bash
+pnpm add -D @nest-boot/vite
 pnpm add @nest-boot/tanstack-start @nest-boot/middleware @nest-boot/request-context
 ```
 
@@ -62,8 +63,11 @@ export async function createApp() {
 
 ## 构建与启动
 
+从单插件配置迁移时，将 `nestBoot` 的导入改为 [`@nest-boot/vite`](/docs/vite)。只有 Nest 入口 `entry` 留在 `nestBoot()`，其余选项移到 `@nest-boot/tanstack-start` 的 `tanstackStart()`。
+
 ```ts title="vite.config.ts"
-import { nestBoot } from "@nest-boot/tanstack-start";
+import { nestBoot } from "@nest-boot/vite";
+import { tanstackStart } from "@nest-boot/tanstack-start";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -73,21 +77,21 @@ export default defineConfig({
     port: Number(process.env.PORT ?? 3101),
     strictPort: true,
   },
-  plugins: [nestBoot(), react()],
+  plugins: [nestBoot(), tanstackStart(), react()],
 });
 ```
 
 本地运行 `vite`，由 Vite 监听 HTTP 端口并提供热更新。修改页面时 Nest 应用保持运行。修改后端代码后，插件在下一次请求时关闭旧应用，再通过 `createApp` 创建新应用。依赖进程级元数据的模块可能保留旧定义，必要时重启 Vite。仅在可信开发环境中使用。
 
-生产环境运行一次 `vite build`，然后执行 `node dist/server/server.js`。生成的入口调用 `createApp()`，挂载静态资源和 Start 处理器后调用 `app.listen()`。监听地址由 `HOST` 和 `PORT` 指定，默认是 `127.0.0.1:3000`。如需自定义监听方式，可在 `src/main.ts` 额外导出 `listen(app)`。生成的服务端入口会加载 `@nest-boot/tanstack-start/runtime`。部署时保留完整的 `dist` 目录，并将 `@nest-boot/tanstack-start` 放在生产依赖中。使用外部静态资源服务时设置 `nestBoot({ clientDirectory: false })`。也可以传入自定义目录，生产进程从工作目录解析相对路径。
+生产环境运行一次 `vite build`，然后执行 `node dist/server/server.js`。生成的入口调用 `createApp()`，挂载静态资源和 Start 处理器后调用 `app.listen()`。监听地址由 `HOST` 和 `PORT` 指定，默认是 `127.0.0.1:3000`。如需自定义监听方式，可在 `src/main.ts` 额外导出 `listen(app)`。生成的服务端入口会加载 `@nest-boot/tanstack-start/runtime`。部署时保留完整的 `dist` 目录，并将 `@nest-boot/tanstack-start` 放在生产依赖中。使用外部静态资源服务时设置 `tanstackStart({ clientDirectory: false })`。也可以传入自定义目录，生产进程从工作目录解析相对路径。
 
 如果存在 `src/cli.ts`，`nestBoot()` 会把它构建为 `dist/cli.js`。在 `src/cli.ts` 中导入[生成的迁移索引](/docs/database)，用 `DatabaseModule.forFeature({ migrations })` 注册，迁移就只会打包进 CLI。CLI 运行时需要的外部包应保留在生产依赖中。
 
-`nestBoot()` 内部注册 TanStack Start 的 React 插件，项目需安装对等依赖 `@tanstack/react-start`。Nest 入口 `entry` 默认为相对于 Vite 项目根目录的 `src/main.ts`，Start 的 `srcDirectory` 默认为 `web`。Start 默认使用内置的 Fetch 处理器。可以添加 `web/server.ts`，也可以在 `nestBoot()` 中传入 `server.entry`、`router` 等官方配置。
+`tanstackStart()` 内部注册 TanStack Start 的 React 插件，项目需安装对等依赖 `@tanstack/react-start`。Nest 入口 `entry` 默认为相对于 Vite 项目根目录的 `src/main.ts`，Start 的 `srcDirectory` 默认为 `web`。Start 默认使用内置的 Fetch 处理器。可以添加 `web/server.ts`，也可以在 `tanstackStart()` 中传入 `server.entry`、`router` 等官方配置。
 
 ```ts
-nestBoot({
-  entry: "src/http.ts",
+nestBoot({ entry: "src/http.ts" });
+tanstackStart({
   srcDirectory: "frontend",
   router: { routesDirectory: "pages" },
   server: { entry: "custom.ts" },
@@ -100,7 +104,7 @@ nestBoot({
 
 ## 解析 Nest 服务
 
-`nestBoot()` 自动在 Vite SSR 中将 `@nest-boot/request-context` 设为外部依赖，让 Nest 和 Start 共享同一份异步上下文。示例通过 `{ provide: TRACE_SERVICE, useExisting: TraceService }` 为单例服务注册别名。在 Nest 和 Start 中，`Symbol.for("example.trace.service")` 仍会返回同一个令牌。
+`tanstackStart()` 自动在 Vite SSR 中将 `@nest-boot/request-context` 设为外部依赖，让 Nest 和 Start 共享同一份异步上下文。示例通过 `{ provide: TRACE_SERVICE, useExisting: TraceService }` 为单例服务注册别名。在 Nest 和 Start 中，`Symbol.for("example.trace.service")` 仍会返回同一个令牌。
 
 ```ts title="web/functions/trace.server.ts"
 import { RequestContext } from "@nest-boot/request-context";

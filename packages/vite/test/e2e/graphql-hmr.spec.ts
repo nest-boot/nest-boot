@@ -7,12 +7,7 @@ import { nestBoot } from "../../src/index.js";
 import { createViteProject } from "../fixtures/vite-project.fixture.js";
 
 const createGraphQLProject = async () => {
-  const { root, directory } = await createViteProject();
-  const writePage = (page: string) =>
-    writeFile(
-      join(directory, "server.ts"),
-      `export default { fetch: () => new Response("${page}") };`,
-    );
+  const root = await createViteProject();
   const writeModel = (field: string, status: string, archive = true) =>
     writeFile(
       join(root, "model.ts"),
@@ -93,18 +88,16 @@ const createGraphQLProject = async () => {
   );
   await writeModel("title", "DRAFT");
   await writeResolver("widget", "label");
-  await writePage("before");
 
-  return { root, writeResolver, writeModel, writePage };
+  return { root, writeResolver, writeModel };
 };
 
 it("rebuilds the live GraphQL schema when Vite reloads a resolver or model", async () => {
-  const { root, writeResolver, writeModel, writePage } =
-    await createGraphQLProject();
+  const { root, writeResolver, writeModel } = await createGraphQLProject();
   const server = await createServer({
     root,
     configFile: false,
-    plugins: nestBoot({ entry: "main.ts" }),
+    plugins: [nestBoot({ entry: "main.ts" })],
     ssr: { external: true },
     server: {
       host: "127.0.0.1",
@@ -158,10 +151,6 @@ it("rebuilds the live GraphQL schema when Vite reloads a resolver or model", asy
     expect(await query(original)).toEqual(first);
     await expectStatuses("ARCHIVED", "DRAFT");
 
-    const page = async () => await (await fetch(url)).text();
-    expect(await page()).toBe("before");
-    await writePage("after");
-    await expect.poll(page, reload).toBe("after");
     expect(events).toEqual(["init"]);
 
     await writeResolver("item", "caption");

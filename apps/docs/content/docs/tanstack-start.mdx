@@ -22,6 +22,7 @@ Open `http://127.0.0.1:3101`. **Send request** calls the same Nest service as th
 In an existing Nest Boot Express application with TanStack Start and Vite 8, install the Vite integration. Import `RequestContextModule` in the root module so Start can resolve Nest services for the current request. Request context depends on `@nest-boot/middleware`.
 
 ```bash
+pnpm add -D @nest-boot/vite
 pnpm add @nest-boot/tanstack-start @nest-boot/middleware @nest-boot/request-context
 ```
 
@@ -62,8 +63,11 @@ For example, if no file matches, a Nest controller handling `GET /health` takes 
 
 ## Build and run
 
+To migrate from the single plugin, import `nestBoot` from [`@nest-boot/vite`](/docs/vite). Keep only the Nest `entry` on `nestBoot()` and move all other options to `tanstackStart()` from `@nest-boot/tanstack-start`.
+
 ```ts title="vite.config.ts"
-import { nestBoot } from "@nest-boot/tanstack-start";
+import { nestBoot } from "@nest-boot/vite";
+import { tanstackStart } from "@nest-boot/tanstack-start";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
@@ -73,21 +77,21 @@ export default defineConfig({
     port: Number(process.env.PORT ?? 3101),
     strictPort: true,
   },
-  plugins: [nestBoot(), react()],
+  plugins: [nestBoot(), tanstackStart(), react()],
 });
 ```
 
 Run `vite` locally. Vite owns the HTTP listener and hot updates. Page edits keep Nest running. After a backend edit, the next request closes the previous app and calls `createApp` again. Modules with process-wide metadata may retain earlier definitions. Restart Vite if necessary. Use this mode only in a trusted development environment.
 
-For production run `vite build` once, then `node dist/server/server.js`. The generated entry calls `createApp()`, mounts assets from `dist/client` and the Start handler, then calls `app.listen()`. Set `HOST` and `PORT` to override the default `127.0.0.1:3000`. For custom binding, export `listen(app)` from `src/main.ts`. The generated server imports `@nest-boot/tanstack-start/runtime`. Deploy the complete `dist` directory and keep `@nest-boot/tanstack-start` in production dependencies. Use `nestBoot({ clientDirectory: false })` for an external asset host. A custom directory resolves relative to the production process working directory.
+For production run `vite build` once, then `node dist/server/server.js`. The generated entry calls `createApp()`, mounts assets from `dist/client` and the Start handler, then calls `app.listen()`. Set `HOST` and `PORT` to override the default `127.0.0.1:3000`. For custom binding, export `listen(app)` from `src/main.ts`. The generated server imports `@nest-boot/tanstack-start/runtime`. Deploy the complete `dist` directory and keep `@nest-boot/tanstack-start` in production dependencies. Use `tanstackStart({ clientDirectory: false })` for an external asset host. A custom directory resolves relative to the production process working directory.
 
 When `src/cli.ts` exists, `nestBoot()` builds it as `dist/cli.js`. Import the [generated migration index](/docs/database) in `src/cli.ts` and register it with `DatabaseModule.forFeature({ migrations })` to include migrations only in the CLI bundle. Keep external packages required by the CLI in production dependencies.
 
-`nestBoot()` registers TanStack Start's React plugin internally. Install its peer dependency `@tanstack/react-start` in your application. The Nest `entry` defaults to `src/main.ts` relative to the Vite root, and Start's `srcDirectory` defaults to `web`. Start uses its built-in Fetch handler unless you add `web/server.ts` or provide a custom entry. Pass Start options such as `server.entry` and `router` directly to `nestBoot()`.
+`tanstackStart()` registers TanStack Start's React plugin internally. Install its peer dependency `@tanstack/react-start` in your application. The Nest `entry` defaults to `src/main.ts` relative to the Vite root, and Start's `srcDirectory` defaults to `web`. Start uses its built-in Fetch handler unless you add `web/server.ts` or provide a custom entry. Pass Start options such as `server.entry` and `router` directly to `tanstackStart()`.
 
 ```ts
-nestBoot({
-  entry: "src/http.ts",
+nestBoot({ entry: "src/http.ts" });
+tanstackStart({
   srcDirectory: "frontend",
   router: { routesDirectory: "pages" },
   server: { entry: "custom.ts" },
@@ -100,7 +104,7 @@ This configuration loads routes from `frontend/pages` and the Start handler from
 
 ## Resolve a Nest service
 
-`nestBoot()` externalizes `@nest-boot/request-context` in Vite SSR so Nest and Start share one async storage instance. The example registers a singleton service with `{ provide: TRACE_SERVICE, useExisting: TraceService }`. A token created with `Symbol.for("example.trace.service")` retains its identity across Nest and Start.
+`tanstackStart()` externalizes `@nest-boot/request-context` in Vite SSR so Nest and Start share one async storage instance. The example registers a singleton service with `{ provide: TRACE_SERVICE, useExisting: TraceService }`. A token created with `Symbol.for("example.trace.service")` retains its identity across Nest and Start.
 
 ```ts title="web/functions/trace.server.ts"
 import { RequestContext } from "@nest-boot/request-context";

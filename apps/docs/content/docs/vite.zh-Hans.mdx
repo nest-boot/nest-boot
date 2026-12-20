@@ -1,0 +1,43 @@
+---
+title: "Vite"
+description: "使用 Vite 开发独立的 Nest Express API，构建 Node 服务和 CLI。"
+---
+
+在使用 Vite 8 的 Nest Express 项目中安装 `@nest-boot/vite`。[纯后端示例](https://github.com/nest-boot/nest-boot/tree/main/examples/vite) 无需前端入口。
+
+```bash
+pnpm add -D vite @nest-boot/vite
+```
+
+```ts title="vite.config.ts"
+import { nestBoot } from "@nest-boot/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [nestBoot()],
+});
+```
+
+在 `src/main.ts` 中导出 `createApp()`。在这里配置应用并返回，交由插件初始化和监听端口。如需更换入口，设置 `nestBoot({ entry: "src/http.ts" })`，路径相对于 Vite 项目根目录。
+
+```ts title="src/main.ts"
+import { NestFactory } from "@nestjs/core";
+
+import { AppModule } from "./app/app.module.js";
+
+export async function createApp() {
+  const app = await NestFactory.create(AppModule, { abortOnError: false });
+  app.enableShutdownHooks();
+  return app;
+}
+```
+
+## 开发
+
+本地运行 `vite`。Vite 监听端口，默认解析 TypeScript 路径别名。修改后端代码后，下一次后端请求会关闭旧的 Nest 应用，在同一个进程中创建新应用。并发请求共享这次初始化。单例状态会重置，旧应用关闭时长请求可能仍在使用其中的服务。
+
+## 生产
+
+运行 `vite build`，将完整的 `dist/` 目录与应用生产依赖一起部署。执行 `node dist/server.js` 启动 API。默认通过 `HOST` 和 `PORT` 配置监听地址，默认值为 `127.0.0.1` 和 `3000`。如需自定义监听方式，可在同一入口额外导出 `listen(app)`。如果存在 `src/cli.ts`，插件还会生成 `dist/cli.js`。
+
+添加前端时，将 [TanStack Start 插件](/docs/tanstack-start) 与 `nestBoot()` 组合使用。全栈项目的生产入口为 `dist/server/server.js`。
