@@ -445,7 +445,11 @@ const booksOptions: QueryOptions = {
 
 `listSize` 用于声明列表规模。预估时，`slicingArguments` 读取整数参数或数组参数的长度。缺省时可用 `assumedSize` 兜底。默认要求提供一个分页参数，设置 `requireOneSlicingArgument: false` 时取已提供值中的最大值。按预估数量乘以单个元素的成本，其中包含对象类型声明的 `cost` 和选中子字段的成本。未声明 `listSize` 的普通列表只预估一次子选择集。执行时按实际调用累计子字段成本。
 
-返回对象中已加载的数组用 `sizedFields` 指定。Connection 自动配置 `first`、`last` 和 `sizedFields: ["edges"]`，生成的 Edge 类型声明 `cost: 1`。即使只查 `pageInfo`，也按请求页长预扣，在 Resolver 返回时立即按原始 `edges.length` 结算行数。多个 `edges` 别名共享一次行成本，各自的子字段分别计费。`pageInfo` 不乘以页长。嵌套分页逐页计算，返回 3 条和 5 条的两页合计按 8 条收费。
+用 `sizedFields` 指定返回对象中已加载的数组，填写 GraphQL 字段名。例如，属性声明为 `@Field(() => [Row], { name: "items" }) data` 时，填写 `["items"]`。即使客户端省略 `items` 或使用别名，限流器也会读取 `data`。指定的字段不存在、返回类型不是列表或已独立声明 `listSize` 时，应用会在启动时报错。
+
+列表为 `null` 时按零行计算。对于 `Set` 或生成器等非数组可迭代对象，限流器不会遍历结果，并保留本次操作的全部预扣额度。内省字段 `__schema` 和 `__type` 按预估成本结算，同一查询中的其他字段仍可正常退款。
+
+Connection 自动配置 `first`、`last` 和 `sizedFields: ["edges"]`，生成的 Edge 类型声明 `cost: 1`。即使只查 `pageInfo`，也按请求页长预扣，在 Resolver 返回时立即按原始 `edges.length` 结算行数。多个 `edges` 别名共享一次行成本，各自的子字段分别计费。`pageInfo` 不乘以页长。嵌套分页逐页计算，返回 3 条和 5 条的两页合计按 8 条收费。
 
 Connection 和 Count 自动计算展开 Custom View 后的筛选与搜索成本。覆盖字段的 `cost` 会替换基础和筛选成本，`listSize` 独立生效。
 

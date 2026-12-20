@@ -4,7 +4,7 @@ export interface ListSize {
   assumedSize?: number;
   /** Integer limits or array arguments whose lengths bound the list. */
   slicingArguments?: readonly string[];
-  /** Lists materialized on the returned object, even when omitted by the client. */
+  /** GraphQL names of lists materialized on the result. Each list has a single sizing declaration. */
   sizedFields?: readonly string[];
   /** Require exactly one slicing argument. Defaults to true. */
   requireOneSlicingArgument?: boolean;

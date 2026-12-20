@@ -1,6 +1,7 @@
 import {
   Extensions,
   Field,
+  GraphQLModule,
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
   IntersectionType,
@@ -187,3 +188,39 @@ describe("GraphQLSchemaFactory.create", () => {
     expect(fields.books.extensions.cost).toBeUndefined();
   });
 });
+
+it.each([
+  ["missing", /Shelf\.missing.*list field/],
+  ["title", /Shelf\.title.*list field/],
+  ["books", /Shelf\.books.*listSize/],
+] as const)(
+  "rejects invalid sizedFields at startup (%s)",
+  async (name, error) => {
+    @ObjectType()
+    class Shelf {
+      @Field(() => String)
+      title!: string;
+
+      @Field(() => [PricedBook], { listSize: { assumedSize: 2 } })
+      books!: PricedBook[];
+    }
+
+    @Resolver()
+    class ShelfResolver {
+      @Query(() => Shelf, { listSize: { assumedSize: 3, sizedFields: [name] } })
+      shelf() {
+        return new Shelf();
+      }
+    }
+
+    const module = await Test.createTestingModule({
+      imports: [GraphQLModule.forRoot({ autoSchemaFile: true })],
+      providers: [ShelfResolver],
+    }).compile();
+    try {
+      await expect(module.init()).rejects.toThrow(error);
+    } finally {
+      await module.close();
+    }
+  },
+);

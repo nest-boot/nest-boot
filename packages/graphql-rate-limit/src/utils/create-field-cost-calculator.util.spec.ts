@@ -7,7 +7,9 @@ import {
   isObjectType,
 } from "graphql";
 
-import { getFieldCost } from "./get-field-cost.util.js";
+import { createFieldCostCalculator } from "./create-field-cost-calculator.util.js";
+
+const { estimateFieldCost, measureFieldCost } = createFieldCostCalculator(0);
 
 const book = new GraphQLObjectType({
   name: "Book",
@@ -28,7 +30,7 @@ function estimateMutation(
     fields: { publish: { type: book, extensions } },
   });
   const field = type.getFields().publish;
-  return getFieldCost({ field, args: {}, childCost }, true, 0);
+  return estimateFieldCost({ field, args: {}, childCost }, true);
 }
 
 it("charges the fixed mutation base even with zero field cost", () => {
@@ -98,24 +100,21 @@ it("charges materialized items once independently of selected aliases, and each 
         const { page, items } = fixture(weight, { slicingArguments: ["last"] });
         const args = { last: requested };
         const parent = { field: page, args };
-        const selection = getFieldCost(
+        const selection = estimateFieldCost(
           { field: items, args: {}, childCost, parent },
           false,
-          0,
         );
-        const total = getFieldCost(
+        const total = estimateFieldCost(
           { ...parent, childCost: aliases * selection },
           false,
-          0,
         );
         const rows = Array.from(
           { length: Math.max(0, requested - missing) },
           () => ({}),
         );
-        const measured = getFieldCost(
+        const measured = measureFieldCost(
           { ...parent, result: { items: rows } },
           false,
-          0,
         );
         expect(total).toBe(2 + requested * (weight + aliases * childCost));
         expect(measured).toBe(2 + rows.length * weight);
@@ -138,31 +137,28 @@ it.each([
   [{ slicingArguments: ["first"], assumedSize: 3 }, {}, 3],
 ] as const)("uses the declared list size %o with %o", (size, args, count) => {
   const { rows: field } = fixture(2, size);
-  expect(getFieldCost({ field, args, childCost: 3 }, false, 0)).toBe(
+  expect(estimateFieldCost({ field, args, childCost: 3 }, false)).toBe(
     2 + count * 5,
   );
-  expect(getFieldCost({ field, args, result: [{}] }, false, 0)).toBe(4);
+  expect(measureFieldCost({ field, args, result: [{}] }, false)).toBe(4);
 });
 
 it.each([{}, { first: 1, last: 2 }])(
   "requires a single slicing argument by default for %o",
   (args) => {
     const { rows: field } = fixture(1, { slicingArguments: ["first", "last"] });
-    expect(() => getFieldCost({ field, args, childCost: 0 }, false, 0)).toThrow(
-      "exactly one",
-    );
+    expect(() =>
+      estimateFieldCost({ field, args, childCost: 0 }, false),
+    ).toThrow("exactly one");
   },
 );
 
-it("rejects a sized field that is not a list", () => {
-  const { page } = fixture(1, { assumedSize: 2 });
-  page.extensions = { listSize: { assumedSize: 2, sizedFields: ["pageInfo"] } };
-  expect(() =>
-    getFieldCost({ field: page, args: {}, childCost: 0 }, false, 0),
-  ).toThrow("Expected a list field at Page.pageInfo");
-});
-
 it("keeps the invocation cost when a nullable list returns no rows", () => {
-  const { rows: field } = fixture(3, { assumedSize: 4 });
-  expect(getFieldCost({ field, args: {}, result: null }, false, 0)).toBe(2);
+  const { rows, page } = fixture(3, { assumedSize: 4 });
+  expect(measureFieldCost({ field: rows, args: {}, result: null }, false)).toBe(
+    2,
+  );
+  expect(
+    measureFieldCost({ field: page, args: {}, result: { items: null } }, false),
+  ).toBe(2);
 });

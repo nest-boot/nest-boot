@@ -18,7 +18,10 @@ type Defaults = Parameters<typeof fieldCostDefaults>[0];
  */
 export function getFieldExtensions(
   type: GraphQLOutputType,
-  field: Pick<PropertyMetadata, "cost" | "listSize" | "extensions">,
+  field: Pick<
+    PropertyMetadata,
+    "cost" | "listSize" | "extensions" | "schemaName"
+  > & { name?: string },
   args: GraphQLFieldConfigArgumentMap,
 ) {
   const output = getNullableType(type);
@@ -26,9 +29,14 @@ export function getFieldExtensions(
   const defaults = (
     extensions?.nestBootFieldCostDefaults as Defaults | undefined
   )?.(args);
+  const size = field.listSize ?? defaults?.listSize;
   return {
     ...field.extensions,
+    nestBootPropertyName:
+      field.name !== field.schemaName ? field.name : undefined,
     cost: field.cost ?? defaults?.cost ?? extensions?.cost,
-    listSize: field.listSize ?? defaults?.listSize,
+    listSize: size?.sizedFields
+      ? { ...size, sizedFields: [...new Set(size.sizedFields)] }
+      : size,
   };
 }

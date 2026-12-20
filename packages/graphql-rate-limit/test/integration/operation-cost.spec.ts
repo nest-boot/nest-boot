@@ -9,7 +9,7 @@ import {
   validate,
 } from "graphql";
 
-import { getFieldCost } from "../../src/utils/get-field-cost.util.js";
+import { createFieldCostCalculator } from "../../src/utils/create-field-cost-calculator.util.js";
 
 const costs: Record<string, Cost> = {
   "Note.name": 2,
@@ -69,7 +69,7 @@ const estimate = (source: string, inputs = {}) => {
     document,
     operation,
     variableValues,
-    (input, mutation) => getFieldCost(input, mutation, 1),
+    createFieldCostCalculator(1).estimateFieldCost,
   );
 };
 
@@ -213,7 +213,7 @@ it("counts free fields merged into one response key up to the analysis limit", (
       document,
       operation,
       { sources: {}, coerced: {} },
-      (input, mutation) => getFieldCost(input, mutation, 0),
+      createFieldCostCalculator(0).estimateFieldCost,
     );
   };
 
