@@ -1,15 +1,29 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261214093858 extends Migration {
-  override name = 'Migration20261214093858';
+export class Migration20261220065015 extends Migration {
+  override name = 'Migration20261220065015';
 
   override up(): void | Promise<void> {
     this.addSql(
-      `create table "jwk" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "public_key" jsonb not null, "private_key" text not null, "expires_at" timestamptz not null, primary key ("id"));`,
+      `create table "jwk" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "public_key" jsonb not null, "private_key" text not null, "expires_at" timestamptz(3) not null, primary key ("id"));`,
     );
 
     this.addSql(
-      `create table "user" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) not null, "email_verified" boolean not null, "image" varchar(255) null, "timezone" text not null default 'UTC', "language" text not null default 'en', "roles" text[] not null, "permissions" text[] not null, "banned" boolean not null default false, "ban_reason" varchar(255) null, "ban_expires_at" timestamptz null, primary key ("id"));`,
+      `create table "oauth_client_assertion" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "expires_at" timestamptz(3) not null, "digest" text not null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "oauth_client_assertion" add constraint "oauth_client_assertion_digest_unique" unique ("digest");`,
+    );
+
+    this.addSql(
+      `create table "oauth_resource" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "identifier" text not null, "name" text not null, "access_token_ttl" int null, "refresh_token_ttl" int null, "signing_algorithm" text null, "signing_key_id" text null, "allowed_scopes" text[] null, "custom_claims" jsonb null, "dpop_bound_access_tokens_required" boolean null, "disabled" boolean null, "policy_version" int null, "metadata" jsonb null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "oauth_resource" add constraint "oauth_resource_identifier_unique" unique ("identifier");`,
+    );
+
+    this.addSql(
+      `create table "user" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "email" varchar(255) not null, "email_verified" boolean not null, "image" varchar(255) null, "timezone" text not null default 'UTC', "language" text not null default 'en', "roles" text[] not null, "permissions" text[] not null, "banned" boolean not null default false, "ban_reason" varchar(255) null, "ban_expires_at" timestamptz(3) null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "user" add constraint "user_email_unique" unique ("email");`,
@@ -32,7 +46,7 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
-      `create table "session" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "token" text not null, "user_id" uuid not null, "expires_at" timestamptz not null, "ip_address" text null, "user_agent" text null, "impersonated_by_id" uuid null, primary key ("id"));`,
+      `create table "session" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "token" text not null, "user_id" uuid not null, "expires_at" timestamptz(3) not null, "ip_address" text null, "user_agent" text null, "impersonated_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "session" add constraint "session_token_unique" unique ("token");`,
@@ -42,7 +56,96 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
-      `create table "account" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "account_id" text not null, "provider_id" text not null, "user_id" uuid not null, "access_token" text null, "refresh_token" text null, "id_token" text null, "access_token_expires_at" timestamptz null, "refresh_token_expires_at" timestamptz null, "scope" text null, "password" text null, primary key ("id"));`,
+      `create table "oauth_client" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "client_id" text not null, "client_secret" text null, "client_discovery_id" text null, "disabled" boolean null, "skip_consent" boolean null, "enable_end_session" boolean null, "subject_type" text null, "scopes" text[] null, "client_credentials_scopes" text[] null, "user_id" uuid null, "name" text null, "uri" text null, "icon" text null, "contacts" text[] null, "tos" text null, "policy" text null, "software_id" text null, "software_version" text null, "software_statement" text null, "redirect_uris" text[] not null, "post_logout_redirect_uris" text[] null, "backchannel_logout_uri" text null, "backchannel_logout_session_required" boolean null, "token_endpoint_auth_method" text null, "application_type" text null, "jwks" text null, "jwks_uri" text null, "grant_types" text[] null, "response_types" text[] null, "require_pkce" boolean null, "dpop_bound_access_tokens" boolean null, "reference_id" text null, "metadata" jsonb null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "oauth_client" add constraint "oauth_client_client_id_unique" unique ("client_id");`,
+    );
+    this.addSql(
+      `create index "oauth_client_user_id_index" on "oauth_client" ("user_id");`,
+    );
+    this.addSql(
+      `create index "oauth_client_reference_id_index" on "oauth_client" ("reference_id");`,
+    );
+
+    this.addSql(
+      `create table "oauth_refresh_token" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "token" text not null, "client_id" text not null, "session_id" uuid null, "user_id" uuid not null, "reference_id" text null, "authorization_code_id" text null, "resources" text[] null, "requested_user_info_claims" text[] null, "expires_at" timestamptz(3) not null, "revoked" timestamptz(3) null, "rotated_at" timestamptz(3) null, "rotation_replay_response" text null, "rotation_replay_expires_at" timestamptz(3) null, "auth_time" timestamptz(3) null, "confirmation" jsonb null, "scopes" text[] not null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "oauth_refresh_token" add constraint "oauth_refresh_token_token_unique" unique ("token");`,
+    );
+    this.addSql(
+      `create index "oauth_refresh_token_client_id_index" on "oauth_refresh_token" ("client_id");`,
+    );
+    this.addSql(
+      `create index "oauth_refresh_token_session_id_index" on "oauth_refresh_token" ("session_id");`,
+    );
+    this.addSql(
+      `create index "oauth_refresh_token_user_id_index" on "oauth_refresh_token" ("user_id");`,
+    );
+    this.addSql(
+      `create index "oauth_refresh_token_reference_id_index" on "oauth_refresh_token" ("reference_id");`,
+    );
+    this.addSql(
+      `create index "oauth_refresh_token_authorization_code_id_index" on "oauth_refresh_token" ("authorization_code_id");`,
+    );
+
+    this.addSql(
+      `create table "oauth_consent" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "client_id" text not null, "user_id" uuid null, "reference_id" text null, "resources" text[] null, "requested_user_info_claims" text[] null, "scopes" text[] not null, primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "oauth_consent_client_id_index" on "oauth_consent" ("client_id");`,
+    );
+    this.addSql(
+      `create index "oauth_consent_user_id_index" on "oauth_consent" ("user_id");`,
+    );
+    this.addSql(
+      `create index "oauth_consent_reference_id_index" on "oauth_consent" ("reference_id");`,
+    );
+    this.addSql(
+      `alter table "oauth_consent" add constraint "oauth_consent_user_id_client_id_reference_id_unique" unique ("user_id", "client_id", "reference_id");`,
+    );
+
+    this.addSql(
+      `create table "oauth_client_resource" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "client_id" text not null, "resource_id" text not null, "metadata" jsonb null, primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "oauth_client_resource_client_id_index" on "oauth_client_resource" ("client_id");`,
+    );
+    this.addSql(
+      `create index "oauth_client_resource_resource_id_index" on "oauth_client_resource" ("resource_id");`,
+    );
+    this.addSql(
+      `alter table "oauth_client_resource" add constraint "oauth_client_resource_client_id_resource_id_unique" unique ("client_id", "resource_id");`,
+    );
+
+    this.addSql(
+      `create table "oauth_access_token" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "token" text not null, "client_id" text not null, "session_id" uuid null, "user_id" uuid null, "reference_id" text null, "authorization_code_id" text null, "resources" text[] null, "requested_user_info_claims" text[] null, "refresh_id" uuid null, "expires_at" timestamptz(3) not null, "revoked" timestamptz(3) null, "confirmation" jsonb null, "scopes" text[] not null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "oauth_access_token" add constraint "oauth_access_token_token_unique" unique ("token");`,
+    );
+    this.addSql(
+      `create index "oauth_access_token_client_id_index" on "oauth_access_token" ("client_id");`,
+    );
+    this.addSql(
+      `create index "oauth_access_token_session_id_index" on "oauth_access_token" ("session_id");`,
+    );
+    this.addSql(
+      `create index "oauth_access_token_user_id_index" on "oauth_access_token" ("user_id");`,
+    );
+    this.addSql(
+      `create index "oauth_access_token_reference_id_index" on "oauth_access_token" ("reference_id");`,
+    );
+    this.addSql(
+      `create index "oauth_access_token_authorization_code_id_index" on "oauth_access_token" ("authorization_code_id");`,
+    );
+    this.addSql(
+      `create index "oauth_access_token_refresh_id_index" on "oauth_access_token" ("refresh_id");`,
+    );
+
+    this.addSql(
+      `create table "account" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "account_id" text not null, "provider_id" text not null, "user_id" uuid not null, "access_token" text null, "refresh_token" text null, "id_token" text null, "access_token_expires_at" timestamptz(3) null, "refresh_token_expires_at" timestamptz(3) null, "scope" text null, "password" text null, primary key ("id"));`,
     );
     this.addSql(
       `create index "account_user_id_index" on "account" ("user_id");`,
@@ -52,7 +155,7 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
-      `create table "verification" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "identifier" text not null, "value" text not null, "expires_at" timestamptz not null, primary key ("id"));`,
+      `create table "verification" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "identifier" text not null, "value" text not null, "expires_at" timestamptz(3) not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "verification_identifier_index" on "verification" ("identifier");`,
@@ -72,14 +175,14 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
-      `create table "project_status" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "indefinite" boolean not null default false, "archived_at" timestamptz null, primary key ("id"));`,
+      `create table "project_status" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "indefinite" boolean not null default false, "archived_at" timestamptz(3) null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "project_status" add constraint "project_status_workspace_id_id_unique" unique ("workspace_id", "id");`,
     );
 
     this.addSql(
-      `create table "issue_status" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "archived_at" timestamptz null, primary key ("id"));`,
+      `create table "issue_status" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "position" text collate "C" not null, "name" text not null, "color" text not null default '#64748b', "description" text null, "type" text not null, "archived_at" timestamptz(3) null, primary key ("id"));`,
     );
     this.addSql(
       `alter table "issue_status" add constraint "issue_status_workspace_id_id_unique" unique ("workspace_id", "id");`,
@@ -96,7 +199,7 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
-      `create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "owner_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "read_roles" text[] null, "write_roles" text[] null, "position" text collate "C" null, "deleted_at" timestamptz null, primary key ("id"));`,
+      `create table "custom_field_definition" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "workspace_id" uuid not null default (NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid, "owner_type" text not null, "key" text not null, "name" text not null, "description" text null, "type" text not null, "validations" jsonb not null default '{}', "read_roles" text[] null, "write_roles" text[] null, "position" text collate "C" null, "deleted_at" timestamptz(3) null, primary key ("id"));`,
     );
     this.addSql(
       `create index "custom_field_definition_id_index" on "custom_field_definition" ("id") where "deleted_at" is not null;`,
@@ -139,7 +242,7 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
-      `create table "workspace_invitation" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "email" varchar(255) not null, "roles" text[] not null default '{member}', "status" text not null default 'pending', "expires_at" timestamptz not null, "inviter_id" uuid not null, "workspace_id" uuid not null, primary key ("id"));`,
+      `create table "workspace_invitation" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "email" varchar(255) not null, "roles" text[] not null default '{member}', "status" text not null default 'pending', "expires_at" timestamptz(3) not null, "inviter_id" uuid not null, "workspace_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
       `create index "workspace_invitation_workspace_id_index" on "workspace_invitation" ("workspace_id");`,
@@ -296,7 +399,7 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
-      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "last_modified_at" timestamptz null, "filename" text not null, "mime_type" text null, "size" int null, "alt" text null, "storage_key" text null, "original_source" text null, "status" text not null default 'pending', "kind" text not null, "workspace_id" uuid null, "created_by_id" uuid null, "last_modified_by_id" uuid null, primary key ("id"));`,
+      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "last_modified_at" timestamptz(3) null, "filename" text not null, "mime_type" text null, "size" int null, "alt" text null, "storage_key" text null, "original_source" text null, "status" text not null default 'pending', "kind" text not null, "workspace_id" uuid null, "created_by_id" uuid null, "last_modified_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(`create index "file_kind_index" on "file" ("kind");`);
     this.addSql(
@@ -345,7 +448,7 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
-      `create table "api_key" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "owner_type" varchar(255) not null, "owner_id" uuid not null, "owner_user_id" uuid generated always as (case when "owner_type" = 'user' then "owner_id" else null end) stored null, "owner_workspace_member_id" uuid generated always as (case when "owner_type" = 'workspace_member' then "owner_id" else null end) stored null, "owner_system_account_id" uuid generated always as (case when "owner_type" = 'system_account' then "owner_id" else null end) stored null, "created_by_user_id" uuid null, "last_modified_by_user_id" uuid null, "revoked_by_user_id" uuid null, "created_by_workspace_member_id" uuid null, "last_modified_by_workspace_member_id" uuid null, "revoked_by_workspace_member_id" uuid null, "name" varchar(255) not null, "searchable_name" tsvector null, "start" varchar(255) null, "prefix" varchar(255) null, "key" text not null, "last_modified_at" timestamptz null, "revoked_at" timestamptz null, "permissions" text[] not null default '{}', "last_used_at" timestamptz null, "expires_at" timestamptz null, primary key ("id"));`,
+      `create table "api_key" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "owner_type" varchar(255) not null, "owner_id" uuid not null, "owner_user_id" uuid generated always as (case when "owner_type" = 'user' then "owner_id" else null end) stored null, "owner_workspace_member_id" uuid generated always as (case when "owner_type" = 'workspace_member' then "owner_id" else null end) stored null, "owner_system_account_id" uuid generated always as (case when "owner_type" = 'system_account' then "owner_id" else null end) stored null, "created_by_user_id" uuid null, "last_modified_by_user_id" uuid null, "revoked_by_user_id" uuid null, "created_by_workspace_member_id" uuid null, "last_modified_by_workspace_member_id" uuid null, "revoked_by_workspace_member_id" uuid null, "name" varchar(255) not null, "searchable_name" tsvector null, "start" varchar(255) null, "prefix" varchar(255) null, "key" text not null, "last_modified_at" timestamptz(3) null, "revoked_at" timestamptz(3) null, "permissions" text[] not null default '{}', "last_used_at" timestamptz(3) null, "expires_at" timestamptz(3) null, primary key ("id"));`,
     );
     this.addSql(
       `create index "api_key_owner_user_id_index" on "api_key" ("owner_user_id");`,
@@ -410,6 +513,30 @@ export class Migration20261214093858 extends Migration {
     );
 
     this.addSql(
+      `create or replace function "oauth_client_assertion_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "oauth_client_assertion" for each ROW execute function "oauth_client_assertion_set_updated_at_fn"();`,
+    );
+    this.addSql(
+      `alter table "oauth_client_assertion" enable row level security;`,
+    );
+    this.addSql(
+      `create policy "oauth_client_assertion_all_policy" on "oauth_client_assertion" to "anonymous", "authenticated" using (false) with check (false);`,
+    );
+
+    this.addSql(
+      `create or replace function "oauth_resource_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "oauth_resource" for each ROW execute function "oauth_resource_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "oauth_resource" enable row level security;`);
+    this.addSql(
+      `create policy "oauth_resource_all_policy" on "oauth_resource" to "anonymous", "authenticated" using (false) with check (false);`,
+    );
+
+    this.addSql(
       `create or replace function "user_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
     );
     this.addSql(
@@ -455,6 +582,99 @@ export class Migration20261214093858 extends Migration {
     this.addSql(`alter table "session" enable row level security;`);
     this.addSql(
       `create policy "session_select_policy" on "session" for select to "authenticated" using (true);`,
+    );
+
+    this.addSql(
+      `alter table "oauth_client" add constraint "oauth_client_user_id_foreign" foreign key ("user_id") references "user" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "oauth_client_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "oauth_client" for each ROW execute function "oauth_client_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "oauth_client" enable row level security;`);
+    this.addSql(
+      `create policy "oauth_client_all_policy" on "oauth_client" to "anonymous", "authenticated" using (false) with check (false);`,
+    );
+
+    this.addSql(
+      `alter table "oauth_refresh_token" add constraint "oauth_refresh_token_client_id_foreign" foreign key ("client_id") references "oauth_client" ("client_id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "oauth_refresh_token" add constraint "oauth_refresh_token_session_id_foreign" foreign key ("session_id") references "session" ("id") on delete set null;`,
+    );
+    this.addSql(
+      `alter table "oauth_refresh_token" add constraint "oauth_refresh_token_user_id_foreign" foreign key ("user_id") references "user" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "oauth_refresh_token_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "oauth_refresh_token" for each ROW execute function "oauth_refresh_token_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "oauth_refresh_token" enable row level security;`);
+    this.addSql(
+      `create policy "oauth_refresh_token_all_policy" on "oauth_refresh_token" to "anonymous", "authenticated" using (false) with check (false);`,
+    );
+
+    this.addSql(
+      `alter table "oauth_consent" add constraint "oauth_consent_client_id_foreign" foreign key ("client_id") references "oauth_client" ("client_id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "oauth_consent" add constraint "oauth_consent_user_id_foreign" foreign key ("user_id") references "user" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "oauth_consent_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "oauth_consent" for each ROW execute function "oauth_consent_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "oauth_consent" enable row level security;`);
+    this.addSql(
+      `create policy "oauth_consent_all_policy" on "oauth_consent" to "anonymous", "authenticated" using (false) with check (false);`,
+    );
+
+    this.addSql(
+      `alter table "oauth_client_resource" add constraint "oauth_client_resource_client_id_foreign" foreign key ("client_id") references "oauth_client" ("client_id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "oauth_client_resource" add constraint "oauth_client_resource_resource_id_foreign" foreign key ("resource_id") references "oauth_resource" ("identifier") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "oauth_client_resource_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "oauth_client_resource" for each ROW execute function "oauth_client_resource_set_updated_at_fn"();`,
+    );
+    this.addSql(
+      `alter table "oauth_client_resource" enable row level security;`,
+    );
+    this.addSql(
+      `create policy "oauth_client_resource_all_policy" on "oauth_client_resource" to "anonymous", "authenticated" using (false) with check (false);`,
+    );
+
+    this.addSql(
+      `alter table "oauth_access_token" add constraint "oauth_access_token_client_id_foreign" foreign key ("client_id") references "oauth_client" ("client_id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "oauth_access_token" add constraint "oauth_access_token_session_id_foreign" foreign key ("session_id") references "session" ("id") on delete set null;`,
+    );
+    this.addSql(
+      `alter table "oauth_access_token" add constraint "oauth_access_token_user_id_foreign" foreign key ("user_id") references "user" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "oauth_access_token" add constraint "oauth_access_token_refresh_id_foreign" foreign key ("refresh_id") references "oauth_refresh_token" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `create or replace function "oauth_access_token_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "oauth_access_token" for each ROW execute function "oauth_access_token_set_updated_at_fn"();`,
+    );
+    this.addSql(`alter table "oauth_access_token" enable row level security;`);
+    this.addSql(
+      `create policy "oauth_access_token_all_policy" on "oauth_access_token" to "anonymous", "authenticated" using (false) with check (false);`,
     );
 
     this.addSql(
@@ -1271,6 +1491,9 @@ export class Migration20261214093858 extends Migration {
 
   override down(): void | Promise<void> {
     this.addSql(
+      `alter table "oauth_client_resource" drop constraint "oauth_client_resource_resource_id_foreign";`,
+    );
+    this.addSql(
       `alter table "system_account" drop constraint "system_account_created_by_id_foreign";`,
     );
     this.addSql(
@@ -1278,6 +1501,18 @@ export class Migration20261214093858 extends Migration {
     );
     this.addSql(
       `alter table "session" drop constraint "session_impersonated_by_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_client" drop constraint "oauth_client_user_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_refresh_token" drop constraint "oauth_refresh_token_user_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_consent" drop constraint "oauth_consent_user_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_access_token" drop constraint "oauth_access_token_user_id_foreign";`,
     );
     this.addSql(
       `alter table "account" drop constraint "account_user_id_foreign";`,
@@ -1302,6 +1537,27 @@ export class Migration20261214093858 extends Migration {
     );
     this.addSql(
       `alter table "api_key" drop constraint "api_key_owner_system_account_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_refresh_token" drop constraint "oauth_refresh_token_session_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_access_token" drop constraint "oauth_access_token_session_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_refresh_token" drop constraint "oauth_refresh_token_client_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_consent" drop constraint "oauth_consent_client_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_client_resource" drop constraint "oauth_client_resource_client_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_access_token" drop constraint "oauth_access_token_client_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "oauth_access_token" drop constraint "oauth_access_token_refresh_id_foreign";`,
     );
     this.addSql(
       `alter table "project_status" drop constraint "project_status_workspace_id_foreign";`,
@@ -1496,6 +1752,18 @@ export class Migration20261214093858 extends Migration {
     this.addSql(`drop trigger if exists "set_updated_at" on "jwk";`);
     this.addSql(`drop function if exists "jwk_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "jwk" cascade;`);
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "oauth_client_assertion";`,
+    );
+    this.addSql(
+      `drop function if exists "oauth_client_assertion_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "oauth_client_assertion" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "oauth_resource";`);
+    this.addSql(
+      `drop function if exists "oauth_resource_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "oauth_resource" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "user";`);
     this.addSql(`drop function if exists "user_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "user" cascade;`);
@@ -1507,6 +1775,33 @@ export class Migration20261214093858 extends Migration {
     this.addSql(`drop trigger if exists "set_updated_at" on "session";`);
     this.addSql(`drop function if exists "session_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "session" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "oauth_client";`);
+    this.addSql(`drop function if exists "oauth_client_set_updated_at_fn"();`);
+    this.addSql(`drop table if exists "oauth_client" cascade;`);
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "oauth_refresh_token";`,
+    );
+    this.addSql(
+      `drop function if exists "oauth_refresh_token_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "oauth_refresh_token" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "oauth_consent";`);
+    this.addSql(`drop function if exists "oauth_consent_set_updated_at_fn"();`);
+    this.addSql(`drop table if exists "oauth_consent" cascade;`);
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "oauth_client_resource";`,
+    );
+    this.addSql(
+      `drop function if exists "oauth_client_resource_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "oauth_client_resource" cascade;`);
+    this.addSql(
+      `drop trigger if exists "set_updated_at" on "oauth_access_token";`,
+    );
+    this.addSql(
+      `drop function if exists "oauth_access_token_set_updated_at_fn"();`,
+    );
+    this.addSql(`drop table if exists "oauth_access_token" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "account";`);
     this.addSql(`drop function if exists "account_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "account" cascade;`);
