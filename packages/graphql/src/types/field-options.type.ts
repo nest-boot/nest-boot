@@ -1,10 +1,10 @@
+import type { ListSize } from "../interfaces/list-size.interface.js";
 import type { BaseTypeOptions } from "./base-type-options.type.js";
-import type { ComplexityCallback } from "./complexity-callback.type.js";
 
 /**
  * Interface defining options that can be passed to `@Field()` decorator.
  */
-export type FieldOptions<T = any, Result = unknown> = BaseTypeOptions<T> & {
+export type FieldOptions<T = any> = BaseTypeOptions<T> & {
   /**
    * Name of the field.
    */
@@ -18,7 +18,8 @@ export type FieldOptions<T = any, Result = unknown> = BaseTypeOptions<T> & {
    */
   deprecationReason?: string;
   /**
-   * Field complexity options.
+   * Field cost options.
    */
-  complexity?: number | ComplexityCallback<Result>;
+  cost?: number;
+  listSize?: ListSize;
 };

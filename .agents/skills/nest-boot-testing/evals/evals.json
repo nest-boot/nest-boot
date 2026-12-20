@@ -4,7 +4,7 @@
     {
       "id": 1,
       "prompt": "重复的 GraphQL alias 和片段可能算了两次费用。怎么用测试复现，并覆盖更多组合？",
-      "expected_output": "Design a focused example and an independent bounded complexity property.",
+      "expected_output": "Design a focused example and an independent bounded cost property.",
       "files": [],
       "expectations": [
         "Routes to nest-boot-testing and places the invariant in graphql-rate-limit.",

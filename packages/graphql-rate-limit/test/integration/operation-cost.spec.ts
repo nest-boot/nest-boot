@@ -1,4 +1,5 @@
-import { OperationArguments } from "@nest-boot/graphql";
+import { MapperKind, mapSchema } from "@graphql-tools/utils";
+import { type Cost, OperationArguments } from "@nest-boot/graphql";
 import * as fc from "fast-check";
 import {
   buildSchema,
@@ -8,20 +9,31 @@ import {
   validate,
 } from "graphql";
 
-import { estimateFieldCost } from "../../src/utils/estimate-field-cost.util.js";
+import { createFieldCostCalculator } from "../../src/utils/create-field-cost-calculator.util.js";
 
-const schema = buildSchema(`
-  directive @complexity(value: Int!, multipliers: [String!]) on FIELD_DEFINITION
+const costs: Record<string, Cost> = {
+  "Note.name": 2,
+  "Note.text": 6,
+  "Book.name": 7,
+  "Book.pages": 3,
+  "Query.print": (args) => {
+    const filter = args.filter as { copies?: number; ids?: string[] };
+    return 3 * (filter.copies ?? 1) * (filter.ids?.length ?? 1);
+  },
+};
+
+const schema = mapSchema(
+  buildSchema(`
   interface Entry { name: String, next: Entry }
   type Note implements Entry {
-    name: String @complexity(value: 2)
+    name: String
     next: Entry
-    text: String @complexity(value: 6)
+    text: String
   }
   type Book implements Entry {
-    name: String @complexity(value: 7)
+    name: String
     next: Entry
-    pages: Int @complexity(value: 3)
+    pages: Int
   }
   union Result = Book | Note
   input Filter { copies: Int, ids: [ID!] }
@@ -30,9 +42,16 @@ const schema = buildSchema(`
     entry: Entry
     result: Result
     format: Format
-    print(filter: Filter): Entry @complexity(value: 3, multipliers: ["filter.copies", "filter.ids"])
+    print(filter: Filter): Entry
   }
-`);
+`),
+  {
+    [MapperKind.OBJECT_FIELD]: (field, name, parent) => ({
+      ...field,
+      extensions: { cost: costs[`${parent}.${name}`] },
+    }),
+  },
+);
 
 const estimate = (source: string, inputs = {}) => {
   const document = parse(source, { noLocation: true });
@@ -50,7 +69,7 @@ const estimate = (source: string, inputs = {}) => {
     document,
     operation,
     variableValues,
-    (input, mutation) => estimateFieldCost(input, mutation, 1),
+    createFieldCostCalculator(1).estimateFieldCost,
   );
 };
 
@@ -142,7 +161,7 @@ it("charges each active alias once for the most expensive concrete selection", a
   );
 });
 
-it("prices nested directive multipliers equally for variables and literals", async () => {
+it("prices nested arguments equally for variables and literals", async () => {
   await fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 12 }),
@@ -151,7 +170,7 @@ it("prices nested directive multipliers equally for variables and literals", asy
         const literal = `{ print(filter: { copies: ${String(copies)}, ids: ${JSON.stringify(ids)} }) { name } }`;
         const variable =
           "query ($filter: Filter!) { print(filter: $filter) { name } }";
-        const expected = (3 + 7) * copies * ids.length;
+        const expected = 3 * copies * ids.length + 7;
         expect(estimate(literal)).toBe(expected);
         expect(estimate(variable, { filter: { copies, ids } })).toBe(expected);
       },
@@ -159,15 +178,15 @@ it("prices nested directive multipliers equally for variables and literals", asy
   );
 });
 
-it("uses defaulted nested arguments and array lengths in directive multipliers", () => {
+it("uses defaulted nested arguments and array lengths in an estimator", () => {
   const source = `
     query Print($filter: Filter = { copies: 2, ids: ["A", "B", "C"] }) {
       print(filter: $filter) { name }
     }
   `;
-  expect(estimate(source)).toBe((3 + 7) * 2 * 3);
-  expect(estimate(source, { filter: { copies: 4 } })).toBe(40);
-  expect(estimate(source, { filter: { ids: [] } })).toBe(0);
+  expect(estimate(source)).toBe(3 * 2 * 3 + 7);
+  expect(estimate(source, { filter: { copies: 4 } })).toBe(19);
+  expect(estimate(source, { filter: { ids: [] } })).toBe(7);
   expect(() => estimate(source, { filter: { copies: -1 } })).toThrow(
     "non-negative",
   );
@@ -194,7 +213,7 @@ it("counts free fields merged into one response key up to the analysis limit", (
       document,
       operation,
       { sources: {}, coerced: {} },
-      (input, mutation) => estimateFieldCost(input, mutation, 0),
+      createFieldCostCalculator(0).estimateFieldCost,
     );
   };
 

@@ -1,6 +1,6 @@
 ---
 name: nest-boot-graphql
-description: Design, expose, query, and review GraphQL schemas, resolvers, cursor connections, complexity budgets, and operation logs with @nest-boot/graphql, @nest-boot/graphql-connection, @nest-boot/graphql-rate-limit, and @nest-boot/graphql-logger. Use when configuring GraphQLModule, registering enums, pairing @InputType/@ArgsType with @nest-boot/validator, building snake_case ConnectionBuilder definitions and standalone Count queries, resolving MikroORM Ref fields with DataLoader, or preventing TOO_MANY_REQUESTS query-complexity failures.
+description: Design, expose, query, and review GraphQL schemas, resolvers, cursor connections, cost budgets, and operation logs with @nest-boot/graphql, @nest-boot/graphql-connection, @nest-boot/graphql-rate-limit, and @nest-boot/graphql-logger. Use when configuring GraphQLModule, registering enums, pairing @InputType/@ArgsType with @nest-boot/validator, building snake_case ConnectionBuilder definitions and standalone Count queries, resolving MikroORM Ref fields with DataLoader, or preventing TOO_MANY_REQUESTS query cost failures.
 ---
 
 # Nest Boot GraphQL
@@ -15,7 +15,7 @@ description: Design, expose, query, and review GraphQL schemas, resolvers, curso
 
 - Share a `ConnectionBuilder` definition between the connection and its standalone `Count` query. Pass the same visibility predicate to `cm.find` and `cm.count`. Return count precision because a capped result is a lower bound.
 - Request one of `first` or `last` (1–100). Use structured `filter` variables for programmatic filters and `query` for human search input.
-- With `GraphQLRateLimitModule`, a connection reserves `2 + filterCost + limit * (1 + childComplexity)`. A nested connection on 30 parents multiplies its cost by 30. Move expensive child lists to detail views to stay under the default 1,000-point limit. Declare list costs explicitly because lists do not inherit the item's static complexity.
+- With `GraphQLRateLimitModule`, a connection reserves `2 + filterCost + limit + childCost`. Only `edges` multiplies its estimated child cost by the limit. A nested connection on 30 parents multiplies its cost by 30. Move expensive child lists to detail views to stay under the default 1,000-point limit. Use `listSize` for lists and `cost` for one invocation.
 - Prepare transformed arguments before any mutation writes, even when rate limiting is disabled. With rate limiting, each accepted subscription event reserves independently. Success refunds unused capacity. Failure or interruption retains the reservation.
 
 ## Errors and subscriptions
@@ -26,6 +26,6 @@ Yoga serves SSE at the same endpoint. Bound push-based sources and release them 
 
 ## References
 
-- [Module Setup, Rate Limiting & Operation Logging](references/setup-and-complexity.md)
+- [Module Setup, Rate Limiting & Operation Logging](references/setup-and-cost.md)
 - [Cursor Connections, Filtering, Search & Standalone Counts](references/connections-and-filtering.md)
 - [Inputs, Enums, `Ref<T>` Field Resolution & Schema Verification](references/inputs-enums-and-relations.md)

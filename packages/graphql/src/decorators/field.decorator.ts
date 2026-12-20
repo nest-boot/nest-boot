@@ -3,23 +3,19 @@ import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.st
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
 import type { FieldOptions } from "../types/field-options.type.js";
 import type { FieldOptionsExtractor } from "../types/field-options-extractor.type.js";
-import type { ResolvedValue } from "../types/resolved-value.type.js";
 import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.js";
-import type { WithComplexity } from "../types/with-complexity.type.js";
+import type { WithListSize } from "../types/with-list-size.type.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
 
 interface FieldDecorator {
   (): PropertyDecorator & MethodDecorator;
   <T extends ReturnTypeFuncValue>(
-    options: WithComplexity<FieldOptionsExtractor<T>, unknown>,
+    options: FieldOptionsExtractor<T>,
   ): PropertyDecorator & MethodDecorator;
   <T extends ReturnTypeFuncValue>(
     typeFunc?: ReturnTypeFunc<T>,
-    options?: WithComplexity<
-      FieldOptionsExtractor<T>,
-      ResolvedValue<NoInfer<T>>
-    >,
+    options?: WithListSize<FieldOptionsExtractor<T>, T>,
   ): PropertyDecorator & MethodDecorator;
 }
 
@@ -64,7 +60,8 @@ export const Field: FieldDecorator = (
         target: prototype.constructor,
         description: options.description,
         deprecationReason: options.deprecationReason,
-        complexity: options.complexity,
+        cost: options.cost,
+        listSize: options.listSize,
       });
 
       if (isResolver) {
@@ -73,7 +70,8 @@ export const Field: FieldDecorator = (
           methodName: propertyKey,
           schemaName: options.name ?? propertyKey,
           target: prototype.constructor,
-          complexity: options.complexity,
+          cost: options.cost,
+          listSize: options.listSize,
         });
       }
     };

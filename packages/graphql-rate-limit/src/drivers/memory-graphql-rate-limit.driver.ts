@@ -1,8 +1,12 @@
+/// <reference lib="es2025.promise" />
+
 import { TTLCache } from "@isaacs/ttlcache";
 
 import { GraphQLRateLimitDriverInput } from "../interfaces/graphql-rate-limit-driver-input.interface.js";
 import { GraphQLRateLimitDriverResult } from "../interfaces/graphql-rate-limit-driver-result.interface.js";
+import { validateRateLimit } from "../utils/validate-rate-limit.util.js";
 import { GraphQLRateLimitDriver } from "./graphql-rate-limit.driver.js";
+
 interface MemoryBucket {
   currentlyAvailable: number;
   updatedAt: number;
@@ -27,6 +31,13 @@ export class MemoryGraphQLRateLimitDriver extends GraphQLRateLimitDriver {
   adjust(
     input: GraphQLRateLimitDriverInput,
   ): Promise<GraphQLRateLimitDriverResult> {
+    return Promise.try(() => this.adjustBucket(input));
+  }
+
+  private adjustBucket(
+    input: GraphQLRateLimitDriverInput,
+  ): GraphQLRateLimitDriverResult {
+    validateRateLimit(input);
     const now = Math.floor(Date.now() / 1000);
     const expirationSeconds = Math.ceil(
       input.maximumAvailable / input.restoreRate,
@@ -60,10 +71,10 @@ export class MemoryGraphQLRateLimitDriver extends GraphQLRateLimitDriver {
       ttl: expirationSeconds * 1000,
     });
 
-    return Promise.resolve({
+    return {
       blocked,
       currentlyAvailable: bucket.currentlyAvailable,
-    });
+    };
   }
 
   /** Clears all process-local buckets. */

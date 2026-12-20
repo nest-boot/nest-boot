@@ -30,7 +30,7 @@ import { resolveConnectionPagination } from "./utils/resolve-connection-paginati
 /**
  * Builds and executes paginated queries for GraphQL connections.
  *
- * This class handles the complexity of cursor-based pagination including:
+ * Handles cursor-based pagination, including
  * - Forward and backward pagination
  * - Custom ordering with an ID tie-breaker
  * - Filter query construction from multiple sources (args, options, query string)

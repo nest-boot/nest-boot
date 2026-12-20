@@ -1,7 +1,6 @@
 import {
   Args,
   Field,
-  type FieldComplexityEstimatorArgs,
   GraphQLModule,
   ID,
   InputType,
@@ -13,8 +12,6 @@ import {
 } from "@nest-boot/graphql";
 import { type DynamicModule, type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-
-import { Complexity } from "../src/decorators/index.js";
 
 @InputType()
 class SkillOwnerInput {
@@ -50,50 +47,44 @@ class MutationPayload {
   @Field(() => String)
   status!: string;
 
-  @Field(() => MutationDetails, { complexity: 2 })
+  @Field(() => MutationDetails, { cost: 2 })
   details!: MutationDetails;
 }
 
-@ObjectType()
+@ObjectType({ cost: 5 })
 class ReportSummary {
-  static readonly complexity = 5;
-
-  @Field(() => String, { complexity: 2 })
+  @Field(() => String, { cost: 2 })
   title!: string;
 }
 
 @ObjectType()
 class WeightedSummary {
-  @Field(() => String, { complexity: 2 })
+  @Field(() => String, { cost: 2 })
   title!: string;
-
-  static complexity({
-    args,
-    childComplexity,
-    resolved,
-  }: FieldComplexityEstimatorArgs<WeightedSummary>): number | undefined {
-    if (args.weighted === true) {
-      return resolved
-        ? (resolved.result?.title.length ?? 0)
-        : 5 + childComplexity;
-    }
-  }
 }
+
+@ObjectType({ cost: -2 })
+class InvalidSummary {
+  @Field(() => String, { cost: 3 })
+  title!: string;
+}
+
+export const invalidSummaryResolver = vi.fn(() => ({ title: "Invalid" }));
 
 @Resolver()
 class TestResolver {
+  @Query(() => InvalidSummary)
+  invalidSummary() {
+    return invalidSummaryResolver();
+  }
+
   @Query(() => String)
   hello(): string {
     return "world";
   }
 
   @Query(() => String, {
-    complexity: ({ args, childComplexity, resolved }) => {
-      const weight = (args.weight as number | undefined) ?? 0;
-      return resolved
-        ? Math.min(weight, resolved.result?.length ?? 0)
-        : weight + childComplexity;
-    },
+    cost: ({ weight }: { weight: number }) => weight,
   })
   weighted(@Args("weight", { type: () => Int }) weight: number): string {
     return String(weight);
@@ -109,7 +100,9 @@ class TestResolver {
     return [this.reportSummary()];
   }
 
-  @Query(() => WeightedSummary)
+  @Query(() => WeightedSummary, {
+    cost: ({ weighted }: { weighted: boolean }) => (weighted ? 5 : 1),
+  })
   weightedSummary(
     @Args("weighted", { type: () => Boolean }) _weighted: boolean,
   ): WeightedSummary {
@@ -121,12 +114,9 @@ class TestResolver {
     return this.reportSummary();
   }
 
-  @Mutation(() => ReportSummary, { mutationComplexity: 4 })
-  refreshSummaryWithCustomBase(): ReportSummary {
-    return this.reportSummary();
-  }
-
-  @Mutation(() => WeightedSummary)
+  @Mutation(() => WeightedSummary, {
+    cost: ({ weighted }: { weighted: boolean }) => (weighted ? 5 : 0),
+  })
   refreshWeightedSummary(
     @Args("weighted", { type: () => Boolean }) weighted: boolean,
   ): WeightedSummary {
@@ -143,34 +133,23 @@ class TestResolver {
     return { status: "updated", details: { message: "saved" } };
   }
 
-  @Mutation(() => Boolean, { complexity: 3 })
+  @Mutation(() => Boolean, { cost: 3 })
   updateWithExplicitCost(): boolean {
     return true;
   }
 
-  @Mutation(() => Boolean, { mutationComplexity: 0, complexity: 3 })
-  updateWithZeroBase(): boolean {
-    return true;
+  @Mutation(() => ReportSummary, { cost: 0 })
+  refreshWithoutResultCost(): ReportSummary {
+    return this.reportSummary();
   }
 
-  @Mutation(() => Boolean, { complexity: 9 })
-  @Complexity({ value: 2, multipliers: ["weight"] })
-  updateWithDirective(
+  @Mutation(() => Boolean, {
+    cost: ({ weight }: { weight: number }) => 2 * weight,
+  })
+  updateWithWeight(
     @Args("weight", { type: () => Int }) _weight: number,
   ): boolean {
     return true;
-  }
-
-  @Mutation(() => Int, {
-    complexity: ({ resolved }) => {
-      if (!resolved) {
-        return 7;
-      }
-      return typeof resolved.result === "number" ? resolved.result : 0;
-    },
-  })
-  updateWithResolvedCost(): number {
-    return 3;
   }
 
   @Mutation(() => ID)

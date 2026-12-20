@@ -17,7 +17,7 @@ import type { FilterOptions } from "mikro-orm-filter-query-schema";
 export interface ConnectionBuilderOptions {
   /**
    * Options for the filter query schema builder.
-   * Controls limits on filter complexity to prevent abuse.
+   * Bounds filter depth, condition count and array sizes.
    */
   filter?: FilterOptions;
 

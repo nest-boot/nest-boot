@@ -1,10 +1,13 @@
 import type { Abstract } from "@nestjs/common";
+
 /**
  * Interface defining options that can be passed to `@ObjectType()` decorator
  */
 export interface ObjectTypeOptions {
+  /** Default cost of fields returning one instance of this object type. */
+  cost?: number;
   /**
-   * Description of the input type.
+   * Description of the object type.
    */
   description?: string;
   /**

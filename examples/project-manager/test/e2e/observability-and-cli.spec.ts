@@ -126,7 +126,7 @@ describe('Observability and CLI (e2e)', () => {
     });
   });
 
-  it('rejects GraphQL operations above the complexity limit', async () => {
+  it('rejects GraphQL operations above the cost limit', async () => {
     const pages = Array.from(
       { length: 10 },
       (_, index) =>
@@ -134,7 +134,7 @@ describe('Observability and CLI (e2e)', () => {
     ).join(' ');
     const rejected = await gql(`query { ${pages} }`);
     expect(rejected.body.errors?.[0]?.message).toMatch(
-      /^Query is too complex:/,
+      /^Query cost exceeds the limit:/,
     );
     expect(rejected.status).toBe(429);
     expect(rejected.body.errors[0].extensions.code).toBe('TOO_MANY_REQUESTS');
@@ -161,7 +161,7 @@ describe('Observability and CLI (e2e)', () => {
     }
   });
 
-  it('adds search and filter complexity to the estimated and actual page cost', async () => {
+  it('adds search and filter cost to the estimated and actual page cost', async () => {
     const user = await createAuthenticatedUser('Connection reader');
     const workspace = await createWorkspace(user, 'Connection costs');
     const options = { cookies: user.cookies, workspaceId: workspace.id };

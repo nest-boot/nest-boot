@@ -1,7 +1,8 @@
 import type { EntityClass, FilterQuery } from "@mikro-orm/core";
 import {
-  type ComplexityEstimator,
+  Extensions,
   Field,
+  fieldCostDefaults,
   ObjectType,
 } from "@nest-boot/graphql";
 import type { Type } from "@nestjs/common";
@@ -16,7 +17,7 @@ import {
   EdgeInterface,
 } from "../interfaces/index.js";
 import { PageInfo } from "../objects/index.js";
-import { createConnectionComplexity } from "./create-connection-complexity.util.js";
+import { estimateConnectionFilterCost } from "./estimate-connection-filter-cost.util.js";
 
 /**
  * Creates a GraphQL Connection type for cursor-based pagination.
@@ -41,34 +42,40 @@ export function createConnection<Entity extends object>(
   EdgeClass: Type<EdgeInterface<Entity>>,
   fieldOptionsMap: Map<string, ConnectionFieldOptions<Entity>>,
   filterQuerySchema: ZodType<FilterQuery<Entity>>,
-): Type<ConnectionInterface<Entity>> & {
-  readonly complexity: ComplexityEstimator;
-} {
+): Type<ConnectionInterface<Entity>> {
   const pluralizeEntityName = pluralize(entityName);
 
-  @Reflect.metadata(GRAPHQL_CONNECTION_METADATA, {
+  const metadata = {
     entityClass,
     fieldOptionsMap,
     filterQuerySchema,
-  } satisfies ConnectionMetadata<Entity>)
+  } satisfies ConnectionMetadata<Entity>;
+
+  @Reflect.metadata(GRAPHQL_CONNECTION_METADATA, metadata)
+  @Extensions(
+    fieldCostDefaults(() => ({
+      cost: (args) => 2 + estimateConnectionFilterCost(args, metadata),
+      listSize: {
+        slicingArguments: ["first", "last"],
+        sizedFields: ["edges"],
+        // Let the resolver enforce exactly one of first and last.
+        requireOneSlicingArgument: false,
+      },
+    })),
+  )
   @ObjectType(`${entityName}Connection`, {
     isAbstract: true,
     description: `An auto-generated type for paginating through multiple ${pluralizeEntityName}.`,
   })
   class Connection implements ConnectionInterface<Entity> {
-    static readonly complexity = createConnectionComplexity({
-      fieldOptionsMap,
-      filterQuerySchema,
-    });
-
     @Field(() => [EdgeClass], {
-      complexity: 0,
+      cost: 0,
       description: `A list of edges.`,
     })
     edges!: EdgeInterface<Entity>[];
 
     @Field(() => PageInfo, {
-      complexity: 0,
+      cost: 0,
       description: `Information to aid in pagination.`,
     })
     pageInfo!: PageInfo;

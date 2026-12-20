@@ -6,7 +6,9 @@ import {
   Field,
   GraphQLModule,
   ID,
+  Mutation,
   ObjectType,
+  Parent,
   Query,
   ResolveField,
   Resolver,
@@ -32,7 +34,7 @@ import { fixtureId } from "../fixture-id.js";
 
 @ObjectType()
 class CostBook extends BaseEntity {
-  @Field(() => ID, { complexity: 1 })
+  @Field(() => ID, { cost: 1 })
   declare id: string;
 
   @Field(() => String)
@@ -65,6 +67,25 @@ class BookOwner {
 class BookResolver {
   constructor(private readonly cm: ConnectionManager) {}
 
+  private readonly page = {
+    edges: [{}, {}, {}],
+    pageInfo: { hasNextPage: false },
+  };
+
+  @Mutation(() => Connection)
+  snapshot(
+    @Args({ type: () => ConnectionArgs })
+    _args: ConnectionArgsInterface<CostBook>,
+  ) {
+    return this.page;
+  }
+
+  @Mutation(() => Boolean)
+  clearPage() {
+    this.page.edges.length = 0;
+    return true;
+  }
+
   @Query(() => String)
   status(): string {
     return "ok";
@@ -85,8 +106,8 @@ class BookResolver {
     return this.cm.find(Connection, args);
   }
 
-  @Query(() => Connection, { complexity: 0 })
-  freeCatalog(
+  @Query(() => Connection, { cost: 0 })
+  zeroBaseCatalog(
     @Args({ type: () => ConnectionArgs })
     args: ConnectionArgsInterface<CostBook>,
   ): Promise<ConnectionResult<CostBook>> {
@@ -105,7 +126,7 @@ class BookResolver {
     return this.cm.count(Connection, {});
   }
 
-  @Query(() => Count, { complexity: 0 })
+  @Query(() => Count, { cost: 0 })
   freeCount(
     @Args({ type: () => CountArgs }) args: CountArgsInterface<CostBook>,
   ): Promise<Count> {
@@ -128,15 +149,34 @@ class BookResolver {
   }
 }
 
+@Resolver(() => BookPage)
+class BookPageResolver {
+  @ResolveField(() => String, { cost: 4 })
+  label() {
+    return "books";
+  }
+}
+
 @Resolver(() => CostBook)
 class CostBookResolver {
+  constructor(private readonly cm: ConnectionManager) {}
+
+  @ResolveField(() => Connection)
+  related(
+    @Parent() book: CostBook,
+    @Args({ type: () => ConnectionArgs })
+    args: ConnectionArgsInterface<CostBook>,
+  ) {
+    return this.cm.find(Connection, args, { where: { name: book.name } });
+  }
+
   @ResolveField(() => BookOwner)
   owner(): BookOwner {
     return { present: true };
   }
 }
 
-describe("Connection complexity over GraphQL HTTP", () => {
+describe("Connection cost over GraphQL HTTP", () => {
   let orm: MikroORM<PgliteDriver>;
   let app: INestApplication | undefined;
 
@@ -169,11 +209,34 @@ describe("Connection complexity over GraphQL HTTP", () => {
     const url = await startApp(
       GraphQLRateLimitModule.forRoot({
         driver,
-        maxComplexity: 24,
+        maxCost: 24,
       }),
     );
 
     const cases = [
+      {
+        selection:
+          "books(first: 5) { pageInfo { hasNextPage } a: edges { node { id } } b: edges { node { id } } }",
+        books: {
+          pageInfo: { hasNextPage: false },
+          a: expect.any(Array),
+          b: expect.any(Array),
+        },
+        requested: 18,
+        actual: 12,
+      },
+      {
+        selection: "books(last: 5) { pageInfo { hasPreviousPage } }",
+        books: { pageInfo: { hasPreviousPage: false } },
+        requested: 8,
+        actual: 6,
+      },
+      {
+        selection: "books(first: 5) { label edges { node { id } } }",
+        books: { label: "books", edges: expect.any(Array) },
+        requested: 17,
+        actual: 13,
+      },
       {
         selection: "books(first: 1) { items: edges { cursor } }",
         books: {
@@ -254,13 +317,55 @@ describe("Connection complexity over GraphQL HTTP", () => {
     expect(adjust).not.toHaveBeenCalled();
   });
 
-  it("uses the default query field cost and honors an explicit zero cost", async () => {
-    const url = await startApp(
-      GraphQLRateLimitModule.forRoot({ maxComplexity: 24 }),
-    );
+  it("counts rows at resolution even if a later mutation clears the original page", async () => {
+    const url = await startApp(GraphQLRateLimitModule.forRoot({}));
     const response = await query(
       url,
-      "{ catalog(first: 20) { edges { cursor } } freeCatalog(first: 30) { edges { cursor } } }",
+      "mutation { snapshot(first: 5) { pageInfo { hasNextPage } } clearPage }",
+    );
+    expect(await response.json()).toMatchObject({
+      data: { snapshot: { pageInfo: { hasNextPage: false } }, clearPage: true },
+      extensions: { cost: { requestedQueryCost: 27, actualQueryCost: 25 } },
+    });
+  });
+
+  it("settles nested pages with different row counts and charges each page once", async () => {
+    const url = await startApp(GraphQLRateLimitModule.forRoot({}));
+    const response = await query(
+      url,
+      `{
+      catalog(first: 2) {
+        edges { node { related(last: 5) { edges { node { id } } } } }
+      }
+    }`,
+    );
+    expect(await response.json()).toMatchObject({
+      data: {
+        catalog: {
+          edges: [
+            { node: { related: { edges: [{ node: { id: fixtureId(3) } }] } } },
+            {
+              node: {
+                related: {
+                  edges: [
+                    { node: { id: fixtureId(2) } },
+                    { node: { id: fixtureId(1) } },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      },
+      extensions: { cost: { requestedQueryCost: 28, actualQueryCost: 14 } },
+    });
+  });
+
+  it("keeps row charges when the resolver overrides its base cost with zero", async () => {
+    const url = await startApp(GraphQLRateLimitModule.forRoot({ maxCost: 52 }));
+    const response = await query(
+      url,
+      "{ catalog(first: 20) { edges { cursor } } zeroBaseCatalog(first: 30) { edges { cursor } } }",
     );
 
     expect(response.status).toBe(200);
@@ -269,11 +374,11 @@ describe("Connection complexity over GraphQL HTTP", () => {
         catalog: {
           edges: expect.arrayContaining([{ cursor: expect.any(String) }]),
         },
-        freeCatalog: {
+        zeroBaseCatalog: {
           edges: expect.arrayContaining([{ cursor: expect.any(String) }]),
         },
       },
-      extensions: { cost: { requestedQueryCost: 22, actualQueryCost: 5 } },
+      extensions: { cost: { requestedQueryCost: 52, actualQueryCost: 8 } },
     });
   });
 
@@ -306,7 +411,7 @@ describe("Connection complexity over GraphQL HTTP", () => {
     }
   });
 
-  it("infers costs for nested and unfiltered counts and honors explicit complexity", async () => {
+  it("infers costs for nested and unfiltered counts and honors explicit cost", async () => {
     const url = await startApp(GraphQLRateLimitModule.forRoot({}));
     const response = await query(
       url,
@@ -343,6 +448,18 @@ describe("Connection complexity over GraphQL HTTP", () => {
     }
   });
 
+  it("rejects negative page sizes before execution when rate limiting is enabled", async () => {
+    const url = await startApp(GraphQLRateLimitModule.forRoot({}));
+    const response = await query(
+      url,
+      "{ status catalog(first: -1) { pageInfo { hasNextPage } } }",
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      errors: [{ extensions: { code: "BAD_USER_INPUT" } }],
+    });
+  });
+
   it.each([false, true])(
     "keeps pagination errors on the executed field with rate limiting=%s",
     async (rateLimited) => {
@@ -352,7 +469,7 @@ describe("Connection complexity over GraphQL HTTP", () => {
 
       for (const args of [
         "",
-        "(first: -1)",
+        ...(rateLimited ? [] : ["(first: -1)"]),
         "(first: 0)",
         "(last: 0)",
         "(first: 101)",
@@ -403,6 +520,7 @@ describe("Connection complexity over GraphQL HTTP", () => {
       providers: [
         BookResolver,
         CostBookResolver,
+        BookPageResolver,
         {
           provide: ConnectionManager,
           useValue: new ConnectionManager(orm.em.fork()),

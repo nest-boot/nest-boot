@@ -38,7 +38,8 @@ export function createRootResolverDecorator(
         returnTypeOptions,
         description: options.description,
         deprecationReason: options.deprecationReason,
-        complexity: options.complexity,
+        cost: options.cost,
+        listSize: options.listSize,
       };
       switch (operation) {
         case Resolver.QUERY:

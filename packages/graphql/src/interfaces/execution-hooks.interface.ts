@@ -1,6 +1,6 @@
 import type { GraphQLResolveInfo } from "graphql";
 
-import type { ComplexityEstimatorArgs } from "./complexity-estimator-args.interface.js";
+import type { FieldCostInput } from "./field-cost-input.interface.js";
 
 interface FieldExecution {
   /** Observe the result and the effective arguments before resolver-local changes. */
@@ -10,10 +10,7 @@ interface FieldExecution {
 /** Execution hooks for ordinary operations and subscription events. */
 export interface ExecutionHooks {
   /** Estimate a concrete selection before and after argument preparation. */
-  estimateField?: (
-    input: ComplexityEstimatorArgs,
-    rootMutation: boolean,
-  ) => number;
+  estimateField?: (input: FieldCostInput, rootMutation: boolean) => number;
   /** Check the initial estimate before loading any external arguments. */
   onPlan?(cost: number): void;
   /** Accept the final cost before running any resolver. */

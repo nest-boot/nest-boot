@@ -117,19 +117,20 @@ export function createApiKeyConnection<Key extends ApiKeyObject>(
     ],
   ]);
   @ObjectType(`${view.name}Edge`, {
+    cost: 1,
     isAbstract: true,
     description: `An auto-generated type which holds one ${view.name} and a cursor during pagination.`,
   })
   class Edge implements EdgeInterface<ApiKey> {
     // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- Services project persistence rows to this DTO before GraphQL serialization.
     @Field(() => view, {
-      complexity: 0,
+      cost: 0,
       description: `The item at the end of ${view.name}Edge.`,
     })
     node!: ApiKey;
 
     @Field(() => String, {
-      complexity: 0,
+      cost: 0,
       description: "A cursor for use in pagination.",
     })
     cursor!: string;

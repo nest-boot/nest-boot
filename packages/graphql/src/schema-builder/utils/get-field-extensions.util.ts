@@ -1,28 +1,42 @@
-import { getNullableType, type GraphQLOutputType, isObjectType } from "graphql";
+import {
+  getNullableType,
+  type GraphQLFieldConfigArgumentMap,
+  type GraphQLOutputType,
+  isObjectType,
+} from "graphql";
 
+import type { fieldCostDefaults } from "../../utils/field-cost-defaults.util.js";
 import type { PropertyMetadata } from "../interfaces/property-metadata.interface.js";
-import { getTypeTarget } from "./get-type-target.util.js";
+
+type Defaults = Parameters<typeof fieldCostDefaults>[0];
 
 /**
- * Apply the static cost of a single object only when the field has no explicit cost.
- * @param type Resolved output type, including list and nullability wrappers.
+ * @param type Resolved field output type.
  * @param field Merged field or operation metadata.
- * @returns Field extensions for the executable schema.
+ * @param args Argument definitions for this field.
+ * @returns Field options take precedence over generated and static type defaults.
  */
 export function getFieldExtensions(
   type: GraphQLOutputType,
-  field: Pick<PropertyMetadata, "complexity" | "extensions">,
+  field: Pick<
+    PropertyMetadata,
+    "cost" | "listSize" | "extensions" | "schemaName"
+  > & { name?: string },
+  args: GraphQLFieldConfigArgumentMap,
 ) {
-  const extensions = { complexity: field.complexity, ...field.extensions };
   const output = getNullableType(type);
-  if (extensions.complexity === undefined && isObjectType(output)) {
-    const target = getTypeTarget(output);
-    if (target && "complexity" in target) {
-      const { complexity } = target;
-      if (typeof complexity === "number" || typeof complexity === "function") {
-        return { ...extensions, complexity };
-      }
-    }
-  }
-  return extensions;
+  const extensions = isObjectType(output) ? output.extensions : undefined;
+  const defaults = (
+    extensions?.nestBootFieldCostDefaults as Defaults | undefined
+  )?.(args);
+  const size = field.listSize ?? defaults?.listSize;
+  return {
+    ...field.extensions,
+    nestBootPropertyName:
+      field.name !== field.schemaName ? field.name : undefined,
+    cost: field.cost ?? defaults?.cost ?? extensions?.cost,
+    listSize: size?.sizedFields
+      ? { ...size, sizedFields: [...new Set(size.sizedFields)] }
+      : size,
+  };
 }

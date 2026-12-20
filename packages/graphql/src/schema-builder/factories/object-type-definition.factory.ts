@@ -26,7 +26,7 @@ export class ObjectTypeDefinitionFactory {
         metadata.name,
         metadata.directives,
       ),
-      extensions: metadata.extensions,
+      extensions: { ...metadata.extensions, cost: metadata.cost },
       ...this.outputFieldsFactory.create(metadata, options),
     });
     setTypeTarget(type, metadata.target);

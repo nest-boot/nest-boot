@@ -1,8 +1,10 @@
+import type { Abstract } from "@nestjs/common";
 import { isString } from "@nestjs/common/utils/shared.utils.js";
 
 import { ClassType } from "../enums/class-type.enum.js";
 import { OBJECT_TYPE_DECLARATION } from "../graphql.constants.js";
 import type { ObjectTypeOptions } from "../interfaces/object-type-options.interface.js";
+import type { ObjectTypeMetadata } from "../schema-builder/interfaces/object-type-metadata.interface.js";
 import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.storage.js";
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
 import { addClassTypeMetadata } from "../utils/add-class-type-metadata.util.js";
@@ -16,22 +18,26 @@ import { addClassTypeMetadata } from "../utils/add-class-type-metadata.util.js";
 export function ObjectType(
   nameOrOptions?: string | ObjectTypeOptions,
   objectTypeOptions?: ObjectTypeOptions,
-): ClassDecorator {
+): (target: Abstract<object>) => void {
   const [name, options = {}] = isString(nameOrOptions)
     ? [nameOrOptions, objectTypeOptions]
     : [undefined, nameOrOptions];
 
   return (target) => {
-    const parentType = TypeMetadataStorage.getObjectTypeMetadataByTarget(
-      Object.getPrototypeOf(target),
+    const parent: Abstract<object> = Object.getPrototypeOf(target);
+    const ancestor: ObjectTypeMetadata | undefined = Reflect.getMetadata(
+      OBJECT_TYPE_DECLARATION,
+      parent,
     );
 
     const metadata = {
       name: name ?? target.name,
       target,
-      description: parentType?.inheritDescription
-        ? (options.description ?? parentType?.description)
-        : options.description,
+      description:
+        ancestor?.target === parent && ancestor.inheritDescription
+          ? (options.description ?? ancestor.description)
+          : options.description,
+      cost: options.cost ?? ancestor?.cost,
       interfaces: options.implements,
       isAbstract: options.isAbstract,
       inheritDescription: options.inheritDescription,

@@ -23,6 +23,43 @@ describe("GraphQLRateLimitModule", () => {
     vi.unstubAllEnvs();
   });
 
+  it.each([
+    ["maxCost", Number.MAX_SAFE_INTEGER + 1],
+    ["maxCost", -1],
+    ["defaultCost", 0.5],
+    ["defaultCost", Number.NaN],
+    ["maximumAvailable", 0],
+    ["maximumAvailable", 2.5],
+    ["restoreRate", 0],
+    ["restoreRate", Infinity],
+  ] as const)("rejects %s=%s during registration", async (key, value) => {
+    const options = { [key]: value };
+    const registration =
+      key === "restoreRate"
+        ? GraphQLRateLimitModule.forRootAsync({ useFactory: () => options })
+        : GraphQLRateLimitModule.forRoot(options);
+    await expect(
+      Test.createTestingModule({ imports: [registration] }).compile(),
+    ).rejects.toThrow(key);
+  });
+
+  it("allows zero costs and a bucket that restores one point per second", async () => {
+    const options = {
+      maxCost: 0,
+      defaultCost: 0,
+      maximumAvailable: 1,
+      restoreRate: 1,
+    };
+    const module = await Test.createTestingModule({
+      imports: [GraphQLRateLimitModule.forRoot(options)],
+    }).compile();
+    try {
+      expect(module.get(MODULE_OPTIONS_TOKEN)).toMatchObject(options);
+    } finally {
+      await module.close();
+    }
+  });
+
   it.each(["direct", "sync", "async"] as const)(
     "reuses RedisModule's client with %s registration and closes it once",
     async (registration) => {
@@ -89,7 +126,7 @@ describe("GraphQLRateLimitModule", () => {
       const options =
         moduleRef.get<GraphQLRateLimitOptions>(MODULE_OPTIONS_TOKEN);
       expect(options).toMatchObject({
-        maxComplexity: 1000,
+        maxCost: 1000,
         maximumAvailable: 2000,
         restoreRate: 100,
       });

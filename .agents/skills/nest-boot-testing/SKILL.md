@@ -50,7 +50,7 @@ Rebuild changed workspace exports. Substitute the owning package and test path.
 
 ```bash
 pnpm turbo run build --filter=@nest-boot/graphql-rate-limit...
-pnpm --filter @nest-boot/graphql-rate-limit exec vitest run test/integration/operation-complexity.spec.ts
+pnpm --filter @nest-boot/graphql-rate-limit exec vitest run test/integration/operation-cost.spec.ts
 pnpm --filter @nest-boot/graphql-rate-limit typecheck
 pnpm --filter @nest-boot/graphql-rate-limit test:cov
 ```

@@ -3,7 +3,7 @@ title: "Introduction"
 description: "Overview, runtime requirements, quick start, and complete package catalog for Nest Boot v8."
 ---
 
-Nest Boot v8 is a modular, production-ready framework built on **NestJS 12**, **Node.js 24.21+**, and **native ESM**. It pairs cohesive runtime packages—PostgreSQL persistence with Row-Level Security, code-first GraphQL with query-complexity rate limiting, multi-workspace authentication and CASL authorization, typed BullMQ queues, and Mastra AI agents—with compile-time `@nest-boot/tsconfig` and `@nest-boot/eslint` guardrails so human engineers and AI coding agents produce consistent, safe applications.
+Nest Boot v8 is a modular, production-ready framework built on **NestJS 12**, **Node.js 24.21+**, and **native ESM**. It pairs cohesive runtime packages—PostgreSQL persistence with Row-Level Security, code-first GraphQL with query-cost rate limiting, multi-workspace authentication and CASL authorization, typed BullMQ queues, and Mastra AI agents—with compile-time `@nest-boot/tsconfig` and `@nest-boot/eslint` guardrails so human engineers and AI coding agents produce consistent, safe applications.
 
 ## Runtime Baseline
 
@@ -112,9 +112,9 @@ Every `@nest-boot/*` package in the monorepo is documented below by architectura
 | `@nest-boot/database`           | [Database](/docs/database)                                  | MikroORM 7.2 persistence, UUIDv7 `BaseEntity`, `EntityRepository`, PostgreSQL RLS, mixins, and `nb database` CLI |
 | `@nest-boot/database-crypt`     | [Database](/docs/database#encrypted-properties)             | Transparent AES-256-GCM `@EncryptedProperty()` column encryption                                                 |
 | `@nest-boot/validator`          | [Validator](/docs/validator)                                | Zod v4 DTO validation (`@ZodField`, `@ZodObject`, `ZodPartialType`, `toZodSchema`)                               |
-| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | GraphQL Yoga code-first GraphQL, static complexity defaults, error classes, and dynamic resolvers             |
+| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | GraphQL Yoga code-first GraphQL, field cost defaults, error mapping, and dynamic resolvers                       |
 | `@nest-boot/graphql-connection` | [GraphQL Connection](/docs/graphql-connection)              | `snake_case` cursor pagination (`ConnectionBuilder`), MongoDB-style filtering, search, and bounded `Count`       |
-| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql#query-complexity-and-rate-limiting) | Query complexity budgets and leaky-bucket rate limiting (in-memory or Redis)                                     |
+| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql) | Query cost budgets and leaky-bucket rate limiting (in-memory or Redis)                                     |
 | `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | Structured GraphQL operation metadata (`id`, `name`, `type`) on request logs                                     |
 | `@nest-boot/custom-field`       | [Custom Field](/docs/custom-field)                          | Workspace-scoped dynamic custom fields (16 types), role rules, and transactional JSONB validation                |
 | `@nest-boot/file`               | [File](/docs/file)                                          | Staged direct-to-S3 uploads, `FileReference` tracking, JWT download redirects, and Markdown image signing        |

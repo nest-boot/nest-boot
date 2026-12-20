@@ -19,17 +19,17 @@ class EditPayload {
 
 @Resolver()
 class Books {
-  @Query(() => [String], { name: "books", complexity: 0 })
+  @Query(() => [String], { name: "books", cost: 0 })
   list() {
     return [];
   }
 
-  @Mutation(() => EditPayload, { name: "edit", mutationComplexity: 7 })
+  @Mutation(() => EditPayload, { name: "edit", cost: 7 })
   update() {
     return { query: {} };
   }
 
-  @Subscription(() => String, { name: "edited", complexity: 3 })
+  @Subscription(() => String, { name: "edited", cost: 3 })
   async *changes() {
     yield { edited: "book" };
   }
@@ -44,9 +44,9 @@ it("keeps operation metadata on the correct root and links a mutation payload to
     const query = schema.getQueryType();
     const edit = schema.getMutationType()?.getFields().edit;
     const edited = schema.getSubscriptionType()?.getFields().edited;
-    expect(query?.getFields().books.extensions.complexity).toBe(0);
-    expect(edit?.extensions.mutationComplexity).toBe(7);
-    expect(edited?.extensions.complexity).toBe(3);
+    expect(query?.getFields().books.extensions.cost).toBe(0);
+    expect(edit?.extensions.cost).toBe(7);
+    expect(edited?.extensions.cost).toBe(3);
     const payload = getNamedType(edit?.type);
     assert(isObjectType(payload));
     expect(getNamedType(payload.getFields().query.type)).toBe(query);

@@ -1869,9 +1869,6 @@ importers:
       '@nest-boot/common':
         specifier: workspace:^
         version: link:../common
-      es-toolkit:
-        specifier: ^1.53.2
-        version: 1.53.2
     devDependencies:
       '@graphql-tools/utils':
         specifier: ^12.1.0

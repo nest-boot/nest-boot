@@ -13,23 +13,23 @@ import { LazyMetadataStorage } from "../schema-builder/storages/lazy-metadata.st
 import { TypeMetadataStorage } from "../schema-builder/storages/type-metadata.storage.js";
 import type { GqlTypeReference } from "../types/gql-type-reference.type.js";
 import type { ResolveFieldOptions } from "../types/resolve-field-options.type.js";
-import type { ResolvedValue } from "../types/resolved-value.type.js";
 import type { ReturnTypeFunc } from "../types/return-type-func.type.js";
 import type { ReturnTypeFuncValue } from "../types/return-type-func-value.type.js";
 import type { TypeOptions } from "../types/type-options.type.js";
+import type { WithListSize } from "../types/with-list-size.type.js";
 import { reflectTypeFromMetadata } from "../utils/reflect-type-from-metadata.util.js";
 
 interface ResolveFieldDecorator {
   (options?: ResolveFieldOptions): MethodDecorator;
   <T extends ReturnTypeFuncValue>(
     typeFunc: ReturnTypeFunc<T>,
-    options?: ResolveFieldOptions<any, ResolvedValue<NoInfer<T>>>,
+    options?: WithListSize<ResolveFieldOptions, T>,
   ): MethodDecorator;
   (name?: string, options?: ResolveFieldOptions): MethodDecorator;
   <T extends ReturnTypeFuncValue>(
     name: string | undefined,
     typeFunc?: ReturnTypeFunc<T>,
-    options?: ResolveFieldOptions<any, ResolvedValue<NoInfer<T>>>,
+    options?: WithListSize<ResolveFieldOptions, T>,
   ): MethodDecorator;
 }
 
@@ -91,7 +91,8 @@ export const ResolveField: ResolveFieldDecorator = (
         typeOptions,
         description: options.description,
         deprecationReason: options.deprecationReason,
-        complexity: options.complexity,
+        cost: options.cost,
+        listSize: options.listSize,
       });
     });
   };

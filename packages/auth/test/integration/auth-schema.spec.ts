@@ -294,11 +294,11 @@ describe("auth GraphQL schema", () => {
         `${scope}ApiKey!`,
       );
       expect(mutations).not.toHaveProperty(`delete${scope}ApiKey`);
-      const edgeFields = (
-        schema.getType(`${scope}ApiKeyEdge`) as GraphQLObjectType
-      ).getFields();
-      expect(edgeFields.node.extensions.complexity).toBe(0);
-      expect(edgeFields.cursor.extensions.complexity).toBe(0);
+      const edge = schema.getType(`${scope}ApiKeyEdge`) as GraphQLObjectType;
+      expect(edge.extensions.cost).toBe(1);
+      const edgeFields = edge.getFields();
+      expect(edgeFields.node.extensions.cost).toBe(0);
+      expect(edgeFields.cursor.extensions.cost).toBe(0);
       const fields = (
         schema.getType(`${scope}ApiKey`) as GraphQLObjectType
       ).getFields();

@@ -15,7 +15,7 @@ ruleTester.run("graphql-no-direct-nestjs-import", rule, {
       ),
     },
     'import { Query, ResolveField } from "@nest-boot/graphql";',
-    'import type { Complexity } from "@nest-boot/graphql";',
+    'import type { Cost } from "@nest-boot/graphql";',
     'import { LazyMetadataStorage } from "@nestjs/graphql/dist/schema-builder/storages/lazy-metadata.storage.js";',
     'const name = "@nestjs/graphql";',
     "declare namespace GraphQL { type Options = object; } import Options = GraphQL.Options;",
@@ -30,11 +30,11 @@ ruleTester.run("graphql-no-direct-nestjs-import", rule, {
       errors: [{ messageId: "useNestBootGraphql" }],
     },
     {
-      code: 'import type { Complexity } from "@nestjs/graphql";',
+      code: 'import type { Cost } from "@nestjs/graphql";',
       errors: [{ messageId: "useNestBootGraphql" }],
     },
     {
-      code: 'type Complexity = import("@nestjs/graphql").Complexity;',
+      code: 'type Cost = import("@nestjs/graphql").Cost;',
       errors: [{ messageId: "useNestBootGraphql" }],
     },
     {

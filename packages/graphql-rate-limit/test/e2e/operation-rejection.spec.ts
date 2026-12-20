@@ -173,7 +173,7 @@ it("leaves cached responses alone and formats a rejected reservation", async () 
       GraphQLRateLimitModule.forRoot({
         driver,
         maximumAvailable: 5,
-        defaultComplexity: 1,
+        defaultCost: 1,
       }),
     ],
     providers: [Counter],

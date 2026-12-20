@@ -1,6 +1,6 @@
 # @nest-boot/graphql
 
-Yoga-backed `GraphQLModule`, field complexity defaults, standard GraphQL error classes, and synchronous resolver configuration helpers for Nest Boot applications.
+Yoga-backed `GraphQLModule`, field cost defaults, GraphQL error mapping, and synchronous resolver configuration helpers for Nest Boot applications.
 
 ## Schema registration
 
@@ -16,7 +16,7 @@ Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definiti
 
 Use `getObjectTypeName(Book)` to read the name declared by `@ObjectType()` before building a schema. It returns `undefined` for a class without its own declaration. To inspect the final schema, use `GraphQLSchemaHost.schema` after application initialization.
 
-For fields returning a single object, the schema builder defaults to the return class's static `complexity`. Explicit field costs, including `0`, take precedence. Lists do not inherit item costs.
+Use `@ObjectType({ cost: 5 })` for a static default and `@Field({ cost: 0 })` for an override. Resolver decorators also accept `cost: (args) => number` for one invocation. Use `listSize: { slicingArguments: ["limit"] }` for lists. The limiter accounts for selected children automatically, measures array lengths when resolvers return and adds 10 points per root mutation field. All costs must be non-negative safe integers.
 
 Use Yoga plugins for operations and Nest interceptors for individual resolvers. Nest Boot loads `plugins` first, followed by singleton `@Plugin()` providers and then `@Plugin({ order: "last" })` providers.
 

@@ -10,12 +10,11 @@ import {
 
 import {
   CONNECTION_FILTER_INPUTS,
-  COUNT_COMPLEXITY_EXTENSION,
+  FILTER_METADATA_EXTENSION,
 } from "../graphql-connection.constants.js";
 import type { CreateFilterResult } from "../interfaces/create-filter-result.interface.js";
 import { ConnectionFieldOptions } from "../interfaces/index.js";
 import type { FilterQuerySchema } from "../types/filter-query-schema.type.js";
-import { createCountComplexity } from "./create-count-complexity.util.js";
 import { getTimezoneOffset } from "./get-timezone-offset.util.js";
 import { normalizeDateFilter } from "./normalize-date-filter.util.js";
 import { parseJson } from "./parse-json.util.js";
@@ -30,7 +29,7 @@ import { parseJson } from "./parse-json.util.js";
  * @template Entity - The entity type being filtered
  * @param entityName - The name to use for the GraphQL scalar
  * @param fieldOptionsMap - Map of field configurations
- * @param filterOptions - Options for filter complexity limits
+ * @param filterOptions - Structural limits for filter inputs
  * @returns An object containing the Filter scalar and filterQuerySchema
  * @internal
  */
@@ -88,10 +87,6 @@ export function createFilter<Entity extends object>(
         ) as FilterQuery<Entity>,
     );
 
-  const countComplexity = createCountComplexity({
-    fieldOptionsMap,
-    filterQuerySchema,
-  });
   const description = `A filter for ${entityName} that accepts MongoDB query syntax.`;
   const coerce = (input: unknown) => {
     const filter = filterQuerySchema.parse(input);
@@ -102,7 +97,9 @@ export function createFilter<Entity extends object>(
   };
   const Filter = new GraphQLScalarType<FilterQuery<Entity>>({
     name: `${entityName}Filter`,
-    extensions: { [COUNT_COMPLEXITY_EXTENSION]: countComplexity },
+    extensions: {
+      [FILTER_METADATA_EXTENSION]: { fieldOptionsMap, filterQuerySchema },
+    },
     description:
       filterableFields.length > 0
         ? `${description}\nSupported fields: ${filterableFields.join(", ")}`

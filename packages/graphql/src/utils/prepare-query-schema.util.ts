@@ -13,6 +13,7 @@ import { cloneFieldArguments } from "../schema-builder/utils/clone-field-argumen
 import type { FieldArgsTransform } from "../types/field-args-transform.type.js";
 import { toGraphQLError } from "./to-graphql-error.util.js";
 import { toGraphQLRequestError } from "./to-graphql-request-error.util.js";
+import { validateListSize } from "./validate-list-size.util.js";
 
 type Resolver = GraphQLFieldResolver<unknown, unknown>;
 
@@ -64,6 +65,7 @@ export function prepareQuerySchema(
     field: GraphQLFieldConfig<unknown, unknown>,
     subscriptionRoot = false,
   ): GraphQLFieldConfig<unknown, unknown> {
+    validateListSize(field);
     const prepare = field.extensions?.[PREPARED_ARGS_EXTENSION] as
       | FieldArgsTransform
       | undefined;

@@ -31,11 +31,8 @@ export class CustomFieldOwnerResolver {
     nullable: "items",
     description:
       "Reads multiple custom fields on this resource in the same order as `keys`, returning null entries for unknown or unreadable keys.",
-    complexity: ({ args, childComplexity }) => {
-      const count = Array.isArray(args.keys) ? args.keys.length : 0;
-      // During settlement the rate limiter charges child fields as they resolve.
-      return Math.max(1, count * (1 + childComplexity));
-    },
+    cost: ({ keys }: { keys: string[] }) => Math.max(1, keys.length),
+    listSize: { slicingArguments: ["keys"] },
   })
   customFields(
     @Parent() owner: CustomFieldOwner,
