@@ -3,6 +3,7 @@
   "pages": [
     "---Getting Started---",
     "index",
+    "vite",
     "architecture",
     "tooling",
     "agent-skills",
@@ -40,7 +41,6 @@
     "i18n",
     "mailer",
     "view",
-    "vite",
     "tanstack-start",
     "temporary-directory"
   ]

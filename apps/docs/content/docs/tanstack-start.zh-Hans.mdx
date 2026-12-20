@@ -3,7 +3,7 @@ title: "TanStack Start"
 description: "在同一台 Express 服务器上运行 React SSR、Server Functions 和 Nest 控制器。"
 ---
 
-`@nest-boot/tanstack-start` 通过 Vite 一次构建 Nest 和 TanStack Start。保留现有的 `src/app/` 模块和 `src/main.ts` 入口，为 TanStack Start 添加 `web/routes/`、`web/router.tsx` 和 `web/tsconfig.json`。前后端共用一个 `package.json`。
+需要 React 前端时，可以在 [Vite 应用](/docs/vite)中加入 `@nest-boot/tanstack-start`。保留现有的 `src/app/` 模块和 `src/main.ts` 入口，为 TanStack Start 添加 `web/routes/`、`web/router.tsx` 和 `web/tsconfig.json`。前后端共用一个 `package.json`。
 
 ## 运行示例
 
@@ -19,10 +19,12 @@ pnpm --filter @nest-boot/example-tanstack-start dev
 
 ## 配置 Nest 应用
 
-在已有的 Nest Boot Express 项目中配置好 TanStack Start 和 Vite 8 后，安装 Vite 集成包。在根模块导入 `RequestContextModule`，让 Start 能访问当前请求的 Nest 服务。该模块依赖 `@nest-boot/middleware`。
+以下命令假设已安装 React 和 TanStack Start。如果已发布的 `@nest-boot/tanstack-start` 还没有导出 `tanstackStart()`，请使用上面的仓库示例。
+
+在根模块导入 `RequestContextModule`，让 Start 能访问当前请求的 Nest 服务。该模块依赖 `@nest-boot/middleware`。
 
 ```bash
-pnpm add -D @nest-boot/vite
+pnpm add -D vite@^8.3.8 @nest-boot/vite @vitejs/plugin-react
 pnpm add @nest-boot/tanstack-start @nest-boot/middleware @nest-boot/request-context
 ```
 
@@ -43,6 +45,7 @@ import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
+/** @returns The Nest application before Vite initializes it. */
 export async function createApp() {
   const app = await NestFactory.create(AppModule, {
     rawBody: true,

@@ -3,7 +3,7 @@ title: "TanStack Start"
 description: "Run React SSR, server functions and Nest controllers on one Express server."
 ---
 
-`@nest-boot/tanstack-start` builds Nest and TanStack Start together with Vite. Keep the existing `src/app/` modules and `src/main.ts` entry. Add `web/routes/`, `web/router.tsx` and `web/tsconfig.json` for TanStack Start. The frontend and backend share one package manifest.
+To add a React frontend to a [Vite application](/docs/vite), use `@nest-boot/tanstack-start` alongside `@nest-boot/vite`. Keep the existing `src/app/` modules and `src/main.ts` entry. Add `web/routes/`, `web/router.tsx` and `web/tsconfig.json` for TanStack Start. The frontend and backend share one package manifest.
 
 ## Try the example
 
@@ -19,10 +19,12 @@ Open `http://127.0.0.1:3101`. **Send request** calls the same Nest service as th
 
 ## Configure Nest
 
-In an existing Nest Boot Express application with TanStack Start and Vite 8, install the Vite integration. Import `RequestContextModule` in the root module so Start can resolve Nest services for the current request. Request context depends on `@nest-boot/middleware`.
+These commands assume React and TanStack Start are installed. If the published `@nest-boot/tanstack-start` package does not yet export `tanstackStart()`, use the workspace example above.
+
+Import `RequestContextModule` in the root module so Start can resolve Nest services for the current request. Request context depends on `@nest-boot/middleware`.
 
 ```bash
-pnpm add -D @nest-boot/vite
+pnpm add -D vite@^8.3.8 @nest-boot/vite @vitejs/plugin-react
 pnpm add @nest-boot/tanstack-start @nest-boot/middleware @nest-boot/request-context
 ```
 
@@ -43,6 +45,7 @@ import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
+/** @returns The Nest application before Vite initializes it. */
 export async function createApp() {
   const app = await NestFactory.create(AppModule, {
     rawBody: true,

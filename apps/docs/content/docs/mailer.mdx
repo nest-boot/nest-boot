@@ -96,7 +96,7 @@ export class AppModule {}
 
 ### Automatic Shutdown Cleanup
 
-`MailerCoreModule` implements NestJS's `OnApplicationShutdown` lifecycle hook and calls `this.mailer.close()` automatically, draining and closing pooled SMTP sockets when the application or CLI command exits. Enable `app.enableShutdownHooks()` in `src/main.ts` so `SIGTERM` and `SIGINT` trigger graceful shutdown in containerized deployments.
+`MailerCoreModule` implements NestJS's `OnApplicationShutdown` lifecycle hook and calls `this.mailer.close()` automatically, draining and closing pooled SMTP sockets when the application or CLI command exits. Call `app.enableShutdownHooks()` in [`createApp()`](/docs/vite) so `SIGTERM` and `SIGINT` trigger graceful shutdown in containerized deployments.
 
 ## Sending Rendered HTML Emails with `ViewModule`
 

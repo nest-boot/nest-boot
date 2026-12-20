@@ -7,7 +7,7 @@ description: Configure and use structured Pino logging with @nest-boot/logger an
 
 ## Bind log context
 
-Register `LoggerModule.forRoot()` and import `LoggerModule` where needed. Bootstrap with `bufferLogs: true` and `app.useLogger(await app.resolve(Logger))`. The transient logger derives `context` from the injecting class. Reserve `setContext` for factories where inference fails.
+Register `LoggerModule.forRoot()` and import `LoggerModule` where needed. For Vite, set `bufferLogs: true` and call `app.useLogger(await app.resolve(Logger))` inside `createApp()` so every reload configures the new application. The transient logger derives `context` from the injecting class. Reserve `setContext` for factories where inference fails.
 
 Pass one-off details as the second argument, e.g. `logger.error("Payment failed", { err, paymentId })`. Use `logger.assign({ workspaceId })` when subsequent logs in the current request, command or job need the same binding. In standalone workers initialize `RequestContext.run` with `moduleRef` or pass per-call bindings.
 

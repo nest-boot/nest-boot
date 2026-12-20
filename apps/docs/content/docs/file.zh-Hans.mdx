@@ -301,7 +301,7 @@ export class CommentService {
 
 ## Markdown 内嵌图片最佳实践
 
-示例服务端从 Nest 全局前缀中排除了 `/files/{*path}`，Vite 将 `/files/` 代理到后端。以下 `WorkspaceFile.url` 签名链接中，第一个 `files` 是下载路由，第二个属于存储键。
+Project Manager 的 Nest 下载路由 `/files/` 与 [TanStack Start](/docs/tanstack-start) 共用一个端口，开发时无需代理。以下 `WorkspaceFile.url` 签名链接中，第一个 `files` 是下载路由，第二个属于存储键。
 
 ```text
 /files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566

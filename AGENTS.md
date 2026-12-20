@@ -13,7 +13,7 @@
 
 ## Core Architectural Invariants
 
-- **Bootstrap**: Import `NestFactory` from `@nestjs/core`.
+- **Bootstrap**: Import `NestFactory` from `@nestjs/core`. For new Nest Express apps, use `@nest-boot/vite` for development and builds. Export `createApp()` from `src/main.ts` and let the plugin initialize and serve the app.
 
 - **Native ESM & File Budget**: Always include explicit `.js` extensions on relative (`./`, `../`) and `@/` path-alias imports. Keep source files `<= 500` lines (`max-lines`).
 - **4-Layer Application Boundaries (`src/app/<domain>/`)**: `Entry (controllers, resolvers, processors, schedulers, commands, agents, tools, workflows, steps)` -> `services/` -> `repositories/` -> `Model (entities, dtos, enums, schemas, interfaces, types, connections)`. Pure `utils/` and Mastra AI providers must never inject repositories or MikroORM runtime handles (`EntityManager`, `MikroORM`); delegate persistence to `services/`.
@@ -40,7 +40,7 @@ pnpm --filter @nest-boot/docs typecheck && pnpm --filter @nest-boot/docs lint &&
 
 | Domain / Task                                                                                                                     | Skill Entrypoint                                                                       |
 | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| App/library scaffolding, 4-layer roles, file splitting, Config/CLI/Health                                                         | [nest-boot-module-design](.agents/skills/nest-boot-module-design/SKILL.md)             |
+| Vite setup, app/library scaffolding, 4-layer roles, file splitting, Config/CLI/Health                                             | [nest-boot-module-design](.agents/skills/nest-boot-module-design/SKILL.md)             |
 | Reproduce and fix defects or review findings, identify invariants, verify regressions before and after the fix                    | [nest-boot-bugfix](.agents/skills/nest-boot-bugfix/SKILL.md)                           |
 | Vitest test planning, @nestjs/testing, fast-check, mutation testing, real-service E2E                                             | [nest-boot-testing](.agents/skills/nest-boot-testing/SKILL.md)                         |
 | Cross-layer domain, entity, table, GraphQL, queue, i18n, and migration renames                                                    | [nest-boot-domain-renaming](.agents/skills/nest-boot-domain-renaming/SKILL.md)         |

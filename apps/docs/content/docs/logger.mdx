@@ -15,7 +15,7 @@ pnpm add @nest-boot/logger @nest-boot/request-context @nest-boot/middleware expr
 
 ### 1. Replace the NestJS Bootstrap Logger (`src/main.ts`)
 
-Pass `bufferLogs: true` to `NestFactory.create` so early startup logs are buffered until DI initializes, then resolve the transient `Logger` via `app.resolve(Logger)`:
+In the [Vite entry](/docs/vite), buffer early logs until the container can resolve the transient `Logger`. Set it on each application created by `createApp()`.
 
 ```ts title="src/main.ts"
 import { Logger } from "@nest-boot/logger";
@@ -23,12 +23,16 @@ import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
-const app = await NestFactory.create(AppModule, {
-  bufferLogs: true,
-});
-
-app.useLogger(await app.resolve(Logger));
-await app.listen(process.env.PORT ?? 3000);
+/** @returns The Nest application before Vite initializes it. */
+export async function createApp() {
+  const app = await NestFactory.create(AppModule, {
+    abortOnError: false,
+    bufferLogs: true,
+  });
+  app.useLogger(await app.resolve(Logger));
+  app.enableShutdownHooks();
+  return app;
+}
 ```
 
 ### 2. Configure `LoggerModule` in `AppModule`

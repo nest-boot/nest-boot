@@ -84,7 +84,7 @@ export class AppModule {}
 
 ### Global Prefix Exclusion & Graceful Shutdown Hooks
 
-`GET /health` follows NestJS's global prefix (`/api/health` when `app.setGlobalPrefix("api")` is set). To keep `/health` at the root path and enable graceful `SIGTERM` readiness draining, configure `exclude` and `app.enableShutdownHooks()` in `src/main.ts`:
+The [Vite quick start](/docs) exposes `GET /health`. If the application uses a global `api` prefix, exclude the health route inside `createApp()` to keep the probe at `/health`. Enable shutdown hooks there for graceful draining on `SIGTERM`.
 
 ```ts title="src/main.ts"
 import { RequestMethod } from "@nestjs/common";
@@ -92,14 +92,15 @@ import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
-const app = await NestFactory.create(AppModule);
-
-app.setGlobalPrefix("api", {
-  exclude: [{ path: "health", method: RequestMethod.GET }],
-});
-app.enableShutdownHooks();
-
-await app.listen(process.env.PORT ?? 3000);
+/** @returns The Nest application before Vite initializes it. */
+export async function createApp() {
+  const app = await NestFactory.create(AppModule, { abortOnError: false });
+  app.setGlobalPrefix("api", {
+    exclude: [{ path: "health", method: RequestMethod.GET }],
+  });
+  app.enableShutdownHooks();
+  return app;
+}
 ```
 
 ## Response Status & Shutdown Drain Semantics

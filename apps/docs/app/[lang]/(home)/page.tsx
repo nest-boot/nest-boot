@@ -5,7 +5,7 @@ const copy = {
     badge: "Nest Boot v8 · NestJS 12 · Node.js 24+ · Native ESM",
     title: "Production Architecture for NestJS & AI Agents",
     subtitle:
-      "Opinionated, modular building blocks for multi-workspace SaaS applications: MikroORM 7.2 with PostgreSQL Row-Level Security, GraphQL Yoga with cost budgets, Better Auth + CASL, BullMQ 6 typed queues, Mastra AI agents, and ESLint architectural guardrails.",
+      "Build a Nest Express API with Vite, run it on Node.js and add TanStack Start when you need a React frontend. Choose modules for data access, authentication, GraphQL, queues and AI agents.",
     getStarted: "Read the Docs →",
     architecture: "Architecture Guide",
     skillsHeading: "Install Official AI Agent Skills",
@@ -38,7 +38,7 @@ const copy = {
     badge: "Nest Boot v8 · NestJS 12 · Node.js 24+ · 原生 ESM",
     title: "面向人类与 AI Agent 的生产级 NestJS 框架",
     subtitle:
-      "为多工作区 SaaS 应用打造的模块化工程基座：MikroORM 7.2 + PostgreSQL 原生行级安全（RLS）、带成本限流的 GraphQL Yoga、Better Auth + CASL 鉴权、BullMQ 6 强类型队列、Mastra AI 智能体以及 ESLint 架构分层守卫。",
+      "用 Vite 开发和构建 Nest Express API，在 Node.js 上运行。需要 React 前端时可接入 TanStack Start，按需选用数据访问、认证、GraphQL、队列和 AI 智能体模块。",
     getStarted: "开始阅读文档 →",
     architecture: "架构与分层规范",
     skillsHeading: "安装官方 AI Agent Skills",

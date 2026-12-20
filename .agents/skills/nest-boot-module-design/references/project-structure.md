@@ -6,8 +6,8 @@ First-level directories under `src/app/` represent bounded domains (`src/app/<do
 
 ```text
 src/
-├── main.ts
-├── cli.ts                              # await CommandFactory.run(AppModule)
+├── main.ts                             # export async function createApp()
+├── cli.ts                              # Optional, await CommandFactory.run(AppModule)
 ├── database/
 │   └── migrations/                     # Generated & handwritten MikroORM migrations (no specs here)
 └── app/
@@ -134,8 +134,8 @@ For `@nest-boot/i18n`, keep `locales/` beside `src/` at the application root. Se
 
 ## Vite development and production builds
 
-For a Nest Express API, follow `examples/vite`. Use `nestBoot()` from `@nest-boot/vite`. Export an uninitialized application from `createApp()` in `src/main.ts` and enable shutdown hooks there. Run `vite` for development. The first backend request after an edit recreates Nest in the same process. Build with `vite build` and run `node dist/server.js`. The plugin also builds `src/cli.ts` when present.
+Start with `examples/vite` for a Nest Express API. Keep `vite.config.ts` beside `package.json`. The first backend request after a server edit recreates Nest in the same process. Release application-owned resources on shutdown. Deploy the whole `dist/` directory with production dependencies. The [standalone build](v8-usage.md#nest-express-application-setup) emits `dist/server.js` and, when `src/cli.ts` exists, `dist/cli.js`.
 
-For a full-stack app, follow `examples/tanstack-start`. Use `[nestBoot(), tanstackStart(), react()]`. Keep the Nest `entry` on `nestBoot()`. Pass Start options and `clientDirectory` to `tanstackStart()` from `@nest-boot/tanstack-start`. It wraps the official plugin and defaults to `web/`. Run `node dist/server/server.js` in production. Static files take priority, then Nest routes, then Start.
+For a full-stack app, follow `examples/tanstack-start`. Add `web/` beside `src/` and use `[nestBoot(), tanstackStart(), react()]`. Keep the Nest `entry` on `nestBoot()`. Pass Start options and `clientDirectory` to `tanstackStart()` from `@nest-boot/tanstack-start`. Keep that package in production dependencies. Run `node dist/server/server.js` in production. Static files take priority, then Nest routes, then Start.
 
 Enable `rawBody` and import `RequestContextModule` for server functions. Resolve Nest services in `web/**/*.server.ts` helpers via `RequestContext.getOrThrow` with stable tokens. Use `web/server.ts` for custom Start context.

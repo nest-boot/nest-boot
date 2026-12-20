@@ -37,6 +37,8 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 2. Extend `@nest-boot/tsconfig/app.json` (or `library.json`), which configures `"module": "nodenext"`, `"moduleResolution": "nodenext"`, and `"target": "ES2023"`.
 3. Add explicit `.js` extensions to all relative and `@/app/...` imports, and regenerate MikroORM migrations / GraphQL codegen so generated imports are ESM-compliant.
 
+For a new Nest Express build, follow the [Vite guide](/docs/vite). When migrating, move HTTP setup into an exported `createApp()`, remove top-level `app.listen()` and update the start script to `node dist/server.js`. [TanStack Start](/docs/tanstack-start) applications use `node dist/server/server.js`. Existing library builds can keep using `tsc`.
+
 ## 3. Non-Global Singleton-Core Modules & `forRoot`
 
 `@Global()` and `isGlobal` have been removed across every `@nest-boot/*` module:

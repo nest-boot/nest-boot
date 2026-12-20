@@ -15,6 +15,13 @@ Node.js 24.21.0 or newer and use an ESM-compatible TypeScript configuration such
 `module: "NodeNext"`. See the [version 8 migration guide](apps/docs/content/docs/migration-v8.mdx)
 before upgrading from version 7.
 
+## Getting started
+
+For new Nest Express applications, we recommend [Vite](apps/docs/content/docs/vite.mdx)
+for development and production builds. Follow the [quick start](apps/docs/content/docs/index.mdx)
+or run the [standalone API](examples/README.md#standalone-nest-api).
+Add [TanStack Start](apps/docs/content/docs/tanstack-start.mdx) for a React frontend.
+
 ## AI Agent Skills
 
 Official AI Agent Skills for `@nest-boot/*` v8 and Node.js engineering live under [`.agents/skills/`](.agents/skills/) in this repository (superseding the deprecated `nest-boot/skills` repository).

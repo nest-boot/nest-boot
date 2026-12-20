@@ -2,7 +2,7 @@
 
 ## Standalone Nest API
 
-The [Vite example](vite/) runs without a web entry. From the workspace root, start the API and open the URL printed by Vite. Edit the greeting controller and request `/` again to see the change.
+We recommend the [Vite example](vite/) as a starting point for a new Nest Express API. It runs without a web entry. From the workspace root, start the API and open the URL printed by Vite. Edit the greeting controller and request `/` again to see the change.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -43,7 +43,7 @@ docker build -f examples/tanstack-start/Dockerfile -t nest-boot-tanstack-start .
 docker run --rm -p 127.0.0.1:3101:3101 nest-boot-tanstack-start
 ```
 
-The `nestBoot()` Vite plugin builds the browser assets in `dist/client` and the Node server in `dist/server` in one pass. Keep the entire `dist` directory alongside `package.json` and the production dependencies, including `@nest-boot/tanstack-start`. Run `node dist/server/server.js` to serve both the API and the web app.
+With `nestBoot()` and `tanstackStart()`, one `vite build` produces browser assets in `dist/client` and the Node server in `dist/server`. Keep the entire `dist` directory alongside `package.json` and the production dependencies, including `@nest-boot/tanstack-start`. Run `node dist/server/server.js` to serve both the API and the web app.
 
 The image sets `HOST=0.0.0.0` and `PORT=3101`. Outside Docker the example defaults to `127.0.0.1:3101`.
 

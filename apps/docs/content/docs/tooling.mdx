@@ -1,11 +1,13 @@
 ---
-title: "Tooling (TSConfig & ESLint)"
-description: "Configure @nest-boot/tsconfig and @nest-boot/eslint flat-config presets and domain/type-synchronization rules."
+title: "Vite, TypeScript and ESLint"
+description: "Configure Vite builds, TypeScript checks and ESLint presets for Nest Boot applications and libraries."
 ---
 
-`@nest-boot/tsconfig` and `@nest-boot/eslint` enforce Nest Boot v8's native ESM compilation, [four-layer domain architecture](/docs/architecture), Vitest file layout, and TypeScript-to-decorator synchronization across MikroORM and GraphQL.
+Use [Vite](/docs/vite) with `@nest-boot/vite` for new Nest Express applications. Vite transforms TypeScript and builds the server and optional CLI. Run `tsc --noEmit` for type checks and ESLint for [domain boundaries](/docs/architecture) and decorator rules. Library packages still use `tsc` to emit JavaScript and type declarations.
 
 ## Installation
+
+For applications, follow the [quick start](/docs) to install dependencies and configure `vite.config.ts`. For a library, install the following tools.
 
 ```bash
 pnpm add -D typescript@6 eslint@9 @types/node@24 vitest@5 @nest-boot/tsconfig @nest-boot/eslint
@@ -18,20 +20,21 @@ All presets target TypeScript `^6.0.0`, `"module": "nodenext"`, `"moduleResoluti
 | Preset                                   | Purpose                                                                                                |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `@nest-boot/tsconfig/app.json`           | Application typechecking (`src`, `test`, `vitest.config.ts`) with `@/*` mapped to `${configDir}/src/*` |
-| `@nest-boot/tsconfig/app.build.json`     | Application production build excluding `test` and `*.spec.*` / `*.spec-d.*`                            |
+| `@nest-boot/tsconfig/app.build.json`     | Optional `tsc` build for applications excluding `test` and `*.spec.*` / `*.spec-d.*`                            |
 | `@nest-boot/tsconfig/library.json`       | Reusable package typechecking (`composite: true`, `declaration: true`, preserves JSDoc comments)       |
 | `@nest-boot/tsconfig/library.build.json` | Reusable package `dist/` build excluding tests                                                         |
 | `@nest-boot/tsconfig/base.json`          | Shared compiler baseline without path aliases or `include` lists                                       |
 
+Include the Vite config in the application type check. The [quick start](/docs) uses this single config for development and type checking. Vite does not need `tsconfig.build.json`.
+
 ```json title="tsconfig.json"
 {
-  "extends": "@nest-boot/tsconfig/app.json"
-}
-```
-
-```json title="tsconfig.build.json"
-{
-  "extends": "@nest-boot/tsconfig/app.build.json"
+  "extends": "@nest-boot/tsconfig/app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
 }
 ```
 

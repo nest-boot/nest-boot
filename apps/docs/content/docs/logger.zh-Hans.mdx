@@ -15,7 +15,7 @@ pnpm add @nest-boot/logger @nest-boot/request-context @nest-boot/middleware expr
 
 ### 1. 替换 NestJS 启动日志器（`src/main.ts`）
 
-在 `NestFactory.create` 中开启 `bufferLogs: true` 以缓冲依赖注入容器初始化前的早期启动日志，随后通过 `app.resolve(Logger)` 解析瞬态 `Logger` 实例：
+在 [Vite 入口](/docs/vite) 中先缓冲启动日志。每次 `createApp()` 创建应用后，通过容器解析瞬态 `Logger` 并设置为应用日志器。
 
 ```ts title="src/main.ts"
 import { Logger } from "@nest-boot/logger";
@@ -23,12 +23,16 @@ import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
-const app = await NestFactory.create(AppModule, {
-  bufferLogs: true,
-});
-
-app.useLogger(await app.resolve(Logger));
-await app.listen(process.env.PORT ?? 3000);
+/** @returns The Nest application before Vite initializes it. */
+export async function createApp() {
+  const app = await NestFactory.create(AppModule, {
+    abortOnError: false,
+    bufferLogs: true,
+  });
+  app.useLogger(await app.resolve(Logger));
+  app.enableShutdownHooks();
+  return app;
+}
 ```
 
 ### 2. 在 `AppModule` 中配置 `LoggerModule`

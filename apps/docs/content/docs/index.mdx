@@ -3,7 +3,7 @@ title: "Introduction"
 description: "Overview, runtime requirements, quick start, and complete package catalog for Nest Boot v8."
 ---
 
-Nest Boot v8 is a modular, production-ready framework built on **NestJS 12**, **Node.js 24.21+**, and **native ESM**. It pairs cohesive runtime packages—PostgreSQL persistence with Row-Level Security, code-first GraphQL with query-cost rate limiting, multi-workspace authentication and CASL authorization, typed BullMQ queues, and Mastra AI agents—with compile-time `@nest-boot/tsconfig` and `@nest-boot/eslint` guardrails so human engineers and AI coding agents produce consistent, safe applications.
+Nest Boot v8 provides modular NestJS packages for APIs, workers and full-stack applications. For new Nest Express applications, use [Vite](/docs/vite) for development and production builds. Node.js runs the built application. Add [TanStack Start](/docs/tanstack-start) when you need a web frontend.
 
 ## Runtime Baseline
 
@@ -11,35 +11,59 @@ Nest Boot v8 is a modular, production-ready framework built on **NestJS 12**, **
 | ----------- | ----------------------------------------------------------------------------------------- |
 | Node.js     | `>= 24.21.0` (`"type": "module"` native ESM, no CommonJS `require` exports)               |
 | TypeScript  | `^6.0.0` (`"module": "nodenext"`, `"moduleResolution": "nodenext"`, `"target": "ES2023"`) |
-| NestJS      | `^12.0.0` (Express 5 HTTP adapter)                                                        |
+| NestJS      | `^12.6.0` (Express 5 HTTP adapter)                                                        |
 | Persistence | MikroORM `^7.2.13` (PostgreSQL or in-process PGlite)                                      |
 | Testing     | Vitest 5 (`unit`, `integration`, and `e2e` projects)                                      |
 
 ## Quick Start
 
-### 1. Install Core Packages & Tooling
+Try the [standalone example](https://github.com/nest-boot/nest-boot/tree/main/examples/vite) from a checkout or follow these steps in a new application directory.
+
+### 1. Install the application and build tools
+
+Use the [local package instructions](/docs/vite) if the plugin version you need is not on npm yet.
 
 ```bash
-pnpm add @nestjs/common @nestjs/core @nestjs/platform-express express reflect-metadata rxjs \
+pnpm add @nestjs/common@^12.6.0 @nestjs/core@^12.6.0 @nestjs/platform-express@^12.6.0 express@5 reflect-metadata rxjs \
   @nest-boot/common @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
-  @nest-boot/validator @nest-boot/health-check zod
-
-pnpm add -D typescript@6 eslint@9 @types/node@24 vitest@5 @nest-boot/tsconfig @nest-boot/eslint
+  @nest-boot/validator @nest-boot/health-check zod@4
+pnpm add -D vite@^8.3.8 @nest-boot/vite typescript@6 eslint@9 @types/node@24 @types/express@5 \
+  vitest@5 @nest-boot/tsconfig @nest-boot/eslint
 ```
 
-Install the official [AI Agent Skills](/docs/agent-skills) into `.agents/skills/` so Codex, Antigravity, and other coding agents follow v8 conventions automatically:
+### 2. Configure Vite, TypeScript and ESLint
 
-```bash
-npx skills add https://github.com/nest-boot/nest-boot --agent universal --copy -y
+Merge these scripts into `package.json`. Run the type check separately from Vite’s TypeScript transformation.
+
+```json title="package.json"
+{
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && pnpm typecheck",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/server.js"
+  }
+}
 ```
 
-### 2. Configure ESM, TypeScript, and ESLint
+```ts title="vite.config.ts"
+import { nestBoot } from "@nest-boot/vite";
+import { defineConfig } from "vite";
 
-Set `"type": "module"` in `package.json`, extend `@nest-boot/tsconfig/app.json`, and enable `@nest-boot/eslint/app`:
+export default defineConfig({
+  plugins: [nestBoot()],
+});
+```
 
 ```json title="tsconfig.json"
 {
-  "extends": "@nest-boot/tsconfig/app.json"
+  "extends": "@nest-boot/tsconfig/app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
 }
 ```
 
@@ -50,9 +74,9 @@ import { defineConfig } from "eslint/config";
 export default defineConfig([...app]);
 ```
 
-### 3. Bootstrap `AppModule` and `main.ts`
+### 3. Create the Nest application
 
-Nest Boot v8 modules do not use `@Global()`. Register every configurable module once in `AppModule` via `.forRoot()` / `.forRootAsync()`, and import the static module class (or call `.forFeature(...)`) in each feature module that injects its providers:
+Register root configuration in `AppModule`. `HealthCheckModule.forRoot()` gives the application a `GET /health` endpoint.
 
 ```ts title="src/app/app.module.ts"
 import { ConfigModule } from "@nest-boot/config";
@@ -74,20 +98,36 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
+Export `createApp()` and return the configured application before initialization. Vite owns the development port. The generated Node entry starts the production listener.
+
 ```ts title="src/main.ts"
-import { ConfigService } from "@nest-boot/config";
 import { Logger } from "@nest-boot/logger";
 import { NestFactory } from "@nestjs/core";
 
 import { AppModule } from "./app/app.module.js";
 
-const app = await NestFactory.create(AppModule, { bufferLogs: true });
-app.useLogger(await app.resolve(Logger));
-app.enableShutdownHooks();
-
-const configService = app.get(ConfigService);
-await app.listen(configService.getNumber("PORT", 3000));
+/** @returns The Nest application before Vite initializes it. */
+export async function createApp() {
+  const app = await NestFactory.create(AppModule, {
+    abortOnError: false,
+    bufferLogs: true,
+  });
+  app.useLogger(await app.resolve(Logger));
+  app.enableShutdownHooks();
+  return app;
+}
 ```
+
+### 4. Run and verify
+
+Run `pnpm dev` and open `/health` at the URL printed by Vite. Stop the dev server, then build and start the API from the application root.
+
+```bash
+pnpm build
+NODE_ENV=production pnpm start
+```
+
+Open `http://127.0.0.1:3000/health`. To add commands, create [`src/cli.ts`](/docs/command). The next build also generates `dist/cli.js`.
 
 ## Package Catalog
 
@@ -97,13 +137,15 @@ Every `@nest-boot/*` package in the monorepo is documented below by architectura
 
 | Package                      | Guide                                    | Purpose                                                                                  |
 | ---------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `@nest-boot/eslint`          | [Tooling](/docs/tooling)                 | ESLint v9 flat-config presets (`app`, `library`, `base`) and 15 domain/type-sync rules   |
+| `@nest-boot/vite` | [Vite](/docs/vite) | Nest server hot reload and production builds for the API and CLI |
+| `@nest-boot/tanstack-start` | [TanStack Start](/docs/tanstack-start) | Optional React frontend, SSR and server functions on the Nest server |
+| `@nest-boot/eslint`          | [Tooling](/docs/tooling)                 | ESLint v9 flat-config presets (`app`, `library`, `base`) and domain/type-sync rules   |
 | `@nest-boot/tsconfig`        | [Tooling](/docs/tooling)                 | Shared TypeScript 6 `NodeNext` ESM configurations for apps and libraries                 |
 | `@nest-boot/common`          | [Common](/docs/common)                   | `@Public()`, singleton-core `ConfigurableModuleBuilder`, and `createDynamicController`   |
 | `@nest-boot/config`          | [Config](/docs/config)                   | Native `.env` loading and `ConfigService`          |
 | `@nest-boot/request-context` | [Request Context](/docs/request-context) | `AsyncLocalStorage` context across HTTP, GraphQL, queues, schedulers, CLI, and REPL      |
 | `@nest-boot/repl`            | [REPL](/docs/repl)                       | Interactive Nest session with a persistent request context                               |
-| `@nest-boot/middleware`      | [Middleware](/docs/middleware)           | Ordered middleware registration (`before`, `after`, `dependencies`) and route exclusions |
+| `@nest-boot/middleware` | [Middleware](/docs/middleware) | Ordered HTTP middleware and route matching |
 
 ### Data & GraphQL API
 
@@ -116,6 +158,7 @@ Every `@nest-boot/*` package in the monorepo is documented below by architectura
 | `@nest-boot/graphql-connection` | [GraphQL Connection](/docs/graphql-connection)              | `snake_case` cursor pagination (`ConnectionBuilder`), MongoDB-style filtering, search, and bounded `Count`       |
 | `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql) | Query cost budgets and leaky-bucket rate limiting (in-memory or Redis)                                     |
 | `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | Structured GraphQL operation metadata (`id`, `name`, `type`) on request logs                                     |
+| `@nest-boot/custom-view` | [Custom View](/docs/custom-view) | Save and reuse filters and sorting across queries |
 | `@nest-boot/custom-field`       | [Custom Field](/docs/custom-field)                          | Workspace-scoped dynamic custom fields (16 types), role rules, and transactional JSONB validation                |
 | `@nest-boot/file`               | [File](/docs/file)                                          | Staged direct-to-S3 uploads, `FileReference` tracking, JWT download redirects, and Markdown image signing        |
 

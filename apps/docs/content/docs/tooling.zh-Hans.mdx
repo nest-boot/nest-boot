@@ -1,11 +1,13 @@
 ---
-title: "工程规范与预设 (TSConfig & ESLint)"
-description: "配置 @nest-boot/tsconfig 与 @nest-boot/eslint flat config 预设及领域分层和类型同步规则。"
+title: "Vite、TypeScript 与 ESLint"
+description: "配置 Nest Boot 应用和库的构建工具、TypeScript 类型检查与 ESLint 预设。"
 ---
 
-`@nest-boot/tsconfig` 与 `@nest-boot/eslint` 在编译期和 Lint 阶段统一守护原生 ESM 构建、[四层业务域架构](/docs/architecture)、Vitest 测试分层以及 TypeScript 类型到 MikroORM / GraphQL 装饰器的确定性同步。
+新建 Nest Express 应用时，推荐使用 [Vite](/docs/vite) 和 `@nest-boot/vite` 转换 TypeScript、构建服务端和可选的 CLI。用 `tsc --noEmit` 检查类型，用 ESLint 检查[领域分层](/docs/architecture)与装饰器配置。库包仍使用 `tsc` 生成 JavaScript 和类型声明。
 
 ## 安装
+
+应用项目请按照[快速入门](/docs)安装依赖并配置 `vite.config.ts`。仅开发库包时，安装以下工具即可。
 
 ```bash
 pnpm add -D typescript@6 eslint@9 @types/node@24 vitest@5 @nest-boot/tsconfig @nest-boot/eslint
@@ -18,20 +20,21 @@ pnpm add -D typescript@6 eslint@9 @types/node@24 vitest@5 @nest-boot/tsconfig @n
 | 配置文件                                 | 适用场景                                                                                               |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `@nest-boot/tsconfig/app.json`           | 业务应用类型检查（自动包含 `src`、`test`、`vitest.config.ts`，并将 `@/*` 映射至 `${configDir}/src/*`） |
-| `@nest-boot/tsconfig/app.build.json`     | 业务应用生产构建（自动排除 `test` 及 `*.spec.*` / `*.spec-d.*`）                                       |
+| `@nest-boot/tsconfig/app.build.json`     | 可选的应用 `tsc` 构建（自动排除 `test` 及 `*.spec.*` / `*.spec-d.*`）                                       |
 | `@nest-boot/tsconfig/library.json`       | 可复用库类型检查（启用 `composite: true`、`declaration: true` 并保留 JSDoc 注释）                      |
 | `@nest-boot/tsconfig/library.build.json` | 可复用库 `dist/` 产物构建（排除测试文件）                                                              |
 | `@nest-boot/tsconfig/base.json`          | 不含路径别名与 `include` 的通用基础编译配置                                                            |
 
+将 Vite 配置文件纳入应用类型检查。[快速入门](/docs)中的开发和类型检查共用以下配置，Vite 构建无需额外的 `tsconfig.build.json`。
+
 ```json title="tsconfig.json"
 {
-  "extends": "@nest-boot/tsconfig/app.json"
-}
-```
-
-```json title="tsconfig.build.json"
-{
-  "extends": "@nest-boot/tsconfig/app.build.json"
+  "extends": "@nest-boot/tsconfig/app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
 }
 ```
 

@@ -1,22 +1,30 @@
 # v8 Runtime, Config, CLI & Infrastructure Modules
 
-## ESM, TypeScript 6 & ESLint v9 Setup
+## Nest Express application setup
 
-`package.json` must declare `"type": "module"` and Node.js `>=24.21.0`. Install compiler and test type peers alongside `@nest-boot/tsconfig`: `typescript@^6`, `@types/node@^24`, and `vitest@^5.1.1`.
+Use native ESM (`"type": "module"`) and Node.js `>=24.21.0`. For new HTTP applications, install `@nest-boot/vite`, `vite@^8.3.8`, `@nest-boot/tsconfig`, `typescript@^6`, `@types/node@^24`, `@types/express@^5`, `vitest@^5.1.1`, `@nest-boot/eslint` and `eslint@^9` as development dependencies. Check the installed plugin exports when working with an older release.
 
-`tsconfig.json` (application):
+In `vite.config.ts` use the standalone API configuration below. For a React frontend, see [full-stack layout](project-structure.md#vite-development-and-production-builds).
 
-```json
-{
-  "extends": "@nest-boot/tsconfig/app.json"
-}
+```ts
+import { nestBoot } from "@nest-boot/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({
+  plugins: [nestBoot()],
+});
 ```
 
-`tsconfig.build.json` (application):
+Set `dev` to `vite`, `build` to `vite build && pnpm typecheck`, `typecheck` to `tsc --noEmit` and `start` to `node dist/server.js`. Include the Vite config in `tsconfig.json`.
 
 ```json
 {
-  "extends": "@nest-boot/tsconfig/app.build.json"
+  "extends": "@nest-boot/tsconfig/app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
 }
 ```
 
@@ -39,11 +47,11 @@ Import the static `ConfigModule` directly in modules that inject `ConfigService`
 
 ## Application startup
 
-Import `NestFactory` from `@nestjs/core` for HTTP apps, standalone contexts and microservices. For an interactive session, import `ReplModule` from `@nest-boot/repl` in `src/cli.ts`, call `await CommandFactory.run([AppModule, ReplModule])` and run `nb repl`. The CLI owns the application and one `command` request context for the session.
+In `src/main.ts` export `async function createApp()`. Create the application with `NestFactory.create(AppModule, { abortOnError: false })` from `@nestjs/core`, configure [logging](../../nest-boot-logger/references/install.md), enable shutdown hooks and return the app. Leave `init()` and `listen()` to the plugin. Vite owns the development port. The built Node server reads `HOST` and `PORT`.
 
 ## CLI Commands (`@nest-boot/command`)
 
-Install Vite in the application (`pnpm add -D vite@^8.3.8`) to run `src/cli.ts` with `nb`. The runner resolves tsconfig paths without loading the web Vite config. Use top-level `await` to keep dynamic imports available throughout command execution. `nb` reads `ConfigService.isProduction` before loading the application, including the working directory’s optional `.env` file. In production, `nb` prefers `dist/cli.js`, which runs directly in Node without Vite.
+Use `pnpm exec nb` to run `src/cli.ts`. The runner uses the application’s Vite installation to resolve tsconfig paths without loading `vite.config.ts`. CLI-only development does not require the HTTP plugin. Use top-level `await` to keep dynamic imports available throughout command execution. `nb` reads `ConfigService.isProduction` before loading the application, including the working directory’s optional `.env` file. In production, `nb` prefers `dist/cli.js`, which runs directly in Node without Vite.
 
 Share `AppModule` with `src/main.ts`:
 
@@ -92,7 +100,7 @@ pnpm exec nb database migration check
 pnpm exec nb queue start --queue file --queue schedule
 ```
 
-For compiled production deployments (`NODE_ENV=production`), `nb` (or `node dist/cli.js`) executes `dist/cli.js`.
+For an interactive session, register `ReplModule` from `@nest-boot/repl` with `await CommandFactory.run([AppModule, ReplModule])` and run `pnpm exec nb repl`. The CLI owns one `command` request context for the session.
 
 ## Health Checks and Metrics
 
