@@ -1,6 +1,8 @@
 packages:
   - website
   - apps/**
+  - "!apps/**/.output/**"
+  - "!apps/**/.vercel/**"
   - examples/**
   - packages/**
   - "!packages/**/test/fixtures/**"
@@ -62,13 +64,6 @@ catalogs:
 onlyBuiltDependencies:
   - "@swc/core"
 
-# The docs wrap these Next.js plugins with @eslint/compat until they declare ESLint 10 support.
-peerDependencyRules:
-  allowedVersions:
-    "eslint-plugin-import@2.32.0>eslint": "10"
-    "eslint-plugin-jsx-a11y@6.10.2>eslint": "10"
-    "eslint-plugin-react@7.37.5>eslint": "10"
-
 packageExtensions:
   ajv-draft-04@*:
     dependencies:
@@ -88,7 +83,3 @@ overrides:
   browserslist@<4.28.7: ^4.28.7
   baseline-browser-mapping@<2.11.0: ^2.11.0
   source-map-js@<1.2.2: ^1.2.2
-  # MDX 14 wraps Markdown handlers without preserving their attention metadata.
-  # mdast-util-to-markdown 2.2 then recurses on emphasis/strong nodes. Keep the
-  # compatible serializer until the docs migrate to Fumadocs MDX 15.
-  fumadocs-mdx@14>mdast-util-to-markdown: 2.1.2

@@ -1,0 +1,8 @@
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+@theme {
+  --font-sans: "Inter Variable", sans-serif;
+}
