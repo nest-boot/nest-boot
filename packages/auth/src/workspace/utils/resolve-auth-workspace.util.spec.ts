@@ -70,7 +70,7 @@ describe("authenticated workspace scope", () => {
           systemAccount: {
             id: account.id,
             unwrap: () => account,
-          } as ApiKey["owner"],
+          } as ApiKey["systemAccount"],
           permissions: state === "empty-key" ? [] : grants,
         });
         const options = withAuthTestFeatures({

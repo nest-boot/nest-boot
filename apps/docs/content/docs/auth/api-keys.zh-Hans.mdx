@@ -5,6 +5,8 @@ description: "@nest-boot/auth 中的三级 API Key（UserApiKey、WorkspaceApiKe
 
 `@nest-boot/auth` 使用单表继承（STI）把三种 API Key 存储在 `api_key` 表中。判别列 `kind` 决定密钥对应的外键，数据库要求 `user_id`、`member_id`、`system_account_id` 中恰好一列非空，且与类型匹配。删除所有者时，数据库通过 `ON DELETE CASCADE` 删除对应密钥。
 
+认证时，Auth 在已启用的密钥类型中按哈希查询基类 `ApiKey`。MikroORM 返回 `UserApiKeyEntity`、`WorkspaceApiKeyEntity` 或 `SystemApiKeyEntity` 实例。可以用 `instanceof` 判断子类，分别读取 `user`、`member` 或 `systemAccount` 关联。Auth 会重新加载对应身份，检查其当前状态。
+
 ## 启用 API Key 功能
 
 在 [`AuthModule`](/docs/auth/configuration) 的 `features.apiKey` 下按需独立启用每类密钥。

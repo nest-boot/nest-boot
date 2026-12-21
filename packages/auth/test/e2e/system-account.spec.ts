@@ -71,11 +71,14 @@ describe("independent system accounts with real persistence and authentication",
       { id: { $in: [entity.id, userKey.id, memberKey.id] } },
       { orderBy: { kind: "asc" } },
     );
-    expect(rows.map((row) => [row.constructor, row.owner.id])).toEqual([
-      [SystemApiKeyEntity, account.id],
-      [UserApiKeyEntity, administrator.id],
-      [WorkspaceApiKeyEntity, member.id],
+    expect(rows.map((row) => row.constructor)).toEqual([
+      SystemApiKeyEntity,
+      UserApiKeyEntity,
+      WorkspaceApiKeyEntity,
     ]);
+    expect(rows[0].systemAccount?.id).toBe(account.id);
+    expect(rows[1].user?.id).toBe(administrator.id);
+    expect(rows[2].member?.id).toBe(member.id);
     await expect(
       em.execute(
         "insert into api_key (id, name, key, kind, user_id) values (gen_random_uuid(), 'Duplicate', ?, 'user', ?)",
@@ -300,7 +303,7 @@ describe("independent system accounts with real persistence and authentication",
       expect((await service.deletePlatformWorkspace(tenant.id)).id).toBe(
         tenant.id,
       );
-      expect(getCurrentApiKey()?.ownerType).toBe("system_account");
+      expect(getCurrentApiKey()).toBeInstanceOf(SystemApiKeyEntity);
       expect(await service.getPlatformWorkspace(tenant.id)).toBeNull();
       await expect(
         service.updatePlatformWorkspace(tenant.id, { name: "Missing" }),

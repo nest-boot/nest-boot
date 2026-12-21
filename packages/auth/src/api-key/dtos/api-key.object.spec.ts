@@ -28,8 +28,8 @@ describe("credential DTO authorization boundaries", () => {
       },
     ]);
     expect(ability.can("write", key)).toBe(true);
-    expect(key.user).toBeUndefined();
-    expect(key.systemAccount).toBeUndefined();
+    expect(key).not.toHaveProperty("user");
+    expect(key).not.toHaveProperty("systemAccount");
 
     const otherWorkspace = persistedEntity(new Workspace());
     const otherMember = Object.assign(persistedEntity(new WorkspaceMember()), {
@@ -62,8 +62,8 @@ describe("credential DTO authorization boundaries", () => {
       expect(ability.can("write", record)).toBe(owner === account);
       expect(ability.can("write", view)).toBe(owner === account);
       expect(view).not.toHaveProperty("key");
-      expect(view.user).toBeUndefined();
-      expect(view.member).toBeUndefined();
+      expect(view).not.toHaveProperty("user");
+      expect(view).not.toHaveProperty("member");
     }
   });
 
@@ -84,15 +84,15 @@ describe("credential DTO authorization boundaries", () => {
     expect(ability.can("read", key)).toBe(false);
     Object.assign(key, { user: undefined });
     expect(key.user.id).toBe(anotherUser.id);
-    expect(key.member).toBeUndefined();
-    expect(key.systemAccount).toBeUndefined();
+    expect(key).not.toHaveProperty("member");
+    expect(key).not.toHaveProperty("systemAccount");
   });
 
-  it("rejects foreign-scope identifiers instead of supplying misleading authorization IDs", () => {
+  it("omits foreign-scope identifiers from personal credentials", () => {
     const key = new UserApiKey();
     key.user = persistedEntity(new User());
-    expect(() => key.memberId).toThrow("no member owner");
-    expect(() => key.workspaceId).toThrow("no member owner");
-    expect(() => key.systemAccountId).toThrow("no system-account owner");
+    expect(key).not.toHaveProperty("memberId");
+    expect(key).not.toHaveProperty("workspaceId");
+    expect(key).not.toHaveProperty("systemAccountId");
   });
 });

@@ -163,7 +163,6 @@ export class OAuthGrantService {
         session: null,
         apiKey: null,
         oauthGrant: {
-          ownerType: "workspace_member",
           clientId,
           memberId,
           permissions,

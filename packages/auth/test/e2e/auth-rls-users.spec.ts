@@ -17,10 +17,8 @@ import {
   Session,
   SessionService,
   User,
-  UserApiKey,
   UserService,
   Workspace,
-  WorkspaceApiKey,
   WorkspaceInvitation,
   WorkspaceMember,
   WorkspaceMemberType,
@@ -530,17 +528,12 @@ describe("Auth services and native RLS user boundaries", () => {
           validate: vi.fn().mockResolvedValue({
             apiKey:
               kind === "member-key"
-                ? Object.assign(
-                    new WorkspaceApiKey(new WorkspaceApiKeyEntity()),
-                    { member },
-                  )
-                : Object.assign(new UserApiKey(new UserApiKeyEntity()), {
+                ? Object.assign(new WorkspaceApiKeyEntity(), { member })
+                : Object.assign(new UserApiKeyEntity(), {
                     user,
                   }),
-            ownerType: kind === "user-key" ? "user" : "workspace_member",
             user: kind === "member-key" ? null : user,
-            member: kind === "member-key" ? member : null,
-            workspace,
+            ...(kind === "member-key" ? { member, workspace } : {}),
           }),
         } as unknown as ApiKeyAuthenticationService,
         createTestAuthContext(em, withAuthTestFeatures(options)),

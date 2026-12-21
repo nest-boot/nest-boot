@@ -422,7 +422,7 @@ describe("system account and API-key lifecycle", () => {
       revokedAt: results[0].revokedAt,
     });
     expect(updated.revokedBy?.id).toBe(administrator.id);
-    expect(updated.owner.id).toBe(issued.account.id);
+    expect(updated.systemAccount?.id).toBe(issued.account.id);
     await asAdministrator((accounts) =>
       accounts.deleteSystemAccount(issued.account.id),
     );

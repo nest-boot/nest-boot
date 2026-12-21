@@ -24,11 +24,11 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
 import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 
 describe("API-key management", () => {
@@ -38,7 +38,7 @@ describe("API-key management", () => {
       async () => {
         const { service, em } = createService();
         const user = createTestUser();
-        const target = Object.assign(new UserApiKey(), {
+        const target = Object.assign(new UserApiKeyEntity(), {
           user,
           permissions: [],
         });
@@ -277,7 +277,7 @@ describe("API-key management", () => {
 
           RequestContext.set(User, user);
 
-          RequestContext.set<ApiKeyObject | null>(ApiKey, key);
+          RequestContext.set<ApiKeyRecord | null>(ApiKey, key);
           const ability = new AuthAbility([
             { action: "update", subject: Workspace },
           ]);
@@ -507,7 +507,7 @@ describe("API-key management", () => {
           permissions: ["user:read"],
         });
         await RequestContext.run(async () => {
-          RequestContext.set<ApiKeyObject | null>(ApiKey, authenticatingKey);
+          RequestContext.set<ApiKeyRecord | null>(ApiKey, authenticatingKey);
           await expect(
             service.createUserApiKey(user, {
               name: "Escalated delegated key",
@@ -560,7 +560,7 @@ describe("API-key management", () => {
       async () => {
         const { service } = createService();
         const user = createTestUser();
-        RequestContext.set<ApiKeyObject | null>(
+        RequestContext.set<ApiKeyRecord | null>(
           ApiKey,
           Object.assign(new UserApiKeyEntity(), {
             user: user,
@@ -596,7 +596,7 @@ describe("API-key management", () => {
         });
         em.findOne.mockResolvedValue(target);
         await RequestContext.run(async () => {
-          RequestContext.set<ApiKeyObject | null>(
+          RequestContext.set<ApiKeyRecord | null>(
             ApiKey,
             Object.assign(new UserApiKeyEntity(), {
               user: user,

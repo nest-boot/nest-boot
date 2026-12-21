@@ -116,7 +116,7 @@ describe("AuthGuard", () => {
 
   it.each(["user", "workspace_member"] as const)(
     "accepts an API key without a session (%s)",
-    async (ownerType) => {
+    async (kind) => {
       const { guard } = await createGuard(
         AuthGuard,
         vi.fn(() => false),
@@ -125,11 +125,11 @@ describe("AuthGuard", () => {
         () => {
           stageIdentity({
             apiKey: Object.assign(
-              ownerType === "user"
+              kind === "user"
                 ? new UserApiKeyEntity()
                 : new WorkspaceApiKeyEntity(),
               {
-                ...(ownerType === "user"
+                ...(kind === "user"
                   ? { user: new User() }
                   : { member: new WorkspaceMember() }),
               },

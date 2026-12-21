@@ -18,7 +18,7 @@ describe("ApiKey identity accessors", () => {
     const key = Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
       member: ref(WorkspaceMember, member),
     });
-    expect(key.ownerType).toBe("workspace_member");
+    expect(key.kind).toBe("workspace_member");
     expect(key.member?.id).toBe(member.id);
     expect(key.memberId).toBe(member.id);
     expect(key.workspaceId).toBe(workspace.id);
@@ -32,14 +32,12 @@ describe("ApiKey identity accessors", () => {
 
     const user = persistedEntity(new User());
     key.user = ref(User, user);
-    expect(key.ownerType).toBe("user");
+    expect(key.kind).toBe("user");
     expect(key.user?.id).toBe(user.id);
     expect(key.member).toBeUndefined();
     expect(key.systemAccount).toBeUndefined();
     expect(() => key.memberId).toThrow("no member owner");
     expect(() => key.workspaceId).toThrow("no member owner");
-
-    expect(key.owner.id).toBe(user.id);
   });
 
   it("exposes system-account and scope-matched audit references independently", () => {
@@ -47,7 +45,7 @@ describe("ApiKey identity accessors", () => {
     const key = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
       systemAccount: ref(SystemAccount, account),
     });
-    expect(key.ownerType).toBe("system_account");
+    expect(key.kind).toBe("system_account");
     expect(key.systemAccount?.id).toBe(account.id);
     expect(key.systemAccountId).toBe(account.id);
     expect(key.user).toBeUndefined();

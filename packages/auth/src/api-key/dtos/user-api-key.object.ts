@@ -1,8 +1,9 @@
-import type { Ref } from "@mikro-orm/core";
+import { type Ref, ref } from "@mikro-orm/core";
 import { Field, HideField, ObjectType } from "@nest-boot/graphql";
 
 import { User } from "../../core/entities/user.entity.js";
 import { UserApiKeyPermission } from "../enums/user-api-key-permission.enum.js";
+import type { ApiKeyData } from "../types/api-key-data.type.js";
 import { ApiKeyObject } from "./api-key.object.js";
 
 /** User-key authorization view of a credential persisted as ApiKey. */
@@ -12,27 +13,24 @@ import { ApiKeyObject } from "./api-key.object.js";
     "Public metadata for a personal API key owned by a `User` account, with secret key material omitted.",
 })
 export class UserApiKey extends ApiKeyObject {
-  /**
-   * Owner kind represented by this API view.
-   * @returns Concrete kind of the credential owner.
-   */
-  override get ownerType(): "user" {
-    return "user";
-  }
+  #user!: Ref<User>;
 
-  /** Concrete owning identity for this public credential view. */
+  /** @returns The user associated with the credential. */
   @HideField()
-  declare owner: Ref<User>;
-
-  /**
-   * Reference to the owning user.
-   * @returns Required owner reference for this credential kind.
-   */
-  override get user(): Ref<User> {
-    return this.owner;
+  get user(): Ref<User> {
+    return this.#user;
   }
-  override set user(owner: Ref<User> | User | undefined) {
-    super.user = owner;
+  set user(value: Ref<User> | User | undefined) {
+    if (value) {
+      this.#user = ref(User, value);
+    }
+  }
+
+  constructor(data?: ApiKeyData & { user?: Ref<User> }) {
+    super(data);
+    if (data?.user) {
+      this.user = data.user;
+    }
   }
 
   /**

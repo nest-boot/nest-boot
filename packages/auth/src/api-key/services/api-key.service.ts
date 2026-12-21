@@ -131,9 +131,9 @@ export class ApiKeyService {
           onFullTextCreate<ApiKeyRecord>("name")(updated);
       }
       const lastModifiedAt = new Date();
-      const resolvedActor = this.resolveActor(apiKey.ownerType, actor);
+      const resolvedActor = this.resolveActor(apiKey.kind, actor);
       updated.lastModifiedAt = lastModifiedAt;
-      if (apiKey.ownerType === "workspace_member") {
+      if (apiKey.kind === "workspace_member") {
         updated.lastModifiedByWorkspaceMember = resolvedActor.workspaceMember
           ? ref(WorkspaceMember, resolvedActor.workspaceMember)
           : null;
@@ -148,7 +148,7 @@ export class ApiKeyService {
         {
           ...data,
           lastModifiedAt,
-          ...(apiKey.ownerType === "workspace_member"
+          ...(apiKey.kind === "workspace_member"
             ? {
                 lastModifiedByWorkspaceMember:
                   resolvedActor.workspaceMember?.id ?? null,
@@ -192,9 +192,9 @@ export class ApiKeyService {
       return apiKey;
     }
     const revokedAt = new Date();
-    const resolvedActor = this.resolveActor(apiKey.ownerType, actor);
+    const resolvedActor = this.resolveActor(apiKey.kind, actor);
     const actorRefs =
-      apiKey.ownerType === "workspace_member"
+      apiKey.kind === "workspace_member"
         ? {
             revokedByWorkspaceMember: resolvedActor.workspaceMember
               ? ref(WorkspaceMember, resolvedActor.workspaceMember)
@@ -225,7 +225,7 @@ export class ApiKeyService {
       {
         revokedAt,
         lastModifiedAt: revokedAt,
-        ...(apiKey.ownerType === "workspace_member"
+        ...(apiKey.kind === "workspace_member"
           ? {
               revokedByWorkspaceMember:
                 resolvedActor.workspaceMember?.id ?? null,
@@ -269,10 +269,10 @@ export class ApiKeyService {
   }
 
   private resolveActor(
-    ownerType: ApiKeyRecord["ownerType"],
+    kind: ApiKeyRecord["kind"],
     actor?: ApiKeyActorInput,
   ): Required<ApiKeyActorInput> {
-    if (ownerType === "workspace_member") {
+    if (kind === "workspace_member") {
       const workspaceMember =
         actor?.workspaceMember !== undefined
           ? actor.workspaceMember

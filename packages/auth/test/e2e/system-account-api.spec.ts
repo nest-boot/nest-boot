@@ -372,8 +372,8 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
         expect(
           (
             await graphql(
-              "query($owner: ID!, $key: ID!) { systemApiKeyPermissions(systemAccountId: $owner, apiKeyId: $key) { permission } }",
-              { owner: first, key: ids[0] },
+              "query($account: ID!, $key: ID!) { systemApiKeyPermissions(systemAccountId: $account, apiKeyId: $key) { permission } }",
+              { account: first, key: ids[0] },
             )
           ).errors?.[0]?.message,
         ).toMatch(/not both/i);
@@ -755,8 +755,8 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
     const issuedByBot = data(
       await graphql(
-        'mutation($ownerId: ID!) { createWorkspaceApiKey(input: { memberId: $ownerId, name: "Bot-Managed Key", permissions: [WORKSPACE_MEMBER__READ] }) { entity { id lastModifiedAt createdBy { id type } lastModifiedBy { id type } revokedBy { id } } } }',
-        { ownerId: botMemberId },
+        'mutation($memberId: ID!) { createWorkspaceApiKey(input: { memberId: $memberId, name: "Bot-Managed Key", permissions: [WORKSPACE_MEMBER__READ] }) { entity { id lastModifiedAt createdBy { id type } lastModifiedBy { id type } revokedBy { id } } } }',
+        { memberId: botMemberId },
         tempBotToken,
         true,
         ws.id,

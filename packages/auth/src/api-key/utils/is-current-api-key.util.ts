@@ -5,13 +5,7 @@ import { getCurrentApiKey } from "./get-current-api-key.util.js";
  * @param apiKey - Credential identifying the current request.
  * @returns Result of the requested operation.
  */
-export function isCurrentApiKey(
-  apiKey: Pick<ApiKey, "id" | "ownerType">,
-): boolean {
+export function isCurrentApiKey(apiKey: Pick<ApiKey, "id" | "kind">): boolean {
   const current = getCurrentApiKey();
-  return (
-    !!current &&
-    current.ownerType === apiKey.ownerType &&
-    current.id === apiKey.id
-  );
+  return !!current && current.kind === apiKey.kind && current.id === apiKey.id;
 }

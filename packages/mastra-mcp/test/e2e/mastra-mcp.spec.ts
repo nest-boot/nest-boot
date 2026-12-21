@@ -117,11 +117,13 @@ describe("Standalone workspace MCP", () => {
         type: "USER",
       } as auth.WorkspaceMember);
     }
-    RequestContext.set(auth.ApiKey, {
-      id: key,
-      ownerType: member ? "user" : "system_account",
-      permissions: ["read"],
-    } as auth.ApiKey);
+    RequestContext.set(
+      auth.ApiKey,
+      Object.assign(
+        member ? new auth.UserApiKeyEntity() : new auth.SystemApiKeyEntity(),
+        { id: key, permissions: ["read"] },
+      ),
+    );
     RequestContext.set(
       auth.AuthAbility,
       new auth.AuthAbility(
@@ -315,7 +317,6 @@ describe("Standalone workspace MCP", () => {
       vi.spyOn(auth, "getCurrentAccessCredential").mockReturnValueOnce({
         clientId: "client",
         memberId: "member",
-        ownerType: "workspace_member",
         permissions: ["read"],
       });
       const delegated = await rpc(true, "read_article", "test.access.token");
@@ -362,7 +363,6 @@ describe("Standalone workspace MCP", () => {
       let member = "member-one";
       if (kind === "oauth") {
         vi.spyOn(auth, "getCurrentAccessCredential").mockImplementation(() => ({
-          ownerType: "workspace_member",
           clientId: client,
           memberId: member,
           permissions: ["read"],

@@ -63,7 +63,6 @@ export * from "./api-key/entities/workspace-api-key.entity.js";
 export * from "./api-key/enums/system-api-key-permission.enum.js";
 export * from "./api-key/enums/user-api-key-permission.enum.js";
 export * from "./api-key/enums/workspace-api-key-permission.enum.js";
-export type { ApiKeyOwnerMap } from "./api-key/interfaces/api-key-owner-map.interface.js";
 export * from "./api-key/interfaces/auth-module-api-key-options.interface.js";
 export * from "./api-key/interfaces/auth-module-api-key-scope-options.interface.js";
 export type { BaseApiKeySchemaOptions } from "./api-key/interfaces/base-api-key-schema-options.interface.js";
@@ -89,7 +88,6 @@ export * from "./api-key/services/user-api-key.service.js";
 export * from "./api-key/services/workspace-api-key.service.js";
 export type { ApiKeyRecord } from "./api-key/types/api-key-record.type.js";
 export * from "./api-key/types/api-key-validation.type.js";
-export type { OwnedApiKey } from "./api-key/types/owned-api-key.type.js";
 export {
   BaseApiKeySchema,
   createBaseApiKeySchema,

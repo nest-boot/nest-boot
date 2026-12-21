@@ -110,6 +110,16 @@ describe("API-key authentication", () => {
       await expect(service.validate("key")).rejects.toThrow("Invalid API key");
     },
   );
+  it("rejects an unrecognized prototype even with a valid kind and relation", async () => {
+    const { service, rows, userKey, em } = fixture();
+    rows.user = Object.assign(
+      Object.create(ApiKey.prototype) as ApiKey,
+      userKey,
+    );
+    await expect(service.validate("key")).rejects.toThrow("Invalid API key");
+    expect(em.findOne).toHaveBeenCalledOnce();
+    expect(em.nativeUpdate).not.toHaveBeenCalled();
+  });
   it("rejects member keys while their login user is banned", async () => {
     const { service, rows, user } = fixture();
     rows.user = null;
@@ -135,7 +145,6 @@ describe("API-key authentication", () => {
       const key = rows[scope];
       await expect(service.validate("plaintext")).resolves.toMatchObject({
         apiKey: key,
-        ownerType: scope === "member" ? "workspace_member" : scope,
       });
       expect(em.findOne).toHaveBeenCalledWith(
         ApiKey,
@@ -147,7 +156,7 @@ describe("API-key authentication", () => {
       );
       expect(em.findOne).toHaveBeenCalledWith(
         scope === "user" ? User : WorkspaceMember,
-        key?.owner.id,
+        scope === "user" ? key?.user?.id : key?.member?.id,
         {
           refresh: true,
           ...(scope === "member" ? { populate: ["workspace", "user"] } : {}),
@@ -287,7 +296,6 @@ describe("optional workspace behavior", () => {
       { features: { apiKey: { user: { enabled: true } } } },
     );
     await expect(service.validate("personal-key")).resolves.toMatchObject({
-      ownerType: "user",
       user,
       apiKey: key,
     });

@@ -1,6 +1,7 @@
 import { RequestContext } from "@nest-boot/request-context";
 
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
+import { isWorkspaceCredential } from "../../common/utils/is-workspace-credential.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
 import { isOAuthGrant } from "../../oauth-provider/utils/is-oauth-grant.util.js";
@@ -27,7 +28,7 @@ export function resolveRequestWorkspaceMember(): WorkspaceMember | null {
   }
 
   const credential = getCurrentAccessCredential();
-  if (credential?.ownerType === "workspace_member") {
+  if (isWorkspaceCredential(credential)) {
     const memberId = isOAuthGrant(credential)
       ? credential.memberId
       : credential.member?.id;

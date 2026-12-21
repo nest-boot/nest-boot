@@ -17,9 +17,4 @@ export class WorkspaceApiKeyEntity extends ApiKey {
     deleteRule: "cascade",
   })
   declare member: Ref<WorkspaceMember>;
-
-  /** @returns The owning WorkspaceMember reference. */
-  override get owner(): Opt<Ref<WorkspaceMember>> {
-    return this.member;
-  }
 }

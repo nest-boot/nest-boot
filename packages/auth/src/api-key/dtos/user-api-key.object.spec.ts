@@ -14,7 +14,6 @@ describe("UserApiKey", () => {
         user: ref(User, owner),
       },
     );
-    expect(key.ownerType).toBe("user");
     expect(key.user?.id).toBe(owner.id);
     expect(key.id).toEqual(expect.any(String));
     expect(key.revokedAt).toBeNull();

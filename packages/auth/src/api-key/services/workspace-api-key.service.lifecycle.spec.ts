@@ -23,11 +23,11 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
 import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 
 describe("API-key management lifecycle", () => {
@@ -52,7 +52,7 @@ describe("API-key management lifecycle", () => {
       });
       const ability = new AuthAbility();
       RequestContext.set(User, user);
-      RequestContext.set<ApiKeyObject | null>(ApiKey, active);
+      RequestContext.set<ApiKeyRecord | null>(ApiKey, active);
       RequestContext.set(AuthAbility, ability);
       em.findOne.mockResolvedValue(target);
       em.isInTransaction.mockReturnValue(true);
@@ -201,7 +201,7 @@ describe("API-key management lifecycle", () => {
           },
         );
 
-        RequestContext.set<ApiKeyObject | null>(ApiKey, key);
+        RequestContext.set<ApiKeyRecord | null>(ApiKey, key);
         const ability = new AuthAbility([
           { action: "update", subject: Workspace },
         ]);

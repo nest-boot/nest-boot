@@ -9,11 +9,10 @@ import {
 } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
-import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
-import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
 import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { assertApiKeyPermissionCeiling } from "../../common/utils/assert-api-key-permission-ceiling.util.js";
 import { can } from "../../common/utils/can.util.js";
@@ -94,7 +93,7 @@ describe("AuthContextService", () => {
           });
         }
         if (state === "wrong-owner") {
-          if (apiKey?.ownerType === "workspace_member") {
+          if (apiKey instanceof WorkspaceApiKeyEntity) {
             Object.assign(apiKey, {
               member: persistedEntity(new WorkspaceMember()),
             });
@@ -518,19 +517,19 @@ describe("AuthContextService", () => {
   });
   it.each(["user", "workspace_member"] as const)(
     "clears workspace scope with the correct credential lifetime for %s",
-    async (ownerType) => {
+    async (kind) => {
       const em = manager();
       const options = { features: { workspace: { enabled: true } } };
       await RequestContext.run(
         () => {
           const user =
-            ownerType === "user"
+            kind === "user"
               ? Object.assign(persistedEntity(new User()), {
                   roles: ["admin"],
                 })
               : null;
           const member =
-            ownerType === "user"
+            kind === "user"
               ? Object.assign(persistedEntity(new WorkspaceMember()), {
                   roles: ["owner"],
                 })
@@ -565,7 +564,7 @@ describe("AuthContextService", () => {
           expect(
             resolveRequestPermissions(withAuthTestFeatures(options)).workspace,
           ).toEqual([]);
-          if (ownerType === "user") {
+          if (kind === "user") {
             expect(
               RequestContext.get(AuthAbility)?.can("delete", Workspace),
             ).toBe(false);
@@ -573,9 +572,9 @@ describe("AuthContextService", () => {
             expect(RequestContext.get(AuthAbility)).toBeUndefined();
           }
           expect(RequestContext.get(ApiKey)).toBe(
-            ownerType === "user" ? key : undefined,
+            kind === "user" ? key : undefined,
           );
-          if (ownerType === "user") {
+          if (kind === "user") {
             expect(can("read", User)).toBe(true);
           } else {
             expect(() => can("read", User)).toThrow(ForbiddenException);
@@ -696,14 +695,11 @@ describe("post-commit authorization", () => {
                 SELECTED_WORKSPACE,
               ),
             });
-            RequestContext.set<ApiKeyObject | null>(
+            RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
-              Object.assign(
-                new UserApiKey(persistedEntity(new UserApiKeyEntity())),
-                {
-                  permissions: ["user:read", "workspace:read"],
-                },
-              ),
+              Object.assign(persistedEntity(new UserApiKeyEntity()), {
+                permissions: ["user:read", "workspace:read"],
+              }),
             );
             RequestContext.set(
               AuthAbility,

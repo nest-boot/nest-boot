@@ -1,5 +1,6 @@
 import {
   getCurrentAccessCredential,
+  SystemApiKeyEntity,
   Workspace,
   WorkspaceMember,
 } from "@nest-boot/auth";
@@ -30,7 +31,7 @@ export abstract class MastraMcpController {
     const workspace = RequestContext.get(Workspace);
     // System keys have no member. Scope their tasks to the authenticated workspace.
     const subject =
-      credential.ownerType === "system_account"
+      credential instanceof SystemApiKeyEntity
         ? workspace
         : RequestContext.get(WorkspaceMember);
     if (!workspace || !subject) {

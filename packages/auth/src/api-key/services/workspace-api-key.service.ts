@@ -46,9 +46,8 @@ import type { CreateWorkspaceApiKeyOptions } from "../interfaces/create-workspac
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
-import type { OwnedApiKey } from "../types/owned-api-key.type.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
-import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
 import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
 import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
@@ -166,7 +165,9 @@ export class WorkspaceApiKeyService {
     return {
       ...connection,
       edges: connection.edges.map((edge) => {
-        assertApiKeyOwner(edge.node, "workspace_member");
+        if (!(edge.node instanceof WorkspaceApiKeyEntity)) {
+          throw new Error("Unexpected API key subtype");
+        }
         return { ...edge, node: toApiKeyView(edge.node) };
       }),
     };
@@ -229,7 +230,7 @@ export class WorkspaceApiKeyService {
           apiKey.permissions ?? [],
         );
       this.assertWorkspaceMemberPermissionCeiling(
-        Reference.unwrapReference(apiKey.owner),
+        Reference.unwrapReference(apiKey.member),
         finalPermissions,
       );
     }
@@ -259,15 +260,15 @@ export class WorkspaceApiKeyService {
 
   private async getCreationWorkspaceMember(
     workspace: Workspace,
-    owner: WorkspaceMember | string,
+    memberOrId: WorkspaceMember | string,
   ): Promise<WorkspaceMember> {
     const member =
-      typeof owner === "string"
+      typeof memberOrId === "string"
         ? await this.workspaceMemberRepository.findOne(
-            { id: owner, workspace },
+            { id: memberOrId, workspace },
             { populate: ["workspace", "user"], refresh: true },
           )
-        : owner;
+        : memberOrId;
     if (!member) {
       throw new NotFoundException("Workspace member not found");
     }
@@ -326,7 +327,6 @@ export class WorkspaceApiKeyService {
             lastModifiedByWorkspaceMember: actorRef,
           },
         );
-        assertApiKeyOwner(entity, "workspace_member");
         this.apiKeyService.authorizeCreation(entity, options);
         await em.persist(entity).flush();
         return entity;
@@ -335,8 +335,7 @@ export class WorkspaceApiKeyService {
     );
     this.logger.log("API key created", {
       apiKeyId: entity.id,
-      ownerId: entity.owner.id,
-      ownerType: "workspace_member",
+      memberId: entity.member.id,
     });
     return { apiKey, entity: toApiKeyView(entity) };
   }
@@ -344,17 +343,16 @@ export class WorkspaceApiKeyService {
   private async getVisibleApiKey(
     id: string,
     workspace: Workspace,
-  ): Promise<OwnedApiKey<"workspace_member"> | null> {
+  ): Promise<ApiKeyRecord<WorkspaceApiKeyEntity> | null> {
     const apiKey = await this.apiKeyRepository.findOne(
       {
         $and: [{ id }, this.getOwnedListFilter(workspace)],
       },
       { populate: ["member"], exclude: ["key"] },
     );
-    if (!apiKey) {
+    if (!(apiKey instanceof WorkspaceApiKeyEntity)) {
       return null;
     }
-    assertApiKeyOwner(apiKey, "workspace_member");
     if (apiKey.member) {
       await this.workspaceMemberRepository.populate(
         Reference.unwrapReference(apiKey.member),
@@ -368,7 +366,7 @@ export class WorkspaceApiKeyService {
 
   private async findWritableApiKey(
     id: string,
-  ): Promise<OwnedApiKey<"workspace_member">> {
+  ): Promise<ApiKeyRecord<WorkspaceApiKeyEntity>> {
     const apiKey = await this.apiKeyRepository.findOne(
       { id, kind: "workspace_member" },
       {
@@ -377,10 +375,9 @@ export class WorkspaceApiKeyService {
         refresh: true,
       },
     );
-    if (apiKey?.ownerType !== "workspace_member") {
+    if (!(apiKey instanceof WorkspaceApiKeyEntity)) {
       throw new NotFoundException("API key not found");
     }
-    assertApiKeyOwner(apiKey, "workspace_member");
     if (apiKey.member) {
       await this.workspaceMemberRepository.populate(
         Reference.unwrapReference(apiKey.member),
@@ -412,7 +409,7 @@ export class WorkspaceApiKeyService {
   private assertWorkspacePrincipal(workspace: Workspace): void {
     assertCurrentWorkspace(workspace);
     const apiKey = getCurrentApiKey();
-    if (apiKey?.ownerType === "workspace_member") {
+    if (apiKey instanceof WorkspaceApiKeyEntity) {
       this.assertWorkspace(apiKey, workspace);
     }
     const member = RequestContext.get(WorkspaceMember);

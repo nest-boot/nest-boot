@@ -39,9 +39,8 @@ import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.i
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
-import type { OwnedApiKey } from "../types/owned-api-key.type.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
-import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
 import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
@@ -139,7 +138,9 @@ export class UserApiKeyService {
     return {
       ...connection,
       edges: connection.edges.map((edge) => {
-        assertApiKeyOwner(edge.node, "user");
+        if (!(edge.node instanceof UserApiKeyEntity)) {
+          throw new Error("Unexpected API key subtype");
+        }
         return { ...edge, node: toApiKeyView(edge.node) };
       }),
     };
@@ -250,7 +251,6 @@ export class UserApiKeyService {
           lastModifiedAt: now,
           lastModifiedByUser: actorRef,
         });
-        assertApiKeyOwner(entity, "user");
         this.apiKeyService.authorizeCreation(entity, options);
         await em.persist(entity).flush();
         return entity;
@@ -259,8 +259,7 @@ export class UserApiKeyService {
     );
     this.logger.log("API key created", {
       apiKeyId: entity.id,
-      ownerId: user.id,
-      ownerType: "user",
+      userId: user.id,
     });
     return { apiKey, entity: toApiKeyView(entity) };
   }
@@ -268,23 +267,24 @@ export class UserApiKeyService {
   private async getVisibleApiKey(
     id: string,
     user: User,
-  ): Promise<OwnedApiKey<"user"> | null> {
+  ): Promise<ApiKeyRecord<UserApiKeyEntity> | null> {
     const apiKey = await this.apiKeyRepository.findOne(
       {
         $and: [{ id }, this.getOwnedListFilter(user)],
       },
       { populate: ["user"], exclude: ["key"] },
     );
-    if (!apiKey) {
+    if (!(apiKey instanceof UserApiKeyEntity)) {
       return null;
     }
-    assertApiKeyOwner(apiKey, "user");
     this.assertUser(apiKey, user);
     assertApiKeyPermissionCeiling(this.authOptions, apiKey.permissions ?? []);
     return apiKey;
   }
 
-  private async findWritableApiKey(id: string): Promise<OwnedApiKey<"user">> {
+  private async findWritableApiKey(
+    id: string,
+  ): Promise<ApiKeyRecord<UserApiKeyEntity>> {
     const apiKey = await this.apiKeyRepository.findOne(
       { id, kind: "user" },
       {
@@ -293,10 +293,9 @@ export class UserApiKeyService {
         refresh: true,
       },
     );
-    if (apiKey?.ownerType !== "user") {
+    if (!(apiKey instanceof UserApiKeyEntity)) {
       throw new NotFoundException("API key not found");
     }
-    assertApiKeyOwner(apiKey, "user");
     assertCurrentUser(this.unwrapUser(apiKey));
     assertApiKeyPermissionCeiling(this.authOptions, apiKey.permissions ?? []);
     return apiKey;

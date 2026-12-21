@@ -26,13 +26,13 @@ import type { AuthModuleOptions } from "../../core/interfaces/auth-module-option
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
-import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
 import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 
 describe("API-key management permissions", () => {
@@ -438,7 +438,7 @@ describe("API-key management permissions", () => {
         },
       );
       await RequestContext.run(async () => {
-        RequestContext.set<ApiKeyObject | null>(ApiKey, authenticatingKey);
+        RequestContext.set<ApiKeyRecord | null>(ApiKey, authenticatingKey);
         await expect(
           service.createWorkspaceApiKey(workspace, {
             member: RequestContext.get(WorkspaceMember),
@@ -494,7 +494,7 @@ describe("API-key management permissions", () => {
       });
       RequestContext.delete(User);
       RequestContext.set(WorkspaceMember, account);
-      RequestContext.set<ApiKeyObject | null>(
+      RequestContext.set<ApiKeyRecord | null>(
         ApiKey,
         Object.assign(createTestApiKey(), {
           member: ref(WorkspaceMember, account),
@@ -560,7 +560,7 @@ describe("API-key management permissions", () => {
       const currentKey = Object.assign(createTestApiKey(), {
         permissions: ["workspace:read"],
       });
-      RequestContext.set<ApiKeyObject | null>(ApiKey, currentKey);
+      RequestContext.set<ApiKeyRecord | null>(ApiKey, currentKey);
       const target = Object.assign(createTestApiKey(), {
         permissions: ["workspace:delete"],
       });

@@ -15,7 +15,6 @@ describe("WorkspaceApiKey", () => {
         member: ref(WorkspaceMember, owner),
       },
     );
-    expect(key.ownerType).toBe("workspace_member");
     expect(key.member?.id).toBe(owner.id);
     expect(key.id).toEqual(expect.any(String));
     expect(key.revokedAt).toBeNull();

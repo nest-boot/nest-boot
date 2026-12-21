@@ -43,7 +43,7 @@ describe("resolveApiKeyRelation", () => {
     const systemKey = Object.assign(
       new SystemApiKey(persistedEntity(new SystemApiKeyEntity())),
       {
-        owner: ref(SystemAccount, system),
+        systemAccount: ref(SystemAccount, system),
       },
     );
     await expect(

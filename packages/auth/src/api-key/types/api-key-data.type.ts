@@ -19,5 +19,4 @@ export type ApiKeyData = Pick<
   | "lastModifiedByWorkspaceMember"
   | "revokedByUser"
   | "revokedByWorkspaceMember"
-  | "owner"
 >;

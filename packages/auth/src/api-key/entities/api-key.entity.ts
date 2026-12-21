@@ -53,25 +53,11 @@ export abstract class ApiKey extends BaseApiKey {
   /* eslint-enable nest-boot/database-entity-property-config-from-types */
 
   /**
-   * @returns The identity kind exposed to authorization and request consumers.
-   */
-  get ownerType(): Opt<"user" | "workspace_member" | "system_account"> {
-    return this.kind;
-  }
-
-  /**
-   * @returns The identity reference for the concrete credential.
-   */
-  abstract get owner(): Opt<
-    Ref<User> | Ref<WorkspaceMember> | Ref<SystemAccount>
-  >;
-
-  /**
    * Scope-appropriate creator reference (`User` or `WorkspaceMember`).
    * @returns Creator reference for this credential scope, or null.
    */
   get createdBy(): Ref<User> | Ref<WorkspaceMember> | null {
-    return this.ownerType === "workspace_member"
+    return this.kind === "workspace_member"
       ? (this.createdByWorkspaceMember ?? null)
       : (this.createdByUser ?? null);
   }
@@ -81,7 +67,7 @@ export abstract class ApiKey extends BaseApiKey {
    * @returns Latest modifier reference for this credential scope, or null.
    */
   get lastModifiedBy(): Ref<User> | Ref<WorkspaceMember> | null {
-    return this.ownerType === "workspace_member"
+    return this.kind === "workspace_member"
       ? (this.lastModifiedByWorkspaceMember ?? null)
       : (this.lastModifiedByUser ?? null);
   }
@@ -91,7 +77,7 @@ export abstract class ApiKey extends BaseApiKey {
    * @returns Revoker reference for this credential scope, or null.
    */
   get revokedBy(): Ref<User> | Ref<WorkspaceMember> | null {
-    return this.ownerType === "workspace_member"
+    return this.kind === "workspace_member"
       ? (this.revokedByWorkspaceMember ?? null)
       : (this.revokedByUser ?? null);
   }

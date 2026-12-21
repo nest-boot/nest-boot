@@ -161,7 +161,7 @@ describe("built-in auth entity discovery", () => {
       expect(typeof reloaded.id).toBe("string");
       expect(reloaded.id).toBe(key.id);
       expect(reloaded).toBeInstanceOf(UserApiKeyEntity);
-      expect(reloaded.owner.id).toBe(user.id);
+      expect(reloaded.user?.id).toBe(user.id);
       expect(
         await em.findOne(ApiKey, { id: key.id, kind: "workspace_member" }),
       ).toBeNull();

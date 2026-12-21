@@ -16,6 +16,7 @@ import { AuthAbility } from "../../common/auth.ability.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { invalidateRequestPermissions } from "../../common/utils/invalidate-request-permissions.util.js";
+import { isWorkspaceCredential } from "../../common/utils/is-workspace-credential.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { OAUTH_GRANT } from "../../oauth-provider/constants/oauth-provider.constants.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
@@ -169,7 +170,7 @@ export class AuthContextService {
 
   /** Revokes active workspace membership without changing the independently selected target. */
   clearMember(): void {
-    if (getCurrentAccessCredential()?.ownerType === "workspace_member") {
+    if (isWorkspaceCredential(getCurrentAccessCredential())) {
       this.clear();
     } else {
       this.update({ member: null });

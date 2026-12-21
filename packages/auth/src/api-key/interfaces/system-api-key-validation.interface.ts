@@ -1,9 +1,9 @@
 import type { SystemAccount } from "../entities/system-account.entity.js";
-import type { OwnedApiKey } from "../types/owned-api-key.type.js";
+import type { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 
 /** Successfully authenticated independent system credential. */
 export interface SystemApiKeyValidation {
-  apiKey: OwnedApiKey<"system_account">;
-  ownerType: "system_account";
+  apiKey: ApiKeyRecord<SystemApiKeyEntity>;
   systemAccount: SystemAccount;
 }

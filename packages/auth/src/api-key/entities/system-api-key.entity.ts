@@ -17,9 +17,4 @@ export class SystemApiKeyEntity extends ApiKey {
     deleteRule: "cascade",
   })
   declare systemAccount: Ref<SystemAccount>;
-
-  /** @returns The owning SystemAccount reference. */
-  override get owner(): Opt<Ref<SystemAccount>> {
-    return this.systemAccount;
-  }
 }

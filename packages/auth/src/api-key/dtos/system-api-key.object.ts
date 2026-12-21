@@ -4,6 +4,7 @@ import { Field, HideField, ObjectType } from "@nest-boot/graphql";
 import { User } from "../../core/entities/user.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
+import type { ApiKeyData } from "../types/api-key-data.type.js";
 import { ApiKeyObject } from "./api-key.object.js";
 
 /** authorization view of a key owned by an independent platform system account. */
@@ -13,25 +14,27 @@ import { ApiKeyObject } from "./api-key.object.js";
     "Public metadata for a platform API key owned by a non-interactive `SystemAccount`, with secret key material omitted.",
 })
 export class SystemApiKey extends ApiKeyObject {
+  /** System account associated with the credential. */
+  @HideField()
+  declare systemAccount: Ref<SystemAccount>;
+
+  constructor(data?: ApiKeyData & { systemAccount?: Ref<SystemAccount> }) {
+    super(data);
+    if (data?.systemAccount) {
+      this.systemAccount = data.systemAccount;
+    }
+  }
+
   /**
-   * Credential kind represented by this DTO.
+   * Identifier used internally by system-key conditions.
    * @returns Value for the credential identity or authorization condition.
    */
-  override get ownerType(): "system_account" {
-    return "system_account";
+  get systemAccountId(): string {
+    if (!this.systemAccount) {
+      throw new Error("API key has no system-account owner");
+    }
+    return this.systemAccount.id;
   }
-  /** Concrete owning identity for this public credential view. */
-  @HideField()
-  declare owner: Ref<SystemAccount>;
-
-  /**
-   * Reference to the owning systemAccount.
-   * @returns Required owner reference for this credential kind.
-   */
-  override get systemAccount(): Ref<SystemAccount> {
-    return this.owner;
-  }
-
   /**
    * Reference to the administrator who created this credential.
    * @returns Creator user reference, or null.

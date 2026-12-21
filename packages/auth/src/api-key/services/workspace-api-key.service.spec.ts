@@ -22,7 +22,6 @@ import * as assertCurrentWorkspaceUtil from "../../core/utils/assert-current-wor
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
-import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
 import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
@@ -30,6 +29,7 @@ import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
 import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 
 describe("API-key management", () => {
   describe("API-key management services", () => {
@@ -143,7 +143,7 @@ describe("API-key management", () => {
       async () => {
         const { service, em } = createService();
         const member = createTestWorkspaceMember();
-        const target = Object.assign(new WorkspaceApiKey(), {
+        const target = Object.assign(new WorkspaceApiKeyEntity(), {
           member,
           permissions: [],
         });
@@ -312,11 +312,11 @@ describe("API-key management", () => {
     }
     apiKeyTest("rejects keys without an owner before any write", async () => {
       const { service, em } = createService();
-      for (const Entity of [UserApiKey, WorkspaceApiKey]) {
+      for (const Entity of [UserApiKeyEntity, WorkspaceApiKeyEntity]) {
         const key = new Entity();
         em.findOne.mockResolvedValue(key);
         const update =
-          Entity === UserApiKey
+          Entity === UserApiKeyEntity
             ? service.updateUserApiKey(key.id, { name: "Denied" })
             : service.updateWorkspaceApiKey(key.id, { name: "Denied" });
         await expect(update).rejects.toThrow("API key owner is missing");
@@ -400,7 +400,7 @@ describe("API-key management", () => {
             permissions: ["workspace:update"],
           }),
         );
-        RequestContext.set<ApiKeyObject | null>(
+        RequestContext.set<ApiKeyRecord | null>(
           ApiKey,
           Object.assign(persistedEntity(new UserApiKeyEntity()), {
             user: ref(User, createTestUser()),

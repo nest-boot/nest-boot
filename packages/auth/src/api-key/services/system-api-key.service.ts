@@ -33,7 +33,6 @@ import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.i
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import { SystemAccountRepository } from "../repositories/system-account.repository.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
-import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
 import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
@@ -69,22 +68,22 @@ export class SystemApiKeyService {
       );
     }
     return await runAuthQuery(this.em, async () => {
-      let ownerId = systemAccountId;
+      let accountId = systemAccountId;
       if (apiKeyId) {
         const key = await this.apiKeyRepository.findOne(
           { id: apiKeyId, kind: "system_account" },
           { exclude: ["key"] },
         );
-        if (!key) {
+        if (!(key instanceof SystemApiKeyEntity)) {
           throw new NotFoundException("System account API key not found");
         }
         authorize("read", key);
-        ownerId = key.owner.id;
+        accountId = key.systemAccount.id;
       }
-      const account = ownerId
-        ? await this.systemAccountRepository.findOne(ownerId)
+      const account = accountId
+        ? await this.systemAccountRepository.findOne(accountId)
         : undefined;
-      if (ownerId && !account) {
+      if (accountId && !account) {
         throw new NotFoundException("System account not found");
       }
       if (account && systemAccountId) {
@@ -117,10 +116,9 @@ export class SystemApiKeyService {
         { id, kind: "system_account" },
         { exclude: ["key"] },
       );
-      if (!key) {
+      if (!(key instanceof SystemApiKeyEntity)) {
         return null;
       }
-      assertApiKeyOwner(key, "system_account");
       authorize("read", key);
       return toApiKeyView(key);
     });
@@ -160,7 +158,9 @@ export class SystemApiKeyService {
       return {
         ...page,
         edges: page.edges.map((edge) => {
-          assertApiKeyOwner(edge.node, "system_account");
+          if (!(edge.node instanceof SystemApiKeyEntity)) {
+            throw new Error("Unexpected API key subtype");
+          }
           return { ...edge, node: toApiKeyView(edge.node) };
         }),
       };
@@ -220,7 +220,6 @@ export class SystemApiKeyService {
               lastModifiedByUser: actorRef,
             },
           );
-          assertApiKeyOwner(entity, "system_account");
           this.apiKeyService.authorizeCreation(entity, input);
           await tx.persist(entity).flush();
           return { apiKey, entity: toApiKeyView(entity) };
@@ -278,10 +277,9 @@ export class SystemApiKeyService {
             { id, kind: "system_account", systemAccount: account },
             { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
           );
-          if (!key) {
+          if (!(key instanceof SystemApiKeyEntity)) {
             throw new NotFoundException("System account API key not found");
           }
-          assertApiKeyOwner(key, "system_account");
           authorize("write", key);
           if (key.revokedAt) {
             throw new BadRequestException("API key is revoked");
@@ -326,10 +324,9 @@ export class SystemApiKeyService {
         { id, kind: "system_account" },
         { refresh: true },
       );
-      if (!key) {
+      if (!(key instanceof SystemApiKeyEntity)) {
         throw new NotFoundException("System account API key not found");
       }
-      assertApiKeyOwner(key, "system_account");
       authorize("write", key);
       return toApiKeyView(await this.apiKeyService.revoke(key, { user }));
     });

@@ -17,9 +17,4 @@ export class UserApiKeyEntity extends ApiKey {
     deleteRule: "cascade",
   })
   declare user: Ref<User>;
-
-  /** @returns The owning User reference. */
-  override get owner(): Opt<Ref<User>> {
-    return this.user;
-  }
 }

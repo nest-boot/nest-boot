@@ -57,7 +57,6 @@ describe("auth service execution boundaries", () => {
         RequestContext.set(EntityManager, em);
         await expect(service.validate("credential")).resolves.toMatchObject({
           apiKey,
-          ownerType: "user",
           user,
         });
         expect(isolated.clearSessionContext).toHaveBeenCalledOnce();

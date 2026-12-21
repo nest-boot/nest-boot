@@ -30,7 +30,7 @@ describe("framework-owned request abilities", () => {
         systemAccount: {
           id: account.id,
           unwrap: () => account,
-        } as ApiKey["owner"],
+        } as ApiKey["systemAccount"],
         permissions: ["workspace:update-any"],
       });
       stageIdentity({ apiKey, user: null, member: null, workspace });
@@ -273,7 +273,7 @@ describe("framework-owned request abilities", () => {
                   systemAccount: {
                     id: account.id,
                     unwrap: () => account,
-                  } as ApiKey["owner"],
+                  } as ApiKey["systemAccount"],
                 }),
         },
       );

@@ -14,7 +14,6 @@ import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.en
 import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
 import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
-import { assertApiKeyOwner } from "../../src/api-key/utils/assert-api-key-owner.util.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { toApiKeyView } from "../../src/api-key/utils/to-api-key-view.util.js";
@@ -33,11 +32,10 @@ class PermissionProbeResolver {
   @Query(() => UserApiKey)
   permissionProbeKey(): UserApiKey {
     const key = getCurrentApiKey();
-    if (key?.ownerType !== "user") {
+    if (!(key instanceof UserApiKeyEntity)) {
       throw new Error("Expected user key");
     }
     observedCredential = key;
-    assertApiKeyOwner(key, "user");
     return toApiKeyView(key);
   }
 

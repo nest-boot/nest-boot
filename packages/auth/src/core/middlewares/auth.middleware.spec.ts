@@ -10,9 +10,6 @@ import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-featur
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { testRepositoryProviders } from "../../../test/fixtures/repositories.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import { SystemApiKey } from "../../api-key/dtos/system-api-key.object.js";
-import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
 import { SystemApiKeyEntity } from "../../api-key/entities/system-api-key.entity.js";
@@ -179,20 +176,16 @@ describe("AuthMiddleware", () => {
       const account = Object.assign(persistedEntity(new SystemAccount()), {
         permissions: ["workspace:read-any"],
       });
-      const apiKey = Object.assign(
-        new SystemApiKey(persistedEntity(new SystemApiKeyEntity())),
-        {
-          owner: { id: account.id, unwrap: () => account },
-          permissions: ["workspace:read-any"],
-        },
-      );
+      const apiKey = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
+        systemAccount: { id: account.id, unwrap: () => account },
+        permissions: ["workspace:read-any"],
+      });
       const findOne = vi.fn().mockResolvedValue(workspace);
       const { middleware, em } = await createMiddleware(
         vi.fn().mockResolvedValue(null),
         findOne,
         vi.fn().mockResolvedValue({
           apiKey,
-          ownerType: "system_account",
           systemAccount: account,
         }),
       );
@@ -242,13 +235,10 @@ describe("AuthMiddleware", () => {
         roles: ["manager"],
         permissions: ["Workspace:update", "workspace:update"],
       });
-      const apiKey = Object.assign(
-        new UserApiKey(persistedEntity(new UserApiKeyEntity())),
-        {
-          user,
-          permissions: ["user:read", "Workspace:UPDATE"],
-        },
-      );
+      const apiKey = Object.assign(persistedEntity(new UserApiKeyEntity()), {
+        user,
+        permissions: ["user:read", "Workspace:UPDATE"],
+      });
       const { middleware, em } = await createMiddleware(
         vi
           .fn()
@@ -256,7 +246,7 @@ describe("AuthMiddleware", () => {
             useKey ? null : { user, session: persistedEntity(new Session()) },
           ),
         vi.fn().mockResolvedValueOnce(workspace).mockResolvedValueOnce(member),
-        vi.fn().mockResolvedValue({ apiKey, user, ownerType: "user" }),
+        vi.fn().mockResolvedValue({ apiKey, user }),
         {
           features: {
             workspace: {
@@ -317,8 +307,8 @@ describe("AuthMiddleware", () => {
       });
       const apiKey = Object.assign(
         kind === "member-key"
-          ? new WorkspaceApiKey(persistedEntity(new WorkspaceApiKeyEntity()))
-          : new UserApiKey(persistedEntity(new UserApiKeyEntity())),
+          ? persistedEntity(new WorkspaceApiKeyEntity())
+          : persistedEntity(new UserApiKeyEntity()),
         {
           user: kind === "member-key" ? null : user,
           member: kind === "member-key" ? member : null,
@@ -343,9 +333,7 @@ describe("AuthMiddleware", () => {
         vi.fn().mockResolvedValue({
           apiKey,
           user: kind === "member-key" ? null : user,
-          member: kind === "member-key" ? member : null,
-          workspace,
-          ownerType: kind === "member-key" ? "workspace_member" : "user",
+          ...(kind === "member-key" ? { member, workspace } : {}),
         }),
         {
           features: {
@@ -427,22 +415,14 @@ describe("AuthMiddleware", () => {
       const validate = vi.fn().mockResolvedValue({
         apiKey:
           kind === "member-key"
-            ? Object.assign(
-                new WorkspaceApiKey(
-                  persistedEntity(new WorkspaceApiKeyEntity()),
-                ),
-                { member },
-              )
-            : Object.assign(
-                new UserApiKey(persistedEntity(new UserApiKeyEntity())),
-                {
-                  user,
-                },
-              ),
-        ownerType: kind === "user-key" ? "user" : "workspace_member",
+            ? Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
+                member,
+              })
+            : Object.assign(persistedEntity(new UserApiKeyEntity()), {
+                user,
+              }),
         user: kind === "member-key" ? null : user,
-        member: kind === "member-key" ? member : null,
-        workspace,
+        ...(kind === "member-key" ? { member, workspace } : {}),
       });
       const { middleware, em } = await createMiddleware(
         getCurrentAuthenticatedSession,
@@ -645,7 +625,6 @@ describe("AuthMiddleware", () => {
       .mockResolvedValueOnce(member);
     const validate = vi.fn().mockResolvedValue({
       apiKey,
-      ownerType: "user",
       user,
     });
     const { middleware } = await createMiddleware(
@@ -698,7 +677,6 @@ describe("AuthMiddleware", () => {
       .mockResolvedValueOnce(null);
     const validate = vi.fn().mockResolvedValue({
       apiKey: { id: "key-1" },
-      ownerType: "user",
       user,
     });
     const { middleware } = await createMiddleware(
@@ -739,7 +717,6 @@ describe("AuthMiddleware", () => {
     });
     const validate = vi.fn().mockResolvedValue({
       apiKey: { id: "key-1" },
-      ownerType: "workspace_member",
       workspace: ownerWorkspace,
       user: null,
       member: persistedEntity(new WorkspaceMember()),
@@ -813,9 +790,8 @@ describe("optional workspace behavior", () => {
       };
       const apiKeys = {
         validate: vi.fn().mockResolvedValue({
-          ownerType: "user",
           user,
-          apiKey: new UserApiKey(persistedEntity(new UserApiKeyEntity())),
+          apiKey: persistedEntity(new UserApiKeyEntity()),
         }),
       };
       const em = {

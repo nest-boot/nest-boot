@@ -1,8 +1,9 @@
-import type { Ref } from "@mikro-orm/core";
+import { type Ref, ref, Reference } from "@mikro-orm/core";
 import { Field, HideField, ObjectType } from "@nest-boot/graphql";
 
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission.enum.js";
+import type { ApiKeyData } from "../types/api-key-data.type.js";
 import { ApiKeyObject } from "./api-key.object.js";
 
 /** WorkspaceMember-key authorization view of a credential persisted as ApiKey. */
@@ -12,31 +13,46 @@ import { ApiKeyObject } from "./api-key.object.js";
     "Public metadata for a workspace API key owned by a `WorkspaceMember` (typically a service account), with secret key material omitted.",
 })
 export class WorkspaceApiKey extends ApiKeyObject {
-  /**
-   * Owner kind represented by this API view.
-   * @returns Concrete kind of the credential owner.
-   */
-  override get ownerType(): "workspace_member" {
-    return "workspace_member";
-  }
+  #member!: Ref<WorkspaceMember>;
 
-  /** Concrete owning identity for this public credential view. */
+  /** @returns The member associated with the credential. */
   @HideField()
-  declare owner: Ref<WorkspaceMember>;
+  get member(): Ref<WorkspaceMember> {
+    return this.#member;
+  }
+  set member(value: Ref<WorkspaceMember> | WorkspaceMember | undefined) {
+    if (value) {
+      this.#member = ref(WorkspaceMember, value);
+    }
+  }
+
+  constructor(data?: ApiKeyData & { member?: Ref<WorkspaceMember> }) {
+    super(data);
+    if (data?.member) {
+      this.member = data.member;
+    }
+  }
 
   /**
-   * Reference to the owning member.
-   * @returns Required owner reference for this credential kind.
+   * Identifier used internally by member-key conditions.
+   * @returns Value for the credential identity or authorization condition.
    */
-  override get member(): Ref<WorkspaceMember> {
-    return this.owner;
+  get memberId(): string {
+    if (!this.member) {
+      throw new Error("API key has no member owner");
+    }
+    return this.member.id;
   }
-  override set member(
-    owner: Ref<WorkspaceMember> | WorkspaceMember | undefined,
-  ) {
-    super.member = owner;
+  /**
+   * Workspace used internally by member-key conditions.
+   * @returns Value for the credential identity or authorization condition.
+   */
+  get workspaceId(): string {
+    if (!this.member) {
+      throw new Error("API key has no member owner");
+    }
+    return Reference.unwrapReference(this.member).workspace.id;
   }
-
   /**
    * Reference to the workspace member who created this credential.
    * @returns Creator member reference, or null.

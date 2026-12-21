@@ -51,7 +51,11 @@ describe("API-key public views", () => {
       expect(snapshot).not.toBeInstanceOf(BaseEntity);
       snapshot.permissions.push("snapshot-only");
       expect(key.permissions).not.toContain("snapshot-only");
-      expect(snapshot.owner).toBe(key.owner);
+      expect(snapshot).toHaveProperty(property, Reflect.get(key, property));
+      for (const legacyField of ["owner", "ownerId", "ownerType"]) {
+        expect(snapshot).not.toHaveProperty(legacyField);
+        expect(key).not.toHaveProperty(legacyField);
+      }
       expect(key.constructor).toBe(entity);
       expect(key.key).toBe("stored-credential-hash");
       expect(ability.can("read", key)).toBe(true);
