@@ -2,34 +2,53 @@
 
 ## 1. Enum Registration (`enums/*.enum.ts`)
 
-For a fixed enum, declare it in `enums/<kebab>.enum.ts` and call `describeEnumType` once beside it. Export only the enum. Import `GraphQLModule.forFeature({ enums: [IssueStatusType] })` in the owning module. Use `types` for additional schema roots. Register only the definitions of enabled features. Keep the GraphQL name identical to the TypeScript identifier. For application-specific members, declare `export const OwnerType = createDynamicEnumType({ name: "OwnerType", description: "Resource owners." })` at module scope and use `@Field(() => OwnerType)` on a `string` property. Each feature can supply its own `GraphQLEnumValueConfigMap` through `GraphQLModule.forFeature({ enums: [{ type: OwnerType, values }] })`. The schema builder merges contributions for that reference within the application. Give each member a distinct internal value. Member descriptions are optional. Conflicting definitions for the same reference fail schema generation. Referenced enums need at least one member. Validate domain values against application services.
+Declare and describe the enum in `enums/issue-status-type.enum.ts` so Vite reloads them together. Register it with `GraphQLModule.forFeature({ enums: [IssueStatusType] })` in the owning module.
 
 ```ts
 import { describeEnumType } from "@nest-boot/graphql";
 
 export enum IssueStatusType {
-  TRIAGE = "TRIAGE",
-  BACKLOG = "BACKLOG",
-  UNSTARTED = "UNSTARTED",
   STARTED = "STARTED",
   COMPLETED = "COMPLETED",
-  CANCELED = "CANCELED",
-  DUPLICATE = "DUPLICATE",
 }
 
 describeEnumType(IssueStatusType, {
   name: "IssueStatusType",
   description: "Lifecycle category of an issue status.",
   valuesMap: {
-    TRIAGE: { description: "Awaiting triage before entering backlog." },
-    BACKLOG: { description: "Accepted into the backlog." },
-    UNSTARTED: { description: "Scheduled for work but not yet started." },
     STARTED: { description: "Actively in progress." },
     COMPLETED: { description: "Finished successfully." },
-    CANCELED: { description: "Closed without completion." },
-    DUPLICATE: { description: "Closed as a duplicate of another issue." },
   },
 });
+```
+
+For a dynamic enum, export one reference from `enums/owner-type.enum.ts` and reuse it in `@Field(() => OwnerType)` and each feature module.
+
+```ts
+import { createDynamicEnumType } from "@nest-boot/graphql";
+
+export const OwnerType = createDynamicEnumType({
+  name: "OwnerType",
+  description: "Resources that can own a record.",
+});
+```
+
+Each enabled feature contributes members with distinct internal values. Member descriptions are optional.
+
+```ts
+import { GraphQLModule } from "@nest-boot/graphql";
+import { Module } from "@nestjs/common";
+
+import { OwnerType } from "./enums/owner-type.enum.js";
+
+@Module({
+  imports: [
+    GraphQLModule.forFeature({
+      enums: [{ type: OwnerType, values: { ISSUE: { value: "Issue" } } }],
+    }),
+  ],
+})
+export class IssueModule {}
 ```
 
 ## 2. Validated Inputs (`dtos/*.input.ts`)

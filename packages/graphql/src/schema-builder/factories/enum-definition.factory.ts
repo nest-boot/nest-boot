@@ -27,18 +27,17 @@ export class EnumDefinitionFactory {
     const groups = new Map<object, EnumDefinition | GraphQLEnumOptions[]>();
     for (const entry of entries) {
       if (!this.isDynamic(entry)) {
+        const ref =
+          entry.type && typeof entry.type === "object" ? entry.type : entry;
+        if (Reflect.hasOwnMetadata(DYNAMIC_ENUM_TYPE_METADATA, ref)) {
+          throw new Error(
+            "Register dynamic GraphQL enums with { type, values }.",
+          );
+        }
         if (!groups.has(entry)) {
           groups.set(entry, this.createStatic(entry));
         }
         continue;
-      }
-      if (
-        !entry.type?.[DYNAMIC_ENUM_TYPE_METADATA] ||
-        Object.keys(entry).some((key) => key !== "type" && key !== "values")
-      ) {
-        throw new Error(
-          "Dynamic GraphQL enum contributions must contain only { type, values }. Declare the type with createDynamicEnumType().",
-        );
       }
       const group = groups.get(entry.type);
       if (Array.isArray(group)) {
@@ -52,7 +51,15 @@ export class EnumDefinitionFactory {
         return group;
       }
       const { type } = group[0];
-      const metadata = type[DYNAMIC_ENUM_TYPE_METADATA];
+      const metadata: GraphQLEnumTypeOptions | undefined =
+        type && typeof type === "object"
+          ? Reflect.getOwnMetadata(DYNAMIC_ENUM_TYPE_METADATA, type)
+          : undefined;
+      if (!metadata) {
+        throw new Error(
+          "Use the reference returned by createDynamicEnumType() for dynamic GraphQL enums.",
+        );
+      }
       return this.create(type, metadata, this.merge(metadata.name, group));
     });
   }
@@ -122,9 +129,6 @@ export class EnumDefinitionFactory {
   }
 
   private createStatic(type: Record<string, string | number>): EnumDefinition {
-    if (DYNAMIC_ENUM_TYPE_METADATA in type) {
-      throw new Error("Register dynamic GraphQL enums with { type, values }.");
-    }
     const metadata: GraphQLStaticEnumOptions<typeof type> | undefined =
       Reflect.getOwnMetadata(ENUM_TYPE_METADATA, type);
     if (!metadata) {

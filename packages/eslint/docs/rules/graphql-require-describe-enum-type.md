@@ -4,9 +4,7 @@
 
 <!-- end auto-generated rule header -->
 
-Call `describeEnumType` once at module scope in the file that declares the enum. Export the enum and pass it directly to `GraphQLModule.forFeature`. Vite then reloads the enum and its metadata together.
-
-The rule checks static options passed to `forFeature` and standalone definitions with `type` and `valuesMap` in enum files. It checks local enum registrations and reports misplaced or duplicate calls. It does not follow imports into other files. Dynamic contributions with `values` remain supported.
+Call `describeEnumType` once at module scope after declaring a regular TypeScript `enum` in the same file. Export the enum and register it directly with `GraphQLModule.forFeature`. Vite reloads the enum and its metadata together.
 
 The recommended preset disables this rule in TypeScript tests. Use `graphql-require-description` to check the documentation itself.
 

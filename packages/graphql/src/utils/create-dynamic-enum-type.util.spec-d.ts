@@ -6,6 +6,9 @@ it("separates dynamic type declarations from feature contributions", () => {
   const values = { ISSUE: { value: "Issue" } };
   GraphQLModule.forFeature({ enums: [{ type, values }] });
 
+  const copy = { ...type };
+  // @ts-expect-error Spreading a reference loses its Reflect metadata.
+  GraphQLModule.forFeature({ enums: [{ type: copy, values }] });
   // @ts-expect-error A dynamic enum must have a description.
   createDynamicEnumType({ name: "Owner" });
   // @ts-expect-error Members belong to features.

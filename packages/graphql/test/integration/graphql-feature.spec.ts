@@ -38,8 +38,10 @@ const access = createDynamicEnumType({
   name: "Access",
   description: "Available permissions.",
 });
-const unused = { OTHER: "other" };
-describeEnumType(unused, {
+enum Unused {
+  OTHER = "other",
+}
+describeEnumType(Unused, {
   name: "Unused",
   description: "Unreferenced enum.",
   valuesMap: { OTHER: { description: "Other." } },
@@ -75,7 +77,7 @@ async function build(
       GraphQLSchemaBuilderModule,
       GraphQLModule.forFeature({
         types: [implementation],
-        enums: [shared ?? unused],
+        enums: [shared ?? Unused],
       }),
       GraphQLModule.forFeature({
         enums: [

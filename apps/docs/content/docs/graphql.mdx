@@ -128,7 +128,7 @@ Use `getObjectTypeName(Book)` during `forFeature()` registration to read the cla
 
 ### Registering Enums
 
-Export only the enum from `enums/<stem>.enum.ts`. Call `describeEnumType` once in that file to attach metadata to the enum object. TypeScript checks the keys in `valuesMap` against the member names.
+Declare a TypeScript `enum` in `enums/<stem>.enum.ts` and export only the enum. Call `describeEnumType` once in that file to attach metadata to the enum object. TypeScript checks the keys in `valuesMap` against the member names.
 
 ```typescript title="src/app/issue/enums/issue-state.enum.ts"
 import { describeEnumType } from "@nest-boot/graphql";
@@ -163,7 +163,7 @@ import { IssueState } from "./enums/issue-state.enum.js";
 export class IssueModule {}
 ```
 
-Describing an enum does not register it. Static registrations accept only the enum itself. `GraphQLEnumOptions` accepts only `type` and `values` for dynamic contributions. The recommended ESLint rule `nest-boot/graphql-require-describe-enum-type` flags static configuration objects in source files and allows dynamic `values` contributions. An enum appears in the schema only when referenced or explicitly included in `types`. Register only the definitions required by enabled features.
+Describing an enum does not register it. Static registrations accept only the enum itself. Dynamic contributions require `type` and `values`. The schema builder reads type metadata from the reference returned by `createDynamicEnumType`. The recommended ESLint rule `nest-boot/graphql-require-describe-enum-type` checks that direct calls to `describeEnumType` use a TypeScript `enum` declared in the same file. An enum appears in the schema only when referenced or explicitly included in `types`. Register only the definitions required by enabled features.
 
 Keep the call in the enum file so Vite reloads the enum and its documentation together. `describeEnumType` returns `void` and rejects a second call on the same object. Reloading a separate documentation file could repeat the call on a cached enum.
 

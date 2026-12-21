@@ -20,6 +20,7 @@ export { Resolver } from "./decorators/resolver.decorator.js";
 export { Root } from "./decorators/root.decorator.js";
 export { Scalar } from "./decorators/scalar.decorator.js";
 export { Subscription } from "./decorators/subscription.decorator.js";
+export type { DynamicEnumType } from "./dynamic-enum-type.js";
 export { GqlArgumentsHost } from "./gql-arguments-host.js";
 export { GqlExecutionContext } from "./gql-execution-context.js";
 export {
@@ -44,7 +45,6 @@ export { GraphQLSchemaBuilderModule } from "./graphql-schema-builder.module.js";
 export { GraphQLSchemaTransformer } from "./graphql-schema-transformer.js";
 export type { BuildSchemaOptions } from "./interfaces/build-schema-options.interface.js";
 export type { CustomScalar } from "./interfaces/custom-scalar.interface.js";
-export type { DynamicEnumType } from "./interfaces/dynamic-enum-type.interface.js";
 export type { FieldCostInput } from "./interfaces/field-cost-input.interface.js";
 export type { GqlExceptionFilter } from "./interfaces/gql-exception-filter.interface.js";
 export type { GraphQLArgumentsHost } from "./interfaces/graphql-arguments-host.interface.js";

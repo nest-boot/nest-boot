@@ -128,7 +128,7 @@ Yoga 会预读部分事件，HTTP 输出缓冲区满后暂停从异步迭代器�
 
 ### 注册枚举类型
 
-在 `enums/<stem>.enum.ts` 中只导出枚举，并在同一文件中调用一次 `describeEnumType`，将元数据附加到枚举对象上。TypeScript 会根据枚举成员名检查 `valuesMap` 的键。
+在 `enums/<stem>.enum.ts` 中用 TypeScript 的 `enum` 声明枚举，只导出枚举本身，并在同一文件中调用一次 `describeEnumType`，将元数据附加到枚举对象上。TypeScript 会根据枚举成员名检查 `valuesMap` 的键。
 
 ```typescript title="src/app/issue/enums/issue-state.enum.ts"
 import { describeEnumType } from "@nest-boot/graphql";
@@ -163,7 +163,7 @@ import { IssueState } from "./enums/issue-state.enum.js";
 export class IssueModule {}
 ```
 
-附加描述不会自动注册枚举。注册静态枚举时只能传入枚举本身。`GraphQLEnumOptions` 仅用于动态枚举，只接受 `type` 和 `values`。推荐配置中的 ESLint 规则 `nest-boot/graphql-require-describe-enum-type` 会在源码中报告静态枚举配置对象，并允许通过 `values` 贡献动态成员。只有被引用的枚举或显式列入 `types` 的枚举才会出现在 Schema 中。仅注册当前应用启用的功能所需的定义。
+附加描述不会自动注册枚举。注册静态枚举时只能传入枚举本身。注册动态枚举时必须提供 `type` 和 `values`。构建 Schema 时，框架从 `createDynamicEnumType` 返回的引用读取类型元数据。直接调用 `describeEnumType` 时，推荐配置中的 ESLint 规则 `nest-boot/graphql-require-describe-enum-type` 会检查首个参数是否为同文件声明的 TypeScript `enum`。只有被引用的枚举或显式列入 `types` 的枚举才会出现在 Schema 中。仅注册当前应用启用的功能所需的定义。
 
 将调用和枚举放在同一文件中，Vite 热更新时会一起重新加载两者。`describeEnumType` 返回 `void`，对同一对象重复调用会报错。如果把描述单独放在另一个文件中，只修改描述时就可能对缓存的枚举再次调用该函数。
 

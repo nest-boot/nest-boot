@@ -4,7 +4,6 @@ import { createRule } from "../utils/createRule.js";
 import { getImportedName } from "../utils/imports.js";
 import {
   findPropertyWithSpreads,
-  hasOpaqueSpread,
   localEnumDeclaration,
   resolveConstExpression,
   resolveFeatureEnums,
@@ -26,7 +25,7 @@ export default createRule({
       staticOptions:
         "Move static GraphQL options to describeEnumType in the enum file and pass the enum itself to GraphQLModule.forFeature.",
       location:
-        "Call describeEnumType at module scope after declaring the enum in this file so Vite reloads both together.",
+        "Pass a TypeScript enum declared in this file to describeEnumType. Call it at module scope after the enum declaration.",
       duplicate:
         "Call describeEnumType only once for this enum. Repeated declarations throw during module evaluation.",
       missing:
@@ -35,33 +34,8 @@ export default createRule({
   },
   create(context) {
     const source = context.sourceCode;
-    const reported = new Set<TSESTree.ObjectExpression>();
-    const described = new Set<TSESTree.Node>();
-    const registrations = new Map<TSESTree.Node, TSESTree.Node>();
-
-    /**
-     * Reports static configuration objects, ignoring dynamic contributions.
-     * @param entry - Options expression or reference.
-     */
-    function checkOptions(entry: TSESTree.Node): void {
-      const options = resolveConstExpression(source, entry);
-      if (
-        options.type !== AST_NODE_TYPES.ObjectExpression ||
-        reported.has(options) ||
-        findPropertyWithSpreads(source, options, "values")
-      ) {
-        return;
-      }
-      if (
-        !findPropertyWithSpreads(source, options, "valuesMap") &&
-        (hasOpaqueSpread(source, options) ||
-          !findPropertyWithSpreads(source, options, "type"))
-      ) {
-        return;
-      }
-      reported.add(options);
-      context.report({ node: options, messageId: "staticOptions" });
-    }
+    const described = new Set<TSESTree.TSEnumDeclaration>();
+    const registrations = new Map<TSESTree.TSEnumDeclaration, TSESTree.Node>();
 
     return {
       CallExpression(node) {
@@ -89,21 +63,17 @@ export default createRule({
             continue;
           }
           const def = localEnumDeclaration(source, entry);
-          if (def?.type === AST_NODE_TYPES.TSEnumDeclaration) {
+          if (def) {
             registrations.set(def, entry);
-          } else if (!def || !described.has(def)) {
-            checkOptions(entry);
+            continue;
           }
-        }
-      },
-      ObjectExpression(node) {
-        if (
-          context.filename.endsWith(".enum.ts") &&
-          node.parent.type === AST_NODE_TYPES.VariableDeclarator &&
-          findPropertyWithSpreads(source, node, "type") &&
-          findPropertyWithSpreads(source, node, "valuesMap")
-        ) {
-          checkOptions(node);
+          const options = resolveConstExpression(source, entry);
+          if (
+            options.type === AST_NODE_TYPES.ObjectExpression &&
+            findPropertyWithSpreads(source, options, "valuesMap")
+          ) {
+            context.report({ node: entry, messageId: "staticOptions" });
+          }
         }
       },
       "Program:exit"() {

@@ -40,23 +40,6 @@ ruleTester.run("graphql-require-description", rule, {
   ],
   invalid: [
     {
-      code: `
-        import { describeEnumType } from "@nest-boot/graphql";
-        const Status = Object.freeze({ OPEN: "open", CLOSED: "closed" });
-        describeEnumType(Status, {
-          name: "Status",
-          description: "Issue status.",
-          valuesMap: { OPEN: { description: "Open." } },
-        });
-      `,
-      errors: [
-        {
-          messageId: "missingEnumValueDescription",
-          data: { memberName: "CLOSED" },
-        },
-      ],
-    },
-    {
       code: /* typescript */ `
         import { describeEnumType as describeStatus } from "@nest-boot/graphql";
         enum Status { ACTIVE, ARCHIVED }

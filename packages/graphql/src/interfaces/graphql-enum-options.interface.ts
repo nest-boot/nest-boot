@@ -1,6 +1,6 @@
 import type { GraphQLEnumValueConfigMap } from "graphql";
 
-import type { DynamicEnumType } from "./dynamic-enum-type.interface.js";
+import type { DynamicEnumType } from "../dynamic-enum-type.js";
 
 /** Dynamic enum members contributed by one feature for the current application. */
 export interface GraphQLEnumOptions {
