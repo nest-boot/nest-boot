@@ -8,7 +8,7 @@
 - `examples/project-manager` — Full-stack project manager with Nest Boot, GraphQL, PostgreSQL RLS and Mastra in `src/` and TanStack Start, Apollo and Playwright in `web/`.
 - `examples/vite` — Standalone Nest Express API with server hot reload and a Node production build.
 - `examples/tanstack-start` — Single-process Nest Express + TanStack Start example with `src/app/`, `web/`, and server functions backed by RequestContext.
-- `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs Next.js documentation site (`/llms.txt`, `/llms-full.txt`).
+- `apps/docs` — Bilingual (`en` + `zh-Hans`) Fumadocs + TanStack Start documentation site (`/llms.txt`, `/llms-full.txt`).
 - `.agents/skills/*` — Official AI Agent Skills (single upstream source of truth; validated together with docs snippets by `pnpm skills:check`).
 
 ## Core Architectural Invariants
@@ -31,7 +31,7 @@ pnpm turbo run build typecheck lint --filter=@nest-boot/<pkg> --force && pnpm --
 pnpm build:packages --force && pnpm build:examples && pnpm typecheck && pnpm lint && pnpm format:check && pnpm skills:check
 
 # Documentation gates (keep en & zh-Hans pages and meta*.json 1:1 synchronized)
-pnpm --filter @nest-boot/docs typecheck && pnpm --filter @nest-boot/docs lint && pnpm build:docs
+pnpm --filter @nest-boot/docs typecheck && pnpm --filter @nest-boot/docs lint && pnpm build:docs && pnpm --filter @nest-boot/docs test
 ```
 
 - Use Conventional Commit titles (`commitlint`). Add `.changeset/<slug>.md` for any publishable `packages/*` change (never edit active `changeset-release/*` PRs directly). Run `pnpm skills:readme` after changing skill frontmatter. Follow [SECURITY.md](SECURITY.md) for vulnerability reports and [CONTRIBUTING.md](CONTRIBUTING.md) for full CI details.

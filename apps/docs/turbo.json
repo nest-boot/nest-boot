@@ -4,9 +4,15 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", ".source/**", "*.tsbuildinfo"],
+      "outputs": [".output/**", ".vercel/output/**"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "env": ["NODE_ENV", "VERCEL_PROJECT_PRODUCTION_URL"]
+      "env": [
+        "NODE_ENV",
+        "NITRO_PRESET",
+        "VERCEL",
+        "NEXT_PUBLIC_SITE_URL",
+        "VERCEL_PROJECT_PRODUCTION_URL"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^build"],
