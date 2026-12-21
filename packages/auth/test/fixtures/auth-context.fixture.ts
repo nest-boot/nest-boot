@@ -52,6 +52,7 @@ export function createTestApiKeyService(
 ): ApiKeyService {
   return new ApiKeyService(
     testRepositories(em).apiKey,
+
     em,
     createTestAuthContext(em, options),
   );

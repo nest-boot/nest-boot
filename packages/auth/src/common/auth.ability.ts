@@ -11,9 +11,6 @@ import {
 } from "@casl/ability";
 import { ForbiddenException } from "@nestjs/common";
 
-import { ApiKey } from "../api-key/entities/api-key.entity.js";
-import { toApiKeyView } from "../api-key/utils/to-api-key-view.util.js";
-
 /** CASL ability for the authenticated request and its selected workspace. */
 export class AuthAbility extends Ability<AbilityTuple, MongoQuery> {
   /**
@@ -30,18 +27,6 @@ export class AuthAbility extends Ability<AbilityTuple, MongoQuery> {
       fieldMatcher: fieldPatternMatcher,
       ...options,
     });
-  }
-
-  /**
-   * Maps shared persistence instances to their owner-specific public authorization subject.
-   * @param object - Resource instance or type being classified.
-   * @returns Authorization subject matching the concrete credential owner.
-   */
-  override detectSubjectType(object?: Subject): SubjectType {
-    if (object instanceof ApiKey) {
-      return super.detectSubjectType(toApiKeyView(object));
-    }
-    return super.detectSubjectType(object);
   }
 
   /**

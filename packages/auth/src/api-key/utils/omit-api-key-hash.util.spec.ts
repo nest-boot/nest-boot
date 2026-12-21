@@ -1,54 +1,49 @@
-import { BaseEntity, ref } from "@mikro-orm/core";
+import { ref } from "@mikro-orm/core";
 
 import { AuthAbility } from "../../common/auth.ability.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { SystemApiKey } from "../dtos/system-api-key.object.js";
-import { UserApiKey } from "../dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
-import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
-import { toApiKeyView } from "./to-api-key-view.util.js";
+import { SystemApiKey } from "../entities/system-api-key.entity.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
+import { omitApiKeyHash } from "./omit-api-key-hash.util.js";
 
-describe("API-key public views", () => {
+describe("omitApiKeyHash", () => {
   it.each([
     {
-      entity: UserApiKeyEntity,
+      entity: UserApiKey,
       property: "user",
       owner: () => ref(User, new User()),
-      view: UserApiKey,
     },
     {
-      entity: WorkspaceApiKeyEntity,
+      entity: WorkspaceApiKey,
       property: "member",
       owner: () => ref(WorkspaceMember, new WorkspaceMember()),
-      view: WorkspaceApiKey,
     },
     {
-      entity: SystemApiKeyEntity,
+      entity: SystemApiKey,
       property: "systemAccount",
       owner: () => ref(SystemAccount, new SystemAccount()),
-      view: SystemApiKey,
     },
   ])(
-    "preserves authorization conditions and managed state for $view.name snapshots",
-    ({ owner, view, entity, property }) => {
-      const key = Object.assign(new entity(), {
+    "preserves authorization conditions and managed state for $entity.name snapshots",
+    ({ owner, entity, property }) => {
+      const key = new entity();
+      Object.assign(key, {
         [property]: owner(),
         key: "stored-credential-hash",
-        internalState: "private",
+        searchableName: "private",
       });
       const ability = new AuthAbility([
-        { action: "read", subject: view, conditions: { id: key.id } },
+        { action: "read", subject: entity, conditions: { id: key.id } },
       ]);
-      const snapshot = toApiKeyView(key);
+      const snapshot = omitApiKeyHash(key);
 
-      expect(snapshot).toBeInstanceOf(view);
+      expect(snapshot).toBeInstanceOf(entity);
       expect(snapshot).not.toHaveProperty("key");
-      expect(snapshot).not.toHaveProperty("internalState");
-      expect(snapshot).not.toBeInstanceOf(BaseEntity);
+      expect(snapshot).not.toHaveProperty("searchableName");
+      expect(snapshot).not.toBe(key);
       snapshot.permissions.push("snapshot-only");
       expect(key.permissions).not.toContain("snapshot-only");
       expect(snapshot).toHaveProperty(property, Reflect.get(key, property));
@@ -63,7 +58,7 @@ describe("API-key public views", () => {
       expect(
         ability.can(
           "read",
-          Object.assign(toApiKeyView(key), {
+          Object.assign(omitApiKeyHash(key), {
             id: "another-key",
           }),
         ),

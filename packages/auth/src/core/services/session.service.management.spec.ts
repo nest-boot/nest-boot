@@ -10,7 +10,7 @@ import { testRepositories } from "../../../test/fixtures/repositories.fixture.js
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SessionConnection } from "../dtos/session.connection.js";
@@ -202,7 +202,7 @@ describe("session management", () => {
           expect(em.findOne).not.toHaveBeenCalled();
           RequestContext.set<ApiKeyRecord | null>(
             ApiKey,
-            new WorkspaceApiKeyEntity(),
+            new WorkspaceApiKey(),
           );
           authorization.authorize.mockImplementation(() => {
             throw new ForbiddenException();
@@ -265,7 +265,7 @@ describe("session management", () => {
             ).rejects.toThrow(ForbiddenException);
             RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
-              new WorkspaceApiKeyEntity(),
+              new WorkspaceApiKey(),
             );
             await expect(
               service.getSessionConnectionByUser(user, { first: 2 }),

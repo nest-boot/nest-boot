@@ -4,12 +4,11 @@ import { EntityManager, type EventArgs } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
-import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
-import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
-import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
@@ -250,7 +249,7 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
@@ -307,10 +306,10 @@ describe("system account and API-key lifecycle", () => {
       const data = { name: "Cascaded key", key: hashApiKey(plaintext) };
       const credential =
         owner instanceof User
-          ? em.create(UserApiKeyEntity, { ...data, user: owner })
+          ? em.create(UserApiKey, { ...data, user: owner })
           : owner instanceof SystemAccount
-            ? em.create(SystemApiKeyEntity, { ...data, systemAccount: owner })
-            : em.create(WorkspaceApiKeyEntity, { ...data, member: owner });
+            ? em.create(SystemApiKey, { ...data, systemAccount: owner })
+            : em.create(WorkspaceApiKey, { ...data, member: owner });
       await em.persist(credential).flush();
       const auth = new ApiKeyAuthenticationService(
         testRepositories(em).apiKey,
@@ -343,7 +342,7 @@ describe("system account and API-key lifecycle", () => {
     const { orm, administrator, withKey } = harness;
     const observer = orm.em.fork();
     const plaintext = randomUUID();
-    const key = observer.create(UserApiKeyEntity, {
+    const key = observer.create(UserApiKey, {
       key: hashApiKey(plaintext),
       user: administrator,
       name: "Usage tracking",
@@ -476,7 +475,7 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
@@ -539,13 +538,13 @@ describe("system account and API-key lifecycle", () => {
       email: randomUUID() + "@example.test",
       emailVerified: true,
     });
-    const sibling = seed.create(SystemApiKeyEntity, {
+    const sibling = seed.create(SystemApiKey, {
       name: "Sibling credential",
       key: hashApiKey(randomUUID()),
       systemAccount: issued.account,
       permissions: ["user:read"],
     });
-    const otherScope = seed.create(UserApiKeyEntity, {
+    const otherScope = seed.create(UserApiKey, {
       name: "Other owner type",
       key: hashApiKey(randomUUID()),
       user: collidingUser,
@@ -592,7 +591,7 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),

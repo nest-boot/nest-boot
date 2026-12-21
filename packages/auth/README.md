@@ -84,7 +84,7 @@ AuthModule automatically registers its enabled entities through `DatabaseModule`
 Use `nb database migration` and `nb database schema`
 from your application's CLI entry to share runtime configuration and entity metadata.
 No separate MikroORM config file or auth configuration helper is needed.
-For direct ORM consumers, `entities` and `workspaceEntities` contain the complete model. To register selected scopes, include `ApiKey`, `createBaseApiKeySchema({ user, workspace, system })`, the corresponding concrete key classes and their identity targets. The abstract schema supplies feature-dependent audit relations, constraints and RLS. Ordinary fields, indexes and `SearchableProperty` are defined on `ApiKey`. Auth entities share the application database schema; Auth has no separate schema configuration.
+For direct ORM consumers, `entities` and `workspaceEntities` contain the complete model. To register selected scopes, include `createApiKeySchema({ user, workspace, system })`, the corresponding concrete key classes and their identity targets. This schema registers the abstract `ApiKey` root with its enabled audit relations, constraints and RLS. Ordinary fields, indexes and `SearchableProperty` are defined on `ApiKey`. Auth entities share the application database schema.
 
 Disabled applications expose no workspace/member/invitation/member-key GraphQL APIs
 or user workspace/invitation relation fields. Their middleware ignores workspace
@@ -119,16 +119,16 @@ contexts are preserved.
 
 ## Built-in entities
 
-Auth owns the concrete `User`, `Account`, `Session`, `Verification`,
+Auth owns the `User`, `Account`, `Session`, `Verification`,
 `Workspace`, `WorkspaceMember`, `WorkspaceInvitation`, `SystemAccount` and `ApiKey` entities, their GraphQL
 metadata, relations, RLS policies, and connections. There are no public auth
 `Base*` classes or `AuthModuleOptions.entities` overrides.
 
 `ApiKey` is the abstract root of the `api_key` table. MikroORM registers
 a concrete subtype for each enabled key scope.
-`UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` are ordinary GraphQL DTOs,
-each with its own permission enum and concrete identity field. They do not
-inherit ORM state or expose stored credential hashes.
+The same `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey` classes serve as
+MikroORM entities, GraphQL output types and CASL subjects. Each subtype
+has its own permission enum and identity relation.
 
 `AuthModule` registers the core entities through `DatabaseModule` automatically and
 includes workspace models when `features.workspace.enabled` is true. Use the application's
@@ -875,22 +875,18 @@ builders and identity assertions remain functions.
 
 MikroORM uses single-table inheritance (STI) for `api_key`. Credential hashes stay globally unique. The database requires exactly one owner foreign key matching `kind`.
 
-| Persistence class       | `kind`             | Relation        | Foreign key         | GraphQL and CASL view |
-| ----------------------- | ------------------ | --------------- | ------------------- | --------------------- |
-| `UserApiKeyEntity`      | `user`             | `user`          | `user_id`           | `UserApiKey`          |
-| `WorkspaceApiKeyEntity` | `workspace_member` | `member`        | `member_id`         | `WorkspaceApiKey`     |
-| `SystemApiKeyEntity`    | `system_account`   | `systemAccount` | `system_account_id` | `SystemApiKey`        |
+| Entity, GraphQL type and CASL subject | `kind`             | Relation        | Foreign key         |
+| ------------------------------------- | ------------------ | --------------- | ------------------- |
+| `UserApiKey`                          | `user`             | `user`          | `user_id`           |
+| `WorkspaceApiKey`                     | `workspace_member` | `member`        | `member_id`         |
+| `SystemApiKey`                        | `system_account`   | `systemAccount` | `system_account_id` |
 
 Create keys through the scoped services. Direct ORM readers can query an enabled subtype or the shared `ApiKey` root. Use the concrete subtype for scoped queries. MikroORM manages the implicit `kind` column. Authentication looks up the root by hash and verifies that the returned subtype is enabled. Check the hydrated subtype with `instanceof` and read its `user`, `member` or `systemAccount` relation.
 
 ```typescript
-import { UserApiKeyEntity } from "@nest-boot/auth";
+import { UserApiKey } from "@nest-boot/auth";
 
-const keys = await em.find(
-  UserApiKeyEntity,
-  { user: userId },
-  { exclude: ["key"] },
-);
+const keys = await em.find(UserApiKey, { user: userId }, { exclude: ["key"] });
 ```
 
 A User with an administrator role and the explicit `system-account:read/write` and `system-account-api-key:read/write` permissions manages system identities. Management requires a human user session; user, member and system API keys cannot issue system credentials. Use `SystemAccountService` for create/read/paginate/update/delete and `SystemApiKeyService` for key lifecycle operations. GraphQL exposes `systemAccounts`, `systemAccount`, `createSystemAccount`, `updateSystemAccount`, `deleteSystemAccount`, `systemApiKey`, and the corresponding key mutations. `User.apiKeys`, `WorkspaceMember.apiKeys`, and `SystemAccount.apiKeys` return their own scoped connections. Root `workspaceApiKeys` and `systemApiKeys` provide aggregate lists. GraphQL exposes nullable `UserApiKey.user`, `WorkspaceApiKey.member`, and `SystemApiKey.systemAccount`, with separate identity authorization and self-profile access. Inaccessible identities return null. Disabled credential APIs introduce no schema dependencies; keys expose no generic owner union or redundant identity ID fields.
@@ -936,7 +932,7 @@ API-key editors submit only changed permission fields. Metadata-only user/worksp
 
 API keys use `revokedAt: Date | null` instead of an `enabled` column or single-key deletion mutations (`deleteUserApiKey`, `deleteWorkspaceApiKey`, and `deleteSystemApiKey` are removed). `revokeUserApiKey`, `revokeWorkspaceApiKey` and `revokeSystemApiKey` record the first server-generated revocation timestamp and actor (`revokedBy` and `lastModifiedAt` / `lastModifiedBy`) and retain the row for audit until its owning identity is deleted. Revocation is permanent, idempotent under concurrent calls, and places the key in a strictly read-only terminal state: any subsequent `update*ApiKey` call is rejected with `API key is revoked`, and update inputs expose neither `enabled` nor `revokedAt`. Revoking the authenticating credential clears request authorization only after the database write succeeds. Authentication refreshes stored key state before accepting it. The client renders revoked keys as read-only and offers neither an enable/disable toggle nor a single-key delete action.
 
-Persistence services and the injected `ApiKeyService` work with native `ApiKey` records, including native records queried without their hash. The discriminator identifies the concrete owner relation. Public service results are projected into `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey` DTOs, while committed request identities store detached `ApiKey` entities without their `key` hash directly in `RequestContext`. Use these concrete DTO types or `ApiKey` directly instead of the removed identity alias `ApiKeyMetadata<T>`.
+The scope-specific services return detached copies typed as `ApiKeyRecord<UserApiKey>`, `ApiKeyRecord<WorkspaceApiKey>` or `ApiKeyRecord<SystemApiKey>`. These copies retain their subtype and have independent permission arrays. Service results and the credential in `RequestContext` omit the stored hash. Inject the enabled API key services directly. Subclassing them is unsupported. Auth keeps the shared service and all four API key repositories internal.
 
 Services publish request identity changes directly after successful persistence. Updating or revoking the authenticating API key requires execution outside externally owned transactions, matching the restrictions for current User/WorkspaceMember authorization changes and workspace exit. Administrative revocation of the current session and platform changes to the selected workspace follow the same rule, including transactions without RLS. Other credentials and workspaces can still be changed inside transactions. There is no transaction subscriber, deferred identity queue or Nest event bus.
 

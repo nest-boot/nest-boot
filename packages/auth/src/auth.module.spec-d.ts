@@ -8,16 +8,22 @@ import type {
   BuildAbilityContext,
   PermissionName,
   RoleName,
-  SystemApiKeyEntity,
-  UserApiKeyEntity,
-  WorkspaceApiKeyEntity,
+  SystemApiKey,
+  UserApiKey,
+  WorkspaceApiKey,
 } from "./index.js";
 
 // Checked by the auth typecheck task, not by the runtime test runner.
+type AuthExports = typeof import("./index.js");
+expectTypeOf<AuthExports>().not.toHaveProperty("BaseApiKey");
+expectTypeOf<AuthExports>().not.toHaveProperty("ApiKeyRepository");
+expectTypeOf<AuthExports>().not.toHaveProperty("UserApiKeyRepository");
+expectTypeOf<AuthExports>().not.toHaveProperty("WorkspaceApiKeyRepository");
+expectTypeOf<AuthExports>().not.toHaveProperty("SystemApiKeyRepository");
 expectTypeOf<ApiKey>().not.toHaveProperty("kind");
-expectTypeOf<UserApiKeyEntity>().not.toHaveProperty("kind");
-expectTypeOf<WorkspaceApiKeyEntity>().not.toHaveProperty("kind");
-expectTypeOf<SystemApiKeyEntity>().not.toHaveProperty("kind");
+expectTypeOf<UserApiKey>().not.toHaveProperty("kind");
+expectTypeOf<WorkspaceApiKey>().not.toHaveProperty("kind");
+expectTypeOf<SystemApiKey>().not.toHaveProperty("kind");
 
 type ValidRoles = "owner" | "admin" | "super-admin" | "level2" | "a";
 type InvalidRoles =

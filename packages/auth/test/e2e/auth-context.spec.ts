@@ -4,7 +4,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { BadRequestException } from "@nestjs/common";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
@@ -52,7 +52,7 @@ describe("Auth request identity and persistence boundaries", () => {
       options,
     );
     keys = new UserApiKeyService(
-      testRepositories(orm.em).apiKey,
+      testRepositories(orm.em).userApiKey,
       orm.em,
       options,
       new ApiKeyService(testRepositories(orm.em).apiKey, orm.em, manager),
@@ -80,7 +80,7 @@ describe("Auth request identity and persistence boundaries", () => {
       roles: ["admin"],
       emailVerified: true,
     });
-    const key = em.create(UserApiKeyEntity, {
+    const key = em.create(UserApiKey, {
       user: ref(User, user),
       name: "Original",
       key: crypto.randomUUID(),
@@ -180,7 +180,8 @@ describe("Auth request identity and persistence boundaries", () => {
       await inRequest(async ({ em, key, user }) => {
         const identity = RequestContext.get<ApiKeyRecord>(ApiKey);
         const result = await changeKey(operation, key.id);
-        expect(result).not.toHaveProperty("key");
+        expect(Object.hasOwn(result, "key")).toBe(false);
+        expect(Reflect.get(result, "key")).toBeUndefined();
         if (operation === "update") {
           expect((await readStoredKey(key.id)).permissions).toEqual([
             "user:read",
@@ -205,7 +206,7 @@ describe("Auth request identity and persistence boundaries", () => {
 
   it("allows changing another key in a transaction and preserves identity on rollback", async () => {
     await inRequest(async ({ em, user }) => {
-      const other = em.create(UserApiKeyEntity, {
+      const other = em.create(UserApiKey, {
         user: ref(User, user),
         name: "Other",
         key: crypto.randomUUID(),

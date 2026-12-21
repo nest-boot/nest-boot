@@ -120,7 +120,7 @@ function fixture() {
       createTestAuthContext(result.em, {}),
     ),
     userApiKeyService: new UserApiKeyService(
-      testRepositories(result.em).apiKey,
+      testRepositories(result.em).userApiKey,
       result.em,
       withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
       createTestApiKeyService(
@@ -129,7 +129,7 @@ function fixture() {
       ),
     ),
     workspaceApiKeyService: new WorkspaceApiKeyService(
-      testRepositories(result.em).apiKey,
+      testRepositories(result.em).workspaceApiKey,
       testRepositories(result.em).workspaceMember,
       result.em,
       withAuthTestFeatures({ features: { workspace: { enabled: true } } }),

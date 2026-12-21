@@ -1,10 +1,9 @@
 import { expectTypeOf } from "vitest";
 
-import type { ApiKeyObject } from "../../src/api-key/dtos/api-key.object.js";
-import type { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
-import type { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
-import type { WorkspaceApiKey } from "../../src/api-key/dtos/workspace-api-key.object.js";
 import type { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import type { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import type { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import type { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import type { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import type { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
@@ -29,7 +28,7 @@ describe("Credential-free query result types", () => {
 
   it("omits credential hashes from user-key reads and mutations", () => {
     type Service = UserApiKeyService;
-    type Result = UserApiKey;
+    type Result = ApiKeyRecord<UserApiKey>;
     expectTypeOf<
       Awaited<ReturnType<Service["getUserApiKey"]>>
     >().toEqualTypeOf<Result | null>();
@@ -50,7 +49,7 @@ describe("Credential-free query result types", () => {
 
   it("omits credential hashes from workspace_member-key reads and mutations", () => {
     type Service = WorkspaceApiKeyService;
-    type Result = WorkspaceApiKey;
+    type Result = ApiKeyRecord<WorkspaceApiKey>;
     expectTypeOf<
       Awaited<ReturnType<Service["getWorkspaceApiKey"]>>
     >().toEqualTypeOf<Result | null>();
@@ -72,7 +71,7 @@ describe("Credential-free query result types", () => {
 
   it("omits hashes from system-key management results and retains the system owner", () => {
     type Service = SystemApiKeyService;
-    type Result = SystemApiKey;
+    type Result = ApiKeyRecord<SystemApiKey>;
     expectTypeOf<
       Awaited<ReturnType<Service["getSystemApiKey"]>>
     >().toEqualTypeOf<Result | null>();
@@ -91,21 +90,22 @@ describe("Credential-free query result types", () => {
     expectTypeOf<Result["systemAccount"]>().not.toBeNullable();
   });
 
-  it("separates native persistence records from public credential views", () => {
+  it("returns the same entity shape without hashes for all three creation paths", () => {
     expectTypeOf<
       Parameters<ApiKeyService["update"]>[0]
     >().toEqualTypeOf<ApiKeyRecord>();
-    expectTypeOf<UserApiKey>().not.toExtend<ApiKeyRecord>();
-    expectTypeOf<ApiKeyRecord>().toHaveProperty("isInitialized");
-    expectTypeOf<ApiKey>().toExtend<ApiKeyObject>();
-    expectTypeOf<ApiKeyObject>().not.toHaveProperty("isInitialized");
+    expectTypeOf<ApiKeyRecord>().not.toHaveProperty("key");
+    expectTypeOf<ApiKey>().toHaveProperty("key");
     expectTypeOf<
       Awaited<ReturnType<UserApiKeyService["createUserApiKey"]>>["entity"]
-    >().toEqualTypeOf<UserApiKey>();
+    >().toEqualTypeOf<ApiKeyRecord<UserApiKey>>();
     expectTypeOf<
       Awaited<
         ReturnType<WorkspaceApiKeyService["createWorkspaceApiKey"]>
       >["entity"]
-    >().toEqualTypeOf<WorkspaceApiKey>();
+    >().toEqualTypeOf<ApiKeyRecord<WorkspaceApiKey>>();
+    expectTypeOf<
+      Awaited<ReturnType<SystemApiKeyService["createSystemApiKey"]>>["entity"]
+    >().toEqualTypeOf<ApiKeyRecord<SystemApiKey>>();
   });
 });

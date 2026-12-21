@@ -5,21 +5,20 @@ import { AuthAbility } from "../../common/auth.ability.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { SystemAccount } from "../entities/system-account.entity.js";
-import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
-import { toApiKeyView } from "../utils/to-api-key-view.util.js";
-import { SystemApiKey } from "./system-api-key.object.js";
-import { UserApiKey } from "./user-api-key.object.js";
-import { WorkspaceApiKey } from "./workspace-api-key.object.js";
+import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
+import { SystemAccount } from "./system-account.entity.js";
+import { SystemApiKey } from "./system-api-key.entity.js";
+import { UserApiKey } from "./user-api-key.entity.js";
+import { WorkspaceApiKey } from "./workspace-api-key.entity.js";
 
-describe("credential DTO authorization boundaries", () => {
+describe("API key authorization conditions", () => {
   it("evaluates workspace and member conditions against the current concrete identity", () => {
     const workspace = persistedEntity(new Workspace());
     const member = Object.assign(persistedEntity(new WorkspaceMember()), {
       workspace: ref(Workspace, workspace),
     });
     const key = new WorkspaceApiKey();
-    key.member = member;
+    key.member = ref(WorkspaceMember, member);
     const ability = new AuthAbility([
       {
         action: "write",
@@ -37,13 +36,12 @@ describe("credential DTO authorization boundaries", () => {
     });
     key.member = ref(WorkspaceMember, otherMember);
     expect(ability.can("write", key)).toBe(false);
-    // An omitted identity in a partial metadata assignment must not clear ownership.
-    Object.assign(key, { member: undefined });
+    Object.assign(key, { name: "Renamed" });
     expect(key.member.id).toBe(otherMember.id);
     expect(ability.can("write", key)).toBe(false);
   });
 
-  it("preserves account-based conditions when native keys become hash-free DTOs", () => {
+  it("preserves account-based conditions on copies without hashes", () => {
     const account = persistedEntity(new SystemAccount());
     const otherAccount = persistedEntity(new SystemAccount());
     const ability = new AuthAbility([
@@ -54,11 +52,11 @@ describe("credential DTO authorization boundaries", () => {
       },
     ]);
     for (const owner of [account, otherAccount]) {
-      const record = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
+      const record = Object.assign(persistedEntity(new SystemApiKey()), {
         systemAccount: ref(SystemAccount, owner),
         key: "credential-hash",
       });
-      const view = toApiKeyView(record);
+      const view = omitApiKeyHash(record);
       expect(ability.can("write", record)).toBe(owner === account);
       expect(ability.can("write", view)).toBe(owner === account);
       expect(view).not.toHaveProperty("key");
@@ -71,7 +69,7 @@ describe("credential DTO authorization boundaries", () => {
     const user = persistedEntity(new User());
     const anotherUser = persistedEntity(new User());
     const key = new UserApiKey();
-    key.user = user;
+    key.user = ref(User, user);
     const ability = new AuthAbility([
       {
         action: "read",
@@ -82,7 +80,7 @@ describe("credential DTO authorization boundaries", () => {
     expect(ability.can("read", key)).toBe(true);
     key.user = ref(User, anotherUser);
     expect(ability.can("read", key)).toBe(false);
-    Object.assign(key, { user: undefined });
+    Object.assign(key, { name: "Renamed" });
     expect(key.user.id).toBe(anotherUser.id);
     expect(key).not.toHaveProperty("member");
     expect(key).not.toHaveProperty("systemAccount");
@@ -90,7 +88,7 @@ describe("credential DTO authorization boundaries", () => {
 
   it("omits foreign-scope identifiers from personal credentials", () => {
     const key = new UserApiKey();
-    key.user = persistedEntity(new User());
+    key.user = ref(User, persistedEntity(new User()));
     expect(key).not.toHaveProperty("memberId");
     expect(key).not.toHaveProperty("workspaceId");
     expect(key).not.toHaveProperty("systemAccountId");

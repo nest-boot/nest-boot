@@ -6,8 +6,8 @@ import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import type { Request } from "express";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
 import {
@@ -161,31 +161,31 @@ describe("Auth services and native RLS user boundaries", () => {
       token: randomUUID(),
       expiresAt: new Date(Date.now() + 60000),
     });
-    const memberKey = admin.create(WorkspaceApiKeyEntity, {
+    const memberKey = admin.create(WorkspaceApiKey, {
       member,
       createdByWorkspaceMember: member,
       name: "Workspace key",
       key: randomUUID(),
     });
-    const otherMemberKey = admin.create(WorkspaceApiKeyEntity, {
+    const otherMemberKey = admin.create(WorkspaceApiKey, {
       member: otherMember,
       createdByWorkspaceMember: otherMember,
       name: "Other member key",
       key: randomUUID(),
     });
-    const serviceAccountKey = admin.create(WorkspaceApiKeyEntity, {
+    const serviceAccountKey = admin.create(WorkspaceApiKey, {
       member: serviceAccountMember,
       createdByWorkspaceMember: member,
       name: "Service account key",
       key: randomUUID(),
     });
-    const key = admin.create(UserApiKeyEntity, {
+    const key = admin.create(UserApiKey, {
       user: target,
       createdByUser: target,
       name: "Personal",
       key: randomUUID(),
     });
-    const otherKey = admin.create(UserApiKeyEntity, {
+    const otherKey = admin.create(UserApiKey, {
       user: other,
       name: "Unrelated",
       key: randomUUID(),
@@ -528,8 +528,8 @@ describe("Auth services and native RLS user boundaries", () => {
           validate: vi.fn().mockResolvedValue({
             apiKey:
               kind === "member-key"
-                ? Object.assign(new WorkspaceApiKeyEntity(), { member })
-                : Object.assign(new UserApiKeyEntity(), {
+                ? Object.assign(new WorkspaceApiKey(), { member })
+                : Object.assign(new UserApiKey(), {
                     user,
                   }),
             user: kind === "member-key" ? null : user,

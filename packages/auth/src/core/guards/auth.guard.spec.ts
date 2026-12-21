@@ -10,8 +10,8 @@ import { Test } from "@nestjs/testing";
 import { firstValueFrom, type Observable, of } from "rxjs";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
-import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -125,9 +125,7 @@ describe("AuthGuard", () => {
         () => {
           stageIdentity({
             apiKey: Object.assign(
-              kind === "user"
-                ? new UserApiKeyEntity()
-                : new WorkspaceApiKeyEntity(),
+              kind === "user" ? new UserApiKey() : new WorkspaceApiKey(),
               {
                 ...(kind === "user"
                   ? { user: new User() }

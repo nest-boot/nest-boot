@@ -5,8 +5,7 @@ import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import type { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
-import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
-import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { WorkspaceApiKeyRelationResolver } from "./workspace-api-key-relation.resolver.js";
 
 describe("WorkspaceApiKeyRelationResolver", () => {
@@ -29,26 +28,25 @@ describe("WorkspaceApiKeyRelationResolver", () => {
       getWorkspaceMember,
     } as unknown as WorkspaceMemberService);
 
-    const entity = Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
+    const entity = Object.assign(persistedEntity(new WorkspaceApiKey()), {
       member: ref(WorkspaceMember, owner),
       permissions: ["workspace:read", "retired:grant"],
       createdByWorkspaceMember: ref(WorkspaceMember, creator),
       lastModifiedByWorkspaceMember: ref(WorkspaceMember, modifier),
       revokedByWorkspaceMember: ref(WorkspaceMember, revoker),
     });
-    const view = new WorkspaceApiKey(entity);
 
     const returnType = new GraphQLEnumType({
       name: "WorkspaceApiKeyPermission",
       values: { READ: { value: "workspace:read" } },
     });
-    expect(resolver.permissions(view, { returnType })).toEqual([
+    expect(resolver.permissions(entity, { returnType })).toEqual([
       "workspace:read",
     ]);
-    await expect(resolver.member(view)).resolves.toBe(owner);
-    await expect(resolver.createdBy(view)).resolves.toBe(creator);
-    await expect(resolver.lastModifiedBy(view)).resolves.toBe(modifier);
-    await expect(resolver.revokedBy(view)).resolves.toBe(revoker);
+    await expect(resolver.member(entity)).resolves.toBe(owner);
+    await expect(resolver.createdBy(entity)).resolves.toBe(creator);
+    await expect(resolver.lastModifiedBy(entity)).resolves.toBe(modifier);
+    await expect(resolver.revokedBy(entity)).resolves.toBe(revoker);
     expect(getWorkspaceMember).toHaveBeenCalledTimes(4);
   });
 });

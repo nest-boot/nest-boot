@@ -7,16 +7,15 @@ import { Mailer } from "@nest-boot/mailer";
 import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
-import { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
-import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
-import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
-import { toApiKeyView } from "../../src/api-key/utils/to-api-key-view.util.js";
+import { omitApiKeyHash } from "../../src/api-key/utils/omit-api-key-hash.util.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { PreAuthorize } from "../../src/common/decorators/pre-authorize.decorator.js";
 import { User } from "../../src/core/entities/user.entity.js";
@@ -30,13 +29,13 @@ let observedCredential: ApiKeyRecord | undefined;
 @Resolver()
 class PermissionProbeResolver {
   @Query(() => UserApiKey)
-  permissionProbeKey(): UserApiKey {
+  permissionProbeKey(): ApiKeyRecord<UserApiKey> {
     const key = getCurrentApiKey();
-    if (!(key instanceof UserApiKeyEntity)) {
+    if (!(key instanceof UserApiKey)) {
       throw new Error("Expected user key");
     }
     observedCredential = key;
-    return toApiKeyView(key);
+    return omitApiKeyHash(key);
   }
 
   @PreAuthorize("read", Task)
@@ -181,19 +180,19 @@ describe("permission output after catalog removal", () => {
       name: "Permission system",
       permissions: ["user:read", "retired:system"],
     });
-    userKey = em.create(UserApiKeyEntity, {
+    userKey = em.create(UserApiKey, {
       name: "User output",
       key: hashApiKey("user-output"),
       user,
       permissions: ["project:read", "retired:key"],
     });
-    workspaceKey = em.create(WorkspaceApiKeyEntity, {
+    workspaceKey = em.create(WorkspaceApiKey, {
       name: "Workspace output",
       key: hashApiKey("workspace-output"),
       member,
       permissions: ["task:read", "retired:key"],
     });
-    systemKey = em.create(SystemApiKeyEntity, {
+    systemKey = em.create(SystemApiKey, {
       name: "System output",
       key: hashApiKey("system-output"),
       systemAccount: account,
@@ -283,7 +282,7 @@ describe("permission output after catalog removal", () => {
 
   it("keeps a key restricted when every stored grant was removed from the output catalog", async () => {
     const em = orm.em.fork();
-    const key = em.create(UserApiKeyEntity, {
+    const key = em.create(UserApiKey, {
       name: "Retired grants only",
       key: hashApiKey("retired-output"),
       user,
@@ -322,7 +321,7 @@ describe("permission output after catalog removal", () => {
   });
   it("renames a retired-only workspace credential without replacing its restriction", async () => {
     const em = orm.em.fork();
-    const key = em.create(WorkspaceApiKeyEntity, {
+    const key = em.create(WorkspaceApiKey, {
       name: "Retired workspace grants",
       key: hashApiKey("workspace-retired-output"),
       member,

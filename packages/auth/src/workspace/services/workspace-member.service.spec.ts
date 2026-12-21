@@ -15,7 +15,7 @@ import {
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { can } from "../../common/utils/can.util.js";
@@ -396,7 +396,7 @@ describe("WorkspaceMemberService", () => {
         expect(authorization.authorize).not.toHaveBeenCalled();
         RequestContext.set<ApiKeyRecord | null>(
           ApiKey,
-          persistedEntity(new WorkspaceApiKeyEntity()),
+          persistedEntity(new WorkspaceApiKey()),
         );
         RequestContext.set(
           User,

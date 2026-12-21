@@ -7,10 +7,11 @@ import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import type { Request } from "express";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
-import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
+import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../src/core/interfaces/auth-module-options.interface.js";
@@ -61,7 +62,7 @@ export interface SystemAccountTestHarness {
   ) => Promise<T>;
   issue: (permissions?: string[]) => Promise<{
     account: SystemAccount;
-    entity: SystemApiKey;
+    entity: ApiKeyRecord<SystemApiKey>;
     apiKey: string;
   }>;
   withKey: <T>(
@@ -151,7 +152,7 @@ export async function createSystemAccountTestHarness(): Promise<SystemAccountTes
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),
           ),
           new SystemApiKeyService(
-            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).systemApiKey,
             testRepositories(orm.em).systemAccount,
             em,
             withAuthTestFeatures(SYSTEM_ACCOUNT_TEST_OPTIONS),

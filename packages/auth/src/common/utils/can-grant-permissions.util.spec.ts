@@ -3,8 +3,8 @@ import { ForbiddenException } from "@nestjs/common";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
-import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
@@ -74,7 +74,7 @@ describe("permission delegation", () => {
             ]);
           }).toThrow("permissions exceed issuer permissions");
           stageIdentity({
-            apiKey: Object.assign(new UserApiKeyEntity(), {
+            apiKey: Object.assign(new UserApiKey(), {
               user: new User(),
               permissions: ["report:read", "report:delete"],
             }),
@@ -119,7 +119,7 @@ describe("permission delegation", () => {
         stageIdentity({
           workspace,
           member,
-          apiKey: Object.assign(new WorkspaceApiKeyEntity(), {
+          apiKey: Object.assign(new WorkspaceApiKey(), {
             member,
             permissions: ["report:read"],
           }),
@@ -155,7 +155,7 @@ describe("permission delegation", () => {
           );
         }).toThrow("authenticating API key permissions: report:write");
         stageIdentity({
-          apiKey: Object.assign(new WorkspaceApiKeyEntity(), {
+          apiKey: Object.assign(new WorkspaceApiKey(), {
             member,
             permissions: [],
           }),

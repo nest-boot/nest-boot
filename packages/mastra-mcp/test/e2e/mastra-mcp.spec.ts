@@ -119,10 +119,10 @@ describe("Standalone workspace MCP", () => {
     }
     RequestContext.set(
       auth.ApiKey,
-      Object.assign(
-        member ? new auth.UserApiKeyEntity() : new auth.SystemApiKeyEntity(),
-        { id: key, permissions: ["read"] },
-      ),
+      Object.assign(member ? new auth.UserApiKey() : new auth.SystemApiKey(), {
+        id: key,
+        permissions: ["read"],
+      }),
     );
     RequestContext.set(
       auth.AuthAbility,

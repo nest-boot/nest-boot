@@ -1,6 +1,6 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { SystemApiKeyEntity } from "../../api-key/entities/system-api-key.entity.js";
+import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
 import type { AuthAbility } from "../../common/auth.ability.js";
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
 import { isWorkspaceCredential } from "../../common/utils/is-workspace-credential.util.js";
@@ -53,11 +53,9 @@ export function buildRequestAbility(
           : null,
       member,
       userPermissions:
-        user || credential instanceof SystemApiKeyEntity
-          ? permissions.user
-          : [],
+        user || credential instanceof SystemApiKey ? permissions.user : [],
       systemAccount:
-        credential instanceof SystemApiKeyEntity
+        credential instanceof SystemApiKey
           ? credential.systemAccount?.unwrap()
           : undefined,
       workspacePermissions: workspace ? permissions.workspace : [],

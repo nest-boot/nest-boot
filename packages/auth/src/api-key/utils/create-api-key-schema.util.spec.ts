@@ -1,6 +1,6 @@
 import type { CheckCallback } from "@mikro-orm/core";
 
-import { createBaseApiKeySchema } from "./create-base-api-key-schema.util.js";
+import { createApiKeySchema } from "./create-api-key-schema.util.js";
 
 const dummyTable = {
   name: "api_key",
@@ -8,10 +8,10 @@ const dummyTable = {
   toString: () => "api_key",
 };
 
-describe("createBaseApiKeySchema", () => {
+describe("createApiKeySchema", () => {
   it("rejects a schema without any enabled credential owner", () => {
     expect(() =>
-      createBaseApiKeySchema({ user: false, workspace: false, system: false }),
+      createApiKeySchema({ user: false, workspace: false, system: false }),
     ).toThrow("An API-key schema requires at least one enabled owner");
   });
 
@@ -58,8 +58,13 @@ describe("createBaseApiKeySchema", () => {
   ])(
     "defines set-null actor FKs only for enabled scopes (%j)",
     ({ options, expectedActorProps, hasActorScopeCheck }) => {
-      const schema = createBaseApiKeySchema(options);
-      expect(Object.keys(schema.properties)).toEqual(expectedActorProps);
+      const schema = createApiKeySchema(options);
+      expect(
+        Object.keys(schema.properties).filter(
+          (name) =>
+            name.endsWith("ByUser") || name.endsWith("ByWorkspaceMember"),
+        ),
+      ).toEqual(expectedActorProps);
       const props = schema.properties as Record<
         string,
         { generated?: unknown }
@@ -77,19 +82,19 @@ describe("createBaseApiKeySchema", () => {
         expect(prop.generated).toBeUndefined();
       }
 
-      expect(schema.meta.checks).toHaveLength(hasActorScopeCheck ? 2 : 1);
+      expect(schema.meta.checks).toHaveLength(hasActorScopeCheck ? 4 : 3);
     },
   );
 
   it("quotes mapped identifiers and limits the owner check to enabled subtypes", () => {
-    const schema = createBaseApiKeySchema({
+    const schema = createApiKeySchema({
       user: false,
       workspace: true,
       system: false,
     });
-    const check = schema.meta.checks[0].expression as CheckCallback<
-      Record<string, string>
-    >;
+    const check = schema.meta.checks.find(
+      (check) => check.name === "api_key_owner_check",
+    )?.expression as CheckCallback<Record<string, string>>;
     expect(
       check({ kind: "kind", member: 'fk"member' } as never, dummyTable),
     ).toBe(
@@ -98,10 +103,10 @@ describe("createBaseApiKeySchema", () => {
   });
 
   it("limits audit relations to the proper scope", () => {
-    const schema = createBaseApiKeySchema();
-    const actorCheck = schema.meta.checks[1].expression as CheckCallback<
-      Record<string, string>
-    >;
+    const schema = createApiKeySchema();
+    const actorCheck = schema.meta.checks.find(
+      (check) => check.name === "api_key_actor_scope_check",
+    )?.expression as CheckCallback<Record<string, string>>;
     expect(
       actorCheck(
         {

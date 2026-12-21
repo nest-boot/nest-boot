@@ -16,8 +16,8 @@ import {
   createWorkspaceServices,
 } from "../../../test/fixtures/workspace-service.fixture.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -207,7 +207,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
     await RequestContext.run(
       async () => {
         RequestContext.set(SELECTED_WORKSPACE, workspace);
-        RequestContext.set<ApiKeyRecord | null>(ApiKey, new UserApiKeyEntity());
+        RequestContext.set<ApiKeyRecord | null>(ApiKey, new UserApiKey());
         em.findOne.mockResolvedValueOnce(workspace);
         vi.mocked(authorization.assertUserSession).mockClear();
         await expect(
@@ -240,7 +240,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
         expect(() => workspaceService.getCurrentWorkspace()).toThrow(
           ForbiddenException,
         );
-        const apiKey = new WorkspaceApiKeyEntity();
+        const apiKey = new WorkspaceApiKey();
         RequestContext.set<ApiKeyRecord | null>(ApiKey, apiKey);
         expect(() => workspaceService.getCurrentWorkspace()).toThrow(
           "The API key owner is not a member of this workspace",
@@ -448,7 +448,7 @@ describe("WorkspaceService and cross-domain coordination", () => {
     await RequestContext.run(
       async () => {
         RequestContext.set(SELECTED_WORKSPACE, workspace);
-        const key = new WorkspaceApiKeyEntity();
+        const key = new WorkspaceApiKey();
         RequestContext.set<ApiKeyRecord | null>(ApiKey, key);
         em.transactional.mockImplementationOnce(async (callback) => {
           await callback(em);

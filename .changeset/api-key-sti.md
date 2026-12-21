@@ -4,8 +4,10 @@
 "@nest-boot/mastra-mcp": patch
 ---
 
-Map credentials to `UserApiKeyEntity`, `WorkspaceApiKeyEntity` and `SystemApiKeyEntity` in one `api_key` table. Direct ORM consumers must create the enabled subtypes and query their mapped relations. GraphQL and the scoped services keep their existing names.
+Map credentials to `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey` in one `api_key` table. Direct ORM consumers must create the enabled subtypes and query their mapped relations. The same classes serve as GraphQL output types and CASL subjects. Service results use `ApiKeyRecord<T>` and omit the hash.
+
+Use `ApiKey` as the root. `BaseApiKey` and `ApiKeyRepository` are no longer public exports. For custom ORM registration use `createApiKeySchema(options)` and the enabled subtypes in place of `createBaseApiKeySchema(options)` plus `ApiKey`.
 
 MikroORM manages the implicit `kind` columns on `api_key` and `file`. Query a concrete subtype or use `instanceof` on a root query result. The TypeScript `File.kind` property has been removed.
 
-Use `instanceof` to identify the current API key and access its concrete relation. Remove the generic owner fields, `ApiKeyOwnerMap` and `OwnedApiKey`. Workspace OAuth grants are identified by `clientId`. MCP resolves system keys through `SystemApiKeyEntity`.
+Use `instanceof` to identify the current API key and access its concrete relation. Remove the generic owner fields, `ApiKeyOwnerMap` and `OwnedApiKey`. Workspace OAuth grants are identified by `clientId`. MCP resolves system keys through `SystemApiKey`.

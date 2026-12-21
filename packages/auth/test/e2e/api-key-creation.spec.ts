@@ -3,11 +3,10 @@ import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
-import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
-import { WorkspaceApiKey } from "../../src/api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
-import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
@@ -110,12 +109,13 @@ describe("atomic API key and service-account creation", () => {
         });
         const persistence = new ApiKeyService(
           testRepositories(orm.em).apiKey,
+
           orm.em,
           context,
         );
         return await run({
           system: new SystemApiKeyService(
-            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).systemApiKey,
             testRepositories(orm.em).systemAccount,
             orm.em,
             options,
@@ -127,7 +127,7 @@ describe("atomic API key and service-account creation", () => {
             ),
           ),
           workspace: new WorkspaceApiKeyService(
-            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).workspaceApiKey,
             testRepositories(orm.em).workspaceMember,
             orm.em,
             options,
@@ -163,9 +163,10 @@ describe("atomic API key and service-account creation", () => {
       permissions: ["user:read"],
     });
     expect(account.createdBy?.id).toBe(user.id);
-    expect(result.entity).not.toHaveProperty("key");
+    expect(Object.hasOwn(result.entity, "key")).toBe(false);
+    expect(Reflect.get(result.entity, "key")).toBeUndefined();
     expect(
-      await reader().count(SystemApiKeyEntity, {
+      await reader().count(SystemApiKey, {
         systemAccount: account,
       }),
     ).toBe(1);

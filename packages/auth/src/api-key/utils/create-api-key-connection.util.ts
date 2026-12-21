@@ -9,20 +9,17 @@ import {
 } from "@nest-boot/graphql-connection";
 import type { Type } from "@nestjs/common";
 
-import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import type { ApiKey } from "../entities/api-key.entity.js";
 
 /**
- * Queries a concrete STI subtype while exposing a separate GraphQL node type.
+ * Queries a concrete STI subtype as its GraphQL node type.
  * @param entity - Subtype that scopes the entire connection, including counts.
- * @param view - GraphQL credential type for this connection.
  * @param actorScope - Audit actor target used by this credential scope.
  * @returns Scoped connection and pagination arguments backed by the API-key table.
  * @internal
  */
-export function createApiKeyConnection<Key extends ApiKeyObject>(
+export function createApiKeyConnection(
   entity: Type<ApiKey>,
-  view: Type<Key>,
   actorScope: "user" | "workspace_member" = "user",
 ) {
   const createdByTarget =
@@ -117,16 +114,15 @@ export function createApiKeyConnection<Key extends ApiKeyObject>(
       },
     ],
   ]);
-  @ObjectType(`${view.name}Edge`, {
+  @ObjectType(`${entity.name}Edge`, {
     cost: 1,
     isAbstract: true,
-    description: `An auto-generated type which holds one ${view.name} and a cursor during pagination.`,
+    description: `An auto-generated type which holds one ${entity.name} and a cursor during pagination.`,
   })
   class Edge implements EdgeInterface<ApiKey> {
-    // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- Services project persistence rows to this DTO before GraphQL serialization.
-    @Field(() => view, {
+    @Field(() => entity, {
       cost: 0,
-      description: `The item at the end of ${view.name}Edge.`,
+      description: `The item at the end of ${entity.name}Edge.`,
     })
     node!: ApiKey;
 
@@ -136,21 +132,25 @@ export function createApiKeyConnection<Key extends ApiKeyObject>(
     })
     cursor!: string;
   }
-  const { Order } = createOrder(view.name, fields);
-  const { Filter, filterQuerySchema } = createFilter(view.name, fields, {
+  const { Order } = createOrder(entity.name, fields);
+  const { Filter, filterQuerySchema } = createFilter(entity.name, fields, {
     maxDepth: 5,
     maxConditions: 20,
     maxOrBranches: 5,
     maxArrayLength: 100,
   });
-  // Only this boundary projects shared persistence to the service-checked public view.
   const Connection = createConnection(
     entity,
-    view.name,
+    entity.name,
     Edge,
     fields,
     filterQuerySchema,
   );
-  const ConnectionArgs = createConnectionArgs(view.name, fields, Order, Filter);
+  const ConnectionArgs = createConnectionArgs(
+    entity.name,
+    fields,
+    Order,
+    Filter,
+  );
   return { Connection, ConnectionArgs };
 }

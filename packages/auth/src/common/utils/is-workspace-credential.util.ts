@@ -1,4 +1,4 @@
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import type { OAuthGrant } from "../../oauth-provider/interfaces/oauth-grant.interface.js";
 import { isOAuthGrant } from "../../oauth-provider/utils/is-oauth-grant.util.js";
@@ -9,8 +9,6 @@ import { isOAuthGrant } from "../../oauth-provider/utils/is-oauth-grant.util.js"
  */
 export function isWorkspaceCredential(
   credential: OAuthGrant | ApiKeyRecord | null,
-): credential is OAuthGrant | ApiKeyRecord<WorkspaceApiKeyEntity> {
-  return (
-    isOAuthGrant(credential) || credential instanceof WorkspaceApiKeyEntity
-  );
+): credential is OAuthGrant | ApiKeyRecord<WorkspaceApiKey> {
+  return isOAuthGrant(credential) || credential instanceof WorkspaceApiKey;
 }

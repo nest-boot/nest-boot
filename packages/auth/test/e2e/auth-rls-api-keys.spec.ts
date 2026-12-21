@@ -7,8 +7,8 @@ import { CountPrecision } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import {
   type AuthModuleOptions,
@@ -221,7 +221,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
             },
           );
           const service = new WorkspaceApiKeyService(
-            testRepositories(em).apiKey,
+            testRepositories(em).workspaceApiKey,
             testRepositories(em).workspaceMember,
             em,
             withAuthTestFeatures(options),
@@ -314,7 +314,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
             }),
           ).toBe(1);
           expect(
-            await admin.count(WorkspaceApiKeyEntity, {
+            await admin.count(WorkspaceApiKey, {
               name: "Rolled back",
               member: retainedAccount,
             }),
@@ -345,13 +345,13 @@ describe("Auth services and native API-key RLS boundaries", () => {
       name: "Owner",
       roles: ["owner"],
     });
-    const inherited = admin.create(WorkspaceApiKeyEntity, {
+    const inherited = admin.create(WorkspaceApiKey, {
       member: actor,
       name: "Full owner grants",
       key: randomUUID(),
       permissions: [],
     });
-    const limited = admin.create(WorkspaceApiKeyEntity, {
+    const limited = admin.create(WorkspaceApiKey, {
       member: actor,
       name: "Limited",
       key: randomUUID(),
@@ -382,7 +382,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
           withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
         ).refresh();
         const service = new WorkspaceApiKeyService(
-          testRepositories(em).apiKey,
+          testRepositories(em).workspaceApiKey,
           testRepositories(em).workspaceMember,
           em,
           withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
@@ -584,12 +584,12 @@ describe("Auth services and native API-key RLS boundaries", () => {
       });
       keys = [user, workspace, foreignUser, foreignWorkspace].map((owner) =>
         owner instanceof User
-          ? admin.create(UserApiKeyEntity, {
+          ? admin.create(UserApiKey, {
               user: owner,
               name: "Owner boundary fixture",
               key: randomUUID(),
             })
-          : admin.create(WorkspaceApiKeyEntity, {
+          : admin.create(WorkspaceApiKey, {
               member: ref(
                 WorkspaceMember,
                 admin.create(WorkspaceMember, {
@@ -706,12 +706,12 @@ describe("Auth services and native API-key RLS boundaries", () => {
         name: "Surviving member",
         user: null,
       });
-      const removedKey = em.create(WorkspaceApiKeyEntity, {
+      const removedKey = em.create(WorkspaceApiKey, {
         member: ref(WorkspaceMember, removedMember),
         name: "Removed member key",
         key: randomUUID(),
       });
-      const survivingKey = em.create(WorkspaceApiKeyEntity, {
+      const survivingKey = em.create(WorkspaceApiKey, {
         member: ref(WorkspaceMember, survivingMember),
         name: "Surviving member key",
         key: randomUUID(),
@@ -825,11 +825,10 @@ describe("Auth services and native API-key RLS boundaries", () => {
           ).rejects.toThrow(/row.level security/i);
           const stored = await em.findOneOrFail<ApiKey>(ApiKey, id);
           expect(
-            (stored instanceof UserApiKeyEntity ? stored.user : stored.member)
-              ?.id,
+            (stored instanceof UserApiKey ? stored.user : stored.member)?.id,
           ).toBe(userId);
           expect(
-            (stored instanceof UserApiKeyEntity
+            (stored instanceof UserApiKey
               ? stored.user
               : stored.member
             )?.unwrap(),

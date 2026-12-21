@@ -8,7 +8,7 @@ import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import {
   BASE_MODULE_OPTIONS_TOKEN,
   RAW_OPTIONS_TOKEN,
@@ -198,7 +198,7 @@ it.each([
         custom ? (type === "text" ? /^ID_\d+$/ : /^\d+$/) : /^[a-f\d-]{36}$/,
       );
       expect(orm.getMetadata(User).properties.id.columnTypes).toEqual([type]);
-      const userKey = em.create(UserApiKeyEntity, {
+      const userKey = em.create(UserApiKey, {
         name: "Alice key",
         user,
         createdByUser: user,

@@ -5,7 +5,7 @@ description: "@nest-boot/auth 中的三级 API Key（UserApiKey、WorkspaceApiKe
 
 `@nest-boot/auth` 使用单表继承（STI）把三种 API Key 存储在 `api_key` 表中。判别列 `kind` 决定密钥对应的外键，数据库要求 `user_id`、`member_id`、`system_account_id` 中恰好一列非空，且与类型匹配。删除所有者时，数据库通过 `ON DELETE CASCADE` 删除对应密钥。
 
-认证时，Auth 按哈希查询基类 `ApiKey`，再检查返回的子类是否已启用。ORM 管理隐式判别列 `kind`。只查询一种密钥时，直接查询对应的子类。MikroORM 返回 `UserApiKeyEntity`、`WorkspaceApiKeyEntity` 或 `SystemApiKeyEntity` 实例。可以用 `instanceof` 判断子类，分别读取 `user`、`member` 或 `systemAccount` 关联。Auth 会重新加载对应身份，检查其当前状态。
+这三个子类同时用作 MikroORM 实体、GraphQL 输出类型和 CASL 授权对象。认证时，Auth 按哈希查询基类 `ApiKey`，再检查返回的子类是否已启用。ORM 管理隐式判别列 `kind`。只查询一种密钥时，直接查询对应的子类。MikroORM 返回 `UserApiKey`、`WorkspaceApiKey` 或 `SystemApiKey` 实例。可以用 `instanceof` 判断子类，分别读取 `user`、`member` 或 `systemAccount` 关联。Auth 会重新加载对应身份，检查其当前状态。
 
 ## 启用 API Key 功能
 
@@ -51,7 +51,7 @@ AuthModule.forRoot({
 
 ## 使用 `Authorization: Bearer` 发起认证请求
 
-明文密钥（如 `user_...`、`ws_...`、`sys_...`）**仅在创建成功时通过 `Create*ApiKeyResult.apiKey` 返回一次**。数据库仅保存 SHA-256 哈希值（所有 ORM 查询均排除 `ApiKey.key` 列）以及用于界面识别的公开 `prefix` 与 `start` 前缀字符。
+明文密钥（如 `user_...`、`ws_...`、`sys_...`）**仅在创建成功时通过 `Create*ApiKeyResult.apiKey` 返回一次**。数据库仅保存 SHA-256 哈希值以及用于界面识别的公开 `prefix` 与 `start` 前缀字符。各类型的 Service 返回不含哈希的副本，GraphQL 和 ORM 默认序列化均隐藏 `key`。
 
 客户端在调用 HTTP 或 GraphQL 接口时，统一通过标准 `Authorization: Bearer` 请求头携带明文密钥（访问工作区资源时配合 `X-Workspace` 请求头）：
 
@@ -125,16 +125,16 @@ API Key **不提供单条物理删除变更**，也**不支持吊销后重新启
 | 服务与方法                                                                                 | 签名                                                                                                       | 说明                                                                                   |
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | `UserApiKeyService.getUserApiKeyPermissions`                                               | `(user: User) => UserApiKeyPermissionOption[]`                                                             | 列出 `user` 个人密钥的权限选项与默认值。                                               |
-| `UserApiKeyService.getUserApiKey` / `getUserApiKeyConnection`                              | `(idOrUser, ...) => Promise<UserApiKey \| null \| ConnectionResult<UserApiKey>>`                           | 读取或分页查询个人 API Key 元数据（不含哈希值）。                                      |
+| `UserApiKeyService.getUserApiKey` / `getUserApiKeyConnection`                              | `(idOrUser, ...) => Promise<ApiKeyRecord<UserApiKey> \| null \| ConnectionResult<ApiKeyRecord<UserApiKey>>>`                           | 读取或分页查询个人 API Key 元数据（不含哈希值）。                                      |
 | `UserApiKeyService.createUserApiKey`                                                       | `(user: User, options: CreateApiKeyOptions) => Promise<CreatedApiKey<UserApiKey>>`                         | 签发 `user_` 个人密钥并一次性返回 `{ apiKey, entity }`。                               |
-| `UserApiKeyService.updateUserApiKey` / `revokeUserApiKey`                                  | `(id: string, ...) => Promise<UserApiKey>`                                                                 | 更新个人密钥元数据/权限或将其永久吊销。                                                |
+| `UserApiKeyService.updateUserApiKey` / `revokeUserApiKey`                                  | `(id: string, ...) => Promise<ApiKeyRecord<UserApiKey>>`                                                                 | 更新个人密钥元数据/权限或将其永久吊销。                                                |
 | `WorkspaceApiKeyService.getWorkspaceApiKeyPermissions`                                     | `(workspace: Workspace) => WorkspaceApiKeyPermissionOption[]`                                              | 列出 `workspace` 内的工作区密钥可选权限目录。                                          |
-| `WorkspaceApiKeyService.getWorkspaceApiKey` / `getWorkspaceApiKeyConnection`               | `(...) => Promise<WorkspaceApiKey \| null \| ConnectionResult<WorkspaceApiKey>>`                           | 读取或分页查询工作区密钥（支持按单个 `WorkspaceMember` 过滤）。                        |
+| `WorkspaceApiKeyService.getWorkspaceApiKey` / `getWorkspaceApiKeyConnection`               | `(...) => Promise<ApiKeyRecord<WorkspaceApiKey> \| null \| ConnectionResult<ApiKeyRecord<WorkspaceApiKey>>>`                           | 读取或分页查询工作区密钥（支持按单个 `WorkspaceMember` 过滤）。                        |
 | `WorkspaceApiKeyService.createWorkspaceApiKey`                                             | `(workspace: Workspace, options: CreateWorkspaceApiKeyOptions) => Promise<CreatedApiKey<WorkspaceApiKey>>` | 为指定成员签发 `ws_` 密钥（省略 `options.member` 时原子创建 `SERVICE_ACCOUNT` 成员）。 |
-| `WorkspaceApiKeyService.updateWorkspaceApiKey` / `revokeWorkspaceApiKey`                   | `(id: string, ...) => Promise<WorkspaceApiKey>`                                                            | 更新工作区密钥元数据/权限或将其永久吊销。                                              |
+| `WorkspaceApiKeyService.updateWorkspaceApiKey` / `revokeWorkspaceApiKey`                   | `(id: string, ...) => Promise<ApiKeyRecord<WorkspaceApiKey>>`                                                            | 更新工作区密钥元数据/权限或将其永久吊销。                                              |
 | `SystemAccountService.getSystemAccount` / `getSystemAccountConnection`                     | `(...) => Promise<SystemAccount \| null \| ConnectionResult<SystemAccount>>`                               | 查询或游标分页平台 `SystemAccount`（需管理员会话）。                                   |
 | `SystemAccountService.createSystemAccount` / `updateSystemAccount` / `deleteSystemAccount` | `(...) => Promise<SystemAccount>`                                                                          | 创建、更新（`name`、`enabled`、`permissions`）或级联删除 `SystemAccount`。             |
 | `SystemApiKeyService.getSystemApiKeyPermissions`                                           | `(systemAccountId?: string, apiKeyId?: string) => Promise<SystemApiKeyPermissionOption[]>`                 | 列出受系统账号与管理员权限上限共同约束的可分配密钥权限。                               |
-| `SystemApiKeyService.getSystemApiKey` / `getSystemApiKeyConnection`                        | `(...) => Promise<SystemApiKey \| null \| ConnectionResult<SystemApiKey>>`                                 | 查询或分页单个/全部系统账号下的 `SystemApiKey` 元数据。                                |
+| `SystemApiKeyService.getSystemApiKey` / `getSystemApiKeyConnection`                        | `(...) => Promise<ApiKeyRecord<SystemApiKey> \| null \| ConnectionResult<ApiKeyRecord<SystemApiKey>>>`                                 | 查询或分页单个/全部系统账号下的 `SystemApiKey` 元数据。                                |
 | `SystemApiKeyService.createSystemApiKey`                                                   | `(input: CreateSystemApiKeyOptions) => Promise<CreatedApiKey<SystemApiKey>>`                               | 签发 `sys_` 密钥（省略 `systemAccountId` 时原子创建 `SystemAccount`）。                |
-| `SystemApiKeyService.updateSystemApiKey` / `revokeSystemApiKey`                            | `(id: string, ...) => Promise<SystemApiKey>`                                                               | 更新 `SystemApiKey` 元数据/权限或将其永久吊销。                                        |
+| `SystemApiKeyService.updateSystemApiKey` / `revokeSystemApiKey`                            | `(id: string, ...) => Promise<ApiKeyRecord<SystemApiKey>>`                                                               | 更新 `SystemApiKey` 元数据/权限或将其永久吊销。                                        |

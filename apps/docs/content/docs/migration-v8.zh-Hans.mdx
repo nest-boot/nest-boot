@@ -75,7 +75,8 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
   - `buildAbility` 升级为单上下文对象签名 `buildAbility: ({ builder, user, workspace, systemAccount, selectedWorkspace, permissions }) => { ... }`；使用 `authorize()`、`can()`、`@PreAuthorize()` 或 `@GuardAuthorize()` 替代已移除的 `assertCan` / `getAbility`。
 - **三级 API Key**：
   - 将扁平的 `defaultPermissions` / `allowedPermissions` 移至 `features.apiKey.user`、`features.apiKey.workspace` 与 `features.apiKey.system` 下（各作用域分别配置 `defaultPrefix`，原 `API_KEY_PREFIX` 环境变量已移除）。
-  - GraphQL 继续使用 `UserApiKey`、`WorkspaceApiKey` 和 `SystemApiKey`。直接使用 MikroORM 时，请通过 `UserApiKeyEntity`、`WorkspaceApiKeyEntity` 和 `SystemApiKeyEntity` 创建记录。这三个实体通过单表继承（STI）共用 `api_key` 表，判别列为 `kind`。
+  - MikroORM、GraphQL 和 CASL 共用 `UserApiKey`、`WorkspaceApiKey` 和 `SystemApiKey`。三个子类继承 `ApiKey`，通过单表继承（STI）共用 `api_key` 表，隐式判别列为 `kind`。
+  - 通过各类型的 Service 管理密钥。Auth 不再导出 `ApiKeyRepository` 和 `BaseApiKey`。手动注册 ORM 时，用 `createApiKeySchema(options)` 替换原先的 `createBaseApiKeySchema(options)` 和 `ApiKey` 两项，并注册已启用的子类。
 - **变更返回载荷**：
   - `signUp` 返回 `SignUpPayload { id, token }`（登录后再查询 `currentUser`）。
   - 管理员 `createUser`、`updateUser`、`setUserRoles`、`setUserPermissions`、`banUser`、`unbanUser` 返回 `{ id }`。

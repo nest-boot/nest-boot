@@ -7,14 +7,15 @@ import { UserRepository } from "../../core/repositories/user.repository.js";
 import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
-import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
-import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import { SystemApiKey } from "../entities/system-api-key.entity.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import { SystemAccountRepository } from "../repositories/system-account.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import type { ApiKeyValidation } from "../types/api-key-validation.type.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
+import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
 
 /**
  * Authenticates all three credential kinds; management stays in their domain services.
@@ -60,7 +61,10 @@ export class ApiKeyAuthenticationService {
       if (apiKey.expiresAt && apiKey.expiresAt <= new Date()) {
         throw new UnauthorizedException("API key has expired");
       }
-      const identity = await this.validateIdentity(apiKey, features);
+      const identity = await this.validateIdentity(
+        omitApiKeyHash(apiKey),
+        features,
+      );
       const now = new Date();
       const updated = await this.apiKeyRepository.nativeUpdate(
         {
@@ -84,7 +88,7 @@ export class ApiKeyAuthenticationService {
     // Reload live status flags even when an identity is already cached.
     if (
       features.systemApiKey &&
-      apiKey instanceof SystemApiKeyEntity &&
+      apiKey instanceof SystemApiKey &&
       apiKey.systemAccount?.id
     ) {
       const systemAccount = await this.systemAccountRepository.findOne(
@@ -98,7 +102,7 @@ export class ApiKeyAuthenticationService {
     }
     if (
       features.userApiKey &&
-      apiKey instanceof UserApiKeyEntity &&
+      apiKey instanceof UserApiKey &&
       apiKey.user?.id
     ) {
       const user = await this.userRepository.findOne(apiKey.user.id, {
@@ -111,7 +115,7 @@ export class ApiKeyAuthenticationService {
     }
     if (
       !features.workspaceApiKey ||
-      !(apiKey instanceof WorkspaceApiKeyEntity) ||
+      !(apiKey instanceof WorkspaceApiKey) ||
       !apiKey.member?.id
     ) {
       throw new UnauthorizedException("Invalid API key");

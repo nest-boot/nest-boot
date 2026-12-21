@@ -38,20 +38,19 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
 import { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
-import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import type { WorkspaceApiKeyPermissionOption } from "../dtos/workspace-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import type { CreateWorkspaceApiKeyOptions } from "../interfaces/create-workspace-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
-import { ApiKeyRepository } from "../repositories/api-key.repository.js";
+import { WorkspaceApiKeyRepository } from "../repositories/workspace-api-key.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
 import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
+import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
 import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
-import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 import { ApiKeyService } from "./api-key.service.js";
 
 /** Manages member-owned, workspace-scoped API keys within the current request's authorization scope. */
@@ -61,7 +60,7 @@ export class WorkspaceApiKeyService {
 
   /**
    * Creates an API-key domain service.
-   * @param apiKeyRepository - Repository for api key records.
+   * @param workspaceApiKeyRepository - Repository for workspace API keys.
    * @param workspaceMemberRepository - Repository for workspace member records.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
@@ -69,9 +68,9 @@ export class WorkspaceApiKeyService {
    * @param workspaceMemberService - Workspace service-account creation service.
    */
   constructor(
-    private readonly apiKeyRepository: ApiKeyRepository,
+    private readonly workspaceApiKeyRepository: WorkspaceApiKeyRepository,
     private readonly workspaceMemberRepository: WorkspaceMemberRepository,
-    protected readonly em: EntityManager,
+    private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
     private readonly apiKeyService: ApiKeyService,
@@ -111,7 +110,7 @@ export class WorkspaceApiKeyService {
   async getWorkspaceApiKey(
     id: string,
     workspace: Workspace,
-  ): Promise<WorkspaceApiKey | null> {
+  ): Promise<ApiKeyRecord<WorkspaceApiKey> | null> {
     assertApiKeyFeature(this.authOptions, "workspaceApiKey");
     this.assertWorkspacePrincipal(workspace);
     authorize("read", WorkspaceApiKey);
@@ -119,7 +118,7 @@ export class WorkspaceApiKeyService {
     if (apiKey) {
       authorize("read", apiKey);
     }
-    return apiKey ? toApiKeyView(apiKey) : null;
+    return apiKey ? omitApiKeyHash(apiKey) : null;
   }
 
   /**
@@ -135,7 +134,7 @@ export class WorkspaceApiKeyService {
     args: ConnectionArgsInterface<ApiKey>,
     memberOrInfo?: WorkspaceMember | GraphQLResolveInfo,
     legacyMember?: WorkspaceMember,
-  ): Promise<ConnectionResult<WorkspaceApiKey>> {
+  ): Promise<ConnectionResult<ApiKeyRecord<WorkspaceApiKey>>> {
     assertApiKeyFeature(this.authOptions, "workspaceApiKey");
     this.assertWorkspacePrincipal(workspace);
     authorize("read", WorkspaceApiKey);
@@ -165,10 +164,10 @@ export class WorkspaceApiKeyService {
     return {
       ...connection,
       edges: connection.edges.map((edge) => {
-        if (!(edge.node instanceof WorkspaceApiKeyEntity)) {
+        if (!(edge.node instanceof WorkspaceApiKey)) {
           throw new Error("Unexpected API key subtype");
         }
-        return { ...edge, node: toApiKeyView(edge.node) };
+        return { ...edge, node: omitApiKeyHash(edge.node) };
       }),
     };
   }
@@ -203,7 +202,7 @@ export class WorkspaceApiKeyService {
   async updateWorkspaceApiKey(
     id: string,
     input: UpdateApiKeyOptions,
-  ): Promise<WorkspaceApiKey> {
+  ): Promise<ApiKeyRecord<WorkspaceApiKey>> {
     assertApiKeyFeature(this.authOptions, "workspaceApiKey");
     authorize("write", WorkspaceApiKey);
     const apiKey = await this.findWritableApiKey(id);
@@ -234,7 +233,7 @@ export class WorkspaceApiKeyService {
         finalPermissions,
       );
     }
-    return toApiKeyView(
+    return omitApiKeyHash(
       await this.apiKeyService.update(apiKey, input, permissions, {
         workspaceMember: this.currentActorMember(),
       }),
@@ -246,12 +245,14 @@ export class WorkspaceApiKeyService {
    * @param id - Identifier of the credential.
    * @returns Retained metadata with its revocation timestamp.
    */
-  async revokeWorkspaceApiKey(id: string): Promise<WorkspaceApiKey> {
+  async revokeWorkspaceApiKey(
+    id: string,
+  ): Promise<ApiKeyRecord<WorkspaceApiKey>> {
     assertApiKeyFeature(this.authOptions, "workspaceApiKey");
     authorize("write", WorkspaceApiKey);
     const key = await this.findWritableApiKey(id);
     authorize("write", key);
-    return toApiKeyView(
+    return omitApiKeyHash(
       await this.apiKeyService.revoke(key, {
         workspaceMember: this.currentActorMember(),
       }),
@@ -317,15 +318,13 @@ export class WorkspaceApiKeyService {
         const actor = this.currentActorMember();
         const actorRef = actor ? ref(WorkspaceMember, actor) : null;
         const now = new Date();
-        const entity = this.apiKeyRepository
-          .scoped(WorkspaceApiKeyEntity)
-          .create({
-            ...data,
-            member,
-            createdByWorkspaceMember: actorRef,
-            lastModifiedAt: now,
-            lastModifiedByWorkspaceMember: actorRef,
-          });
+        const entity = this.workspaceApiKeyRepository.create({
+          ...data,
+          member,
+          createdByWorkspaceMember: actorRef,
+          lastModifiedAt: now,
+          lastModifiedByWorkspaceMember: actorRef,
+        });
         this.apiKeyService.authorizeCreation(entity, options);
         await em.persist(entity).flush();
         return entity;
@@ -336,22 +335,20 @@ export class WorkspaceApiKeyService {
       apiKeyId: entity.id,
       memberId: entity.member.id,
     });
-    return { apiKey, entity: toApiKeyView(entity) };
+    return { apiKey, entity: omitApiKeyHash(entity) };
   }
 
   private async getVisibleApiKey(
     id: string,
     workspace: Workspace,
-  ): Promise<ApiKeyRecord<WorkspaceApiKeyEntity> | null> {
-    const apiKey = await this.apiKeyRepository
-      .scoped(WorkspaceApiKeyEntity)
-      .findOne(
-        {
-          $and: [{ id }, this.getOwnedListFilter(workspace)],
-        },
-        { populate: ["member"], exclude: ["key"] },
-      );
-    if (!(apiKey instanceof WorkspaceApiKeyEntity)) {
+  ): Promise<ApiKeyRecord<WorkspaceApiKey> | null> {
+    const apiKey = await this.workspaceApiKeyRepository.findOne(
+      {
+        $and: [{ id }, this.getOwnedListFilter(workspace)],
+      },
+      { populate: ["member"], exclude: ["key"] },
+    );
+    if (!(apiKey instanceof WorkspaceApiKey)) {
       return null;
     }
     if (apiKey.member) {
@@ -367,18 +364,16 @@ export class WorkspaceApiKeyService {
 
   private async findWritableApiKey(
     id: string,
-  ): Promise<ApiKeyRecord<WorkspaceApiKeyEntity>> {
-    const apiKey = await this.apiKeyRepository
-      .scoped(WorkspaceApiKeyEntity)
-      .findOne(
-        { id },
-        {
-          populate: ["member"],
-          exclude: ["key"],
-          refresh: true,
-        },
-      );
-    if (!(apiKey instanceof WorkspaceApiKeyEntity)) {
+  ): Promise<ApiKeyRecord<WorkspaceApiKey>> {
+    const apiKey = await this.workspaceApiKeyRepository.findOne(
+      { id },
+      {
+        populate: ["member"],
+        exclude: ["key"],
+        refresh: true,
+      },
+    );
+    if (!(apiKey instanceof WorkspaceApiKey)) {
       throw new NotFoundException("API key not found");
     }
     if (apiKey.member) {
@@ -411,7 +406,7 @@ export class WorkspaceApiKeyService {
   private assertWorkspacePrincipal(workspace: Workspace): void {
     assertCurrentWorkspace(workspace);
     const apiKey = getCurrentApiKey();
-    if (apiKey instanceof WorkspaceApiKeyEntity) {
+    if (apiKey instanceof WorkspaceApiKey) {
       this.assertWorkspace(apiKey, workspace);
     }
     const member = RequestContext.get(WorkspaceMember);

@@ -18,9 +18,8 @@ import { SystemAccountService } from "../../admin/services/system-account.servic
 import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
-import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
+import { SystemApiKey } from "../entities/system-api-key.entity.js";
 import { SystemApiKeyService } from "./system-api-key.service.js";
 
 /**
@@ -53,7 +52,7 @@ function fixture(field: string) {
     em,
     account,
     service: new SystemApiKeyService(
-      testRepositories(em).apiKey,
+      testRepositories(em).systemApiKey,
       testRepositories(em).systemAccount,
       em,
       options,
@@ -115,12 +114,12 @@ apiKeyTest(
   "rejects permission inspection and updates when the owning system account is concurrently deleted or missing",
   async () => {
     const { em, account, service } = fixture("prefix");
-    const key = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
+    const key = Object.assign(persistedEntity(new SystemApiKey()), {
       systemAccount: ref(SystemAccount, account),
       name: "System key",
     });
     em.findOne.mockImplementation((entity: unknown) =>
-      Promise.resolve(entity === SystemApiKeyEntity ? key : null),
+      Promise.resolve(entity === SystemApiKey ? key : null),
     );
     await expect(
       service.getSystemApiKeyPermissions("missing-account"),

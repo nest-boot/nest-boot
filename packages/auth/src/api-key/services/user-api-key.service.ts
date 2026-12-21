@@ -31,19 +31,18 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { assertCurrentUser } from "../../core/utils/assert-current-user.util.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
-import { UserApiKey } from "../dtos/user-api-key.object.js";
 import type { UserApiKeyPermissionOption } from "../dtos/user-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
-import { ApiKeyRepository } from "../repositories/api-key.repository.js";
+import { UserApiKeyRepository } from "../repositories/user-api-key.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
+import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
 import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
-import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 import { ApiKeyService } from "./api-key.service.js";
 
 /** Manages user-owned API keys within the current request's authorization scope. */
@@ -53,14 +52,14 @@ export class UserApiKeyService {
 
   /**
    * Creates an API-key domain service.
-   * @param apiKeyRepository - Repository for api key records.
+   * @param userApiKeyRepository - Repository for user API keys.
    * @param em - Entity manager used for persistence.
    * @param authOptions - Authentication module configuration.
    * @param apiKeyService - Shared credential persistence service.
    */
   constructor(
-    private readonly apiKeyRepository: ApiKeyRepository,
-    protected readonly em: EntityManager,
+    private readonly userApiKeyRepository: UserApiKeyRepository,
+    private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
     private readonly authOptions: AuthModuleOptions = {},
     private readonly apiKeyService: ApiKeyService,
@@ -100,7 +99,10 @@ export class UserApiKeyService {
    * @param user - The user whose account is being accessed.
    * @returns Matching API key metadata with the credential hash omitted, or null.
    */
-  async getUserApiKey(id: string, user: User): Promise<UserApiKey | null> {
+  async getUserApiKey(
+    id: string,
+    user: User,
+  ): Promise<ApiKeyRecord<UserApiKey> | null> {
     assertApiKeyFeature(this.authOptions, "userApiKey");
     assertCurrentUser(user);
     authorize("read", UserApiKey);
@@ -108,7 +110,7 @@ export class UserApiKeyService {
     if (apiKey) {
       authorize("read", apiKey);
     }
-    return apiKey ? toApiKeyView(apiKey) : null;
+    return apiKey ? omitApiKeyHash(apiKey) : null;
   }
 
   /**
@@ -120,7 +122,7 @@ export class UserApiKeyService {
   async getUserApiKeyConnection(
     user: User,
     args: ConnectionArgsInterface<ApiKey>,
-  ): Promise<ConnectionResult<UserApiKey>> {
+  ): Promise<ConnectionResult<ApiKeyRecord<UserApiKey>>> {
     assertApiKeyFeature(this.authOptions, "userApiKey");
     assertCurrentUser(user);
     authorize("read", UserApiKey);
@@ -138,10 +140,10 @@ export class UserApiKeyService {
     return {
       ...connection,
       edges: connection.edges.map((edge) => {
-        if (!(edge.node instanceof UserApiKeyEntity)) {
+        if (!(edge.node instanceof UserApiKey)) {
           throw new Error("Unexpected API key subtype");
         }
-        return { ...edge, node: toApiKeyView(edge.node) };
+        return { ...edge, node: omitApiKeyHash(edge.node) };
       }),
     };
   }
@@ -177,7 +179,7 @@ export class UserApiKeyService {
   async updateUserApiKey(
     id: string,
     input: UpdateApiKeyOptions,
-  ): Promise<UserApiKey> {
+  ): Promise<ApiKeyRecord<UserApiKey>> {
     assertApiKeyFeature(this.authOptions, "userApiKey");
     authorize("write", UserApiKey);
     const apiKey = await this.findWritableApiKey(id);
@@ -206,7 +208,7 @@ export class UserApiKeyService {
         );
       this.assertUserPermissionCeiling(user, finalPermissions);
     }
-    return toApiKeyView(
+    return omitApiKeyHash(
       await this.apiKeyService.update(apiKey, input, permissions, {
         user,
       }),
@@ -218,12 +220,12 @@ export class UserApiKeyService {
    * @param id - Identifier of the credential.
    * @returns Retained metadata with its revocation timestamp.
    */
-  async revokeUserApiKey(id: string): Promise<UserApiKey> {
+  async revokeUserApiKey(id: string): Promise<ApiKeyRecord<UserApiKey>> {
     assertApiKeyFeature(this.authOptions, "userApiKey");
     authorize("write", UserApiKey);
     const key = await this.findWritableApiKey(id);
     authorize("write", key);
-    return toApiKeyView(
+    return omitApiKeyHash(
       await this.apiKeyService.revoke(key, {
         user: this.unwrapUser(key),
       }),
@@ -244,7 +246,7 @@ export class UserApiKeyService {
     const now = new Date();
     const entity = await this.em.transactional(
       async (em) => {
-        const entity = this.apiKeyRepository.scoped(UserApiKeyEntity).create({
+        const entity = this.userApiKeyRepository.create({
           ...data,
           user,
           createdByUser: actorRef,
@@ -261,20 +263,20 @@ export class UserApiKeyService {
       apiKeyId: entity.id,
       userId: user.id,
     });
-    return { apiKey, entity: toApiKeyView(entity) };
+    return { apiKey, entity: omitApiKeyHash(entity) };
   }
 
   private async getVisibleApiKey(
     id: string,
     user: User,
-  ): Promise<ApiKeyRecord<UserApiKeyEntity> | null> {
-    const apiKey = await this.apiKeyRepository.scoped(UserApiKeyEntity).findOne(
+  ): Promise<ApiKeyRecord<UserApiKey> | null> {
+    const apiKey = await this.userApiKeyRepository.findOne(
       {
         $and: [{ id }, this.getOwnedListFilter(user)],
       },
       { populate: ["user"], exclude: ["key"] },
     );
-    if (!(apiKey instanceof UserApiKeyEntity)) {
+    if (!(apiKey instanceof UserApiKey)) {
       return null;
     }
     this.assertUser(apiKey, user);
@@ -284,8 +286,8 @@ export class UserApiKeyService {
 
   private async findWritableApiKey(
     id: string,
-  ): Promise<ApiKeyRecord<UserApiKeyEntity>> {
-    const apiKey = await this.apiKeyRepository.scoped(UserApiKeyEntity).findOne(
+  ): Promise<ApiKeyRecord<UserApiKey>> {
+    const apiKey = await this.userApiKeyRepository.findOne(
       { id },
       {
         populate: ["user"],
@@ -293,7 +295,7 @@ export class UserApiKeyService {
         refresh: true,
       },
     );
-    if (!(apiKey instanceof UserApiKeyEntity)) {
+    if (!(apiKey instanceof UserApiKey)) {
       throw new NotFoundException("API key not found");
     }
     assertCurrentUser(this.unwrapUser(apiKey));

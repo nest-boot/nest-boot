@@ -23,12 +23,10 @@ import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
-import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
-import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 
 describe("API-key management", () => {
@@ -142,13 +140,13 @@ describe("API-key management", () => {
       async () => {
         const { service, em } = createService();
         const member = createTestWorkspaceMember();
-        const target = Object.assign(new WorkspaceApiKeyEntity(), {
+        const target = Object.assign(new WorkspaceApiKey(), {
           member,
           permissions: [],
         });
         em.findOne.mockResolvedValue(target);
         stageIdentity({
-          apiKey: Object.assign(new WorkspaceApiKeyEntity(), {
+          apiKey: Object.assign(new WorkspaceApiKey(), {
             member,
             permissions: ["workspace:read"],
           }),
@@ -298,7 +296,7 @@ describe("API-key management", () => {
               entity: { member: target },
             });
             expect(em.create).toHaveBeenCalledWith(
-              WorkspaceApiKeyEntity,
+              WorkspaceApiKey,
               expect.objectContaining({ member: target }),
               undefined,
             );
@@ -312,11 +310,11 @@ describe("API-key management", () => {
     }
     apiKeyTest("rejects keys without an owner before any write", async () => {
       const { service, em } = createService();
-      for (const Entity of [UserApiKeyEntity, WorkspaceApiKeyEntity]) {
+      for (const Entity of [UserApiKey, WorkspaceApiKey]) {
         const key = new Entity();
         em.findOne.mockResolvedValue(key);
         const update =
-          Entity === UserApiKeyEntity
+          Entity === UserApiKey
             ? service.updateUserApiKey(key.id, { name: "Denied" })
             : service.updateWorkspaceApiKey(key.id, { name: "Denied" });
         await expect(update).rejects.toThrow("API key owner is missing");
@@ -402,7 +400,7 @@ describe("API-key management", () => {
         );
         RequestContext.set<ApiKeyRecord | null>(
           ApiKey,
-          Object.assign(persistedEntity(new UserApiKeyEntity()), {
+          Object.assign(persistedEntity(new UserApiKey()), {
             user: ref(User, createTestUser()),
             permissions: ["workspace:update"],
           }),
@@ -515,7 +513,7 @@ describe("API-key management", () => {
           default: false,
         });
         stageIdentity({
-          apiKey: Object.assign(persistedEntity(new UserApiKeyEntity()), {
+          apiKey: Object.assign(persistedEntity(new UserApiKey()), {
             user: ref(User, user),
             permissions: ["user:read"],
           }),
@@ -647,7 +645,7 @@ describe("API-key management", () => {
         });
         expect(result.apiKey).toMatch(/^nb-[A-Za-z0-9_-]{64}$/);
         expect(em.create).toHaveBeenCalledWith(
-          WorkspaceApiKeyEntity,
+          WorkspaceApiKey,
           expect.objectContaining({
             revokedAt: null,
             key: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
@@ -673,7 +671,7 @@ describe("API-key management", () => {
           permissions: ["workspace-member:invite"],
         });
         expect(em.create).toHaveBeenCalledWith(
-          WorkspaceApiKeyEntity,
+          WorkspaceApiKey,
           expect.objectContaining({ permissions: ["workspace-member:invite"] }),
           undefined,
         );
@@ -689,7 +687,7 @@ describe("API-key management", () => {
           permissions: ["workspace-member:invite"],
         });
         expect(em.create).toHaveBeenCalledWith(
-          UserApiKeyEntity,
+          UserApiKey,
           expect.objectContaining({ permissions: ["workspace-member:invite"] }),
           undefined,
         );
@@ -705,7 +703,7 @@ describe("API-key management", () => {
         permissions,
       });
       expect(em.create).toHaveBeenCalledWith(
-        WorkspaceApiKeyEntity,
+        WorkspaceApiKey,
         expect.objectContaining({ permissions }),
         undefined,
       );
@@ -742,19 +740,19 @@ describe("API-key management", () => {
         );
         expect(em.create).toHaveBeenNthCalledWith(
           1,
-          WorkspaceApiKeyEntity,
+          WorkspaceApiKey,
           expect.objectContaining({ permissions: ["workspace:update"] }),
           undefined,
         );
         expect(em.create).toHaveBeenNthCalledWith(
           2,
-          WorkspaceApiKeyEntity,
+          WorkspaceApiKey,
           expect.objectContaining({ permissions: [] }),
           undefined,
         );
         expect(em.create).toHaveBeenNthCalledWith(
           3,
-          UserApiKeyEntity,
+          UserApiKey,
           expect.objectContaining({ permissions: ["user:read"] }),
           undefined,
         );

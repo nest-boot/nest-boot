@@ -7,7 +7,7 @@ import type { Mocked } from "vitest";
 import { createTestAdminUserService } from "../../../test/fixtures/management-services.fixture.js";
 import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import * as assertCanGrantPermissionsUtil from "../../common/utils/assert-can-grant-permissions.util.js";
@@ -143,7 +143,7 @@ describe("AdminUserService moderation and impersonation", () => {
       id: "self",
       banned: false,
     });
-    const key = Object.assign(new UserApiKeyEntity(), {
+    const key = Object.assign(new UserApiKey(), {
       id: "key",
       user: ref(User, user),
       lastUsedAt: null,

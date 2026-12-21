@@ -9,7 +9,7 @@ import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixtu
 import { testRepositoryProviders } from "../../../test/fixtures/repositories.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { Session } from "../entities/session.entity.js";
@@ -189,7 +189,7 @@ describe("SessionService", () => {
           if (principal !== "anonymous") {
             RequestContext.set(User, new User());
           }
-          const key = new WorkspaceApiKeyEntity();
+          const key = new WorkspaceApiKey();
           if (principal === "api-key") {
             RequestContext.set(
               Session,

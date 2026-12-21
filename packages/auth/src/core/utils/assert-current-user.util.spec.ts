@@ -3,10 +3,8 @@ import { ForbiddenException } from "@nestjs/common";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
-import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
-import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
@@ -78,9 +76,7 @@ describe("identity assertions", () => {
             }).toThrow(ForbiddenException);
             stageIdentity({
               apiKey: Object.assign(
-                Key === UserApiKey
-                  ? new UserApiKeyEntity()
-                  : new WorkspaceApiKeyEntity(),
+                Key === UserApiKey ? new UserApiKey() : new WorkspaceApiKey(),
                 {
                   ...(Key === UserApiKey
                     ? { user }

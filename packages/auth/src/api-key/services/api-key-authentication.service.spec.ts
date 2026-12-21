@@ -10,9 +10,9 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
-import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
-import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import { SystemApiKey } from "../entities/system-api-key.entity.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { ApiKeyAuthenticationService } from "./api-key-authentication.service.js";
 
@@ -23,7 +23,7 @@ import { ApiKeyAuthenticationService } from "./api-key-authentication.service.js
 function fixture() {
   const user = persistedEntity(new User());
   const workspace = persistedEntity(new Workspace());
-  const userKey = Object.assign(persistedEntity(new UserApiKeyEntity()), {
+  const userKey = Object.assign(persistedEntity(new UserApiKey()), {
     user: ref(User, user),
   });
   const member: WorkspaceMember = Object.assign(
@@ -33,14 +33,11 @@ function fixture() {
       workspace: ref(Workspace, workspace),
     },
   );
-  const memberKey = Object.assign(
-    persistedEntity(new WorkspaceApiKeyEntity()),
-    {
-      member: ref(WorkspaceMember, member),
-    },
-  );
+  const memberKey = Object.assign(persistedEntity(new WorkspaceApiKey()), {
+    member: ref(WorkspaceMember, member),
+  });
   const systemAccount = persistedEntity(new SystemAccount());
-  const systemKey = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
+  const systemKey = Object.assign(persistedEntity(new SystemApiKey()), {
     systemAccount: ref(SystemAccount, systemAccount),
   });
   const identities = {
@@ -140,12 +137,15 @@ describe("API-key authentication", () => {
   });
   for (const scope of ["user", "member"] as const) {
     it(`authenticates a ${scope} key by hash with a fresh owner lookup`, async () => {
-      const { service, rows, em } = fixture();
+      const { service, rows, em, userKey, memberKey } = fixture();
       rows[scope === "user" ? "member" : "user"] = null;
-      const key = rows[scope];
-      await expect(service.validate("plaintext")).resolves.toMatchObject({
-        apiKey: key,
-      });
+      const key = scope === "user" ? userKey : memberKey;
+      key.key = hashApiKey("plaintext");
+      const { apiKey } = await service.validate("plaintext");
+      expect(apiKey).toBeInstanceOf(key.constructor);
+      expect(apiKey.id).toBe(key.id);
+      expect(apiKey).not.toHaveProperty("key");
+      expect(key.key).toBe(hashApiKey("plaintext"));
       expect(em.findOne).toHaveBeenCalledWith(
         ApiKey,
         {
@@ -274,7 +274,7 @@ describe("optional workspace behavior", () => {
 
   it("authenticates user keys without touching optional member tables", async () => {
     const user = persistedEntity(new User());
-    const key = Object.assign(persistedEntity(new UserApiKeyEntity()), {
+    const key = Object.assign(persistedEntity(new UserApiKey()), {
       user,
     });
     const em = {
@@ -296,7 +296,7 @@ describe("optional workspace behavior", () => {
     );
     await expect(service.validate("personal-key")).resolves.toMatchObject({
       user,
-      apiKey: key,
+      apiKey: { id: key.id, user },
     });
     expect(em.findOne).toHaveBeenCalledWith(
       ApiKey,
@@ -308,7 +308,7 @@ describe("optional workspace behavior", () => {
     expect(em.findOne).toHaveBeenCalledWith(User, user.id, { refresh: true });
     expect(em.nativeUpdate).toHaveBeenCalledTimes(1);
     em.findOne.mockResolvedValue(
-      Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
+      Object.assign(persistedEntity(new WorkspaceApiKey()), {
         member: persistedEntity(new WorkspaceMember()),
       }),
     );

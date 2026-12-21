@@ -5,8 +5,7 @@ import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { UserService } from "../../core/services/user.service.js";
-import { UserApiKey } from "../dtos/user-api-key.object.js";
-import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
 import { UserApiKeyRelationResolver } from "./user-api-key-relation.resolver.js";
 
 describe("UserApiKeyRelationResolver", () => {
@@ -29,29 +28,28 @@ describe("UserApiKeyRelationResolver", () => {
       getUser,
     } as unknown as UserService);
 
-    const entity = Object.assign(persistedEntity(new UserApiKeyEntity()), {
+    const entity = Object.assign(persistedEntity(new UserApiKey()), {
       user: ref(User, owner),
       permissions: ["user:read", "retired:grant"],
       createdByUser: ref(User, creator),
       lastModifiedByUser: ref(User, modifier),
       revokedByUser: ref(User, revoker),
     });
-    const view = new UserApiKey(entity);
 
     const returnType = new GraphQLEnumType({
       name: "UserApiKeyPermission",
       values: { READ: { value: "user:read" } },
     });
-    expect(resolver.permissions(view, { returnType })).toEqual(["user:read"]);
-    await expect(resolver.user(view)).resolves.toBe(owner);
-    await expect(resolver.createdBy(view)).resolves.toBe(creator);
-    await expect(resolver.lastModifiedBy(view)).resolves.toBe(modifier);
-    await expect(resolver.revokedBy(view)).resolves.toBe(revoker);
+    expect(resolver.permissions(entity, { returnType })).toEqual(["user:read"]);
+    await expect(resolver.user(entity)).resolves.toBe(owner);
+    await expect(resolver.createdBy(entity)).resolves.toBe(creator);
+    await expect(resolver.lastModifiedBy(entity)).resolves.toBe(modifier);
+    await expect(resolver.revokedBy(entity)).resolves.toBe(revoker);
     expect(getUser).toHaveBeenCalledTimes(4);
 
-    const emptyView = new UserApiKey();
-    await expect(resolver.createdBy(emptyView)).resolves.toBeNull();
-    await expect(resolver.lastModifiedBy(emptyView)).resolves.toBeNull();
-    await expect(resolver.revokedBy(emptyView)).resolves.toBeNull();
+    const emptyKey = new UserApiKey();
+    await expect(resolver.createdBy(emptyKey)).resolves.toBeNull();
+    await expect(resolver.lastModifiedBy(emptyKey)).resolves.toBeNull();
+    await expect(resolver.revokedBy(emptyKey)).resolves.toBeNull();
   });
 });

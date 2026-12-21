@@ -15,12 +15,11 @@ import {
 
 import { authorize } from "../../common/utils/authorize.util.js";
 import { copyIdentity } from "../../common/utils/copy-identity.util.js";
-import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import type { ApiKey } from "../entities/api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
@@ -28,6 +27,7 @@ import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { generateApiKey } from "../utils/generate-api-key.util.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { isCurrentApiKey } from "../utils/is-current-api-key.util.js";
+import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
 
 interface ApiKeyActorInput {
   user?: User | null;
@@ -45,6 +45,7 @@ export class ApiKeyService {
     private readonly em: EntityManager,
     private readonly authContextService: AuthContextService,
   ) {}
+
   /**
    * Prepares shared credential fields without choosing an owner or authorizing persistence.
    * @param options - Configuration for this operation.
@@ -142,7 +143,7 @@ export class ApiKeyService {
       const entityClass = apiKey.constructor as EntityClass<ApiKey>;
       const resolvedActor = this.resolveActor(apiKey, actor);
       updated.lastModifiedAt = lastModifiedAt;
-      if (apiKey instanceof WorkspaceApiKeyEntity) {
+      if (apiKey instanceof WorkspaceApiKey) {
         updated.lastModifiedByWorkspaceMember = resolvedActor.workspaceMember
           ? ref(WorkspaceMember, resolvedActor.workspaceMember)
           : null;
@@ -158,7 +159,7 @@ export class ApiKeyService {
         {
           ...data,
           lastModifiedAt,
-          ...(apiKey instanceof WorkspaceApiKeyEntity
+          ...(apiKey instanceof WorkspaceApiKey
             ? {
                 lastModifiedByWorkspaceMember:
                   resolvedActor.workspaceMember?.id ?? null,
@@ -170,12 +171,10 @@ export class ApiKeyService {
         },
       );
       if (!row) {
-        const persisted = await this.apiKeyRepository
-          .scoped(entityClass)
-          .findOne(
-            { id: apiKey.id },
-            { refresh: true, disableIdentityMap: true },
-          );
+        const persisted = await this.apiKeyRepository.findAfterConcurrentWrite(
+          entityClass,
+          apiKey.id,
+        );
         if (persisted?.revokedAt) {
           throw new BadRequestException("API key is revoked");
         }
@@ -207,7 +206,7 @@ export class ApiKeyService {
     const entityClass = apiKey.constructor as EntityClass<ApiKey>;
     const resolvedActor = this.resolveActor(apiKey, actor);
     const actorRefs =
-      apiKey instanceof WorkspaceApiKeyEntity
+      apiKey instanceof WorkspaceApiKey
         ? {
             revokedByWorkspaceMember: resolvedActor.workspaceMember
               ? ref(WorkspaceMember, resolvedActor.workspaceMember)
@@ -239,7 +238,7 @@ export class ApiKeyService {
       {
         revokedAt,
         lastModifiedAt: revokedAt,
-        ...(apiKey instanceof WorkspaceApiKeyEntity
+        ...(apiKey instanceof WorkspaceApiKey
           ? {
               revokedByWorkspaceMember:
                 resolvedActor.workspaceMember?.id ?? null,
@@ -255,12 +254,10 @@ export class ApiKeyService {
     if (row) {
       candidate.updatedAt = row.updatedAt;
     } else {
-      const persisted = await this.apiKeyRepository
-        .scoped(entityClass)
-        .findOne(
-          { id: apiKey.id },
-          { refresh: true, disableIdentityMap: true },
-        );
+      const persisted = await this.apiKeyRepository.findAfterConcurrentWrite(
+        entityClass,
+        apiKey.id,
+      );
       if (!persisted?.revokedAt) {
         throw new NotFoundException("API key not found");
       }
@@ -283,7 +280,7 @@ export class ApiKeyService {
     apiKey: ApiKeyRecord,
     actor?: ApiKeyActorInput,
   ): Required<ApiKeyActorInput> {
-    if (apiKey instanceof WorkspaceApiKeyEntity) {
+    if (apiKey instanceof WorkspaceApiKey) {
       const workspaceMember =
         actor?.workspaceMember !== undefined
           ? actor.workspaceMember
@@ -317,9 +314,7 @@ export class ApiKeyService {
     ) {
       this.authContextService.clear();
     } else {
-      const identity = omitCredentials(apiKey, ["key"]);
-      identity.permissions = [...apiKey.permissions];
-      this.authContextService.update({ apiKey: identity });
+      this.authContextService.update({ apiKey: omitApiKeyHash(apiKey) });
     }
   }
 

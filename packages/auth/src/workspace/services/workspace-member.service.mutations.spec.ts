@@ -14,7 +14,7 @@ import {
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
@@ -262,7 +262,7 @@ describe("WorkspaceMemberService", () => {
           if (workspaceKey) {
             RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
-              Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
+              Object.assign(persistedEntity(new WorkspaceApiKey()), {
                 member: { id: member.id, unwrap: () => member },
               }),
             );

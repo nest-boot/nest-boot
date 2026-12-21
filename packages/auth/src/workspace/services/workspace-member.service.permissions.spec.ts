@@ -17,8 +17,8 @@ import {
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
@@ -325,8 +325,8 @@ describe("permission management", () => {
                 ApiKey,
                 Object.assign(
                   key === "user"
-                    ? persistedEntity(new UserApiKeyEntity())
-                    : persistedEntity(new WorkspaceApiKeyEntity()),
+                    ? persistedEntity(new UserApiKey())
+                    : persistedEntity(new WorkspaceApiKey()),
                   {
                     user: key === "user" ? ref(User, user) : null,
                     permissions:
@@ -495,8 +495,8 @@ describe("permission management", () => {
                 ApiKey,
                 Object.assign(
                   scenario.key === "user"
-                    ? persistedEntity(new UserApiKeyEntity())
-                    : persistedEntity(new WorkspaceApiKeyEntity()),
+                    ? persistedEntity(new UserApiKey())
+                    : persistedEntity(new WorkspaceApiKey()),
                   {
                     user: scenario.key === "user" ? ref(User, user) : null,
                     member:

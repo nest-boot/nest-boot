@@ -7,13 +7,13 @@ import {
 } from "@mikro-orm/core";
 import { PgliteDriver } from "@mikro-orm/pglite";
 
-import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
-import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import {
   Account,
   ApiKey,
-  createBaseApiKeySchema,
+  createApiKeySchema,
   entities,
   Session,
   SystemAccount,
@@ -62,9 +62,9 @@ describe("built-in auth entity discovery", () => {
       expect(apiKeyMeta.inheritanceType).toBe("sti");
       expect(apiKeyMeta.discriminatorColumn).toBe("kind");
       expect(apiKeyMeta.discriminatorMap).toMatchObject({
-        user: UserApiKeyEntity,
-        workspace_member: WorkspaceApiKeyEntity,
-        system_account: SystemApiKeyEntity,
+        user: UserApiKey,
+        workspace_member: WorkspaceApiKey,
+        system_account: SystemApiKey,
       });
       for (const actorProp of [
         "createdByUser",
@@ -128,7 +128,7 @@ describe("built-in auth entity discovery", () => {
       await expect(
         em
           .persist(
-            em.create(UserApiKeyEntity, {
+            em.create(UserApiKey, {
               name: "Missing user owner",
               user: em.getReference(
                 User,
@@ -146,7 +146,7 @@ describe("built-in auth entity discovery", () => {
         email: "owner@example.test",
         emailVerified: true,
       });
-      const key = em.create(UserApiKeyEntity, {
+      const key = em.create(UserApiKey, {
         name: "Native hydration",
         user,
         key: "synthetic-test-hash",
@@ -160,15 +160,18 @@ describe("built-in auth entity discovery", () => {
       });
       expect(typeof reloaded.id).toBe("string");
       expect(reloaded.id).toBe(key.id);
-      expect(reloaded).toBeInstanceOf(UserApiKeyEntity);
+      expect(reloaded).toBeInstanceOf(UserApiKey);
+      expect(reloaded.key).toBe("synthetic-test-hash");
+      expect(reloaded.toObject()).not.toHaveProperty("key");
+      expect(JSON.stringify(reloaded)).not.toContain(reloaded.key);
       expect(Object.hasOwn(reloaded, "kind")).toBe(false);
       expect(Reflect.get(reloaded, "kind")).toBeUndefined();
       expect(reloaded.user?.id).toBe(user.id);
       expect(
-        await em.findOne(WorkspaceApiKeyEntity, key.id, { refresh: true }),
+        await em.findOne(WorkspaceApiKey, key.id, { refresh: true }),
       ).toBeNull();
       expect(
-        await em.findOne(SystemApiKeyEntity, key.id, { refresh: true }),
+        await em.findOne(SystemApiKey, key.id, { refresh: true }),
       ).toBeNull();
 
       await em.nativeDelete(User, user.id);
@@ -187,13 +190,12 @@ describe("built-in auth entity discovery", () => {
         Account,
         Session,
         Verification,
-        createBaseApiKeySchema({
+        createApiKeySchema({
           user: true,
           workspace: false,
           system: false,
         }),
-        ApiKey,
-        UserApiKeyEntity,
+        UserApiKey,
       ],
     });
     try {
@@ -216,7 +218,7 @@ describe("built-in auth entity discovery", () => {
         email: "user-only@example.test",
         emailVerified: true,
       });
-      const key = em.create(UserApiKeyEntity, {
+      const key = em.create(UserApiKey, {
         name: "User-only key",
         user,
         key: randomUUID(),
@@ -263,13 +265,12 @@ describe("built-in auth entity discovery", () => {
           Account,
           Session,
           Verification,
-          createBaseApiKeySchema({
+          createApiKeySchema({
             user: true,
             workspace: false,
             system: false,
           }),
-          ApiKey,
-          UserApiKeyEntity,
+          UserApiKey,
         ],
       });
       try {
@@ -283,7 +284,7 @@ describe("built-in auth entity discovery", () => {
           email: "custom-naming@example.test",
           emailVerified: true,
         });
-        const key = em.create(UserApiKeyEntity, {
+        const key = em.create(UserApiKey, {
           name: "Custom naming key",
           user,
           key: randomUUID(),
@@ -296,7 +297,7 @@ describe("built-in auth entity discovery", () => {
         await expect(
           em
             .persist(
-              em.create(UserApiKeyEntity, {
+              em.create(UserApiKey, {
                 name: "Invalid owner under custom naming",
                 user: em.getReference(
                   User,

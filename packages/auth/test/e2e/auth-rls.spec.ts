@@ -8,7 +8,7 @@ import { ForbiddenException } from "@nestjs/common";
 import type { Request } from "express";
 
 import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
-import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
 import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
 import { createAuthInstance } from "../../src/core/utils/create-auth-instance.util.js";
@@ -192,7 +192,7 @@ describe("Auth services and native RLS boundaries", () => {
         stageIdentity({
           user: signedIn.user,
           session: null,
-          apiKey: Object.assign(new UserApiKeyEntity(), {
+          apiKey: Object.assign(new UserApiKey(), {
             user: signedIn.user,
             permissions: [],
           }),

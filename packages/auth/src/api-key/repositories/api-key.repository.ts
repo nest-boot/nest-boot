@@ -7,12 +7,17 @@ import { ApiKey } from "../entities/api-key.entity.js";
 @Repository(ApiKey, { autoLoadEntity: false })
 export class ApiKeyRepository extends EntityRepository<ApiKey> {
   /**
-   * @template Key - Concrete STI subtype.
-   * @param entity - Credential class for the requested scope.
-   * @returns Repository bound to the current request or transaction.
+   * Reads the current state of the same subtype after a conditional write missed.
+   * @param entity - Credential subtype targeted by the write.
+   * @param id - Identifier of the credential.
+   * @returns The fresh credential or null when it is no longer visible.
    */
-  scoped<Key extends ApiKey>(entity: EntityClass<Key>): EntityRepository<Key> {
-    return new EntityRepository(this.getEntityManager(), entity);
+  async findAfterConcurrentWrite(entity: EntityClass<ApiKey>, id: string) {
+    return await this.getEntityManager().findOne(
+      entity,
+      { id },
+      { refresh: true, disableIdentityMap: true },
+    );
   }
 
   async updateReturningTimestamp(

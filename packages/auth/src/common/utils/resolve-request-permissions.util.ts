@@ -1,6 +1,6 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { SystemApiKeyEntity } from "../../api-key/entities/system-api-key.entity.js";
+import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
@@ -42,7 +42,7 @@ export function resolveRequestPermissions(
   const credentialPermissions = Array.isArray(credential?.permissions)
     ? credential.permissions
     : [];
-  if (credential instanceof SystemApiKeyEntity) {
+  if (credential instanceof SystemApiKey) {
     const account = credential.systemAccount?.unwrap();
     const allowed = resolveApiKeyPermissionCatalog(
       options,

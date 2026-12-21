@@ -1,7 +1,7 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261221045844 extends Migration {
-  override name = 'Migration20261221045844';
+export class Migration20261221053717 extends Migration {
+  override name = 'Migration20261221053717';
 
   override up(): void | Promise<void> {
     this.addSql(
@@ -455,7 +455,10 @@ export class Migration20261221045844 extends Migration {
     );
 
     this.addSql(
-      `create table "api_key" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_user_id" uuid null, "last_modified_by_user_id" uuid null, "revoked_by_user_id" uuid null, "created_by_workspace_member_id" uuid null, "last_modified_by_workspace_member_id" uuid null, "revoked_by_workspace_member_id" uuid null, "name" varchar(255) not null, "searchable_name" tsvector null, "start" varchar(255) null, "prefix" varchar(255) null, "key" text not null, "last_modified_at" timestamptz(3) null, "revoked_at" timestamptz(3) null, "permissions" text[] not null default '{}', "last_used_at" timestamptz(3) null, "expires_at" timestamptz(3) null, "kind" text not null, "user_id" uuid null, "member_id" uuid null, "system_account_id" uuid null, primary key ("id"));`,
+      `create table "api_key" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "name" varchar(255) not null, "searchable_name" tsvector null, "start" varchar(255) null, "prefix" varchar(255) null, "key" text not null, "last_modified_at" timestamptz(3) null, "revoked_at" timestamptz(3) null, "permissions" text[] not null default '{}', "last_used_at" timestamptz(3) null, "expires_at" timestamptz(3) null, "created_by_user_id" uuid null, "last_modified_by_user_id" uuid null, "revoked_by_user_id" uuid null, "created_by_workspace_member_id" uuid null, "last_modified_by_workspace_member_id" uuid null, "revoked_by_workspace_member_id" uuid null, "kind" text not null, "user_id" uuid null, "member_id" uuid null, "system_account_id" uuid null, primary key ("id"));`,
+    );
+    this.addSql(
+      `alter table "api_key" add constraint "api_key_key_unique" unique ("key");`,
     );
     this.addSql(
       `create index "api_key_created_by_user_id_index" on "api_key" ("created_by_user_id");`,
@@ -474,9 +477,6 @@ export class Migration20261221045844 extends Migration {
     );
     this.addSql(
       `create index "api_key_revoked_by_workspace_member_id_index" on "api_key" ("revoked_by_workspace_member_id");`,
-    );
-    this.addSql(
-      `alter table "api_key" add constraint "api_key_key_unique" unique ("key");`,
     );
     this.addSql(`create index "api_key_kind_index" on "api_key" ("kind");`);
     this.addSql(
@@ -1336,16 +1336,16 @@ export class Migration20261221045844 extends Migration {
       `alter table "api_key" add constraint "api_key_system_account_id_foreign" foreign key ("system_account_id") references "system_account" ("id") on delete cascade;`,
     );
     this.addSql(
-      `alter table "api_key" add constraint "api_key_owner_check" check (num_nonnulls("user_id", "member_id", "system_account_id") = 1 and (("kind" = 'user' and "user_id" is not null) or ("kind" = 'workspace_member' and "member_id" is not null) or ("kind" = 'system_account' and "system_account_id" is not null)));`,
-    );
-    this.addSql(
-      `alter table "api_key" add constraint "api_key_actor_scope_check" check (("kind" = 'workspace_member' and "created_by_user_id" is null and "last_modified_by_user_id" is null and "revoked_by_user_id" is null) or ("kind" <> 'workspace_member' and "created_by_workspace_member_id" is null and "last_modified_by_workspace_member_id" is null and "revoked_by_workspace_member_id" is null));`,
-    );
-    this.addSql(
       `alter table "api_key" add constraint "api_key_last_modified_by_check" check ("last_modified_at" is not null or ("last_modified_by_user_id" is null and "last_modified_by_workspace_member_id" is null));`,
     );
     this.addSql(
       `alter table "api_key" add constraint "api_key_revoked_by_check" check ("revoked_at" is not null or ("revoked_by_user_id" is null and "revoked_by_workspace_member_id" is null));`,
+    );
+    this.addSql(
+      `alter table "api_key" add constraint "api_key_owner_check" check (num_nonnulls("user_id", "member_id", "system_account_id") = 1 and (("kind" = 'user' and "user_id" is not null) or ("kind" = 'workspace_member' and "member_id" is not null) or ("kind" = 'system_account' and "system_account_id" is not null)));`,
+    );
+    this.addSql(
+      `alter table "api_key" add constraint "api_key_actor_scope_check" check (("kind" = 'workspace_member' and "created_by_user_id" is null and "last_modified_by_user_id" is null and "revoked_by_user_id" is null) or ("kind" <> 'workspace_member' and "created_by_workspace_member_id" is null and "last_modified_by_workspace_member_id" is null and "revoked_by_workspace_member_id" is null));`,
     );
     this.addSql(
       `alter table "api_key" add constraint "api_key_kind_check" check ("kind" in ('system_account', 'user', 'workspace_member'));`,

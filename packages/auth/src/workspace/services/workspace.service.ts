@@ -22,7 +22,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { SystemApiKeyEntity } from "../../api-key/entities/system-api-key.entity.js";
+import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
@@ -235,7 +235,7 @@ export class WorkspaceService {
     }
     if (workspace) {
       authorize(
-        getCurrentAccessCredential() instanceof SystemApiKeyEntity
+        getCurrentAccessCredential() instanceof SystemApiKey
           ? "read-any"
           : "read",
         workspace,

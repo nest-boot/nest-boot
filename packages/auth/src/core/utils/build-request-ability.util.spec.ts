@@ -3,14 +3,11 @@ import { RequestContext } from "@nest-boot/request-context";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
-import { SystemApiKey } from "../../api-key/dtos/system-api-key.object.js";
-import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
-import { SystemApiKeyEntity } from "../../api-key/entities/system-api-key.entity.js";
-import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import { serializeAbilityRules } from "../../common/utils/serialize-ability-rules.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
@@ -26,7 +23,7 @@ describe("framework-owned request abilities", () => {
       const account = Object.assign(new SystemAccount(), {
         permissions: ["workspace:update-any"],
       });
-      const apiKey = Object.assign(new SystemApiKeyEntity(), {
+      const apiKey = Object.assign(new SystemApiKey(), {
         systemAccount: {
           id: account.id,
           unwrap: () => account,
@@ -131,7 +128,7 @@ describe("framework-owned request abilities", () => {
       user,
       workspace,
       member,
-      apiKey: Object.assign(new UserApiKeyEntity(), {
+      apiKey: Object.assign(new UserApiKey(), {
         user,
         permissions: ["user:read", "workspace:update"],
       }),
@@ -160,7 +157,7 @@ describe("framework-owned request abilities", () => {
         roles: ["member"],
         permissions: ["workspace:update"],
       });
-      const apiKey = Object.assign(new WorkspaceApiKeyEntity(), {
+      const apiKey = Object.assign(new WorkspaceApiKey(), {
         member,
         permissions: ["workspace:read", "workspace:update", "workspace:delete"],
       });
@@ -211,7 +208,7 @@ describe("framework-owned request abilities", () => {
       ability.can("read", subject("Article", { authorId: "me", hidden: true })),
     ).toBe(false);
     stageIdentity({
-      apiKey: Object.assign(new UserApiKeyEntity(), {
+      apiKey: Object.assign(new UserApiKey(), {
         user: new User(),
         permissions: [],
       }),
@@ -259,10 +256,10 @@ describe("framework-owned request abilities", () => {
       });
       const key = Object.assign(
         KeyType === UserApiKey
-          ? new UserApiKeyEntity()
+          ? new UserApiKey()
           : KeyType === WorkspaceApiKey
-            ? new WorkspaceApiKeyEntity()
-            : new SystemApiKeyEntity(),
+            ? new WorkspaceApiKey()
+            : new SystemApiKey(),
         {
           permissions: [readPermission, "user:update"],
           ...(KeyType === UserApiKey

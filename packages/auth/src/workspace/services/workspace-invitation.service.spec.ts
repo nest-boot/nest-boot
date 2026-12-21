@@ -16,7 +16,7 @@ import {
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
@@ -571,7 +571,7 @@ describe("read authorization", () => {
           if (scenario.key) {
             RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
-              Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
+              Object.assign(persistedEntity(new WorkspaceApiKey()), {
                 user: null,
                 workspace: ref(Workspace, workspace),
               }),

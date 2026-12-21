@@ -23,26 +23,26 @@ import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemApiKeyConnection } from "../dtos/system-api-key.connection.js";
-import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import type { SystemApiKeyPermissionOption } from "../dtos/system-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
+import { SystemApiKey } from "../entities/system-api-key.entity.js";
 import type { CreateSystemApiKeyOptions } from "../interfaces/create-system-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
-import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import { SystemAccountRepository } from "../repositories/system-account.repository.js";
+import { SystemApiKeyRepository } from "../repositories/system-api-key.repository.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
+import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
 import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
-import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 import { ApiKeyService } from "./api-key.service.js";
 
 /** Human-administrator management of credentials owned by independent system accounts. */
 @Injectable()
 export class SystemApiKeyService {
   constructor(
-    private readonly apiKeyRepository: ApiKeyRepository,
+    private readonly systemApiKeyRepository: SystemApiKeyRepository,
     private readonly systemAccountRepository: SystemAccountRepository,
     private readonly em: EntityManager,
     @Inject(MODULE_OPTIONS_TOKEN)
@@ -70,10 +70,11 @@ export class SystemApiKeyService {
     return await runAuthQuery(this.em, async () => {
       let accountId = systemAccountId;
       if (apiKeyId) {
-        const key = await this.apiKeyRepository
-          .scoped(SystemApiKeyEntity)
-          .findOne({ id: apiKeyId }, { refresh: true, exclude: ["key"] });
-        if (!(key instanceof SystemApiKeyEntity)) {
+        const key = await this.systemApiKeyRepository.findOne(
+          { id: apiKeyId },
+          { refresh: true, exclude: ["key"] },
+        );
+        if (!(key instanceof SystemApiKey)) {
           throw new NotFoundException("System account API key not found");
         }
         authorize("read", key);
@@ -108,17 +109,20 @@ export class SystemApiKeyService {
    * @param id - Identifier of the target record.
    * @returns Credential metadata, or null when it is unavailable.
    */
-  async getSystemApiKey(id: string): Promise<SystemApiKey | null> {
+  async getSystemApiKey(
+    id: string,
+  ): Promise<ApiKeyRecord<SystemApiKey> | null> {
     this.assertAccess("read");
     return await runAuthQuery(this.em, async () => {
-      const key = await this.apiKeyRepository
-        .scoped(SystemApiKeyEntity)
-        .findOne({ id }, { refresh: true, exclude: ["key"] });
-      if (!(key instanceof SystemApiKeyEntity)) {
+      const key = await this.systemApiKeyRepository.findOne(
+        { id },
+        { refresh: true, exclude: ["key"] },
+      );
+      if (!(key instanceof SystemApiKey)) {
         return null;
       }
       authorize("read", key);
-      return toApiKeyView(key);
+      return omitApiKeyHash(key);
     });
   }
 
@@ -131,7 +135,7 @@ export class SystemApiKeyService {
   async getSystemApiKeyConnection(
     systemAccountId: string | undefined,
     args: ConnectionArgsInterface<ApiKey>,
-  ): Promise<ConnectionResult<SystemApiKey>> {
+  ): Promise<ConnectionResult<ApiKeyRecord<SystemApiKey>>> {
     this.assertAccess("read");
     return await runAuthQuery(this.em, async (em) => {
       const page = await new ConnectionManager(em as SqlEntityManager).find(
@@ -153,10 +157,10 @@ export class SystemApiKeyService {
       return {
         ...page,
         edges: page.edges.map((edge) => {
-          if (!(edge.node instanceof SystemApiKeyEntity)) {
+          if (!(edge.node instanceof SystemApiKey)) {
             throw new Error("Unexpected API key subtype");
           }
-          return { ...edge, node: toApiKeyView(edge.node) };
+          return { ...edge, node: omitApiKeyHash(edge.node) };
         }),
       };
     });
@@ -205,18 +209,16 @@ export class SystemApiKeyService {
           );
           const actorRef = ref(User, user);
           const now = new Date();
-          const entity = this.apiKeyRepository
-            .scoped(SystemApiKeyEntity)
-            .create({
-              ...data,
-              systemAccount: account,
-              createdByUser: actorRef,
-              lastModifiedAt: now,
-              lastModifiedByUser: actorRef,
-            });
+          const entity = this.systemApiKeyRepository.create({
+            ...data,
+            systemAccount: account,
+            createdByUser: actorRef,
+            lastModifiedAt: now,
+            lastModifiedByUser: actorRef,
+          });
           this.apiKeyService.authorizeCreation(entity, input);
           await tx.persist(entity).flush();
-          return { apiKey, entity: toApiKeyView(entity) };
+          return { apiKey, entity: omitApiKeyHash(entity) };
         },
         { clear: true },
       ),
@@ -232,7 +234,7 @@ export class SystemApiKeyService {
   async updateSystemApiKey(
     id: string,
     input: UpdateApiKeyOptions,
-  ): Promise<SystemApiKey> {
+  ): Promise<ApiKeyRecord<SystemApiKey>> {
     const user = this.assertAccess("write");
     const permissions =
       input.permissions === undefined
@@ -248,12 +250,10 @@ export class SystemApiKeyService {
     return await runAuthQuery(this.em, (em) =>
       em.transactional(
         async () => {
-          const located = await this.apiKeyRepository
-            .scoped(SystemApiKeyEntity)
-            .findOne(
-              { id },
-              { refresh: true, fields: ["id", "systemAccount"] },
-            );
+          const located = await this.systemApiKeyRepository.findOne(
+            { id },
+            { refresh: true, fields: ["id", "systemAccount"] },
+          );
           if (!located?.systemAccount) {
             throw new NotFoundException("System account API key not found");
           }
@@ -269,13 +269,11 @@ export class SystemApiKeyService {
           }
           // Lock owners before keys, matching account deletion, then read current grants.
           // A key loaded before the account lock can contain an obsolete delegation ceiling.
-          const key = await this.apiKeyRepository
-            .scoped(SystemApiKeyEntity)
-            .findOne(
-              { id, systemAccount: account },
-              { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
-            );
-          if (!(key instanceof SystemApiKeyEntity)) {
+          const key = await this.systemApiKeyRepository.findOne(
+            { id, systemAccount: account },
+            { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+          );
+          if (!(key instanceof SystemApiKey)) {
             throw new NotFoundException("System account API key not found");
           }
           authorize("write", key);
@@ -303,7 +301,7 @@ export class SystemApiKeyService {
             permissions,
             { user },
           );
-          return toApiKeyView(updated);
+          return omitApiKeyHash(updated);
         },
         { clear: true },
       ),
@@ -315,17 +313,18 @@ export class SystemApiKeyService {
    * @param id - Identifier of the credential.
    * @returns Revoked credential metadata with its revocation timestamp.
    */
-  async revokeSystemApiKey(id: string): Promise<SystemApiKey> {
+  async revokeSystemApiKey(id: string): Promise<ApiKeyRecord<SystemApiKey>> {
     const user = this.assertAccess("write");
     return await runAuthQuery(this.em, async () => {
-      const key = await this.apiKeyRepository
-        .scoped(SystemApiKeyEntity)
-        .findOne({ id }, { refresh: true });
-      if (!(key instanceof SystemApiKeyEntity)) {
+      const key = await this.systemApiKeyRepository.findOne(
+        { id },
+        { refresh: true },
+      );
+      if (!(key instanceof SystemApiKey)) {
         throw new NotFoundException("System account API key not found");
       }
       authorize("write", key);
-      return toApiKeyView(await this.apiKeyService.revoke(key, { user }));
+      return omitApiKeyHash(await this.apiKeyService.revoke(key, { user }));
     });
   }
 

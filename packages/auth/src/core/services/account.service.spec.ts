@@ -5,7 +5,7 @@ import { ForbiddenException } from "@nestjs/common";
 
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AccountConnection } from "../dtos/account.connection.js";
 import { Account } from "../entities/account.entity.js";
@@ -83,7 +83,7 @@ describe("AccountService", () => {
             if (identity === "api-key") {
               RequestContext.set<ApiKeyRecord | null>(
                 ApiKey,
-                new WorkspaceApiKeyEntity(),
+                new WorkspaceApiKey(),
               );
             }
             await check();

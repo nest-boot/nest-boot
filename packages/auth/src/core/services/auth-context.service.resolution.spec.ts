@@ -11,10 +11,9 @@ import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-featur
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
-import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
-import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { serializeAbilityRules } from "../../common/utils/serialize-ability-rules.util.js";
@@ -54,13 +53,10 @@ describe("unified request abilities", () => {
           const current = identity();
           current.member.roles = [];
           current.member.permissions = ["workspace-member:read"];
-          const apiKey = Object.assign(
-            persistedEntity(new WorkspaceApiKeyEntity()),
-            {
-              member: ref(WorkspaceMember, current.member),
-              permissions: ["workspace-member:read", "workspace-member:write"],
-            },
-          );
+          const apiKey = Object.assign(persistedEntity(new WorkspaceApiKey()), {
+            member: ref(WorkspaceMember, current.member),
+            permissions: ["workspace-member:read", "workspace-member:write"],
+          });
           stageIdentity({ ...current, apiKey });
           expect(
             buildRequestAbility(
@@ -351,7 +347,7 @@ describe("unified request abilities", () => {
       },
     );
 
-    it.each([UserApiKeyEntity, WorkspaceApiKeyEntity])(
+    it.each([UserApiKey, WorkspaceApiKey])(
       "bounds combined rules by %s credentials",
       async (Entity) => {
         await RequestContext.run(
@@ -359,7 +355,7 @@ describe("unified request abilities", () => {
             const current = identity();
             const apiKey = Object.assign(persistedEntity(new Entity()), {
               permissions: ["workspace-member:read"],
-              ...(Entity === UserApiKeyEntity
+              ...(Entity === UserApiKey
                 ? { user: ref(User, current.user) }
                 : { member: ref(WorkspaceMember, current.member) }),
             });
@@ -374,7 +370,7 @@ describe("unified request abilities", () => {
             expect(ability.can("read", User)).toBe(false);
             expect(ability.can("read", current.member)).toBe(true);
             expect(ability.can("write", current.member)).toBe(false);
-            if (Entity === WorkspaceApiKeyEntity) {
+            if (Entity === WorkspaceApiKey) {
               expect(configure.mock.calls[0][0]).toMatchObject({
                 user: null,
                 member: current.member,
@@ -470,7 +466,7 @@ describe("session transitions and profile reloads", () => {
     await service.revalidateSession();
     await RequestContext.run(
       async () => {
-        const apiKey = persistedEntity(new UserApiKeyEntity());
+        const apiKey = persistedEntity(new UserApiKey());
         RequestContext.set<ApiKeyRecord | null>(ApiKey, apiKey);
         await service.revalidateSession();
         expect(RequestContext.get(ApiKey)).toBe(apiKey);
@@ -650,7 +646,7 @@ describe("session transitions and profile reloads", () => {
         );
         RequestContext.set<ApiKeyRecord | null>(
           ApiKey,
-          persistedEntity(new WorkspaceApiKeyEntity()),
+          persistedEntity(new WorkspaceApiKey()),
         );
         RequestContext.set(
           AuthAbility,
@@ -687,7 +683,7 @@ describe("session transitions and profile reloads", () => {
       name: "New name",
       permissions: ["user:read", "user:delete"],
     });
-    const key = Object.assign(persistedEntity(new UserApiKeyEntity()), {
+    const key = Object.assign(persistedEntity(new UserApiKey()), {
       permissions: ["user:read"],
     });
     const findOne = vi.fn().mockResolvedValue(user);
@@ -770,7 +766,7 @@ describe("session transitions and profile reloads", () => {
         RequestContext.set(User, persistedEntity(new User()));
         RequestContext.set<ApiKeyRecord | null>(
           ApiKey,
-          persistedEntity(new WorkspaceApiKeyEntity()),
+          persistedEntity(new WorkspaceApiKey()),
         );
         RequestContext.set(
           SELECTED_WORKSPACE,
