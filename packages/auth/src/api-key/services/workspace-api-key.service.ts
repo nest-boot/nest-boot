@@ -158,7 +158,7 @@ export class WorkspaceApiKeyService {
       populate: ["member"],
       exclude: ["key"],
     });
-    return authorizeApiKeyConnection(connection, "workspace_member");
+    return authorizeApiKeyConnection(connection, WorkspaceApiKey);
   }
 
   /**
@@ -337,7 +337,10 @@ export class WorkspaceApiKeyService {
       },
       { populate: ["member"], exclude: ["key"] },
     );
-    if (apiKey?.kind !== "workspace_member") {
+    if (
+      !(apiKey instanceof WorkspaceApiKey) ||
+      apiKey.kind !== "workspace_member"
+    ) {
       return null;
     }
     if (apiKey.member) {
@@ -362,7 +365,10 @@ export class WorkspaceApiKeyService {
         refresh: true,
       },
     );
-    if (apiKey?.kind !== "workspace_member") {
+    if (
+      !(apiKey instanceof WorkspaceApiKey) ||
+      apiKey.kind !== "workspace_member"
+    ) {
       throw new NotFoundException("API key not found");
     }
     if (apiKey.member) {

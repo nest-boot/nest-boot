@@ -5,7 +5,9 @@ import { ForbiddenException } from "@nestjs/common";
 import {
   apiKeyTest,
   createService,
+  createTestApiKey,
   createTestUser,
+  createTestWorkspace,
 } from "../../../test/fixtures/api-key-service.fixture.js";
 import { createTestApiKeyService } from "../../../test/fixtures/auth-context.fixture.js";
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
@@ -342,6 +344,46 @@ for (const operation of ["update", "revoke"] as const) {
       expect(record.name).toBe("Original");
       expect(getCurrentApiKey()).toBe(identity);
       expect(RequestContext.get(User)).toBe(user);
+    },
+  );
+}
+
+for (const mismatch of ["class", "kind"]) {
+  apiKeyTest(
+    `rejects a mismatched ${mismatch} before reading or modifying scoped keys`,
+    async () => {
+      const { em, service, writeQuery } = createService();
+      const user = createTestUser();
+      const workspace = createTestWorkspace();
+      const personal = Object.assign(persistedEntity(new UserApiKey()), {
+        user: ref(User, user),
+      });
+      const member = createTestApiKey();
+
+      if (mismatch === "class") {
+        Object.setPrototypeOf(personal, WorkspaceApiKey.prototype);
+        Object.setPrototypeOf(member, UserApiKey.prototype);
+      } else {
+        Object.assign(personal, { kind: "workspace_member" });
+        Object.assign(member, { kind: "user" });
+      }
+
+      em.findOne.mockResolvedValue(personal);
+      await expect(
+        service.getUserApiKey(personal.id, user),
+      ).resolves.toBeNull();
+      await expect(service.revokeUserApiKey(personal.id)).rejects.toThrow(
+        "API key not found",
+      );
+
+      em.findOne.mockResolvedValue(member);
+      await expect(
+        service.getWorkspaceApiKey(member.id, workspace),
+      ).resolves.toBeNull();
+      await expect(service.revokeWorkspaceApiKey(member.id)).rejects.toThrow(
+        "API key not found",
+      );
+      expect(writeQuery.execute).not.toHaveBeenCalled();
     },
   );
 }

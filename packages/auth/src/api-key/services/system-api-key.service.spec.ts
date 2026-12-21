@@ -20,6 +20,7 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKey } from "../entities/system-api-key.entity.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
 import { SystemApiKeyService } from "./system-api-key.service.js";
 
 /**
@@ -28,7 +29,7 @@ import { SystemApiKeyService } from "./system-api-key.service.js";
  * @returns Services and persistence mocks for a credential creation request.
  */
 function fixture(field: string) {
-  const { em, authorization } = createService();
+  const { em, authorization, writeQuery } = createService();
   authorization.authorize.mockRestore();
   const user = Object.assign(createTestUser(), { roles: ["admin"] });
   RequestContext.set(User, user);
@@ -50,6 +51,7 @@ function fixture(field: string) {
   em.findOne.mockResolvedValue(account);
   return {
     em,
+    writeQuery,
     account,
     service: new SystemApiKeyService(
       testRepositories(em).systemApiKey,
@@ -132,3 +134,62 @@ apiKeyTest(
     ).rejects.toThrow(new NotFoundException("System account not found"));
   },
 );
+
+/**
+ * Provides a stored credential and its owning account for scoped lookups.
+ * @returns The entity, system key service and write mock.
+ */
+function existingKeyFixture() {
+  const { em, account, service, writeQuery } = fixture("prefix");
+  const key = Object.assign(persistedEntity(new SystemApiKey()), {
+    systemAccount: ref(SystemAccount, account),
+    name: "System key",
+    permissions: ["user:read"],
+    revokedAt: null,
+  });
+  em.findOne.mockImplementation((entity: unknown) =>
+    Promise.resolve(entity === SystemApiKey ? key : account),
+  );
+  return { key, service, writeQuery };
+}
+
+apiKeyTest("reads, renames and revokes a stored system key", async () => {
+  const { key, service, writeQuery } = existingKeyFixture();
+  await expect(service.getSystemApiKey(key.id)).resolves.toMatchObject({
+    id: key.id,
+    kind: "system_account",
+    name: key.name,
+  });
+  await expect(
+    service.updateSystemApiKey(key.id, { name: "Renamed" }),
+  ).resolves.toMatchObject({ id: key.id, name: "Renamed" });
+  await expect(service.revokeSystemApiKey(key.id)).resolves.toMatchObject({
+    id: key.id,
+    revokedAt: expect.any(Date),
+  });
+  expect(writeQuery.execute).toHaveBeenCalledTimes(2);
+});
+
+for (const mismatch of ["class", "kind"]) {
+  apiKeyTest(
+    `rejects a mismatched ${mismatch} before reading or modifying system keys`,
+    async () => {
+      const { key, service, writeQuery } = existingKeyFixture();
+      if (mismatch === "class") {
+        Object.setPrototypeOf(key, UserApiKey.prototype);
+      } else {
+        Object.assign(key, { kind: "user" });
+      }
+      const missing = new NotFoundException("System account API key not found");
+      await expect(service.getSystemApiKey(key.id)).resolves.toBeNull();
+      await expect(
+        service.getSystemApiKeyPermissions(undefined, key.id),
+      ).rejects.toThrow(missing);
+      await expect(
+        service.updateSystemApiKey(key.id, { name: "Renamed" }),
+      ).rejects.toThrow(missing);
+      await expect(service.revokeSystemApiKey(key.id)).rejects.toThrow(missing);
+      expect(writeQuery.execute).not.toHaveBeenCalled();
+    },
+  );
+}

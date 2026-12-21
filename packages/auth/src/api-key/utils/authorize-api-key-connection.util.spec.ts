@@ -38,7 +38,7 @@ it("rejects the whole page for any denied record and preserves order and cursors
             }),
           }));
           const read = () =>
-            authorizeApiKeyConnection({ edges, pageInfo }, "user");
+            authorizeApiKeyConnection({ edges, pageInfo }, UserApiKey);
           if (revoked.includes(true)) {
             expect(read).toThrow(ForbiddenException);
           } else {
@@ -70,13 +70,16 @@ it("rejects a foreign subtype even when the caller can read both scopes", async 
         AuthAbility,
         new AuthAbility([{ action: "read", subject: "all" }]),
       );
-      const page = {
-        edges: [{ cursor: "cursor", node: new WorkspaceApiKey() }],
-        pageInfo,
-      };
-      expect(() => authorizeApiKeyConnection(page, "user")).toThrow(
-        "Unexpected API key subtype",
-      );
+      const wrongClass = new WorkspaceApiKey();
+      const wrongKind = new UserApiKey();
+      Object.assign(wrongClass, { kind: "user" });
+      Object.assign(wrongKind, { kind: "workspace_member" });
+      for (const node of [new WorkspaceApiKey(), wrongClass, wrongKind]) {
+        const page = { edges: [{ cursor: "cursor", node }], pageInfo };
+        expect(() => authorizeApiKeyConnection(page, UserApiKey)).toThrow(
+          "Unexpected API key subtype",
+        );
+      }
     },
     { type: "test" },
   );
@@ -97,10 +100,10 @@ it("evaluates conditions on the loaded entity before projecting public metadata"
       );
       const node = Object.assign(new UserApiKey(), { visible: true });
       const page = { edges: [{ cursor: "first", node }], pageInfo };
-      const result = authorizeApiKeyConnection(page, "user");
+      const result = authorizeApiKeyConnection(page, UserApiKey);
       expect(result.edges[0].node).not.toHaveProperty("visible");
       node.visible = false;
-      expect(() => authorizeApiKeyConnection(page, "user")).toThrow(
+      expect(() => authorizeApiKeyConnection(page, UserApiKey)).toThrow(
         ForbiddenException,
       );
     },

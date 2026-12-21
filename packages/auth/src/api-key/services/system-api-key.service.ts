@@ -75,7 +75,7 @@ export class SystemApiKeyService {
           { id: apiKeyId },
           { refresh: true, exclude: ["key"] },
         );
-        if (key?.kind !== "system_account") {
+        if (!(key instanceof SystemApiKey) || key.kind !== "system_account") {
           throw new NotFoundException("System account API key not found");
         }
         authorize("read", key);
@@ -119,7 +119,7 @@ export class SystemApiKeyService {
         { id },
         { refresh: true, exclude: ["key"] },
       );
-      if (key?.kind !== "system_account") {
+      if (!(key instanceof SystemApiKey) || key.kind !== "system_account") {
         return null;
       }
       authorize("read", key);
@@ -152,7 +152,7 @@ export class SystemApiKeyService {
           exclude: ["key"],
         },
       );
-      return authorizeApiKeyConnection(page, "system_account");
+      return authorizeApiKeyConnection(page, SystemApiKey);
     });
   }
 
@@ -263,7 +263,7 @@ export class SystemApiKeyService {
             { id, systemAccount: account },
             { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
           );
-          if (key?.kind !== "system_account") {
+          if (!(key instanceof SystemApiKey) || key.kind !== "system_account") {
             throw new NotFoundException("System account API key not found");
           }
           authorize("write", key);
@@ -310,7 +310,7 @@ export class SystemApiKeyService {
         { id },
         { refresh: true },
       );
-      if (key?.kind !== "system_account") {
+      if (!(key instanceof SystemApiKey) || key.kind !== "system_account") {
         throw new NotFoundException("System account API key not found");
       }
       authorize("write", key);
