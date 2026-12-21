@@ -1,6 +1,6 @@
 # @nest-boot/eslint
 
-Shared ESLint v9 flat configurations and custom convention rules for Nest Boot applications and libraries.
+Shared ESLint v10 flat configurations and custom convention rules for Nest Boot applications and libraries.
 
 ## Installation & Usage
 
@@ -91,7 +91,7 @@ export default defineConfig([
 
 ### 3. Configure Individual Rules Selectively
 
-The default export of `@nest-boot/eslint` is a standard ESLint v9 plugin object (`{ meta, rules, configs }`) that can be registered under the `"nest-boot"` namespace:
+The default export of `@nest-boot/eslint` is a standard ESLint v10 plugin object (`{ meta, rules, configs }`) that can be registered under the `"nest-boot"` namespace:
 
 ```js
 import nestBoot from "@nest-boot/eslint";

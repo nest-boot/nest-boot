@@ -51,7 +51,9 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
         exception when duplicate_object or unique_violation then null; end $$`);
       }
       await orm.schema.create();
-      expect(await orm.schema.getUpdateSchemaSQL({ wrap: false })).toBe("");
+      expect(await orm.schema.getUpdateSchemaSQL({ schema, wrap: false })).toBe(
+        "",
+      );
       const workspace = em.create(Workspace, { name: "Reports" });
       const destination = em.create(Workspace, { name: "Destination" });
       const owner = em.create(Report, { workspace });
@@ -171,12 +173,15 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
         try {
           const next = app.get(MikroORM);
           const tx = next.em.fork() as SqlEntityManager;
-          const sql = await next.schema.getUpdateSchemaSQL({ wrap: false });
+          const sql = await next.schema.getUpdateSchemaSQL({
+            schema,
+            wrap: false,
+          });
           expect(sql).not.toMatch(/file_usage|create view|drop view/i);
-          await next.schema.update();
-          expect(await next.schema.getUpdateSchemaSQL({ wrap: false })).toBe(
-            "",
-          );
+          await next.schema.update({ schema });
+          expect(
+            await next.schema.getUpdateSchemaSQL({ schema, wrap: false }),
+          ).toBe("");
           if (images) {
             const report = await tx.findOneOrFail(Report, owner.id);
             tx.create(ReportImage, {

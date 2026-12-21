@@ -1,5 +1,5 @@
 import type { HttpAdapterHost } from "@nestjs/core";
-import { Registry, type RegistryContentType } from "prom-client";
+import type { Registry } from "@prometheus-io/client";
 
 import { MetricsController } from "./metrics.controller.js";
 
@@ -18,7 +18,7 @@ describe("MetricsController", () => {
         contentType:
           "application/openmetrics-text; version=1.0.0; charset=utf-8",
         metrics,
-      } as unknown as Registry<RegistryContentType>,
+      } as unknown as Registry,
       {
         httpAdapter: { setHeader },
       } as unknown as HttpAdapterHost,
@@ -42,7 +42,7 @@ describe("MetricsController", () => {
       {
         contentType: "text/plain; version=0.0.4; charset=utf-8",
         metrics,
-      } as unknown as Registry<RegistryContentType>,
+      } as unknown as Registry,
       {
         httpAdapter: { setHeader },
       } as unknown as HttpAdapterHost,

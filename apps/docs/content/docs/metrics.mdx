@@ -1,15 +1,23 @@
 ---
 title: "Metrics"
-description: "Expose Prometheus process and custom application metrics with prom-client and MetricsModule."
+description: "Expose Prometheus process and custom application metrics with @prometheus-io/client and MetricsModule."
 ---
 
-`@nest-boot/metrics` integrates [`prom-client`](https://github.com/siimon/prom-client) with NestJS, providing an isolated `Registry` singleton pre-configured with default Node.js process metrics and an opt-in `VERSION_NEUTRAL` `GET /metrics` scraping endpoint via `MetricsModule.forRoot()`.
+`@nest-boot/metrics` integrates [`@prometheus-io/client`](https://github.com/prometheus/client_js) with NestJS, providing an isolated `Registry` singleton pre-configured with default Node.js process metrics and an opt-in `VERSION_NEUTRAL` `GET /metrics` scraping endpoint via `MetricsModule.forRoot()`.
 
 ## Installation
 
 ```bash
-pnpm add @nest-boot/metrics prom-client
+pnpm add @nest-boot/metrics @prometheus-io/client@^0.16.0
 ```
+
+### Migrating from `prom-client`
+
+Run `pnpm remove prom-client`, then run the installation command above. Change all imports from `prom-client` to `@prometheus-io/client`, including custom metrics and types. You can keep importing `Registry` from `@nest-boot/metrics`. It now shares the new client's Nest injection token. The old client's class cannot resolve that provider.
+
+- For Node.js clusters or worker threads, upgrade the primary or main thread and all workers together to the same client version. The IPC message prefix changed from `prom-client:*` to `@prometheus-io/client:*`. Mixing the two packages can cause aggregation timeouts. The cluster primary now also reports metrics.
+- Use `import type { MetricType }` and compare against strings such as `"counter"`. Expressions like `MetricType.Counter` no longer compile.
+- Review custom metric subclasses that access `hashMap` directly. The client now uses `LabelMap`. Counter exemplars now record the current counter value. See the [upstream migration notes](https://github.com/prometheus/client_js/blob/main/CHANGELOG.md#0160---2026-08-24) for details.
 
 ## Module Registration
 
@@ -57,13 +65,13 @@ export class AppModule {}
 
 Out of the box, `MetricsModule`:
 
-- Instantiates a dedicated `prom-client` `Registry` (exported under the `Registry` class token—re-exported by `@nest-boot/metrics`) rather than mutating `prom-client`'s global static registry.
+- Creates a dedicated `Registry` for each Nest application and leaves the client's global registry untouched.
 - Calls `collectDefaultMetrics({ ...collectorOptions, register: registry })` to record Node.js CPU, resident and V8 heap memory, event loop lag, active handles/requests, and garbage collection histograms.
 - When registered via `MetricsModule.forRoot()` / `MetricsModule.forRootAsync()`, mounts `MetricsController` at `GET /metrics` (or `GET /<globalPrefix>/metrics` when `app.setGlobalPrefix(...)` is active) with `VERSION_NEUTRAL` and sets `Content-Type` to `registry.contentType`.
 
 ### Configuration Reference
 
-Endpoint routing (`MetricsModuleExtrasOptions`) is configured synchronously at the top level of `forRoot` / `forRootAsync`, while collector settings (`MetricsModuleOptions` — all `prom-client` `DefaultMetricsCollectorConfiguration` options except `register`) are passed in `forRoot` or returned by `forRootAsync`'s `useFactory`:
+Endpoint routing (`MetricsModuleExtrasOptions`) is configured synchronously at the top level of `forRoot` / `forRootAsync`, while collector settings (`MetricsModuleOptions` — all `@prometheus-io/client` `DefaultMetricsCollectorConfiguration` options except `register`) are passed in `forRoot` or returned by `forRootAsync`'s `useFactory`:
 
 | Option                         | Placement    | Type                     | Default               | Description                                                                                                              |
 | ------------------------------ | ------------ | ------------------------ | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -71,19 +79,19 @@ Endpoint routing (`MetricsModuleExtrasOptions`) is configured synchronously at t
 | `decorators`                   | Top-level    | `ClassDecorator[]`       | `[]`                  | Class decorators applied to `MetricsController` (for example `[Public()]` or `[Public(), UseGuards(ScrapeTokenGuard)]`). |
 | `prefix`                       | `useFactory` | `string`                 | `""`                  | Optional prefix prepended to all default Node.js process metric names (for example `"acme_"`).                           |
 | `labels`                       | `useFactory` | `Record<string, string>` | `{}`                  | Static labels attached to collected default metrics.                                                                     |
-| `gcDurationBuckets`            | `useFactory` | `number[]`               | `prom-client` default | Custom histogram buckets (in seconds) for `nodejs_gc_duration_seconds`.                                                  |
+| `gcDurationBuckets`            | `useFactory` | `number[]`               | `@prometheus-io/client` default | Custom histogram buckets (in seconds) for `nodejs_gc_duration_seconds`.                                                  |
 | `eventLoopMonitoringPrecision` | `useFactory` | `number`                 | `10`                  | Sampling resolution in milliseconds for `nodejs_eventloop_lag_*` gauges.                                                 |
 
 ## Custom Application Metrics
 
-Because `MetricsModule` is a non-global singleton-core module, import static `MetricsModule` in any domain module that records custom metrics. Inject `Registry` from `@nest-boot/metrics` (or `prom-client`) into a dedicated domain `*MetricsService` and pass `registers: [this.registry]` to every `Counter`, `Gauge`, `Histogram`, or `Summary`.
+Because `MetricsModule` is a non-global singleton-core module, import static `MetricsModule` in any domain module that records custom metrics. Inject `Registry` from `@nest-boot/metrics` (or `@prometheus-io/client`) into a dedicated domain `*MetricsService` and pass `registers: [this.registry]` to every `Counter`, `Gauge`, `Histogram`, or `Summary`.
 
 ### 1. Define `OrderMetricsService`
 
 ```ts title="src/app/order/services/order-metrics.service.ts"
 import { Registry } from "@nest-boot/metrics";
 import { Injectable } from "@nestjs/common";
-import { Counter, Histogram } from "prom-client";
+import { Counter, Histogram } from "@prometheus-io/client";
 
 @Injectable()
 export class OrderMetricsService {
@@ -118,8 +126,8 @@ export class OrderMetricsService {
 ```
 
 <Callout type="warn">
-  Always pass `registers: [this.registry]` when constructing `prom-client`
-  metric instances. Omitting `registers` attaches the metric to `prom-client`'s
+  Always pass `registers: [this.registry]` when constructing `@prometheus-io/client`
+  metric instances. Omitting `registers` attaches the metric to `@prometheus-io/client`'s
   global static registry, which will not be served by `MetricsModule`'s isolated
   `Registry` and can cause duplicate-registration errors across Vitest test
   runs.

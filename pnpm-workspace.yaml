@@ -1,6 +1,8 @@
 packages:
   - website
   - apps/**
+  - "!apps/**/.output/**"
+  - "!apps/**/.vercel/**"
   - examples/**
   - packages/**
   - "!packages/**/test/fixtures/**"
@@ -12,6 +14,7 @@ catalogs:
     "@nestjs/common": ^12.6.2
     "@nestjs/core": ^12.6.2
     "@nestjs/platform-express": ^12.6.2
+    "@prometheus-io/client": ^0.16.1
     bullmq: ^6.3.12
     graphql: ^17.1.0
     zod: ^4.6.7
@@ -22,8 +25,10 @@ catalogs:
     "@nestjs/core": ^12.6.2
     "@nestjs/platform-express": ^12.6.2
     "@nestjs/testing": ^12.6.2
+    "@prometheus-io/client": ^0.16.1
     "@vitest/browser-playwright": ^5.1.2
     "@vitest/coverage-v8": ^5.1.2
+    eslint: ^10.17.0
     graphql: ^17.1.0
     pg: ^8.23.1
     vitest: ^5.1.2
@@ -37,9 +42,10 @@ catalogs:
     "@mikro-orm/sql": ^7.2.13
     "@nestjs/common": ^12.6.0
     "@nestjs/core": ^12.6.0
+    "@prometheus-io/client": ^0.16.0
     "@tanstack/react-start": ^1.169.7
     "@types/node": ^24.0.0
-    eslint: ^9.0.0
+    eslint: ^10.0.0
     express: ^5.3.0
     graphql: ^17.1.0
     graphql-type-json: ^0.3.2
@@ -48,7 +54,6 @@ catalogs:
     liquidjs: ^10.29.0
     mastra: ^1.40.1
     nodemailer: ^10.0.16
-    prom-client: ^15.0.0
     reflect-metadata: ^0.2.2
     rxjs: ^7.0.0
     typescript: ^6.0.0
@@ -71,8 +76,6 @@ packageExtensions:
 # browserslist: GHSA-c83g-rgw3-j3cx; baseline-browser-mapping: GHSA-w5vr-8v7q-w6rv;
 # source-map-js: GHSA-68fv-2mgg-jv7q.
 overrides:
-  # TanStack supports ESLint 9 but its 0.5.0 preset depends on the ESLint 10 rules.
-  "@tanstack/eslint-config@0.5.0>@eslint/js": ^9.39.3
   micromatch@4>picomatch: ^2.3.2
   ajv@8>fast-uri: ^3.1.8
   minimatch@10>brace-expansion: ^5.0.12
@@ -80,7 +83,3 @@ overrides:
   browserslist@<4.28.7: ^4.28.7
   baseline-browser-mapping@<2.11.0: ^2.11.0
   source-map-js@<1.2.2: ^1.2.2
-  # MDX 14 wraps Markdown handlers without preserving their attention metadata.
-  # mdast-util-to-markdown 2.2 then recurses on emphasis/strong nodes. Keep the
-  # compatible serializer until the docs migrate to Fumadocs MDX 15.
-  fumadocs-mdx@14>mdast-util-to-markdown: 2.1.2

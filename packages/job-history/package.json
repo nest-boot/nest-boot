@@ -64,7 +64,7 @@
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "catalog:dev",
     "bullmq": "catalog:prod",
-    "eslint": "^9.39.3",
+    "eslint": "catalog:dev",
     "graphql": "catalog:dev",
     "pg": "catalog:dev",
     "reflect-metadata": "^0.2.2",

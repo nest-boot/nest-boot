@@ -1,15 +1,25 @@
+import react from "@eslint-react/eslint-plugin";
+import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
+import hooks from "eslint-plugin-react-hooks";
+import tseslint from "typescript-eslint";
 
-const eslintConfig = defineConfig([
-  ...nextVitals,
+export default defineConfig(
   globalIgnores([
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-    ".source/**",
+    ".output/**",
+    ".nitro/**",
+    ".tanstack/**",
+    ".vercel/**",
+    "dist/**",
+    "src/routeTree.gen.ts",
   ]),
-]);
-
-export default eslintConfig;
+  js.configs.recommended,
+  tseslint.configs.recommended,
+  {
+    files: ["**/*.tsx"],
+    extends: [
+      react.configs["recommended-typescript"],
+      hooks.configs.flat.recommended,
+    ],
+  },
+);

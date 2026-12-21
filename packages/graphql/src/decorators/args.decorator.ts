@@ -108,15 +108,10 @@ function getArgsOptions(
   if (!propertyOrOptionsOrPipe || isString(propertyOrOptionsOrPipe)) {
     const propertyKey = propertyOrOptionsOrPipe;
 
-    let options = {};
-    let argPipes = [];
     if (isPipe(optionsOrPipe)) {
-      argPipes = [optionsOrPipe].concat(pipes);
-    } else {
-      options = optionsOrPipe ?? {};
-      argPipes = pipes;
+      return [propertyKey, {}, [optionsOrPipe, ...pipes]];
     }
-    return [propertyKey, options, argPipes];
+    return [propertyKey, optionsOrPipe ?? {}, pipes];
   }
 
   const isArgsOptionsObject =

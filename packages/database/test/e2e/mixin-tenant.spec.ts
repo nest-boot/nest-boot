@@ -1,9 +1,10 @@
 import { Collection, type Ref, ref, t } from "@mikro-orm/core";
 import { Entity, OneToMany, Property } from "@mikro-orm/decorators/legacy";
-import { MikroORM } from "@mikro-orm/pglite";
+import { MikroORM, PgliteSchemaGenerator } from "@mikro-orm/pglite";
 
 import { TenantManyToOne } from "../../src/decorators/tenant-many-to-one.decorator.js";
 import { BaseEntity } from "../../src/entities/base.entity.js";
+import { mixinSharedColumnSchemaGenerator } from "../../src/index.js";
 import { mixinTenant } from "../../src/utils/mixin-tenant.util.js";
 
 describe("mixinTenant database behavior", () => {
@@ -116,6 +117,7 @@ describe("mixinTenant database behavior", () => {
   beforeAll(async () => {
     orm = await MikroORM.init({
       dbName: "memory://",
+      extensions: [mixinSharedColumnSchemaGenerator(PgliteSchemaGenerator)],
       entities: [
         TenantOrg,
         TenantItem,
@@ -186,6 +188,34 @@ describe("mixinTenant database behavior", () => {
           "insert into mixin_tenant_item (id, title) values ('00000000-0000-4000-8000-000000000105', 'MissingTenant')",
         ),
     ).rejects.toThrow(/not-null/i);
+  });
+
+  it("uses the session default only when the SQL value is omitted or DEFAULT", async () => {
+    const em = orm.em.fork({
+      session: {
+        role: "authenticated",
+        variables: { "app.tenant.id": tenantA },
+      },
+    });
+    expect(
+      await em.execute(
+        "insert into mixin_tenant_item (id, tenant_id, title) values (gen_random_uuid(), default, 'Default') returning tenant_id",
+      ),
+    ).toEqual([{ tenant_id: tenantA }]);
+    await expect(
+      em.execute(
+        "insert into mixin_tenant_item (id, tenant_id, title) values (gen_random_uuid(), null, 'Explicit null')",
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+
+    const admin = orm.em.fork({
+      session: { variables: { "app.tenant.id": tenantA } },
+    });
+    expect(
+      await admin.execute(
+        "insert into mixin_tenant_nullable (id, tenant_id, storage_key) values (gen_random_uuid(), null, 'Explicit null') returning tenant_id",
+      ),
+    ).toEqual([{ tenant_id: null }]);
   });
 
   it.each(["lazy", "select-in", "joined"] as const)(

@@ -1,18 +1,14 @@
 import { Module, type Provider } from "@nestjs/common";
-import {
-  collectDefaultMetrics,
-  Registry,
-  type RegistryContentType,
-} from "prom-client";
+import { collectDefaultMetrics, Registry } from "@prometheus-io/client";
 
 import { BASE_MODULE_OPTIONS_TOKEN } from "./metrics.module-definition.js";
 import type { MetricsModuleOptions } from "./types/metrics-module-options.type.js";
 
-const RegistryProvider: Provider<Registry<RegistryContentType>> = {
+const RegistryProvider: Provider<Registry> = {
   provide: Registry,
   inject: [{ token: BASE_MODULE_OPTIONS_TOKEN, optional: true }],
   useFactory: (options?: MetricsModuleOptions) => {
-    const registry = new Registry<RegistryContentType>();
+    const registry = new Registry();
     collectDefaultMetrics({ ...options, register: registry });
     return registry;
   },

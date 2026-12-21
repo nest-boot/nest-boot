@@ -55,6 +55,7 @@ describe("mixinTenant", () => {
     });
     expect(schema?.meta.properties.tenant.index).toBeUndefined();
     expect(schema?.meta.uniques).toEqual([{ properties: ["tenant", "id"] }]);
+    expect(schema?.meta.triggers).toEqual([]);
     expect(schema?.meta.policies).toHaveLength(1);
     const [policy] = schema?.meta.policies ?? [];
     expect(policy).toMatchObject({
@@ -218,25 +219,6 @@ describe("mixinTenant", () => {
       defaultRaw:
         "(NULLIF(current_setting('app.tenant.id'::text, true), ''::text))::uuid",
     });
-  });
-
-  it("generates a session-backed BEFORE INSERT fallback trigger", () => {
-    const Mixed = mixinTenant(BaseEntity, {
-      property: { entity: () => Organization },
-      policy: { variable: "app.org.id" },
-    });
-
-    const schema = EntitySchema.REGISTRY.get(Mixed);
-    expect(schema?.meta.triggers).toHaveLength(1);
-    const body = schema?.meta.triggers?.[0]?.body;
-    expect(typeof body).toBe("function");
-    expect(
-      (body as (columns: Record<string, string>) => string)({
-        tenant: "tenant_id",
-      }),
-    ).toBe(
-      `if new."tenant_id" is null then new."tenant_id" := nullif(current_setting('app.org.id', true), '')::uuid; end if; return new;`,
-    );
   });
 
   it("allows disabling the RLS policy and omits defaultRaw and triggers", () => {
