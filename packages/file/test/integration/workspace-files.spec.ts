@@ -276,6 +276,8 @@ it("isolates file queries, edits and signed links across workspaces until retent
             },
           ]),
         );
+        await expect(resolver.url(detached)).rejects.toThrow("not allowed");
+        expect(sign).not.toHaveBeenCalled();
         await expect(
           files.updateWorkspaceFile(detached, { alt: "hidden" }),
         ).rejects.toThrow("not allowed");

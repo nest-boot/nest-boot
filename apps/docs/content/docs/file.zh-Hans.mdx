@@ -266,6 +266,7 @@ const totals = ids.map((id) => counts.get(id) ?? 0);
 
 - 项目管理示例通过 `HasWorkspaceFileReferences` 和业务层的 `FileMarkdownResolver` 提供 `comment { files(first: 20) { edges { node { id } } } }`。
 - **引用状态筛选（`used` 与 `isUsed`）**：每个 `WorkspaceFile` 与 `UserFile` 均暴露 `isUsed: Boolean!`，且支持通过 `currentWorkspace { files(first: 30, used: false) { ... } }` 按是否被业务实体引用（`used: true | false`）筛选文件库。
+- 并发解析 `url` 时，服务在当前 RLS 会话下批量读取文件，按已保存的元数据逐个校验读取权限，保留尚未保存的修改。
 - **删除文件（`deleteWorkspaceFile` / `deleteUserFile`）**：将文件状态标记为 `FileStatus.DELETING` 并清空 `originalSource`。处于 `DELETING` 状态的文件会立即被默认 `activeFile` 过滤器从 `file`、`files`、宿主附件列表及 `isUsed` 统计中隐藏，随后由后台任务从 S3 与数据库中物理清除。
 
 ## Markdown 内嵌图片最佳实践
