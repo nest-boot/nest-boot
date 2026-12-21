@@ -51,7 +51,7 @@ export class AuditModule {
     private readonly correlationHeaderMiddleware: CorrelationHeaderMiddleware,
   ) {
     this.middlewareManager.use(this.correlationHeaderMiddleware, {
-      dependencies: [RequestContextMiddleware],
+      after: [RequestContextMiddleware],
       include: ["/api", "/graphql"],
       exclude: ["/api/health"],
     });
@@ -61,7 +61,8 @@ export class AuditModule {
 
 ## Ordering and path matching
 
-- `dependencies` takes classes of registered middleware. All instances of each required class are mounted before their dependent. Missing or circular dependencies prevent startup. Each handler still checks its own route filters.
+- Use middleware classes in `before` and `after`. For example, `{ after: [A], before: [B] }` runs the handler after every instance of A and before every instance of B. Each handler still checks its own route filters.
+- Missing targets are ignored. When several handlers are ready, the earliest registration runs first. A cycle prevents startup before any handlers are mounted.
 - Omit `include` to run on every request. An empty list matches nothing. A matching `exclude` takes precedence.
 - Strings match an absolute path and its descendants. For example, `/api` matches `/api/users` and skips `/apiary`. Use a named wildcard such as `/files/{*path}` for a path pattern.
 - An object such as `{ path: "/users/:id", method: RequestMethod.GET }` matches the specified method and exact path pattern. Import `RequestMethod` from `@nestjs/common`.
@@ -71,4 +72,4 @@ Use the public path, including any API prefix or URI version. Changing `app.setG
 
 ## Migration
 
-Replace `apply(handler).forRoutes(...paths)` with `use(handler, { include: paths })`. Move exclusions to each handler's `exclude` list. Express ordering requirements with `dependencies` on the dependent handler. Replace controller classes and version selectors with public path patterns.
+Replace `apply(handler).forRoutes(...paths)` with `use(handler, { include: paths })`. Move exclusions to each handler's `exclude` list. Replace controller classes and version selectors with public path patterns.

@@ -57,7 +57,7 @@ export class I18nCoreModule {
     i18nMiddleware: I18nMiddleware,
   ) {
     middlewareManager.use(i18nMiddleware, {
-      dependencies: [RequestContextMiddleware],
+      after: [RequestContextMiddleware],
     });
   }
 }

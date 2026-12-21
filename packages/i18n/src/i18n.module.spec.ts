@@ -16,7 +16,7 @@ describe("I18nModule", () => {
     new I18nCoreModule({ use } as unknown as MiddlewareManager, middleware);
 
     expect(use).toHaveBeenCalledWith(middleware, {
-      dependencies: [RequestContextMiddleware],
+      after: [RequestContextMiddleware],
     });
   });
 });

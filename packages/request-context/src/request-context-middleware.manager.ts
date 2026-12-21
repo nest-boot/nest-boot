@@ -1,6 +1,8 @@
+import { orderMiddleware } from "@nest-boot/middleware";
 import { Injectable, type OnApplicationShutdown } from "@nestjs/common";
 
 import type { RequestContext } from "./request-context.js";
+import type { RequestContextMiddlewareOptions } from "./types/request-context-middleware-options.type.js";
 import type { RequestContextMiddlewareType } from "./types/request-context-middleware-type.type.js";
 
 /** Orders and executes root request-context middleware for one Nest application. */
@@ -8,9 +10,8 @@ import type { RequestContextMiddlewareType } from "./types/request-context-middl
 export class RequestContextMiddlewareManager implements OnApplicationShutdown {
   private registrations = new Map<
     string,
-    {
+    RequestContextMiddlewareOptions & {
       middleware: RequestContextMiddlewareType;
-      dependencies: readonly string[];
     }
   >();
   private stack: RequestContextMiddlewareType[] = [];
@@ -19,39 +20,20 @@ export class RequestContextMiddlewareManager implements OnApplicationShutdown {
    * Registers or replaces middleware in this application.
    * @param name - Unique name within the application.
    * @param middleware - Handler wrapping the rest of the request.
-   * @param dependencies - Middleware names to run first when registered.
-   * @throws {Error} If the new dependency graph contains a cycle.
+   * @param options - Relative ordering hints for this middleware.
+   * @throws {Error} If the new ordering hints introduce a cycle.
    */
   use(
     name: string,
     middleware: RequestContextMiddlewareType,
-    dependencies: readonly string[] = [],
+    options: RequestContextMiddlewareOptions = {},
   ): void {
     const registrations = new Map(this.registrations);
-    registrations.set(name, { middleware, dependencies });
-    const ordered = new Map<string, RequestContextMiddlewareType>();
-    const visiting = new Set<string>();
-    const visit = (key: string) => {
-      const entry = registrations.get(key);
-      if (!entry || ordered.has(key)) {
-        return;
-      }
-      if (visiting.has(key)) {
-        throw new Error(`Circular dependency detected: ${key}`);
-      }
-      visiting.add(key);
-      for (const dependency of entry.dependencies) {
-        visit(dependency);
-      }
-      visiting.delete(key);
-      ordered.set(key, entry.middleware);
-    };
-    for (const key of registrations.keys()) {
-      visit(key);
-    }
+    registrations.set(name, { ...options, middleware });
+    const ordered = orderMiddleware(registrations, (key) => key);
 
     this.registrations = registrations;
-    this.stack = [...ordered.values()];
+    this.stack = ordered.map(([, entry]) => entry.middleware);
   }
 
   /**

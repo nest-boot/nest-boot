@@ -211,12 +211,12 @@ export class AuthCoreModule {
     }
     middlewareManager.use(authHandlerMiddleware, {
       include: routes,
-      dependencies: [RequestContextMiddleware],
+      after: [RequestContextMiddleware],
     });
     middlewareManager.use(authMiddleware, {
       include: options.middleware?.includeRoutes,
       exclude: options.middleware?.excludeRoutes,
-      dependencies: [AuthHandlerMiddleware],
+      after: [AuthHandlerMiddleware],
     });
   }
 }

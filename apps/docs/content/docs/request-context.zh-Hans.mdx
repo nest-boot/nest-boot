@@ -179,16 +179,17 @@ export class CatalogSyncService {
 
 ## 有序 `RequestContext` 中间件
 
-导入 `RequestContextModule`，在模块构造函数中注入 `RequestContextMiddlewareManager`，调用 `use(name, middleware, dependencies?)`。每个 Nest 应用只执行自己注册的中间件，应用关闭时清空注册表。
+导入 `RequestContextModule`，在模块构造函数中注入 `RequestContextMiddlewareManager`，调用 `use(name, middleware, options?)`。每个 Nest 应用只执行自己注册的中间件，应用关闭时清空注册表。
 
 - **`name`**：唯一的中间件名称（重复注册同名中间件会替换旧定义）。
 - **`middleware`**：形如 `(ctx, next) => Promise<T>` 的异步洋葱模型函数。
-- **`dependencies`**：可选的前置依赖中间件名称数组，声明哪些中间件必须在当前中间件**之前**运行。`RequestContextMiddlewareManager` 会在注册时自动进行拓扑排序，并在检测到循环依赖时立即回滚并抛出异常。
+- **`options`** 支持按名称指定 `before` 和 `after`。例如，`{ after: ["logger"], before: ["database"] }` 让当前中间件在日志中间件之后、数据库中间件之前执行。
 
-<Callout type="info" title="在 database 中间件之后编排自定义中间件">
-  `@nest-boot/database` 使用名称 `"database"` 注册上下文级 `EntityManager` fork
-  中间件。当你的自定义 `RequestContext` 中间件需要读取或配置 `EntityManager`
-  时，请将第三个参数 `dependencies` 设为 `["database"]`。
+管理器在每次注册时重新排序，尚未注册的目标会在注册后生效。多个中间件都可以执行时，优先执行先注册的中间件。引入循环的注册会立即抛出异常，原有顺序和处理器保持不变。
+
+<Callout type="info" title="在 database 中间件之后执行">
+  `@nest-boot/database` 使用名称 `"database"` 注册创建请求级 `EntityManager`
+  的中间件。需要访问该实例时，请设置 `{ after: ["database"] }`。
 </Callout>
 
 ```ts title="src/app/tenancy/tenancy.module.ts"
@@ -209,7 +210,7 @@ export class TenancyModule {
         ctx.set("hasDatabaseFork", Boolean(em));
         return await next();
       },
-      ["database"],
+      { after: ["database"] },
     );
   }
 }
