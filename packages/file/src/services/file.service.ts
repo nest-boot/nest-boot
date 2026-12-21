@@ -28,14 +28,14 @@ import type { FileListOptions } from "../interfaces/file-list-options.interface.
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
 import { FileRepository } from "../repositories/file.repository.js";
 import { filenameSchema } from "../schemas/filename.schema.js";
-import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import { FileLifecycleService } from "./file-lifecycle.service.js";
 import { FileLinkService } from "./file-link.service.js";
 import { FileStorageService } from "./file-storage.service.js";
 
 interface ScopedFileConfig<TFile extends File> {
   subjectType: Type<TFile>;
-  scopeWhere: FilterQuery<File>;
+  scopeWhere: FilterQuery<TFile>;
+  repository?: Pick<FileRepository, "findOne">;
 }
 
 /**
@@ -98,13 +98,11 @@ export class FileService {
   }
 
   async listScopedFiles<TFile extends File>(
-    config: {
-      subjectType: Type<TFile>;
-      scopeWhere: ScopedFileWhere<NoInfer<TFile>>;
-      connection: Type<ConnectionInterface<NoInfer<TFile>>>;
+    config: ScopedFileConfig<TFile> & {
+      connection: Type<ConnectionInterface<TFile>>;
     },
-    args: ConnectionArgsInterface<NoInfer<TFile>> & { used?: boolean },
-    where: ScopedFileWhere<NoInfer<TFile>> = {},
+    args: ConnectionArgsInterface<TFile> & { used?: boolean },
+    where: FilterQuery<TFile> = {},
     { lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<TFile>> {
     const { used, ...connectionArgs } = args;
@@ -143,7 +141,8 @@ export class FileService {
       $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere],
     };
     this.requireAuthenticatedManager();
-    const file = await this.fileRepository
+    const repository = config.repository ?? this.fileRepository;
+    const file = await repository
       .findOne(where, {
         filters: { activeFile: false },
         refresh: true,
@@ -268,7 +267,7 @@ export class FileService {
     fileIdOrEntity: IdOrEntity<File>,
     input: BaseFileFieldsInput,
   ): Promise<TFile> {
-    const updated = await this.requireAuthenticatedManager().transactional(
+    return await this.requireAuthenticatedManager().transactional(
       async () => {
         const file = await this.lockFileForWrite(
           config,
@@ -287,7 +286,6 @@ export class FileService {
       },
       { clear: true },
     );
-    return updated;
   }
 
   async deleteScopedFile<TFile extends File>(
@@ -347,7 +345,8 @@ export class FileService {
     fileIdOrEntity: IdOrEntity<File>,
     action: "update" | "delete",
   ) {
-    const file = await this.fileRepository
+    const repository = config.repository ?? this.fileRepository;
+    const file = await repository
       .findOne(
         { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
         {

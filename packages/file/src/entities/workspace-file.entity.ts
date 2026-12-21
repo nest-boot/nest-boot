@@ -6,6 +6,8 @@ import { HideField, ObjectType } from "@nest-boot/graphql";
 import { FileStatus } from "../enums/file-status.enum.js";
 import { File } from "./file.entity.js";
 
+const kind = "workspace";
+
 /** Workspace-owned file stored in the shared file table. */
 @Filter({
   name: "activeFile",
@@ -13,7 +15,7 @@ import { File } from "./file.entity.js";
   default: true,
 })
 @Index({ properties: ["workspace", "createdAt"] })
-@Entity({ discriminatorValue: "workspace" })
+@Entity({ discriminatorValue: kind })
 @ObjectType({
   isAbstract: true,
   description:
@@ -23,6 +25,8 @@ export class WorkspaceFile extends mixinWorkspace(File, {
   policy: false,
   property: { nullable: true, deleteRule: "set null" },
 }) {
+  override readonly kind = kind;
+
   @ManyToOne(() => WorkspaceMember, {
     ref: true,
     nullable: true,

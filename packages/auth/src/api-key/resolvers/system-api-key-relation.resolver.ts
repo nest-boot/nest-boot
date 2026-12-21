@@ -5,9 +5,10 @@ import { SystemAccountService } from "../../admin/services/system-account.servic
 import { filterPermissionValues } from "../../common/utils/filter-permission-values.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { UserService } from "../../core/services/user.service.js";
-import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKey } from "../entities/system-api-key.entity.js";
 import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { resolveApiKeyRelation } from "../utils/resolve-api-key-relation.util.js";
 
 /** Authorized systemAccount and user audit details for system credentials. */
@@ -24,7 +25,7 @@ export class SystemApiKeyRelationResolver {
       "Explicit platform permissions granted to this API key (an empty list grants no operations).",
   })
   permissions(
-    @Parent() key: SystemApiKey,
+    @Parent() key: ApiKeyRecord<SystemApiKey>,
     @Info() info: Pick<GraphQLResolveInfo, "returnType">,
   ): string[] {
     return filterPermissionValues(key.permissions, info.returnType);
@@ -41,7 +42,7 @@ export class SystemApiKeyRelationResolver {
       "The `SystemAccount` that owns this API key, or null if not readable by the caller.",
   })
   async systemAccount(
-    @Parent() key: SystemApiKey,
+    @Parent() key: ApiKeyRecord<SystemApiKey>,
   ): Promise<SystemAccount | null> {
     return await resolveApiKeyRelation(
       key,
@@ -57,8 +58,10 @@ export class SystemApiKeyRelationResolver {
     description:
       "The platform administrator who created this API key, or null if deleted or unreadable.",
   })
-  async createdBy(@Parent() key: SystemApiKey): Promise<User | null> {
-    return await resolveApiKeyRelation(key, key.createdBy, User, (id) =>
+  async createdBy(
+    @Parent() key: ApiKeyRecord<SystemApiKey>,
+  ): Promise<User | null> {
+    return await resolveApiKeyRelation(key, key.createdByUser, User, (id) =>
       this.userService.getUser(id),
     );
   }
@@ -68,9 +71,14 @@ export class SystemApiKeyRelationResolver {
     description:
       "The platform administrator who last modified this API key, or null if unmodified or unreadable.",
   })
-  async lastModifiedBy(@Parent() key: SystemApiKey): Promise<User | null> {
-    return await resolveApiKeyRelation(key, key.lastModifiedBy, User, (id) =>
-      this.userService.getUser(id),
+  async lastModifiedBy(
+    @Parent() key: ApiKeyRecord<SystemApiKey>,
+  ): Promise<User | null> {
+    return await resolveApiKeyRelation(
+      key,
+      key.lastModifiedByUser,
+      User,
+      (id) => this.userService.getUser(id),
     );
   }
 
@@ -79,8 +87,10 @@ export class SystemApiKeyRelationResolver {
     description:
       "The platform administrator who permanently revoked this API key, or null while active or if unreadable.",
   })
-  async revokedBy(@Parent() key: SystemApiKey): Promise<User | null> {
-    return await resolveApiKeyRelation(key, key.revokedBy, User, (id) =>
+  async revokedBy(
+    @Parent() key: ApiKeyRecord<SystemApiKey>,
+  ): Promise<User | null> {
+    return await resolveApiKeyRelation(key, key.revokedByUser, User, (id) =>
       this.userService.getUser(id),
     );
   }

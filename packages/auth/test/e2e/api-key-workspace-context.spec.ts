@@ -22,6 +22,9 @@ import { Test } from "@nestjs/testing";
 import { AuthApiKey } from "../../src/api-key/decorators/auth-api-key.decorator.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
@@ -90,11 +93,11 @@ class WorkspaceResourceController {
   ) {
     return {
       keyId: apiKey?.id ?? null,
-      entity: apiKey ? apiKey instanceof ApiKey : null,
+      kind: apiKey?.kind ?? null,
       hashLoaded: apiKey
         ? typeof Reflect.get(apiKey, "key") === "string"
         : null,
-      ownerType: apiKey?.ownerType ?? null,
+      keyClass: apiKey?.constructor.name ?? null,
       sessionId: session?.id ?? null,
     };
   }
@@ -301,8 +304,8 @@ describe("workspace selection independently of authentication", () => {
     const plaintexts = credentials.map(() => "sys_" + crypto.randomUUID());
     [key, readKey, emptyKey, oversizedKey] = plaintexts;
     const keys = credentials.map(([owner, permissions], index) =>
-      em.create(ApiKey, {
-        owner,
+      em.create(SystemApiKey, {
+        systemAccount: owner,
         name: "Machine key",
         key: hashApiKey(plaintexts[index]),
         permissions: [...permissions],
@@ -321,8 +324,8 @@ describe("workspace selection independently of authentication", () => {
       roles: ["owner"],
     });
     userKey = "user_" + crypto.randomUUID();
-    const personalKey = em.create(ApiKey, {
-      owner: user,
+    const personalKey = em.create(UserApiKey, {
+      user,
       name: "Personal key",
       key: hashApiKey(userKey),
       permissions: [],
@@ -330,8 +333,8 @@ describe("workspace selection independently of authentication", () => {
     workspaceKey = "workspace_" + crypto.randomUUID();
     serviceKey = "service_" + crypto.randomUUID();
     const memberKeys = [member, serviceMember].map((owner, index) =>
-      em.create(ApiKey, {
-        owner,
+      em.create(WorkspaceApiKey, {
+        member: owner,
         name: "Workspace key",
         key: hashApiKey(index ? serviceKey : workspaceKey),
         permissions: [],
@@ -396,8 +399,14 @@ describe("workspace selection independently of authentication", () => {
       expect(response.status).toBe(200);
       const body = await response.json();
       const session = identity === "session" || identity === "session-over-key";
-      expect(body.entity).toBe(
-        identity === "anonymous" || session ? null : true,
+      expect(body.kind).toBe(
+        identity === "anonymous" || session
+          ? null
+          : identity === "user-key"
+            ? "user"
+            : identity === "system-key"
+              ? "system_account"
+              : "workspace_member",
       );
       expect(body.hashLoaded).toBe(
         identity === "anonymous" || session ? null : false,
@@ -406,14 +415,14 @@ describe("workspace selection independently of authentication", () => {
       expect(body.keyId).toEqual(
         identity === "anonymous" || session ? null : expect.any(String),
       );
-      expect(body.ownerType).toBe(
+      expect(body.keyClass).toBe(
         identity === "anonymous" || session
           ? null
           : identity === "user-key"
-            ? "user"
+            ? UserApiKey.name
             : identity === "system-key"
-              ? "system_account"
-              : "workspace_member",
+              ? SystemApiKey.name
+              : WorkspaceApiKey.name,
       );
     },
   );

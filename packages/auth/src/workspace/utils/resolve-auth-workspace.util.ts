@@ -35,7 +35,7 @@ export function resolveAuthWorkspace(
   if (member) {
     return workspace;
   }
-  return getCurrentApiKey()?.ownerType === "system_account" &&
+  return getCurrentApiKey()?.kind === "system_account" &&
     resolveRequestPermissions(options).user.some((permission) =>
       permission.startsWith("workspace:"),
     )

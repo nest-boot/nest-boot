@@ -27,17 +27,17 @@ export abstract class MastraMcpController {
     if (!credential) {
       throw new ForbiddenException();
     }
+    const oauth = "clientId" in credential;
     const workspace = RequestContext.get(Workspace);
     // System keys have no member. Scope their tasks to the authenticated workspace.
     const subject =
-      credential.ownerType === "system_account"
+      !oauth && credential.kind === "system_account"
         ? workspace
         : RequestContext.get(WorkspaceMember);
     if (!workspace || !subject) {
       throw new ForbiddenException();
     }
 
-    const oauth = "clientId" in credential;
     const auth = {
       clientId: oauth ? credential.clientId : `api-key:${credential.id}`,
       extra: { sub: subject.id },

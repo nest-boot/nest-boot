@@ -23,10 +23,11 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { ApiKeyObject } from "../dtos/api-key.object.js";
-import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { toApiKeyView } from "../utils/to-api-key-view.util.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 describe("API-key management lifecycle", () => {
   afterEach(() => {
@@ -39,7 +40,7 @@ describe("API-key management lifecycle", () => {
     async () => {
       const { service, em } = createService();
       const user = createTestUser();
-      const active = Object.assign(persistedEntity(new ApiKey()), {
+      const active = Object.assign(persistedEntity(new UserApiKey()), {
         id: "same-id",
         user: ref(User, user),
         permissions: ["workspace:update"],
@@ -50,7 +51,7 @@ describe("API-key management lifecycle", () => {
       });
       const ability = new AuthAbility();
       RequestContext.set(User, user);
-      RequestContext.set<ApiKeyObject | null>(ApiKey, active);
+      RequestContext.set<ApiKeyRecord | null>(ApiKey, active);
       RequestContext.set(AuthAbility, ability);
       em.findOne.mockResolvedValue(target);
       em.isInTransaction.mockReturnValue(true);
@@ -103,10 +104,10 @@ describe("API-key management lifecycle", () => {
           withAuthTestFeatures(options),
         ).refresh();
         const permissions = ["workspace:delete"];
-        const key = Object.assign(persistedEntity(new ApiKey()), {
+        const key = Object.assign(persistedEntity(new WorkspaceApiKey()), {
           id: "stale-key",
           permissions,
-          owner: ref(WorkspaceMember, createTestWorkspaceMember()),
+          member: ref(WorkspaceMember, createTestWorkspaceMember()),
         });
         em.findOne.mockResolvedValue(key);
         await expect(
@@ -128,7 +129,7 @@ describe("API-key management lifecycle", () => {
         });
         expect(key.revokedAt).toBeNull();
         em.findOne.mockResolvedValue(
-          Object.assign(persistedEntity(new ApiKey()), key, {
+          Object.assign(persistedEntity(new WorkspaceApiKey()), key, {
             revokedAt: revoked.revokedAt,
             updatedAt: revoked.updatedAt,
           }),
@@ -186,14 +187,14 @@ describe("API-key management lifecycle", () => {
       async () => {
         const { service, em, writeQuery } = createService();
         const user = createTestUser();
-        const key = Object.assign(persistedEntity(new ApiKey()), {
+        const key = Object.assign(persistedEntity(new WorkspaceApiKey()), {
           id: "active-key",
           permissions: ["workspace:update", "workspace:read"],
           lastUsedAt: new Date(0),
-          owner: ref(WorkspaceMember, createTestWorkspaceMember()),
+          member: ref(WorkspaceMember, createTestWorkspaceMember()),
         });
 
-        RequestContext.set<ApiKeyObject | null>(ApiKey, key);
+        RequestContext.set<ApiKeyRecord | null>(ApiKey, key);
         const ability = new AuthAbility([
           { action: "update", subject: Workspace },
         ]);
@@ -213,14 +214,14 @@ describe("API-key management lifecycle", () => {
               });
         writeQuery.execute.mockRejectedValueOnce(new Error("Commit failed"));
         await expect(invoke()).rejects.toThrow("Commit failed");
-        expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyView(key));
+        expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyRecord(key));
         expect(key.revokedAt).toBeNull();
         expect(key.lastUsedAt).toEqual(new Date(0));
         expect(key.permissions).toEqual(["workspace:update", "workspace:read"]);
         expect(RequestContext.get(AuthAbility)).toBe(ability);
         expect(em.setSessionContext).not.toHaveBeenCalled();
         writeQuery.execute.mockImplementationOnce(() => {
-          expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyView(key));
+          expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyRecord(key));
           expect(em.setSessionContext).not.toHaveBeenCalled();
           return Promise.resolve({ updatedAt: new Date() });
         });
@@ -261,7 +262,7 @@ describe("API-key management lifecycle", () => {
       `checks workspace ${action} ability against the loaded API key`,
       async () => {
         const { service, em, authorization } = createService();
-        const key = Object.assign(persistedEntity(new ApiKey()), {
+        const key = Object.assign(persistedEntity(new WorkspaceApiKey()), {
           member: ref(WorkspaceMember, createTestWorkspaceMember()),
         });
         em.findOne.mockResolvedValue(key);
@@ -294,10 +295,10 @@ describe("API-key management lifecycle", () => {
       await service.updateWorkspaceApiKey(key.id, { name: "Scoped update" });
       await service.revokeWorkspaceApiKey(key.id);
       expect(em.findOne).toHaveBeenCalledWith(
-        ApiKey,
-        { id: key.id, ownerType: "workspace_member" },
+        WorkspaceApiKey,
+        { id: key.id },
         {
-          populate: ["owner"],
+          populate: ["member"],
           exclude: ["key"],
           refresh: true,
         },
@@ -321,8 +322,8 @@ describe("API-key management lifecycle", () => {
       for (const owner of [foreignUser, foreignWorkspace]) {
         const key = Object.assign(
           owner instanceof User
-            ? persistedEntity(new ApiKey())
-            : persistedEntity(new ApiKey()),
+            ? persistedEntity(new UserApiKey())
+            : persistedEntity(new WorkspaceApiKey()),
           {
             user: owner instanceof User ? ref(User, owner) : null,
             member:
@@ -570,18 +571,22 @@ describe("API-key management lifecycle", () => {
     expect(updated.lastModifiedAt).toBeInstanceOf(Date);
     expect(apiKey.name).toBe("Deploy key");
     expect(apiKey.expiresAt).toBeNull();
-    const persisted = Object.assign(persistedEntity(new ApiKey()), apiKey, {
-      name: updated.name,
-      expiresAt,
-      permissions,
-      updatedAt: updated.updatedAt,
-    });
+    const persisted = Object.assign(
+      persistedEntity(new WorkspaceApiKey()),
+      apiKey,
+      {
+        name: updated.name,
+        expiresAt,
+        permissions,
+        updatedAt: updated.updatedAt,
+      },
+    );
     em.findOne.mockResolvedValue(persisted);
     const revoked = await service.revokeWorkspaceApiKey(apiKey.id);
     expect(revoked.revokedAt).toBeInstanceOf(Date);
     expect(revoked.revokedBy?.id).toBe(createTestWorkspaceMember().id);
     em.findOne.mockResolvedValue(
-      Object.assign(persistedEntity(new ApiKey()), persisted, {
+      Object.assign(persistedEntity(new WorkspaceApiKey()), persisted, {
         revokedAt: revoked.revokedAt,
       }),
     );

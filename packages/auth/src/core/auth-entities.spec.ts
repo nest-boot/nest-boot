@@ -2,7 +2,7 @@ import { MetadataStorage } from "@mikro-orm/core";
 
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../api-key/entities/system-account.entity.js";
-import { BaseApiKeySchema } from "../api-key/utils/create-base-api-key-schema.util.js";
+import { createApiKeySchema } from "../api-key/utils/create-api-key-schema.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../workspace/entities/workspace-member.entity.js";
@@ -16,7 +16,7 @@ import { Verification } from "./entities/verification.entity.js";
 describe("built-in auth entity field ownership", () => {
   it.each([
     [Account, ["providerId", "accountId", "user"]],
-    [ApiKey, ["name", "searchableName", "key", "lastModifiedAt", "ownerType"]],
+    [ApiKey, ["name", "searchableName", "key", "lastModifiedAt"]],
     [SystemAccount, ["permissions", "createdBy", "enabled"]],
     [Session, ["user", "token", "expiresAt"]],
     [User, ["name", "email"]],
@@ -35,27 +35,23 @@ describe("built-in auth entity field ownership", () => {
         : Object.values(MetadataStorage.getMetadata()).find(
             (meta) => meta.class === entity,
           );
-    expect(metadata?.abstract).not.toBe(true);
+    expect(!!metadata?.abstract).toBe(entity === ApiKey);
     for (const field of fields) {
       expect(metadata?.properties).toHaveProperty(field);
     }
   });
 
-  it("keeps only the feature-dependent owner mapping on the abstract base", () => {
-    expect(BaseApiKeySchema.meta.abstract).toBe(true);
-    expect(Object.keys(BaseApiKeySchema.properties)).toEqual([
-      "owner",
-      "ownerUser",
-      "ownerWorkspaceMember",
-      "ownerSystemAccount",
-      "createdByUser",
-      "lastModifiedByUser",
-      "revokedByUser",
-      "createdByWorkspaceMember",
-      "lastModifiedByWorkspaceMember",
-      "revokedByWorkspaceMember",
-    ]);
-    expect(BaseApiKeySchema.meta.policies).toHaveLength(1);
-    expect(BaseApiKeySchema.meta.checks).toHaveLength(2);
+  it("isolates feature-dependent mappings on the same STI root", () => {
+    const full = createApiKeySchema();
+    const personal = createApiKeySchema({ workspace: false, system: false });
+    expect(full.class).toBe(ApiKey);
+    expect(personal.class).toBe(ApiKey);
+    expect(full.properties).toHaveProperty("createdByWorkspaceMember");
+    expect(personal.properties).not.toHaveProperty("createdByWorkspaceMember");
+    expect(personal.properties).toHaveProperty("createdByUser");
+    expect(full.meta.policies).toHaveLength(1);
+    expect(personal.meta.policies).toHaveLength(1);
+    expect(full.meta.checks).toHaveLength(4);
+    expect(personal.meta.checks).toHaveLength(3);
   });
 });

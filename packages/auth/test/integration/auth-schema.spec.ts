@@ -311,6 +311,8 @@ describe("auth GraphQL schema", () => {
         "owner",
         "ownerId",
         "ownerType",
+        "kind",
+        "searchableName",
         "memberId",
         "workspaceId",
         "systemAccountId",

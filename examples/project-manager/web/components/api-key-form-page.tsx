@@ -32,7 +32,7 @@ import { ApiKeyMetadata } from "./api-key-metadata";
 import { ApiKeySecretField } from "./api-key-secret-field";
 import {
   ApiKeyAccountField,
-  ApiKeyOwnerTypeField,
+  ApiKeyMemberSelectionField,
 } from "./api-key-owner-fields";
 import type { PermissionOption } from "@/lib/permissions";
 import type { ApiKeySearch } from "@/schemas/api-key-search-schema";
@@ -114,7 +114,9 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
   const { secret } = useCreatedApiKey();
   const createdKey = apiKey ? secret : undefined;
   const [pendingRevoke, setPendingRevoke] = useState(false);
-  const [ownerType, setOwnerType] = useState<"you" | "serviceAccount">("you");
+  const [memberSelection, setMemberSelection] = useState<
+    "you" | "serviceAccount"
+  >("you");
   const systemOwner = systemAccountOptions !== undefined;
   const accountOptions = systemAccountOptions ?? memberOptions;
   const canCreateAccount = systemOwner
@@ -161,7 +163,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
       if (!canSave || pendingRevoke) return;
       if (
         memberOptions &&
-        ownerType === "serviceAccount" &&
+        memberSelection === "serviceAccount" &&
         !value.memberId &&
         !canCreateWorkspaceServiceAccount
       ) {
@@ -181,7 +183,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
       }
       const normalized = metadataChanges.normalize(value);
       const memberId =
-        ownerType === "you" ? currentWorkspaceMemberId : value.memberId;
+        memberSelection === "you" ? currentWorkspaceMemberId : value.memberId;
       const input = {
         name: normalized.name,
         ...(memberOptions && memberId ? { memberId } : {}),
@@ -332,11 +334,11 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
                   )}
                   {memberOptions && !apiKey && (
                     <FormLayoutItem>
-                      <ApiKeyOwnerTypeField
+                      <ApiKeyMemberSelectionField
                         id={`${formId}-owner-label`}
-                        value={ownerType}
+                        value={memberSelection}
                         onChange={(value) => {
-                          setOwnerType(value);
+                          setMemberSelection(value);
                           form.setErrorMap({ onSubmit: undefined });
                         }}
                         disabled={!canWrite || submitting || pendingRevoke}
@@ -373,7 +375,7 @@ export function ApiKeyFormPage<Permission extends CredentialPermission>({
                   </FormLayoutItem>
                   {accountOptions &&
                     !apiKey &&
-                    (systemOwner || ownerType === "serviceAccount") && (
+                    (systemOwner || memberSelection === "serviceAccount") && (
                       <FormLayoutItem>
                         <form.Field
                           name={systemOwner ? "systemAccountId" : "memberId"}

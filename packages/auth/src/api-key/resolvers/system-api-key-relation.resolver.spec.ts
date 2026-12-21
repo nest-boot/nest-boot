@@ -6,9 +6,8 @@ import { mockAuthorization } from "../../../test/mock-authorization.js";
 import type { SystemAccountService } from "../../admin/services/system-account.service.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { UserService } from "../../core/services/user.service.js";
-import { SystemApiKey } from "../dtos/system-api-key.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKey } from "../entities/system-api-key.entity.js";
 import { SystemApiKeyRelationResolver } from "./system-api-key-relation.resolver.js";
 
 describe("SystemApiKeyRelationResolver", () => {
@@ -31,30 +30,29 @@ describe("SystemApiKeyRelationResolver", () => {
       { getUser } as unknown as UserService,
     );
 
-    const entity = Object.assign(persistedEntity(new ApiKey()), {
-      owner: ref(SystemAccount, account),
+    const entity = Object.assign(persistedEntity(new SystemApiKey()), {
+      systemAccount: ref(SystemAccount, account),
       permissions: ["user:read", "retired:grant"],
       createdByUser: ref(User, creator),
       lastModifiedByUser: ref(User, modifier),
       revokedByUser: ref(User, revoker),
     });
-    const view = new SystemApiKey(entity);
 
     const returnType = new GraphQLEnumType({
       name: "SystemApiKeyPermission",
       values: { READ: { value: "user:read" } },
     });
-    expect(resolver.permissions(view, { returnType })).toEqual(["user:read"]);
-    await expect(resolver.systemAccount(view)).resolves.toBe(account);
-    await expect(resolver.createdBy(view)).resolves.toBe(creator);
-    await expect(resolver.lastModifiedBy(view)).resolves.toBe(modifier);
-    await expect(resolver.revokedBy(view)).resolves.toBe(revoker);
+    expect(resolver.permissions(entity, { returnType })).toEqual(["user:read"]);
+    await expect(resolver.systemAccount(entity)).resolves.toBe(account);
+    await expect(resolver.createdBy(entity)).resolves.toBe(creator);
+    await expect(resolver.lastModifiedBy(entity)).resolves.toBe(modifier);
+    await expect(resolver.revokedBy(entity)).resolves.toBe(revoker);
     expect(getSystemAccount).toHaveBeenCalledExactlyOnceWith(account.id);
     expect(getUser).toHaveBeenCalledTimes(3);
 
-    const emptyView = new SystemApiKey();
-    await expect(resolver.createdBy(emptyView)).resolves.toBeNull();
-    await expect(resolver.lastModifiedBy(emptyView)).resolves.toBeNull();
-    await expect(resolver.revokedBy(emptyView)).resolves.toBeNull();
+    const emptyKey = new SystemApiKey();
+    await expect(resolver.createdBy(emptyKey)).resolves.toBeNull();
+    await expect(resolver.lastModifiedBy(emptyKey)).resolves.toBeNull();
+    await expect(resolver.revokedBy(emptyKey)).resolves.toBeNull();
   });
 });

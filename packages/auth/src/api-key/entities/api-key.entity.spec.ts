@@ -4,8 +4,10 @@ import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { ApiKey } from "./api-key.entity.js";
 import { SystemAccount } from "./system-account.entity.js";
+import { SystemApiKey } from "./system-api-key.entity.js";
+import { UserApiKey } from "./user-api-key.entity.js";
+import { WorkspaceApiKey } from "./workspace-api-key.entity.js";
 
 describe("ApiKey identity accessors", () => {
   it("exposes only the matching owner and its authorization identifiers", () => {
@@ -13,38 +15,37 @@ describe("ApiKey identity accessors", () => {
     const member = Object.assign(persistedEntity(new WorkspaceMember()), {
       workspace: ref(Workspace, workspace),
     });
-    const key = Object.assign(persistedEntity(new ApiKey()), { member });
-    expect(key.ownerType).toBe("workspace_member");
+    const key = Object.assign(persistedEntity(new WorkspaceApiKey()), {
+      member: ref(WorkspaceMember, member),
+    });
+    expect(key.kind).toBe("workspace_member");
     expect(key.member?.id).toBe(member.id);
     expect(key.memberId).toBe(member.id);
     expect(key.workspaceId).toBe(workspace.id);
     expect(key.user).toBeUndefined();
     expect(key.systemAccount).toBeUndefined();
-    expect(() => key.systemAccountId).toThrow("no system-account owner");
+    expect(key).not.toHaveProperty("systemAccountId");
   });
 
-  it("switches owners through the user setter and rejects member-only identifiers", () => {
-    const key = persistedEntity(new ApiKey());
-    key.member = persistedEntity(new WorkspaceMember());
+  it("exposes a personal key and omits member-only identifiers", () => {
+    const key = persistedEntity(new UserApiKey());
+
     const user = persistedEntity(new User());
-    key.user = user;
-    expect(key.ownerType).toBe("user");
+    key.user = ref(User, user);
+    expect(key.kind).toBe("user");
     expect(key.user?.id).toBe(user.id);
     expect(key.member).toBeUndefined();
     expect(key.systemAccount).toBeUndefined();
-    expect(() => key.memberId).toThrow("no member owner");
-    expect(() => key.workspaceId).toThrow("no member owner");
-    key.user = undefined;
-    key.member = undefined;
-    expect(key.owner.id).toBe(user.id);
+    expect(key).not.toHaveProperty("memberId");
+    expect(key).not.toHaveProperty("workspaceId");
   });
 
   it("exposes system-account and scope-matched audit references independently", () => {
     const account = persistedEntity(new SystemAccount());
-    const key = Object.assign(persistedEntity(new ApiKey()), {
-      owner: ref(SystemAccount, account),
+    const key = Object.assign(persistedEntity(new SystemApiKey()), {
+      systemAccount: ref(SystemAccount, account),
     });
-    expect(key.ownerType).toBe("system_account");
+    expect(key.kind).toBe("system_account");
     expect(key.systemAccount?.id).toBe(account.id);
     expect(key.systemAccountId).toBe(account.id);
     expect(key.user).toBeUndefined();
@@ -63,8 +64,8 @@ describe("ApiKey identity accessors", () => {
 
     const memberOwner = persistedEntity(new WorkspaceMember());
     const memberActor = persistedEntity(new WorkspaceMember());
-    const memberKey = Object.assign(persistedEntity(new ApiKey()), {
-      owner: ref(WorkspaceMember, memberOwner),
+    const memberKey = Object.assign(persistedEntity(new WorkspaceApiKey()), {
+      member: ref(WorkspaceMember, memberOwner),
     });
     expect(memberKey.createdBy).toBeNull();
     expect(memberKey.lastModifiedBy).toBeNull();

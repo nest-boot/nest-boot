@@ -2,7 +2,9 @@ import { BadRequestException } from "@nestjs/common";
 import * as fc from "fast-check";
 
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
+import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
+import { User } from "../entities/user.entity.js";
 import { AuthContextService } from "./auth-context.service.js";
 
 it("tries an exact text ID before its possible slug alias", async () => {
@@ -87,4 +89,44 @@ it("maps only database input failures to invalid selectors", async () => {
   await expect(service.findSelectedWorkspace("unknown/id")).rejects.toBe(
     denied,
   );
+});
+
+it.each([
+  {},
+  { features: {} },
+  { features: { workspace: { enabled: false } } },
+])(
+  "skips membership lookup without an enabled workspace feature (%j)",
+  async (options) => {
+    const em = {
+      getContext: vi.fn().mockReturnThis(),
+      getSessionContext: vi.fn(),
+      findOne: vi.fn(),
+    };
+    const service = createTestAuthContext(em, options);
+    await expect(
+      service.findWorkspaceMember(
+        persistedEntity(new User()),
+        persistedEntity(new Workspace()),
+      ),
+    ).resolves.toBeNull();
+    expect(em.findOne).not.toHaveBeenCalled();
+  },
+);
+
+it("returns no membership when the workspace repository is unavailable", async () => {
+  const service = new AuthContextService(
+    null,
+    {} as never,
+    {} as never,
+    null,
+    {} as never,
+    { features: { workspace: { enabled: true } } },
+  );
+  await expect(
+    service.findWorkspaceMember(
+      persistedEntity(new User()),
+      persistedEntity(new Workspace()),
+    ),
+  ).resolves.toBeNull();
 });
