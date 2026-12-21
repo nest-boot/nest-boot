@@ -1,5 +1,5 @@
 ---
-"@nest-boot/file": major
+"@nest-boot/file": minor
 ---
 
 Define file fields and resolvers on each GraphQL type that owns attachments. The `HasWorkspaceFileReferences` and `HasUserFileReferences` interfaces have been removed. Use `WorkspaceFileConnectionArgs` and `UserFileConnectionArgs` for both library and linked file queries. They replace `ReferencedWorkspaceFileConnectionArgs` and `ReferencedUserFileConnectionArgs`.
