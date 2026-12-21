@@ -20,6 +20,22 @@ describe("@nest-boot/eslint/base", () => {
     expect(await eslint.isPathIgnored("src/coverage/index.ts")).toBe(false);
   });
 
+  it("recognizes JSX component references and reports unassigned variables", async () => {
+    const [result] = await eslint.lintText(
+      [
+        'import Panel from "./panel.js";',
+        "",
+        "let title;",
+        "export const view = <Panel title={title} />;",
+      ].join("\n"),
+      { filePath: "src/view.jsx" },
+    );
+
+    expect(result.messages).toEqual([
+      expect.objectContaining({ ruleId: "no-unassigned-vars", line: 3 }),
+    ]);
+  });
+
   it("resolves the expected cascade across TypeScript sources, tests, test helpers, and JSX without Nest Boot rules", async () => {
     const [tsImpl, tsSpec, tsTest, tsHelper, jsSpec, jsHelper, jsxView] =
       await Promise.all([

@@ -78,7 +78,7 @@
     "@types/picomatch": "^4.0.3",
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "catalog:dev",
-    "eslint": "^9.39.3",
+    "eslint": "catalog:dev",
     "fast-check": "^5.0.1",
     "express": "^5.3.0",
     "graphql": "catalog:dev",

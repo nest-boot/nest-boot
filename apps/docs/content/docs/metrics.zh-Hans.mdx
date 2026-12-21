@@ -1,15 +1,23 @@
 ---
 title: "监控指标 (Metrics)"
-description: "基于 prom-client 与 MetricsModule 暴露 Prometheus 进程指标与自定义业务应用指标。"
+description: "基于 @prometheus-io/client 与 MetricsModule 暴露 Prometheus 进程指标与自定义业务应用指标。"
 ---
 
-`@nest-boot/metrics` 将 [`prom-client`](https://github.com/siimon/prom-client) 与 NestJS 集成，提供预配置了 Node.js 默认进程指标的隔离 `Registry` 单例，并支持通过 `MetricsModule.forRoot()` 按需暴露声明为 `VERSION_NEUTRAL` 的 `GET /metrics` 抓取端点。
+`@nest-boot/metrics` 将 [`@prometheus-io/client`](https://github.com/prometheus/client_js) 与 NestJS 集成，提供预配置了 Node.js 默认进程指标的隔离 `Registry` 单例，并支持通过 `MetricsModule.forRoot()` 按需暴露声明为 `VERSION_NEUTRAL` 的 `GET /metrics` 抓取端点。
 
 ## 安装
 
 ```bash
-pnpm add @nest-boot/metrics prom-client
+pnpm add @nest-boot/metrics @prometheus-io/client@^0.16.0
 ```
+
+### 从 `prom-client` 迁移
+
+执行 `pnpm remove prom-client`，然后运行上面的安装命令。把应用中的 `prom-client` 导入改为 `@prometheus-io/client`，包括自定义指标和类型导入。仍可从 `@nest-boot/metrics` 导入 `Registry`。它现在与新客户端导出的类共享同一个 Nest 注入令牌，旧客户端的类无法解析该依赖。
+
+- 使用 Node.js 集群或工作线程聚合指标时，请将主进程、主线程和所有 worker 一起升级到相同的客户端版本。IPC 消息前缀从 `prom-client:*` 改为 `@prometheus-io/client:*`，混用两个包会导致聚合超时。集群主进程现在也会上报指标。
+- 使用 `import type { MetricType }` 导入类型，并用 `"counter"` 等字符串与指标类型比较。原来的 `MetricType.Counter` 写法不再受支持。
+- 若自定义指标子类直接访问 `hashMap`，请检查新的 `LabelMap` 存储方式。Counter 的 exemplar 现在记录计数器的当前值。完整变更见[上游迁移说明](https://github.com/prometheus/client_js/blob/main/CHANGELOG.md#0160---2026-08-24)。
 
 ## 模块注册
 
@@ -56,13 +64,13 @@ export class AppModule {}
 
 `MetricsModule` 开箱执行以下初始化：
 
-- 创建独立的 `prom-client` `Registry` 实例（以 `Registry` 类令牌导出，并由 `@nest-boot/metrics` 直接重导出），避免污染 `prom-client` 的全局静态注册表。
+- 为每个 Nest 应用创建独立的 `Registry` 实例，避免污染客户端的全局注册表。
 - 调用 `collectDefaultMetrics({ ...collectorOptions, register: registry })`，自动采集 Node.js CPU 耗时、常驻内存与 V8 堆内存、事件循环延迟、活跃句柄/请求数及垃圾回收耗时直方图。
 - 通过 `MetricsModule.forRoot()` / `MetricsModule.forRootAsync()` 注册时，将 `MetricsController` 挂载至 `GET /metrics`（设置 `app.setGlobalPrefix(...)` 时为 `GET /<globalPrefix>/metrics`），标记为 `VERSION_NEUTRAL`，并将响应 `Content-Type` 设为 `registry.contentType`。
 
 ### 配置项参考
 
-端点路由选项（`MetricsModuleExtrasOptions`）在 `forRoot` / `forRootAsync` 顶层同步声明；采集器选项（`MetricsModuleOptions`，完整继承 `prom-client` 的 `DefaultMetricsCollectorConfiguration`，`register` 除外）在 `forRoot` 中一并传入或由 `forRootAsync` 的 `useFactory` 返回：
+端点路由选项（`MetricsModuleExtrasOptions`）在 `forRoot` / `forRootAsync` 顶层同步声明；采集器选项（`MetricsModuleOptions`，完整继承 `@prometheus-io/client` 的 `DefaultMetricsCollectorConfiguration`，`register` 除外）在 `forRoot` 中一并传入或由 `forRootAsync` 的 `useFactory` 返回：
 
 | 选项                           | 配置位置     | 类型                     | 默认值               | 说明                                                                                                          |
 | ------------------------------ | ------------ | ------------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -70,19 +78,19 @@ export class AppModule {}
 | `decorators`                   | 顶层同步项   | `ClassDecorator[]`       | `[]`                 | 应用于 `MetricsController` 的类装饰器列表（例如 `[Public()]` 或 `[Public(), UseGuards(ScrapeTokenGuard)]`）。 |
 | `prefix`                       | `useFactory` | `string`                 | `""`                 | 为所有默认 Node.js 进程指标名称添加统一前缀（如 `"acme_"`）。                                                 |
 | `labels`                       | `useFactory` | `Record<string, string>` | `{}`                 | 附加到默认采集指标上的静态标签。                                                                              |
-| `gcDurationBuckets`            | `useFactory` | `number[]`               | `prom-client` 默认值 | 自定义 `nodejs_gc_duration_seconds` 直方图分桶（单位：秒）。                                                  |
+| `gcDurationBuckets`            | `useFactory` | `number[]`               | `@prometheus-io/client` 默认值 | 自定义 `nodejs_gc_duration_seconds` 直方图分桶（单位：秒）。                                                  |
 | `eventLoopMonitoringPrecision` | `useFactory` | `number`                 | `10`                 | `nodejs_eventloop_lag_*` 事件循环延迟采样精度（单位：毫秒）。                                                 |
 
 ## 自定义业务应用指标
 
-由于 `MetricsModule` 采用非全局（Non-Global）单例内核设计，请在需要上报自定义指标的业务模块中直接导入静态 `MetricsModule`。在专职的领域 `*MetricsService` 中从 `@nest-boot/metrics`（或 `prom-client`）注入 `Registry`，并在实例化每个 `Counter`、`Gauge`、`Histogram` 或 `Summary` 时显式传入 `registers: [this.registry]`。
+由于 `MetricsModule` 采用非全局（Non-Global）单例内核设计，请在需要上报自定义指标的业务模块中直接导入静态 `MetricsModule`。在专职的领域 `*MetricsService` 中从 `@nest-boot/metrics`（或 `@prometheus-io/client`）注入 `Registry`，并在实例化每个 `Counter`、`Gauge`、`Histogram` 或 `Summary` 时显式传入 `registers: [this.registry]`。
 
 ### 1. 定义 `OrderMetricsService`
 
 ```ts title="src/app/order/services/order-metrics.service.ts"
 import { Registry } from "@nest-boot/metrics";
 import { Injectable } from "@nestjs/common";
-import { Counter, Histogram } from "prom-client";
+import { Counter, Histogram } from "@prometheus-io/client";
 
 @Injectable()
 export class OrderMetricsService {
@@ -117,8 +125,8 @@ export class OrderMetricsService {
 ```
 
 <Callout type="warn">
-  构造 `prom-client` 指标实例时，请务必传入 `registers: [this.registry]`。若省略
-  `registers`，指标会被注册到 `prom-client` 的全局静态注册表中，不仅无法通过
+  构造 `@prometheus-io/client` 指标实例时，请务必传入 `registers: [this.registry]`。若省略
+  `registers`，指标会被注册到 `@prometheus-io/client` 的全局静态注册表中，不仅无法通过
   `MetricsModule` 的隔离 `Registry` 输出，还会在 Vitest
   多模块测试中引发重复注册报错。
 </Callout>

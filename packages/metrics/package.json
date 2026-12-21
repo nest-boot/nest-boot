@@ -50,11 +50,11 @@
     "@nestjs/core": "catalog:dev",
     "@nestjs/platform-express": "catalog:dev",
     "@nestjs/testing": "catalog:dev",
+    "@prometheus-io/client": "catalog:dev",
     "@types/node": "^24.0.0",
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "catalog:dev",
-    "eslint": "^9.39.3",
-    "prom-client": "^15.1.3",
+    "eslint": "catalog:dev",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "supertest": "^7.2.2",
@@ -65,7 +65,7 @@
   "peerDependencies": {
     "@nestjs/common": "catalog:peer",
     "@nestjs/core": "catalog:peer",
-    "prom-client": "catalog:peer",
+    "@prometheus-io/client": "catalog:peer",
     "reflect-metadata": "catalog:peer",
     "rxjs": "catalog:peer"
   },

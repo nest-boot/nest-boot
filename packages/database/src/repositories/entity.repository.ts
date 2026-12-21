@@ -356,7 +356,7 @@ export class EntityRepository<
     }
 
     let lastId: string | undefined;
-    let count = 0;
+    let count: number;
 
     do {
       const entities = await this.find<Hint, Fields, Excludes>(

@@ -70,7 +70,7 @@
     "@types/lodash-es": "^4.17.12",
     "@types/node": "^24.0.0",
     "@vitest/coverage-v8": "catalog:dev",
-    "eslint": "^9.39.3",
+    "eslint": "catalog:dev",
     "fast-check": "^5.0.1",
     "graphql": "catalog:dev",
     "reflect-metadata": "^0.2.2",

@@ -1,7 +1,7 @@
 import type {
   DefaultMetricsCollectorConfiguration,
   RegistryContentType,
-} from "prom-client";
+} from "@prometheus-io/client";
 
 /** Configuration options for the Prometheus default metrics collector. */
 export type MetricsModuleOptions<

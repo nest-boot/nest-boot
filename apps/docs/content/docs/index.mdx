@@ -27,7 +27,7 @@ Use the [local package instructions](/docs/vite) if the plugin version you need 
 pnpm add @nestjs/common@^12.6.0 @nestjs/core@^12.6.0 @nestjs/platform-express@^12.6.0 express@5 reflect-metadata rxjs \
   @nest-boot/common @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
   @nest-boot/validator @nest-boot/health-check zod@4
-pnpm add -D vite@^8.3.8 @nest-boot/vite typescript@6 eslint@9 @types/node@24 @types/express@5 \
+pnpm add -D vite@^8.3.8 @nest-boot/vite typescript@6 eslint@10 @types/node@24 @types/express@5 \
   vitest@5 @nest-boot/tsconfig @nest-boot/eslint
 ```
 
@@ -139,7 +139,7 @@ Every `@nest-boot/*` package in the monorepo is documented below by architectura
 | ---------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `@nest-boot/vite` | [Vite](/docs/vite) | Nest server hot reload and production builds for the API and CLI |
 | `@nest-boot/tanstack-start` | [TanStack Start](/docs/tanstack-start) | Optional React frontend, SSR and server functions on the Nest server |
-| `@nest-boot/eslint`          | [Tooling](/docs/tooling)                 | ESLint v9 flat-config presets (`app`, `library`, `base`) and domain/type-sync rules   |
+| `@nest-boot/eslint`          | [Tooling](/docs/tooling)                 | ESLint v10 flat-config presets (`app`, `library`, `base`) and domain/type-sync rules   |
 | `@nest-boot/tsconfig`        | [Tooling](/docs/tooling)                 | Shared TypeScript 6 `NodeNext` ESM configurations for apps and libraries                 |
 | `@nest-boot/common`          | [Common](/docs/common)                   | `@Public()`, singleton-core `ConfigurableModuleBuilder`, and `createDynamicController`   |
 | `@nest-boot/config`          | [Config](/docs/config)                   | Native `.env` loading and `ConfigService`          |
@@ -189,7 +189,7 @@ Every `@nest-boot/*` package in the monorepo is documented below by architectura
 | `@nest-boot/command`             | [Command](/docs/command)                         | Clipanion 4 typed CLI commands (`nb`) sharing application `AppModule` configuration                  |
 | `@nest-boot/logger`              | [Logger](/docs/logger)                           | Transient `INQUIRER`-bound Pino structured logging, `logger.assign()`, and header redaction          |
 | `@nest-boot/health-check`        | [Health Check](/docs/health-check)               | Built-in `GET /health` endpoint, auto-registered DB/Redis/Queue probes, and fluent indicator builder |
-| `@nest-boot/metrics`             | [Metrics](/docs/metrics)                         | Prometheus `GET /metrics` endpoint and `prom-client` `Registry` injection                            |
+| `@nest-boot/metrics`             | [Metrics](/docs/metrics)                         | Prometheus `GET /metrics` endpoint and `@prometheus-io/client` `Registry` injection                            |
 | `@nest-boot/i18n`                | [Internationalization](/docs/i18n)               | Request-scoped `i18next` translation with `Accept-Language` middleware and `t()` helper              |
 | `@nest-boot/mailer`              | [Mailer](/docs/mailer)                           | Validated Nodemailer 10 SMTP transport with graceful shutdown                                        |
 | `@nest-boot/view`                | [View](/docs/view)                               | LiquidJS template rendering for HTML views and transactional emails                                  |

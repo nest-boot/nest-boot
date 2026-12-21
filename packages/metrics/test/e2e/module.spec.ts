@@ -15,6 +15,11 @@ import {
 } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
+import {
+  Counter,
+  register,
+  Registry as ClientRegistry,
+} from "@prometheus-io/client";
 import { tap } from "rxjs";
 import request from "supertest";
 
@@ -82,6 +87,50 @@ describe("MetricsModule HTTP integration", () => {
 
   afterEach(async () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
+  });
+
+  it("scrapes custom and default metrics from each application's injected registry", async () => {
+    @Injectable()
+    class MetricsConsumer {
+      constructor(readonly registry: Registry) {}
+    }
+
+    for (const name of ["orders", "payments"]) {
+      const ref = await Test.createTestingModule({
+        imports: [MetricsModule.forRoot({ prefix: `${name}_` })],
+        providers: [MetricsConsumer],
+      }).compile();
+      const app = ref.createNestApplication();
+      apps.push(app);
+      await app.init();
+
+      const { registry } = app.get(MetricsConsumer);
+      expect(registry).toBeInstanceOf(ClientRegistry);
+      new Counter({
+        name: `${name}_created_total`,
+        help: "Number of records created",
+        registers: [registry],
+      }).inc(3);
+    }
+
+    for (const [app, name, other] of [
+      [apps[0], "orders", "payments"],
+      [apps[1], "payments", "orders"],
+    ] as const) {
+      const response = await request(app.getHttpServer())
+        .get("/metrics")
+        .expect(200);
+      expect(normalizeContentType(response.headers["content-type"])).toEqual(
+        normalizeContentType(ClientRegistry.PROMETHEUS_CONTENT_TYPE),
+      );
+      expect(response.text).toContain(`${name}_created_total 3\n`);
+      expect(response.text).toContain(`${name}_process_cpu_user_seconds_total`);
+      expect(response.text).not.toContain(`${other}_created_total`);
+      expect(response.text).not.toContain(
+        `${other}_process_cpu_user_seconds_total`,
+      );
+      expect(register.getSingleMetric(`${name}_created_total`)).toBeUndefined();
+    }
   });
 
   it("keeps the registry available without exposing a route on a bare import", async () => {

@@ -1,12 +1,12 @@
 import { Controller, Get, Res } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
-import { Registry, type RegistryContentType } from "prom-client";
+import { Registry } from "@prometheus-io/client";
 
 /** Exposes Prometheus metrics collected in the module registry. */
 @Controller()
 export abstract class MetricsController {
   constructor(
-    private readonly registry: Registry<RegistryContentType>,
+    private readonly registry: Registry,
     private readonly httpAdapterHost: HttpAdapterHost,
   ) {}
 
