@@ -133,6 +133,8 @@ For static test fixtures where all values are known synchronously, use `AuthModu
 | `middleware` | `AuthModuleMiddlewareOptions` | `{}` | Use absolute paths or `{ path, method }` in `includeRoutes` and `excludeRoutes` to scope identity resolution. |
 | `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                       | Synchronous callback registering custom CASL rules on the request `AuthAbility`.                            |
 
+`middleware.includeRoutes` and `middleware.excludeRoutes` scope identity resolution by `AuthMiddleware`. Excluded routes still start with the anonymous database role and remain subject to the global `AuthGuard`. Use `@Public()` to allow anonymous access.
+
 The default mount leaves `/auth/login` available to the UI. With `app.setGlobalPrefix("v1")`, Auth still serves `/api/auth`. To keep an existing mount, specify its full path, for example `basePath: "/v1/auth"`. When changing paths, update clients, provider callbacks and any `AUTH_URL` containing the old path.
 
 > **Global Sign-Up Kill Switch:** Setting `AUTH_DISABLE_SIGN_UP=true` in your environment disables new registrations across email/password, built-in social providers, and OIDC.

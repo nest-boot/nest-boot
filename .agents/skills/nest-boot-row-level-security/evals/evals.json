@@ -28,12 +28,24 @@
     {
       "id": 3,
       "prompt": "How do we initialize PostgreSQL roles for RLS in a brand-new Nest Boot v8 project and ensure unauthenticated HTTP requests fail closed before AuthMiddleware runs?",
-      "expected_output": "Runs nb database migration init to create the anonymous and authenticated roles and explains how AuthModule initializes anonymous HTTP sessions before the database fork.",
+      "expected_output": "Generates the initial role migration with nb database migration init, registers it in the CLI, applies it with nb database migration up and explains how AuthModule initializes anonymous HTTP sessions before the database fork.",
       "files": [],
       "expectations": [
         "Runs nb database migration init to generate Migration00000000000000 with anonymous and authenticated roles",
         "Explains that AuthModule uses DatabaseSession before the database middleware to supply the anonymous role and empty identity variables automatically for HTTP contexts",
         "Explains that table owners/BYPASSRLS bypass RLS unless session role switching is active, requiring E2E tests under restricted roles"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "We use AuthModule. Audit and Billing each need a PostgreSQL setting on HTTP requests, and a trace variable already comes from the root database options. How should these modules register their settings and inspect the combined session?",
+      "expected_output": "Register two independently named root context handlers before the database fork and inspect DatabaseSession.get() after it. Preserve the root trace variable and Auth identity.",
+      "files": [],
+      "expectations": [
+        "Registers distinct middleware names through RequestContextMiddlewareManager with before: [\"database\"] and calls DatabaseSession.setVariables() before next()",
+        "Keeps the root session callback and leaves the HTTP role and identity variables to AuthModule",
+        "Explains that duplicate roles and case-insensitive variable names throw before the fork and that reusing a middleware name replaces its handler",
+        "Reads DatabaseSession.get() after the database middleware and avoids a session option on DatabaseModule.forFeature()"
       ]
     }
   ]

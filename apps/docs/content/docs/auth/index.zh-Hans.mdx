@@ -18,6 +18,7 @@ description: "统一封装身份认证、多租户工作区、三级 API Key、C
 
 ```bash
 pnpm add @nest-boot/auth \
+  @nest-boot/command \
   @nest-boot/config \
   @nest-boot/database \
   @nest-boot/graphql \
@@ -30,11 +31,14 @@ pnpm add @nest-boot/auth \
   @casl/ability \
   @mikro-orm/core \
   @mikro-orm/decorators \
+  @mikro-orm/migrations \
+  @mikro-orm/nestjs \
   @mikro-orm/postgresql \
   @mikro-orm/sql \
   express \
   graphql \
   zod
+pnpm add -D vite@^8.3.8
 ```
 
 ## 快速开始
@@ -55,6 +59,8 @@ SMTP_FROM="My App <noreply@example.com>"
 ### 2. HTTP 请求的初始数据库会话
 
 `AuthModule` 在 `"database"` 之前运行 `"auth-session"` 中间件，使用 [`DatabaseSession`](/docs/database) 将 HTTP 请求的初始角色设为 `anonymous`，并清空用户、工作区、成员和所选工作区 ID。即使请求携带工作区请求头或 Cookie，初始身份也保持匿名。认证完成后，Auth 根据验证结果更新角色和身份变量，保留应用的其他变量。
+
+根配置 `session` 回调只需提供应用自有变量。重复设置 Auth 管理的角色或四个变量会导致请求在首次 fork 前失败。
 
 ### 3. 注册数据库与认证根模块
 
@@ -100,10 +106,15 @@ export class AppModule {}
 
 ### 4. 初始化 RLS 数据库角色并执行迁移
 
-首次接入时运行 `migration init` 创建 `anonymous` 与 `authenticated` PostgreSQL 数据库角色，随后为已启用的 `@nest-boot/auth` 实体生成并执行迁移：
+在 [Vite 应用](/docs/vite) 中添加 [`src/cli.ts`](/docs/command)，先用 `await CommandFactory.run(AppModule)` 生成初始角色迁移。
 
 ```bash
 pnpm exec nb database migration init
+```
+
+在 `src/cli.ts` 中[注册生成的迁移索引](/docs/database)，然后生成并执行实体迁移。部署前用 `pnpm build` 重新构建 `dist/cli.js`。
+
+```bash
 pnpm exec nb database migration create
 pnpm exec nb database migration up
 ```
@@ -112,9 +123,9 @@ pnpm exec nb database migration up
 
 `@nest-boot/auth` 严格区分 **调用者是谁（身份认证）** 与 **调用者能做什么（权限授权）**：
 
-1. **`AuthMiddleware`（身份解析、RLS 与 Ability 构建）**：在 HTTP 请求进入 `RequestContextMiddleware` 之后自动运行。依次解析目标工作区（`X-Workspace` 请求头优先于 `workspace` Cookie）、校验 Cookie 会话（优先级高于 `Authorization: Bearer <apiKey>`）、查找 `ACTIVE` 状态的 `WorkspaceMember`、将上下文 `EntityManager` 切换为 `role: "authenticated"`（或 `"anonymous"`）并注入 `app.auth.*` ID 变量，最后构建当前请求的 CASL `AuthAbility`。
-2. **`AuthGuard`（`HTTP 401` 与 `@Public()`）**：自动注册为全局 `APP_GUARD`。凡未标记 `@Public()` 的 Controller 路由或 GraphQL `@Query` / `@Mutation`，均要求请求具备有效 `Session` 或有效 API Key，否则抛出 `UnauthorizedException("Authentication is required")`（`401`）。标记了 `@Public()` 的端点允许匿名访问，此时请求仍拥有匿名 `AuthAbility` 与 `role: "anonymous"` 数据库作用域。
-3. **CASL 与 PostgreSQL RLS（`HTTP 403` 与租户隔离）**：`AuthGuard` 不做任何角色或权限判断。动作、实体实例与字段级权限统一由 CASL（`@GuardAuthorize`、`@PreAuthorize`、`authorize`、`can`）校验并在拒绝时抛出 `ForbiddenException`（`403`），同时由 PostgreSQL RLS 策略在数据库层强制执行行级租户隔离。
+1. **`AuthMiddleware`** 在命中的 HTTP 路径上解析身份。普通请求中，有效的 Cookie 会话优先于 API Key，`X-Workspace` 优先于 `workspace` Cookie。启用 OAuth Provider 后，显式 OAuth 凭据优先校验，资源挑战端点忽略会话和工作区 Cookie。Auth 根据校验结果更新数据库角色、身份变量和 CASL `AuthAbility`。
+2. **`AuthGuard`** 接受有效的会话、API Key 或 OAuth 授权。受保护的请求缺少凭据时会抛出 `UnauthorizedException`（HTTP 401）。`@Public()` 允许匿名请求，也会保留已认证的身份。
+3. **CASL 与 PostgreSQL RLS**。`@GuardAuthorize`、`@PreAuthorize` 和 `authorize()` 拒绝访问时抛出 `ForbiddenException`（HTTP 403）。已构建 `AuthAbility` 时，`can()` 返回布尔值。PostgreSQL 根据数据库会话和 RLS 策略限制可见的行。
 
 ## 身份参数装饰器
 

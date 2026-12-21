@@ -9,6 +9,8 @@ description: Configure and use authentication, multi-workspace tenancy, three-ti
 
 Declare roles, permissions, API key policies and OAuth scopes in the top-level `features` of `AuthModule.forRoot` or `forRootAsync`. Nest needs these before the factory runs to register entities and GraphQL enums. User identity is always available. Opt into workspace, admin and each API key scope with `{ enabled: true }`. Keep secrets, URLs, mail callbacks and `buildAbility` in the factory. Auth installs its middleware and global guard.
 
+Auth owns the initial HTTP role and identity variables. Add [application variables](../nest-boot-row-level-security/references/policies-and-sessions.md) with `DatabaseSession.setVariables()` before `"database"`.
+
 Set `primaryKey` in the root options or async factory to share one key strategy across all enabled Auth entities. Use canonical strings for UUID, bigint or text keys.
 
 ## Verify identity and access
@@ -20,7 +22,7 @@ Set `primaryKey` in the root options or async factory to share one key strategy 
 
 ## Choose credentials
 
-Cookie sessions take precedence over Bearer keys. Empty permissions inherit live owner grants for user and workspace keys, but grant zero access for system keys. Omitting `memberId` on a workspace key creates a service account. Return plaintext once and treat revocation as permanent.
+On ordinary routes, cookie sessions take precedence over API keys. Empty permissions inherit live owner grants for user and workspace keys, but grant zero access for system keys. Omitting `memberId` on a workspace key creates a service account. Return plaintext once and treat revocation as permanent.
 
 For delegated OAuth access, enable workspace and `features.oauthProvider`, set `allowedPermissions` and bind consent to one active member. Use the same service authorization across REST, GraphQL and MCP. A grant carries only delegated workspace permissions and cannot replace a login session.
 

@@ -49,7 +49,7 @@ export class AppModule {}
 
 ### 语言资源文件
 
-按 `locales/<语言>/<命名空间>.json` 存放翻译。服务端运行时从工作目录加载 JSON。使用 Vite、`tsc` 或 `nest build` 时，部署目录都需要保留与 `dist/` 同级的 `locales/`。在应用根目录启动 HTTP 服务和 CLI。
+按 `locales/<语言>/<命名空间>.json` 存放翻译。服务端从工作目录读取 JSON。[Vite 构建](/docs/vite) 后，将 `locales/` 与 `dist/` 一起部署，两个目录保持同级。在应用根目录启动 HTTP 服务和 CLI。
 
 Project Manager 的浏览器端通过 Vite 动态导入同一目录的资源，按路由加载命名空间。浏览器构建会包含匹配的资源，请只在共享目录中存放可公开的文案。
 

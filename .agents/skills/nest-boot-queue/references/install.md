@@ -3,7 +3,8 @@
 ## Dependencies
 
 ```bash
-pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/request-context zod
+pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context zod
+pnpm add -D vite@^8.3.8
 ```
 
 ## Module Registration
@@ -38,7 +39,7 @@ export class NotificationModule {}
 
 ## Process Topologies & `nb queue start`
 
-`src/cli.ts` (`await CommandFactory.run(AppModule)`) exposes `QueueStartCommand` under the space-separated path `nb queue start` (never `queue:start`):
+Use `await CommandFactory.run(AppModule)` in [`src/cli.ts`](../../nest-boot-module-design/references/v8-usage.md). During development, `nb` loads the source with Vite. With `nestBoot()`, `pnpm build` emits `dist/cli.js` for production workers.
 
 - **Consume all registered queues (including `schedule`, `file`, and `job` when imported)**:
   ```bash
@@ -50,7 +51,7 @@ export class NotificationModule {}
   ```
 - **Compiled deployment**:
   ```bash
-  node dist/cli.js queue start --queue email --queue file
+  NODE_ENV=production node dist/cli.js queue start --queue email --queue file
   ```
 
 Passing an unknown `--queue` name or starting with zero matched `@Processor` providers throws immediately so misconfigured worker deployments fail fast. `SIGINT` and `SIGTERM` drain in-flight jobs gracefully.

@@ -18,6 +18,7 @@ description: "Unified authentication, multi-tenant workspaces, three-tier API ke
 
 ```bash
 pnpm add @nest-boot/auth \
+  @nest-boot/command \
   @nest-boot/config \
   @nest-boot/database \
   @nest-boot/graphql \
@@ -30,11 +31,14 @@ pnpm add @nest-boot/auth \
   @casl/ability \
   @mikro-orm/core \
   @mikro-orm/decorators \
+  @mikro-orm/migrations \
+  @mikro-orm/nestjs \
   @mikro-orm/postgresql \
   @mikro-orm/sql \
   express \
   graphql \
   zod
+pnpm add -D vite@^8.3.8
 ```
 
 ## Quick Start
@@ -54,7 +58,9 @@ SMTP_FROM="My App <noreply@example.com>"
 
 ### 2. Initial HTTP database session
 
-`AuthModule` registers `"auth-session"` before `"database"`. It uses [`DatabaseSession`](/docs/database) to start each HTTP fork as `anonymous` with empty user, workspace, member and selected workspace IDs, even when a request includes workspace headers or cookies. After authentication, Auth updates its role and identity variables and preserves other application variables.
+`AuthModule` registers `"auth-session"` before `"database"`. It uses [`DatabaseSession`](/docs/database) to start each HTTP request as `anonymous` with empty user, workspace, member and selected workspace IDs, even when a request includes workspace headers or cookies. After authentication, Auth updates its role and identity variables and preserves other application variables.
+
+Keep any HTTP `session` callback limited to application-owned variables. Repeating the Auth role or any of its four settings fails the request before the first fork.
 
 ### 3. Database & Auth Root Modules
 
@@ -100,10 +106,15 @@ export class AppModule {}
 
 ### 4. Provision RLS Roles & Run Migrations
 
-Initialize the `anonymous` and `authenticated` PostgreSQL database roles once, then generate and run migrations for the enabled `@nest-boot/auth` entities:
+In the [Vite app](/docs/vite), add [`src/cli.ts`](/docs/command) with `await CommandFactory.run(AppModule)` to generate the initial role migration.
 
 ```bash
 pnpm exec nb database migration init
+```
+
+Register the [generated migration index](/docs/database) in `src/cli.ts`. Then generate and apply the entity migrations. Rebuild `dist/cli.js` with `pnpm build` before deployment.
+
+```bash
 pnpm exec nb database migration create
 pnpm exec nb database migration up
 ```
@@ -112,9 +123,9 @@ pnpm exec nb database migration up
 
 `@nest-boot/auth` separates **who the caller is** (authentication) from **what the caller may do** (authorization):
 
-1. **`AuthMiddleware` (Identity, RLS & Ability Assembly)**: Runs after `RequestContextMiddleware` on incoming HTTP requests. It resolves the requested workspace (`X-Workspace` header or `workspace` cookie), authenticates the caller via Cookie session (taking precedence over `Authorization: Bearer <apiKey>`), resolves active `WorkspaceMember` membership, updates the contextual `EntityManager` to `role: "authenticated"` (or `"anonymous"`) with `app.auth.*` ID variables, and builds the request's CASL `AuthAbility`.
-2. **`AuthGuard` (`HTTP 401` & `@Public()`)**: Installed automatically as a global `APP_GUARD`. Any controller route or GraphQL `@Query` / `@Mutation` **not** decorated with `@Public()` requires either a valid `Session` or a valid API key—otherwise `AuthGuard` throws `UnauthorizedException("Authentication is required")` (`401`). On `@Public()` endpoints, unauthenticated callers proceed with an anonymous `AuthAbility` and `role: "anonymous"` RLS scope.
-3. **CASL & PostgreSQL RLS (`HTTP 403` & Tenant Isolation)**: `AuthGuard` never checks roles or permissions. Fine-grained action, entity, and field checks run through CASL (`@GuardAuthorize`, `@PreAuthorize`, `authorize`, `can`), throwing `ForbiddenException` (`403`) on denial, while PostgreSQL RLS policies enforce row-level tenant isolation on every SQL query.
+1. **`AuthMiddleware`** resolves identity on matching HTTP routes. For ordinary requests, a valid session cookie takes precedence over an API key, and `X-Workspace` takes precedence over the `workspace` cookie. With the OAuth provider enabled, explicit OAuth credentials are checked first. Resource challenge endpoints ignore session and workspace cookies. Auth updates the database role, identity variables and CASL `AuthAbility` after verification.
+2. **`AuthGuard`** accepts a valid session, API key or OAuth grant. Missing credentials on a protected route raise `UnauthorizedException` (HTTP 401). `@Public()` allows anonymous requests and preserves an authenticated caller’s identity.
+3. **CASL and PostgreSQL RLS**. `@GuardAuthorize`, `@PreAuthorize` and `authorize()` raise `ForbiddenException` (HTTP 403) on denial. With an active `AuthAbility`, `can()` returns a boolean. PostgreSQL uses the database session and RLS policies to restrict row visibility.
 
 ## Identity Parameter Decorators
 

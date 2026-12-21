@@ -13,6 +13,7 @@ Install `@nest-boot/queue` together with its runtime and CLI peer dependencies:
 
 ```bash
 pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context zod
+pnpm add -D vite@^8.3.8
 ```
 
 `@nest-boot/queue` installs BullMQ and exports `UnrecoverableError` and the `JobProgress`, `JobState` and `JobSchedulerTemplateOptions` types. Add `bullmq` to your application only if you import it directly.
@@ -187,6 +188,8 @@ Declare an optional `resultSchema` for a job that returns a value. The decorator
 
 Booting your HTTP application initializes `BaseQueue` instances, `QueueEvents` readers, and health indicators, **without** starting BullMQ `Worker` consumers. Run queue workers in a dedicated process through your [`@nest-boot/command`](/docs/command) CLI entrypoint (`src/cli.ts`):
 
+During development, `nb` uses the application’s Vite installation to load `src/cli.ts`. With [`nestBoot()`](/docs/vite), `pnpm build` also emits `dist/cli.js`. Start a separate Node.js worker process in production.
+
 ```ts title="src/cli.ts"
 import { CommandFactory } from "@nest-boot/command";
 
@@ -205,7 +208,7 @@ pnpm exec nb queue start
 pnpm exec nb queue start --queue email
 
 # Production build
-node dist/cli.js queue start --queue email
+NODE_ENV=production node dist/cli.js queue start --queue email
 ```
 
 `QueueStartCommand` fails fast if an unknown `--queue` name is supplied or if zero `@Processor` providers match the selection. On `SIGINT` or `SIGTERM`, `QueueManager` stops accepting new jobs and drains in-flight handlers gracefully before closing connections.

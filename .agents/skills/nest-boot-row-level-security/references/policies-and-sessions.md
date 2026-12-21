@@ -4,7 +4,38 @@
 
 `AuthModule` registers `"auth-session"` before `"database"`. The first HTTP fork uses `anonymous` and empty `app.auth.*` and `app.selected.workspace.id` settings. Auth owns those values even when a workspace header or cookie is present. Authentication and revocation preserve unrelated application variables.
 
-Register middleware with `{ before: ["database"] }` to contribute variables through `DatabaseSession.setVariables()`. Without Auth, set the role with `DatabaseSession.setRole()` or the root `DatabaseModuleOptions.session` factory. Duplicate roles or variable names stop the request. Use `DatabaseSession.get()` to inspect a snapshot of the current scope.
+Use a distinct name per feature. Registering a name twice replaces the earlier handler. Import `RequestContextModule` in the feature module and register middleware in its constructor. `DatabaseModule.forFeature()` has no `session` option.
+
+```ts title="src/app/audit/audit.module.ts"
+import { DatabaseSession } from "@nest-boot/database";
+import {
+  RequestContextMiddlewareManager,
+  RequestContextModule,
+} from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
+
+@Module({ imports: [RequestContextModule] })
+export class AuditModule {
+  constructor(
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
+  ) {
+    requestContextMiddlewareManager.use(
+      "audit-session",
+      (ctx, next) => {
+        if (ctx.type === "http") {
+          DatabaseSession.setVariables({ "app.audit.request_id": ctx.id });
+        }
+        return next();
+      },
+      { before: ["database"] },
+    );
+  }
+}
+```
+
+The `"database"` middleware merges all contributions and the optional synchronous `DatabaseModuleOptions.session` result into one initial fork. Returning `undefined` adds nothing. A second role or a duplicate variable name (case-insensitive) throws before the fork. Without Auth, set a role with `DatabaseSession.setRole()` or contribute both settings with `DatabaseSession.add({ role, variables })`.
+
+Use `{ after: ["database"] }` to read the request manager. `DatabaseSession.get()` returns a snapshot of pending settings before the fork and of the active manager's session afterward. Writes through `DatabaseSession` throw after the fork or in a child context. Hiding `User` in a child context does not change its database role.
 
 ## 2. Composing Built-In Scope Mixins & Custom Restrictive Policies
 

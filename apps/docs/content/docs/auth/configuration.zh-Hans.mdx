@@ -133,6 +133,8 @@ export class AppModule {}
 | `middleware` | `AuthModuleMiddlewareOptions` | `{}` | 通过 `includeRoutes` 和 `excludeRoutes` 控制身份解析范围。使用绝对路径或 `{ path, method }`。 |
 | `buildAbility`   | `BuildAbilityCallback`                                                                         | `undefined`                       | 同步回调函数，用于向请求级 `AuthAbility` 注册应用自定义的 CASL 规则。             |
 
+`middleware.includeRoutes` 和 `middleware.excludeRoutes` 只控制 `AuthMiddleware` 的身份解析。排除的路径仍以匿名数据库角色开始请求，也仍受全局 `AuthGuard` 保护。使用 `@Public()` 允许匿名访问。
+
 默认情况下前端可以使用 `/auth/login`。即使调用 `app.setGlobalPrefix("v1")`，认证地址仍为 `/api/auth`。升级时若要保留原路径，请显式配置完整路径，例如 `basePath: "/v1/auth"`。若采用新地址，请同步更新客户端、第三方登录回调和包含旧路径的 `AUTH_URL`。
 
 > **全局禁止注册开关：** 在环境变量中设置 `AUTH_DISABLE_SIGN_UP=true`，可一键关闭邮箱密码、内置社交登录与 OIDC 的新用户注册。

@@ -14,6 +14,7 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/gra
   @nest-boot/middleware @nest-boot/request-context \
   @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs \
   @mikro-orm/sql @mikro-orm/postgresql graphql
+pnpm add -D vite@^8.3.8
 ```
 
 `nb database` 通过应用的 `AppModule` 管理 Schema 和迁移，无需安装 `@mikro-orm/cli` 或创建 `mikro-orm.config.ts`。迁移类直接导入 `@mikro-orm/migrations`，请将它声明为应用依赖。
@@ -30,7 +31,7 @@ pnpm add -D @mikro-orm/pglite
 
 ## 模块配置与 `DATABASE_URL`
 
-在 `AppModule` 中注册一次 `DatabaseModule.forRoot()`（或 `DatabaseModule.forRootAsync(...)`），并在业务模块中导入 `DatabaseModule.forFeature(...)` 或静态 `DatabaseModule` 类。默认情况下，模块会自动通过 [`@nest-boot/config`](/docs/config)（`ConfigService`）读取 `DATABASE_URL`，并在每个 [`@nest-boot/request-context`](/docs/request-context) 上下文中自动 fork 独立的 `EntityManager`：
+在 `AppModule` 中注册一次 `DatabaseModule.forRoot()` 或 `DatabaseModule.forRootAsync(...)`，在业务模块中导入 `DatabaseModule.forFeature(...)` 或静态 `DatabaseModule`。默认从 [`ConfigService`](/docs/config) 读取 `DATABASE_URL`。`"database"` 中间件为每个运行应用中间件的[根上下文](/docs/request-context) 创建独立的 `EntityManager`。子上下文默认继承父级实例。
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -455,7 +456,7 @@ await CommandFactory.run([
 
 每次 `nb database migration init` 或 `create` 写出 TypeScript 迁移时，命令都会扫描输出目录，按文件名升序重建 `index.ts`。保留 `Migration<时间戳>` 文件名和同名导出。数组元素必须是 `@mikro-orm/migrations` 的 `Migration` 子类。框架按注册顺序传给 MikroORM，运行时不再排序。
 
-将索引和迁移一起提交，并重新构建 CLI。Vite 会把静态导入的迁移打包进 CLI。使用 `tsc` 或 `nest build` 时，部署完整的编译目录。
+将索引与迁移文件一起提交。每次修改迁移后执行 `pnpm build`。[Vite 插件](/docs/vite) 会把 `src/cli.ts` 静态导入的迁移打包到 CLI。部署完整的 `dist/` 和生产依赖后，在应用根目录执行 `NODE_ENV=production node dist/cli.js database migration up`。
 
 升级时，将旧的 `migrationsList` 改为 `forFeature({ migrations })`。若已有迁移但缺少索引，先按文件名升序静态导入已有迁移并导出 `migrations` 数组。只有未注册数组时，显式设置的 `migrations.glob` 才会启用文件扫描。
 
@@ -493,7 +494,7 @@ pnpm exec nb database migration init
 
 表所有者和具有 `BYPASSRLS` 权限的连接通常会绕过行级策略。启用 `AuthModule` 时，`"auth-session"` 中间件在创建 HTTP 请求的首个 `EntityManager` 前设置 `anonymous` 角色，并清空 `app.auth.*` 和 `app.selected.workspace.id`。Auth 不为队列任务和 CLI 设置角色。未启用 Auth 时，应用可通过 `DatabaseSession.setRole()` 指定角色。
 
-业务模块可以在 `"database"` 之前调用 `DatabaseSession.setVariables()`，向当前请求添加变量。以下示例记录请求 ID。
+`DatabaseModule.forFeature()` 不接收 `session`。每个业务模块都可以用不同的名称注册[请求上下文中间件](/docs/request-context)。设置 `{ before: ["database"] }`，在调用 `next()` 前通过 `DatabaseSession.setVariables()` 添加变量。重复注册同名中间件会替换先前的处理器。下面的审计模块记录 HTTP 请求 ID。
 
 ```ts title="src/app/audit/audit.module.ts"
 import { DatabaseSession } from "@nest-boot/database";
@@ -505,7 +506,9 @@ import { Module } from "@nestjs/common";
 
 @Module({ imports: [RequestContextModule] })
 export class AuditModule {
-  constructor(requestContextMiddlewareManager: RequestContextMiddlewareManager) {
+  constructor(
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
+  ) {
     requestContextMiddlewareManager.use(
       "audit-session",
       (ctx, next) => {
@@ -520,7 +523,9 @@ export class AuditModule {
 }
 ```
 
-`DatabaseSession.add({ role, variables })` 可以一次设置角色和变量。数据库中间件在首次 fork 前合并各模块与根配置 `session` 工厂的结果。重复设置角色或同名变量（不区分大小写）会立即抛错。请在根上下文中、首次 fork 前完成配置。`DatabaseSession.get()` 返回当前会话的快照，首次 fork 后会读取当前 `EntityManager` 的会话。
+`DatabaseSession.add({ role, variables })` 可以一次设置角色和变量。`"database"` 在首次 fork 前合并各模块的设置和根配置 `DatabaseModuleOptions.session` 同步回调的返回值。回调返回 `undefined` 时保留已有设置。角色只能设置一次，变量名不区分大小写，重复设置会在 fork 前抛错。
+
+在子上下文中或首次 fork 后通过 `DatabaseSession` 写入配置会抛错。`DatabaseSession.get()` 在 fork 前读取已收集的设置，之后读取当前 `EntityManager` 的会话，未配置时返回 `undefined`。
 
 ### 3. 多租户 Mixin（`mixinTenant` 与 `@TenantManyToOne`）
 

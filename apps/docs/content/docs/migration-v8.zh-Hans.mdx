@@ -12,7 +12,7 @@ Nest Boot v8 全面升级至 **NestJS `^12.6.0`**、**Node.js `>= 24.21.0`**、*
 | `@nest-boot/mikro-orm`                                  | [`@nest-boot/database`](/docs/database)                                           | 将 `MikroOrmModule` / `MikroOrmModuleOptions` 替换为 `DatabaseModule` / `DatabaseModuleOptions`（MikroORM `^7.2.13`）                                                                                                                 |
 | `@nest-boot/mikro-orm-crypt`                            | [`@nest-boot/database-crypt`](/docs/database#encrypted-properties)                | 配合 `CryptModule` 在字符串兼容属性上使用 `@EncryptedProperty()`                                                                                                                                                                      |
 | `@nest-boot/mikro-orm-hash`                             | _已移除_                                                                          | 改用 `@Property({ type: t.text, hidden: true, lazy: true })` 存储摘要，并在 Service 中显式调用 [`HashService`](/docs/hash)（注：v8 使用 HKDF-SHA256 在 `"hash"` 域下派生 Argon2 pepper，v7 原始密钥生成的旧哈希需重置或在登录时重算） |
-| `@nest-boot/row-level-security`                         | [`@nest-boot/database`](/docs/database)                                           | 改用 MikroORM 7.2 原生 `@Entity({ policies })`、`DatabaseModuleOptions.session` 及 RLS Mixin（`mixinTenant`、`mixinWorkspace`）                                                                                                       |
+| `@nest-boot/row-level-security`                         | [`@nest-boot/database`](/docs/database)                                           | 改用 MikroORM 7.2 原生 `@Entity({ policies })`、`DatabaseSession` 及 RLS Mixin（`mixinTenant`、`mixinWorkspace`）                                                                                                                     |
 | `@nest-boot/auth-graphql`                               | [`@nest-boot/auth`](/docs/auth)                                                   | 已合入 `@nest-boot/auth`；移除 `AuthGraphQLModule`，所有实体、Input、Payload 与 Connection 统一从 `@nest-boot/auth` 导入                                                                                                              |
 | `@nest-boot/bullmq` + `@nestjs/bullmq`                  | [`@nest-boot/queue`](/docs/queue) + [`@nest-boot/job-history`](/docs/job-history) | 改用 `QueueModule`、`BaseQueue`、`@Processor(JobClass)` 及可选 `JobHistoryModule`                                                                                                                                                     |
 | `@nest-boot/storage` / `@nest-boot/storage-graphql`     | [`@nest-boot/file`](/docs/file)                                                   | 改用 `FileModule.forRoot()` 配合 `UserFileModule` / `WorkspaceFileModule`、`createTemporaryFileUploads`、`createWorkspaceFile` / `createUserFile` 与 `FileModule.forFeature`                                                          |
@@ -54,13 +54,15 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 - **运行时 CLI（`nb database`）**。删除独立的 `mikro-orm.config.ts` 和 `package.json` 中的 `"mikro-orm"` 字段。在 `src/cli.ts` 中用 `DatabaseModule.forFeature({ migrations })` 注册[生成的迁移索引](/docs/database)，通过 `pnpm exec nb database migration up` 应用迁移。
 - **UUIDv7 `BaseEntity` 与自定义仓储**：实体统一继承 `BaseEntity`（替代 `IdEntity`），编写带 `@Repository(Entity)` 的 `EntityRepository<Entity>` 子类，在所属模块导入 `DatabaseModule` 并将仓储类加入 `providers`（替代已移除的 `EntityService`、`@InjectRepository` 与 `getRepositoryToken`）。
 - **环境变量自动解析**：移除 `loadConfigFromEnv()` 与 `getDatabaseConfig()`；`DatabaseModule` 与 `RedisModule` 自动通过 `ConfigService` 解析 `DATABASE_URL` 与 `REDIS_URL`。`DatabaseModule.forRootAsync()` 中的 `driverHint` 重命名为 `driver`。
-- **请求上下文中间件**。将 `RequestContext.registerMiddleware(...)` 迁移到注入的 `RequestContextMiddlewareManager` 实例的 `use(...)`。数据库依赖名改为 `"database"`。在应用入口外手动创建根上下文时，传入 `moduleRef: app.get(ModuleRef)` 才会运行该应用的中间件。
-- **PostgreSQL 原生 RLS**：移除 `@nest-boot/row-level-security` 自定义驱动与 `AuthTransactionContext`，改用 MikroORM 7.2 `@Entity({ policies })` 与 `DatabaseModuleOptions.session`。会话变量统一重命名为：
+- **中间件顺序**。在模块构造函数中使用 `before` 和 `after`。`MiddlewareManager.use(handler, options)` 按 HTTP 中间件类排序，例如 `{ after: [RequestContextMiddleware] }`。将 `RequestContext.registerMiddleware(...)` 改为注入 `RequestContextMiddlewareManager` 并调用 `use(name, middleware, options)`，按名称排序。在应用入口外手动创建根上下文时，传入 `moduleRef: app.get(ModuleRef)` 才会运行该应用的中间件。
+- **PostgreSQL 原生 RLS**。用 MikroORM 7.2 的 `@Entity({ policies })` 和 [`DatabaseSession`](/docs/database) 替换 `@nest-boot/row-level-security` 自定义驱动与 `AuthTransactionContext`。`AuthModule` 自动设置 HTTP 初始角色 `anonymous` 和下列四个变量。请从根配置 `session` 回调中移除重复设置，保留应用自有变量。业务模块通过 `{ before: ["database"] }` 添加变量，读取请求级 `EntityManager` 时使用 `{ after: ["database"] }`。
   - `app.auth.user.id`
   - `app.auth.workspace.id`
   - `app.auth.workspace_member.id`
   - `app.selected.workspace.id`
-    业务权限名不再传入数据库会话变量；RLS 负责租户与归属行级边界，Service 层负责 CASL 业务权限校验。
+
+  RLS 限制可访问的行。服务层通过 CASL 检查业务权限，数据库会话中不传递权限名。
+
 - **测试替身**：由于 `DatabaseModule.forFeature()` 重新导出 `DatabaseModule`，测试中请用 `overrideProvider(MikroORM).useValue(mockOrm)` 替代 `overrideModule(DatabaseModule)`。
 
 ## 5. 统一 `@nest-boot/auth` 与三级 API Key

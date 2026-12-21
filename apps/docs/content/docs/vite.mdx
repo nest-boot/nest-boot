@@ -25,13 +25,6 @@ For a new project, follow the [quick start](/docs). To add Vite to an existing N
 pnpm add -D vite@^8.3.8 @nest-boot/vite
 ```
 
-For an unpublished version, run the following commands from the repository root after installing dependencies. In your app’s install command, replace `@nest-boot/vite` with the path to the resulting `.tgz` file.
-
-```bash
-pnpm turbo run build --filter=@nest-boot/vite
-pnpm --filter @nest-boot/vite pack --pack-destination "$PWD"
-```
-
 ```ts title="vite.config.ts"
 import { nestBoot } from "@nest-boot/vite";
 import { defineConfig } from "vite";
@@ -65,3 +58,12 @@ Run `pnpm exec vite` locally. Use `server.host` and `server.port` in `vite.confi
 Run `pnpm build` with the [quick start](/docs) scripts. This runs `vite build` and `tsc --noEmit`. Deploy the complete `dist/` directory together with `package.json` and production dependencies. Start the API with `node dist/server.js`. The default listener uses `HOST` and `PORT` with defaults of `127.0.0.1` and `3000`. Export `listen(app)` alongside `createApp()` for custom binding. If [`src/cli.ts`](/docs/command) exists, the same build emits `dist/cli.js`. Keep the server and CLI runtime dependencies in `dependencies`.
 
 To add a web application, compose the [TanStack Start plugin](/docs/tanstack-start) with `nestBoot()`. The full-stack server then runs from `dist/server/server.js`.
+
+## Test an unpublished plugin version
+
+For an unpublished version, run the following commands from the repository root after installing dependencies. In your app’s install command, replace `@nest-boot/vite` with the path to the resulting `.tgz` file.
+
+```bash
+pnpm turbo run build --filter=@nest-boot/vite
+pnpm --filter @nest-boot/vite pack --pack-destination "$PWD"
+```

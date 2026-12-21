@@ -5,6 +5,8 @@ description: "First-principles guide to Nest Boot v8's 4-layer domain architectu
 
 Nest Boot v8 enforces a deterministic application architecture through TypeScript types and [`@nest-boot/eslint`](/docs/tooling). Every architectural rule exists to eliminate an entire class of runtime bugs—implicit `@Global()` coupling, cross-tenant data leaks, N+1 relation queries, or drift between TypeScript annotations, database columns, and GraphQL schemas.
 
+For a new Nest Express app, configure [Vite with `nestBoot()`](/docs/vite). Export `createApp()` from `src/main.ts` and let the plugin initialize Nest. The optional `src/cli.ts` shares `AppModule` with the HTTP entry. Vite builds it separately as `dist/cli.js`.
+
 ## 1. Four-Layer Domain Architecture (`src/app/<domain>/`)
 
 Under `@nest-boot/eslint/app`, each first-level folder inside `src/app/` is an isolated business domain with strict one-way dependency boundaries:
@@ -76,7 +78,7 @@ export class BillingModule {}
 
 ## 3. Unified `RequestContext` Across All Entry Points
 
-[`@nest-boot/request-context`](/docs/request-context) wraps every entry point in an `AsyncLocalStorage` context and executes registered context middlewares (such as `"database"` EntityManager forking and `"temporary-directory"` allocation) in topological dependency order:
+[`@nest-boot/request-context`](/docs/request-context) creates an `AsyncLocalStorage` context for each entry point. Root middleware runs in the order specified by `before` and `after` using middleware names. For example, `"auth-session"` runs before `"database"` forks the request's `EntityManager`.
 
 | Entry Point                  | `ctx.type`  | Created Automatically By                                                      |
 | ---------------------------- | ----------- | ----------------------------------------------------------------------------- |

@@ -10,6 +10,7 @@ description: Build and maintain NestJS persistence layers with @nest-boot/databa
 - `BaseEntity` generates UUIDv7 by default via `onCreate`. Use `repository.create(data)` for an immediate ID, adding `{ persist: false }` for drafts. Use `DatabaseModule.forFeature({ entities, primaryKey: { type, generate } })` for application-generated UUID, bigint or text keys. PostgreSQL triggers maintain timestamps, so reload when a caller needs the database's final values.
 - Read a to-one ID from `entity.project?.id` without fetching the target. Use `ref.load({ dataloader: true })` when traversing relations. Choose the workspace or tenant decorator when a foreign key must also enforce scope.
 - Register `@Repository(Issue)` classes as providers alongside the owning service and import `DatabaseModule`. MikroORM constructs repositories. Inject collaborators in the service and pass values into queries. Repository providers drive entity discovery. Use `forFeature` or `forFeatureAsync` for additional entities and discovery hooks.
+- Use [`DatabaseSession`](../nest-boot-row-level-security/references/policies-and-sessions.md) before `"database"` for feature settings. Only root options accept a `session` callback.
 
 ## Choose the query boundary
 

@@ -88,10 +88,10 @@ export class AuditContextService {
     return RequestContext.getOrSet("auditMemo", new Map<string, string>());
   }
 
-  async runAnonymously<T>(work: () => Promise<T>): Promise<T> {
+  async withUserHidden<T>(work: () => Promise<T>): Promise<T> {
     return await RequestContext.run(async (childCtx) => {
       childCtx.set(IMPERSONATION_REASON, "system-redaction-preview");
-      // Mask inherited User in this child scope without mutating the parent HTTP context
+      // Hiding User leaves the database role and CASL permissions unchanged.
       childCtx.delete(User);
       const preview = await work();
 
@@ -187,10 +187,8 @@ Import `RequestContextModule`, inject `RequestContextMiddlewareManager` in the m
 
 The manager sorts the stack on each registration. Hints for missing names take effect when those names are registered. When several handlers are ready, the earliest registration runs first. A registration that introduces a cycle throws immediately and leaves the previous handlers and order intact.
 
-<Callout type="info" title="Ordering after the database middleware">
-  `@nest-boot/database` registers the middleware that forks the request's
-  `EntityManager` as `"database"`. Use `{ after: ["database"] }` when your middleware
-  needs to access that manager.
+<Callout type="info" title="Ordering around the database middleware">
+  Register `DatabaseModule` in the application to install the `"database"` middleware. To contribute initial settings, use `{ before: ["database"] }` and call [`DatabaseSession.setVariables()`](/docs/database) before `next()`. To read the request's `EntityManager`, use `{ after: ["database"] }`. Ordering hints do not register the target module.
 </Callout>
 
 ```ts title="src/app/tenancy/tenancy.module.ts"
@@ -203,12 +201,14 @@ import { Module } from "@nestjs/common";
 
 @Module({ imports: [RequestContextModule] })
 export class TenancyModule {
-  constructor(requestContextMiddlewareManager: RequestContextMiddlewareManager) {
+  constructor(
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
+  ) {
     requestContextMiddlewareManager.use(
       "tenancy-trace",
       async (ctx, next) => {
-        const em = ctx.get(EntityManager);
-        ctx.set("hasDatabaseFork", Boolean(em));
+        const em = ctx.getOrThrow(EntityManager);
+        ctx.set("initialDatabaseRole", em.getSessionContext()?.role ?? null);
         return await next();
       },
       { after: ["database"] },

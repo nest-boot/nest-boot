@@ -14,6 +14,7 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/gra
   @nest-boot/middleware @nest-boot/request-context \
   @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs \
   @mikro-orm/sql @mikro-orm/postgresql graphql
+pnpm add -D vite@^8.3.8
 ```
 
 `nb database` manages schemas and migrations through the application's `AppModule`. No separate `@mikro-orm/cli` installation or `mikro-orm.config.ts` is required. Declare `@mikro-orm/migrations` as a direct dependency when your migrations import it.
@@ -30,7 +31,7 @@ pnpm add -D @mikro-orm/pglite
 
 ## Configuration & `DATABASE_URL`
 
-Register `DatabaseModule.forRoot()` (or `DatabaseModule.forRootAsync(...)`) once in `AppModule`, and import `DatabaseModule.forFeature(...)` or the static `DatabaseModule` class in feature modules that inject its providers. By default it reads `DATABASE_URL` from [`@nest-boot/config`](/docs/config) (`ConfigService`) and forks an isolated `EntityManager` per [`@nest-boot/request-context`](/docs/request-context) execution scope:
+Register `DatabaseModule.forRoot()` or `DatabaseModule.forRootAsync(...)` once in `AppModule`. Import `DatabaseModule.forFeature(...)` or the static `DatabaseModule` in feature modules. By default it reads `DATABASE_URL` from [`ConfigService`](/docs/config). The `"database"` middleware forks an `EntityManager` for each [root context](/docs/request-context) that runs application middleware. Child contexts inherit the parent manager by default.
 
 ```typescript title="src/app/app.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
@@ -455,7 +456,7 @@ await CommandFactory.run([
 
 Each time `nb database migration init` or `create` writes a TypeScript migration, it scans the output directory and rebuilds `index.ts` in ascending filename order. Keep the generated `Migration<timestamp>` filenames and matching class exports. Each class must extend `Migration` from `@mikro-orm/migrations`. Nest Boot passes the classes to MikroORM in registration order.
 
-Commit the index with the migrations and rebuild the CLI. Vite bundles the statically imported migrations into the CLI. With `tsc` or `nest build`, deploy the entire compiled directory.
+Commit the index with the migrations. Run `pnpm build` after each change. The [Vite plugin](/docs/vite) bundles migrations imported statically by `src/cli.ts` into the CLI. Deploy all of `dist/` with production dependencies and run `NODE_ENV=production node dist/cli.js database migration up` from the application root.
 
 When upgrading, replace the old `migrationsList` option with `forFeature({ migrations })`. If existing migrations have no index, import their classes in filename order and export the `migrations` array once. An explicit `migrations.glob` enables file discovery only when no array is registered.
 
@@ -493,7 +494,7 @@ This creates `Migration00000000000000`, which creates the `anonymous` and `authe
 
 Table owners and connections with `BYPASSRLS` normally bypass row policies. With `AuthModule`, the `"auth-session"` middleware sets the role to `anonymous` and clears `app.auth.*` and `app.selected.workspace.id` before the first HTTP `EntityManager` fork. Auth leaves queue and CLI roles alone. Applications without Auth can set a role with `DatabaseSession.setRole()`.
 
-Feature modules can contribute request variables with `DatabaseSession.setVariables()` before `"database"`. This example records the request ID.
+`DatabaseModule.forFeature()` has no `session` option. Each feature can register [request-context middleware](/docs/request-context) under a distinct name. Use `{ before: ["database"] }` and call `DatabaseSession.setVariables()` before `next()`. Reusing a middleware name replaces the previous handler. This audit module records the HTTP request ID.
 
 ```ts title="src/app/audit/audit.module.ts"
 import { DatabaseSession } from "@nest-boot/database";
@@ -505,7 +506,9 @@ import { Module } from "@nestjs/common";
 
 @Module({ imports: [RequestContextModule] })
 export class AuditModule {
-  constructor(requestContextMiddlewareManager: RequestContextMiddlewareManager) {
+  constructor(
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
+  ) {
     requestContextMiddlewareManager.use(
       "audit-session",
       (ctx, next) => {
@@ -520,7 +523,9 @@ export class AuditModule {
 }
 ```
 
-Use `DatabaseSession.add({ role, variables })` to contribute both at once. The database middleware combines these contributions with the root `session` factory before forking. Duplicate roles or variable names (case-insensitive) throw. Configure the session only in the root context before the fork. `DatabaseSession.get()` returns a snapshot and follows the current `EntityManager` once the fork exists.
+Use `DatabaseSession.add({ role, variables })` to supply both at once. Before the first fork, `"database"` combines these settings with the result of the synchronous `DatabaseModuleOptions.session` callback. Returning `undefined` preserves earlier contributions. A second role or duplicate variable name (case-insensitive) throws before the fork.
+
+Writes through `DatabaseSession` throw in child contexts and after the initial fork. `DatabaseSession.get()` returns a snapshot of the pending settings before the fork and of the active `EntityManager` session afterward. It returns `undefined` when no session is configured.
 
 ### 3. Tenant Mixins (`mixinTenant` & `@TenantManyToOne`)
 

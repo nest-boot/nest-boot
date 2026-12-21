@@ -2,7 +2,13 @@
 
 ## Nest Express application setup
 
-Use native ESM (`"type": "module"`) and Node.js `>=24.21.0`. For new HTTP applications, install `@nest-boot/vite`, `vite@^8.3.8`, `@nest-boot/tsconfig`, `typescript@^6`, `@types/node@^24`, `@types/express@^5`, `vitest@^5.1.1`, `@nest-boot/eslint` and `eslint@^10` as development dependencies. Check the installed plugin exports when working with an older release.
+Use native ESM (`"type": "module"`) and Node.js `>=24.21.0`. Install Nest and Express as runtime dependencies and Vite as a development dependency.
+
+```bash
+pnpm add @nestjs/common@^12.6.0 @nestjs/core@^12.6.0 @nestjs/platform-express@^12.6.0 express@5 reflect-metadata rxjs
+pnpm add -D vite@^8.3.8 @nest-boot/vite typescript@6 eslint@10 @types/node@24 @types/express@5 \
+  vitest@5 @nest-boot/tsconfig @nest-boot/eslint
+```
 
 In `vite.config.ts` use the standalone API configuration below. For a React frontend, see [full-stack layout](project-structure.md#vite-development-and-production-builds).
 
@@ -53,7 +59,7 @@ In `src/main.ts` export `async function createApp()`. Create the application wit
 
 Use `pnpm exec nb` to run `src/cli.ts`. The runner uses the application’s Vite installation to resolve tsconfig paths without loading `vite.config.ts`. CLI-only development does not require the HTTP plugin. Use top-level `await` to keep dynamic imports available throughout command execution. `nb` reads `ConfigService.isProduction` before loading the application, including the working directory’s optional `.env` file. In production, `nb` prefers `dist/cli.js`, which runs directly in Node without Vite.
 
-Share `AppModule` with `src/main.ts`:
+Share `AppModule` with `src/main.ts`. With `src/cli.ts` in place, `nestBoot()` builds `dist/cli.js` alongside the HTTP server.
 
 ```ts
 import { CommandFactory } from "@nest-boot/command";

@@ -1,14 +1,14 @@
 ---
 name: nest-boot-row-level-security
-description: Design, migrate, audit, and verify PostgreSQL and PGlite native Row-Level Security (RLS) in Nest Boot v8 with @nest-boot/database, @nest-boot/auth, and MikroORM 7.2. Use when declaring @Entity({ policies }), composing mixinWorkspace / mixinUser / mixinWorkspaceMember / mixinTenant / mixinSoftDelete, configuring fail-closed DatabaseModuleOptions.session, handling app.auth.* session variables, scoping background queue/CLI forks with RequestContext.run, or testing tenant isolation under restricted database roles.
+description: Design, migrate, audit, and verify PostgreSQL and PGlite native Row-Level Security (RLS) in Nest Boot v8 with @nest-boot/database, @nest-boot/auth, and MikroORM 7.2. Use when declaring @Entity({ policies }), composing mixinWorkspace / mixinUser / mixinWorkspaceMember / mixinTenant / mixinSoftDelete, configuring fail-closed HTTP sessions with DatabaseSession and optional DatabaseModuleOptions.session, handling app.auth.* session variables, scoping background queue/CLI forks with RequestContext.run, or testing tenant isolation under restricted database roles.
 ---
 
 # Nest Boot row-level security
 
 ## Establish the database scope
 
-- Run `nb database migration init` once to provision `anonymous` and `authenticated` and their privileges. Test policies under both roles. Owners normally bypass RLS and privileged connection checks alone cannot prove isolation.
-- `AuthModule` starts HTTP forks as `anonymous` with empty identity variables. Add independent variables with `DatabaseSession.setVariables()` in root context middleware ordered `before: ["database"]`. Give workers an explicit scope for tenant operations. Only trusted tasks should use the base connection role.
+- Run `nb database migration init` once to generate the initial role migration. Register the migration index in the CLI and apply it with `nb database migration up`. Test under `anonymous` and `authenticated` because owners normally bypass RLS.
+- Auth starts HTTP requests as `anonymous`. Add variables with `DatabaseSession.setVariables()` before `next()` in [root middleware](references/policies-and-sessions.md) ordered `before: ["database"]`. Scope tenant work explicitly in workers.
 - Before changing identity, finish reads and commit writes. Auth replaces the request manager, so reload entities through injected repositories. For scoped tasks, bind `em.fork({ session })` inside a child `RequestContext.run()` before opening the transaction. This supplies database visibility only. CASL still needs its own identity.
 - Execute raw SQL through the repository's `SqlEntityManager.execute()`. Direct connection calls bypass session settings.
 

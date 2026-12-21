@@ -5,6 +5,8 @@ description: "从第一性原理理解 Nest Boot v8 的四层领域架构、非�
 
 Nest Boot v8 通过 TypeScript 类型系统与 [`@nest-boot/eslint`](/docs/tooling) 将应用架构固化为可静态校验的确定性约束。每一条规则都旨在从根源上消除整类线上故障——包括 `@Global()` 隐式耦合、跨租户数据越权、关联查询 N+1 爆炸，以及 TypeScript 类型与数据库列约束、GraphQL Schema 之间的静默漂移。
 
+新建 Nest Express 应用时，按 [Vite 指南](/docs/vite) 配置 `nestBoot()`。在 `src/main.ts` 导出 `createApp()`，由插件初始化应用。可选的 `src/cli.ts` 与 HTTP 入口共用 `AppModule`，由 Vite 单独构建为 `dist/cli.js`。
+
 ## 1. 四层业务域架构（`src/app/<domain>/`）
 
 在 `@nest-boot/eslint/app` 预设下，`src/app/` 下的每个一级目录都是一个独立业务域，遵循严格的单向分层依赖：
@@ -76,7 +78,7 @@ export class BillingModule {}
 
 ## 3. 贯通所有入口的统一 `RequestContext`
 
-[`@nest-boot/request-context`](/docs/request-context) 为所有运行入口自动建立基于 `AsyncLocalStorage` 的请求上下文，并按拓扑依赖顺序执行注册的上下文中间件（如 `"database"` 请求级 `EntityManager` fork 与 `"temporary-directory"` 临时目录挂载）：
+[`@nest-boot/request-context`](/docs/request-context) 为每个入口建立基于 `AsyncLocalStorage` 的上下文。根上下文按中间件名称和 `before`、`after` 声明排序。例如，`"auth-session"` 在 `"database"` 创建请求级 `EntityManager` 之前运行。
 
 | 运行入口             | `ctx.type`  | 自动创建方                                                                  |
 | -------------------- | ----------- | --------------------------------------------------------------------------- |
