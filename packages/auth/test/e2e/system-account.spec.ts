@@ -66,19 +66,19 @@ describe("independent system accounts with real persistence and authentication",
     });
     await em.persist([userKey, memberKey]).flush();
     em.clear();
-    const rows = await em.find(
-      ApiKey,
-      { id: { $in: [entity.id, userKey.id, memberKey.id] } },
-      { orderBy: { kind: "asc" } },
+    const rows = await em.find(ApiKey, {
+      id: { $in: [entity.id, userKey.id, memberKey.id] },
+    });
+    expect(rows).toHaveLength(3);
+    expect(
+      rows.find((row) => row instanceof SystemApiKeyEntity)?.systemAccount?.id,
+    ).toBe(account.id);
+    expect(rows.find((row) => row instanceof UserApiKeyEntity)?.user?.id).toBe(
+      administrator.id,
     );
-    expect(rows.map((row) => row.constructor)).toEqual([
-      SystemApiKeyEntity,
-      UserApiKeyEntity,
-      WorkspaceApiKeyEntity,
-    ]);
-    expect(rows[0].systemAccount?.id).toBe(account.id);
-    expect(rows[1].user?.id).toBe(administrator.id);
-    expect(rows[2].member?.id).toBe(member.id);
+    expect(
+      rows.find((row) => row instanceof WorkspaceApiKeyEntity)?.member?.id,
+    ).toBe(member.id);
     await expect(
       em.execute(
         "insert into api_key (id, name, key, kind, user_id) values (gen_random_uuid(), 'Duplicate', ?, 'user', ?)",

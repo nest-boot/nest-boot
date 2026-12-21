@@ -305,8 +305,8 @@ describe("API-key management lifecycle", () => {
       await service.updateWorkspaceApiKey(key.id, { name: "Scoped update" });
       await service.revokeWorkspaceApiKey(key.id);
       expect(em.findOne).toHaveBeenCalledWith(
-        ApiKey,
-        { id: key.id, kind: "workspace_member" },
+        WorkspaceApiKeyEntity,
+        { id: key.id },
         {
           populate: ["member"],
           exclude: ["key"],

@@ -145,6 +145,10 @@ it("registers user and workspace files, cascades references, and purges only orp
     });
     const all = page.edges.map(({ node }) => node);
     expect(all).toHaveLength(2);
+    for (const file of all) {
+      expect(Object.hasOwn(file, "kind")).toBe(false);
+      expect(Reflect.get(file, "kind")).toBeUndefined();
+    }
     expect(all.find((file) => file.id === userFile.id)).toBeInstanceOf(
       UserFile,
     );
@@ -223,7 +227,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     }
 
     override propertyToColumnName(property: string, object?: boolean): string {
-      return ["ownerId", "ownerType", "status"].includes(property)
+      return ["ownerId", "ownerType", "status", "kind"].includes(property)
         ? `Mapped${property}`
         : super.propertyToColumnName(property, object);
     }
@@ -284,7 +288,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     // Reject assigning both user and workspace on insert, and reject owner mutation on update.
     await expect(
       em.execute(
-        'insert into "MappedFile" ("kind", "id", "filename", "user_id", "workspace_id") values (?, ?, \'both\', ?, ?)',
+        'insert into "MappedFile" ("Mappedkind", "id", "filename", "user_id", "workspace_id") values (?, ?, \'both\', ?, ?)',
         [
           "workspace",
           "019b7cd3-9dad-71d1-80b4-00c04fd430ff",
@@ -294,14 +298,14 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       ),
     ).rejects.toThrow(/file_owner_check/);
     await expect(
-      em.execute('update "MappedFile" set "kind" = ? where "id" = ?', [
+      em.execute('update "MappedFile" set "Mappedkind" = ? where "id" = ?', [
         "user",
         file.id,
       ]),
     ).rejects.toThrow("File owner cannot be changed");
     await expect(
       em.execute(
-        'insert into "MappedFile" ("kind", "id", "filename", "workspace_id") values (?, ?, ?, ?)',
+        'insert into "MappedFile" ("Mappedkind", "id", "filename", "workspace_id") values (?, ?, ?, ?)',
         [
           "user",
           "019b7cd3-9dad-71d1-80b4-00c04fd430ff",

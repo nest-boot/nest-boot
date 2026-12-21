@@ -97,7 +97,7 @@ class WorkspaceResourceController {
       hashLoaded: apiKey
         ? typeof Reflect.get(apiKey, "key") === "string"
         : null,
-      kind: apiKey?.kind ?? null,
+      keyClass: apiKey?.constructor.name ?? null,
       sessionId: session?.id ?? null,
     };
   }
@@ -409,14 +409,14 @@ describe("workspace selection independently of authentication", () => {
       expect(body.keyId).toEqual(
         identity === "anonymous" || session ? null : expect.any(String),
       );
-      expect(body.kind).toBe(
+      expect(body.keyClass).toBe(
         identity === "anonymous" || session
           ? null
           : identity === "user-key"
-            ? "user"
+            ? UserApiKeyEntity.name
             : identity === "system-key"
-              ? "system_account"
-              : "workspace_member",
+              ? SystemApiKeyEntity.name
+              : WorkspaceApiKeyEntity.name,
       );
     },
   );

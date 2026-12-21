@@ -1346,8 +1346,8 @@
           "default": null,
           "comment": null,
           "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
+          "enumItems": ["system_account", "user", "workspace_member"],
+          "mappedType": "enum"
         },
         "last_modified_at": {
           "name": "last_modified_at",
@@ -1757,6 +1757,12 @@
           "name": "api_key_actor_scope_check",
           "expression": "(\"kind\" = 'workspace_member' and \"created_by_user_id\" is null and \"last_modified_by_user_id\" is null and \"revoked_by_user_id\" is null) or (\"kind\" <> 'workspace_member' and \"created_by_workspace_member_id\" is null and \"last_modified_by_workspace_member_id\" is null and \"revoked_by_workspace_member_id\" is null)",
           "definition": "check ((\"kind\" = 'workspace_member' and \"created_by_user_id\" is null and \"last_modified_by_user_id\" is null and \"revoked_by_user_id\" is null) or (\"kind\" <> 'workspace_member' and \"created_by_workspace_member_id\" is null and \"last_modified_by_workspace_member_id\" is null and \"revoked_by_workspace_member_id\" is null))"
+        },
+        {
+          "name": "api_key_kind_check",
+          "expression": "\"kind\" in ('system_account', 'user', 'workspace_member')",
+          "definition": "check (\"kind\" in ('system_account', 'user', 'workspace_member'))",
+          "columnName": "kind"
         },
         {
           "name": "api_key_last_modified_by_check",

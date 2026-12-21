@@ -46,20 +46,12 @@ export class ApiKeyAuthenticationService {
       throw new UnauthorizedException("API keys are disabled");
     }
     return await runAuthQuery(this.em, async () => {
-      const kinds: ("user" | "workspace_member" | "system_account")[] = [
-        ...(features.userApiKey ? ["user" as const] : []),
-        ...(features.workspaceApiKey ? ["workspace_member" as const] : []),
-        ...(features.systemApiKey ? ["system_account" as const] : []),
-      ];
       const key = hashApiKey(plaintext);
       const apiKey = await this.apiKeyRepository.findOne(
-        {
-          key,
-          kind: { $in: kinds },
-        },
+        { key },
         { refresh: true, exclude: ["key"] },
       );
-      if (!apiKey || !kinds.includes(apiKey.kind)) {
+      if (!apiKey) {
         throw new UnauthorizedException("Invalid API key");
       }
       if (apiKey.revokedAt) {
@@ -68,7 +60,7 @@ export class ApiKeyAuthenticationService {
       if (apiKey.expiresAt && apiKey.expiresAt <= new Date()) {
         throw new UnauthorizedException("API key has expired");
       }
-      const identity = await this.validateIdentity(apiKey);
+      const identity = await this.validateIdentity(apiKey, features);
       const now = new Date();
       const updated = await this.apiKeyRepository.nativeUpdate(
         {
@@ -87,9 +79,14 @@ export class ApiKeyAuthenticationService {
 
   private async validateIdentity(
     apiKey: ApiKeyRecord,
+    features: ReturnType<typeof resolveAuthFeatures>,
   ): Promise<ApiKeyValidation> {
     // Reload live status flags even when an identity is already cached.
-    if (apiKey instanceof SystemApiKeyEntity && apiKey.systemAccount?.id) {
+    if (
+      features.systemApiKey &&
+      apiKey instanceof SystemApiKeyEntity &&
+      apiKey.systemAccount?.id
+    ) {
       const systemAccount = await this.systemAccountRepository.findOne(
         apiKey.systemAccount.id,
         { refresh: true },
@@ -99,7 +96,11 @@ export class ApiKeyAuthenticationService {
       }
       return { apiKey, systemAccount };
     }
-    if (apiKey instanceof UserApiKeyEntity && apiKey.user?.id) {
+    if (
+      features.userApiKey &&
+      apiKey instanceof UserApiKeyEntity &&
+      apiKey.user?.id
+    ) {
       const user = await this.userRepository.findOne(apiKey.user.id, {
         refresh: true,
       });
@@ -108,7 +109,11 @@ export class ApiKeyAuthenticationService {
       }
       return { apiKey, user };
     }
-    if (!(apiKey instanceof WorkspaceApiKeyEntity) || !apiKey.member?.id) {
+    if (
+      !features.workspaceApiKey ||
+      !(apiKey instanceof WorkspaceApiKeyEntity) ||
+      !apiKey.member?.id
+    ) {
       throw new UnauthorizedException("Invalid API key");
     }
     const member = await this.workspaceMemberRepository.findOne(

@@ -317,16 +317,15 @@ export class WorkspaceApiKeyService {
         const actor = this.currentActorMember();
         const actorRef = actor ? ref(WorkspaceMember, actor) : null;
         const now = new Date();
-        const entity = this.apiKeyRepository.createScoped(
-          WorkspaceApiKeyEntity,
-          {
+        const entity = this.apiKeyRepository
+          .scoped(WorkspaceApiKeyEntity)
+          .create({
             ...data,
             member,
             createdByWorkspaceMember: actorRef,
             lastModifiedAt: now,
             lastModifiedByWorkspaceMember: actorRef,
-          },
-        );
+          });
         this.apiKeyService.authorizeCreation(entity, options);
         await em.persist(entity).flush();
         return entity;
@@ -344,12 +343,14 @@ export class WorkspaceApiKeyService {
     id: string,
     workspace: Workspace,
   ): Promise<ApiKeyRecord<WorkspaceApiKeyEntity> | null> {
-    const apiKey = await this.apiKeyRepository.findOne(
-      {
-        $and: [{ id }, this.getOwnedListFilter(workspace)],
-      },
-      { populate: ["member"], exclude: ["key"] },
-    );
+    const apiKey = await this.apiKeyRepository
+      .scoped(WorkspaceApiKeyEntity)
+      .findOne(
+        {
+          $and: [{ id }, this.getOwnedListFilter(workspace)],
+        },
+        { populate: ["member"], exclude: ["key"] },
+      );
     if (!(apiKey instanceof WorkspaceApiKeyEntity)) {
       return null;
     }
@@ -367,14 +368,16 @@ export class WorkspaceApiKeyService {
   private async findWritableApiKey(
     id: string,
   ): Promise<ApiKeyRecord<WorkspaceApiKeyEntity>> {
-    const apiKey = await this.apiKeyRepository.findOne(
-      { id, kind: "workspace_member" },
-      {
-        populate: ["member"],
-        exclude: ["key"],
-        refresh: true,
-      },
-    );
+    const apiKey = await this.apiKeyRepository
+      .scoped(WorkspaceApiKeyEntity)
+      .findOne(
+        { id },
+        {
+          populate: ["member"],
+          exclude: ["key"],
+          refresh: true,
+        },
+      );
     if (!(apiKey instanceof WorkspaceApiKeyEntity)) {
       throw new NotFoundException("API key not found");
     }
@@ -392,7 +395,6 @@ export class WorkspaceApiKeyService {
   private getOwnedListFilter(workspace: Workspace): FilterObject<ApiKey> {
     const ceiling = resolveRequestPermissions(this.authOptions).apiKey;
     return {
-      kind: "workspace_member",
       member: {
         $in: this.workspaceMemberRepository
           .createQueryBuilder()

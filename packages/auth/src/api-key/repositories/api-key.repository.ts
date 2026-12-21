@@ -1,9 +1,4 @@
-import type {
-  EntityClass,
-  EntityData,
-  FilterObject,
-  RequiredEntityData,
-} from "@mikro-orm/core";
+import type { EntityClass, EntityData, FilterObject } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { EntityRepository, Repository } from "@nest-boot/database";
 
@@ -12,27 +7,23 @@ import { ApiKey } from "../entities/api-key.entity.js";
 @Repository(ApiKey, { autoLoadEntity: false })
 export class ApiKeyRepository extends EntityRepository<ApiKey> {
   /**
-   * Creates the concrete STI record in the current transaction.
-   * @template Key - Credential subtype selected by the scoped service.
-   * @param entity - Class with the appropriate owner relation.
-   * @param data - Credential and owner to persist.
-   * @returns New credential for authorization before flush.
+   * @template Key - Concrete STI subtype.
+   * @param entity - Credential class for the requested scope.
+   * @returns Repository bound to the current request or transaction.
    */
-  createScoped<Key extends ApiKey>(
-    entity: EntityClass<Key>,
-    data: RequiredEntityData<Key>,
-  ): Key {
-    return this.getEntityManager().create<Key>(entity, data);
+  scoped<Key extends ApiKey>(entity: EntityClass<Key>): EntityRepository<Key> {
+    return new EntityRepository(this.getEntityManager(), entity);
   }
 
   async updateReturningTimestamp(
     em: SqlEntityManager,
+    entity: EntityClass<ApiKey>,
     where: FilterObject<ApiKey>,
     data: EntityData<ApiKey>,
   ) {
-    const condition = await em.applyFilters(ApiKey, where, {}, "update");
+    const condition = await em.applyFilters(entity, where, {}, "update");
     const row = await em
-      .createQueryBuilder(ApiKey)
+      .createQueryBuilder(entity)
       .update(data)
       .where((condition ?? where) as FilterObject<ApiKey>)
       .returning("updatedAt")

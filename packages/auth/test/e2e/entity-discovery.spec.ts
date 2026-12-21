@@ -161,12 +161,14 @@ describe("built-in auth entity discovery", () => {
       expect(typeof reloaded.id).toBe("string");
       expect(reloaded.id).toBe(key.id);
       expect(reloaded).toBeInstanceOf(UserApiKeyEntity);
+      expect(Object.hasOwn(reloaded, "kind")).toBe(false);
+      expect(Reflect.get(reloaded, "kind")).toBeUndefined();
       expect(reloaded.user?.id).toBe(user.id);
       expect(
-        await em.findOne(ApiKey, { id: key.id, kind: "workspace_member" }),
+        await em.findOne(WorkspaceApiKeyEntity, key.id, { refresh: true }),
       ).toBeNull();
       expect(
-        await em.findOne(ApiKey, { id: key.id, kind: "system_account" }),
+        await em.findOne(SystemApiKeyEntity, key.id, { refresh: true }),
       ).toBeNull();
 
       await em.nativeDelete(User, user.id);

@@ -32,10 +32,6 @@ import type { FileMappingOptions } from "../interfaces/file-mapping-options.inte
 })
 @Unique({ properties: ["storageKey"] })
 export abstract class File extends BaseEntity {
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- MikroORM creates the STI discriminator property.
-  @HideField()
-  declare readonly kind: Opt<"user" | "workspace">;
-
   @Field(() => ID, {
     description: "The file's unique UUIDv7 identifier.",
   })

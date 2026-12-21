@@ -5,7 +5,7 @@ description: "Three-tier API keys (UserApiKey, WorkspaceApiKey, SystemApiKey), p
 
 `@nest-boot/auth` stores three API key subtypes in `api_key` using single-table inheritance (STI). The `kind` discriminator identifies the subtype. A database check requires exactly one matching foreign key among `user_id`, `member_id` and `system_account_id`. Deleting the owner removes its credentials through `ON DELETE CASCADE`.
 
-Auth looks up the shared `ApiKey` by hash, limited to enabled kinds. MikroORM returns a `UserApiKeyEntity`, `WorkspaceApiKeyEntity` or `SystemApiKeyEntity`. Use `instanceof` to narrow the credential and read its `user`, `member` or `systemAccount` relation. Auth reloads that identity to check its current status.
+Auth queries the shared `ApiKey` by hash and verifies that the returned subtype is enabled. The ORM manages the implicit `kind` column. Query a concrete subtype to limit results to one scope. MikroORM returns a `UserApiKeyEntity`, `WorkspaceApiKeyEntity` or `SystemApiKeyEntity`. Use `instanceof` to narrow the credential and read its `user`, `member` or `systemAccount` relation. Auth reloads that identity to check its current status.
 
 ## Enabling API Keys
 

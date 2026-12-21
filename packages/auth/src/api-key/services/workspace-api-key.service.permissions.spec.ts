@@ -510,7 +510,6 @@ describe("API-key management permissions", () => {
         { first: 10 },
         {
           where: expect.objectContaining({
-            kind: "workspace_member",
             permissions: { $contained: ["workspace:update"], $ne: [] },
           }),
           populate: ["member"],
@@ -583,7 +582,6 @@ describe("API-key management permissions", () => {
         { first: 10 },
         {
           where: expect.objectContaining({
-            kind: "workspace_member",
             permissions: { $contained: ["workspace:read"], $ne: [] },
           }),
           populate: ["member"],

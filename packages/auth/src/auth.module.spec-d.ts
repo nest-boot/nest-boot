@@ -3,13 +3,22 @@ import { expectTypeOf } from "vitest";
 
 import { AuthModule } from "./auth.module.js";
 import type {
+  ApiKey,
   AuthAbility,
   BuildAbilityContext,
   PermissionName,
   RoleName,
+  SystemApiKeyEntity,
+  UserApiKeyEntity,
+  WorkspaceApiKeyEntity,
 } from "./index.js";
 
 // Checked by the auth typecheck task, not by the runtime test runner.
+expectTypeOf<ApiKey>().not.toHaveProperty("kind");
+expectTypeOf<UserApiKeyEntity>().not.toHaveProperty("kind");
+expectTypeOf<WorkspaceApiKeyEntity>().not.toHaveProperty("kind");
+expectTypeOf<SystemApiKeyEntity>().not.toHaveProperty("kind");
+
 type ValidRoles = "owner" | "admin" | "super-admin" | "level2" | "a";
 type InvalidRoles =
   | ""

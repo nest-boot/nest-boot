@@ -7,6 +7,7 @@ import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { WorkspaceApiKey } from "../../src/api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
@@ -164,8 +165,7 @@ describe("atomic API key and service-account creation", () => {
     expect(account.createdBy?.id).toBe(user.id);
     expect(result.entity).not.toHaveProperty("key");
     expect(
-      await reader().count(ApiKey, {
-        kind: "system_account",
+      await reader().count(SystemApiKeyEntity, {
         systemAccount: account,
       }),
     ).toBe(1);

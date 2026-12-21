@@ -14,7 +14,6 @@ import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
 import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
@@ -37,7 +36,6 @@ apiKeyTest(
     const before = getCurrentApiKey();
     const condition = {
       id: record.id,
-      kind: record.kind,
       name: "Original",
     };
     em.applyFilters.mockResolvedValueOnce(condition);
@@ -60,8 +58,8 @@ apiKeyTest(
       lastModifiedByUser: user.id,
     });
     expect(em.applyFilters).toHaveBeenCalledWith(
-      ApiKey,
-      { id: record.id, kind: record.kind, revokedAt: null },
+      UserApiKeyEntity,
+      { id: record.id, revokedAt: null },
       {},
       "update",
     );

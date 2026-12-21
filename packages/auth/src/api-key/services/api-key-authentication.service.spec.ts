@@ -110,7 +110,7 @@ describe("API-key authentication", () => {
       await expect(service.validate("key")).rejects.toThrow("Invalid API key");
     },
   );
-  it("rejects an unrecognized prototype even with a valid kind and relation", async () => {
+  it("rejects an unrecognized prototype even with a valid user relation", async () => {
     const { service, rows, userKey, em } = fixture();
     rows.user = Object.assign(
       Object.create(ApiKey.prototype) as ApiKey,
@@ -150,7 +150,6 @@ describe("API-key authentication", () => {
         ApiKey,
         {
           key: hashApiKey("plaintext"),
-          kind: { $in: ["user", "workspace_member", "system_account"] },
         },
         { refresh: true, exclude: ["key"] },
       );
@@ -303,7 +302,6 @@ describe("optional workspace behavior", () => {
       ApiKey,
       {
         key: hashApiKey("personal-key"),
-        kind: { $in: ["user"] },
       },
       { refresh: true, exclude: ["key"] },
     );

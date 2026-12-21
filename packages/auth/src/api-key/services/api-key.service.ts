@@ -1,4 +1,9 @@
-import { EntityManager, ref, TransactionContext } from "@mikro-orm/core";
+import {
+  type EntityClass,
+  EntityManager,
+  ref,
+  TransactionContext,
+} from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { onFullTextCreate } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
@@ -13,6 +18,8 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import type { ApiKey } from "../entities/api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
@@ -131,9 +138,10 @@ export class ApiKeyService {
           onFullTextCreate<ApiKeyRecord>("name")(updated);
       }
       const lastModifiedAt = new Date();
-      const resolvedActor = this.resolveActor(apiKey.kind, actor);
+      const entityClass = apiKey.constructor as EntityClass<ApiKey>;
+      const resolvedActor = this.resolveActor(apiKey, actor);
       updated.lastModifiedAt = lastModifiedAt;
-      if (apiKey.kind === "workspace_member") {
+      if (apiKey instanceof WorkspaceApiKeyEntity) {
         updated.lastModifiedByWorkspaceMember = resolvedActor.workspaceMember
           ? ref(WorkspaceMember, resolvedActor.workspaceMember)
           : null;
@@ -144,11 +152,12 @@ export class ApiKeyService {
       }
       const row = await this.apiKeyRepository.updateReturningTimestamp(
         this.manager as SqlEntityManager,
-        { id: apiKey.id, kind: apiKey.kind, revokedAt: null },
+        entityClass,
+        { id: apiKey.id, revokedAt: null },
         {
           ...data,
           lastModifiedAt,
-          ...(apiKey.kind === "workspace_member"
+          ...(apiKey instanceof WorkspaceApiKeyEntity
             ? {
                 lastModifiedByWorkspaceMember:
                   resolvedActor.workspaceMember?.id ?? null,
@@ -160,10 +169,12 @@ export class ApiKeyService {
         },
       );
       if (!row) {
-        const persisted = await this.apiKeyRepository.findOne(
-          { id: apiKey.id, kind: apiKey.kind },
-          { refresh: true, disableIdentityMap: true },
-        );
+        const persisted = await this.apiKeyRepository
+          .scoped(entityClass)
+          .findOne(
+            { id: apiKey.id },
+            { refresh: true, disableIdentityMap: true },
+          );
         if (persisted?.revokedAt) {
           throw new BadRequestException("API key is revoked");
         }
@@ -192,9 +203,10 @@ export class ApiKeyService {
       return apiKey;
     }
     const revokedAt = new Date();
-    const resolvedActor = this.resolveActor(apiKey.kind, actor);
+    const entityClass = apiKey.constructor as EntityClass<ApiKey>;
+    const resolvedActor = this.resolveActor(apiKey, actor);
     const actorRefs =
-      apiKey.kind === "workspace_member"
+      apiKey instanceof WorkspaceApiKeyEntity
         ? {
             revokedByWorkspaceMember: resolvedActor.workspaceMember
               ? ref(WorkspaceMember, resolvedActor.workspaceMember)
@@ -221,11 +233,12 @@ export class ApiKeyService {
     // A conditional write preserves the first timestamp and actor under concurrent revocation.
     const row = await this.apiKeyRepository.updateReturningTimestamp(
       this.manager as SqlEntityManager,
-      { id: apiKey.id, kind: apiKey.kind, revokedAt: null },
+      entityClass,
+      { id: apiKey.id, revokedAt: null },
       {
         revokedAt,
         lastModifiedAt: revokedAt,
-        ...(apiKey.kind === "workspace_member"
+        ...(apiKey instanceof WorkspaceApiKeyEntity
           ? {
               revokedByWorkspaceMember:
                 resolvedActor.workspaceMember?.id ?? null,
@@ -241,10 +254,12 @@ export class ApiKeyService {
     if (row) {
       candidate.updatedAt = row.updatedAt;
     } else {
-      const persisted = await this.apiKeyRepository.findOne(
-        { id: apiKey.id, kind: apiKey.kind },
-        { refresh: true, disableIdentityMap: true },
-      );
+      const persisted = await this.apiKeyRepository
+        .scoped(entityClass)
+        .findOne(
+          { id: apiKey.id },
+          { refresh: true, disableIdentityMap: true },
+        );
       if (!persisted?.revokedAt) {
         throw new NotFoundException("API key not found");
       }
@@ -269,10 +284,10 @@ export class ApiKeyService {
   }
 
   private resolveActor(
-    kind: ApiKeyRecord["kind"],
+    apiKey: ApiKeyRecord,
     actor?: ApiKeyActorInput,
   ): Required<ApiKeyActorInput> {
-    if (kind === "workspace_member") {
+    if (apiKey instanceof WorkspaceApiKeyEntity) {
       const workspaceMember =
         actor?.workspaceMember !== undefined
           ? actor.workspaceMember

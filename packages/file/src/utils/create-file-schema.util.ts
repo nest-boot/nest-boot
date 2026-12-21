@@ -57,7 +57,7 @@ export function createFileSchema({
     name: "preserve_owner",
     timing: "before",
     events: ["update"],
-    body: (columns) => {
+    body: (columns: Record<string, string>) => {
       const kind = columns.kind.replaceAll('"', '""');
       const checks = [`new."${kind}" is distinct from old."${kind}"`];
       if (user) {
@@ -97,12 +97,12 @@ export function createFileSchema({
     schema.meta.checks.push(
       {
         name: "file_owner_check",
-        expression: (columns) =>
+        expression: (columns: Record<string, string>) =>
           `("${columns.user.replaceAll('"', '""')}" is null or "${columns.kind.replaceAll('"', '""')}" = 'user') and ("${columns.workspace.replaceAll('"', '""')}" is null or "${columns.kind.replaceAll('"', '""')}" = 'workspace')`,
       },
       {
         name: "file_user_audit_check",
-        expression: (columns) => {
+        expression: (columns: Record<string, string>) => {
           const kind = columns.kind.replaceAll('"', '""');
           const createdBy = columns.createdBy.replaceAll('"', '""');
           const lastModifiedBy = columns.lastModifiedBy.replaceAll('"', '""');

@@ -1,6 +1,6 @@
 import {
   EntityManager,
-  type FilterQuery,
+  type FilterObject,
   ref,
   Reference,
 } from "@mikro-orm/core";
@@ -244,7 +244,7 @@ export class UserApiKeyService {
     const now = new Date();
     const entity = await this.em.transactional(
       async (em) => {
-        const entity = this.apiKeyRepository.createScoped(UserApiKeyEntity, {
+        const entity = this.apiKeyRepository.scoped(UserApiKeyEntity).create({
           ...data,
           user,
           createdByUser: actorRef,
@@ -268,7 +268,7 @@ export class UserApiKeyService {
     id: string,
     user: User,
   ): Promise<ApiKeyRecord<UserApiKeyEntity> | null> {
-    const apiKey = await this.apiKeyRepository.findOne(
+    const apiKey = await this.apiKeyRepository.scoped(UserApiKeyEntity).findOne(
       {
         $and: [{ id }, this.getOwnedListFilter(user)],
       },
@@ -285,8 +285,8 @@ export class UserApiKeyService {
   private async findWritableApiKey(
     id: string,
   ): Promise<ApiKeyRecord<UserApiKeyEntity>> {
-    const apiKey = await this.apiKeyRepository.findOne(
-      { id, kind: "user" },
+    const apiKey = await this.apiKeyRepository.scoped(UserApiKeyEntity).findOne(
+      { id },
       {
         populate: ["user"],
         exclude: ["key"],
@@ -301,10 +301,9 @@ export class UserApiKeyService {
     return apiKey;
   }
 
-  private getOwnedListFilter(user: User): FilterQuery<ApiKey> {
+  private getOwnedListFilter(user: User): FilterObject<ApiKey> {
     const ceiling = resolveRequestPermissions(this.authOptions).apiKey;
     return {
-      kind: "user",
       user,
       ...(ceiling !== null
         ? { permissions: { $contained: ceiling, $ne: [] } }

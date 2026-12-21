@@ -10,17 +10,18 @@ import {
 import type { Type } from "@nestjs/common";
 
 import type { ApiKeyObject } from "../dtos/api-key.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
+import type { ApiKey } from "../entities/api-key.entity.js";
 
 /**
- * Keeps GraphQL node types separate while querying the shared persistence entity.
- * Scoped services always add an owner discriminator and authorization conditions.
+ * Queries a concrete STI subtype while exposing a separate GraphQL node type.
+ * @param entity - Subtype that scopes the entire connection, including counts.
  * @param view - GraphQL credential type for this connection.
  * @param actorScope - Audit actor target used by this credential scope.
  * @returns Scoped connection and pagination arguments backed by the API-key table.
  * @internal
  */
 export function createApiKeyConnection<Key extends ApiKeyObject>(
+  entity: Type<ApiKey>,
   view: Type<Key>,
   actorScope: "user" | "workspace_member" = "user",
 ) {
@@ -144,7 +145,7 @@ export function createApiKeyConnection<Key extends ApiKeyObject>(
   });
   // Only this boundary projects shared persistence to the service-checked public view.
   const Connection = createConnection(
-    ApiKey,
+    entity,
     view.name,
     Edge,
     fields,

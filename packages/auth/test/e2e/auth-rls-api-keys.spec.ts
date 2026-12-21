@@ -314,9 +314,8 @@ describe("Auth services and native API-key RLS boundaries", () => {
             }),
           ).toBe(1);
           expect(
-            await admin.count(ApiKey, {
+            await admin.count(WorkspaceApiKeyEntity, {
               name: "Rolled back",
-              kind: "workspace_member",
               member: retainedAccount,
             }),
           ).toBe(0);
@@ -826,10 +825,14 @@ describe("Auth services and native API-key RLS boundaries", () => {
           ).rejects.toThrow(/row.level security/i);
           const stored = await em.findOneOrFail<ApiKey>(ApiKey, id);
           expect(
-            (stored.kind === "user" ? stored.user : stored.member)?.id,
+            (stored instanceof UserApiKeyEntity ? stored.user : stored.member)
+              ?.id,
           ).toBe(userId);
           expect(
-            (stored.kind === "user" ? stored.user : stored.member)?.unwrap(),
+            (stored instanceof UserApiKeyEntity
+              ? stored.user
+              : stored.member
+            )?.unwrap(),
           ).toBeInstanceOf(kind === "user" ? User : WorkspaceMember);
           expect(await em.nativeDelete<ApiKey>(ApiKey, id)).toBe(1);
         } finally {

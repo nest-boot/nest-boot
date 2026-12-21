@@ -8,7 +8,7 @@
 
 ## 2. Three-Tier API Keys & Ceiling Semantics
 
-API keys use single-table inheritance in `api_key`. Registering a scope enables its subtype (`UserApiKeyEntity`, `WorkspaceApiKeyEntity` or `SystemApiKeyEntity`) with a direct cascading foreign key. Query the mapped `user`, `member` or `systemAccount` relation. For shared `ApiKey` queries, filter by `kind`. Keep the GraphQL views below as CASL subjects.
+API keys use single-table inheritance in `api_key`. Registering a scope enables its subtype (`UserApiKeyEntity`, `WorkspaceApiKeyEntity` or `SystemApiKeyEntity`) with a direct cascading foreign key. Query the mapped `user`, `member` or `systemAccount` relation. Query the concrete entity for one scope. For shared `ApiKey` queries, use `instanceof` to narrow each result. MikroORM manages the implicit `kind` column. Keep the GraphQL views below as CASL subjects.
 
 Secrets are stored as SHA-256 hashes. Send `Authorization: Bearer <secret>`. Active cookie sessions take precedence.
 

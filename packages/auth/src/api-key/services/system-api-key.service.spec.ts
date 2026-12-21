@@ -19,7 +19,6 @@ import { Session } from "../../core/entities/session.entity.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
 import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
 import { SystemApiKeyService } from "./system-api-key.service.js";
@@ -121,7 +120,7 @@ apiKeyTest(
       name: "System key",
     });
     em.findOne.mockImplementation((entity: unknown) =>
-      Promise.resolve(entity === ApiKey ? key : null),
+      Promise.resolve(entity === SystemApiKeyEntity ? key : null),
     );
     await expect(
       service.getSystemApiKeyPermissions("missing-account"),

@@ -70,10 +70,9 @@ export class SystemApiKeyService {
     return await runAuthQuery(this.em, async () => {
       let accountId = systemAccountId;
       if (apiKeyId) {
-        const key = await this.apiKeyRepository.findOne(
-          { id: apiKeyId, kind: "system_account" },
-          { exclude: ["key"] },
-        );
+        const key = await this.apiKeyRepository
+          .scoped(SystemApiKeyEntity)
+          .findOne({ id: apiKeyId }, { refresh: true, exclude: ["key"] });
         if (!(key instanceof SystemApiKeyEntity)) {
           throw new NotFoundException("System account API key not found");
         }
@@ -112,10 +111,9 @@ export class SystemApiKeyService {
   async getSystemApiKey(id: string): Promise<SystemApiKey | null> {
     this.assertAccess("read");
     return await runAuthQuery(this.em, async () => {
-      const key = await this.apiKeyRepository.findOne(
-        { id, kind: "system_account" },
-        { exclude: ["key"] },
-      );
+      const key = await this.apiKeyRepository
+        .scoped(SystemApiKeyEntity)
+        .findOne({ id }, { refresh: true, exclude: ["key"] });
       if (!(key instanceof SystemApiKeyEntity)) {
         return null;
       }
@@ -140,15 +138,12 @@ export class SystemApiKeyService {
         SystemApiKeyConnection,
         args,
         {
-          where: {
-            kind: "system_account",
-            ...(systemAccountId
-              ? {
-                  systemAccount:
-                    this.systemAccountRepository.getReference(systemAccountId),
-                }
-              : {}),
-          },
+          where: systemAccountId
+            ? {
+                systemAccount:
+                  this.systemAccountRepository.getReference(systemAccountId),
+              }
+            : {},
           exclude: ["key"],
         },
       );
@@ -210,16 +205,15 @@ export class SystemApiKeyService {
           );
           const actorRef = ref(User, user);
           const now = new Date();
-          const entity = this.apiKeyRepository.createScoped(
-            SystemApiKeyEntity,
-            {
+          const entity = this.apiKeyRepository
+            .scoped(SystemApiKeyEntity)
+            .create({
               ...data,
               systemAccount: account,
               createdByUser: actorRef,
               lastModifiedAt: now,
               lastModifiedByUser: actorRef,
-            },
-          );
+            });
           this.apiKeyService.authorizeCreation(entity, input);
           await tx.persist(entity).flush();
           return { apiKey, entity: toApiKeyView(entity) };
@@ -254,10 +248,12 @@ export class SystemApiKeyService {
     return await runAuthQuery(this.em, (em) =>
       em.transactional(
         async () => {
-          const located = await this.apiKeyRepository.findOne(
-            { id, kind: "system_account" },
-            { fields: ["id", "kind", "systemAccount"] },
-          );
+          const located = await this.apiKeyRepository
+            .scoped(SystemApiKeyEntity)
+            .findOne(
+              { id },
+              { refresh: true, fields: ["id", "systemAccount"] },
+            );
           if (!located?.systemAccount) {
             throw new NotFoundException("System account API key not found");
           }
@@ -273,10 +269,12 @@ export class SystemApiKeyService {
           }
           // Lock owners before keys, matching account deletion, then read current grants.
           // A key loaded before the account lock can contain an obsolete delegation ceiling.
-          const key = await this.apiKeyRepository.findOne(
-            { id, kind: "system_account", systemAccount: account },
-            { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
-          );
+          const key = await this.apiKeyRepository
+            .scoped(SystemApiKeyEntity)
+            .findOne(
+              { id, systemAccount: account },
+              { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true },
+            );
           if (!(key instanceof SystemApiKeyEntity)) {
             throw new NotFoundException("System account API key not found");
           }
@@ -320,10 +318,9 @@ export class SystemApiKeyService {
   async revokeSystemApiKey(id: string): Promise<SystemApiKey> {
     const user = this.assertAccess("write");
     return await runAuthQuery(this.em, async () => {
-      const key = await this.apiKeyRepository.findOne(
-        { id, kind: "system_account" },
-        { refresh: true },
-      );
+      const key = await this.apiKeyRepository
+        .scoped(SystemApiKeyEntity)
+        .findOne({ id }, { refresh: true });
       if (!(key instanceof SystemApiKeyEntity)) {
         throw new NotFoundException("System account API key not found");
       }

@@ -2,10 +2,15 @@ import type { HasUser, HasWorkspace, User, Workspace } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
 import { expectTypeOf } from "vitest";
 
+import type { File, UserFile, WorkspaceFile } from "./index.js";
 import type { UserFileModule } from "./user-file.module.js";
 import { mixinUserFileReferences } from "./utils/mixin-user-file-references.util.js";
 import { mixinWorkspaceFileReferences } from "./utils/mixin-workspace-file-references.util.js";
 import type { WorkspaceFileModule } from "./workspace-file.module.js";
+
+expectTypeOf<File>().not.toHaveProperty("kind");
+expectTypeOf<UserFile>().not.toHaveProperty("kind");
+expectTypeOf<WorkspaceFile>().not.toHaveProperty("kind");
 
 // EntityCtor<UserFileReferenceOwner> accepted by UserFileModule.forFeature.
 type UserOwner = Parameters<typeof UserFileModule.forFeature>[0][number];

@@ -9,7 +9,7 @@ import { BaseApiKey } from "./base-api-key.entity.js";
 import type { SystemAccount } from "./system-account.entity.js";
 
 /** Single-table root for credentials with a globally unique hash. */
-@Entity({ abstract: true, discriminator: "kind" })
+@Entity({ abstract: true, discriminatorColumn: "kind" })
 @Check<typeof ApiKey>({
   name: "api_key_revoked_by_check",
   expression: (columns) => {
@@ -42,10 +42,6 @@ import type { SystemAccount } from "./system-account.entity.js";
 @Index({ properties: ["prefix"] })
 @Index({ properties: ["createdAt"] })
 export abstract class ApiKey extends BaseApiKey {
-  /** STI discriminator maintained by MikroORM. */
-  @Property({ type: t.text })
-  declare readonly kind: Opt<"user" | "workspace_member" | "system_account">;
-
   /* eslint-disable nest-boot/database-entity-property-config-from-types -- Only enabled STI subtypes map their respective foreign keys. */
   declare user: Ref<User> | undefined;
   declare member: Ref<WorkspaceMember> | undefined;
@@ -57,9 +53,7 @@ export abstract class ApiKey extends BaseApiKey {
    * @returns Creator reference for this credential scope, or null.
    */
   get createdBy(): Ref<User> | Ref<WorkspaceMember> | null {
-    return this.kind === "workspace_member"
-      ? (this.createdByWorkspaceMember ?? null)
-      : (this.createdByUser ?? null);
+    return this.createdByWorkspaceMember ?? this.createdByUser ?? null;
   }
 
   /**
@@ -67,9 +61,9 @@ export abstract class ApiKey extends BaseApiKey {
    * @returns Latest modifier reference for this credential scope, or null.
    */
   get lastModifiedBy(): Ref<User> | Ref<WorkspaceMember> | null {
-    return this.kind === "workspace_member"
-      ? (this.lastModifiedByWorkspaceMember ?? null)
-      : (this.lastModifiedByUser ?? null);
+    return (
+      this.lastModifiedByWorkspaceMember ?? this.lastModifiedByUser ?? null
+    );
   }
 
   /**
@@ -77,9 +71,7 @@ export abstract class ApiKey extends BaseApiKey {
    * @returns Revoker reference for this credential scope, or null.
    */
   get revokedBy(): Ref<User> | Ref<WorkspaceMember> | null {
-    return this.kind === "workspace_member"
-      ? (this.revokedByWorkspaceMember ?? null)
-      : (this.revokedByUser ?? null);
+    return this.revokedByWorkspaceMember ?? this.revokedByUser ?? null;
   }
 
   /**
