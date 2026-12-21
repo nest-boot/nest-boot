@@ -1,3 +1,22 @@
+## 8.15.0
+
+### Minor Changes
+
+- 7026dba: Use `DatabaseSession` in request-context middleware before `"database"` to contribute the initial role and session variables. Contributions combine with the root session factory. Duplicate roles or variable names stop the request before the first fork.
+  
+  `AuthModule` now initializes HTTP database sessions as `anonymous` with empty identity variables. Auth owns those settings and preserves independent application variables during identity changes. CLI and background contexts keep their existing defaults.
+
+### Patch Changes
+
+- 845529b: Both middleware managers now accept `before` and `after` ordering hints.
+  
+  HTTP hints apply to all instances of a class. Request-context hints refer to middleware names. Missing targets are ignored, so register any required middleware explicitly. Cycles still throw. When multiple handlers are ready, the earliest registration runs first.
+- Updated dependencies [7026dba]
+- Updated dependencies [845529b]
+  - @nest-boot/database@8.11.0
+  - @nest-boot/middleware@8.4.0
+  - @nest-boot/request-context@8.6.0
+
 ## 8.14.0
 
 ### Minor Changes
