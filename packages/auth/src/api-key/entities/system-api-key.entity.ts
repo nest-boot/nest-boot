@@ -6,14 +6,18 @@ import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.
 import { ApiKey } from "./api-key.entity.js";
 import { SystemAccount } from "./system-account.entity.js";
 
+const kind = "system_account";
+
 /** Credential owned by a SystemAccount. */
 @ObjectType({
   isAbstract: true,
   description:
     "Public metadata for a platform API key owned by a non-interactive `SystemAccount`, with secret key material omitted.",
 })
-@Entity({ discriminatorValue: "system_account" })
+@Entity({ discriminatorValue: kind })
 export class SystemApiKey extends ApiKey {
+  override readonly kind = kind;
+
   @ManyToOne(() => SystemAccount, {
     ref: true,
     hidden: true,

@@ -75,7 +75,7 @@ For a new Nest Express build, follow the [Vite guide](/docs/vite). When migratin
   - Update `buildAbility` to the single-context signature `buildAbility: ({ builder, user, workspace, systemAccount, selectedWorkspace, permissions }) => { ... }`. Replace removed `assertCan` / `getAbility` helpers with `authorize()`, `can()`, `@PreAuthorize()`, or `@GuardAuthorize()`.
 - **Three-tier API keys**:
   - Move flat `defaultPermissions` / `allowedPermissions` under `features.apiKey.user`, `features.apiKey.workspace`, and `features.apiKey.system` (and configure `defaultPrefix` per scope instead of the removed `API_KEY_PREFIX` env var).
-  - MikroORM, GraphQL and CASL share `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey`. These subtypes extend `ApiKey` and share the `api_key` table with an implicit `kind` discriminator.
+  - MikroORM, GraphQL and CASL share `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey`. These subtypes extend `ApiKey` and share the `api_key` table with an explicit, read-only `kind` discriminator.
   - Use the scoped services for key management. Auth no longer exports `ApiKeyRepository` or `BaseApiKey`. For custom ORM registration, replace the pair of `createBaseApiKeySchema(options)` and `ApiKey` with `createApiKeySchema(options)` and register the enabled subtypes.
 - **Mutation payloads**:
   - `signUp` returns `SignUpPayload { id, token }` (query `currentUser` after sign-in).

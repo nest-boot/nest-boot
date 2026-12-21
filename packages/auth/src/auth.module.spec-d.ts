@@ -20,10 +20,12 @@ expectTypeOf<AuthExports>().not.toHaveProperty("ApiKeyRepository");
 expectTypeOf<AuthExports>().not.toHaveProperty("UserApiKeyRepository");
 expectTypeOf<AuthExports>().not.toHaveProperty("WorkspaceApiKeyRepository");
 expectTypeOf<AuthExports>().not.toHaveProperty("SystemApiKeyRepository");
-expectTypeOf<ApiKey>().not.toHaveProperty("kind");
-expectTypeOf<UserApiKey>().not.toHaveProperty("kind");
-expectTypeOf<WorkspaceApiKey>().not.toHaveProperty("kind");
-expectTypeOf<SystemApiKey>().not.toHaveProperty("kind");
+expectTypeOf<ApiKey["kind"]>().toEqualTypeOf<
+  "user" | "workspace_member" | "system_account"
+>();
+expectTypeOf<UserApiKey["kind"]>().toEqualTypeOf<"user">();
+expectTypeOf<WorkspaceApiKey["kind"]>().toEqualTypeOf<"workspace_member">();
+expectTypeOf<SystemApiKey["kind"]>().toEqualTypeOf<"system_account">();
 
 type ValidRoles = "owner" | "admin" | "super-admin" | "level2" | "a";
 type InvalidRoles =

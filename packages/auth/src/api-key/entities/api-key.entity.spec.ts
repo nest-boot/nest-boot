@@ -18,7 +18,7 @@ describe("ApiKey identity accessors", () => {
     const key = Object.assign(persistedEntity(new WorkspaceApiKey()), {
       member: ref(WorkspaceMember, member),
     });
-    expect(key).not.toHaveProperty("kind");
+    expect(key.kind).toBe("workspace_member");
     expect(key.member?.id).toBe(member.id);
     expect(key.memberId).toBe(member.id);
     expect(key.workspaceId).toBe(workspace.id);
@@ -32,7 +32,7 @@ describe("ApiKey identity accessors", () => {
 
     const user = persistedEntity(new User());
     key.user = ref(User, user);
-    expect(key).not.toHaveProperty("kind");
+    expect(key.kind).toBe("user");
     expect(key.user?.id).toBe(user.id);
     expect(key.member).toBeUndefined();
     expect(key.systemAccount).toBeUndefined();
@@ -45,7 +45,7 @@ describe("ApiKey identity accessors", () => {
     const key = Object.assign(persistedEntity(new SystemApiKey()), {
       systemAccount: ref(SystemAccount, account),
     });
-    expect(key).not.toHaveProperty("kind");
+    expect(key.kind).toBe("system_account");
     expect(key.systemAccount?.id).toBe(account.id);
     expect(key.systemAccountId).toBe(account.id);
     expect(key.user).toBeUndefined();

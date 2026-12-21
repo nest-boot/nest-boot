@@ -6,14 +6,18 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission.enum.js";
 import { ApiKey } from "./api-key.entity.js";
 
+const kind = "workspace_member";
+
 /** Credential owned by a WorkspaceMember. */
 @ObjectType({
   isAbstract: true,
   description:
     "Public metadata for a workspace API key owned by a `WorkspaceMember` (typically a service account), with secret key material omitted.",
 })
-@Entity({ discriminatorValue: "workspace_member" })
+@Entity({ discriminatorValue: kind })
 export class WorkspaceApiKey extends ApiKey {
+  override readonly kind = kind;
+
   @ManyToOne(() => WorkspaceMember, {
     ref: true,
     hidden: true,

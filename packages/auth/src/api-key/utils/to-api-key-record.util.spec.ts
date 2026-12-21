@@ -32,6 +32,7 @@ describe("toApiKeyRecord", () => {
           const record = toApiKeyRecord(key);
           expect(record).toBeInstanceOf(Entity);
           expect(record.name).toBe("Test");
+          expect(record.kind).toBe(key.kind);
           for (const field of Object.keys(extras)) {
             expect(Object.hasOwn(record, field)).toBe(false);
           }
@@ -47,6 +48,7 @@ describe("toApiKeyRecord", () => {
     const actor = ref(User, new User());
     const metadata = {
       id: "id",
+      kind: "user" as const,
       name: "name",
       start: "abc",
       prefix: "user_",

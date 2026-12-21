@@ -292,7 +292,7 @@ export class UserApiKeyService {
     return apiKey;
   }
 
-  private getOwnedListFilter(user: User): FilterObject<ApiKey> {
+  private getOwnedListFilter(user: User): FilterObject<UserApiKey> {
     const ceiling = resolveRequestPermissions(this.authOptions).apiKey;
     return {
       user,

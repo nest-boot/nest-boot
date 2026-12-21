@@ -15,6 +15,9 @@ declare const id: string;
 
 declare const byUser: ScopedFileWhere<UserFile>;
 await personal.listUserFiles({}, byUser);
+await personal.listUserFiles({}, { kind: "user" });
+// @ts-expect-error A personal file cannot match a workspace discriminator.
+await personal.listUserFiles({}, { kind: "workspace" });
 await personal.listUserFiles({}, [id]);
 await personal.listUserFiles({}, { $in: [id] });
 

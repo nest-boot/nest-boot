@@ -1,5 +1,11 @@
-import { type Opt, type Ref, t } from "@mikro-orm/core";
-import { Check, Entity, Index, Property } from "@mikro-orm/decorators/legacy";
+import { type Opt, type OptionalProps, type Ref, t } from "@mikro-orm/core";
+import {
+  Check,
+  Entity,
+  Enum,
+  Index,
+  Property,
+} from "@mikro-orm/decorators/legacy";
 import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
@@ -11,7 +17,7 @@ import type { SystemAccount } from "./system-account.entity.js";
 
 /** Single-table root for credentials with a globally unique hash. */
 @ObjectType({ isAbstract: true })
-@Entity({ abstract: true, discriminatorColumn: "kind" })
+@Entity({ abstract: true, discriminator: "kind" })
 @Check<typeof ApiKey>({
   name: "api_key_revoked_by_check",
   expression: (columns) => {
@@ -44,6 +50,14 @@ import type { SystemAccount } from "./system-account.entity.js";
 @Index({ properties: ["prefix"] })
 @Index({ properties: ["createdAt"] })
 export abstract class ApiKey extends BaseEntity {
+  // Keep kind a plain literal for narrowing while making it optional in em.create().
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types, nest-boot/graphql-field-config-from-types -- Type-only MikroORM marker.
+  declare [OptionalProps]?: "kind";
+
+  @Enum({ type: t.string })
+  @HideField()
+  declare readonly kind: "user" | "workspace_member" | "system_account";
+
   // Entities and metadata snapshots share a prototype. An instanceof check
   // establishes the subtype, but cannot establish that its hash was loaded.
   declare static readonly [Symbol.hasInstance]: <

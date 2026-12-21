@@ -22,6 +22,7 @@ export type ScopedFileWhere<TFile extends File> =
   | (FilterObject<File> &
       Pick<ObjectQuery<TFile>, "$in" | "$nin" | "$eq" | "$ne"> &
       Partial<Record<UnmappedFileField<TFile>, never>> & {
+        kind?: TFile["kind"];
         $and?: ScopedFileWhere<TFile>[];
         $or?: ScopedFileWhere<TFile>[];
         $not?: ScopedFileWhere<TFile>;

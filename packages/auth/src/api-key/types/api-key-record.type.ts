@@ -3,6 +3,7 @@ import type { ApiKey } from "../entities/api-key.entity.js";
 /** Only these persisted fields may cross the service and request boundaries. */
 export const API_KEY_RECORD_FIELDS = Object.freeze([
   "id",
+  "kind",
   "name",
   "start",
   "prefix",

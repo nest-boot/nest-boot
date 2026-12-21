@@ -140,6 +140,8 @@ it("registers user and workspace files, cascades references, and purges only orp
     const note = new PersonalNote();
     note.user = ref(user);
 
+    expect(userFile.kind).toBe("user");
+    expect(workspaceFile.kind).toBe("workspace");
     em.persist([workspace, user, workspaceFile, userFile, doc, note]);
     await em.flush();
     em.create(DocumentFile, { workspace, document: doc, file: workspaceFile });
@@ -154,8 +156,9 @@ it("registers user and workspace files, cascades references, and purges only orp
     const all = page.edges.map(({ node }) => node);
     expect(all).toHaveLength(2);
     for (const file of all) {
-      expect(Object.hasOwn(file, "kind")).toBe(false);
-      expect(Reflect.get(file, "kind")).toBeUndefined();
+      const kind = file.id === userFile.id ? "user" : "workspace";
+      expect(file.kind).toBe(kind);
+      expect(file.toObject()).toHaveProperty("kind", kind);
     }
     expect(all.find((file) => file.id === userFile.id)).toBeInstanceOf(
       UserFile,

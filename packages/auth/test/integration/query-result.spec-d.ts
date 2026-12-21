@@ -14,8 +14,23 @@ import type { AccountService } from "../../src/core/services/account.service.js"
 import type { SessionService } from "../../src/core/services/session.service.js";
 
 declare const persistedKey: ApiKey;
+declare const record:
+  | ApiKeyRecord<UserApiKey>
+  | ApiKeyRecord<WorkspaceApiKey>
+  | ApiKeyRecord<SystemApiKey>;
 
 describe("Credential-free query result types", () => {
+  it("narrows records by kind while keeping persistence fields private", () => {
+    if (record.kind === "workspace_member") {
+      expectTypeOf(record.member).not.toBeNullable();
+      expectTypeOf(record).not.toHaveProperty("key");
+    } else if (record.kind === "system_account") {
+      expectTypeOf(record.systemAccount).not.toBeNullable();
+    } else {
+      expectTypeOf(record.user).not.toBeNullable();
+    }
+  });
+
   it("narrows credentials by scope without inventing persistence fields", () => {
     const credential = getCurrentAccessCredential();
     if (credential instanceof UserApiKey) {

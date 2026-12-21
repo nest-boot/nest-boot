@@ -376,7 +376,9 @@ export class WorkspaceApiKeyService {
     return apiKey;
   }
 
-  private getOwnedListFilter(workspace: Workspace): FilterObject<ApiKey> {
+  private getOwnedListFilter(
+    workspace: Workspace,
+  ): FilterObject<WorkspaceApiKey> {
     const ceiling = resolveRequestPermissions(this.authOptions).apiKey;
     return {
       member: {

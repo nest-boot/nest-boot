@@ -881,7 +881,7 @@ MikroORM uses single-table inheritance (STI) for `api_key`. Credential hashes st
 | `WorkspaceApiKey`                     | `workspace_member` | `member`        | `member_id`         |
 | `SystemApiKey`                        | `system_account`   | `systemAccount` | `system_account_id` |
 
-Create keys through the scoped services. Direct ORM readers can query an enabled subtype or the shared `ApiKey` root. Use the concrete subtype for scoped queries. MikroORM manages the implicit `kind` column. Authentication looks up the root by hash and verifies that the returned subtype is enabled. Check the hydrated subtype with `instanceof` and read its `user`, `member` or `systemAccount` relation.
+Create keys through the scoped services. Direct ORM readers can query an enabled subtype or the shared `ApiKey` root. Use the concrete subtype for scoped queries. API key entities and service records expose a read-only `kind`. GraphQL clients can request `__typename` to identify the concrete type. Authentication looks up the root by hash and verifies that the returned subtype is enabled. Check the hydrated subtype with `instanceof` and read its `user`, `member` or `systemAccount` relation.
 
 ```typescript
 import { UserApiKey } from "@nest-boot/auth";

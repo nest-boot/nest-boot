@@ -69,6 +69,11 @@ describe("independent system accounts with real persistence and authentication",
       id: { $in: [entity.id, userKey.id, memberKey.id] },
     });
     expect(rows).toHaveLength(3);
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.kind]))).toEqual({
+      [entity.id]: "system_account",
+      [userKey.id]: "user",
+      [memberKey.id]: "workspace_member",
+    });
     expect(
       rows.find((row) => row instanceof SystemApiKey)?.systemAccount?.id,
     ).toBe(account.id);
@@ -304,6 +309,7 @@ describe("independent system accounts with real persistence and authentication",
         tenant.id,
       );
       expect(getCurrentApiKey()).toBeInstanceOf(SystemApiKey);
+      expect(getCurrentApiKey()?.kind).toBe("system_account");
       expect(await service.getPlatformWorkspace(tenant.id)).toBeNull();
       await expect(
         service.updatePlatformWorkspace(tenant.id, { name: "Missing" }),

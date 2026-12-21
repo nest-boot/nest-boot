@@ -8,6 +8,6 @@ Map credentials to `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey` in one `ap
 
 Use `ApiKey` as the root. `BaseApiKey` and `ApiKeyRepository` are no longer public exports. For custom ORM registration use `createApiKeySchema(options)` and the enabled subtypes in place of `createBaseApiKeySchema(options)` plus `ApiKey`.
 
-MikroORM manages the implicit `kind` columns on `api_key` and `file`. Query a concrete subtype or use `instanceof` on a root query result. The TypeScript `File.kind` property has been removed.
+`ApiKey`, `File` and API key service records expose a read-only `kind` discriminator. Use it in ORM queries and serialized records. GraphQL keeps `kind` hidden and exposes the concrete type through `__typename`.
 
 Use `instanceof` to identify the current API key and access its concrete relation. Remove the generic owner fields, `ApiKeyOwnerMap` and `OwnedApiKey`. Workspace OAuth grants are identified by `clientId`. MCP resolves system keys through `SystemApiKey`.

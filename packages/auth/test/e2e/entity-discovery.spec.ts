@@ -164,8 +164,10 @@ describe("built-in auth entity discovery", () => {
       expect(reloaded.key).toBe("synthetic-test-hash");
       expect(reloaded.toObject()).not.toHaveProperty("key");
       expect(JSON.stringify(reloaded)).not.toContain(reloaded.key);
-      expect(Object.hasOwn(reloaded, "kind")).toBe(false);
-      expect(Reflect.get(reloaded, "kind")).toBeUndefined();
+      expect(reloaded.kind).toBe("user");
+      expect(reloaded.toObject()).toHaveProperty("kind", "user");
+      expect(await em.count(ApiKey, { kind: "user" })).toBe(1);
+      expect(await em.count(ApiKey, { kind: "system_account" })).toBe(0);
       expect(reloaded.user?.id).toBe(user.id);
       expect(
         await em.findOne(WorkspaceApiKey, key.id, { refresh: true }),

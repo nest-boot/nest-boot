@@ -5,7 +5,7 @@ description: "Manage database-backed user and workspace files, direct-to-S3 stag
 
 `@nest-boot/file` manages user and workspace files. PostgreSQL stores metadata and references, and S3-compatible storage holds the file contents.
 
-`UserFile` and `WorkspaceFile` are MikroORM entities that share the `file` table. Create files through the service for their scope. Background tasks can query the `File` root entity to read both kinds. MikroORM manages the implicit `kind` column. Query a concrete subtype for one scope or narrow a root query result with `instanceof UserFile` or `instanceof WorkspaceFile`.
+`UserFile` and `WorkspaceFile` are MikroORM entities that share the `file` table. Create files through the service for their scope. Background tasks can query the `File` root entity to read both kinds. The read-only `kind` property is `"user"` or `"workspace"`. GraphQL clients can request `__typename` to identify the concrete type. Query a concrete subtype for one scope or narrow a root query result with `instanceof UserFile` or `instanceof WorkspaceFile`.
 
 Set `primaryKey` in `FileModule.forRoot` to configure file and reference IDs independently of owner IDs. Permanent paths keep lowercase UUIDv4 and UUIDv7 names. Other IDs use `id-` followed by base64url of the ID. Temporary uploads keep UUID filenames. See [database configuration](/docs/database).
 
