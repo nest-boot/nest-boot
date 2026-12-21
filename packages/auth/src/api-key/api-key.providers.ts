@@ -5,8 +5,10 @@ import { SystemAccountService } from "../admin/services/system-account.service.j
 import { featureProvider } from "../common/utils/feature-provider.util.js";
 import { WorkspaceMemberRepository } from "../workspace/repositories/workspace-member.repository.js";
 import { WorkspaceMemberService } from "../workspace/services/workspace-member.service.js";
-import { ApiKeyRepository } from "./repositories/api-key.repository.js";
 import { SystemAccountRepository } from "./repositories/system-account.repository.js";
+import { SystemApiKeyRepository } from "./repositories/system-api-key.repository.js";
+import { UserApiKeyRepository } from "./repositories/user-api-key.repository.js";
+import { WorkspaceApiKeyRepository } from "./repositories/workspace-api-key.repository.js";
 import { ApiKeyService } from "./services/api-key.service.js";
 import { SystemApiKeyService } from "./services/system-api-key.service.js";
 import { UserApiKeyService } from "./services/user-api-key.service.js";
@@ -17,10 +19,10 @@ export const apiKeyProviders: Provider[] = [
   featureProvider(
     UserApiKeyService,
     "userApiKey",
-    [ApiKeyRepository, EntityManager, ApiKeyService],
+    [UserApiKeyRepository, EntityManager, ApiKeyService],
     (
       options,
-      apiKeyRepo: ApiKeyRepository,
+      apiKeyRepo: UserApiKeyRepository,
       em: EntityManager,
       apiKeys: ApiKeyService,
     ) => new UserApiKeyService(apiKeyRepo, em, options, apiKeys),
@@ -29,7 +31,7 @@ export const apiKeyProviders: Provider[] = [
     WorkspaceApiKeyService,
     "workspaceApiKey",
     [
-      ApiKeyRepository,
+      WorkspaceApiKeyRepository,
       WorkspaceMemberRepository,
       EntityManager,
       ApiKeyService,
@@ -37,7 +39,7 @@ export const apiKeyProviders: Provider[] = [
     ],
     (
       options,
-      apiKeyRepo: ApiKeyRepository,
+      apiKeyRepo: WorkspaceApiKeyRepository,
       workspaceMemberRepo: WorkspaceMemberRepository,
       em: EntityManager,
       apiKeys: ApiKeyService,
@@ -56,7 +58,7 @@ export const apiKeyProviders: Provider[] = [
     SystemApiKeyService,
     "systemApiKeyManagement",
     [
-      ApiKeyRepository,
+      SystemApiKeyRepository,
       SystemAccountRepository,
       EntityManager,
       ApiKeyService,
@@ -64,7 +66,7 @@ export const apiKeyProviders: Provider[] = [
     ],
     (
       options,
-      apiKeyRepo: ApiKeyRepository,
+      apiKeyRepo: SystemApiKeyRepository,
       systemAccountRepo: SystemAccountRepository,
       em: EntityManager,
       apiKeys: ApiKeyService,

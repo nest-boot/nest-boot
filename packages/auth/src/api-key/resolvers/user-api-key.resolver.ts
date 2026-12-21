@@ -15,11 +15,12 @@ import { CreateUserApiKeyInput } from "../dtos/create-user-api-key.input.js";
 import { CreateUserApiKeyResult } from "../dtos/create-user-api-key-result.object.js";
 import { UpdateUserApiKeyInput } from "../dtos/update-user-api-key.input.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
-import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { UserApiKeyConnectionArgs } from "../dtos/user-api-key-connection.args.js";
 import { UserApiKeyPermissionOption } from "../dtos/user-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
 import { UserApiKeyService } from "../services/user-api-key.service.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 
 /** Optional personal credential API. */
 @Resolver(() => User)
@@ -89,7 +90,7 @@ export class UserApiKeyResolver {
       description: "Partial changes to apply to the personal API key.",
     })
     input: UpdateUserApiKeyInput,
-  ): Promise<UserApiKey> {
+  ): Promise<ApiKeyRecord<UserApiKey>> {
     return await this.apiKeyService.updateUserApiKey(id, input);
   }
 
@@ -130,7 +131,7 @@ export class UserApiKeyResolver {
       description: "ID of the personal API key to fetch.",
     })
     id: string,
-  ): Promise<UserApiKey | null> {
+  ): Promise<ApiKeyRecord<UserApiKey> | null> {
     return await this.apiKeyService.getUserApiKey(id, user);
   }
 

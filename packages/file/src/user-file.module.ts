@@ -4,6 +4,7 @@ import { Module } from "@nestjs/common";
 
 import { FileUsage } from "./entities/file-usage.entity.js";
 import { FileCoreModule } from "./file-core.module.js";
+import { UserFileRepository } from "./repositories/user-file.repository.js";
 import { UserFileResolver } from "./resolvers/user-file.resolver.js";
 import { UserFilesResolver } from "./resolvers/user-files.resolver.js";
 import { UserFileService } from "./services/user-file.service.js";
@@ -15,7 +16,12 @@ import { UserFileService } from "./services/user-file.service.js";
     FileCoreModule,
     AuthModule,
   ],
-  providers: [UserFileService, UserFileResolver, UserFilesResolver],
+  providers: [
+    UserFileRepository,
+    UserFileService,
+    UserFileResolver,
+    UserFilesResolver,
+  ],
   exports: [UserFileService],
 })
 export class UserFileModule {}

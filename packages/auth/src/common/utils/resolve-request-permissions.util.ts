@@ -9,6 +9,8 @@ import { REQUEST_PERMISSIONS } from "../constants/resolve-request-permissions.co
 import type { RequestPermissions } from "../interfaces/request-permissions.interface.js";
 import { getCurrentAccessCredential } from "./get-current-access-credential.util.js";
 import { intersectPermissions } from "./intersect-permissions.util.js";
+import { isSystemApiKey } from "./is-system-api-key.util.js";
+import { isWorkspaceCredential } from "./is-workspace-credential.util.js";
 import { resolveUserPermissions } from "./resolve-user-permissions.util.js";
 import { resolveWorkspaceMemberPermissions } from "./resolve-workspace-member-permissions.util.js";
 
@@ -40,7 +42,7 @@ export function resolveRequestPermissions(
   const credentialPermissions = Array.isArray(credential?.permissions)
     ? credential.permissions
     : [];
-  if (credential?.ownerType === "system_account") {
+  if (isSystemApiKey(credential)) {
     const account = credential.systemAccount?.unwrap();
     const allowed = resolveApiKeyPermissionCatalog(
       options,
@@ -60,7 +62,7 @@ export function resolveRequestPermissions(
     RequestContext.set(REQUEST_PERMISSIONS, { options, permissions });
     return permissions;
   }
-  const memberKey = credential?.ownerType === "workspace_member";
+  const memberKey = isWorkspaceCredential(credential);
   const unrestricted =
     !credential ||
     (!isOAuthGrant(credential) &&

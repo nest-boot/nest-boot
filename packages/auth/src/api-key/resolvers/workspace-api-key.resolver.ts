@@ -17,11 +17,12 @@ import { CreateWorkspaceApiKeyInput } from "../dtos/create-workspace-api-key.inp
 import { CreateWorkspaceApiKeyResult } from "../dtos/create-workspace-api-key-result.object.js";
 import { UpdateWorkspaceApiKeyInput } from "../dtos/update-workspace-api-key.input.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
-import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { WorkspaceApiKeyConnectionArgs } from "../dtos/workspace-api-key-connection.args.js";
 import { WorkspaceApiKeyPermissionOption } from "../dtos/workspace-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { WorkspaceApiKeyService } from "../services/workspace-api-key.service.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 
 /** Optional workspace member credential API. */
 @Resolver(() => WorkspaceMember)
@@ -97,7 +98,7 @@ export class WorkspaceApiKeyResolver {
       description: "Partial changes to apply to the workspace API key.",
     })
     input: UpdateWorkspaceApiKeyInput,
-  ): Promise<WorkspaceApiKey> {
+  ): Promise<ApiKeyRecord<WorkspaceApiKey>> {
     return await this.apiKeyService.updateWorkspaceApiKey(id, input);
   }
 

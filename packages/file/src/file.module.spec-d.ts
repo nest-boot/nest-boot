@@ -2,9 +2,13 @@ import type { Ref } from "@mikro-orm/core";
 import { BaseEntity, mixinPosition } from "@nest-boot/database";
 import { expectTypeOf } from "vitest";
 
-import type { FileModule, UserFile, WorkspaceFile } from "./index.js";
+import type { File, FileModule, UserFile, WorkspaceFile } from "./index.js";
 import { mixinUserFile } from "./utils/mixin-user-file.util.js";
 import { mixinWorkspaceFile } from "./utils/mixin-workspace-file.util.js";
+
+expectTypeOf<File["kind"]>().toEqualTypeOf<"user" | "workspace">();
+expectTypeOf<UserFile["kind"]>().toEqualTypeOf<"user">();
+expectTypeOf<WorkspaceFile["kind"]>().toEqualTypeOf<"workspace">();
 
 type PublicServices = Extract<
   keyof typeof import("./index.js"),

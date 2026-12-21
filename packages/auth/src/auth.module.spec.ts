@@ -11,6 +11,11 @@ import { ApplicationConfig } from "@nestjs/core";
 import { createConfigStub } from "../../config/test/fixtures/create-config-stub.mjs";
 import { createTestAuthContext } from "../test/fixtures/auth-context.fixture.js";
 import { AdminUserService } from "./admin/services/admin-user.service.js";
+import { ApiKeyRepository } from "./api-key/repositories/api-key.repository.js";
+import { SystemApiKeyRepository } from "./api-key/repositories/system-api-key.repository.js";
+import { UserApiKeyRepository } from "./api-key/repositories/user-api-key.repository.js";
+import { WorkspaceApiKeyRepository } from "./api-key/repositories/workspace-api-key.repository.js";
+import { ApiKeyService } from "./api-key/services/api-key.service.js";
 import { MODULE_OPTIONS_TOKEN } from "./auth.constants.js";
 import { AuthCoreModule } from "./auth-core.module.js";
 import { AUTH_TOKEN } from "./core/constants/auth.constants.js";
@@ -126,6 +131,20 @@ describe("AuthModule", () => {
     clearAuthTestEnv();
   });
   it("exposes public services and keeps internal collaborators private", () => {
+    const exported = Reflect.getMetadata(
+      MODULE_METADATA.EXPORTS,
+      AuthCoreModule,
+    ) as unknown[];
+    expect(exported).not.toContain(ApiKeyService);
+    for (const repository of [
+      ApiKeyRepository,
+      UserApiKeyRepository,
+      WorkspaceApiKeyRepository,
+      SystemApiKeyRepository,
+    ]) {
+      expect(authExports).not.toHaveProperty(repository.name);
+      expect(exported).not.toContain(repository);
+    }
     expect(authExports).toHaveProperty("AdminUserService", AdminUserService);
     expect(authExports).not.toHaveProperty("AdminUserCredentialService");
     expect(authExports).not.toHaveProperty("AdminUserModerationService");

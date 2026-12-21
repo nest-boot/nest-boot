@@ -1304,6 +1304,23 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": ["system_account", "user", "workspace_member"],
+          "mappedType": "enum"
+        },
         "last_modified_at": {
           "name": "last_modified_at",
           "type": "timestamptz(3)",
@@ -1372,6 +1389,23 @@
           "enumItems": [],
           "mappedType": "datetime"
         },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "name": {
           "name": "name",
           "type": "varchar(255)",
@@ -1388,94 +1422,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "string"
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid"
-        },
-        "owner_system_account_id": {
-          "name": "owner_system_account_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid",
-          "generated": "(case when \"owner_type\" = 'system_account' then \"owner_id\" else null end) stored"
-        },
-        "owner_type": {
-          "name": "owner_type",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "owner_user_id": {
-          "name": "owner_user_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid",
-          "generated": "(case when \"owner_type\" = 'user' then \"owner_id\" else null end) stored"
-        },
-        "owner_workspace_member_id": {
-          "name": "owner_workspace_member_id",
-          "type": "uuid",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "uuid",
-          "generated": "(case when \"owner_type\" = 'workspace_member' then \"owner_id\" else null end) stored"
         },
         "permissions": {
           "name": "permissions",
@@ -1595,6 +1541,23 @@
           "enumItems": [],
           "mappedType": "string"
         },
+        "system_account_id": {
+          "name": "system_account_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamptz(3)",
@@ -1611,6 +1574,23 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
         }
       },
       "indexes": [
@@ -1655,6 +1635,14 @@
           "unique": true
         },
         {
+          "columnNames": ["kind"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "api_key_kind_index",
+          "primary": false,
+          "unique": false
+        },
+        {
           "columnNames": ["last_modified_by_user_id"],
           "composite": false,
           "constraint": false,
@@ -1671,34 +1659,10 @@
           "unique": false
         },
         {
-          "columnNames": ["owner_system_account_id"],
+          "columnNames": ["member_id"],
           "composite": false,
           "constraint": false,
-          "keyName": "api_key_owner_system_account_id_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": ["owner_type", "owner_id"],
-          "composite": true,
-          "constraint": false,
-          "keyName": "api_key_owner_type_owner_id_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": ["owner_user_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "api_key_owner_user_id_index",
-          "primary": false,
-          "unique": false
-        },
-        {
-          "columnNames": ["owner_workspace_member_id"],
-          "composite": false,
-          "constraint": false,
-          "keyName": "api_key_owner_workspace_member_id_index",
+          "keyName": "api_key_member_id_index",
           "primary": false,
           "unique": false
         },
@@ -1742,13 +1706,35 @@
           "primary": false,
           "unique": false,
           "type": "fulltext"
+        },
+        {
+          "columnNames": ["system_account_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "api_key_system_account_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["user_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "api_key_user_id_index",
+          "primary": false,
+          "unique": false
         }
       ],
       "checks": [
         {
           "name": "api_key_actor_scope_check",
-          "expression": "(\"owner_type\" = 'workspace_member' and \"created_by_user_id\" is null and \"last_modified_by_user_id\" is null and \"revoked_by_user_id\" is null) or (\"owner_type\" <> 'workspace_member' and \"created_by_workspace_member_id\" is null and \"last_modified_by_workspace_member_id\" is null and \"revoked_by_workspace_member_id\" is null)",
-          "definition": "check ((\"owner_type\" = 'workspace_member' and \"created_by_user_id\" is null and \"last_modified_by_user_id\" is null and \"revoked_by_user_id\" is null) or (\"owner_type\" <> 'workspace_member' and \"created_by_workspace_member_id\" is null and \"last_modified_by_workspace_member_id\" is null and \"revoked_by_workspace_member_id\" is null))"
+          "expression": "(\"kind\" = 'workspace_member' and \"created_by_user_id\" is null and \"last_modified_by_user_id\" is null and \"revoked_by_user_id\" is null) or (\"kind\" <> 'workspace_member' and \"created_by_workspace_member_id\" is null and \"last_modified_by_workspace_member_id\" is null and \"revoked_by_workspace_member_id\" is null)",
+          "definition": "check ((\"kind\" = 'workspace_member' and \"created_by_user_id\" is null and \"last_modified_by_user_id\" is null and \"revoked_by_user_id\" is null) or (\"kind\" <> 'workspace_member' and \"created_by_workspace_member_id\" is null and \"last_modified_by_workspace_member_id\" is null and \"revoked_by_workspace_member_id\" is null))"
+        },
+        {
+          "name": "api_key_kind_check",
+          "expression": "\"kind\" in ('system_account', 'user', 'workspace_member')",
+          "definition": "check (\"kind\" in ('system_account', 'user', 'workspace_member'))",
+          "columnName": "kind"
         },
         {
           "name": "api_key_last_modified_by_check",
@@ -1756,9 +1742,9 @@
           "definition": "check (\"last_modified_at\" is not null or (\"last_modified_by_user_id\" is null and \"last_modified_by_workspace_member_id\" is null))"
         },
         {
-          "name": "api_key_owner_type_check",
-          "expression": "\"owner_type\" in ('user', 'system_account', 'workspace_member')",
-          "definition": "check (\"owner_type\" in ('user', 'system_account', 'workspace_member'))"
+          "name": "api_key_owner_check",
+          "expression": "num_nonnulls(\"user_id\", \"member_id\", \"system_account_id\") = 1 and ((\"kind\" = 'user' and \"user_id\" is not null) or (\"kind\" = 'workspace_member' and \"member_id\" is not null) or (\"kind\" = 'system_account' and \"system_account_id\" is not null))",
+          "definition": "check (num_nonnulls(\"user_id\", \"member_id\", \"system_account_id\") = 1 and ((\"kind\" = 'user' and \"user_id\" is not null) or (\"kind\" = 'workspace_member' and \"member_id\" is not null) or (\"kind\" = 'system_account' and \"system_account_id\" is not null)))"
         },
         {
           "name": "api_key_revoked_by_check",
@@ -1808,25 +1794,9 @@
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
         },
-        "api_key_owner_system_account_id_foreign": {
-          "columnNames": ["owner_system_account_id"],
-          "constraintName": "api_key_owner_system_account_id_foreign",
-          "localTableName": "public.api_key",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.system_account",
-          "deleteRule": "cascade"
-        },
-        "api_key_owner_user_id_foreign": {
-          "columnNames": ["owner_user_id"],
-          "constraintName": "api_key_owner_user_id_foreign",
-          "localTableName": "public.api_key",
-          "referencedColumnNames": ["id"],
-          "referencedTableName": "public.user",
-          "deleteRule": "cascade"
-        },
-        "api_key_owner_workspace_member_id_foreign": {
-          "columnNames": ["owner_workspace_member_id"],
-          "constraintName": "api_key_owner_workspace_member_id_foreign",
+        "api_key_member_id_foreign": {
+          "columnNames": ["member_id"],
+          "constraintName": "api_key_member_id_foreign",
           "localTableName": "public.api_key",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
@@ -1847,6 +1817,22 @@
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.workspace_member",
           "deleteRule": "set null"
+        },
+        "api_key_system_account_id_foreign": {
+          "columnNames": ["system_account_id"],
+          "constraintName": "api_key_system_account_id_foreign",
+          "localTableName": "public.api_key",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.system_account",
+          "deleteRule": "cascade"
+        },
+        "api_key_user_id_foreign": {
+          "columnNames": ["user_id"],
+          "constraintName": "api_key_user_id_foreign",
+          "localTableName": "public.api_key",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.user",
+          "deleteRule": "cascade"
         }
       },
       "comment": null,
@@ -1856,8 +1842,8 @@
           "command": "all",
           "type": "permissive",
           "roles": ["authenticated"],
-          "using": "((\"owner_type\" = 'user' AND \"owner_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid) OR (\"owner_type\" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM \"workspace_member\" WHERE \"workspace_member\".\"id\" = \"owner_id\" AND \"workspace_member\".\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))",
-          "check": "((\"owner_type\" = 'user' AND \"owner_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid) OR (\"owner_type\" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM \"workspace_member\" WHERE \"workspace_member\".\"id\" = \"owner_id\" AND \"workspace_member\".\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))"
+          "using": "((\"kind\" = 'user' AND \"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid) OR (\"kind\" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM \"workspace_member\" WHERE \"workspace_member\".\"id\" = \"member_id\" AND \"workspace_member\".\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))",
+          "check": "((\"kind\" = 'user' AND \"user_id\" = nullif(current_setting('app.auth.user.id', true), '')::uuid) OR (\"kind\" = 'workspace_member' AND nullif(current_setting('app.auth.workspace_member.id', true), '') IS NOT NULL AND EXISTS (SELECT 1 FROM \"workspace_member\" WHERE \"workspace_member\".\"id\" = \"member_id\" AND \"workspace_member\".\"workspace_id\" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid)))"
         }
       ],
       "rlsEnabled": true

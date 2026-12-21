@@ -9,9 +9,9 @@ import { withIdentity } from "../../../test/fixtures/conditional-authorization.f
 import { testRepositories } from "../../../test/fixtures/repositories.fixture.js";
 import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SessionConnection } from "../dtos/session.connection.js";
 import { Session } from "../entities/session.entity.js";
@@ -200,9 +200,9 @@ describe("session management", () => {
             ),
           ).resolves.toBeNull();
           expect(em.findOne).not.toHaveBeenCalled();
-          RequestContext.set<ApiKeyObject | null>(
+          RequestContext.set<ApiKeyRecord | null>(
             ApiKey,
-            new WorkspaceApiKey(new ApiKey()),
+            new WorkspaceApiKey(),
           );
           authorization.authorize.mockImplementation(() => {
             throw new ForbiddenException();
@@ -263,9 +263,9 @@ describe("session management", () => {
                 { first: 2 },
               ),
             ).rejects.toThrow(ForbiddenException);
-            RequestContext.set<ApiKeyObject | null>(
+            RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
-              new WorkspaceApiKey(new ApiKey()),
+              new WorkspaceApiKey(),
             );
             await expect(
               service.getSessionConnectionByUser(user, { first: 2 }),

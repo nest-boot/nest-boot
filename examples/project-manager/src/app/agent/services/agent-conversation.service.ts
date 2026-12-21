@@ -116,7 +116,7 @@ export class AgentConversationService {
   private async requireAccess() {
     const key = RequestContext.get(ApiKey);
     if (
-      (key && key.ownerType !== 'user') ||
+      (key && key.kind !== 'user') ||
       Object.keys(await this.workspaceAgent.listTools()).length === 0
     ) {
       throw new ForbiddenException('Workspace assistant access is required');

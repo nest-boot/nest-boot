@@ -7,10 +7,13 @@ import {
 } from "@mikro-orm/core";
 import { PgliteDriver } from "@mikro-orm/pglite";
 
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import {
   Account,
   ApiKey,
-  createBaseApiKeySchema,
+  createApiKeySchema,
   entities,
   Session,
   SystemAccount,
@@ -45,9 +48,9 @@ describe("built-in auth entity discovery", () => {
         [ApiKey, "createdByWorkspaceMember", WorkspaceMember],
         [ApiKey, "lastModifiedByWorkspaceMember", WorkspaceMember],
         [ApiKey, "revokedByWorkspaceMember", WorkspaceMember],
-        [ApiKey, "ownerUser", User],
-        [ApiKey, "ownerWorkspaceMember", WorkspaceMember],
-        [ApiKey, "ownerSystemAccount", SystemAccount],
+        [ApiKey, "user", User],
+        [ApiKey, "member", WorkspaceMember],
+        [ApiKey, "systemAccount", SystemAccount],
       ] as const) {
         expect(
           orm
@@ -56,12 +59,13 @@ describe("built-in auth entity discovery", () => {
         ).toBe(target);
       }
       const apiKeyMeta = orm.getMetadata(ApiKey);
-      const owner = apiKeyMeta.properties.owner;
-      expect(owner.polymorphic).toBe(true);
-      expect(owner.polymorphTargets?.map((meta) => meta.class)).toEqual(
-        expect.arrayContaining([User, WorkspaceMember, SystemAccount]),
-      );
-      expect(owner.createForeignKeyConstraint).toBe(false);
+      expect(apiKeyMeta.inheritanceType).toBe("sti");
+      expect(apiKeyMeta.discriminatorColumn).toBe("kind");
+      expect(apiKeyMeta.discriminatorMap).toMatchObject({
+        user: UserApiKey,
+        workspace_member: WorkspaceApiKey,
+        system_account: SystemApiKey,
+      });
       for (const actorProp of [
         "createdByUser",
         "lastModifiedByUser",
@@ -79,27 +83,22 @@ describe("built-in auth entity discovery", () => {
           createForeignKeyConstraint: true,
         });
       }
-      for (const [propName, discriminator] of [
-        ["ownerUser", "user"],
-        ["ownerWorkspaceMember", "workspace_member"],
-        ["ownerSystemAccount", "system_account"],
-      ] as const) {
-        expect(
-          (apiKeyMeta.properties as Record<string, unknown>)[propName],
-        ).toMatchObject({
+      for (const propName of ["user", "member", "systemAccount"] as const) {
+        const prop = apiKeyMeta.properties[propName];
+        expect(prop).toMatchObject({
           hidden: true,
           nullable: true,
           deleteRule: "cascade",
           createForeignKeyConstraint: true,
-          generated: `(case when "owner_type" = '${discriminator}' then "owner_id" else null end) stored`,
         });
+        expect(prop.generated).toBeUndefined();
       }
     } finally {
       await orm.close();
     }
   });
 
-  it("hydrates API-key IDs, omits generated columns on INSERT/UPDATE, and enforces cascading foreign keys standalone", async () => {
+  it("hydrates STI subtypes through the root and cascades owner deletion standalone", async () => {
     const orm = await MikroORM.init({
       driver: PgliteDriver,
       dbName: "memory://",
@@ -118,20 +117,20 @@ describe("built-in auth entity discovery", () => {
       ).toEqual([{ data_type: "uuid" }]);
       expect(
         await em.execute(
-          "select column_name, is_generated from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name like 'owner_%_id' order by column_name",
+          "select column_name, is_generated from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name in ('user_id','member_id','system_account_id','owner_type','owner_id') order by column_name",
         ),
       ).toEqual([
-        { column_name: "owner_system_account_id", is_generated: "ALWAYS" },
-        { column_name: "owner_user_id", is_generated: "ALWAYS" },
-        { column_name: "owner_workspace_member_id", is_generated: "ALWAYS" },
+        { column_name: "member_id", is_generated: "NEVER" },
+        { column_name: "system_account_id", is_generated: "NEVER" },
+        { column_name: "user_id", is_generated: "NEVER" },
       ]);
 
       await expect(
         em
           .persist(
-            em.create(ApiKey, {
+            em.create(UserApiKey, {
               name: "Missing user owner",
-              owner: em.getReference(
+              user: em.getReference(
                 User,
                 "00000000-0000-4000-8000-000000000999",
               ),
@@ -147,9 +146,9 @@ describe("built-in auth entity discovery", () => {
         email: "owner@example.test",
         emailVerified: true,
       });
-      const key = em.create(ApiKey, {
+      const key = em.create(UserApiKey, {
         name: "Native hydration",
-        owner: user,
+        user,
         key: "synthetic-test-hash",
       });
       await em.persist([user, key]).flush();
@@ -161,6 +160,21 @@ describe("built-in auth entity discovery", () => {
       });
       expect(typeof reloaded.id).toBe("string");
       expect(reloaded.id).toBe(key.id);
+      expect(reloaded).toBeInstanceOf(UserApiKey);
+      expect(reloaded.key).toBe("synthetic-test-hash");
+      expect(reloaded.toObject()).not.toHaveProperty("key");
+      expect(JSON.stringify(reloaded)).not.toContain(reloaded.key);
+      expect(reloaded.kind).toBe("user");
+      expect(reloaded.toObject()).toHaveProperty("kind", "user");
+      expect(await em.count(ApiKey, { kind: "user" })).toBe(1);
+      expect(await em.count(ApiKey, { kind: "system_account" })).toBe(0);
+      expect(reloaded.user?.id).toBe(user.id);
+      expect(
+        await em.findOne(WorkspaceApiKey, key.id, { refresh: true }),
+      ).toBeNull();
+      expect(
+        await em.findOne(SystemApiKey, key.id, { refresh: true }),
+      ).toBeNull();
 
       await em.nativeDelete(User, user.id);
       expect(await em.count(ApiKey, { id: key.id })).toBe(0);
@@ -178,12 +192,12 @@ describe("built-in auth entity discovery", () => {
         Account,
         Session,
         Verification,
-        createBaseApiKeySchema({
+        createApiKeySchema({
           user: true,
           workspace: false,
           system: false,
         }),
-        ApiKey,
+        UserApiKey,
       ],
     });
     try {
@@ -198,21 +212,17 @@ describe("built-in auth entity discovery", () => {
       const em = orm.em.fork();
       expect(
         await em.execute(
-          "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name like 'owner_%' order by column_name",
+          "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name in ('kind','user_id','member_id','system_account_id','owner_type','owner_id') order by column_name",
         ),
-      ).toEqual([
-        { column_name: "owner_id" },
-        { column_name: "owner_type" },
-        { column_name: "owner_user_id" },
-      ]);
+      ).toEqual([{ column_name: "kind" }, { column_name: "user_id" }]);
       const user = em.create(User, {
         name: "User-only owner",
         email: "user-only@example.test",
         emailVerified: true,
       });
-      const key = em.create(ApiKey, {
+      const key = em.create(UserApiKey, {
         name: "User-only key",
-        owner: user,
+        user,
         key: randomUUID(),
       });
       await em.persist([user, key]).flush();
@@ -224,7 +234,7 @@ describe("built-in auth entity discovery", () => {
   });
 
   it.each(["entity-case", "quoted-custom"] as const)(
-    "supports custom naming strategies (%s) for generated owner foreign keys without triggers",
+    "supports custom naming strategies (%s) for direct owner foreign keys without triggers",
     async (strategyKind) => {
       class QuotedCustomNamingStrategy extends UnderscoreNamingStrategy {
         override classToTableName(entityName: string, tableName?: string) {
@@ -257,12 +267,12 @@ describe("built-in auth entity discovery", () => {
           Account,
           Session,
           Verification,
-          createBaseApiKeySchema({
+          createApiKeySchema({
             user: true,
             workspace: false,
             system: false,
           }),
-          ApiKey,
+          UserApiKey,
         ],
       });
       try {
@@ -276,9 +286,9 @@ describe("built-in auth entity discovery", () => {
           email: "custom-naming@example.test",
           emailVerified: true,
         });
-        const key = em.create(ApiKey, {
+        const key = em.create(UserApiKey, {
           name: "Custom naming key",
-          owner: user,
+          user,
           key: randomUUID(),
         });
         await em.persist([user, key]).flush();
@@ -289,9 +299,9 @@ describe("built-in auth entity discovery", () => {
         await expect(
           em
             .persist(
-              em.create(ApiKey, {
+              em.create(UserApiKey, {
                 name: "Invalid owner under custom naming",
-                owner: em.getReference(
+                user: em.getReference(
                   User,
                   "00000000-0000-4000-8000-000000000999",
                 ),

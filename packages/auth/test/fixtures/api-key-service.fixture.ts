@@ -2,7 +2,7 @@ import { EntityManager, ref } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 import { it as baseIt, type Mock, type Mocked } from "vitest";
 
-import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
 import * as abilityHelpers from "../../src/common/utils/authorize.util.js";
@@ -66,8 +66,8 @@ export function createTestWorkspaceMember(): WorkspaceMember {
  * Returns api key fixture with deterministic identifiers.
  * @returns Api key fixture with deterministic identifiers.
  */
-export function createTestApiKey(): ApiKey {
-  return Object.assign(persistedEntity(new ApiKey()), {
+export function createTestApiKey(): WorkspaceApiKey {
+  return Object.assign(persistedEntity(new WorkspaceApiKey()), {
     id: "api-key-1",
     name: "Deploy key",
     start: "sk012345",
@@ -172,13 +172,13 @@ export function createService(
   };
   const resolvedOptions = withAuthTestFeatures(options);
   const userService = new UserApiKeyService(
-    testRepositories(em).apiKey,
+    testRepositories(em).userApiKey,
     em,
     resolvedOptions,
     createTestApiKeyService(em, resolvedOptions),
   );
   const workspaceService = new WorkspaceApiKeyService(
-    testRepositories(em).apiKey,
+    testRepositories(em).workspaceApiKey,
     testRepositories(em).workspaceMember,
     em,
     resolvedOptions,

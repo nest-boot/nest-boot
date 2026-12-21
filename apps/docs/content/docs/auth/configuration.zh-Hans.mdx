@@ -170,9 +170,9 @@ AuthModule.forRoot({
 | `features.workspace.enabled`                                    | `false`  | `Workspace`、`WorkspaceMember`、`WorkspaceInvitation` | 多租户工作区解析、成员与邀请 GraphQL API、`WorkspaceService`、`WorkspaceMemberService`、`WorkspaceInvitationService` 以及 `workspace:*` 平台权限。 |
 | `features.oauthProvider.enabled`                                | `false`  | `jwk`, `oauth_*`                                      | 依赖 `features.workspace.enabled`，启用工作区 OAuth 授权和 CIMD。                                                                                          |
 | `features.admin.enabled`                                        | `false`  | `SystemAccount`                                       | `AdminUserResolver`、`AdminSessionResolver`、`SystemAccountResolver`、`AdminUserService`、`SystemAccountService` 与用户身份模拟。                  |
-| `features.apiKey.user.enabled`      | `false`  | `ApiKey`                                              | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                           |
-| `features.apiKey.workspace.enabled` | `false`  | `ApiKey`（要求同时开启 `features.workspace.enabled`）   | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                            |
-| `features.apiKey.system.enabled`    | `false`  | `ApiKey`、`SystemAccount`                             | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。  |
+| `features.apiKey.user.enabled`      | `false`  | `UserApiKey`                                              | 个人 `user_` API Key 认证、`UserApiKeyResolver` 与 `UserApiKeyService`。                                                                           |
+| `features.apiKey.workspace.enabled` | `false`  | `WorkspaceApiKey`（要求同时开启 `features.workspace.enabled`）   | 工作区 `ws_` API Key 认证、`WorkspaceApiKeyResolver`、`WorkspaceApiKeyConnectionResolver` 与 `WorkspaceApiKeyService`。                            |
+| `features.apiKey.system.enabled`    | `false`  | `SystemApiKey`、`SystemAccount`                             | 平台 `sys_` API Key 请求认证；通过 `SystemApiKeyService` / `SystemApiKeyResolver` 签发和管理 `SystemApiKey` 还需同时开启 `features.admin.enabled`。  |
 
 ## 工作区 OAuth 授权（`oauthProvider`）
 

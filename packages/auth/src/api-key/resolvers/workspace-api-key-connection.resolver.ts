@@ -11,10 +11,11 @@ import type { ConnectionArgsInterface } from "@nest-boot/graphql-connection";
 import { SelectedWorkspace } from "../../workspace/decorators/selected-workspace.decorator.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
-import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { WorkspaceApiKeyConnectionArgs } from "../dtos/workspace-api-key-connection.args.js";
 import { ApiKey } from "../entities/api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { WorkspaceApiKeyService } from "../services/workspace-api-key.service.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 
 /** Optional selected-workspace credential aggregation. */
 @Resolver(() => Workspace)
@@ -47,7 +48,7 @@ export class WorkspaceApiKeyConnectionResolver {
       description: "ID of the workspace API key to fetch.",
     })
     id: string,
-  ): Promise<WorkspaceApiKey | null> {
+  ): Promise<ApiKeyRecord<WorkspaceApiKey> | null> {
     return await this.apiKeyService.getWorkspaceApiKey(id, workspace);
   }
 

@@ -8,6 +8,7 @@ import { ModulesContainer } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import {
   BASE_MODULE_OPTIONS_TOKEN,
   RAW_OPTIONS_TOKEN,
@@ -146,9 +147,9 @@ it.each([
         ]),
       ).rejects.toThrow(/row.level security/i);
       const key = orm.getMetadata(ApiKey);
-      expect(key.properties.owner.polymorphic).toBe(true);
+      expect(key.discriminatorColumn).toBe("kind");
       expect(key.checks.map(({ name }) => name)).toContain(
-        "api_key_owner_type_check",
+        "api_key_owner_check",
       );
       expect(
         await em.execute(
@@ -176,15 +177,7 @@ it.each([
           conname: "api_key_last_modified_by_workspace_member_id_foreign",
           confdeltype: "n",
         },
-        {
-          conname: "api_key_owner_system_account_id_foreign",
-          confdeltype: "c",
-        },
-        { conname: "api_key_owner_user_id_foreign", confdeltype: "c" },
-        {
-          conname: "api_key_owner_workspace_member_id_foreign",
-          confdeltype: "c",
-        },
+        { conname: "api_key_member_id_foreign", confdeltype: "c" },
         {
           conname: "api_key_revoked_by_user_id_foreign",
           confdeltype: "n",
@@ -193,6 +186,8 @@ it.each([
           conname: "api_key_revoked_by_workspace_member_id_foreign",
           confdeltype: "n",
         },
+        { conname: "api_key_system_account_id_foreign", confdeltype: "c" },
+        { conname: "api_key_user_id_foreign", confdeltype: "c" },
       ]);
       const user = em.create(User, {
         name: "Alice",
@@ -203,9 +198,9 @@ it.each([
         custom ? (type === "text" ? /^ID_\d+$/ : /^\d+$/) : /^[a-f\d-]{36}$/,
       );
       expect(orm.getMetadata(User).properties.id.columnTypes).toEqual([type]);
-      const userKey = em.create(ApiKey, {
+      const userKey = em.create(UserApiKey, {
         name: "Alice key",
-        owner: user,
+        user,
         createdByUser: user,
         key: "alice-key-hash",
       });

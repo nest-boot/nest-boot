@@ -12,7 +12,6 @@ describe("MastraMcpController", () => {
   const req = { originalUrl: "/api/mcp", headers: {} } as Request;
   const res = {} as Response;
   const grant: auth.OAuthGrant = {
-    ownerType: "workspace_member",
     clientId: "client",
     memberId: "member-id",
     permissions: ["read"],
