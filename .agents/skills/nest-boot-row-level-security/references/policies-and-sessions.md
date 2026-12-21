@@ -28,7 +28,7 @@ Pass `session: createSessionContext` in `DatabaseModule.forRootAsync({ driver: P
 
 ## 2. Composing Built-In Scope Mixins & Custom Restrictive Policies
 
-`mixinWorkspace(BaseEntity)` adds `workspace: Opt<Ref<Workspace>>`, `UNIQUE (workspace_id, id)` (enabling `@WorkspaceManyToOne` same-workspace composite FKs), a `BEFORE INSERT` default reading `app.auth.workspace.id`, and a permissive `authenticated` workspace policy.
+`mixinWorkspace(BaseEntity)` adds `workspace: Opt<Ref<Workspace>>`, `UNIQUE (workspace_id, id)` (enabling `@WorkspaceManyToOne` same-workspace composite FKs), a SQL column default reading `app.auth.workspace.id`, and a permissive `authenticated` workspace policy. Omit the workspace column or use SQL `DEFAULT` for session assignment. The policy rejects an explicit SQL `NULL`.
 
 When a table has finer-grained visibility inside a workspace (for example, shared workspace skills vs personal member skills), layer a `type: "restrictive"` policy using the `columns` callback parameter so database column names stay refactor-safe:
 

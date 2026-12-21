@@ -7,6 +7,7 @@ import { Logger } from "@nestjs/common";
 import { AUTO_LOAD_REPOSITORY_ENTITY } from "../database.constants.js";
 import type { DatabaseFeatureRegistry } from "../database-feature.registry.js";
 import { DatabaseLogger } from "../database-logger.js";
+import { PostgreSqlSchemaGenerator } from "../schema-generators/postgre-sql.schema-generator.js";
 import type { DatabaseModuleOptions } from "../types/database-module-options.type.js";
 import { getDatabaseConfig } from "./get-database-config.util.js";
 import { hasExplicitConnectionTarget } from "./has-explicit-connection-target.util.js";
@@ -101,6 +102,25 @@ export async function resolveDatabaseOptions(
         envOptions.schemaGenerator?.ignoreSchema ?? ["mastra"],
     },
   };
+
+  // Drivers are optional dependencies. Check base classes too, without loading
+  // the other driver. Later application extensions take precedence.
+  for (
+    let driver: object | null | undefined = resolvedOptions.driver;
+    typeof driver === "function";
+    driver = Reflect.getPrototypeOf(driver)
+  ) {
+    if (driver.name === "PgliteDriver") {
+      const { PgliteSchemaGenerator } =
+        await import("../schema-generators/pglite.schema-generator.js");
+      resolvedOptions.extensions?.unshift(PgliteSchemaGenerator);
+      break;
+    }
+    if (driver.name === "PostgreSqlDriver") {
+      resolvedOptions.extensions?.unshift(PostgreSqlSchemaGenerator);
+      break;
+    }
+  }
 
   const configureKey = primaryKeyDiscovery(features);
   const bindings = registry.getRepositoryBindings();

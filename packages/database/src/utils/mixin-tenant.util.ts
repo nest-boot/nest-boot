@@ -6,7 +6,6 @@ import {
   type PolicyDef,
   type Ref,
   ReferenceKind,
-  type TriggerDef,
 } from "@mikro-orm/core";
 import { ObjectType } from "@nest-boot/graphql";
 
@@ -145,16 +144,13 @@ export function mixinTenant<
   };
 
   let policies: PolicyDef[] | undefined;
-  let triggers: TriggerDef<Record<string, unknown>>[] | undefined;
 
   if (variable !== undefined) {
-    const settingSql = (type: string) =>
-      `nullif(current_setting('${variable}', true), '')::${type}`;
     const matchesTenant: PolicyCallback<Record<string, unknown>> =
       primaryKeySql(
         entity,
         (columns, type) =>
-          `"${resolveMappedColumn(columns)}" = ${settingSql(type)}`,
+          `"${resolveMappedColumn(columns)}" = nullif(current_setting('${variable}', true), '')::${type}`,
       );
 
     policies = [
@@ -164,17 +160,6 @@ export function mixinTenant<
         roles: ["authenticated"],
         using: matchesTenant,
         check: matchesTenant,
-      },
-    ];
-    triggers = [
-      {
-        name: `set_${propertyName}`,
-        timing: "before",
-        events: ["insert"],
-        body: primaryKeySql(entity, (columns, type) => {
-          const column = resolveMappedColumn(columns);
-          return `if new."${column}" is null then new."${column}" := ${settingSql(type)}; end if; return new;`;
-        }),
       },
     ];
   }
@@ -231,7 +216,6 @@ export function mixinTenant<
     } as Record<string, any>,
     uniques: [{ properties: [propertyName, "id"] }],
     ...(policies ? { policies } : {}),
-    ...(triggers ? { triggers } : {}),
   });
 
   // When `nullable: true` has no session-backed SQL default (`policy: false`), initialize

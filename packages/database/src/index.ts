@@ -29,6 +29,7 @@ export type { TenantReferentialAction } from "./types/tenant-referential-action.
 export { generatePositions } from "./utils/generate-positions.util.js";
 export { getResourceOwnerType } from "./utils/get-resource-owner-type.util.js";
 export { mixinPosition } from "./utils/mixin-position.util.js";
+export { mixinSharedColumnSchemaGenerator } from "./utils/mixin-shared-column-schema-generator.util.js";
 export { mixinSoftDelete } from "./utils/mixin-soft-delete.util.js";
 export { mixinTenant } from "./utils/mixin-tenant.util.js";
 export { nullOnInvalidId } from "./utils/null-on-invalid-id.util.js";

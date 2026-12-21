@@ -513,11 +513,15 @@ export function createSessionContext(): ForkOptions["session"] {
 
 对于 `@nest-boot/auth` 之外的自定义租户模型，`@nest-boot/database` 提供了 `mixinTenant` 与 `@TenantManyToOne`：
 
-- `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` 会自动添加 `Ref<Organization>` 关联、`UNIQUE (organization_id, id)` 复合唯一约束、从 `current_setting('app.organization.id', true)` 读取默认值的 `BEFORE INSERT` 触发器，以及面向 `authenticated` 角色的 RLS 策略（省略 `policy.variable` 时默认使用 `"app.tenant.id"`）。
+- `mixinTenant(BaseEntity, { property: { entity: () => Organization, name: "organization" }, policy: { variable: "app.organization.id" } })` 会自动添加 `Ref<Organization>` 关联、`UNIQUE (organization_id, id)` 复合唯一约束、从 `current_setting('app.organization.id', true)` 读取会话值的 `organization_id` 列默认值，以及面向 `authenticated` 角色的 RLS 策略（省略 `policy.variable` 时默认使用 `"app.tenant.id"`）。
 - 对使用此 mixin 的实体，`getResourceOwnerType(Invoice)` 返回 `Organization` 类。没有租户 mixin 的实体返回 `undefined`；继承链上声明了不同的归属实体时会抛出错误。
 - `@TenantManyToOne(() => Department, { tenantFieldName: "organization_id" })` 自动开启 `{ ref: true }`，并生成同租户复合外键 `(department_id, organization_id) -> (id, organization_id)`，从数据库约束层面杜绝跨租户引用。
 
-MikroORM 通过单列 `department_id` 加载和写入公开关联。隐藏的 `mapToPk` 关联复用现有列生成联合外键，单列主键可以正常使用 `Collection.loadItems()` 和 `select-in`。装饰器的 `index: true` 会为两列建立联合索引。MikroORM 会将关联的 `comment` 应用于复合外键的两列。多个关联共享租户列时，该列的 SQL 注释由最后一个映射决定。单独声明 `@Index` 或 `@Unique` 时，如果索引需要包含租户列，请显式写出对应属性，例如 `@Index({ properties: ["department", "organization"] })`。升级时请检查迁移差异。
+插入时省略租户列或使用 SQL `DEFAULT`，数据库就会从会话读取当前租户。显式写入的 SQL `NULL` 会保留原值，并接受列约束和 RLS 策略检查。默认的租户策略会拒绝 `authenticated` 角色写入空租户。这条规则也适用于 `mixinWorkspace`、`mixinWorkspaceMember` 和 `mixinUser`。
+
+MikroORM 通过单列 `department_id` 加载和写入公开关联。隐藏的 `mapToPk` 关联复用现有列生成联合外键，单列主键可以正常使用 `Collection.loadItems()` 和 `select-in`。装饰器的 `index: true` 会为两列建立联合索引。在 PostgreSQL 和 PGlite 上，`DatabaseModule` 生成数据库结构和迁移快照时保留各单列属性的注释和 SQL 默认值。关联的 `comment` 只作用于 `department_id`。单独声明 `@Index` 或 `@Unique` 时，如果索引需要包含租户列，请显式写出对应属性，例如 `@Index({ properties: ["department", "organization"] })`。升级时请检查迁移差异。
+
+`DatabaseModule` 会自动注册对应驱动的结构生成器。直接调用 `MikroORM.init()` 生成数据库结构或迁移时，从 `@nest-boot/database` 导入 `mixinSharedColumnSchemaGenerator`，并从对应的 MikroORM 驱动包导入生成器。PostgreSQL 在 `extensions` 中添加 `mixinSharedColumnSchemaGenerator(SqlSchemaGenerator)`，PGlite 则添加 `mixinSharedColumnSchemaGenerator(PgliteSchemaGenerator)`。
 
 联合外键与实体共用租户列。即使关联允许为空，也不能对 `@TenantManyToOne` 使用 `deleteRule: "set null"`。如需保留引用方，请先清空关联，再删除目标。
 
