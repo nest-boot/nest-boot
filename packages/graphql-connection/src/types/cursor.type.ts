@@ -1,6 +1,7 @@
-import { z } from "zod";
+import type { z } from "zod";
 
-import type { customCursor, idCursor } from "../utils/decode-cursor.util.js";
+import type { idCursor } from "../utils/decode-cursor.util.js";
 
-export type Cursor = z.infer<typeof idCursor> &
-  Partial<z.infer<typeof customCursor>>;
+export type Cursor = z.infer<typeof idCursor> & {
+  value?: string | number | boolean | null;
+};
