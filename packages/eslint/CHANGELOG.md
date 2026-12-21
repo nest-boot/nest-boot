@@ -1,5 +1,20 @@
 # @nest-boot/eslint
 
+## 8.6.0
+
+### Minor Changes
+
+- d2757a7: Upgrade the shared presets to ESLint 10 and its recommended JavaScript rules. Install `eslint@^10` alongside `@nest-boot/eslint`. ESLint 9 is no longer supported.
+- 2b41762: Enable `nest-boot/database-no-entity-construction` in the recommended preset. Use `repository.create()` to run the ID generator of the current connection. The rule checks the constructed instance type, so mapped DTOs remain constructible. Test files are exempt by default.
+
+### Patch Changes
+
+- a45635f: Replace the shared `FileReference` entity, `FileReferenceRepository` and `replaceFileReferences` with business attachment entities. Extend `mixinWorkspaceFile(BaseEntity)` or `mixinUserFile(BaseEntity)`, declare the scoped relationship and unique constraints, and register each table through `FileModule.forFeature`. Define attachment resolvers and synchronization in the domain. Detaching the last link keeps the file in the library.
+  
+  For standalone MikroORM, use `createFileMapping` with its discovery callback.
+  
+  `mixinPosition` preserves static properties of its base. The entity inheritance lint rule supports virtual entities declared with an expression.
+
 ## 8.5.0
 
 ### Minor Changes

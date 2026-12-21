@@ -1,5 +1,26 @@
 # @nest-boot/custom-view
 
+## 8.3.0
+
+### Minor Changes
+
+- 2b41762: Configure `primaryKey: { type, generate }` per database feature or independently in Auth, Custom Field, Custom View, File, Job History and JWT. UUIDv7 remains the default. Application-generated UUID, bigint and text keys pass through as strings without ID format checks or case conversion. IDs are generated exclusively by MikroORM `onCreate`. Use `repository.create(data)` for immediate IDs or pass `{ persist: false }` for drafts. Direct construction leaves the ID unset until flush. Native inserts must supply an ID. Built-in relations, policies and triggers follow the configured storage type. The key strategy preserves mapped column names and serialization settings. Custom fields read only stored JSON properties, including IDs such as `constructor`. Existing data and references require an explicit migration when changing key types.
+
+### Patch Changes
+
+- Updated dependencies [f292f1e]
+- Updated dependencies [2b41762]
+- Updated dependencies [7e4463c]
+- Updated dependencies [a45635f]
+- Updated dependencies [2b41762]
+- Updated dependencies [06a7f8e]
+- Updated dependencies [f81f802]
+- Updated dependencies [ece8127]
+- Updated dependencies [a45635f]
+  - @nest-boot/auth@8.13.0
+  - @nest-boot/database@8.10.0
+  - @nest-boot/graphql-connection@8.6.0
+
 ## 8.2.0
 
 ### Minor Changes

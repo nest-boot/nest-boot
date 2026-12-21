@@ -1,3 +1,38 @@
+## 8.13.0
+
+### Minor Changes
+
+- f292f1e: Map credentials to `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey` in one `api_key` table. Direct ORM consumers must create the enabled subtypes and query their mapped relations. The same classes serve as GraphQL output types and CASL subjects. Service results use `ApiKeyRecord<T>` and expose only credential metadata. Narrowing by subtype preserves the omission of hash and search fields.
+  
+  Use `ApiKeyValidation` in place of `UserApiKeyValidation`, `WorkspaceApiKeyValidation` and `SystemApiKeyValidation`. Call `getWorkspaceApiKeyConnection(workspace, args, member?)` without passing GraphQL resolve info.
+  
+  Use `ApiKey` as the root. `BaseApiKey` and `ApiKeyRepository` are no longer public exports. For custom ORM registration use `createApiKeySchema(options)` and the enabled subtypes in place of `createBaseApiKeySchema(options)` plus `ApiKey`.
+  
+  `ApiKey` and API key service records expose a read-only `kind` discriminator. Use it in ORM queries and serialized records. GraphQL keeps `kind` hidden and exposes the concrete type through `__typename`.
+  
+  Use `kind` to narrow the current API key and access its concrete relation. Remove the generic owner fields, `ApiKeyOwnerMap` and `OwnedApiKey`. Workspace OAuth grants are identified by `clientId`. MCP identifies system keys by `kind === "system_account"`.
+- 2b41762: Configure `primaryKey: { type, generate }` per database feature or independently in Auth, Custom Field, Custom View, File, Job History and JWT. UUIDv7 remains the default. Application-generated UUID, bigint and text keys pass through as strings without ID format checks or case conversion. IDs are generated exclusively by MikroORM `onCreate`. Use `repository.create(data)` for immediate IDs or pass `{ persist: false }` for drafts. Direct construction leaves the ID unset until flush. Native inserts must supply an ID. Built-in relations, policies and triggers follow the configured storage type. The key strategy preserves mapped column names and serialization settings. Custom fields read only stored JSON properties, including IDs such as `constructor`. Existing data and references require an explicit migration when changing key types.
+- ece8127: Use session-backed SQL column defaults for tenant assignment in `mixinTenant`, `mixinWorkspace`, `mixinWorkspaceMember` and `mixinUser`. Omit the column or use SQL `DEFAULT` to assign the current tenant. The insert trigger no longer replaces explicit SQL `NULL` values. Normal column constraints and RLS policies apply.
+  
+  `DatabaseModule` preserves single-column defaults and comments on shared composite foreign keys in PostgreSQL and PGlite. Standalone MikroORM schema generation can register `mixinSharedColumnSchemaGenerator(SqlSchemaGenerator)` or `mixinSharedColumnSchemaGenerator(PgliteSchemaGenerator)` in `extensions`. Regenerate migrations to install the column defaults and remove the tenant assignment triggers.
+
+### Patch Changes
+
+- a45635f: Fix inverse collection loading with scoped to-one relations. MikroORM now reads and writes each public reference by primary key, while a hidden mapping enforces the composite foreign key. This removes the runtime patch to the SQL driver's bulk insert method.
+  
+  Check the generated migration for indexes and unique constraints. To retain the previous column order in a separate `@Index` or `@Unique`, explicitly include the tenant property after the scoped relation. The relation decorator's `index: true` continues to index both columns.
+- Updated dependencies [2b41762]
+- Updated dependencies [7e4463c]
+- Updated dependencies [a45635f]
+- Updated dependencies [2b41762]
+- Updated dependencies [06a7f8e]
+- Updated dependencies [f81f802]
+- Updated dependencies [ece8127]
+- Updated dependencies [a45635f]
+  - @nest-boot/database@8.10.0
+  - @nest-boot/jwt@8.4.0
+  - @nest-boot/graphql-connection@8.6.0
+
 ## 8.12.0
 
 ### Minor Changes
