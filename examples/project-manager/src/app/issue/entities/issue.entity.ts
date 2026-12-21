@@ -19,7 +19,7 @@ import {
   mixinPosition,
   SearchableProperty,
 } from '@nest-boot/database';
-import { mixinWorkspaceFileReferences } from '@nest-boot/file';
+import { HasWorkspaceFileReferences } from '@nest-boot/file';
 import {
   Field,
   GraphQLDate,
@@ -36,6 +36,7 @@ import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js'
 import { Project } from '@/app/project/entities/project.entity.js';
 
 @ObjectType({
+  implements: () => [HasWorkspaceFileReferences],
   description:
     'A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields.',
 })
@@ -59,15 +60,13 @@ import { Project } from '@/app/project/entities/project.entity.js';
   expression:
     "(parent_id is null and sub_issue_position is null) or (parent_id is not null and sub_issue_position is not null and sub_issue_position ~ '^[!-~]*[\"-~]$')",
 })
-@Index({ properties: ['parent'] })
-@Unique({ properties: ['parent', 'subIssuePosition'] })
+@Index({ properties: ['parent', 'workspace'] })
+@Unique({ properties: ['parent', 'workspace', 'subIssuePosition'] })
 @Unique({ properties: ['workspace', 'number'] })
 @Unique({ properties: ['workspace', 'position'] })
 export class Issue extends mixinCustomFields(
-  mixinWorkspaceFileReferences(
-    mixinPosition(
-      mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
-    ),
+  mixinPosition(
+    mixinTrash(mixinArchive(mixinWorkspace(mixinAudit(BaseEntity)))),
   ),
 ) {
   @Field(() => Int, {

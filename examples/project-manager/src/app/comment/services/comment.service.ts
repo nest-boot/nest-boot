@@ -5,7 +5,6 @@ import {
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import { replaceFileReferences } from '@nest-boot/file';
 import {
   ConnectionManager,
   OrderDirection,
@@ -97,7 +96,7 @@ export class CommentService {
         });
         em.persist(comment);
         if (content.fileIds.length) {
-          await replaceFileReferences(em, comment, content.fileIds);
+          await this.fileMarkdownService.sync(comment, content.fileIds);
         }
         return comment;
       },
@@ -113,7 +112,7 @@ export class CommentService {
   ): Promise<Comment> {
     const current = requireWorkspace(workspace);
     return await this.em.transactional(
-      async (em) => {
+      async () => {
         const comment = await this.findForWrite(current.id, id);
         const memberId = RequestContext.isActive()
           ? RequestContext.get(WorkspaceMember)?.id
@@ -137,7 +136,7 @@ export class CommentService {
           { ignoreUndefined: true },
         );
         if (content) {
-          await replaceFileReferences(em, comment, content.fileIds);
+          await this.fileMarkdownService.sync(comment, content.fileIds);
         }
         return comment;
       },

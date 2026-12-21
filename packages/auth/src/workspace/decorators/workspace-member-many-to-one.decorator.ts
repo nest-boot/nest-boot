@@ -4,9 +4,8 @@ import { type BaseEntity, TenantManyToOne } from "@nest-boot/database";
 import type { WorkspaceMemberManyToOneOptions } from "../types/workspace-member-many-to-one-options.type.js";
 
 /**
- * Declares a workspace-member-scoped composite `ManyToOne` relation
- * (`ref: true`) sharing `workspace_member_id` so PostgreSQL enforces
- * same-member referential integrity.
+ * Maps a single-column Ref and enforces scope with a composite foreign key
+ * sharing `workspace_member_id`.
  * @param entity - Target `BaseEntity` constructor thunk.
  * @param options - Optional relation overrides.
  * @returns Property decorator applying `@TenantManyToOne` for `workspace_member_id`.

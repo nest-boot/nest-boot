@@ -9,17 +9,11 @@ import {
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import {
   GraphQLModule,
-  GraphQLSchemaBuilderModule,
-  GraphQLSchemaFactory,
   GraphQLSchemaHost,
   ObjectType,
   Query,
   Resolver,
 } from "@nest-boot/graphql";
-import {
-  countPrecisionEnum,
-  orderDirectionEnum,
-} from "@nest-boot/graphql-connection";
 import {
   type CanActivate,
   type ExecutionContext,
@@ -30,21 +24,14 @@ import {
 } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
-import { isEnumType, isObjectType } from "graphql";
+import { isEnumType } from "graphql";
 import request from "supertest";
 
-import { fileStatusEnum } from "../../src/enums/file-status.enum.js";
-import { FILE_REFERENCE_OWNERS } from "../../src/file.constants.js";
+import { FILE_ATTACHMENT_ENTITIES } from "../../src/file.constants.js";
 import {
   FileModule,
-  HasWorkspaceFileReferences,
-  mixinUserFileReferences,
-  mixinWorkspaceFileReferences,
-  UserFileModule,
-  UserFileReferenceOwnerResolver,
-  UserFileService,
-  WorkspaceFileModule,
-  WorkspaceFileReferenceOwnerResolver,
+  mixinUserFile,
+  mixinWorkspaceFile,
   WorkspaceFileService,
 } from "../../src/index.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
@@ -89,25 +76,20 @@ class HealthQueryResolver {
 }
 
 describe("FileModule GraphQL registration", () => {
-  it("registers user and workspace reference owners and exposes scoped file views without the ORM entity", async () => {
+  it("registers file attachments without injecting fields into domain objects", async () => {
     @Entity()
     class InternalNote extends mixinWorkspace(BaseEntity) {}
 
-    class PublishedNoteBase extends mixinWorkspaceFileReferences(
-      mixinWorkspace(BaseEntity),
-    ) {}
-
-    @ObjectType("PublishedNote", {
-      implements: () => [HasWorkspaceFileReferences],
-    })
+    @ObjectType("PublishedNote")
     @Entity()
-    class PublicNote extends PublishedNoteBase {}
-
+    class PublicNote extends mixinWorkspace(BaseEntity) {}
     @ObjectType("PersonalDraft")
     @Entity()
-    class PersonalDraft extends mixinUserFileReferences(
-      mixinUser(BaseEntity),
-    ) {}
+    class PersonalDraft extends mixinUser(BaseEntity) {}
+    @Entity()
+    class PublicNoteCover extends mixinWorkspaceFile(BaseEntity) {}
+    @Entity()
+    class PersonalDraftFile extends mixinUserFile(BaseEntity) {}
 
     @Public()
     @Resolver()
@@ -123,38 +105,6 @@ describe("FileModule GraphQL registration", () => {
       }
     }
 
-    const schemaBuilder = await Test.createTestingModule({
-      imports: [
-        GraphQLSchemaBuilderModule,
-        GraphQLModule.forFeature({
-          enums: [fileStatusEnum, countPrecisionEnum, orderDirectionEnum],
-        }),
-      ],
-    }).compile();
-    try {
-      const factory = schemaBuilder.get(GraphQLSchemaFactory);
-      const rootSchema = await factory.create([NoteResolver]);
-      const schema = await factory.create([
-        NoteResolver,
-        UserFileReferenceOwnerResolver,
-        WorkspaceFileReferenceOwnerResolver,
-      ]);
-      for (const typeName of ["PublishedNote", "PersonalDraft"]) {
-        const rootType = rootSchema.getType(typeName);
-        expect(
-          isObjectType(rootType) && rootType.getFields().files,
-        ).toBeTruthy();
-        const type = schema.getType(typeName);
-        expect(
-          isObjectType(type) &&
-            type.getFields().files.args.map(({ name }) => name),
-        ).toEqual(expect.arrayContaining(["first", "after", "last", "before"]));
-      }
-    } finally {
-      await schemaBuilder.close();
-    }
-
-    const guardedHandlers = new Set<string>();
     const module = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -163,26 +113,13 @@ describe("FileModule GraphQL registration", () => {
         DatabaseModule.forFeature({
           entities: [InternalNote, PublicNote, PersonalDraft],
         }),
-        WorkspaceFileModule.forFeature([InternalNote, PublicNote]),
-        UserFileModule.forFeature([PersonalDraft]),
+        FileModule.forFeature([PublicNoteCover, PersonalDraftFile]),
         GraphQLModule.forRoot({
           autoSchemaFile: true,
-          fieldResolverEnhancers: ["guards"],
           graphiql: false,
         }),
       ],
-      providers: [
-        NoteResolver,
-        {
-          provide: APP_GUARD,
-          useFactory: () => ({
-            canActivate(context: ExecutionContext) {
-              guardedHandlers.add(context.getHandler().name);
-              return true;
-            },
-          }),
-        },
-      ],
+      providers: [NoteResolver],
     })
       .overrideProvider(AuthGuard)
       .useValue({ canActivate: () => true })
@@ -191,10 +128,10 @@ describe("FileModule GraphQL registration", () => {
     try {
       await app.init();
       expect(
-        module.get(FILE_REFERENCE_OWNERS, { strict: false, each: true }).flat(),
-      ).toEqual(
-        expect.arrayContaining([InternalNote, PublicNote, PersonalDraft]),
-      );
+        module
+          .get(FILE_ATTACHMENT_ENTITIES, { strict: false, each: true })
+          .flat(),
+      ).toEqual([PublicNoteCover, PersonalDraftFile]);
       const response = await request(app.getHttpServer())
         .post("/graphql")
         .send({
@@ -211,14 +148,14 @@ describe("FileModule GraphQL registration", () => {
         })
         .expect(200);
       expect(response.body.errors).toBeUndefined();
-      expect(response.body.data.visible.fields).toContainEqual({
-        name: "files",
-        type: { ofType: { name: "WorkspaceFileConnection" } },
-      });
-      expect(response.body.data.personal.fields).toContainEqual({
-        name: "files",
-        type: { ofType: { name: "UserFileConnection" } },
-      });
+      for (const note of [
+        response.body.data.visible,
+        response.body.data.personal,
+      ]) {
+        expect(note.fields).not.toContainEqual(
+          expect.objectContaining({ name: "files" }),
+        );
+      }
       expect(response.body.data.internal).toBeNull();
       expect(response.body.data.rawFile).toBeNull();
       for (const { fields } of [
@@ -244,47 +181,6 @@ describe("FileModule GraphQL registration", () => {
       expect(response.body.data.workspace.fields).toEqual(
         expect.arrayContaining([{ name: "file" }, { name: "files" }]),
       );
-
-      const emptyPage = {
-        edges: [],
-        pageInfo: {
-          hasNextPage: false,
-          hasPreviousPage: false,
-          startCursor: null,
-          endCursor: null,
-        },
-      };
-      const listWorkspaceSpy = vi
-        .spyOn(module.get(WorkspaceFileService), "listWorkspaceFiles")
-        .mockResolvedValue(emptyPage);
-      const listUserSpy = vi
-        .spyOn(module.get(UserFileService), "listUserFiles")
-        .mockResolvedValue(emptyPage);
-      const ownerFilesResponse = await request(app.getHttpServer())
-        .post("/graphql")
-        .send({
-          query: `{
-            note { files(first: 2, after: "workspace-cursor") { edges { cursor } } }
-            draft { files(last: 3, before: "user-cursor") { edges { cursor } } }
-          }`,
-        })
-        .expect(200);
-      expect(ownerFilesResponse.body.errors).toBeUndefined();
-      expect(ownerFilesResponse.body.data).toEqual({
-        note: { files: { edges: [] } },
-        draft: { files: { edges: [] } },
-      });
-      expect(listWorkspaceSpy).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ first: 2, after: "workspace-cursor" }),
-        undefined,
-        { owner: expect.any(PublicNote) },
-      );
-      expect(listUserSpy).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ last: 3, before: "user-cursor" }),
-        undefined,
-        { owner: expect.any(PersonalDraft) },
-      );
-      expect(guardedHandlers).toContain("files");
     } finally {
       await app.close();
     }
@@ -292,8 +188,10 @@ describe("FileModule GraphQL registration", () => {
 
   it("applies the global guard to uploads with default decorators and omits workspace mutations unless WorkspaceFileModule is imported", async () => {
     @Entity()
-    class StorageNote extends mixinUserFileReferences(mixinUser(BaseEntity)) {}
+    class StorageNote extends mixinUser(BaseEntity) {}
 
+    @Entity()
+    class StorageNoteFile extends mixinUserFile(BaseEntity) {}
     const directRef = await Test.createTestingModule({
       imports: [
         FileTestModule,
@@ -309,7 +207,7 @@ describe("FileModule GraphQL registration", () => {
           },
         }),
         DatabaseModule.forFeature({ entities: [StorageNote] }),
-        UserFileModule.forFeature([StorageNote]),
+        FileModule.forFeature([StorageNoteFile]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [
@@ -352,26 +250,19 @@ describe("FileModule GraphQL registration", () => {
     }
   });
 
-  it("exposes only the imported file scope module and rejects mismatched forFeature owners", async () => {
+  it("exposes only the imported file scope module and rejects owner classes in forFeature", async () => {
     @ObjectType("DisabledWorkspaceNote")
     @Entity()
     class DisabledWorkspaceNote extends mixinWorkspace(BaseEntity) {}
 
     @ObjectType("EnabledUserNote")
     @Entity()
-    class EnabledUserNote extends mixinUserFileReferences(
-      mixinUser(BaseEntity),
-    ) {}
+    class EnabledUserNote extends mixinUser(BaseEntity) {}
 
-    expect(() =>
-      UserFileModule.forFeature([DisabledWorkspaceNote as never]),
-    ).toThrow(
-      'File reference owner "DisabledWorkspaceNote" belongs to the "workspace" scope',
-    );
-    expect(() =>
-      WorkspaceFileModule.forFeature([EnabledUserNote as never]),
-    ).toThrow(
-      'File reference owner "EnabledUserNote" belongs to the "user" scope',
+    @Entity()
+    class EnabledUserNoteFile extends mixinUserFile(BaseEntity) {}
+    expect(() => FileModule.forFeature([EnabledUserNote as never])).toThrow(
+      /attachment entity/,
     );
 
     @Resolver()
@@ -395,7 +286,7 @@ describe("FileModule GraphQL registration", () => {
         DatabaseModule.forFeature({
           entities: [DisabledWorkspaceNote, EnabledUserNote],
         }),
-        UserFileModule.forFeature([EnabledUserNote]),
+        FileModule.forFeature([EnabledUserNoteFile]),
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
       ],
       providers: [MixedScopeResolver],
@@ -424,7 +315,7 @@ describe("FileModule GraphQL registration", () => {
           getFields(): Record<string, unknown>;
         }
       ).getFields();
-      expect(userNoteFields.files).toBeDefined();
+      expect(userNoteFields.files).toBeUndefined();
       expect(workspaceNoteFields.files).toBeUndefined();
     } finally {
       await scopedApp.close();

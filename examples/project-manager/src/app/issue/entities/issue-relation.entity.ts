@@ -28,9 +28,9 @@ import { Issue } from './issue.entity.js';
   name: 'issue_relation_symmetric_order_check',
   expression: "type <> 'RELATED' or issue_id < related_issue_id",
 })
-@Unique({ properties: ['issue', 'relatedIssue', 'type'] })
-@Unique({ properties: ['issue'], where: "type = 'DUPLICATE'" })
-@Index({ properties: ['relatedIssue'] })
+@Unique({ properties: ['issue', 'workspace', 'relatedIssue', 'type'] })
+@Unique({ properties: ['issue', 'workspace'], where: "type = 'DUPLICATE'" })
+@Index({ properties: ['relatedIssue', 'workspace'] })
 export class IssueRelation extends mixinWorkspace(mixinAudit(BaseEntity)) {
   @Field(() => IssueRelationType, {
     description:

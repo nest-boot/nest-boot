@@ -21,7 +21,6 @@ import { FileRetentionScheduler } from "../../src/schedulers/file-retention.sche
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import { resolveOwnerMetadataScope } from "../../src/utils/resolve-owner-metadata-scope.util.js";
 import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 it("isolates user files from other users and from workspace files even when both session variables are set", async () => {
@@ -109,7 +108,6 @@ it("isolates user files from other users and from workspace files even when both
     });
     const baseFiles = new FileService(
       testRepositories(requestEm).file,
-      testRepositories(requestEm).fileReference,
       links,
       imports,
       storage,
@@ -123,12 +121,6 @@ it("isolates user files from other users and from workspace files even when both
     const resolver = new UserFileResolver(userFiles, userService);
     const ownerResolver = new UserFilesResolver(userFiles);
 
-    expect(() =>
-      resolveOwnerMetadataScope({
-        className: "Orphan",
-        properties: {},
-      } as never),
-    ).toThrow("must belong to a User or Workspace");
     await RequestContext.run(
       async () => {
         RequestContext.set(

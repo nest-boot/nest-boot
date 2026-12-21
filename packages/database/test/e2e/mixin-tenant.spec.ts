@@ -1,5 +1,5 @@
-import { type Ref, ref, t } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { Collection, type Ref, ref, t } from "@mikro-orm/core";
+import { Entity, OneToMany, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 
 import { TenantManyToOne } from "../../src/decorators/tenant-many-to-one.decorator.js";
@@ -30,6 +30,9 @@ describe("mixinTenant database behavior", () => {
   }) {
     @Property({ type: t.string })
     title!: string;
+
+    @OneToMany(() => TenantChild, (child) => child.parent)
+    children = new Collection<TenantChild>(this);
   }
 
   @Entity({ tableName: "mixin_tenant_child" })
@@ -39,7 +42,13 @@ describe("mixinTenant database behavior", () => {
     @TenantManyToOne(() => TenantItem, { deleteRule: "cascade" })
     parent!: Ref<TenantItem>;
 
-    @TenantManyToOne(() => TenantItem, { nullable: true })
+    @TenantManyToOne(() => TenantItem, {
+      nullable: true,
+      fieldName: "alternate_id",
+      comment: "Alternative parent",
+      foreignKeyName: "child_alternate_fk",
+      index: "child_alternate_index",
+    })
     optionalParent: Ref<TenantItem> | null = null;
 
     @Property({ type: t.string })
@@ -177,6 +186,108 @@ describe("mixinTenant database behavior", () => {
           "insert into mixin_tenant_item (id, title) values ('00000000-0000-4000-8000-000000000105', 'MissingTenant')",
         ),
     ).rejects.toThrow(/not-null/i);
+  });
+
+  it.each(["lazy", "select-in", "joined"] as const)(
+    "loads inverse collections via %s using the parent ID",
+    async (strategy) => {
+      const em = orm.em.fork();
+      const parent = em.create(TenantItem, {
+        tenant: tenantA,
+        title: "Parent",
+      });
+      const other = em.create(TenantItem, { tenant: tenantA, title: "Other" });
+      const child = em.create(TenantChild, {
+        parent,
+        tenant: tenantA,
+        body: "Child",
+      });
+      em.create(TenantChild, {
+        parent: other,
+        tenant: tenantA,
+        body: "Sibling",
+      });
+      await em.flush();
+      em.clear();
+
+      const loaded = await em.findOneOrFail(
+        TenantItem,
+        parent.id,
+        strategy === "lazy" ? {} : { populate: ["children"], strategy },
+      );
+      const children = await loaded.children.loadItems({ dataloader: false });
+      expect(children.map((row) => row.id)).toEqual([child.id]);
+      expect(children[0].parent.id).toBe(parent.id);
+    },
+  );
+
+  it("enforces both composite keys while each Ref writes only its own column", async () => {
+    const em = orm.em.fork();
+    expect(
+      await em.execute(
+        `select col_description(attrelid, attnum) as description
+         from pg_attribute where attrelid = 'mixin_tenant_child'::regclass
+         and attname = 'alternate_id'`,
+      ),
+    ).toEqual([{ description: "Alternative parent" }]);
+    const constraints = await em.execute(
+      `select conname, pg_get_constraintdef(oid) as definition from pg_constraint
+       where conrelid = 'mixin_tenant_child'::regclass and confrelid = 'mixin_tenant_item'::regclass
+       order by conname`,
+    );
+    expect(constraints).toEqual([
+      {
+        conname: "child_alternate_fk",
+        definition:
+          "FOREIGN KEY (alternate_id, tenant_id) REFERENCES mixin_tenant_item(id, tenant_id)",
+      },
+      {
+        conname: expect.any(String),
+        definition:
+          "FOREIGN KEY (parent_id, tenant_id) REFERENCES mixin_tenant_item(id, tenant_id) ON DELETE CASCADE",
+      },
+    ]);
+    expect(
+      await em.execute(
+        "select indexdef from pg_indexes where indexname = 'child_alternate_index'",
+      ),
+    ).toEqual([
+      { indexdef: expect.stringContaining("(alternate_id, tenant_id)") },
+    ]);
+
+    const parent = em.create(TenantItem, {
+      tenant: tenantA,
+      title: "Temporary",
+    });
+    const child = em.create(TenantChild, {
+      tenant: tenantA,
+      parent,
+      optionalParent: itemA,
+      body: "Scoped",
+    });
+    await em.flush();
+    em.clear();
+    const loaded = await em.findOneOrFail(TenantChild, { parent: parent.id });
+    expect(loaded.optionalParent?.id).toBe(itemA);
+    expect(loaded.toObject()).not.toHaveProperty("__parentTenantConstraint__");
+    loaded.optionalParent = null;
+    await em.flush();
+    expect(
+      await em.execute(
+        "select tenant_id, parent_id, alternate_id from mixin_tenant_child where id = ?",
+        [child.id],
+      ),
+    ).toEqual([
+      { tenant_id: tenantA, parent_id: parent.id, alternate_id: null },
+    ]);
+    await expect(
+      em.nativeUpdate(TenantChild, child.id, { optionalParent: itemB }),
+    ).rejects.toMatchObject({ code: "23503" });
+    await expect(
+      em.nativeUpdate(TenantChild, child.id, { parent: itemB }),
+    ).rejects.toMatchObject({ code: "23503" });
+    await em.nativeDelete(TenantItem, parent.id);
+    expect(await em.count(TenantChild, child.id)).toBe(0);
   });
 
   it("supports @TenantManyToOne ORM inserts omitting tenant and preserves explicit tenant with null relations", async () => {

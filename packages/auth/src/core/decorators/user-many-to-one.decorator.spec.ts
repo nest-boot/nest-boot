@@ -24,6 +24,12 @@ describe("UserManyToOne", () => {
     expect(meta.properties.folder).toMatchObject({
       ref: true,
       nullable: true,
+      fieldName: "folder_id",
+      createForeignKeyConstraint: false,
+    });
+    expect(meta.properties.__folderTenantConstraint__).toMatchObject({
+      mapToPk: true,
+      hidden: true,
       deleteRule: "cascade",
       updateRule: "no action",
       joinColumns: ["folder_id", "user_id"],

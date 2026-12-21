@@ -13,7 +13,9 @@ import {
   mixinUser,
   mixinWorkspace,
   User,
+  UserManyToOne,
   Workspace,
+  WorkspaceManyToOne,
 } from "@nest-boot/auth";
 import {
   BaseEntity,
@@ -26,17 +28,16 @@ import { Test } from "@nestjs/testing";
 
 import {
   createFileMapping,
-  createFileReferenceSchema,
   createFileSchema,
   File,
   FileConnection,
   FileModule,
-  FileReference,
   FileService,
   FileStatus,
-  replaceFileReferences,
+  FileUsage,
+  mixinUserFile,
+  mixinWorkspaceFile,
   UserFile,
-  UserFileModule,
   UserFileService,
   WorkspaceFile,
   WorkspaceFileModule,
@@ -46,7 +47,6 @@ import { ImportFileJob } from "../../src/jobs/import-file.job.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import { resolveFileOwnerScope } from "../../src/utils/resolve-file-owner-scope.util.js";
 import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 @Entity()
@@ -54,6 +54,22 @@ class Document extends mixinWorkspace(BaseEntity) {}
 
 @Entity()
 class PersonalNote extends mixinUser(BaseEntity) {}
+
+@Entity()
+class DocumentFile extends mixinWorkspaceFile(BaseEntity) {
+  @WorkspaceManyToOne(() => Document, { deleteRule: "cascade" })
+  document!: Ref<Document>;
+}
+@Entity()
+class PersonalNoteFile extends mixinUserFile(BaseEntity) {
+  @UserManyToOne(() => PersonalNote, { deleteRule: "cascade" })
+  note!: Ref<PersonalNote>;
+}
+
+@Entity()
+class ProfileFile extends mixinUserFile(BaseEntity) {}
+@Entity()
+class SpaceFile extends mixinWorkspaceFile(BaseEntity) {}
 
 it("registers user and workspace files, cascades references, and purges only orphaned or deleting files", async () => {
   const app = await Test.createTestingModule({
@@ -66,8 +82,12 @@ it("registers user and workspace files, cascades references, and purges only orp
       FileModule.forRootAsync({
         useFactory: () => ({ s3: { bucket: "test" } }),
       }),
-      UserFileModule.forFeature([PersonalNote, User]),
-      WorkspaceFileModule.forFeature([Document, Workspace]),
+      FileModule.forFeature([
+        DocumentFile,
+        PersonalNoteFile,
+        ProfileFile,
+        SpaceFile,
+      ]),
     ],
   }).compile();
   try {
@@ -93,19 +113,6 @@ it("registers user and workspace files, cascades references, and purges only orp
     expect(() => createFileSchema({ user: false, workspace: false })).toThrow(
       "requires at least one enabled owner",
     );
-    expect(() =>
-      createFileReferenceSchema([], { user: false, workspace: false }),
-    ).toThrow("requires at least one enabled owner");
-    expect(() => resolveFileOwnerScope(BaseEntity as never)).toThrow(
-      "must belong to a User or Workspace",
-    );
-    expect(() => {
-      new FileReference().setOwner(new Document());
-    }).toThrow("File reference owner must belong to a user or workspace");
-    expect(() => {
-      new FileReference().setOwner(new PersonalNote());
-    }).toThrow("File reference owner must belong to a user or workspace");
-
     const workspace = em.create(Workspace, { name: "Documents" });
     const user = em.create(User, {
       name: "Alice",
@@ -135,9 +142,9 @@ it("registers user and workspace files, cascades references, and purges only orp
 
     em.persist([workspace, user, workspaceFile, userFile, doc, note]);
     await em.flush();
-    await replaceFileReferences(em, doc, [workspaceFile.id]);
-    await replaceFileReferences(em, note, [userFile.id]);
-    await replaceFileReferences(em, user, [userFile.id]);
+    em.create(DocumentFile, { workspace, document: doc, file: workspaceFile });
+    em.create(PersonalNoteFile, { user, note, file: userFile });
+    em.create(ProfileFile, { user, file: userFile });
     await em.flush();
     em.clear();
 
@@ -155,17 +162,17 @@ it("registers user and workspace files, cascades references, and purges only orp
     expect(await em.fork().findOne(UserFile, workspaceFile.id)).toBeNull();
     expect(await em.fork().findOne(WorkspaceFile, userFile.id)).toBeNull();
 
-    const docUsage = await em.findOneOrFail(FileReference, { ownerId: doc.id });
+    const docUsage = await em.findOneOrFail(DocumentFile, {
+      document: { id: doc.id },
+    });
     expect(docUsage.file.id).toBe(workspaceFile.id);
     expect(docUsage.workspace?.id).toBe(workspace.id);
-    expect(docUsage.user).toBeNull();
 
-    const noteUsage = await em.findOneOrFail(FileReference, {
-      ownerId: note.id,
+    const noteUsage = await em.findOneOrFail(PersonalNoteFile, {
+      note: { id: note.id },
     });
     expect(noteUsage.file.id).toBe(userFile.id);
     expect(noteUsage.user?.id).toBe(user.id);
-    expect(noteUsage.workspace).toBeNull();
 
     const remove = vi
       .spyOn(app.get(FileStorageService), "deleteObject")
@@ -175,7 +182,7 @@ it("registers user and workspace files, cascades references, and purges only orp
     await purge();
     expect(remove).not.toHaveBeenCalled();
 
-    // Deleting User sets user_id = NULL on userFile and cascades FileReference, then retention reaps S3 + DB row.
+    // Deleting User sets user_id = NULL on userFile and cascades its links, then retention reaps S3 + DB row.
     await em.nativeDelete(User, { id: user.id });
     const orphan = await em
       .fork()
@@ -196,7 +203,7 @@ it("registers user and workspace files, cascades references, and purges only orp
     );
     await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("photo");
-    expect(await em.count(FileReference)).toBe(0);
+    expect(await em.count(FileUsage)).toBe(0);
     expect(await em.count(File, {}, { filters: false })).toBe(0);
   } finally {
     await app.close();
@@ -210,13 +217,30 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
   @Entity({ schema: "content" })
   class UserDraft extends mixinUser(BaseEntity) {}
 
+  @Entity({ schema: "content" })
+  class MeetingAsset extends mixinWorkspaceFile(BaseEntity) {
+    @WorkspaceManyToOne(() => MeetingNote, { deleteRule: "cascade" })
+    note!: Ref<MeetingNote>;
+  }
+  @Entity({ schema: "content" })
+  class DraftAsset extends mixinUserFile(BaseEntity) {
+    @UserManyToOne(() => UserDraft, { deleteRule: "cascade" })
+    draft!: Ref<UserDraft>;
+  }
+
   class StorageNamingStrategy extends UnderscoreNamingStrategy {
     override classToTableName(entity: string, table?: string): string {
       if (table) {
         return table;
       }
       if (
-        ["MeetingNote", "UserDraft", "File", "FileReference"].includes(entity)
+        [
+          "MeetingNote",
+          "UserDraft",
+          "File",
+          "MeetingAsset",
+          "DraftAsset",
+        ].includes(entity)
       ) {
         return `Mapped${entity}`;
       }
@@ -242,7 +266,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     }
   }
 
-  const mapping = createFileMapping([MeetingNote, UserDraft]);
+  const mapping = createFileMapping([MeetingAsset, DraftAsset]);
   const orm = await MikroORM.init({
     dbName: "memory://",
     ...mapping,
@@ -344,31 +368,40 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         await tx.execute("select set_config('app.auth.user.id', ?, true)", [
           user.id,
         ]);
-        const usage = new FileReference();
-        usage.setOwner(owner);
-        if (overrideScope?.workspace) {
-          usage.workspace = ref(overrideScope.workspace);
-          usage.user = null;
+        if (owner instanceof MeetingNote) {
+          tx.create(
+            MeetingAsset,
+            {
+              note: owner.id,
+              workspace: overrideScope?.workspace ?? owner.workspace,
+              file: targetFile.id,
+            },
+            { partial: true },
+          );
+        } else {
+          tx.create(
+            DraftAsset,
+            {
+              draft: owner.id,
+              user: overrideScope?.user ?? owner.user,
+              file: targetFile.id,
+            },
+            { partial: true },
+          );
         }
-        if (overrideScope?.user) {
-          usage.user = ref(overrideScope.user);
-          usage.workspace = null;
-        }
-        usage.file = ref(targetFile);
-        tx.persist(usage);
       });
     }
     await attach(note, file);
     await attach(draft, personalFile);
 
-    // Cross-workspace and cross-scope (workspace entity -> user file or user entity -> workspace file) references fail RLS!
-    await expect(attach(other, file, { workspace })).rejects.toThrow(
-      /row-level security/i,
-    );
-    await expect(attach(note, personalFile)).rejects.toThrow(
-      /row-level security/i,
-    );
-    await expect(attach(draft, file)).rejects.toThrow(/row-level security/i);
+    // Cross-workspace and cross-scope (workspace entity -> user file or user entity -> workspace file) references fail the composite foreign keys.
+    await expect(attach(other, file, { workspace })).rejects.toMatchObject({
+      code: "23503",
+    });
+    await expect(attach(note, personalFile)).rejects.toMatchObject({
+      code: "23503",
+    });
+    await expect(attach(draft, file)).rejects.toMatchObject({ code: "23503" });
 
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const requestEm = em.fork({
@@ -383,7 +416,6 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     });
     const baseFiles = new FileService(
       testRepositories(requestEm).file,
-      testRepositories(requestEm).fileReference,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       new FileLifecycleService(
         requestEm,
@@ -410,29 +442,28 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
           ]),
         );
         const args = { first: 5, used: true };
+        const used = await workspaceFiles.listWorkspaceFiles(args);
+        expect(used.edges.map(({ node }) => node.id)).toEqual([file.id]);
+        expect(used.edges[0].node.isUsed).toBe(true);
+        const unused = await workspaceFiles.listWorkspaceFiles({
+          first: 5,
+          used: false,
+        });
+        expect(unused.edges).toEqual([]);
         expect(
           (
-            await workspaceFiles.listWorkspaceFiles(
-              args,
-              { workspace: workspace.id, createdBy: null },
-              { owner: note },
-            )
+            await workspaceFiles.listWorkspaceFiles(args, {
+              workspace: workspace.id,
+              createdBy: null,
+            })
           ).edges.map(({ node }) => node.id),
         ).toEqual([file.id]);
         expect(
           (
-            await workspaceFiles.listWorkspaceFiles(args, undefined, {
-              owner: other,
+            await userFiles.listUserFiles(args, {
+              user: user.id,
+              filename: personalFile.filename,
             })
-          ).edges,
-        ).toEqual([]);
-        expect(
-          (
-            await userFiles.listUserFiles(
-              args,
-              { user: user.id, filename: personalFile.filename },
-              { owner: draft },
-            )
           ).edges.map(({ node }) => node.id),
         ).toEqual([personalFile.id]);
       },
@@ -445,9 +476,11 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       (await em.findOneOrFail(File, personalFile.id, { refresh: true })).isUsed,
     ).toBe(true);
 
-    await em.nativeDelete(MeetingNote, note.id);
+    const deleting = em.fork();
+    await deleting.remove(deleting.getReference(MeetingNote, note.id)).flush();
+    expect(await em.count(FileUsage)).toBe(1);
     await em.nativeDelete(UserDraft, draft.id);
-    expect(await em.count(FileReference)).toBe(0);
+    expect(await em.count(FileUsage)).toBe(0);
     expect(
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
     ).toBe(false);
@@ -463,7 +496,12 @@ it("supports user-only schema mapping without registering Workspace or Workspace
   @Entity()
   class UserBookmark extends mixinUser(BaseEntity) {}
 
-  const mapping = createFileMapping([UserBookmark], { workspace: false });
+  @Entity()
+  class BookmarkFile extends mixinUserFile(BaseEntity) {
+    @UserManyToOne(() => UserBookmark, { deleteRule: "cascade" })
+    bookmark!: Ref<UserBookmark>;
+  }
+  const mapping = createFileMapping([BookmarkFile], { workspace: false });
   const orm = await MikroORM.init({
     dbName: "memory://",
     ...mapping,
@@ -489,12 +527,12 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     });
     const bookmark = em.create(UserBookmark, { user });
     await em.persist([user, file, bookmark]).flush();
-    await replaceFileReferences(em, bookmark, [file.id]);
+    const link = em.create(BookmarkFile, { user, bookmark, file });
     await em.flush();
     expect(
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
     ).toBe(true);
-    await replaceFileReferences(em, bookmark, []);
+    em.remove(link);
     await em.flush();
     expect(
       (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
@@ -545,9 +583,14 @@ it("classifies user owners with nullable workspace relations consistently across
     workspace: Ref<Workspace> | null = null;
   }
 
-  expect(resolveFileOwnerScope(UserNoteWithOptionalWorkspace)).toBe("user");
-
-  const mapping = createFileMapping([UserNoteWithOptionalWorkspace]);
+  @Entity()
+  class NoteFile extends mixinUserFile(BaseEntity) {
+    @UserManyToOne(() => UserNoteWithOptionalWorkspace, {
+      deleteRule: "cascade",
+    })
+    note!: Ref<UserNoteWithOptionalWorkspace>;
+  }
+  const mapping = createFileMapping([NoteFile]);
   const orm = await MikroORM.init({
     dbName: "memory://",
     ...mapping,
@@ -587,7 +630,7 @@ it("classifies user owners with nullable workspace relations consistently across
         },
       })
       .transactional(async (tx) => {
-        await replaceFileReferences(tx, note, [userFile.id]);
+        tx.create(NoteFile, { user, note, file: userFile });
       });
     expect(
       (await em.findOneOrFail(File, userFile.id, { refresh: true })).isUsed,

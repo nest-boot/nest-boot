@@ -1,6 +1,6 @@
 # @nest-boot/file
 
-`FileModule`, `UserFileModule`, and `WorkspaceFileModule` manage user-owned and workspace-owned files in a MikroORM database and an S3-compatible bucket. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module, and import bare `FileModule` in feature modules that inject `FileService` (bare `FileModule` does not mount `FileRedirectController` or `TemporaryFileUploadResolver`). Import `UserFileModule` (or `UserFileModule.forFeature([...])`) and/or `WorkspaceFileModule` (or `WorkspaceFileModule.forFeature([...])`) to enable each ownership scope and inject `UserFileService` or `WorkspaceFileService`. The module imports `JwtModule` and uses the shared database and Auth configuration. Set the JWT issuer with `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
+`FileModule`, `UserFileModule`, and `WorkspaceFileModule` manage user-owned and workspace-owned files in a MikroORM database and an S3-compatible bucket. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module, and import bare `FileModule` in feature modules that inject `FileService` (bare `FileModule` does not mount `FileRedirectController` or `TemporaryFileUploadResolver`). Import `UserFileModule` and/or `WorkspaceFileModule` to enable each ownership scope and inject `UserFileService` or `WorkspaceFileService`. The module imports `JwtModule` and uses the shared database and Auth configuration. Set the JWT issuer with `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
 
 Set `primaryKey` in `FileModule.forRoot` to configure file and reference IDs independently of owner IDs. Permanent paths keep lowercase UUIDv4 and UUIDv7 names. Other IDs use `id-` followed by base64url of the ID. Temporary uploads keep UUID filenames.
 
@@ -20,7 +20,7 @@ FileModule.forRoot({
 // imports: [..., UserFileModule, WorkspaceFileModule]
 
 // Domain module owning workspace-scoped file references:
-// imports: [WorkspaceFileModule.forFeature([Issue, Comment])]
+// imports: [FileModule.forFeature([IssueFile, CommentFile])]
 ```
 
 `fileRedirectController` and `temporaryFileUploadResolver` are synchronous top-level options on both `FileModule.forRoot` and `FileModule.forRootAsync`. Ownership scopes are opt-in via standalone modules: importing `UserFileModule` enables `UserFileService`, `UserFileResolver`, `UserFilesResolver`, and user-scoped database mappings; importing `WorkspaceFileModule` enables `WorkspaceFileService`, `WorkspaceFileResolver`, `WorkspaceFilesResolver`, and workspace-scoped database mappings. CASL permissions use `UserFile` and `WorkspaceFile` as subject types; the built-in GraphQL lists use `UserFileConnection` and `WorkspaceFileConnection`. On the server, `ConnectionManager.find(FileConnection, args)` paginates the enabled file types together under the current database session.
@@ -63,15 +63,62 @@ The default call completes the import before returning. The background form pers
 
 ## Files and references
 
-Each `File` and `FileReference` belongs to either a `User` or a `Workspace` (`ON DELETE SET NULL` on `file` so S3 cleanup runs before row removal; `ON DELETE CASCADE` on `file_reference`). Register user-scoped reference owners (`User` or `BaseEntity & HasUser`) via `UserFileModule.forFeature([...])`, and workspace-scoped reference owners (`Workspace` or `BaseEntity & HasWorkspace`) via `WorkspaceFileModule.forFeature([Issue, Comment])` in the owning domain modules. Each `forFeature` call also re-exports `UserFileModule` or `WorkspaceFileModule` so the domain module can inject `UserFileService` or `WorkspaceFileService` directly. Owner deletion cascades through database foreign keys. Compose `mixinUserFileReferences` or `mixinWorkspaceFileReferences` on registered GraphQL owners to expose the paginated `files` field. When saving an owner, call `replaceFileReferences(em, owner, ids)` in its transaction; cross-scope references are rejected.
+### Single and multiple attachments
 
-For standalone MikroORM initialization and migrations, include both `entities` and `discovery` from `createFileMapping(owners, { user, workspace })`.
+The business module defines the relationship. `mixinWorkspaceFile(BaseEntity)` supplies `workspace` and `file`. For personal files, pair `mixinUserFile(BaseEntity)` with `@UserManyToOne`. Each link has its own ID and timestamps. The business record keeps its native ID type.
+
+```ts
+import type { Ref } from "@mikro-orm/core";
+import { Entity, Unique } from "@mikro-orm/decorators/legacy";
+import { mixinWorkspace, WorkspaceManyToOne } from "@nest-boot/auth";
+import { BaseEntity, mixinPosition } from "@nest-boot/database";
+import { FileModule, mixinWorkspaceFile } from "@nest-boot/file";
+
+@Entity()
+class Post extends mixinWorkspace(BaseEntity) {}
+
+@Entity()
+@Unique({ properties: ["post"] })
+class PostCover extends mixinWorkspaceFile(BaseEntity) {
+  @WorkspaceManyToOne(() => Post, { deleteRule: "cascade" })
+  post!: Ref<Post>;
+}
+
+@Entity()
+@Unique({ properties: ["post", "file"] })
+class PostImage extends mixinPosition(mixinWorkspaceFile(BaseEntity)) {
+  @WorkspaceManyToOne(() => Post, { deleteRule: "cascade" })
+  post!: Ref<Post>;
+}
+
+export const postFiles = FileModule.forFeature([PostCover, PostImage]);
+```
+
+Import `postFiles` in the domain module. The unique constraint allows one cover per post and one link per distinct image. Supply a position when creating ordered images. The scoped foreign keys enforce a shared workspace. Hard deletion cascades through the declared foreign keys. Soft deletion keeps the links.
+
+Authorize the record and files before writing. In a transaction, lock the record when editing, then use the business repository to load its links, remove obsolete rows and create missing rows. The project manager example uses `FileMarkdownService.sync` for this step. Omitted Markdown leaves the links intact. Clearing the Markdown removes all its links. The domain decides when to update the record’s timestamp.
+
+For standalone MikroORM, register your business entities alongside the `entities` and `discovery` returned by `createFileMapping([PostCover, PostImage])`. Generate a migration whenever registrations change.
+
+Detaching a file or deleting its business record removes the corresponding links. The file stays in the library even when its reference count reaches zero. Use `deleteWorkspaceFile` or `deleteUserFile` to delete it explicitly.
+
+### Batch reference counts
+
+`FileUsage` is a read-only MikroORM virtual entity. Each query groups the `UNION ALL` of registered tables by `file_id` under the caller’s RLS policies. Each table has an index starting with `file_id`. No database view is required. Use zero for IDs without visible references.
+
+```ts
+import { FileUsage } from "@nest-boot/file";
+
+const rows = await em.find(FileUsage, { fileId: { $in: ids } });
+const counts = new Map(rows.map((row) => [row.fileId, row.referenceCount]));
+const totals = ids.map((id) => counts.get(id) ?? 0);
+```
 
 ## HTTP and GraphQL
 
 Root registration exposes `createTemporaryFileUploads` for direct uploads, `User.file` / `User.files` with `createUserFile` / `updateUserFile` / `deleteUserFile` when `UserFileModule` is imported, and `Workspace.file` / `Workspace.files` with `createWorkspaceFile` / `updateWorkspaceFile` / `deleteWorkspaceFile` when `WorkspaceFileModule` is imported. Temporary forms and signed downloads default to 24 hours. Use top-level `temporaryFileUploadResolver: { decorators }` on `FileModule.forRoot` / `forRootAsync` to attach class decorators to the temporary upload mutation resolver. Downloads use `/files/*` under the global prefix. Signed links carry the recorded file MIME type. The redirect accepts permanent file keys and applies the same inline preview policy as temporary uploads. Missing MIME types fall back to an `application/octet-stream` attachment. Missing files resolve to an empty HTTP 404 at `/files/404`.
 
-`listUserFiles(args, where?)` and `listWorkspaceFiles(args, where?)` accept MikroORM criteria typed as `ScopedFileWhere<UserFile>` and `ScopedFileWhere<WorkspaceFile>`. Both accept common fields such as `filename` and `status`. Personal file criteria can also use `user`, and workspace file criteria can use `workspace`, `createdBy`, and `lastModifiedBy`. For example, `workspaceFileService.listWorkspaceFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file UUIDs. PostgreSQL RLS and explicit owner scope predicates isolate personal and workspace files even when both session variables are set.
+`listUserFiles(args, where?)` and `listWorkspaceFiles(args, where?)` accept MikroORM criteria typed as `ScopedFileWhere<UserFile>` and `ScopedFileWhere<WorkspaceFile>`. Both accept common fields such as `filename` and `status`. Personal file criteria can also use `user`, and workspace file criteria can use `workspace`, `createdBy`, and `lastModifiedBy`. For example, `workspaceFileService.listWorkspaceFiles({ first: ids.length }, { id: { $in: ids } })` returns a connection for 1–100 file IDs. PostgreSQL RLS and explicit owner scope predicates isolate personal and workspace files even when both session variables are set.
 
 `getUserFile` / `getWorkspaceFile` load the file in the authenticated scope and check read access, returning `null` for missing files, files from another owner or scope and files pending deletion. `signUserFileUrl` / `signWorkspaceFileUrl` reload the file under RLS before signing for the current identity. `updateUserFile` / `updateWorkspaceFile` accept only `filename` and `alt` for a ready file. `deleteUserFile` / `deleteWorkspaceFile` mark the file for cleanup and return its ID. Inject `FileService` for shared URL helpers (`getFileUrl`, `parseFileUrl`, `missingFileUrl`, `isTemporaryFile`).
 

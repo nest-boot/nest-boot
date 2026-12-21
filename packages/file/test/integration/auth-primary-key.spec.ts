@@ -1,14 +1,16 @@
 import { MikroORM } from "@mikro-orm/core";
+import { Entity } from "@mikro-orm/decorators/legacy";
 import type { MikroORM as PgliteORM } from "@mikro-orm/pglite";
 import { AuthModule, Workspace } from "@nest-boot/auth";
+import { BaseEntity } from "@nest-boot/database";
 import { Test } from "@nestjs/testing";
 
 import {
   File,
   FileModule,
-  FileReference,
   FileStatus,
-  replaceFileReferences,
+  FileUsage,
+  mixinWorkspaceFile,
   UserFileModule,
   WorkspaceFile,
   WorkspaceFileModule,
@@ -48,6 +50,9 @@ it("keeps UUID file keys when Auth owners and audit actors use bigint", async ()
   }
 });
 
+@Entity()
+class WorkspaceAttachment extends mixinWorkspaceFile(BaseEntity) {}
+
 it("uses file keys independently of the registered owner and Auth keys", async () => {
   let next = 9007199254740992n;
   const app = await Test.createTestingModule({
@@ -60,7 +65,7 @@ it("uses file keys independently of the registered owner and Auth keys", async (
           primaryKey: { type: "bigint", generate: () => String(++next) },
         }),
       }),
-      WorkspaceFileModule.forFeature([Workspace]),
+      FileModule.forFeature([WorkspaceAttachment]),
     ],
   }).compile();
   try {
@@ -82,11 +87,14 @@ it("uses file keys independently of the registered owner and Auth keys", async (
     expect(workspace.id).toMatch(/^[a-f0-9-]{36}$/);
     expect(file.id).toBe("9007199254740993");
     await em.transactional(async (tx) => {
-      await replaceFileReferences(tx, workspace, [file.id]);
+      tx.create(WorkspaceAttachment, { workspace, file });
     });
-    const reference = await em.findOneOrFail(FileReference, {
-      ownerId: workspace.id,
+    const reference = await em.findOneOrFail(WorkspaceAttachment, {
+      workspace: workspace.id,
     });
+    expect(
+      await em.findOneOrFail(FileUsage, { fileId: file.id }),
+    ).toMatchObject({ fileId: file.id, referenceCount: 1 });
     expect(reference.file.id).toBe(file.id);
     expect(reference.id).toBe("9007199254740994");
   } finally {

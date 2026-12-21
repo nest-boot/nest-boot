@@ -135,32 +135,32 @@ Every `@nest-boot/*` package in the monorepo is documented below by architectura
 
 ### Tooling & Foundations
 
-| Package                      | Guide                                    | Purpose                                                                                  |
-| ---------------------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `@nest-boot/vite` | [Vite](/docs/vite) | Nest server hot reload and production builds for the API and CLI |
-| `@nest-boot/tanstack-start` | [TanStack Start](/docs/tanstack-start) | Optional React frontend, SSR and server functions on the Nest server |
-| `@nest-boot/eslint`          | [Tooling](/docs/tooling)                 | ESLint v9 flat-config presets (`app`, `library`, `base`) and domain/type-sync rules   |
-| `@nest-boot/tsconfig`        | [Tooling](/docs/tooling)                 | Shared TypeScript 6 `NodeNext` ESM configurations for apps and libraries                 |
-| `@nest-boot/common`          | [Common](/docs/common)                   | `@Public()`, singleton-core `ConfigurableModuleBuilder`, and `createDynamicController`   |
-| `@nest-boot/config`          | [Config](/docs/config)                   | Native `.env` loading and `ConfigService`          |
-| `@nest-boot/request-context` | [Request Context](/docs/request-context) | `AsyncLocalStorage` context across HTTP, GraphQL, queues, schedulers, CLI, and REPL      |
-| `@nest-boot/repl`            | [REPL](/docs/repl)                       | Interactive Nest session with a persistent request context                               |
-| `@nest-boot/middleware` | [Middleware](/docs/middleware) | Ordered HTTP middleware and route matching |
+| Package                      | Guide                                    | Purpose                                                                                |
+| ---------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| `@nest-boot/vite`            | [Vite](/docs/vite)                       | Nest server hot reload and production builds for the API and CLI                       |
+| `@nest-boot/tanstack-start`  | [TanStack Start](/docs/tanstack-start)   | Optional React frontend, SSR and server functions on the Nest server                   |
+| `@nest-boot/eslint`          | [Tooling](/docs/tooling)                 | ESLint v9 flat-config presets (`app`, `library`, `base`) and domain/type-sync rules    |
+| `@nest-boot/tsconfig`        | [Tooling](/docs/tooling)                 | Shared TypeScript 6 `NodeNext` ESM configurations for apps and libraries               |
+| `@nest-boot/common`          | [Common](/docs/common)                   | `@Public()`, singleton-core `ConfigurableModuleBuilder`, and `createDynamicController` |
+| `@nest-boot/config`          | [Config](/docs/config)                   | Native `.env` loading and `ConfigService`                                              |
+| `@nest-boot/request-context` | [Request Context](/docs/request-context) | `AsyncLocalStorage` context across HTTP, GraphQL, queues, schedulers, CLI, and REPL    |
+| `@nest-boot/repl`            | [REPL](/docs/repl)                       | Interactive Nest session with a persistent request context                             |
+| `@nest-boot/middleware`      | [Middleware](/docs/middleware)           | Ordered HTTP middleware and route matching                                             |
 
 ### Data & GraphQL API
 
-| Package                         | Guide                                                       | Purpose                                                                                                          |
-| ------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `@nest-boot/database`           | [Database](/docs/database)                                  | MikroORM 7.2 persistence, UUIDv7 `BaseEntity`, `EntityRepository`, PostgreSQL RLS, mixins, and `nb database` CLI |
-| `@nest-boot/database-crypt`     | [Database](/docs/database#encrypted-properties)             | Transparent AES-256-GCM `@EncryptedProperty()` column encryption                                                 |
-| `@nest-boot/validator`          | [Validator](/docs/validator)                                | Zod v4 DTO validation (`@ZodField`, `@ZodObject`, `ZodPartialType`, `toZodSchema`)                               |
-| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | GraphQL Yoga code-first GraphQL, field cost defaults, error mapping, and dynamic resolvers                       |
-| `@nest-boot/graphql-connection` | [GraphQL Connection](/docs/graphql-connection)              | `snake_case` cursor pagination (`ConnectionBuilder`), MongoDB-style filtering, search, and bounded `Count`       |
-| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql) | Query cost budgets and leaky-bucket rate limiting (in-memory or Redis)                                     |
-| `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | Structured GraphQL operation metadata (`id`, `name`, `type`) on request logs                                     |
-| `@nest-boot/custom-view` | [Custom View](/docs/custom-view) | Save and reuse filters and sorting across queries |
-| `@nest-boot/custom-field`       | [Custom Field](/docs/custom-field)                          | Workspace-scoped dynamic custom fields (16 types), role rules, and transactional JSONB validation                |
-| `@nest-boot/file`               | [File](/docs/file)                                          | Staged direct-to-S3 uploads, `FileReference` tracking, JWT download redirects, and Markdown image signing        |
+| Package                         | Guide                                           | Purpose                                                                                                          |
+| ------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/database`           | [Database](/docs/database)                      | MikroORM 7.2 persistence, UUIDv7 `BaseEntity`, `EntityRepository`, PostgreSQL RLS, mixins, and `nb database` CLI |
+| `@nest-boot/database-crypt`     | [Database](/docs/database#encrypted-properties) | Transparent AES-256-GCM `@EncryptedProperty()` column encryption                                                 |
+| `@nest-boot/validator`          | [Validator](/docs/validator)                    | Zod v4 DTO validation (`@ZodField`, `@ZodObject`, `ZodPartialType`, `toZodSchema`)                               |
+| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                        | GraphQL Yoga code-first GraphQL, field cost defaults, error mapping, and dynamic resolvers                       |
+| `@nest-boot/graphql-connection` | [GraphQL Connection](/docs/graphql-connection)  | `snake_case` cursor pagination (`ConnectionBuilder`), MongoDB-style filtering, search, and bounded `Count`       |
+| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql)                        | Query cost budgets and leaky-bucket rate limiting (in-memory or Redis)                                           |
+| `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)      | Structured GraphQL operation metadata (`id`, `name`, `type`) on request logs                                     |
+| `@nest-boot/custom-view`        | [Custom View](/docs/custom-view)                | Save and reuse filters and sorting across queries                                                                |
+| `@nest-boot/custom-field`       | [Custom Field](/docs/custom-field)              | Workspace-scoped dynamic custom fields (16 types), role rules, and transactional JSONB validation                |
+| `@nest-boot/file`               | [File](/docs/file)                              | Staged direct-to-S3 uploads, `FileUsage` counts, JWT download redirects, and Markdown image signing              |
 
 ### Authentication & Security
 
@@ -173,14 +173,14 @@ Every `@nest-boot/*` package in the monorepo is documented below by architectura
 
 ### Async Workers, Scheduling & AI
 
-| Package                  | Guide                                                          | Purpose                                                                                                     |
-| ------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `@nest-boot/queue`       | [Queue](/docs/queue)                                           | BullMQ 6 queues with Zod `dataSchema`, typed `@Processor(JobClass)` handlers, and `nb queue start`          |
-| `@nest-boot/job-history` | [Job History](/docs/job-history) | Asynchronous database job history and `JobHistoryModule.forFeature()` user/workspace/system GraphQL queries |
-| `@nest-boot/schedule`    | [Schedule](/docs/schedule)                                     | Distributed BullMQ-backed `@Cron`, `@Interval`, and `@Schedule` workers                                     |
-| `@nest-boot/redis`       | [Redis](/docs/redis)                                           | Shared `ioredis` client with `REDIS_URL` parsing, health check probe, and graceful shutdown                 |
-| `@nest-boot/mastra`      | [Mastra AI](/docs/mastra)                                      | DI-enabled `BaseAgent`, `BaseTool`, `BaseStep`, `BaseWorkflow`, `@MastraAuthorize`, and UI chat streaming   |
-| `@nest-boot/mastra-mcp` | [Workspace MCP](/docs/mastra#workspace-mcp) | Publish selected Mastra tools over authenticated Streamable HTTP. |
+| Package                  | Guide                                       | Purpose                                                                                                     |
+| ------------------------ | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/queue`       | [Queue](/docs/queue)                        | BullMQ 6 queues with Zod `dataSchema`, typed `@Processor(JobClass)` handlers, and `nb queue start`          |
+| `@nest-boot/job-history` | [Job History](/docs/job-history)            | Asynchronous database job history and `JobHistoryModule.forFeature()` user/workspace/system GraphQL queries |
+| `@nest-boot/schedule`    | [Schedule](/docs/schedule)                  | Distributed BullMQ-backed `@Cron`, `@Interval`, and `@Schedule` workers                                     |
+| `@nest-boot/redis`       | [Redis](/docs/redis)                        | Shared `ioredis` client with `REDIS_URL` parsing, health check probe, and graceful shutdown                 |
+| `@nest-boot/mastra`      | [Mastra AI](/docs/mastra)                   | DI-enabled `BaseAgent`, `BaseTool`, `BaseStep`, `BaseWorkflow`, `@MastraAuthorize`, and UI chat streaming   |
+| `@nest-boot/mastra-mcp`  | [Workspace MCP](/docs/mastra#workspace-mcp) | Publish selected Mastra tools over authenticated Streamable HTTP.                                           |
 
 ### CLI, Observability & Delivery
 

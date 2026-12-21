@@ -14,7 +14,7 @@ if (workspace && permissions.includes("project-management:write")) {
 }
 ```
 
-Register `FileModule.forRoot()` in the root module. Domain owner registrations also enable their file scopes.
+Register `FileModule.forRoot()` in the root module. Domain reference registrations also enable their file scopes.
 
 ```ts
 // src/app/app.module.ts
@@ -27,16 +27,16 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-`WorkspaceFileModule.forFeature([Comment])` re-exports `WorkspaceFileModule`, so the same feature can inject `WorkspaceFileService`. Use `UserFileModule` for user ownership.
+Define `CommentFile extends mixinWorkspaceFile(BaseEntity)`. Declare `@WorkspaceManyToOne(() => Comment, { deleteRule: "cascade" }) comment!: Ref<Comment>` and a unique constraint on `["comment", "file"]`. Register the class with `FileModule.forFeature([CommentFile])` to enable `WorkspaceFileService`.
 
 ```ts
 import { DatabaseModule } from "@nest-boot/database";
-import { WorkspaceFileModule } from "@nest-boot/file";
+import { FileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
 import { FileMarkdownModule } from "@/app/file-markdown/file-markdown.module.js";
 
-import { Comment } from "./entities/comment.entity.js";
+import { CommentFile } from "./entities/comment-file.entity.js";
 import { CommentRepository } from "./repositories/comment.repository.js";
 import { CommentResolver } from "./resolvers/comment.resolver.js";
 import { CommentService } from "./services/comment.service.js";
@@ -44,7 +44,7 @@ import { CommentService } from "./services/comment.service.js";
 @Module({
   imports: [
     DatabaseModule,
-    WorkspaceFileModule.forFeature([Comment]),
+    FileModule.forFeature([CommentFile]),
     FileMarkdownModule,
   ],
   providers: [CommentRepository, CommentService, CommentResolver],
@@ -53,7 +53,7 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-To expose `Comment.files(first: 20)`, make the `@ObjectType()` entity extend `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))`. For user-scoped owners, use `mixinUserFileReferences(mixinUser(BaseEntity))`. Import the file-reference mixins from `@nest-boot/file`.
+To expose `Comment.files(first: 20)`, implement `HasWorkspaceFileReferences` on the GraphQL type. Provide a business resolver that authorizes the comment and filters `listWorkspaceFiles` using the matching file IDs. See the project manager’s `FileMarkdownResolver` and `FileMarkdownService`.
 
 ## 2. Markdown Image Persistence & Dynamic Signing Pattern
 
@@ -63,9 +63,9 @@ When embedding uploaded workspace images in Markdown (`Issue.description`, `Comm
    - Call `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])`.
    - `POST` multipart fields + `file` to the returned S3 `url`.
    - Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` and poll `currentWorkspace { file(id) { status url } }` until `status === "READY"`.
-   - Insert the returned signed `url` (which includes `#file=<uuidv7>`) into the Markdown editor.
+   - Insert the returned signed `url` (which includes `#file=<encoded-id>`) into the Markdown editor.
 
-2. **Server write (`persist` + `replaceFileReferences` in one transaction)**:
+2. **Server write (the example calls `persist` and `sync` in one transaction)**
    - Parse GFM Markdown (`remark` + `remark-gfm`), reject unpromoted `tmp/` URLs (`fileService.isTemporaryFile(url)`), and extract managed file IDs.
    - Lock matching `WorkspaceFile` rows in sorted ID order (`LockMode.PESSIMISTIC_READ`), verify image MIME type and `storageKey`, and rewrite valid image URLs to canonical **unsigned** `fileService.getFileUrl(file.storageKey)` (rewriting deleted/missing files in the workspace to `fileService.missingFileUrl` so edits while another user deletes an image do not fail).
    - Persist the entity and synchronize references atomically:
@@ -77,7 +77,7 @@ When embedding uploaded workspace images in Markdown (`Issue.description`, `Comm
        body: content.markdown,
      });
      em.persist(comment);
-     await replaceFileReferences(em, comment, content.fileIds);
+     await this.fileMarkdownService.sync(comment, content.fileIds);
      ```
 
 3. **Server read (`@ResolveField` signing)**:
