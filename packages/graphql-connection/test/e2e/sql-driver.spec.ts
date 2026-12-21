@@ -224,6 +224,11 @@ describe("GraphQL connection and official SQL driver integration", () => {
         ["id", "value"],
       ],
       [
+        { field: "createdAt", direction: OrderDirection.DESC },
+        [1, 0, 4, 3, 2],
+        ["id", "value"],
+      ],
+      [
         { field: "priority", direction: OrderDirection.ASC },
         [0, 2, 4, 1, 3],
         ["id", "value"],
@@ -289,6 +294,23 @@ describe("GraphQL connection and official SQL driver integration", () => {
     await expect(
       manager.find(Connection, { first: 1, after: legacy }),
     ).rejects.toThrow("Invalid pagination cursor");
+
+    for (const [field, badValue] of [
+      ["updatedAt", "not-a-date"],
+      ["updatedAt", null],
+      ["priority", "not-a-number"],
+    ] as const) {
+      const invalid = Buffer.from(
+        JSON.stringify({ id: ids[0], value: badValue }),
+      ).toString("base64");
+      await expect(
+        manager.find(Connection, {
+          first: 1,
+          after: invalid,
+          orderBy: { field, direction: OrderDirection.ASC },
+        }),
+      ).rejects.toThrow("Invalid pagination cursor");
+    }
   });
 
   it("counts the same matches as a list when an ORM filter reads the query schema", async () => {

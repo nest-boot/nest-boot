@@ -1,15 +1,18 @@
 /* eslint nest-boot/database-prefer-repository: "off" -- Pagination queries use the entity supplied by each connection at runtime. */
 import {
   type EntityKey,
+  type EntityProperty,
   type FilterQuery,
   type FindOptions,
   QueryOrder,
   Reference,
+  ReferenceKind,
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import type { BaseEntity } from "@nest-boot/database";
 import { GraphQLError } from "graphql";
 import { set } from "lodash-es";
+import type { FieldType } from "mikro-orm-filter-query-schema";
 
 import { OrderDirection, PagingType } from "./enums/index.js";
 import type { ConnectionFindOptions } from "./interfaces/connection-find-options.interface.js";
@@ -26,6 +29,12 @@ import { encodeCursor } from "./utils/encode-cursor.util.js";
 import { getConnectionMetadata } from "./utils/get-connection-metadata.util.js";
 import { getConnectionWhere } from "./utils/get-connection-where.util.js";
 import { resolveConnectionPagination } from "./utils/resolve-connection-pagination.util.js";
+
+interface SortFieldResolution {
+  rootScalar: boolean;
+  nonNullable: boolean;
+  type?: FieldType;
+}
 
 /**
  * Builds and executes paginated queries for GraphQL connections.
@@ -61,6 +70,8 @@ export class ConnectionQueryBuilder<
 
   private readonly orderFields: string[];
 
+  private readonly sortField: SortFieldResolution | null;
+
   private readonly findOptions: FindOptions<Entity, Hint, Fields, Excludes>;
 
   private readonly where: FilterQuery<Entity>;
@@ -86,11 +97,20 @@ export class ConnectionQueryBuilder<
     }
     this.limit = pagination.limit;
     this.forward = pagination.pagingType === PagingType.FORWARD;
-    const cursor = this.forward ? args.after : args.before;
-    this.cursor =
-      cursor == null ? null : decodeCursor(cursor, args.orderBy?.field);
     const field = args.orderBy?.field ?? "id";
     this.orderFields = field === "id" ? ["id"] : [field, "id"];
+    this.sortField = field === "id" ? null : this.resolveSortField(field);
+    const cursor = this.forward ? args.after : args.before;
+    this.cursor =
+      cursor == null
+        ? null
+        : this.sortField
+          ? decodeCursor(cursor, {
+              field,
+              type: this.sortField.type,
+              nonNullable: this.sortField.nonNullable,
+            })
+          : decodeCursor(cursor);
     const ascending = args.orderBy?.direction === OrderDirection.ASC;
     this.queryOrder =
       this.forward === ascending ? QueryOrder.ASC : QueryOrder.DESC;
@@ -106,15 +126,17 @@ export class ConnectionQueryBuilder<
 
   private getFindOptions(): FindOptions<Entity, Hint, Fields, Excludes> {
     const options = this.options;
-    for (const excluded of options?.exclude ?? []) {
-      if (
-        this.orderFields.some(
-          (field) => field === excluded || field.startsWith(excluded + "."),
-        )
-      ) {
-        throw new Error(
-          "Connection find options cannot exclude a pagination sort field.",
-        );
+    if (options?.exclude) {
+      for (const excluded of options.exclude) {
+        if (
+          this.orderFields.some(
+            (field) => field === excluded || field.startsWith(excluded + "."),
+          )
+        ) {
+          throw new Error(
+            "Connection find options cannot exclude a pagination sort field.",
+          );
+        }
       }
     }
     const field = this.orderFields[0];
@@ -146,6 +168,52 @@ export class ConnectionQueryBuilder<
     };
   }
 
+  private resolveConfiguredFieldType(field: string): FieldType | undefined {
+    for (const option of this.metadata.fieldOptionsMap.values()) {
+      if ((option.replacement ?? option.field) === field) {
+        return option.type;
+      }
+    }
+    return undefined;
+  }
+
+  private resolvePropertyFieldType(
+    property: EntityProperty<Entity>,
+  ): FieldType | undefined {
+    if (property.type === "DateType") {
+      return "date";
+    }
+    switch (property.runtimeType) {
+      case "Date":
+        return "date";
+      case "string":
+        return "string";
+      case "number":
+        return "number";
+      case "boolean":
+        return "boolean";
+    }
+  }
+
+  private resolveSortField(field: string): SortFieldResolution {
+    const entityMetadata = this.entityManager.getMetadata(
+      this.metadata.entityClass,
+    );
+    const rootMetadata = entityMetadata.root ?? entityMetadata;
+    const property = rootMetadata.properties[field as EntityKey<Entity>];
+    const rootScalar =
+      !field.includes(".") &&
+      property?.kind === ReferenceKind.SCALAR &&
+      !property.formula &&
+      property.persist !== false;
+    const nonNullable =
+      rootScalar && !rootMetadata.virtual && !property.nullable;
+    const type =
+      this.resolveConfiguredFieldType(field) ??
+      (rootScalar ? this.resolvePropertyFieldType(property) : undefined);
+    return { rootScalar, nonNullable, type };
+  }
+
   private getCursorFilterQuery(): FilterQuery<Entity> | null {
     const cursor = this.cursor;
     if (!cursor) {
@@ -156,7 +224,7 @@ export class ConnectionQueryBuilder<
     const operator = ascending ? "$gt" : "$lt";
     const idBoundary = { id: { [operator]: cursor.id } };
     const field = this.orderFields[0];
-    if (field === "id") {
+    if (!this.sortField) {
       return idBoundary;
     }
 
@@ -169,14 +237,22 @@ export class ConnectionQueryBuilder<
         nullsFirst ? { $or: [set({}, field, { $ne: null }), tied] } : tied
       ) as FilterQuery<Entity>;
     }
-    return {
+
+    const { rootScalar, nonNullable } = this.sortField;
+    const excludesNulls = nullsFirst || nonNullable;
+    const strictBoundary = {
       $or: [
         set({}, field, { [operator]: value }),
         tied,
-        ...(nullsFirst || field === "createdAt"
-          ? []
-          : [set({}, field, { $eq: null })]),
+        ...(excludesNulls ? [] : [set({}, field, { $eq: null })]),
       ],
+    };
+    if (!rootScalar || !excludesNulls) {
+      return strictBoundary as FilterQuery<Entity>;
+    }
+    const rangeOperator = ascending ? "$gte" : "$lte";
+    return {
+      $and: [{ [field]: { [rangeOperator]: value } }, strictBoundary],
     } as FilterQuery<Entity>;
   }
 
