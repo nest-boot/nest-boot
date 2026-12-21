@@ -431,7 +431,7 @@ Request decorators distinguish `@AuthUser()`, `@AuthSession()`, `@AuthApiKey()`,
 `@AuthWorkspace()` and `@SelectedWorkspace()`. GraphQL retains `currentUser`, `currentSession` and `currentWorkspaceMember`,
 with `selectedWorkspace` for selection and `currentWorkspace` for authenticated workspace scope.
 
-All credentials use the `x-workspace` header to select a workspace by UUIDv7 or
+All credentials use the `x-workspace` header to select a workspace by ID or
 slug. When the header is absent, the `workspace` cookie can select by ID or slug.
 An empty header clears selection. Workspace keys require explicit selection and retain private grants
 only in their owning workspace. Any identity can select a different workspace

@@ -1,20 +1,23 @@
 import { ConfigurableModuleBuilder } from "@nest-boot/common";
+import type { EntityPrimaryKeyOptions } from "@nest-boot/database";
 import { Module } from "@nestjs/common";
 
-export const { ConfigurableModuleClass } = new ConfigurableModuleBuilder<
-  Record<string, never>
->()
-  .setClassMethodName("forRoot")
-  .setExtras({}, ({ module }, _, { imports = [], providers }) => {
-    // Reuse the static module so root configuration never registers a second set of resolvers.
-    @Module({})
-    class CustomFieldOptionsModule {}
+import { CUSTOM_FIELD_OPTIONS } from "./custom-field.constants.js";
 
-    return {
-      module: CustomFieldOptionsModule,
-      imports: [module, ...imports],
-      providers,
-      exports: [module],
-    };
+export const { ConfigurableModuleClass } =
+  new ConfigurableModuleBuilder<EntityPrimaryKeyOptions>({
+    optionsInjectionToken: CUSTOM_FIELD_OPTIONS,
   })
-  .build({});
+    .setClassMethodName("forRoot")
+    .setExtras({}, ({ module }, _, optionsHost) => {
+      // Reuse the static module so root configuration never registers a second set of resolvers.
+      @Module({})
+      class CustomFieldOptionsModule {}
+
+      return {
+        module: CustomFieldOptionsModule,
+        imports: [module, optionsHost],
+        exports: [module],
+      };
+    })
+    .build({});

@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class SignUpPayload {
   /** Identifier of the registered user. */
   @Field(() => ID, {
-    description: "UUID of the newly registered user account.",
+    description: "ID of the newly registered user account.",
   })
   id!: string;
 

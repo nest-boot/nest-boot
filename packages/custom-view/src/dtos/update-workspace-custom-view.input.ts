@@ -13,7 +13,7 @@ import { CustomViewDefinition } from "./custom-view-definition.input.js";
 })
 export class UpdateWorkspaceCustomViewInput {
   @Field(() => ID, { description: "ID of the view to change." })
-  @ZodField((z) => z.uuid())
+  @ZodField((z) => z.string())
   id!: string;
 
   @Field(() => String, {

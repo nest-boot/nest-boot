@@ -7,7 +7,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class DeleteWorkspacePayload {
   /** Identifier of the deleted workspace. */
   @Field(() => ID, {
-    description: "UUID of the deleted workspace.",
+    description: "ID of the deleted workspace.",
   })
   id!: string;
 }

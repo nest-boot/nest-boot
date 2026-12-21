@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class SetWorkspaceMemberPermissionsPayload {
   /** Identifier of the affected resource. */
   @Field(() => ID, {
-    description: "UUID of the workspace member whose permissions were updated.",
+    description: "ID of the workspace member whose permissions were updated.",
   })
   id!: string;
 }

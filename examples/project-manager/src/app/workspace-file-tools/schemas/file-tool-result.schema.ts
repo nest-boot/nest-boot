@@ -1,10 +1,8 @@
 import { FileStatus } from '@nest-boot/file';
 import { z } from 'zod';
 
-import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
-
 export const fileToolResultSchema = z.object({
-  id: uuidIdSchema,
+  id: z.string(),
   filename: z.string(),
   alt: z.string().nullish(),
   status: z.enum(FileStatus),

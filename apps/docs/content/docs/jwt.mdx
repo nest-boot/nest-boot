@@ -5,6 +5,8 @@ description: "Asymmetric JWT signing, verification, automatic database-backed ke
 
 `@nest-boot/jwt` signs and verifies asymmetric application JWTs (`Ed25519`, `ES256`, or `ES512`) backed by database-persisted signing keys, transparent private-key encryption at rest, automatic zero-downtime key rotation, and a public `/.well-known/jwks.json` endpoint.
 
+Set `primaryKey` in `JwtModule.forRoot` to configure `Jwk.id`. JWT headers and JWKS expose the ID as a string `kid`. See [database configuration](/docs/database).
+
 ## Installation
 
 ```bash
@@ -100,7 +102,7 @@ export class ShareLinkTokenService {
   - The merged claims must contain a valid issuer, audience, subject and timestamps. Expiration must be later than both `iat` and the current time, and within `gracePeriod` of each.
 - For complete claims from a trusted issuer, call `sign(payload, { type: "at+jwt" })`. Never sign a client request body directly.
 - **`verify(token, options)`**:
-  - Validates UUID `kid`, algorithm match (`key.publicKey.alg === alg`), `iss`, `aud`, `typ`, and required claims `exp` and `sub` against active and grace-period `Jwk` records.
+  - Validates string `kid`, algorithm match (`key.publicKey.alg === alg`), `iss`, `aud`, `typ`, and required claims `exp` and `sub` against active and grace-period `Jwk` records.
   - Throws NestJS `UnauthorizedException("Invalid token")` (`HTTP 401`) whenever a token is malformed, expired, signed with an unknown or retired key, or mismatched in `type`, `audience`, or `issuer`.
 
 ## Public JWKS Endpoint & Key Rotation

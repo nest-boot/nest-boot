@@ -10,7 +10,7 @@ import type { ApiKeyData } from "../types/api-key-data.type.js";
 export abstract class ApiKeyObject {
   /** Stable credential identifier. */
   @Field(() => ID, {
-    description: "The API key's unique UUIDv7 identifier.",
+    description: "The API key's unique identifier.",
   })
   declare id: string;
   /** Display name. */

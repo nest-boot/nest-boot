@@ -28,8 +28,6 @@ describe("WorkspaceManyToOne", () => {
       updateRule: "no action",
       joinColumns: ["project_id", "workspace_id"],
       referencedColumnNames: ["id", "workspace_id"],
-      ownColumns: ["project_id"],
-      columnTypes: ["uuid", "uuid"],
     });
   });
 });

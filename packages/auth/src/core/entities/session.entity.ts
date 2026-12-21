@@ -28,9 +28,9 @@ import { User } from "./user.entity.js";
     "An authenticated browser or client session associated with a user account.",
 })
 export class Session extends BaseEntity {
-  /** Primary key (UUID v7, auto-generated). */
+  /** Primary key (auto-generated). */
   @Field(() => ID, {
-    description: "The session's unique UUIDv7 identifier.",
+    description: "The session's unique identifier.",
   })
   declare id: Opt<string>;
 

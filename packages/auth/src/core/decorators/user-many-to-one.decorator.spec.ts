@@ -28,8 +28,6 @@ describe("UserManyToOne", () => {
       updateRule: "no action",
       joinColumns: ["folder_id", "user_id"],
       referencedColumnNames: ["id", "user_id"],
-      ownColumns: ["folder_id"],
-      columnTypes: ["uuid", "uuid"],
     });
   });
 });

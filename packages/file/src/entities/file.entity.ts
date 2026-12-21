@@ -33,7 +33,7 @@ import type { FileMappingOptions } from "../interfaces/file-mapping-options.inte
 @Unique({ properties: ["storageKey"] })
 export abstract class File extends BaseEntity {
   @Field(() => ID, {
-    description: "The file's unique UUIDv7 identifier.",
+    description: "The file's unique identifier.",
   })
   declare id: Opt<string>;
 

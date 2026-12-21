@@ -1,6 +1,5 @@
 import { User } from "@nest-boot/auth";
 import { Args, ID, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
-import { ParseUUIDPipe } from "@nestjs/common";
 
 import { UserFileConnection } from "../dtos/user-file.connection.js";
 import { UserFileConnectionArgs } from "../dtos/user-file-connection.args.js";
@@ -14,15 +13,14 @@ export class UserFilesResolver {
   @ResolveField(() => UserFile, {
     nullable: true,
     description:
-      "Finds a managed file owned by this user by UUID, or returns null if not found.",
+      "Finds a managed file owned by this user by ID, or returns null if not found.",
   })
   async file(
     @Parent() user: User,
-    @Args(
-      "id",
-      { type: () => ID, description: "The UUID of the user file to fetch." },
-      new ParseUUIDPipe(),
-    )
+    @Args("id", {
+      type: () => ID,
+      description: "The ID of the user file to fetch.",
+    })
     id: string,
   ) {
     return await this.userFileService.getUserFile(id, user);

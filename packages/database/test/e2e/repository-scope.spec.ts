@@ -27,9 +27,10 @@ describe("Repository database session boundaries", () => {
           : undefined,
     });
     await orm.schema.create();
-    id = await orm.em
-      .fork()
-      .insert(Object.assign(new TestEntity(), { label: "visible" }));
+    const seed = new EntityRepository(orm.em.fork(), TestEntity);
+    id = await seed.insert(
+      seed.create({ label: "visible" }, { persist: false }),
+    );
     await orm.schema.execute(`
       create schema tenant;
       create table tenant.test_entity (like public.test_entity including all);

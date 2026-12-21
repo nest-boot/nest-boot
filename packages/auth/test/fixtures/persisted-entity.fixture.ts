@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { BaseEntity } from "@nest-boot/database";
 
 /**
@@ -7,6 +9,7 @@ import type { BaseEntity } from "@nest-boot/database";
  */
 export function persistedEntity<T extends BaseEntity>(entity: T): T {
   return Object.assign(entity, {
+    id: entity.id ?? randomUUID(),
     createdAt: new Date(),
     updatedAt: new Date(),
   });

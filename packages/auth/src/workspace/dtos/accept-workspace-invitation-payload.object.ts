@@ -8,19 +8,19 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class AcceptWorkspaceInvitationPayload {
   /** Identifier of the accepted invitation. */
   @Field(() => ID, {
-    description: "UUID of the accepted workspace invitation.",
+    description: "ID of the accepted workspace invitation.",
   })
   id!: string;
 
   /** Identifier of the resulting workspace membership. */
   @Field(() => ID, {
-    description: "UUID of the newly created `WorkspaceMember` record.",
+    description: "ID of the newly created `WorkspaceMember` record.",
   })
   memberId!: string;
 
   /** Workspace to select in subsequent requests. */
   @Field(() => ID, {
-    description: "UUID of the workspace that the caller joined.",
+    description: "ID of the workspace that the caller joined.",
   })
   workspaceId!: string;
 }

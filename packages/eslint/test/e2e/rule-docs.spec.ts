@@ -83,7 +83,7 @@ function resolveExampleTarget(
                   disallowAutomaticSingleRunInference: true,
                   projectService: {
                     allowDefaultProject: [relativeFilename],
-                    defaultProject: "tsconfig.json",
+                    defaultProject: "test/fixtures/tsconfig.json",
                   },
                   tsconfigRootDir: packageRoot,
                 },

@@ -43,18 +43,18 @@ export class JobResolver {
 
   /**
    * Reads a task belonging to the current user.
-   * @param id - Persisted Job UUID.
+   * @param id - Persisted Job ID.
    * @returns Matching record in the authorized scope, or null.
    */
   @Query(() => JobEntity, {
     nullable: true,
     description:
-      "Finds a visible background job owned by the current authenticated user by UUID, or returns null if not found.",
+      "Finds a visible background job owned by the current authenticated user by ID, or returns null if not found.",
   })
   async userJob(
     @Args("id", {
       type: () => ID,
-      description: "The UUID of the user-scoped job to fetch.",
+      description: "The ID of the user-scoped job to fetch.",
     })
     id: string,
   ): Promise<JobEntity | null> {
@@ -79,18 +79,18 @@ export class JobResolver {
 
   /**
    * Reads a task in the authorized current workspace.
-   * @param id - Persisted Job UUID.
+   * @param id - Persisted Job ID.
    * @returns Matching record in the authorized scope, or null.
    */
   @Query(() => JobEntity, {
     nullable: true,
     description:
-      "Finds a visible background job belonging to the current workspace by UUID, or returns null if not found.",
+      "Finds a visible background job belonging to the current workspace by ID, or returns null if not found.",
   })
   async workspaceJob(
     @Args("id", {
       type: () => ID,
-      description: "The UUID of the workspace-scoped job to fetch.",
+      description: "The ID of the workspace-scoped job to fetch.",
     })
     id: string,
   ): Promise<JobEntity | null> {
@@ -115,18 +115,18 @@ export class JobResolver {
 
   /**
    * Reads an unowned task after administrator authorization.
-   * @param id - Persisted Job UUID.
+   * @param id - Persisted Job ID.
    * @returns Matching record in the authorized scope, or null.
    */
   @Query(() => JobEntity, {
     nullable: true,
     description:
-      "Finds a visible system-scoped background job (unassociated with a user or workspace) by UUID. Requires platform administrator authorization.",
+      "Finds a visible system-scoped background job (unassociated with a user or workspace) by ID. Requires platform administrator authorization.",
   })
   async systemJob(
     @Args("id", {
       type: () => ID,
-      description: "The UUID of the system-scoped job to fetch.",
+      description: "The ID of the system-scoped job to fetch.",
     })
     id: string,
   ): Promise<JobEntity | null> {

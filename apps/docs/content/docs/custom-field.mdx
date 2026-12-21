@@ -3,7 +3,9 @@ title: "Custom Field"
 description: "Add workspace-scoped dynamic custom field definitions, role-restricted visibility, RE2-safe validation across 16 data types, and JSONB storage with @nest-boot/custom-field."
 ---
 
-`@nest-boot/custom-field` adds workspace-scoped, runtime-defined custom fields (`CustomFieldDefinition`) to domain entities without requiring schema migrations per tenant field. Values are validated across 16 scalar and list types (including linear-time `re2js` regular expressions and bounded streaming JSON parsing), stored in a `GIN`-indexed `custom_fields` JSONB column keyed by definition UUID, protected by CASL and `WorkspaceRole` permissions, and exposed through GraphQL field resolvers.
+`@nest-boot/custom-field` adds workspace-scoped, runtime-defined custom fields (`CustomFieldDefinition`) to domain entities without requiring schema migrations per tenant field. Values are validated across 16 scalar and list types (including linear-time `re2js` regular expressions and bounded streaming JSON parsing), stored in a `GIN`-indexed `custom_fields` JSONB column keyed by definition ID, protected by CASL and `WorkspaceRole` permissions, and exposed through GraphQL field resolvers.
+
+`CustomFieldModule.forRoot({ primaryKey })` controls definition IDs. JSONB stores the exact definition ID as a key. Include those keys when migrating existing definitions. See [database configuration](/docs/database).
 
 ## Installation
 
@@ -101,7 +103,7 @@ export class Issue extends mixinCustomFields(mixinWorkspace(BaseEntity)) {
 }
 ```
 
-`mixinCustomFields` adds a `customFields: Record<string, JsonValue>` property mapped to a `custom_fields` JSONB column (`DEFAULT '{}'::jsonb`) with a `GIN` index. Entries inside `custom_fields` are keyed by `CustomFieldDefinition.id` (UUID) rather than `key`, so renaming a definition's `key` is an instant metadata update that never rewrites existing owner rows.
+`mixinCustomFields` adds a `customFields: Record<string, JsonValue>` property mapped to a `custom_fields` JSONB column (`DEFAULT '{}'::jsonb`) with a `GIN` index. Entries inside `custom_fields` are keyed by `CustomFieldDefinition.id` rather than `key`, so renaming a definition's `key` is an instant metadata update that never rewrites existing owner rows.
 
 ### Input DTO Composition (`mixinCustomFieldsInput`)
 
@@ -189,7 +191,7 @@ The owner service authorizes creation on the new entity or update on the locked 
 
 > **Mandatory Transaction & Create Rules**:
 >
-> 1. `applyValueChanges` **throws an error** (`"Custom field changes require a transaction"`) if `em.isInTransaction()` is `false`, because it acquires `LockMode.PESSIMISTIC_READ` locks on active `CustomFieldDefinition` rows in deterministic UUID order.
+> 1. `applyValueChanges` **throws an error** (`"Custom field changes require a transaction"`) if `em.isInTransaction()` is `false`, because it acquires `LockMode.PESSIMISTIC_READ` locks on active `CustomFieldDefinition` rows in deterministic ID order.
 > 2. **Always invoke `applyValueChanges(owner, input.customFields ?? [])` on creation**—even when the client omits `customFields`—so `validations.required: true` definitions on that `ownerType` are enforced!
 
 ```typescript title="src/app/issue/services/issue.service.ts"
@@ -297,7 +299,7 @@ mutation CreateEnterpriseIssue {
 
 Calling `deleteCustomFieldDefinition(id)` soft-deletes the definition (`deletedAt = new Date()`), which immediately hides all stored values for that definition from GraphQL reads and frees the `key` to be recreated in the same workspace right away.
 
-To physically scrub orphaned definition UUID keys from owner `custom_fields` JSONB columns and remove soft-deleted `CustomFieldDefinition` rows, run the [`@nest-boot/schedule`](/docs/schedule) worker alongside your application:
+To physically scrub orphaned definition ID keys from owner `custom_fields` JSONB columns and remove soft-deleted `CustomFieldDefinition` rows, run the [`@nest-boot/schedule`](/docs/schedule) worker alongside your application:
 
 ```bash
 pnpm exec nb queue start --queue schedule

@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class UnbanUserPayload {
   /** Identifier of the affected user. */
   @Field(() => ID, {
-    description: "UUID of the unbanned user account.",
+    description: "ID of the unbanned user account.",
   })
   id!: string;
 }

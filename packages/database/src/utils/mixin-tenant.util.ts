@@ -17,6 +17,7 @@ import type { TenantPolicyOptions } from "../interfaces/tenant-policy-options.in
 import type { TenantReferentialAction } from "../types/tenant-referential-action.type.js";
 import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
 import { hasInheritedPermissivePolicy } from "./has-inherited-permissive-policy.util.js";
+import { primaryKeySql, tenantDefaults } from "./primary-key-sql.util.js";
 
 const DEFAULT_TENANT_VARIABLE = "app.tenant.id";
 
@@ -44,7 +45,7 @@ type TenantPropertyValue<
     : Opt<Ref<TTenant>>;
 
 /**
- * Adds a `ManyToOne` tenant relation with session-backed UUID default, composite
+ * Adds a `ManyToOne` tenant relation with session-backed ID default, composite
  * unique `(tenant, id)` constraint, and native PostgreSQL RLS policy on top of `base`.
  * @param base - The `BaseEntity` subclass to extend.
  * @param options - Tenant entity, `ManyToOne` property options, decorators, and RLS policy options.
@@ -147,9 +148,14 @@ export function mixinTenant<
   let triggers: TriggerDef<Record<string, unknown>>[] | undefined;
 
   if (variable !== undefined) {
-    const settingSql = `nullif(current_setting('${variable}', true), '')::uuid`;
-    const matchesTenant: PolicyCallback<Record<string, unknown>> = (columns) =>
-      `"${resolveMappedColumn(columns)}" = ${settingSql}`;
+    const settingSql = (type: string) =>
+      `nullif(current_setting('${variable}', true), '')::${type}`;
+    const matchesTenant: PolicyCallback<Record<string, unknown>> =
+      primaryKeySql(
+        entity,
+        (columns, type) =>
+          `"${resolveMappedColumn(columns)}" = ${settingSql(type)}`,
+      );
 
     policies = [
       {
@@ -165,18 +171,16 @@ export function mixinTenant<
         name: `set_${propertyName}`,
         timing: "before",
         events: ["insert"],
-        body: (columns) => {
+        body: primaryKeySql(entity, (columns, type) => {
           const column = resolveMappedColumn(columns);
-          return `if new."${column}" is null then new."${column}" := ${settingSql}; end if; return new;`;
-        },
+          return `if new."${column}" is null then new."${column}" := ${settingSql(type)}; end if; return new;`;
+        }),
       },
     ];
   }
 
-  const defaultRaw =
-    variable !== undefined
-      ? `(NULLIF(current_setting('${variable}'::text, true), ''::text))::uuid`
-      : undefined;
+  const defaultRaw = (variable: string, type: string) =>
+    `(NULLIF(current_setting('${variable}'::text, true), ''::text))::${type}`;
   const normalizedDeleteRule = normalizedDeleteRuleValue as TenantDeleteRule;
   const normalizedUpdateRule =
     updateRule !== undefined
@@ -216,7 +220,12 @@ export function mixinTenant<
           ...(hidden !== undefined ? { hidden } : {}),
           ...(lazy !== undefined ? { lazy } : {}),
           ...(comment !== undefined ? { comment } : {}),
-          ...(defaultRaw !== undefined ? { defaultRaw, returning: true } : {}),
+          ...(variable !== undefined
+            ? {
+                defaultRaw: defaultRaw(variable, "uuid"),
+                returning: true,
+              }
+            : {}),
         };
       },
     } as Record<string, any>,
@@ -228,7 +237,7 @@ export function mixinTenant<
   // When `nullable: true` has no session-backed SQL default (`policy: false`), initialize
   // the relation to `null` on new instances so omitted `em.create()` fields match `Ref<T> | null`.
   let generatedClass: EntityCtor<object> = schema.class;
-  if (nullable === true && defaultRaw === undefined) {
+  if (nullable === true && variable === undefined) {
     abstract class NullableTenantMixin extends (base as EntityCtor<BaseEntity>) {
       [propertyName]: unknown = null;
     }
@@ -236,6 +245,14 @@ export function mixinTenant<
     generatedClass = NullableTenantMixin;
   }
 
+  if (variable !== undefined) {
+    tenantDefaults.set(generatedClass, (meta, resolve) => {
+      const type = resolve(entity());
+      if (type) {
+        meta.properties[propertyName].defaultRaw = defaultRaw(variable, type);
+      }
+    });
+  }
   Reflect.defineMetadata(RESOURCE_OWNER_TYPE, entity, generatedClass);
   schema.setClass(generatedClass as typeof schema.class);
   ObjectType({ isAbstract: true })(generatedClass);

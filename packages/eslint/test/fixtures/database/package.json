@@ -1,0 +1,6 @@
+{
+  "name": "@nest-boot/database",
+  "private": true,
+  "type": "module",
+  "types": "index.d.ts"
+}

@@ -57,14 +57,14 @@ export class SystemApiKeyResolver {
       type: () => ID,
       nullable: true,
       description:
-        "Optional `SystemAccount` UUID bounding the returned grantable permissions.",
+        "Optional `SystemAccount` ID bounding the returned grantable permissions.",
     })
     systemAccountId?: string,
     @Args("apiKeyId", {
       type: () => ID,
       nullable: true,
       description:
-        "Optional existing `SystemApiKey` UUID whose owning system account bounds the returned grantable permissions.",
+        "Optional existing `SystemApiKey` ID whose owning system account bounds the returned grantable permissions.",
     })
     apiKeyId?: string,
   ) {
@@ -116,12 +116,12 @@ export class SystemApiKeyResolver {
   @Query(() => SystemApiKey, {
     nullable: true,
     description:
-      "Finds public metadata for a system-account API key by UUID, or returns null if not found.",
+      "Finds public metadata for a system-account API key by ID, or returns null if not found.",
   })
   systemApiKey(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the system-account API key to fetch.",
+      description: "ID of the system-account API key to fetch.",
     })
     id: string,
   ) {
@@ -160,7 +160,7 @@ export class SystemApiKeyResolver {
   updateSystemApiKey(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the system-account API key to update.",
+      description: "ID of the system-account API key to update.",
     })
     id: string,
     @Args("input", {
@@ -183,7 +183,7 @@ export class SystemApiKeyResolver {
   revokeSystemApiKey(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the system-account API key to revoke.",
+      description: "ID of the system-account API key to revoke.",
     })
     id: string,
   ) {

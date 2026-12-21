@@ -274,11 +274,11 @@ describe("scoped Job GraphQL API", () => {
     }
   });
 
-  it("returns null for invalid IDs and jobs outside the registered pairs across all scopes", async () => {
+  it("returns null for missing IDs and jobs outside the registered pairs across all scopes", async () => {
     const { body } = await query(`{
-      invalidUser: userJob(id: "invalid") { id }
-      invalidWorkspace: workspaceJob(id: "invalid") { id }
-      invalidSystem: systemJob(id: "invalid") { id }
+      missingUser: userJob(id: "${id(999)}") { id }
+      missingWorkspace: workspaceJob(id: "${id(999)}") { id }
+      missingSystem: systemJob(id: "${id(999)}") { id }
       hiddenUser: userJob(id: "${id(11)}") { id }
       hiddenWorkspace: workspaceJob(id: "${id(11)}") { id }
       hiddenSystem: systemJob(id: "${id(12)}") { id }
@@ -287,9 +287,9 @@ describe("scoped Job GraphQL API", () => {
     }`).set("x-test-role", "operator");
     expect(body.errors).toBeUndefined();
     expect(body.data).toEqual({
-      invalidUser: null,
-      invalidWorkspace: null,
-      invalidSystem: null,
+      missingUser: null,
+      missingWorkspace: null,
+      missingSystem: null,
       hiddenUser: null,
       hiddenWorkspace: null,
       hiddenSystem: null,

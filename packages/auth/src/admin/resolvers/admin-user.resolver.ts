@@ -103,12 +103,12 @@ export class AdminUserResolver {
   @Query(() => User, {
     nullable: true,
     description:
-      "Finds a platform user account by UUID, or returns null if not found or inaccessible.",
+      "Finds a platform user account by ID, or returns null if not found or inaccessible.",
   })
   async user(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the platform user account to fetch.",
+      description: "ID of the platform user account to fetch.",
     })
     id: string,
   ): Promise<User | null> {
@@ -148,7 +148,7 @@ export class AdminUserResolver {
   async updateUser(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the user account to update.",
+      description: "ID of the user account to update.",
     })
     id: string,
     @Args("input", {
@@ -173,8 +173,7 @@ export class AdminUserResolver {
   async setUserPermissions(
     @Args("id", {
       type: () => ID,
-      description:
-        "UUID of the user account whose permissions will be replaced.",
+      description: "ID of the user account whose permissions will be replaced.",
     })
     id: string,
     @Args("input", {
@@ -201,7 +200,7 @@ export class AdminUserResolver {
   async setUserRoles(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the user account whose roles will be replaced.",
+      description: "ID of the user account whose roles will be replaced.",
     })
     id: string,
     @Args("input", {
@@ -226,7 +225,7 @@ export class AdminUserResolver {
   async banUser(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the user account to ban.",
+      description: "ID of the user account to ban.",
     })
     id: string,
     @Args("input", {
@@ -254,7 +253,7 @@ export class AdminUserResolver {
   async unbanUser(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the banned user account to restore.",
+      description: "ID of the banned user account to restore.",
     })
     id: string,
   ): Promise<UnbanUserPayload> {
@@ -275,7 +274,7 @@ export class AdminUserResolver {
   async setUserPassword(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the user account whose password will be set.",
+      description: "ID of the user account whose password will be set.",
     })
     id: string,
     @Args("input", {
@@ -293,12 +292,12 @@ export class AdminUserResolver {
    * @returns Identifier of the deleted user.
    */
   @Mutation(() => DeleteUserPayload, {
-    description: "Permanently deletes a platform user account by UUID.",
+    description: "Permanently deletes a platform user account by ID.",
   })
   async deleteUser(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the user account to permanently delete.",
+      description: "ID of the user account to permanently delete.",
     })
     id: string,
   ): Promise<DeleteUserPayload> {

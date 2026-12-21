@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@nest-boot/database": ["./database/index.d.ts"] }
+  },
+  "include": ["database/index.d.ts"]
+}

@@ -10,7 +10,7 @@
         "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeature and no mikro-orm.config.ts is needed",
         "Registers the export job class with JobHistoryModule.forFeature([ExportJob]) and includes workspaceId in job.data for workspace-scoped visibility",
         "Notes that the job queue worker must run (nb queue start / --queue job) and that JobService enforces user/workspace/system authorization without RLS on the job table",
-        "Gets the history UUID for workspaceJob from workspaceJobs rather than using the Redis job ID"
+        "Gets the history ID for workspaceJob from workspaceJobs rather than using the Redis job ID"
       ]
     },
     {

@@ -14,6 +14,7 @@ import {
 } from "@nestjs/common";
 
 import { authorize } from "../../common/utils/authorize.util.js";
+import { copyIdentity } from "../../common/utils/copy-identity.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
@@ -123,7 +124,7 @@ export class ApiKeyService {
       ...(input.expiresAt !== undefined && { expiresAt: input.expiresAt }),
       ...(permissions !== undefined && { permissions }),
     };
-    const updated = Object.assign(this.copy(apiKey), data);
+    const updated = Object.assign(copyIdentity(apiKey), data);
     authorize("write", updated);
     for (const field of Object.keys(data)) {
       authorize("write", updated, field);
@@ -223,7 +224,7 @@ export class ApiKeyService {
               ? ref(User, resolvedActor.user)
               : null,
           };
-    const candidate: Key = Object.assign(this.copy(apiKey), {
+    const candidate: Key = Object.assign(copyIdentity(apiKey), {
       revokedAt,
       lastModifiedAt: revokedAt,
       ...actorRefs,
@@ -276,11 +277,6 @@ export class ApiKeyService {
     }
     this.publish(candidate);
     return candidate;
-  }
-
-  private copy<Key extends ApiKeyRecord>(apiKey: Key): Key {
-    const Entity = apiKey.constructor as new () => Key;
-    return Object.assign(new Entity(), apiKey);
   }
 
   private resolveActor(

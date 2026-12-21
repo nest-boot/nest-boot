@@ -7,6 +7,8 @@ description: "Manage database-backed user and workspace files, direct-to-S3 stag
 
 `UserFile` and `WorkspaceFile` are MikroORM entities that share the `file` table. Create files through the service for their scope. Background tasks can query the `File` root entity to read both kinds. MikroORM manages the implicit `kind` column. Query a concrete subtype for one scope or narrow a root query result with `instanceof UserFile` or `instanceof WorkspaceFile`.
 
+Set `primaryKey` in `FileModule.forRoot` to configure file and reference IDs independently of owner IDs. Permanent paths keep lowercase UUIDv4 and UUIDv7 names. Other IDs use `id-` followed by base64url of the ID. Temporary uploads keep UUID filenames. See [database configuration](/docs/database).
+
 ## Installation
 
 Install `@nest-boot/file` and its Nest Boot, MikroORM, BullMQ, and Zod peers:
@@ -196,7 +198,7 @@ Browser clients upload large files directly to S3 without streaming megabytes th
      }
    }
    ```
-   `createWorkspaceFile` creates the database record with `status: PENDING` and enqueues promotion on the `file` queue (`PENDING -> PROCESSING -> READY | FAILED`), copying and verifying the object into permanent `files/YYYY/MM/DD/<uuidv7>.png` storage. Poll `currentWorkspace { file(id: $id) { id status url } }` until `status` reaches `READY`.
+   `createWorkspaceFile` creates the database record with `status: PENDING` and enqueues promotion on the `file` queue (`PENDING -> PROCESSING -> READY | FAILED`), copying and verifying the object into permanent `files/YYYY/MM/DD/<file-key>.png` storage. Poll `currentWorkspace { file(id: $id) { id status url } }` until `status` reaches `READY`.
 
 ### Server-Side Streams & External URL Imports (SSRF Protected)
 

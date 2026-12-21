@@ -40,7 +40,7 @@ import {
   WorkspaceMember,
   WorkspaceManyToOne,
 } from "@nest-boot/auth";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, primaryKeySql } from "@nest-boot/database";
 
 @Entity({
   policies: [
@@ -49,10 +49,16 @@ import { BaseEntity } from "@nest-boot/database";
       type: "restrictive",
       command: "all",
       roles: ["authenticated"],
-      using: (columns) =>
-        `${columns.member} is null or ${columns.member} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
-      check: (columns) =>
-        `${columns.member} is null or ${columns.member} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => WorkspaceMember,
+        (columns, type) =>
+          `${columns.member} is null or ${columns.member} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,
+      ),
+      check: primaryKeySql(
+        () => WorkspaceMember,
+        (columns, type) =>
+          `${columns.member} is null or ${columns.member} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,
+      ),
     },
   ],
 })

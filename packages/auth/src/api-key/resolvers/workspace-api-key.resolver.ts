@@ -90,7 +90,7 @@ export class WorkspaceApiKeyResolver {
   async updateWorkspaceApiKey(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace API key to update.",
+      description: "ID of the workspace API key to update.",
     })
     id: string,
     @Args("input", {
@@ -113,7 +113,7 @@ export class WorkspaceApiKeyResolver {
   revokeWorkspaceApiKey(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace API key to revoke.",
+      description: "ID of the workspace API key to revoke.",
     })
     id: string,
   ) {

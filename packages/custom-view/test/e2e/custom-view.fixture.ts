@@ -2,7 +2,11 @@ import { t } from "@mikro-orm/core";
 import { Entity, Property } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
 import { AuthModule, mixinUser, mixinWorkspace } from "@nest-boot/auth";
-import { BaseEntity, DatabaseModule } from "@nest-boot/database";
+import {
+  BaseEntity,
+  DatabaseModule,
+  type EntityPrimaryKey,
+} from "@nest-boot/database";
 import {
   Args,
   ArgsType,
@@ -143,12 +147,16 @@ afterAll(() => {
  * @param workspaces - Enable workspace authentication and register the issue list.
  * @param onQuery - Optional observer for SQL issued by the integration database.
  * @param providers - Extra resolvers for the current suite.
+ * @param primaryKey - Optional Auth key strategy.
+ * @param viewKey - Optional saved view key strategy.
  * @returns The compiled Nest test module.
  */
 export async function compile(
   workspaces: boolean,
   onQuery?: (sql: string, params: readonly unknown[]) => string,
   providers: Provider[] = [],
+  primaryKey?: EntityPrimaryKey,
+  viewKey?: EntityPrimaryKey,
 ) {
   return await Test.createTestingModule({
     imports: [
@@ -165,8 +173,16 @@ export async function compile(
       }),
       AuthModule.forRoot({
         features: { workspace: { enabled: workspaces } },
+        primaryKey,
         baseURL: "http://localhost",
       }),
+      ...(viewKey
+        ? [
+            CustomViewModule.forRootAsync({
+              useFactory: () => ({ primaryKey: viewKey }),
+            }),
+          ]
+        : []),
       // Both features contribute NoteConnection when workspace support is enabled.
       CustomViewModule.forFeature([NoteConnection]),
       ...(workspaces

@@ -128,7 +128,7 @@ query CurrentSessions {
 }
 ```
 
-- `revokeCurrentUserSession(id)` revokes one session by UUID (clearing request auth if it matches the active session).
+- `revokeCurrentUserSession(id)` revokes one session by ID (clearing request auth if it matches the active session).
 - `revokeCurrentUserOtherSessions` revokes every session except the one making the current request.
 - `revokeCurrentUserSessions` revokes all sessions belonging to the current user and clears the active context.
 
@@ -159,7 +159,7 @@ query CurrentSessions {
 | `deleteCurrentUser`                           | Mutation | Cookie Session         | `input: AuthDeleteUserInput`             | `AuthDeleteUserResultType!`           | Requests or confirms self-service account deletion (`user.deleteUser.enabled`).                   |
 | `linkCurrentUserAccount`                      | Mutation | Cookie Session         | `input: AuthLinkSocialAccountInput!`     | `AuthLinkSocialAccountResultType!`    | Starts an OAuth handshake to link an external account (`{ url, redirect }`).                      |
 | `unlinkCurrentUserAccount`                    | Mutation | Cookie Session         | `id: ID!`                                | `Boolean!`                            | Unlinks a provider `accountId` from the current user.                                             |
-| `revokeCurrentUserSession`                    | Mutation | Cookie Session         | `id: ID!`                                | `Boolean!`                            | Revokes one active session belonging to the current user by UUID.                                 |
+| `revokeCurrentUserSession`                    | Mutation | Cookie Session         | `id: ID!`                                | `Boolean!`                            | Revokes one active session belonging to the current user by ID.                                   |
 | `revokeCurrentUserOtherSessions`              | Mutation | Cookie Session         | —                                        | `Boolean!`                            | Revokes all active sessions of the current user except the current session.                       |
 | `revokeCurrentUserSessions`                   | Mutation | Cookie Session         | —                                        | `Boolean!`                            | Revokes every active session of the current user, including the current one.                      |
 | `User.sessions`                               | Field    | Self or `session:read` | `SessionConnectionArgs`                  | `SessionConnection!`                  | Cursor-paginated active sessions for the user (tokens omitted).                                   |
@@ -201,7 +201,7 @@ query CurrentSessions {
 | `SessionService.getCurrentAuthenticatedSession` | `() => Promise<AuthenticatedSession \| null>`                                                               | Resolves `{ user, session }` from request cookies (excluding banned users).                        |
 | `SessionService.getSessionConnectionByUser`     | `(user: User, args: ConnectionArgsInterface<Session>) => Promise<ConnectionResult<Omit<Session, "token">>>` | Paginates active sessions for `user` (requires self session or `session:read`).                    |
 | `SessionService.listCurrentUserSessions`        | `() => Promise<Session[]>`                                                                                  | Lists active `Session` entities owned by the current session user.                                 |
-| `SessionService.revokeCurrentUserSession`       | `(id: string) => Promise<boolean>`                                                                          | Revokes one session owned by the current session user by UUID.                                     |
+| `SessionService.revokeCurrentUserSession`       | `(id: string) => Promise<boolean>`                                                                          | Revokes one session owned by the current session user by ID.                                       |
 | `SessionService.revokeCurrentUserOtherSessions` | `() => Promise<boolean>`                                                                                    | Revokes all other sessions owned by the current session user.                                      |
 | `SessionService.revokeCurrentUserSessions`      | `() => Promise<boolean>`                                                                                    | Revokes all sessions owned by the current session user.                                            |
 | `SessionService.revokeSession`                  | `(target: User \| string, id: string) => Promise<boolean>`                                                  | Administratively revokes one session belonging to `target` (`session:revoke`).                     |

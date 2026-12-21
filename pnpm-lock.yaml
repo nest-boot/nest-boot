@@ -1370,6 +1370,9 @@ importers:
       eslint:
         specifier: ^9.39.3
         version: 9.39.3(jiti@2.7.0)
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
       graphql:
         specifier: catalog:dev
         version: 17.1.0
@@ -1642,6 +1645,9 @@ importers:
       express:
         specifier: ^5.3.0
         version: 5.3.0
+      fast-check:
+        specifier: ^5.0.1
+        version: 5.0.1
       graphql:
         specifier: catalog:dev
         version: 17.1.0

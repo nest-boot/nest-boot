@@ -3,6 +3,7 @@ packages:
   - apps/**
   - examples/**
   - packages/**
+  - "!packages/**/test/fixtures/**"
 
 catalogs:
   prod:

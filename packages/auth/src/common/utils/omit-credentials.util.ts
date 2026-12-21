@@ -1,3 +1,5 @@
+import { copyIdentity } from "./copy-identity.util.js";
+
 /**
  * Copies public entity fields without credentials or ORM identity-map state.
  * @param entity - Entity being checked by the authorization condition.
@@ -9,9 +11,7 @@ export function omitCredentials<Entity extends object, Key extends PropertyKey>(
   entity: Entity,
   keys: readonly Key[],
 ): Omit<Entity, Key> {
-  // Built-in Auth models have parameterless constructors; keep copies detached without changing prototypes.
-  const Constructor = entity.constructor as new () => Entity;
-  const result = Object.assign(new Constructor(), entity);
+  const result = copyIdentity(entity);
   for (const key of keys) {
     Reflect.deleteProperty(result, key);
   }

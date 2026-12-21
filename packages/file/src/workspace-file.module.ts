@@ -1,4 +1,5 @@
 import type { EntityCtor } from "@mikro-orm/core";
+import { DatabaseModule } from "@nest-boot/database";
 import { type DynamicModule, Module } from "@nestjs/common";
 
 import { FILE_REFERENCE_OWNERS } from "./file.constants.js";
@@ -54,11 +55,14 @@ export class WorkspaceFileModule {
 
     return {
       module: FileFeatureModule,
-      imports: entities.some((owner) =>
-        hasFileReferenceObjectType(owner, "workspace"),
-      )
-        ? [WorkspaceFileModule, WorkspaceFileModule.referencesModule]
-        : [WorkspaceFileModule],
+      imports: [
+        DatabaseModule.forFeature({ entities }),
+        ...(entities.some((owner) =>
+          hasFileReferenceObjectType(owner, "workspace"),
+        )
+          ? [WorkspaceFileModule, WorkspaceFileModule.referencesModule]
+          : [WorkspaceFileModule]),
+      ],
       providers: [{ provide: FILE_REFERENCE_OWNERS, useValue: entities }],
       exports: [WorkspaceFileModule],
     };

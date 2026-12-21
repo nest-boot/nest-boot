@@ -10,6 +10,7 @@ vi.mock("@nest-boot/database", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@nest-boot/database")>()),
   DatabaseModule: {
     forFeature: () => ({ module: class TestDatabaseModule {} }),
+    forFeatureAsync: () => ({ module: class TestDatabaseModule {} }),
   },
 }));
 

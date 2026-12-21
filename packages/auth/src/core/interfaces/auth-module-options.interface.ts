@@ -1,3 +1,5 @@
+import type { EntityPrimaryKeyOptions } from "@nest-boot/database";
+
 import type { OAuthResourceOptions } from "../../oauth-provider/interfaces/oauth-resource-options.interface.js";
 import type { DEFAULT_WORKSPACE_PERMISSIONS } from "../../workspace/constants/workspace.constants.js";
 import type { AuthModuleWorkspaceOptions } from "../../workspace/interfaces/auth-module-workspace-options.interface.js";
@@ -19,7 +21,7 @@ export interface AuthModuleOptions<
   WorkspacePermission extends string = string,
   UserRole extends string = string,
   WorkspaceRole extends string = string,
-> {
+> extends EntityPrimaryKeyOptions {
   /** Application name used by authentication flows. */
   appName?: string;
   /** Public origin, or full URL matching the effective auth path, used to construct callbacks. */

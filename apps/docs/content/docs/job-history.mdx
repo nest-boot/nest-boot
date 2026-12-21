@@ -5,6 +5,8 @@ description: "Persist asynchronous queue snapshots in PostgreSQL and query job p
 
 This example adds history to an existing reporting job (see the [queue guide](/docs/queue)). The root module exposes GraphQL queries, the business module chooses which job types are visible, and the internal `job` worker writes snapshots to the database.
 
+`JobHistoryModule.forRoot({ primaryKey })` configures history IDs. BullMQ continues to identify jobs by queue and `jobId`. See [database configuration](/docs/database).
+
 ## Installation
 
 ```bash
@@ -98,7 +100,7 @@ query WorkspaceReports {
 }
 ```
 
-Pass the returned `node.id` (the history UUID) to `workspaceJob(id: …)` for a subsequent read. The BullMQ job ID returned by `add()` identifies the Redis job.
+Pass the returned `node.id` (the history ID) to `workspaceJob(id: …)` for a subsequent read. The BullMQ job ID returned by `add()` identifies the Redis job.
 
 ## Query scopes
 
@@ -107,7 +109,7 @@ Pass the returned `node.id` (the history UUID) to `workspaceJob(id: …)` for a 
 - **User scope (`userJob` / `userJobs`)**: Requires an authenticated `User` and matches rows where `job.data.userId === currentUser.id`.
 - **Workspace scope (`workspaceJob` / `workspaceJobs`)**: Requires an active, authorized current `Workspace` and matches rows where `job.data.workspaceId === currentWorkspace.id`.
 - **System scope (`systemJob` / `systemJobs`)**: Requires an authenticated platform administrator **User session** (configured via `AuthModule` `features.user.adminRoles`; API keys never inherit administrator access) and returns only rows where both `job.data.userId` and `job.data.workspaceId` are absent or `null`.
-- **Redacted internal fields**: The GraphQL `Job` type exposes only `id` (UUIDv7), `queue`, `name`, `status`, finite numeric `progress` (`Float`, returning `null` for non-numeric or object progress payloads), `createdAt`, `startedAt`, and `finishedAt`. Raw `data`, `returnValue`, `failedReason`, and internal BullMQ `jobId` values are never exposed.
+- **Redacted internal fields**: The GraphQL `Job` type exposes only `id` (UUIDv7 by default), `queue`, `name`, `status`, finite numeric `progress` (`Float`, returning `null` for non-numeric or object progress payloads), `createdAt`, `startedAt`, and `finishedAt`. Raw `data`, `returnValue`, `failedReason`, and internal BullMQ `jobId` values are never exposed.
 
 Connections support cursor pagination and filtering by `queue`, `name`, `status`, and `created_at`. Rows are ordered by creation time, newest first by default.
 

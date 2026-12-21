@@ -6,7 +6,11 @@ import {
   OneToMany,
   Property,
 } from "@mikro-orm/decorators/legacy";
-import { BaseEntity, SearchableProperty } from "@nest-boot/database";
+import {
+  BaseEntity,
+  primaryKeySql,
+  SearchableProperty,
+} from "@nest-boot/database";
 import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
 import {
@@ -34,16 +38,25 @@ import { WorkspaceMember } from "./workspace-member.entity.js";
     {
       command: "update",
       roles: ["authenticated"],
-      using: ({ id }) =>
-        `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
-      check: ({ id }) =>
-        `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => Workspace,
+        ({ id }, type) =>
+          `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+      ),
+      check: primaryKeySql(
+        () => Workspace,
+        ({ id }, type) =>
+          `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+      ),
     },
     {
       command: "delete",
       roles: ["authenticated"],
-      using: ({ id }) =>
-        `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => Workspace,
+        ({ id }, type) =>
+          `"${id}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+      ),
     },
   ],
 })
@@ -53,9 +66,9 @@ import { WorkspaceMember } from "./workspace-member.entity.js";
 })
 @Index({ properties: ["createdAt"] })
 export class Workspace extends BaseEntity {
-  /** Primary key (UUID v7, auto-generated). */
+  /** Primary key (auto-generated). */
   @Field(() => ID, {
-    description: "The workspace's unique UUIDv7 identifier.",
+    description: "The workspace's unique identifier.",
   })
   declare id: Opt<string>;
 

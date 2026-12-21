@@ -12,11 +12,11 @@ import { WorkspaceApiKeyPermission } from "../enums/workspace-api-key-permission
 })
 export class CreateWorkspaceApiKeyInput {
   /** Existing owning member; omission creates a service account atomically with the key. */
-  @ZodField((z) => z.string().min(1).nullish())
+  @ZodField((z) => z.string().nullish())
   @Field(() => ID, {
     nullable: true,
     description:
-      "UUID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically.",
+      "ID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically.",
   })
   memberId?: string | null;
 

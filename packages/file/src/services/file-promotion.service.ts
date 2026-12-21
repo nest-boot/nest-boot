@@ -9,6 +9,7 @@ import { MAX_FILE_SIZE } from "../file-upload-limits.constants.js";
 import type { MatchedTemporarySource } from "../interfaces/matched-temporary-source.interface.js";
 import type { PreparedFileUpload } from "../interfaces/prepared-file-upload.interface.js";
 import { encodeStoragePath } from "../utils/encode-storage-path.util.js";
+import { fileKeySegment } from "../utils/file-key-segment.util.js";
 import { formatUtcDate } from "../utils/format-utc-date.util.js";
 import { isS3NotFoundError } from "../utils/is-s-3-not-found-error.util.js";
 import { isValidPathSegment } from "../utils/is-valid-path-segment.util.js";
@@ -115,7 +116,7 @@ export class FilePromotionService {
         ? stagedExtension
         : resolveExternalExtension(contentType, fromKey));
     const id = target?.id ?? uuidv7();
-    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(target?.date ?? new Date())}/${id}.${resolvedExtension}`;
+    const toKey = `${PERMANENT_DIRECTORY}/${formatUtcDate(target?.date ?? new Date())}/${fileKeySegment(id)}.${resolvedExtension}`;
     const destination = this.fileStorageClientService.objectKey(toKey);
     const copySource = `${bucket}/${encodeStoragePath(source)}`;
     const copyDisposition = resolveSafeContentDisposition(

@@ -2,10 +2,11 @@ import { BaseJob, Job } from "@nest-boot/queue";
 import { z } from "zod";
 
 import { FileQueue } from "../queues/file.queue.js";
+import { fileKeySegment } from "../utils/file-key-segment.util.js";
 
 @Job(FileQueue, "import")
 export class ImportFileJob extends BaseJob {
-  readonly dataSchema = z.object({ id: z.uuid() });
+  readonly dataSchema = z.object({ id: z.string() });
 
   constructor() {
     super({
@@ -17,6 +18,8 @@ export class ImportFileJob extends BaseJob {
   }
 
   async enqueue(this: ImportFileJob, id: string) {
-    return await this.add({ id }, { jobId: id });
+    // BullMQ reserves integer job IDs and uses colons to delimit Redis keys.
+    const jobId = fileKeySegment(id);
+    return await this.add({ id }, { jobId });
   }
 }

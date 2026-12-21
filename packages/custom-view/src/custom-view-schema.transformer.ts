@@ -1,4 +1,5 @@
 import { MapperKind, mapSchema } from "@graphql-tools/utils";
+import { nullOnInvalidId } from "@nest-boot/database";
 import {
   GraphQLSchemaTransformer,
   withFieldArgsTransform,
@@ -122,10 +123,9 @@ export class CustomViewSchemaTransformer extends GraphQLSchemaTransformer {
     const view = await this.service
       .get(customViewId as string, resource.key)
       .catch((error: unknown) => {
-        if (error instanceof BadRequestException) {
-          return null;
-        }
-        throw error;
+        return error instanceof BadRequestException
+          ? null
+          : nullOnInvalidId(error);
       });
     if (!view) {
       throw new GraphQLError("Invalid customViewId", {

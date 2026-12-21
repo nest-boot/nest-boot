@@ -54,7 +54,10 @@ function createEntityManager(
     getContext,
     getSessionContext: vi.fn(),
     config: { get: vi.fn(), getSchema: vi.fn() },
-    getMetadata: vi.fn(() => ({ find: findMetadata, get: findMetadata })),
+    getMetadata: vi.fn(() => ({
+      find: findMetadata,
+      get: findMetadata,
+    })),
     getUnitOfWork: vi.fn(() => ({
       getRemoveStack: () => removeStack,
     })),

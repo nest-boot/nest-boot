@@ -498,7 +498,12 @@ describe('Custom fields (e2e)', () => {
     expectGraphQLError(await patch(projectDefinition, 'bad'));
     expectGraphQLError(await patch(issueDefinition, '6', beta.id));
     expectGraphQLError(await patch(issueDefinition, 'six'));
-    const updated = await patch(issueDefinition.toUpperCase(), '6');
+    // Definition IDs are opaque. Use the exact string returned by the API.
+    const alternateCase = issueDefinition.toUpperCase();
+    if (alternateCase !== issueDefinition) {
+      expectGraphQLError(await patch(alternateCase, '6'));
+    }
+    const updated = await patch(issueDefinition, '6');
     expectNoGraphQLErrors(updated);
     // GraphQL executes top-level mutation fields serially in the same request.
     const renamed = await run(

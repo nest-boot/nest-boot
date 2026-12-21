@@ -213,9 +213,9 @@ export function createClientAbility(rules: GraphQLAbilityRule[]): MongoAbility {
 | `mixinUser(BaseEntity)` + `@UserManyToOne(() => Target)`                       | `user: Opt<Ref<User>>` + `UNIQUE (user_id, id)`                                   | `app.auth.user.id`                | Personal user-owned entities outside workspaces.                                                         |
 | `mixinWorkspaceMember(BaseEntity)` + `@WorkspaceMemberManyToOne(() => Target)` | `workspaceMember: Opt<Ref<WorkspaceMember>>` + `UNIQUE (workspace_member_id, id)` | `app.auth.workspace_member.id`    | Private per-member workspace records (such as personal drafts or preferences).                           |
 
-### Safe `nullif(..., '')::uuid` Casts & Restrictive Policies
+### Session variable types and restrictive policies
 
-Because `createSessionContext()` and `AuthMiddleware` initialize unset session variables to the empty string `""`, **always wrap `current_setting(...)` in `nullif(current_setting('...', true), '')::uuid`** inside custom `@Entity({ policies })` expressions so unset variables evaluate cleanly to `NULL` rather than throwing a PostgreSQL UUID cast error.
+`createSessionContext()` and `AuthMiddleware` use an empty string for an unset variable. Use `nullif` to turn an empty value into `NULL` and cast it to the referenced key type supplied by `primaryKeySql`.
 
 When an entity needs finer-grained visibility _inside_ a workspace (for example, shared workspace notes vs private member notes), layer a `type: "restrictive"` policy (`AND`-combined with `mixinWorkspace`'s permissive workspace policy):
 
@@ -227,7 +227,7 @@ import {
   WorkspaceManyToOne,
   WorkspaceMember,
 } from "@nest-boot/auth";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, primaryKeySql } from "@nest-boot/database";
 import { Field, ObjectType } from "@nest-boot/graphql";
 
 import { Project } from "@/app/project/entities/project.entity.js";
@@ -242,10 +242,16 @@ import { Project } from "@/app/project/entities/project.entity.js";
       type: "restrictive",
       command: "all",
       roles: ["authenticated"],
-      using: (columns) =>
-        `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
-      check: (columns) =>
-        `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => WorkspaceMember,
+        (columns, type) =>
+          `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,
+      ),
+      check: primaryKeySql(
+        () => WorkspaceMember,
+        (columns, type) =>
+          `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,
+      ),
     },
   ],
 })

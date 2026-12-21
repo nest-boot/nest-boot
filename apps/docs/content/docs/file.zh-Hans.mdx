@@ -7,6 +7,8 @@ description: "使用 @nest-boot/file 管理基于 PostgreSQL 与 S3 的用户及
 
 `UserFile` 和 `WorkspaceFile` 是共用 `file` 表的 MikroORM 实体。通过对应作用域的服务创建文件。MikroORM 管理隐式判别列 `kind`。只查询一种文件时，直接查询对应的子类。后台任务可以通过基类 `File` 同时读取两种文件，再用 `instanceof UserFile` 或 `instanceof WorkspaceFile` 判断类型。
 
+在 `FileModule.forRoot` 中设置 `primaryKey` 可配置文件和引用的主键，宿主主键独立配置。永久路径保留小写 UUIDv4 和 UUIDv7 文件名，其他 ID 使用 `id-` 加 ID 的 base64url 编码。临时上传仍使用 UUID 文件名。 详见[主键配置](/docs/database)。
+
 ## 安装
 
 安装 `@nest-boot/file` 及其 Nest Boot、MikroORM、BullMQ 与 Zod 对等依赖：
@@ -196,7 +198,7 @@ ALTER TABLE "file_reference"
      }
    }
    ```
-   `createWorkspaceFile` 会写入初始状态为 `PENDING` 的数据库记录，并通过 `file` 队列异步将临时对象校验并转正至永久路径 `files/YYYY/MM/DD/<uuidv7>.png`（状态流转：`PENDING -> PROCESSING -> READY | FAILED`）。客户端轮询 `currentWorkspace { file(id: $id) { id status url } }` 直至 `status` 变为 `READY` 即可获取签名下载链接。
+   `createWorkspaceFile` 会写入初始状态为 `PENDING` 的数据库记录，并通过 `file` 队列异步将临时对象校验并转正至永久路径 `files/YYYY/MM/DD/<file-key>.png`（状态流转：`PENDING -> PROCESSING -> READY | FAILED`）。客户端轮询 `currentWorkspace { file(id: $id) { id status url } }` 直至 `status` 变为 `READY` 即可获取签名下载链接。
 
 ### 服务端流式上传与外部 URL 导入（内置 SSRF 防护）
 

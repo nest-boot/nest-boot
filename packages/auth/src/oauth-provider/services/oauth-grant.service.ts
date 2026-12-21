@@ -53,7 +53,7 @@ export class OAuthGrantService {
     },
   ) {
     const target = grant?.memberId ?? consentWorkspace.getStore();
-    if (!userId || !target || !z.uuid().safeParse(target).success) {
+    if (typeof userId !== "string" || typeof target !== "string") {
       throw new APIError("FORBIDDEN", {
         message: "Workspace membership required",
       });
@@ -120,8 +120,8 @@ export class OAuthGrantService {
     }
     const parsed = z
       .object({
-        sub: z.uuid(),
-        member_id: z.uuid(),
+        sub: z.string(),
+        member_id: z.string(),
         client_id: z.string().min(1),
         azp: z.string(),
         scope: z.string(),

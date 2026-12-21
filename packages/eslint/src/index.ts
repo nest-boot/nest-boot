@@ -72,6 +72,7 @@ Object.assign(configs, {
         "nest-boot": plugin,
       },
       rules: {
+        "nest-boot/database-no-entity-construction": "off",
         "nest-boot/graphql-require-description": "off",
       },
     },

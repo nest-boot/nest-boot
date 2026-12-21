@@ -6,13 +6,13 @@
 Identifiers of the accepted invitation, created membership, and target workspace returned after accepting an invitation.
 """
 type AcceptWorkspaceInvitationPayload {
-  """UUID of the accepted workspace invitation."""
+  """ID of the accepted workspace invitation."""
   id: ID!
 
-  """UUID of the newly created `WorkspaceMember` record."""
+  """ID of the newly created `WorkspaceMember` record."""
   memberId: ID!
 
-  """UUID of the workspace that the caller joined."""
+  """ID of the workspace that the caller joined."""
   workspaceId: ID!
 }
 
@@ -26,7 +26,7 @@ type Account {
   """When the linked account was created, in UTC."""
   createdAt: DateTime!
 
-  """The linked account record's unique UUIDv7 identifier."""
+  """The linked account record's unique identifier."""
   id: ID!
 
   """
@@ -119,7 +119,7 @@ input AddWorkspaceMemberInput {
 
 """Payload returned after directly adding a member to a workspace."""
 type AddWorkspaceMemberPayload {
-  """UUID of the newly created workspace member."""
+  """ID of the newly created workspace member."""
   id: ID!
 }
 
@@ -130,9 +130,7 @@ type AgentConversation {
   """When the resource was created, in UTC."""
   createdAt: DateTime!
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -227,9 +225,7 @@ type AgentMessage {
   """When the resource was created, in UTC."""
   createdAt: DateTime!
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -307,9 +303,7 @@ type AgentSkill {
   """
   description: String!
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -756,13 +750,13 @@ input BanUserInput {
 
 """Payload returned after banning a platform user account."""
 type BanUserPayload {
-  """UUID of the banned user account."""
+  """ID of the banned user account."""
   id: ID!
 }
 
 """Payload returned after canceling a pending workspace invitation."""
 type CancelWorkspaceInvitationPayload {
-  """UUID of the canceled workspace invitation."""
+  """ID of the canceled workspace invitation."""
   id: ID!
 }
 
@@ -816,9 +810,7 @@ type Comment implements HasWorkspaceFileReferences {
     query: String
   ): WorkspaceFileConnection!
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """The issue that this comment belongs to."""
@@ -1224,7 +1216,7 @@ input CreateSystemApiKeyInput {
   prefix: String
 
   """
-  UUID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically.
+  ID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically.
   """
   systemAccountId: ID
 }
@@ -1306,7 +1298,7 @@ input CreateUserInput {
 Payload returned after administratively creating a platform user account.
 """
 type CreateUserPayload {
-  """UUID of the newly created user account."""
+  """ID of the newly created user account."""
   id: ID!
 }
 
@@ -1320,7 +1312,7 @@ input CreateWorkspaceApiKeyInput {
   expiresAt: DateTime
 
   """
-  UUID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically.
+  ID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically.
   """
   memberId: ID
 
@@ -1423,13 +1415,13 @@ input CreateWorkspaceInvitationInput {
 
 """Payload returned after creating a new workspace invitation."""
 type CreateWorkspaceInvitationPayload {
-  """UUID of the newly created workspace invitation."""
+  """ID of the newly created workspace invitation."""
   id: ID!
 }
 
 """Payload returned after creating a new workspace."""
 type CreateWorkspacePayload {
-  """UUID of the newly created workspace."""
+  """ID of the newly created workspace."""
   id: ID!
 }
 
@@ -1440,7 +1432,7 @@ type CustomField {
   """The custom field definition metadata for this field."""
   definition: CustomFieldDefinition!
 
-  """UUID of the `CustomFieldDefinition` governing this field."""
+  """ID of the `CustomFieldDefinition` governing this field."""
   definitionId: ID!
 
   """
@@ -1467,7 +1459,7 @@ type CustomFieldDefinition {
   """
   description: String
 
-  """The custom field definition's unique UUIDv7 identifier."""
+  """The custom field definition's unique identifier."""
   id: ID!
 
   """
@@ -1637,7 +1629,7 @@ A single custom field value assignment identified by `definitionId` or `key`.
 """
 input CustomFieldValueInput {
   """
-  UUID of the target `CustomFieldDefinition`. Provide either `definitionId` or `key`.
+  ID of the target `CustomFieldDefinition`. Provide either `definitionId` or `key`.
   """
   definitionId: ID
 
@@ -1733,13 +1725,13 @@ scalar DateTime
 
 """Payload returned after permanently deleting a platform user account."""
 type DeleteUserPayload {
-  """UUID of the deleted user account."""
+  """ID of the deleted user account."""
   id: ID!
 }
 
 """Payload returned after permanently deleting a workspace."""
 type DeleteWorkspacePayload {
-  """UUID of the deleted workspace."""
+  """ID of the deleted workspace."""
   id: ID!
 }
 
@@ -2006,9 +1998,7 @@ type Issue implements HasCustomFields & HasWorkspaceFileReferences {
     query: String
   ): WorkspaceFileConnection!
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -2224,9 +2214,7 @@ type IssueLabel {
   """
   description: String
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -2355,9 +2343,7 @@ type IssueRelation {
   """
   createdBy: WorkspaceMember
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -2476,9 +2462,7 @@ type IssueStatus {
   """
   description: String
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -2642,7 +2626,7 @@ scalar JSONObject
 
 """Payload returned after the current user leaves the selected workspace."""
 type LeaveWorkspacePayload {
-  """UUID of the removed `WorkspaceMember` record."""
+  """ID of the removed `WorkspaceMember` record."""
   memberId: ID!
 }
 
@@ -2696,7 +2680,7 @@ type Mutation {
   Accepts a pending workspace invitation addressed to the current user's email and creates their membership.
   """
   acceptWorkspaceInvitation(
-    """UUID of the pending workspace invitation to accept."""
+    """ID of the pending workspace invitation to accept."""
     id: ID!
   ): AcceptWorkspaceInvitationPayload!
 
@@ -2738,7 +2722,7 @@ type Mutation {
   Bans a user account from authenticating and revokes all of their active sessions.
   """
   banUser(
-    """UUID of the user account to ban."""
+    """ID of the user account to ban."""
     id: ID!
 
     """Optional ban reason and duration in seconds."""
@@ -2749,7 +2733,7 @@ type Mutation {
   Revokes a pending workspace invitation in the selected workspace before it is accepted.
   """
   cancelWorkspaceInvitation(
-    """UUID of the pending workspace invitation to cancel."""
+    """ID of the pending workspace invitation to cancel."""
     id: ID!
   ): CancelWorkspaceInvitationPayload!
 
@@ -2959,10 +2943,10 @@ type Mutation {
   ): AuthDeleteUserResultType!
 
   """
-  Soft-deletes a custom field definition in the current workspace and returns its UUID.
+  Soft-deletes a custom field definition in the current workspace and returns its ID.
   """
   deleteCustomFieldDefinition(
-    """The UUID of the custom field definition to delete."""
+    """The ID of the custom field definition to delete."""
     id: ID!
   ): ID!
 
@@ -2996,10 +2980,10 @@ type Mutation {
   ): ID!
 
   """
-  Administratively deletes any workspace across the platform by UUID. Requires platform `workspace:delete-any` permission.
+  Administratively deletes any workspace across the platform by ID. Requires platform `workspace:delete-any` permission.
   """
   deletePlatformWorkspace(
-    """UUID of the workspace to permanently delete."""
+    """ID of the workspace to permanently delete."""
     id: ID!
   ): Workspace!
 
@@ -3023,13 +3007,13 @@ type Mutation {
   Permanently deletes a platform system account and invalidates all of its API keys.
   """
   deleteSystemAccount(
-    """UUID of the system account to delete."""
+    """ID of the system account to delete."""
     id: ID!
   ): SystemAccount!
 
-  """Permanently deletes a platform user account by UUID."""
+  """Permanently deletes a platform user account by ID."""
   deleteUser(
-    """UUID of the user account to permanently delete."""
+    """ID of the user account to permanently delete."""
     id: ID!
   ): DeleteUserPayload!
 
@@ -3037,7 +3021,7 @@ type Mutation {
   Permanently deletes the selected workspace and all of its tenant resources.
   """
   deleteWorkspace(
-    """UUID of the workspace to delete."""
+    """ID of the workspace to delete."""
     id: ID!
   ): DeleteWorkspacePayload!
 
@@ -3048,10 +3032,10 @@ type Mutation {
   ): ID!
 
   """
-  Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its UUID.
+  Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its ID.
   """
   deleteWorkspaceFile(
-    """The UUID of the workspace file to delete."""
+    """The ID of the workspace file to delete."""
     id: ID!
   ): ID!
 
@@ -3059,7 +3043,7 @@ type Mutation {
   Starts an administrative impersonation session acting as the target user.
   """
   impersonateUser(
-    """UUID of the user account to impersonate."""
+    """ID of the user account to impersonate."""
     id: ID!
   ): User!
 
@@ -3124,7 +3108,7 @@ type Mutation {
   Declines a pending workspace invitation addressed to the current user's email.
   """
   rejectWorkspaceInvitation(
-    """UUID of the pending workspace invitation to reject."""
+    """ID of the pending workspace invitation to reject."""
     id: ID!
   ): RejectWorkspaceInvitationPayload!
 
@@ -3132,7 +3116,7 @@ type Mutation {
   Removes a member or deletes a service account from the selected workspace.
   """
   removeWorkspaceMember(
-    """UUID of the workspace member to remove."""
+    """ID of the workspace member to remove."""
     id: ID!
   ): RemoveWorkspaceMemberPayload!
 
@@ -3158,10 +3142,10 @@ type Mutation {
   revokeCurrentUserOtherSessions: Boolean!
 
   """
-  Revokes a single active session belonging to the current authenticated user by UUID.
+  Revokes a single active session belonging to the current authenticated user by ID.
   """
   revokeCurrentUserSession(
-    """The UUID of the current user's session to revoke."""
+    """The ID of the current user's session to revoke."""
     id: ID!
   ): Boolean!
 
@@ -3174,10 +3158,10 @@ type Mutation {
   Administratively revokes a single active session belonging to the specified user.
   """
   revokeSession(
-    """UUID of the session to revoke."""
+    """ID of the session to revoke."""
     id: ID!
 
-    """UUID of the user who owns the session."""
+    """ID of the user who owns the session."""
     userId: ID!
   ): Boolean!
 
@@ -3185,7 +3169,7 @@ type Mutation {
   Permanently revokes a system-account API key while retaining its audit metadata.
   """
   revokeSystemApiKey(
-    """UUID of the system-account API key to revoke."""
+    """ID of the system-account API key to revoke."""
     id: ID!
   ): SystemApiKey!
 
@@ -3193,7 +3177,7 @@ type Mutation {
   Permanently revokes a personal API key while retaining its audit metadata.
   """
   revokeUserApiKey(
-    """UUID of the personal API key to revoke."""
+    """ID of the personal API key to revoke."""
     id: ID!
   ): UserApiKey!
 
@@ -3201,7 +3185,7 @@ type Mutation {
   Administratively revokes all active sessions belonging to the specified user.
   """
   revokeUserSessions(
-    """UUID of the user whose sessions should be revoked."""
+    """ID of the user whose sessions should be revoked."""
     userId: ID!
   ): Boolean!
 
@@ -3209,7 +3193,7 @@ type Mutation {
   Permanently revokes a workspace API key while retaining its audit metadata.
   """
   revokeWorkspaceApiKey(
-    """UUID of the workspace API key to revoke."""
+    """ID of the workspace API key to revoke."""
     id: ID!
   ): WorkspaceApiKey!
 
@@ -3245,7 +3229,7 @@ type Mutation {
 
   """Administratively replaces the credential password for a user account."""
   setUserPassword(
-    """UUID of the user account whose password will be set."""
+    """ID of the user account whose password will be set."""
     id: ID!
 
     """Replacement credential password."""
@@ -3256,7 +3240,7 @@ type Mutation {
   Replaces the explicit platform permission overrides stored on a user account.
   """
   setUserPermissions(
-    """UUID of the user account whose permissions will be replaced."""
+    """ID of the user account whose permissions will be replaced."""
     id: ID!
 
     """Complete replacement list of platform permissions."""
@@ -3265,7 +3249,7 @@ type Mutation {
 
   """Replaces the platform roles assigned to a user account."""
   setUserRoles(
-    """UUID of the user account whose roles will be replaced."""
+    """ID of the user account whose roles will be replaced."""
     id: ID!
 
     """Complete replacement list of platform roles."""
@@ -3277,7 +3261,7 @@ type Mutation {
   """
   setWorkspaceMemberPermissions(
     """
-    UUID of the workspace member whose explicit permissions will be replaced.
+    ID of the workspace member whose explicit permissions will be replaced.
     """
     id: ID!
 
@@ -3289,7 +3273,7 @@ type Mutation {
   Replaces the workspace roles assigned to a member in the selected workspace.
   """
   setWorkspaceMemberRoles(
-    """UUID of the workspace member whose roles will be replaced."""
+    """ID of the workspace member whose roles will be replaced."""
     id: ID!
 
     """Complete replacement list of workspace roles."""
@@ -3354,7 +3338,7 @@ type Mutation {
 
   """Lifts an active ban on a platform user account."""
   unbanUser(
-    """UUID of the banned user account to restore."""
+    """ID of the banned user account to restore."""
     id: ID!
   ): UnbanUserPayload!
 
@@ -3401,7 +3385,7 @@ type Mutation {
   """Updates an existing custom field definition in the current workspace."""
   updateCustomFieldDefinition(
     """
-    The target definition UUID and partial metadata or role changes to apply.
+    The target definition ID and partial metadata or role changes to apply.
     """
     input: UpdateCustomFieldDefinitionInput!
   ): CustomFieldDefinition!
@@ -3451,10 +3435,10 @@ type Mutation {
   ): IssueLabel!
 
   """
-  Administratively updates any workspace across the platform by UUID. Requires platform `workspace:update-any` permission.
+  Administratively updates any workspace across the platform by ID. Requires platform `workspace:update-any` permission.
   """
   updatePlatformWorkspace(
-    """UUID of the workspace to update."""
+    """ID of the workspace to update."""
     id: ID!
 
     """Partial workspace name or slug changes."""
@@ -3498,7 +3482,7 @@ type Mutation {
   Updates the name, enabled state, or platform permission ceiling of a system account.
   """
   updateSystemAccount(
-    """UUID of the system account to update."""
+    """ID of the system account to update."""
     id: ID!
 
     """Partial changes to apply to the system account."""
@@ -3509,7 +3493,7 @@ type Mutation {
   Updates the display name, expiration, or permissions of an active system-account API key.
   """
   updateSystemApiKey(
-    """UUID of the system-account API key to update."""
+    """ID of the system-account API key to update."""
     id: ID!
 
     """Partial changes to apply to the system API key."""
@@ -3520,7 +3504,7 @@ type Mutation {
   Administratively updates profile or email fields on a platform user account.
   """
   updateUser(
-    """UUID of the user account to update."""
+    """ID of the user account to update."""
     id: ID!
 
     """Partial user profile fields to update."""
@@ -3531,7 +3515,7 @@ type Mutation {
   Updates the display name, expiration, or permissions of an active personal API key.
   """
   updateUserApiKey(
-    """UUID of the personal API key to update."""
+    """ID of the personal API key to update."""
     id: ID!
 
     """Partial changes to apply to the personal API key."""
@@ -3540,7 +3524,7 @@ type Mutation {
 
   """Updates the display name or URL slug of the selected workspace."""
   updateWorkspace(
-    """UUID of the workspace to update."""
+    """ID of the workspace to update."""
     id: ID!
 
     """Partial workspace name or slug changes."""
@@ -3551,7 +3535,7 @@ type Mutation {
   Updates the display name, expiration, or permissions of an active workspace API key.
   """
   updateWorkspaceApiKey(
-    """UUID of the workspace API key to update."""
+    """ID of the workspace API key to update."""
     id: ID!
 
     """Partial changes to apply to the workspace API key."""
@@ -3568,7 +3552,7 @@ type Mutation {
   Updates the display filename or alternative text of a workspace-owned file.
   """
   updateWorkspaceFile(
-    """The UUID of the workspace file to update."""
+    """The ID of the workspace file to update."""
     id: ID!
 
     """The partial metadata fields to update on the workspace file."""
@@ -3579,7 +3563,7 @@ type Mutation {
   Updates a workspace member's workspace-scoped display name, contact email, or active status.
   """
   updateWorkspaceMember(
-    """UUID of the workspace member to update."""
+    """ID of the workspace member to update."""
     id: ID!
 
     """Partial workspace member fields to update."""
@@ -3696,9 +3680,7 @@ type Project implements HasCustomFields {
   """
   description: String
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -3871,9 +3853,7 @@ type ProjectLabel {
   """
   description: String
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """
@@ -3988,9 +3968,7 @@ type ProjectStatus {
   """
   description: String
 
-  """
-  The resource's unique UUIDv7 identifier, stable across updates and renames.
-  """
+  """The resource's unique identifier, stable across updates and renames."""
   id: ID!
 
   """Whether projects may remain in this status without a planned end."""
@@ -4191,10 +4169,10 @@ type Query {
   currentWorkspaceMember: WorkspaceMember
 
   """
-  Finds an active custom field definition in the current workspace by UUID, or returns null if not found.
+  Finds an active custom field definition in the current workspace by ID, or returns null if not found.
   """
   customFieldDefinition(
-    """The UUID of the custom field definition to fetch."""
+    """The ID of the custom field definition to fetch."""
     id: ID!
   ): CustomFieldDefinition
 
@@ -4371,10 +4349,10 @@ type Query {
   passwordPolicy: PasswordPolicy!
 
   """
-  Finds any workspace across the platform by UUID, or returns null if not found. Requires platform `workspace:read-any` permission.
+  Finds any workspace across the platform by ID, or returns null if not found. Requires platform `workspace:read-any` permission.
   """
   platformWorkspace(
-    """UUID of the workspace to fetch."""
+    """ID of the workspace to fetch."""
     id: ID!
   ): Workspace
 
@@ -4513,9 +4491,9 @@ type Query {
   """
   socialProviders: [AuthSocialProviderType!]!
 
-  """Finds a platform system account by UUID, or returns null if not found."""
+  """Finds a platform system account by ID, or returns null if not found."""
   systemAccount(
-    """UUID of the system account to fetch."""
+    """ID of the system account to fetch."""
     id: ID!
   ): SystemAccount
 
@@ -4559,10 +4537,10 @@ type Query {
   ): SystemAccountConnection!
 
   """
-  Finds public metadata for a system-account API key by UUID, or returns null if not found.
+  Finds public metadata for a system-account API key by ID, or returns null if not found.
   """
   systemApiKey(
-    """UUID of the system-account API key to fetch."""
+    """ID of the system-account API key to fetch."""
     id: ID!
   ): SystemApiKey
 
@@ -4571,12 +4549,12 @@ type Query {
   """
   systemApiKeyPermissions(
     """
-    Optional existing `SystemApiKey` UUID whose owning system account bounds the returned grantable permissions.
+    Optional existing `SystemApiKey` ID whose owning system account bounds the returned grantable permissions.
     """
     apiKeyId: ID
 
     """
-    Optional `SystemAccount` UUID bounding the returned grantable permissions.
+    Optional `SystemAccount` ID bounding the returned grantable permissions.
     """
     systemAccountId: ID
   ): [SystemApiKeyPermissionOption!]!
@@ -4616,10 +4594,10 @@ type Query {
   ): SystemApiKeyConnection!
 
   """
-  Finds a platform user account by UUID, or returns null if not found or inaccessible.
+  Finds a platform user account by ID, or returns null if not found or inaccessible.
   """
   user(
-    """UUID of the platform user account to fetch."""
+    """ID of the platform user account to fetch."""
     id: ID!
   ): User
 
@@ -4691,7 +4669,7 @@ type Query {
   Finds a workspace accessible to the current user by either `id` or `slug` (provide exactly one), or returns null if not found.
   """
   workspace(
-    """UUID of the workspace to fetch. Mutually exclusive with `slug`."""
+    """ID of the workspace to fetch. Mutually exclusive with `slug`."""
     id: ID
 
     """URL slug of the workspace to fetch. Mutually exclusive with `id`."""
@@ -4783,18 +4761,18 @@ type Query {
   ): Boolean!
 
   """
-  Finds a workspace invitation visible to the caller by UUID, or returns null if not found.
+  Finds a workspace invitation visible to the caller by ID, or returns null if not found.
   """
   workspaceInvitation(
-    """UUID of the workspace invitation to fetch."""
+    """ID of the workspace invitation to fetch."""
     id: ID!
   ): WorkspaceInvitation
 
   """
-  Finds a workspace member in the selected workspace by UUID, or returns null if not found.
+  Finds a workspace member in the selected workspace by ID, or returns null if not found.
   """
   workspaceMember(
-    """UUID of the workspace member to fetch."""
+    """ID of the workspace member to fetch."""
     id: ID!
   ): WorkspaceMember
 
@@ -4860,13 +4838,13 @@ type Query {
 
 """Payload returned after declining a pending workspace invitation."""
 type RejectWorkspaceInvitationPayload {
-  """UUID of the rejected workspace invitation."""
+  """ID of the rejected workspace invitation."""
   id: ID!
 }
 
 """Payload returned after removing a member from a workspace."""
 type RemoveWorkspaceMemberPayload {
-  """UUID of the removed workspace member."""
+  """ID of the removed workspace member."""
   id: ID!
 }
 
@@ -4885,7 +4863,7 @@ type Session {
   """When the session expires and stops authenticating requests, in UTC."""
   expiresAt: DateTime!
 
-  """The session's unique UUIDv7 identifier."""
+  """The session's unique identifier."""
   id: ID!
 
   """
@@ -4894,7 +4872,7 @@ type Session {
   impersonatedBy: User
 
   """
-  UUID of the platform administrator who created this impersonation session, or null for normal sessions.
+  ID of the platform administrator who created this impersonation session, or null for normal sessions.
   """
   impersonatedById: ID
 
@@ -5008,7 +4986,7 @@ input SetUserPermissionsInput {
 Payload returned after replacing explicit platform permissions on a user account.
 """
 type SetUserPermissionsPayload {
-  """UUID of the user account whose permissions were updated."""
+  """ID of the user account whose permissions were updated."""
   id: ID!
 }
 
@@ -5020,7 +4998,7 @@ input SetUserRolesInput {
 
 """Payload returned after replacing platform roles on a user account."""
 type SetUserRolesPayload {
-  """UUID of the user account whose roles were updated."""
+  """ID of the user account whose roles were updated."""
   id: ID!
 }
 
@@ -5038,7 +5016,7 @@ input SetWorkspaceMemberPermissionsInput {
 Payload returned after replacing explicit workspace permissions on a member.
 """
 type SetWorkspaceMemberPermissionsPayload {
-  """UUID of the workspace member whose permissions were updated."""
+  """ID of the workspace member whose permissions were updated."""
   id: ID!
 }
 
@@ -5050,7 +5028,7 @@ input SetWorkspaceMemberRolesInput {
 
 """Payload returned after replacing workspace roles on a member."""
 type SetWorkspaceMemberRolesPayload {
-  """UUID of the workspace member whose roles were updated."""
+  """ID of the workspace member whose roles were updated."""
   id: ID!
 }
 
@@ -5058,7 +5036,7 @@ type SetWorkspaceMemberRolesPayload {
 Created user identifier and optional session token returned after account registration.
 """
 type SignUpPayload {
-  """UUID of the newly registered user account."""
+  """ID of the newly registered user account."""
   id: ID!
 
   """
@@ -5114,7 +5092,7 @@ type SystemAccount {
   createdAt: DateTime!
 
   """
-  UUID of the platform administrator who created this system account, or null if deleted or unavailable.
+  ID of the platform administrator who created this system account, or null if deleted or unavailable.
   """
   createdById: ID
 
@@ -5123,7 +5101,7 @@ type SystemAccount {
   """
   enabled: Boolean!
 
-  """The system account's unique UUIDv7 identifier."""
+  """The system account's unique identifier."""
   id: ID!
 
   """Human-readable name of the integration or background system."""
@@ -5240,7 +5218,7 @@ type SystemApiKey {
   """
   expiresAt: DateTime
 
-  """The API key's unique UUIDv7 identifier."""
+  """The API key's unique identifier."""
   id: ID!
 
   """
@@ -5440,7 +5418,7 @@ input TemporaryFileUploadInput {
 
 """Payload returned after lifting a ban on a platform user account."""
 type UnbanUserPayload {
-  """UUID of the unbanned user account."""
+  """ID of the unbanned user account."""
   id: ID!
 }
 
@@ -5491,7 +5469,7 @@ input UpdateCustomFieldDefinitionInput {
   """Replacement help text for the custom field, or null to clear it."""
   description: String
 
-  """UUID of the custom field definition to update."""
+  """ID of the custom field definition to update."""
   id: ID!
 
   """Replacement snake_case field key matching `^[a-z][a-z0-9_]{0,63}$`."""
@@ -5778,7 +5756,7 @@ input UpdateUserInput {
 Payload returned after administratively updating a platform user account.
 """
 type UpdateUserPayload {
-  """UUID of the updated user account."""
+  """ID of the updated user account."""
   id: ID!
 }
 
@@ -5869,13 +5847,13 @@ input UpdateWorkspaceMemberInput {
 Payload returned after updating a workspace member's profile or status.
 """
 type UpdateWorkspaceMemberPayload {
-  """UUID of the updated workspace member."""
+  """ID of the updated workspace member."""
   id: ID!
 }
 
 """Payload returned after updating a workspace's name or URL slug."""
 type UpdateWorkspacePayload {
-  """UUID of the updated workspace."""
+  """ID of the updated workspace."""
   id: ID!
 }
 
@@ -5916,10 +5894,10 @@ type User {
   ): AccountConnection!
 
   """
-  Finds a personal API key owned by this user by UUID, or returns null if not found.
+  Finds a personal API key owned by this user by ID, or returns null if not found.
   """
   apiKey(
-    """UUID of the personal API key to fetch."""
+    """ID of the personal API key to fetch."""
     id: ID!
   ): UserApiKey
 
@@ -5979,7 +5957,7 @@ type User {
   """Whether the user's email address has been verified."""
   emailVerified: Boolean!
 
-  """The user's unique UUIDv7 identifier."""
+  """The user's unique identifier."""
   id: ID!
 
   """URL of the user's avatar image, or null if unset."""
@@ -6113,7 +6091,7 @@ type UserApiKey {
   """
   expiresAt: DateTime
 
-  """The API key's unique UUIDv7 identifier."""
+  """The API key's unique identifier."""
   id: ID!
 
   """
@@ -6567,10 +6545,10 @@ type Workspace {
   ): AgentSkillConnection!
 
   """
-  Finds a workspace API key belonging to this workspace by UUID, or returns null if not found.
+  Finds a workspace API key belonging to this workspace by ID, or returns null if not found.
   """
   apiKey(
-    """UUID of the workspace API key to fetch."""
+    """ID of the workspace API key to fetch."""
     id: ID!
   ): WorkspaceApiKey
 
@@ -6578,10 +6556,10 @@ type Workspace {
   createdAt: DateTime!
 
   """
-  Finds a managed file owned by this workspace by UUID, or returns null if not found.
+  Finds a managed file owned by this workspace by ID, or returns null if not found.
   """
   file(
-    """The UUID of the workspace file to fetch."""
+    """The ID of the workspace file to fetch."""
     id: ID!
   ): WorkspaceFile
 
@@ -6627,7 +6605,7 @@ type Workspace {
     used: Boolean
   ): WorkspaceFileConnection!
 
-  """The workspace's unique UUIDv7 identifier."""
+  """The workspace's unique identifier."""
   id: ID!
 
   """
@@ -6813,7 +6791,7 @@ type WorkspaceApiKey {
   """
   expiresAt: DateTime
 
-  """The API key's unique UUIDv7 identifier."""
+  """The API key's unique identifier."""
   id: ID!
 
   """
@@ -7113,7 +7091,7 @@ type WorkspaceFile {
   """Original or updated display file name including extension."""
   filename: String!
 
-  """The file's unique UUIDv7 identifier."""
+  """The file's unique identifier."""
   id: ID!
 
   """
@@ -7221,7 +7199,7 @@ type WorkspaceInvitation {
   """When the invitation expires and can no longer be accepted, in UTC."""
   expiresAt: DateTime!
 
-  """The workspace invitation's unique UUIDv7 identifier."""
+  """The workspace invitation's unique identifier."""
   id: ID!
 
   """The user who sent this workspace invitation."""
@@ -7243,7 +7221,7 @@ type WorkspaceInvitation {
   """The workspace to which the recipient was invited."""
   workspace: Workspace!
 
-  """UUID of the workspace to which the recipient was invited."""
+  """ID of the workspace to which the recipient was invited."""
   workspaceId: ID!
 }
 
@@ -7390,7 +7368,7 @@ type WorkspaceMember {
   """
   email: String
 
-  """The workspace member's unique UUIDv7 identifier."""
+  """The workspace member's unique identifier."""
   id: ID!
 
   """
@@ -7422,7 +7400,7 @@ type WorkspaceMember {
   """
   user: User
 
-  """UUID of the workspace that owns this member."""
+  """ID of the workspace that owns this member."""
   workspaceId: ID!
 }
 

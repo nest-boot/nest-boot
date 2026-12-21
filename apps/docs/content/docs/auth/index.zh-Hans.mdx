@@ -141,7 +141,7 @@ pnpm exec nb database migration up
 
 `@nest-boot/auth` 严格区分 **调用者是谁（身份认证）** 与 **调用者能做什么（权限授权）**：
 
-1. **`AuthMiddleware`（身份解析、RLS 与 Ability 构建）**：在 HTTP 请求进入 `RequestContextMiddleware` 之后自动运行。依次解析目标工作区（`X-Workspace` 请求头优先于 `workspace` Cookie）、校验 Cookie 会话（优先级高于 `Authorization: Bearer <apiKey>`）、查找 `ACTIVE` 状态的 `WorkspaceMember`、将上下文 `EntityManager` 切换为 `role: "authenticated"`（或 `"anonymous"`）并注入 `app.auth.*` UUID 变量，最后构建当前请求的 CASL `AuthAbility`。
+1. **`AuthMiddleware`（身份解析、RLS 与 Ability 构建）**：在 HTTP 请求进入 `RequestContextMiddleware` 之后自动运行。依次解析目标工作区（`X-Workspace` 请求头优先于 `workspace` Cookie）、校验 Cookie 会话（优先级高于 `Authorization: Bearer <apiKey>`）、查找 `ACTIVE` 状态的 `WorkspaceMember`、将上下文 `EntityManager` 切换为 `role: "authenticated"`（或 `"anonymous"`）并注入 `app.auth.*` ID 变量，最后构建当前请求的 CASL `AuthAbility`。
 2. **`AuthGuard`（`HTTP 401` 与 `@Public()`）**：自动注册为全局 `APP_GUARD`。凡未标记 `@Public()` 的 Controller 路由或 GraphQL `@Query` / `@Mutation`，均要求请求具备有效 `Session` 或有效 API Key，否则抛出 `UnauthorizedException("Authentication is required")`（`401`）。标记了 `@Public()` 的端点允许匿名访问，此时请求仍拥有匿名 `AuthAbility` 与 `role: "anonymous"` 数据库作用域。
 3. **CASL 与 PostgreSQL RLS（`HTTP 403` 与租户隔离）**：`AuthGuard` 不做任何角色或权限判断。动作、实体实例与字段级权限统一由 CASL（`@GuardAuthorize`、`@PreAuthorize`、`authorize`、`can`）校验并在拒绝时抛出 `ForbiddenException`（`403`），同时由 PostgreSQL RLS 策略在数据库层强制执行行级租户隔离。
 
@@ -156,7 +156,7 @@ pnpm exec nb database migration up
 | `@AuthApiKey()`          | `ApiKeyRecord \| null`    | `ApiKey`               | —                              | **仅**在通过 `Authorization: Bearer <key>` 认证时返回对应的 API Key 记录；Cookie 会话与匿名请求下为 `null`。                                                                                                                       |
 | `@AuthWorkspace()`       | `Workspace \| null`       | `Workspace`            | `app.auth.workspace.id`        | **已验证权限的工作区作用域**。仅当 `features.workspace.enabled` **且**调用者在该工作区拥有 `ACTIVE` 成员身份（或使用具备有效 `workspace:*` 平台权限的 `SystemApiKey`）时非空。**所有租户业务必须基于 `@AuthWorkspace()` 进行授权。** |
 | `@AuthWorkspaceMember()` | `WorkspaceMember \| null` | `WorkspaceMember`      | `app.auth.workspace_member.id` | 调用者在 `@AuthWorkspace()` 中的活跃成员（`USER` 或 `SERVICE_ACCOUNT`）。未进入已授权工作区、`SystemApiKey` 请求或匿名请求下均为 `null`。                                                                                          |
-| `@SelectedWorkspace()`   | `Workspace \| null`       | `SELECTED_WORKSPACE`   | `app.selected.workspace.id`    | **未经成员身份校验的目标工作区**，仅根据 `X-Workspace` 请求头（UUID 或 slug）或 `workspace` Cookie 匹配现有工作区记录，**与调用者是否登录或是否为该工作区成员无关**。切勿将其作为租户访问授权依据。                                |
+| `@SelectedWorkspace()`   | `Workspace \| null`       | `SELECTED_WORKSPACE`   | `app.selected.workspace.id`    | **未经成员身份校验的目标工作区**，仅根据 `X-Workspace` 请求头（ID 或 slug）或 `workspace` Cookie 匹配现有工作区记录，**与调用者是否登录或是否为该工作区成员无关**。切勿将其作为租户访问授权依据。                                  |
 
 ## 导出服务一览
 
