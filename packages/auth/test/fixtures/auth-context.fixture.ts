@@ -1,4 +1,4 @@
-import type { EntityManager } from "@mikro-orm/core";
+import type { EntityManager, SessionContext } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 import { vi } from "vitest";
 
@@ -16,6 +16,24 @@ import { AuthContextService } from "../../src/core/services/auth-context.service
 import type { Workspace } from "../../src/workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 import { testRepositories } from "./repositories.fixture.js";
+
+/**
+ * Returns entity manager mock that tracks the active session context.
+ * @returns Entity manager mock that tracks the active session context.
+ */
+export function createTestSessionManager() {
+  let context: SessionContext = { role: "authenticated" };
+  return {
+    getSessionContext: vi.fn(() => context),
+    clear: vi.fn(),
+    setSessionContext: vi.fn((scope: SessionContext) => {
+      context = {
+        role: scope.role ?? context.role,
+        variables: { ...context.variables, ...scope.variables },
+      };
+    }),
+  } as unknown as EntityManager;
+}
 
 /**
  * Constructs the real provider with a native manager or the fixture's persistence mock.
@@ -52,6 +70,7 @@ export function createTestApiKeyService(
 ): ApiKeyService {
   return new ApiKeyService(
     testRepositories(em).apiKey,
+
     em,
     createTestAuthContext(em, options),
   );

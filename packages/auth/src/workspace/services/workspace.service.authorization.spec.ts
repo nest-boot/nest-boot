@@ -11,10 +11,10 @@ import {
   createWorkspaceServices,
 } from "../../../test/fixtures/workspace-service.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
-import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
@@ -68,9 +68,9 @@ describe("WorkspaceService and cross-domain coordination", () => {
               }),
             );
           } else {
-            RequestContext.set<ApiKeyObject | null>(
+            RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
-              Object.assign(new WorkspaceApiKey(new ApiKey()), {
+              Object.assign(new WorkspaceApiKey(), {
                 permissions: ["workspace:update", "workspace:delete"],
               }),
             );
@@ -277,11 +277,11 @@ describe("WorkspaceService and cross-domain coordination", () => {
           const session = new Session();
           const key =
             kind === "member-key"
-              ? new WorkspaceApiKey(new ApiKey())
+              ? new WorkspaceApiKey()
               : kind === "user-key"
-                ? new UserApiKey(new ApiKey())
+                ? new UserApiKey()
                 : null;
-          RequestContext.set<ApiKeyObject | null>(ApiKey, key);
+          RequestContext.set<ApiKeyRecord | null>(ApiKey, key);
           if (kind !== "member-key") {
             RequestContext.set(User, user);
           }

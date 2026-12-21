@@ -3,11 +3,11 @@ import { RequestContext } from "@nest-boot/request-context";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { withAuthTestFeatures } from "../../../test/fixtures/enabled-auth-features.fixture.js";
-import { SystemApiKey } from "../../api-key/dtos/system-api-key.object.js";
-import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import { serializeAbilityRules } from "../../common/utils/serialize-ability-rules.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
@@ -23,8 +23,11 @@ describe("framework-owned request abilities", () => {
       const account = Object.assign(new SystemAccount(), {
         permissions: ["workspace:update-any"],
       });
-      const apiKey = Object.assign(new ApiKey(), {
-        owner: { id: account.id, unwrap: () => account } as ApiKey["owner"],
+      const apiKey = Object.assign(new SystemApiKey(), {
+        systemAccount: {
+          id: account.id,
+          unwrap: () => account,
+        } as ApiKey["systemAccount"],
         permissions: ["workspace:update-any"],
       });
       stageIdentity({ apiKey, user: null, member: null, workspace });
@@ -125,7 +128,7 @@ describe("framework-owned request abilities", () => {
       user,
       workspace,
       member,
-      apiKey: Object.assign(new ApiKey(), {
+      apiKey: Object.assign(new UserApiKey(), {
         user,
         permissions: ["user:read", "workspace:update"],
       }),
@@ -154,7 +157,7 @@ describe("framework-owned request abilities", () => {
         roles: ["member"],
         permissions: ["workspace:update"],
       });
-      const apiKey = Object.assign(new ApiKey(), {
+      const apiKey = Object.assign(new WorkspaceApiKey(), {
         member,
         permissions: ["workspace:read", "workspace:update", "workspace:delete"],
       });
@@ -205,7 +208,7 @@ describe("framework-owned request abilities", () => {
       ability.can("read", subject("Article", { authorId: "me", hidden: true })),
     ).toBe(false);
     stageIdentity({
-      apiKey: Object.assign(new ApiKey(), {
+      apiKey: Object.assign(new UserApiKey(), {
         user: new User(),
         permissions: [],
       }),
@@ -251,19 +254,26 @@ describe("framework-owned request abilities", () => {
         enabled: true,
         permissions: [readPermission, "user:delete"],
       });
-      const key = Object.assign(new ApiKey(), {
-        permissions: [readPermission, "user:update"],
-        ...(KeyType === UserApiKey
-          ? { user }
+      const key = Object.assign(
+        KeyType === UserApiKey
+          ? new UserApiKey()
           : KeyType === WorkspaceApiKey
-            ? { member }
-            : {
-                owner: {
-                  id: account.id,
-                  unwrap: () => account,
-                } as ApiKey["owner"],
-              }),
-      });
+            ? new WorkspaceApiKey()
+            : new SystemApiKey(),
+        {
+          permissions: [readPermission, "user:update"],
+          ...(KeyType === UserApiKey
+            ? { user }
+            : KeyType === WorkspaceApiKey
+              ? { member }
+              : {
+                  systemAccount: {
+                    id: account.id,
+                    unwrap: () => account,
+                  } as ApiKey["systemAccount"],
+                }),
+        },
+      );
       stageIdentity({ user, workspace, member, apiKey: key });
       const configure = vi.fn(({ builder: { can }, permissions }) => {
         expect(Object.isFrozen(permissions)).toBe(true);

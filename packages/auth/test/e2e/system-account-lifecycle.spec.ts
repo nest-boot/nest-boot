@@ -4,9 +4,11 @@ import { EntityManager, type EventArgs } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
-import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
@@ -247,7 +249,7 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
@@ -301,11 +303,13 @@ describe("system account and API-key lifecycle", () => {
                 user: null,
               });
       const plaintext = randomUUID();
-      const credential = em.create(ApiKey, {
-        owner,
-        name: "Cascaded key",
-        key: hashApiKey(plaintext),
-      });
+      const data = { name: "Cascaded key", key: hashApiKey(plaintext) };
+      const credential =
+        owner instanceof User
+          ? em.create(UserApiKey, { ...data, user: owner })
+          : owner instanceof SystemAccount
+            ? em.create(SystemApiKey, { ...data, systemAccount: owner })
+            : em.create(WorkspaceApiKey, { ...data, member: owner });
       await em.persist(credential).flush();
       const auth = new ApiKeyAuthenticationService(
         testRepositories(em).apiKey,
@@ -338,9 +342,9 @@ describe("system account and API-key lifecycle", () => {
     const { orm, administrator, withKey } = harness;
     const observer = orm.em.fork();
     const plaintext = randomUUID();
-    const key = observer.create(ApiKey, {
+    const key = observer.create(UserApiKey, {
       key: hashApiKey(plaintext),
-      owner: administrator,
+      user: administrator,
       name: "Usage tracking",
     });
     await observer.flush();
@@ -378,8 +382,8 @@ describe("system account and API-key lifecycle", () => {
     const first = orm.em.fork();
     const second = orm.em.fork();
     const snapshots = await Promise.all([
-      first.findOneOrFail(ApiKey, issued.entity.id),
-      second.findOneOrFail(ApiKey, issued.entity.id),
+      first.findOneOrFail(SystemApiKey, issued.entity.id),
+      second.findOneOrFail(SystemApiKey, issued.entity.id),
     ]);
     const results = await asAdministrator(
       async () =>
@@ -417,7 +421,7 @@ describe("system account and API-key lifecycle", () => {
       revokedAt: results[0].revokedAt,
     });
     expect(updated.revokedBy?.id).toBe(administrator.id);
-    expect(updated.owner.id).toBe(issued.account.id);
+    expect(updated.systemAccount?.id).toBe(issued.account.id);
     await asAdministrator((accounts) =>
       accounts.deleteSystemAccount(issued.account.id),
     );
@@ -443,7 +447,7 @@ describe("system account and API-key lifecycle", () => {
     const { orm, asAdministrator, issue } = harness;
     const issued = await issue(["user:read"]);
     const em = orm.em.fork();
-    const snapshot = await em.findOneOrFail(ApiKey, issued.entity.id);
+    const snapshot = await em.findOneOrFail(SystemApiKey, issued.entity.id);
     await orm.em.fork().nativeDelete(ApiKey, issued.entity.id);
     await asAdministrator(async () => {
       await expect(
@@ -471,7 +475,7 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
@@ -534,16 +538,16 @@ describe("system account and API-key lifecycle", () => {
       email: randomUUID() + "@example.test",
       emailVerified: true,
     });
-    const sibling = seed.create(ApiKey, {
+    const sibling = seed.create(SystemApiKey, {
       name: "Sibling credential",
       key: hashApiKey(randomUUID()),
-      owner: issued.account,
+      systemAccount: issued.account,
       permissions: ["user:read"],
     });
-    const otherScope = seed.create(ApiKey, {
+    const otherScope = seed.create(UserApiKey, {
       name: "Other owner type",
       key: hashApiKey(randomUUID()),
-      owner: collidingUser,
+      user: collidingUser,
       permissions: [],
     });
     await seed.persist([collidingUser, sibling, otherScope]).flush();
@@ -587,7 +591,7 @@ describe("system account and API-key lifecycle", () => {
         withAuthTestFeatures(configuration),
       ).refresh();
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),

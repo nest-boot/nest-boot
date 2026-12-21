@@ -4,9 +4,11 @@ import { EntityManager } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
-import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
@@ -51,29 +53,39 @@ describe("independent system accounts with real persistence and authentication",
       user: null,
       name: "WorkspaceMember key owner",
     });
-    const userKey = em.create(ApiKey, {
+    const userKey = em.create(UserApiKey, {
       name: "User",
-      owner: administrator,
+      user: administrator,
       key: randomUUID(),
     });
-    const memberKey = em.create(ApiKey, {
+    const memberKey = em.create(WorkspaceApiKey, {
       name: "WorkspaceMember",
-      owner: member,
+      member,
       key: randomUUID(),
     });
     await em.persist([userKey, memberKey]).flush();
-    const rows = await em.execute<{ owner_type: string; owner_id: string }[]>(
-      "select owner_type, owner_id::text as owner_id from api_key where id in (?, ?, ?) order by owner_type",
-      [entity.id, userKey.id, memberKey.id],
+    em.clear();
+    const rows = await em.find(ApiKey, {
+      id: { $in: [entity.id, userKey.id, memberKey.id] },
+    });
+    expect(rows).toHaveLength(3);
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.kind]))).toEqual({
+      [entity.id]: "system_account",
+      [userKey.id]: "user",
+      [memberKey.id]: "workspace_member",
+    });
+    expect(
+      rows.find((row) => row.kind === "system_account")?.systemAccount?.id,
+    ).toBe(account.id);
+    expect(rows.find((row) => row.kind === "user")?.user?.id).toBe(
+      administrator.id,
     );
-    expect(rows).toEqual([
-      { owner_type: "system_account", owner_id: account.id },
-      { owner_type: "user", owner_id: administrator.id },
-      { owner_type: "workspace_member", owner_id: member.id },
-    ]);
+    expect(
+      rows.find((row) => row.kind === "workspace_member")?.member?.id,
+    ).toBe(member.id);
     await expect(
       em.execute(
-        "insert into api_key (id, name, key, owner_type, owner_id) values (gen_random_uuid(), 'Duplicate', ?, 'user', ?)",
+        "insert into api_key (id, name, key, kind, user_id) values (gen_random_uuid(), 'Duplicate', ?, 'user', ?)",
         [hashApiKey(apiKey), administrator.id],
       ),
     ).rejects.toThrow(/unique/i);
@@ -150,7 +162,7 @@ describe("independent system accounts with real persistence and authentication",
           withAuthTestFeatures(options),
         );
         const keys = new SystemApiKeyService(
-          testRepositories(em).apiKey,
+          testRepositories(em).systemApiKey,
           testRepositories(em).systemAccount,
           em,
           withAuthTestFeatures(options),
@@ -245,12 +257,13 @@ describe("independent system accounts with real persistence and authentication",
           permissions: ["workspace:read-any"],
         }),
       ).rejects.toThrow(/exceed system account/i);
-      expect(
-        (await keys.getSystemApiKey(created.entity.id))?.permissions,
-      ).toEqual(["user:read"]);
-      expect(await keys.getSystemApiKey(created.entity.id)).not.toHaveProperty(
-        "key",
-      );
+      const metadata = await keys.getSystemApiKey(created.entity.id);
+      if (metadata?.kind !== "system_account") {
+        throw new Error("Expected a system API key");
+      }
+      expect(metadata.permissions).toEqual(["user:read"]);
+      expect(Object.hasOwn(metadata, "key")).toBe(false);
+      expect(Reflect.get(metadata, "key")).toBeUndefined();
     });
   });
 
@@ -271,8 +284,8 @@ describe("independent system accounts with real persistence and authentication",
       user: null,
       name: "Tenant automation",
     });
-    const memberKey = admin.create(ApiKey, {
-      owner: member,
+    const memberKey = admin.create(WorkspaceApiKey, {
+      member,
       key: randomUUID(),
       name: "Tenant key",
     });
@@ -295,7 +308,8 @@ describe("independent system accounts with real persistence and authentication",
       expect((await service.deletePlatformWorkspace(tenant.id)).id).toBe(
         tenant.id,
       );
-      expect(getCurrentApiKey()?.ownerType).toBe("system_account");
+      expect(getCurrentApiKey()).toBeInstanceOf(SystemApiKey);
+      expect(getCurrentApiKey()?.kind).toBe("system_account");
       expect(await service.getPlatformWorkspace(tenant.id)).toBeNull();
       await expect(
         service.updatePlatformWorkspace(tenant.id, { name: "Missing" }),
@@ -379,7 +393,7 @@ describe("independent system accounts with real persistence and authentication",
         permissions: ["user:read"],
       });
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
@@ -421,7 +435,7 @@ describe("independent system accounts with real persistence and authentication",
         withAuthTestFeatures(configuration),
       );
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
@@ -481,7 +495,7 @@ describe("independent system accounts with real persistence and authentication",
         withAuthTestFeatures(configuration),
       );
       const keys = new SystemApiKeyService(
-        testRepositories(em).apiKey,
+        testRepositories(em).systemApiKey,
         testRepositories(em).systemAccount,
         em,
         withAuthTestFeatures(configuration),
@@ -524,9 +538,9 @@ describe("independent system accounts with real persistence and authentication",
     const { orm, administrator, withKey } = harness;
     const em = orm.em.fork();
     const plaintext = randomUUID();
-    const key = em.create(ApiKey, {
+    const key = em.create(UserApiKey, {
       name: "Administrator API key",
-      owner: administrator,
+      user: administrator,
       key: hashApiKey(plaintext),
     });
     await em.persist(key).flush();
@@ -543,7 +557,7 @@ describe("independent system accounts with real persistence and authentication",
       ).rejects.toThrow(/session/i);
       await expect(
         new SystemApiKeyService(
-          testRepositories(scoped).apiKey,
+          testRepositories(scoped).systemApiKey,
           testRepositories(scoped).systemAccount,
           scoped,
           withAuthTestFeatures(options),
@@ -565,7 +579,7 @@ describe("independent system accounts with real persistence and authentication",
     await harness.asAdministrator(async (accounts, _keys, em) => {
       await expect(
         new SystemApiKeyService(
-          testRepositories(em).apiKey,
+          testRepositories(em).systemApiKey,
           testRepositories(em).systemAccount,
           em,
           { features: { apiKey: { system: { enabled: true } } } },
@@ -625,7 +639,7 @@ describe("independent system accounts with real persistence and authentication",
       await em.nativeDelete(ApiKey, issued.entity.id);
       await expect(
         em.execute(
-          "insert into api_key (id, name, key, owner_type, owner_id) values (gen_random_uuid(), 'Denied', ?, 'system_account', ?)",
+          "insert into api_key (id, name, key, kind, system_account_id) values (gen_random_uuid(), 'Denied', ?, 'system_account', ?)",
           [randomUUID(), issued.account.id],
         ),
       ).rejects.toThrow(/row.level security/i);
@@ -635,14 +649,18 @@ describe("independent system accounts with real persistence and authentication",
     expect(stored.lastUsedAt).toBeInstanceOf(Date);
   });
 
-  it.each(["user", "workspace_member", "system_account"])(
+  it.each([
+    ["user", "user_id"],
+    ["workspace_member", "member_id"],
+    ["system_account", "system_account_id"],
+  ])(
     "enforces foreign-key integrity for %s keys on insert",
-    async (type) => {
+    async (type, column) => {
       const em = harness.orm.em.fork();
       const plaintext = randomUUID();
       await expect(
         em.execute(
-          "insert into api_key (id, name, key, owner_type, owner_id) values (gen_random_uuid(), 'Missing owner key', ?, ?, ?)",
+          `insert into api_key (id, name, key, kind, ${column}) values (gen_random_uuid(), 'Missing owner key', ?, ?, ?)`,
           [hashApiKey(plaintext), type, "00000000-0000-4000-8000-999999999999"],
         ),
       ).rejects.toThrow(/foreign key/i);

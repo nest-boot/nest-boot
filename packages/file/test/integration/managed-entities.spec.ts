@@ -22,7 +22,6 @@ import {
   DatabaseModule,
   getResourceOwnerType,
 } from "@nest-boot/database";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
@@ -30,7 +29,6 @@ import {
   createFileMapping,
   createFileSchema,
   File,
-  FileConnection,
   FileModule,
   FileService,
   FileStatus,
@@ -139,6 +137,8 @@ it("registers user and workspace files, cascades references, and purges only orp
     const note = new PersonalNote();
     note.user = ref(user);
 
+    expect(userFile.kind).toBe("user");
+    expect(workspaceFile.kind).toBe("workspace");
     em.persist([workspace, user, workspaceFile, userFile, doc, note]);
     await em.flush();
     em.create(DocumentFile, { workspace, document: doc, file: workspaceFile });
@@ -147,11 +147,13 @@ it("registers user and workspace files, cascades references, and purges only orp
     await em.flush();
     em.clear();
 
-    const page = await new ConnectionManager(em).find(FileConnection, {
-      first: 2,
-    });
-    const all = page.edges.map(({ node }) => node);
+    const all = await em.find(File, {});
     expect(all).toHaveLength(2);
+    for (const file of all) {
+      const kind = file.id === userFile.id ? "user" : "workspace";
+      expect(file.kind).toBe(kind);
+      expect(file.toObject()).toHaveProperty("kind", kind);
+    }
     expect(all.find((file) => file.id === userFile.id)).toBeInstanceOf(
       UserFile,
     );
@@ -246,7 +248,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     }
 
     override propertyToColumnName(property: string, object?: boolean): string {
-      return ["ownerId", "ownerType", "status"].includes(property)
+      return ["ownerId", "ownerType", "status", "kind"].includes(property)
         ? `Mapped${property}`
         : super.propertyToColumnName(property, object);
     }
@@ -306,7 +308,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     // Reject assigning both user and workspace on insert, and reject owner mutation on update.
     await expect(
       em.execute(
-        'insert into "MappedFile" ("kind", "id", "filename", "user_id", "workspace_id") values (?, ?, \'both\', ?, ?)',
+        'insert into "MappedFile" ("Mappedkind", "id", "filename", "user_id", "workspace_id") values (?, ?, \'both\', ?, ?)',
         [
           "workspace",
           "019b7cd3-9dad-71d1-80b4-00c04fd430ff",
@@ -316,14 +318,14 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       ),
     ).rejects.toThrow(/file_owner_check/);
     await expect(
-      em.execute('update "MappedFile" set "kind" = ? where "id" = ?', [
+      em.execute('update "MappedFile" set "Mappedkind" = ? where "id" = ?', [
         "user",
         file.id,
       ]),
     ).rejects.toThrow("File owner cannot be changed");
     await expect(
       em.execute(
-        'insert into "MappedFile" ("kind", "id", "filename", "workspace_id") values (?, ?, ?, ?)',
+        'insert into "MappedFile" ("Mappedkind", "id", "filename", "workspace_id") values (?, ?, ?, ?)',
         [
           "user",
           "019b7cd3-9dad-71d1-80b4-00c04fd430ff",
@@ -412,8 +414,9 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         },
       },
     });
+    const repositories = testRepositories(requestEm);
     const baseFiles = new FileService(
-      testRepositories(requestEm).file,
+      repositories.file,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       new FileLifecycleService(
         requestEm,
@@ -424,8 +427,11 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       storage,
       requestEm,
     );
-    const workspaceFiles = new WorkspaceFileService(baseFiles);
-    const userFiles = new UserFileService(baseFiles);
+    const workspaceFiles = new WorkspaceFileService(
+      baseFiles,
+      repositories.workspaceFile,
+    );
+    const userFiles = new UserFileService(baseFiles, repositories.userFile);
 
     await RequestContext.run(
       async () => {

@@ -1,10 +1,10 @@
-import type { Ref } from "@mikro-orm/core";
+import type { FilterQuery, Ref } from "@mikro-orm/core";
 import { BaseEntity, mixinPosition } from "@nest-boot/database";
 import { expectTypeOf } from "vitest";
 
 import type {
+  File,
   FileModule,
-  ScopedFileWhere,
   UserFile,
   UserFileConnectionArgs,
   WorkspaceFile,
@@ -12,6 +12,10 @@ import type {
 } from "./index.js";
 import { mixinUserFile } from "./utils/mixin-user-file.util.js";
 import { mixinWorkspaceFile } from "./utils/mixin-workspace-file.util.js";
+
+expectTypeOf<File["kind"]>().toEqualTypeOf<"user" | "workspace">();
+expectTypeOf<UserFile["kind"]>().toEqualTypeOf<"user">();
+expectTypeOf<WorkspaceFile["kind"]>().toEqualTypeOf<"workspace">();
 
 type PublicServices = Extract<
   keyof typeof import("./index.js"),
@@ -22,10 +26,10 @@ expectTypeOf<PublicServices>().toEqualTypeOf<
 >();
 
 expectTypeOf<UserFileConnectionArgs["filter"]>().toEqualTypeOf<
-  ScopedFileWhere<UserFile> | null | undefined
+  FilterQuery<UserFile> | null | undefined
 >();
 expectTypeOf<WorkspaceFileConnectionArgs["filter"]>().toEqualTypeOf<
-  ScopedFileWhere<WorkspaceFile> | null | undefined
+  FilterQuery<WorkspaceFile> | null | undefined
 >();
 
 class Cover extends mixinWorkspaceFile(BaseEntity) {}

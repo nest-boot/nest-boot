@@ -5438,7 +5438,7 @@ type SystemAccountPermissionOption {
 Public metadata for a platform API key owned by a non-interactive `SystemAccount`, with secret key material omitted.
 """
 type SystemApiKey {
-  """When the API key was created, in UTC."""
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
 
   """
@@ -5502,7 +5502,7 @@ type SystemApiKey {
   """
   systemAccount: SystemAccount
 
-  """When the API key record was last updated, in UTC."""
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 
@@ -6313,7 +6313,7 @@ type User {
 Public metadata for a personal API key owned by a `User` account, with secret key material omitted.
 """
 type UserApiKey {
-  """When the API key was created, in UTC."""
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
 
   """The user who created this API key, or null if deleted or unreadable."""
@@ -6370,7 +6370,7 @@ type UserApiKey {
   """
   start: String
 
-  """When the API key record was last updated, in UTC."""
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 
   """
@@ -7006,7 +7006,7 @@ type Workspace {
 Public metadata for a workspace API key owned by a `WorkspaceMember` (typically a service account), with secret key material omitted.
 """
 type WorkspaceApiKey {
-  """When the API key was created, in UTC."""
+  """When the resource was created, in UTC."""
   createdAt: DateTime!
 
   """
@@ -7070,7 +7070,7 @@ type WorkspaceApiKey {
   """
   start: String
 
-  """When the API key record was last updated, in UTC."""
+  """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
 }
 

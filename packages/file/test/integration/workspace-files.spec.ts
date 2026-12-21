@@ -54,14 +54,18 @@ it("checks conditional create permissions against the inspected file before rese
         variables: { "app.auth.workspace.id": workspace.id },
       },
     });
+    const repositories = testRepositories(requestEm);
     const baseFiles = new FileService(
-      testRepositories(requestEm).file,
+      repositories.file,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       imports,
       storage,
       requestEm,
     );
-    const service = new WorkspaceFileService(baseFiles);
+    const service = new WorkspaceFileService(
+      baseFiles,
+      repositories.workspaceFile,
+    );
     const copy = vi.fn(() => Promise.resolve());
     const upload = {
       id: "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
@@ -208,14 +212,18 @@ it("isolates file queries, edits and signed links across workspaces until retent
         variables: { "app.auth.workspace.id": target?.id ?? "" },
       });
     };
+    const repositories = testRepositories(requestEm);
     const baseFiles = new FileService(
-      testRepositories(requestEm).file,
+      repositories.file,
       links,
       imports,
       storage,
       requestEm,
     );
-    const files = new WorkspaceFileService(baseFiles);
+    const files = new WorkspaceFileService(
+      baseFiles,
+      repositories.workspaceFile,
+    );
     const resolver = new WorkspaceFileResolver(files);
     const ownerResolver = new WorkspaceFilesResolver(files);
     await RequestContext.run(
@@ -244,6 +252,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
           "another workspace",
         );
         expect((await files.getWorkspaceFile(file))?.id).toBe(file.id);
+        expect(await resolver.used(file)).toBe(false);
         selectWorkspace(other);
         expect((await ownerResolver.files(other, args)).edges).toEqual([]);
         expect(

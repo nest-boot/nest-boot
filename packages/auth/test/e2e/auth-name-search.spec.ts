@@ -13,6 +13,9 @@ import { UserApiKeyConnection } from "../../src/api-key/dtos/user-api-key.connec
 import { WorkspaceApiKeyConnection } from "../../src/api-key/dtos/workspace-api-key.connection.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
@@ -85,16 +88,13 @@ describe("Auth name search through real connection queries", () => {
         email: `contact-${crypto.randomUUID()}@example.test`,
       });
       const account = em.create(SystemAccount, { name });
-      const key = em.create(ApiKey, {
-        name,
-        key: crypto.randomUUID(),
-        owner:
-          label === "workspace key"
-            ? member
-            : label === "system key"
-              ? account
-              : user,
-      });
+      const data = { name, key: crypto.randomUUID() };
+      const key =
+        label === "workspace key"
+          ? em.create(WorkspaceApiKey, { ...data, member })
+          : label === "system key"
+            ? em.create(SystemApiKey, { ...data, systemAccount: account })
+            : em.create(UserApiKey, { ...data, user });
       await em.persist([user, workspace, member, account, key]).flush();
       const record = [user, workspace, member, account, key].find(
         (row) => row instanceof entity,
@@ -248,17 +248,18 @@ describe("Auth name search through real connection queries", () => {
           });
           const persistence = new ApiKeyService(
             testRepositories(orm.em).apiKey,
+
             orm.em,
             context,
           );
           const personal = new UserApiKeyService(
-            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).userApiKey,
             orm.em,
             options,
             persistence,
           );
           const shared = new WorkspaceApiKeyService(
-            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).workspaceApiKey,
             testRepositories(orm.em).workspaceMember,
             orm.em,
             options,
@@ -266,7 +267,7 @@ describe("Auth name search through real connection queries", () => {
             createTestWorkspaceMemberService(orm.em, options, context),
           );
           const system = new SystemApiKeyService(
-            testRepositories(orm.em).apiKey,
+            testRepositories(orm.em).systemApiKey,
             testRepositories(orm.em).systemAccount,
             orm.em,
             options,

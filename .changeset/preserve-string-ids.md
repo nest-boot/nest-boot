@@ -1,5 +1,5 @@
 ---
-"@nest-boot/database": major
+"@nest-boot/database": minor
 "@nest-boot/graphql-connection": minor
 ---
 

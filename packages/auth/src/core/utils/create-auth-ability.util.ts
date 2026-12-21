@@ -4,10 +4,10 @@ import {
   type SubjectType,
 } from "@casl/ability";
 
-import { SystemApiKey } from "../../api-key/dtos/system-api-key.object.js";
-import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import type { AbilityContext } from "../../common/interfaces/ability-context.interface.js";
 import { DEFAULT_WORKSPACE_PERMISSIONS } from "../../workspace/constants/workspace.constants.js";

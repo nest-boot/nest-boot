@@ -8,7 +8,9 @@
 
 ## 2. Three-Tier API Keys & Ceiling Semantics
 
-All API keys live in the single polymorphic `api_key` table with stored generated foreign-key columns (`ON DELETE CASCADE`), SHA-256 hashed secrets, and `Authorization: Bearer <secret>` authentication (`x-api-key` headers are not used; active Cookie sessions take precedence over Bearer headers):
+API keys use single-table inheritance in `api_key`. Registering a scope enables its subtype (`UserApiKey`, `WorkspaceApiKey` or `SystemApiKey`) with a direct cascading foreign key. Query the mapped `user`, `member` or `systemAccount` relation. Query the concrete entity for one scope. For shared `ApiKey` queries, inspect `kind`. Narrow `ApiKeyRecord` by `kind` to access the matching relation. API key entities and service records expose a read-only `kind`. GraphQL clients can request `__typename` to identify the concrete type. Use the same three classes for GraphQL outputs and CASL subjects. Manage keys through the scope-specific services, which return copies without the hash.
+
+Secrets are stored as SHA-256 hashes. Send `Authorization: Bearer <secret>`. Active cookie sessions take precedence.
 
 | Key Type          | Owner & Prefix            | Permission Ceiling Rule                                                                                                                                                                                                                                                            | Auto-Creation Convenience                                                                                                                                           |
 | ----------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -3,19 +3,14 @@ import { ref } from "@mikro-orm/core";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { ApiKey } from "../entities/api-key.entity.js";
-import { WorkspaceApiKey } from "./workspace-api-key.object.js";
+import { WorkspaceApiKey } from "./workspace-api-key.entity.js";
 
 describe("WorkspaceApiKey", () => {
   it("exposes its concrete identity relation", () => {
     const owner = persistedEntity(new WorkspaceMember());
-    const key = Object.assign(
-      new WorkspaceApiKey(persistedEntity(new ApiKey())),
-      {
-        member: ref(WorkspaceMember, owner),
-      },
-    );
-    expect(key.ownerType).toBe("workspace_member");
+    const key = Object.assign(persistedEntity(new WorkspaceApiKey()), {
+      member: ref(WorkspaceMember, owner),
+    });
     expect(key.member?.id).toBe(owner.id);
     expect(key.id).toEqual(expect.any(String));
     expect(key.revokedAt).toBeNull();

@@ -449,7 +449,7 @@ describe('Authentication user administration (e2e)', () => {
       ).toEqual([{ user_id: administrator.user.id, roles: ['member'] }]);
       expect(
         await connection.execute(
-          "select k.id from api_key k join workspace_member m on m.id = k.owner_id where k.owner_type = 'workspace_member' and m.workspace_id = ?",
+          "select k.id from api_key k join workspace_member m on m.id = k.member_id where k.kind = 'workspace_member' and m.workspace_id = ?",
           [workspace.id],
         ),
       ).toEqual([{ id: retainedKey.entity.id }]);
@@ -473,7 +473,7 @@ describe('Authentication user administration (e2e)', () => {
           (select count(*)::int from "user" where id = ?) as users,
           (select count(*)::int from account where user_id = ?) as accounts,
           (select count(*)::int from session where user_id = ?) as sessions,
-          (select count(*)::int from api_key where owner_type = 'user' and owner_id = ?) as api_keys,
+          (select count(*)::int from api_key where kind = 'user' and user_id = ?) as api_keys,
           (select count(*)::int from workspace_member where user_id = ? and workspace_id = ?) as members
       `,
         [

@@ -113,15 +113,19 @@ it("isolates user files from other users and from workspace files even when both
         },
       },
     });
+    const repositories = testRepositories(requestEm);
     const baseFiles = new FileService(
-      testRepositories(requestEm).file,
+      repositories.file,
       links,
       imports,
       storage,
       requestEm,
     );
-    const userFiles = new UserFileService(baseFiles);
-    const workspaceFiles = new WorkspaceFileService(baseFiles);
+    const userFiles = new UserFileService(baseFiles, repositories.userFile);
+    const workspaceFiles = new WorkspaceFileService(
+      baseFiles,
+      repositories.workspaceFile,
+    );
     const userService = {
       getUser: vi.fn().mockResolvedValue(alice),
     } as unknown as UserService;
@@ -230,6 +234,10 @@ it("isolates user files from other users and from workspace files even when both
           "files/local.png",
           expect.anything(),
         );
+        await expect(
+          Promise.all(page.edges.map(({ node }) => resolver.used(node))),
+        ).resolves.toEqual([false, false]);
+        expect(fileReads).toHaveLength(3);
         expect(editing.filename).toBe("draft.png");
         expect(editing.storageKey).toBe("files/local.png");
         requestEm.clear();
@@ -241,6 +249,26 @@ it("isolates user files from other users and from workspace files even when both
           ]),
         ).resolves.toEqual([null, null]);
         expect(sign).not.toHaveBeenCalled();
+
+        const missingKey = em.create(UserFile, {
+          user: alice,
+          filename: "missing.png",
+          status: FileStatus.READY,
+        });
+        await em.flush();
+        expect(await userFiles.signUserFileUrl(missingKey.id)).toBeNull();
+        expect(sign).not.toHaveBeenCalled();
+
+        const filtered = await userFiles.listUserFiles(
+          { first: 10 },
+          {
+            kind: { $eq: "user" },
+            id: { $in: [aliceFile.id, workspaceFile.id] },
+          },
+        );
+        expect(filtered.edges.map(({ node }) => node.id)).toEqual([
+          aliceFile.id,
+        ]);
 
         // Cross-user parent access on User.files / User.file is rejected.
         await expect(ownerResolver.files(bob, { first: 10 })).rejects.toThrow(

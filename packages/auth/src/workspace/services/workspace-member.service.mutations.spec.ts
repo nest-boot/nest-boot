@@ -13,9 +13,9 @@ import {
 } from "../../../test/fixtures/workspace-service.fixture.js";
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -260,13 +260,11 @@ describe("WorkspaceMemberService", () => {
           RequestContext.set(SELECTED_WORKSPACE, workspace);
           RequestContext.set(WorkspaceMember, member);
           if (workspaceKey) {
-            RequestContext.set<ApiKeyObject | null>(
+            RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
-              new WorkspaceApiKey(
-                Object.assign(persistedEntity(new ApiKey()), {
-                  owner: { id: member.id, unwrap: () => member },
-                }),
-              ),
+              Object.assign(persistedEntity(new WorkspaceApiKey()), {
+                member: { id: member.id, unwrap: () => member },
+              }),
             );
           }
           const contextOptions = { features: { workspace: { enabled: true } } };

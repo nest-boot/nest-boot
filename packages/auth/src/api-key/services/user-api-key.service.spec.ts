@@ -24,11 +24,11 @@ import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { ApiKeyObject } from "../dtos/api-key.object.js";
 import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
-import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { toApiKeyView } from "../utils/to-api-key-view.util.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 describe("API-key management", () => {
   describe("API-key management services", () => {
@@ -43,7 +43,7 @@ describe("API-key management", () => {
         });
         em.findOne.mockResolvedValue(target);
         stageIdentity({
-          apiKey: Object.assign(new ApiKey(), {
+          apiKey: Object.assign(new UserApiKey(), {
             user,
             permissions: ["workspace:read"],
           }),
@@ -78,16 +78,18 @@ describe("API-key management", () => {
           undefined,
           withAuthTestFeatures(options),
         ).refresh();
-        const key = Object.assign(new ApiKey(), {
+        const key = Object.assign(new UserApiKey(), {
           id: "conditional-key",
           key: "already-hydrated-key-hash",
           permissions: [],
-          owner: ref(User, user),
+          user: ref(User, user),
         });
         const read = () => service.getUserApiKey(key.id, user);
         em.findOne.mockResolvedValue(key);
-        expect(await read()).toEqual(toApiKeyView(key));
-        expect(await read()).not.toHaveProperty("key");
+        const result = await read();
+        expect(result).toBeInstanceOf(UserApiKey);
+        expect(result?.id).toBe(key.id);
+        expect(result).not.toHaveProperty("key");
         expect(key.key).toBe("already-hydrated-key-hash");
         key.revokedAt = new Date();
         await expect(read()).rejects.toThrow(ForbiddenException);
@@ -112,8 +114,8 @@ describe("API-key management", () => {
           undefined,
           withAuthTestFeatures(options),
         ).refresh();
-        const key = Object.assign(new ApiKey(), {
-          owner: ref(User, user),
+        const key = Object.assign(new UserApiKey(), {
+          user: ref(User, user),
         });
         const result = {
           edges: [{ cursor: "cursor", node: key }],
@@ -124,13 +126,10 @@ describe("API-key management", () => {
           result as never,
         );
         const read = () => service.getUserApiKeyConnection(user, { first: 1 });
-        await expect(read()).resolves.toEqual({
-          ...result,
-          edges: result.edges.map((edge) => ({
-            ...edge,
-            node: toApiKeyView(edge.node),
-          })),
-        });
+        const page = await read();
+        expect(page.edges).toHaveLength(1);
+        expect(page.edges[0].node).toBeInstanceOf(UserApiKey);
+        expect(page.edges[0].node).not.toBe(key);
         key.revokedAt = new Date();
         await expect(read()).rejects.toThrow(ForbiddenException);
         expect(result.edges).toHaveLength(1);
@@ -179,10 +178,10 @@ describe("API-key management", () => {
             withAuthTestFeatures(options),
           ).refresh();
           const permissions = ["user:read"];
-          const key = Object.assign(new ApiKey(), {
+          const key = Object.assign(new UserApiKey(), {
             id: "stale-key",
             permissions,
-            owner: ref(User, user),
+            user: ref(User, user),
           });
           em.findOne.mockResolvedValue(key);
           await expect(
@@ -204,7 +203,7 @@ describe("API-key management", () => {
           });
           expect(key.revokedAt).toBeNull();
           em.findOne.mockResolvedValue(
-            Object.assign(new ApiKey(), key, {
+            Object.assign(new UserApiKey(), key, {
               revokedAt: revoked.revokedAt,
               updatedAt: revoked.updatedAt,
             }),
@@ -224,7 +223,7 @@ describe("API-key management", () => {
         const { em, service, writeQuery } = createService();
         const user = createTestUser();
         RequestContext.set(User, user);
-        const key = Object.assign(new ApiKey(), {
+        const key = Object.assign(new UserApiKey(), {
           id: "key",
           user: ref(User, user),
           name: "Original",
@@ -267,16 +266,16 @@ describe("API-key management", () => {
         async () => {
           const { service, em, writeQuery } = createService();
           const user = createTestUser();
-          const key = Object.assign(new ApiKey(), {
+          const key = Object.assign(new UserApiKey(), {
             id: "active-key",
             permissions: ["workspace:update", "workspace:read"],
             lastUsedAt: new Date(0),
-            owner: ref(User, user),
+            user: ref(User, user),
           });
 
           RequestContext.set(User, user);
 
-          RequestContext.set<ApiKeyObject | null>(ApiKey, key);
+          RequestContext.set<ApiKeyRecord | null>(ApiKey, key);
           const ability = new AuthAbility([
             { action: "update", subject: Workspace },
           ]);
@@ -296,7 +295,7 @@ describe("API-key management", () => {
                 });
           writeQuery.execute.mockRejectedValueOnce(new Error("Commit failed"));
           await expect(invoke()).rejects.toThrow("Commit failed");
-          expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyView(key));
+          expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyRecord(key));
           expect(key.revokedAt).toBeNull();
           expect(key.lastUsedAt).toEqual(new Date(0));
           expect(key.permissions).toEqual([
@@ -306,7 +305,9 @@ describe("API-key management", () => {
           expect(RequestContext.get(AuthAbility)).toBe(ability);
           expect(em.setSessionContext).not.toHaveBeenCalled();
           writeQuery.execute.mockImplementationOnce(() => {
-            expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyView(key));
+            expect(RequestContext.get(ApiKey)).toMatchObject(
+              toApiKeyRecord(key),
+            );
             expect(em.setSessionContext).not.toHaveBeenCalled();
             return Promise.resolve({ updatedAt: new Date() });
           });
@@ -346,7 +347,7 @@ describe("API-key management", () => {
         `checks user ${action} ability against the loaded API key`,
         async () => {
           const { service, em, authorization } = createService();
-          const key = Object.assign(new ApiKey(), {
+          const key = Object.assign(new UserApiKey(), {
             user: ref(User, createTestUser()),
           });
           em.findOne.mockResolvedValue(key);
@@ -398,8 +399,8 @@ describe("API-key management", () => {
           permissions: ["user:read", "workspace:update"],
         });
         expect(em.create).toHaveBeenCalledWith(
-          ApiKey,
-          expect.objectContaining({ owner: user }),
+          UserApiKey,
+          expect.objectContaining({ user }),
           undefined,
         );
         expect(created.entity.createdBy?.id).toBe(user.id);
@@ -428,7 +429,7 @@ describe("API-key management", () => {
           (result) => result.value.id === created.entity.id,
         )?.value;
         em.findOne.mockResolvedValue(
-          Object.assign(new ApiKey(), native, {
+          Object.assign(new UserApiKey(), native, {
             name: updated.name,
             updatedAt: updated.updatedAt,
           }),
@@ -437,7 +438,7 @@ describe("API-key management", () => {
         expect(revoked.revokedAt).toBeInstanceOf(Date);
         expect(revoked.revokedBy?.id).toBe(user.id);
         em.findOne.mockResolvedValue(
-          Object.assign(new ApiKey(), native, {
+          Object.assign(new UserApiKey(), native, {
             revokedAt: revoked.revokedAt,
           }),
         );
@@ -458,7 +459,7 @@ describe("API-key management", () => {
           permissions,
         });
         expect(em.create).toHaveBeenCalledWith(
-          ApiKey,
+          UserApiKey,
           expect.objectContaining({ permissions }),
           undefined,
         );
@@ -498,17 +499,17 @@ describe("API-key management", () => {
       async () => {
         const { em, service } = createService();
         const user = Object.assign(createTestUser(), { roles: ["admin"] });
-        const targetKey = Object.assign(new ApiKey(), {
+        const targetKey = Object.assign(new UserApiKey(), {
           user: ref(User, user),
           permissions: ["user:read"],
         });
         em.findOne.mockResolvedValue(targetKey);
-        const authenticatingKey = Object.assign(new ApiKey(), {
+        const authenticatingKey = Object.assign(new UserApiKey(), {
           user: ref(User, user),
           permissions: ["user:read"],
         });
         await RequestContext.run(async () => {
-          RequestContext.set<ApiKeyObject | null>(ApiKey, authenticatingKey);
+          RequestContext.set<ApiKeyRecord | null>(ApiKey, authenticatingKey);
           await expect(
             service.createUserApiKey(user, {
               name: "Escalated delegated key",
@@ -547,7 +548,7 @@ describe("API-key management", () => {
     );
     apiKeyTest("does not let one user manage another user's key", async () => {
       const { em, service } = createService();
-      const apiKey = Object.assign(new ApiKey(), {
+      const apiKey = Object.assign(new UserApiKey(), {
         user: createTestUser(),
       });
       em.findOne.mockResolvedValue(apiKey);
@@ -561,9 +562,9 @@ describe("API-key management", () => {
       async () => {
         const { service } = createService();
         const user = createTestUser();
-        RequestContext.set<ApiKeyObject | null>(
+        RequestContext.set<ApiKeyRecord | null>(
           ApiKey,
-          Object.assign(new ApiKey(), {
+          Object.assign(new UserApiKey(), {
             user: user,
             permissions: ["user:read"],
           }),
@@ -577,8 +578,7 @@ describe("API-key management", () => {
           { first: 10 },
           {
             where: {
-              owner: user,
-              ownerType: "user",
+              user,
               permissions: { $contained: ["user:read"], $ne: [] },
             },
             exclude: ["key"],
@@ -591,15 +591,15 @@ describe("API-key management", () => {
       async () => {
         const { em, service } = createService();
         const user = Object.assign(createTestUser(), { roles: ["admin"] });
-        const target = Object.assign(new ApiKey(), {
+        const target = Object.assign(new UserApiKey(), {
           user: user,
           permissions: ["user:delete"],
         });
         em.findOne.mockResolvedValue(target);
         await RequestContext.run(async () => {
-          RequestContext.set<ApiKeyObject | null>(
+          RequestContext.set<ApiKeyRecord | null>(
             ApiKey,
-            Object.assign(new ApiKey(), {
+            Object.assign(new UserApiKey(), {
               user: user,
               permissions: ["user:read"],
             }),

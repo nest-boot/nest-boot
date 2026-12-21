@@ -15,9 +15,9 @@ import {
 } from "../../../test/fixtures/workspace-service.fixture.js";
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
@@ -569,15 +569,12 @@ describe("read authorization", () => {
           });
           RequestContext.set(SELECTED_WORKSPACE, workspace);
           if (scenario.key) {
-            RequestContext.set<ApiKeyObject | null>(
+            RequestContext.set<ApiKeyRecord | null>(
               ApiKey,
-              Object.assign(
-                new WorkspaceApiKey(persistedEntity(new ApiKey())),
-                {
-                  user: null,
-                  workspace: ref(Workspace, workspace),
-                },
-              ),
+              Object.assign(persistedEntity(new WorkspaceApiKey()), {
+                user: null,
+                workspace: ref(Workspace, workspace),
+              }),
             );
           } else {
             RequestContext.set(

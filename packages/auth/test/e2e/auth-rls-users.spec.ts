@@ -6,6 +6,8 @@ import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import type { Request } from "express";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
 import {
@@ -15,10 +17,8 @@ import {
   Session,
   SessionService,
   User,
-  UserApiKey,
   UserService,
   Workspace,
-  WorkspaceApiKey,
   WorkspaceInvitation,
   WorkspaceMember,
   WorkspaceMemberType,
@@ -161,32 +161,32 @@ describe("Auth services and native RLS user boundaries", () => {
       token: randomUUID(),
       expiresAt: new Date(Date.now() + 60000),
     });
-    const memberKey = admin.create(ApiKey, {
-      owner: member,
+    const memberKey = admin.create(WorkspaceApiKey, {
+      member,
       createdByWorkspaceMember: member,
       name: "Workspace key",
       key: randomUUID(),
     });
-    const otherMemberKey = admin.create(ApiKey, {
-      owner: otherMember,
+    const otherMemberKey = admin.create(WorkspaceApiKey, {
+      member: otherMember,
       createdByWorkspaceMember: otherMember,
       name: "Other member key",
       key: randomUUID(),
     });
-    const serviceAccountKey = admin.create(ApiKey, {
-      owner: serviceAccountMember,
+    const serviceAccountKey = admin.create(WorkspaceApiKey, {
+      member: serviceAccountMember,
       createdByWorkspaceMember: member,
       name: "Service account key",
       key: randomUUID(),
     });
-    const key = admin.create(ApiKey, {
-      owner: target,
+    const key = admin.create(UserApiKey, {
+      user: target,
       createdByUser: target,
       name: "Personal",
       key: randomUUID(),
     });
-    const otherKey = admin.create(ApiKey, {
-      owner: other,
+    const otherKey = admin.create(UserApiKey, {
+      user: other,
       name: "Unrelated",
       key: randomUUID(),
     });
@@ -243,7 +243,7 @@ describe("Auth services and native RLS user boundaries", () => {
       expect(await scoped(target.id).nativeDelete(ApiKey, otherKey.id)).toBe(0);
       await expect(
         scoped(target.id).execute(
-          "update api_key set owner_id = ? where id = ?",
+          "update api_key set user_id = ? where id = ?",
           [other.id, key.id],
         ),
       ).rejects.toThrow(/row.level security/i);
@@ -528,12 +528,12 @@ describe("Auth services and native RLS user boundaries", () => {
           validate: vi.fn().mockResolvedValue({
             apiKey:
               kind === "member-key"
-                ? Object.assign(new WorkspaceApiKey(new ApiKey()), { member })
-                : Object.assign(new UserApiKey(new ApiKey()), { user }),
-            ownerType: kind === "user-key" ? "user" : "workspace_member",
+                ? Object.assign(new WorkspaceApiKey(), { member })
+                : Object.assign(new UserApiKey(), {
+                    user,
+                  }),
             user: kind === "member-key" ? null : user,
-            member: kind === "member-key" ? member : null,
-            workspace,
+            ...(kind === "member-key" ? { member, workspace } : {}),
           }),
         } as unknown as ApiKeyAuthenticationService,
         createTestAuthContext(em, withAuthTestFeatures(options)),

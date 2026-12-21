@@ -1,6 +1,8 @@
-import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
-import { createBaseApiKeySchema } from "../../api-key/utils/create-base-api-key-schema.util.js";
+import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
+import { createApiKeySchema } from "../../api-key/utils/create-api-key-schema.util.js";
 import { oauthProviderEntityMap } from "../../oauth-provider/constants/oauth-provider-entity-map.constants.js";
 import { workspaceEntityMap } from "../constants/auth-entity-map.constants.js";
 import type { AuthFeatureOptions } from "../interfaces/auth-feature-options.interface.js";
@@ -19,12 +21,14 @@ export function createAuthEntities(options: AuthFeatureOptions) {
       : []),
     ...(features.apiKey
       ? [
-          createBaseApiKeySchema({
+          createApiKeySchema({
             user: features.userApiKey,
             workspace: features.workspaceApiKey,
             system: features.systemApiKey,
           }),
-          ApiKey,
+          ...(features.userApiKey ? [UserApiKey] : []),
+          ...(features.workspaceApiKey ? [WorkspaceApiKey] : []),
+          ...(features.systemApiKey ? [SystemApiKey] : []),
         ]
       : []),
     ...(features.systemAccount ? [SystemAccount] : []),

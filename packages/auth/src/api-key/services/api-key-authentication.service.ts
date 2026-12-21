@@ -7,12 +7,13 @@ import { UserRepository } from "../../core/repositories/user.repository.js";
 import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
+import type { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import { SystemAccountRepository } from "../repositories/system-account.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import type { ApiKeyValidation } from "../types/api-key-validation.type.js";
-import { assertApiKeyOwner } from "../utils/assert-api-key-owner.util.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 /**
  * Authenticates all three credential kinds; management stays in their domain services.
@@ -44,20 +45,12 @@ export class ApiKeyAuthenticationService {
       throw new UnauthorizedException("API keys are disabled");
     }
     return await runAuthQuery(this.em, async () => {
-      const owners: ("user" | "workspace_member" | "system_account")[] = [
-        ...(features.userApiKey ? ["user" as const] : []),
-        ...(features.workspaceApiKey ? ["workspace_member" as const] : []),
-        ...(features.systemApiKey ? ["system_account" as const] : []),
-      ];
       const key = hashApiKey(plaintext);
       const apiKey = await this.apiKeyRepository.findOne(
-        {
-          key,
-          ownerType: { $in: owners },
-        },
+        { key },
         { refresh: true, exclude: ["key"] },
       );
-      if (!apiKey || !owners.includes(apiKey.ownerType)) {
+      if (!apiKey) {
         throw new UnauthorizedException("Invalid API key");
       }
       if (apiKey.revokedAt) {
@@ -66,7 +59,10 @@ export class ApiKeyAuthenticationService {
       if (apiKey.expiresAt && apiKey.expiresAt <= new Date()) {
         throw new UnauthorizedException("API key has expired");
       }
-      const identity = await this.validateOwner(apiKey);
+      const identity = await this.validateIdentity(
+        toApiKeyRecord(apiKey),
+        features,
+      );
       const now = new Date();
       const updated = await this.apiKeyRepository.nativeUpdate(
         {
@@ -83,44 +79,55 @@ export class ApiKeyAuthenticationService {
     });
   }
 
-  private async validateOwner(apiKey: ApiKeyRecord): Promise<ApiKeyValidation> {
-    // Re-read the concrete owner to validate live status flags rather than trusting
-    // an uninitialized reference or a stale identity-map entry in this manager.
-    const ownerId = apiKey.owner?.id;
-    if (!ownerId) {
-      throw new UnauthorizedException("Invalid API key");
-    }
-    if (apiKey.ownerType === "system_account") {
-      const systemAccount = await this.systemAccountRepository.findOne(
-        ownerId,
-        {
+  private async validateIdentity(
+    apiKey: ApiKeyRecord,
+    features: ReturnType<typeof resolveAuthFeatures>,
+  ): Promise<ApiKeyValidation> {
+    // Reload live status flags even when an identity is already cached.
+    switch (apiKey.kind) {
+      case "system_account": {
+        if (!features.systemApiKey || !apiKey.systemAccount?.id) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        const systemAccount = await this.systemAccountRepository.findOne(
+          apiKey.systemAccount.id,
+          { refresh: true },
+        );
+        if (!systemAccount?.enabled) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        return { apiKey, systemAccount };
+      }
+      case "user": {
+        if (!features.userApiKey || !apiKey.user?.id) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        const user = await this.userRepository.findOne(apiKey.user.id, {
           refresh: true,
-        },
-      );
-      if (!systemAccount?.enabled) {
-        throw new UnauthorizedException("Invalid API key");
+        });
+        if (!user || isUserBanned(user)) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        return { apiKey, user };
       }
-      assertApiKeyOwner(apiKey, "system_account");
-      return {
-        apiKey,
-        ownerType: "system_account",
-        systemAccount,
-      };
+      case "workspace_member":
+        if (!features.workspaceApiKey || !apiKey.member?.id) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        return await this.validateMember(apiKey);
     }
-    if (apiKey.ownerType === "user") {
-      const user = await this.userRepository.findOne(ownerId, {
+  }
+
+  private async validateMember(
+    apiKey: ApiKeyRecord<WorkspaceApiKey>,
+  ): Promise<ApiKeyValidation> {
+    const member = await this.workspaceMemberRepository.findOne(
+      apiKey.member.id,
+      {
         refresh: true,
-      });
-      if (!user || isUserBanned(user)) {
-        throw new UnauthorizedException("Invalid API key");
-      }
-      assertApiKeyOwner(apiKey, "user");
-      return { apiKey, ownerType: "user", user };
-    }
-    const member = await this.workspaceMemberRepository.findOne(ownerId, {
-      refresh: true,
-      populate: ["workspace", "user"],
-    });
+        populate: ["workspace", "user"],
+      },
+    );
     if (!member) {
       throw new UnauthorizedException("Invalid API key");
     }
@@ -135,10 +142,8 @@ export class ApiKeyAuthenticationService {
       throw new UnauthorizedException("Invalid API key");
     }
     const workspace = Reference.unwrapReference(member.workspace);
-    assertApiKeyOwner(apiKey, "workspace_member");
     return {
       apiKey,
-      ownerType: "workspace_member",
       workspace,
       member,
       user,
