@@ -22,7 +22,6 @@ import {
   DatabaseModule,
   getResourceOwnerType,
 } from "@nest-boot/database";
-import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
@@ -30,7 +29,6 @@ import {
   createFileMapping,
   createFileSchema,
   File,
-  FileConnection,
   FileModule,
   FileService,
   FileStatus,
@@ -150,10 +148,7 @@ it("registers user and workspace files, cascades references, and purges only orp
     await em.flush();
     em.clear();
 
-    const page = await new ConnectionManager(em).find(FileConnection, {
-      first: 2,
-    });
-    const all = page.edges.map(({ node }) => node);
+    const all = await em.find(File, {});
     expect(all).toHaveLength(2);
     for (const file of all) {
       const kind = file.id === userFile.id ? "user" : "workspace";
