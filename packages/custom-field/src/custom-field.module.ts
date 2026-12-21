@@ -4,7 +4,7 @@ import { type DynamicModule, Module } from "@nestjs/common";
 import { CUSTOM_FIELD_FEATURE_OWNERS } from "./custom-field.constants.js";
 import { ConfigurableModuleClass } from "./custom-field.module-definition.js";
 import { CustomFieldCoreModule } from "./custom-field-core.module.js";
-import { customFieldTypeEnum } from "./enums/custom-field-type.enum.js";
+import { CustomFieldType } from "./enums/custom-field-type.enum.js";
 import { CustomFieldOwnerResolver } from "./resolvers/custom-field-owner.resolver.js";
 import { CustomFieldRootResolver } from "./resolvers/custom-field-root.resolver.js";
 import type { CustomFieldOwnerClass } from "./types/custom-field-owner-class.type.js";
@@ -18,7 +18,7 @@ import { customFieldOwnerEnum } from "./utils/custom-field-owner-enum.util.js";
 @Module({
   imports: [
     CustomFieldCoreModule,
-    GraphQLModule.forFeature({ enums: [customFieldTypeEnum] }),
+    GraphQLModule.forFeature({ enums: [CustomFieldType] }),
   ],
   providers: [CustomFieldOwnerResolver, CustomFieldRootResolver],
   exports: [CustomFieldCoreModule],

@@ -12,7 +12,7 @@ import { ValidatorModule } from "@nest-boot/validator";
 import { Module } from "@nestjs/common";
 import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 
-import { fileStatusEnum } from "./enums/file-status.enum.js";
+import { FileStatus } from "./enums/file-status.enum.js";
 import {
   BASE_MODULE_OPTIONS_TOKEN,
   FILE_ATTACHMENT_ENTITIES,
@@ -39,7 +39,7 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
 /** Singleton core module hosting file storage, link signing, lifecycle, database mappings, and background workers. */
 @Module({
   imports: [
-    GraphQLModule.forFeature({ enums: [fileStatusEnum] }),
+    GraphQLModule.forFeature({ enums: [FileStatus] }),
     ConfigModule,
     AuthModule,
     JwtModule,

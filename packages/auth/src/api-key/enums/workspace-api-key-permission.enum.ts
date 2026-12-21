@@ -1,9 +1,7 @@
-export const WorkspaceApiKeyPermission = Object.freeze<Record<string, string>>(
-  {},
-);
-export const workspaceApiKeyPermissionEnum = {
-  type: WorkspaceApiKeyPermission,
+import { createDynamicEnumType } from "@nest-boot/graphql";
+
+export const WorkspaceApiKeyPermission = createDynamicEnumType({
   name: "WorkspaceApiKeyPermission",
   description:
     "Workspace permissions that can be scoped onto a workspace API key.",
-};
+});

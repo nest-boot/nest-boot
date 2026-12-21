@@ -1,4 +1,4 @@
-import type { GraphQLEnumOptions } from "@nest-boot/graphql";
+import { describeEnumType } from "@nest-boot/graphql";
 
 /**
  * Specifies the direction for ordering query results.
@@ -22,9 +22,7 @@ export enum OrderDirection {
   DESC = "DESC",
 }
 
-/** GraphQL documentation for OrderDirection. */
-export const orderDirectionEnum = {
-  type: OrderDirection,
+describeEnumType(OrderDirection, {
   name: "OrderDirection",
   description:
     "Whether connection results sort in ascending or descending order.",
@@ -38,4 +36,4 @@ export const orderDirectionEnum = {
         "Descending order (largest to smallest, Z to A, or latest to earliest for timestamps).",
     },
   },
-} satisfies GraphQLEnumOptions;
+});

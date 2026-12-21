@@ -3,6 +3,7 @@ import { graphql, isEnumType } from "graphql";
 
 import {
   Args,
+  createDynamicEnumType,
   Field,
   GraphQLModule,
   GraphQLSchemaBuilderModule,
@@ -13,7 +14,10 @@ import {
   Resolver,
 } from "../../src/index.js";
 
-const OwnerType = Object.freeze<Record<string, string>>({});
+const OwnerType = createDynamicEnumType({
+  name: "OwnerType",
+  description: "Resources that can own a record.",
+});
 
 @Resolver()
 class OwnerResolver {
@@ -34,8 +38,6 @@ it("uses native enum values for inputs and outputs without requiring member desc
         enums: [
           {
             type: OwnerType,
-            name: "OwnerType",
-            description: "Resources that can own a record.",
             values: {
               ISSUE: { value: "Issue", description: "An issue." },
               PROJECT: { deprecationReason: "Use ISSUE." },
@@ -52,6 +54,7 @@ it("uses native enum values for inputs and outputs without requiring member desc
     const schema = app.get(GraphQLSchemaHost).schema;
     const type = schema.getType("OwnerType");
     assert(isEnumType(type));
+    expect(type.description).toBe("Resources that can own a record.");
     expect(type.coerceInputValue("ISSUE")).toBe("Issue");
     expect(type.getValue("ISSUE")?.description).toBe("An issue.");
     expect(type.coerceOutputValue("PROJECT")).toBe("PROJECT");
@@ -71,8 +74,14 @@ it("uses native enum values for inputs and outputs without requiring member desc
 describe.each(["reference", "deep-hash"] as const)(
   "feature registrations with %s module IDs",
   (moduleIdGeneratorAlgorithm) => {
-    const user = Object.freeze({});
-    const workspace = Object.freeze({});
+    const user = createDynamicEnumType({
+      name: "UserResource",
+      description: "User resources.",
+    });
+    const workspace = createDynamicEnumType({
+      name: "WorkspaceResource",
+      description: "Workspace resources.",
+    });
 
     it.each([
       [user, workspace],
@@ -94,10 +103,9 @@ describe.each(["reference", "deep-hash"] as const)(
               GraphQLSchemaBuilderModule,
               GraphQLModule.forFeature({
                 enums: [
-                  { type: user, name: "UserResource", values: { TASK: {} } },
+                  { type: user, values: { TASK: {} } },
                   {
                     type: workspace,
-                    name: "WorkspaceResource",
                     values: { PROJECT: {} },
                   },
                 ],
@@ -126,7 +134,6 @@ describe.each(["reference", "deep-hash"] as const)(
           enums: [
             {
               type: OwnerType,
-              name: "OwnerType",
               values: { ISSUE: { value } },
             },
           ],
@@ -178,7 +185,6 @@ it("preserves object-valued enum members in argument and nested list defaults", 
         enums: [
           {
             type: OwnerType,
-            name: "OwnerType",
             values: { ISSUE: { value: issue } },
           },
         ],

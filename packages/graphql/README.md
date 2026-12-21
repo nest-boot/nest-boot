@@ -12,7 +12,7 @@ The `debug`, `graphiql` and `introspection` options each default to `!configServ
 
 Nest Boot discovers resolvers, scalars, Yoga plugins and feature registrations across the current application's modules. Each schema starts with the application's resolvers and follows field and argument types. Use `GraphQLModule.forFeature({ types: [Article] })` for additional roots, such as concrete implementations returned through an interface.
 
-Use `GraphQLModule.forFeature({ enums: [statusEnum] })` for static enum definitions. For dynamic enums, each enabled feature can contribute its own `values` using the same type reference. Schema generation merges matching contributions and rejects conflicting definitions or ambiguous internal values. A definition supplies the mapping for a field. To expose an otherwise unused enum through introspection, include its type reference in `types` as well.
+Call `describeEnumType(Status, options)` in the static enum file and register `GraphQLModule.forFeature({ enums: [Status] })`. For dynamic enums, export `const Role = createDynamicEnumType({ name: "Role", description: "User roles." })` once. Each enabled feature supplies members through `GraphQLModule.forFeature({ enums: [{ type: Role, values }] })`. Schema generation merges matching contributions and rejects conflicting definitions or ambiguous internal values. A definition supplies the mapping for a field. To expose an otherwise unused enum through introspection, include its type reference in `types` as well.
 
 Use `getObjectTypeName(Book)` to read the name declared by `@ObjectType()` before building a schema. It returns `undefined` for a class without its own declaration. To inspect the final schema, use `GraphQLSchemaHost.schema` after application initialization.
 

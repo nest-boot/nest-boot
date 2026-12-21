@@ -3,10 +3,7 @@ import {
   GraphQLSchemaBuilderModule,
   GraphQLSchemaFactory,
 } from "@nest-boot/graphql";
-import {
-  countPrecisionEnum,
-  orderDirectionEnum,
-} from "@nest-boot/graphql-connection";
+import { CountPrecision, OrderDirection } from "@nest-boot/graphql-connection";
 import type { Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
@@ -33,7 +30,7 @@ export async function buildAuthSchema(
     imports: [
       GraphQLSchemaBuilderModule,
       GraphQLModule.forFeature({
-        enums: [...enums, countPrecisionEnum, orderDirectionEnum],
+        enums: [...enums, CountPrecision, OrderDirection],
       }),
     ],
   }).compile();

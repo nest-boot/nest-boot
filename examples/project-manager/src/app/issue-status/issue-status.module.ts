@@ -4,7 +4,7 @@ import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { Module } from '@nestjs/common';
 
-import { issueStatusTypeEnum } from './enums/issue-status-type.enum.js';
+import { IssueStatusType } from './enums/issue-status-type.enum.js';
 import { IssueStatusRepository } from './repositories/issue-status.repository.js';
 import { IssueStatusResolver } from './resolvers/issue-status.resolver.js';
 import { WorkspaceIssueStatusesResolver } from './resolvers/workspace-issue-statuses.resolver.js';
@@ -24,7 +24,7 @@ const tools = [
 
 @Module({
   imports: [
-    GraphQLModule.forFeature({ enums: [issueStatusTypeEnum] }),
+    GraphQLModule.forFeature({ enums: [IssueStatusType] }),
     DatabaseModule,
     AuthModule,
     GraphQLConnectionModule,

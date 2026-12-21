@@ -455,8 +455,11 @@ export function matchesGraphqlReturnType(
     return areTypesEquivalent(typeChecker, propType, exprType);
   }
 
-  // Native GraphQL enums have no generic parameter for their internal values.
-  if (exprType.symbol?.name === "GraphQLEnumType") {
+  // Native and dynamic GraphQL enums do not expose their internal value type.
+  if (
+    exprType.symbol?.name === "GraphQLEnumType" ||
+    exprType.symbol?.name === "DynamicEnumType"
+  ) {
     return isPrimitiveEnumValueType(typeChecker, propType);
   }
 

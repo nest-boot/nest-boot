@@ -1,4 +1,4 @@
-import type { GraphQLEnumOptions } from '@nest-boot/graphql';
+import { describeEnumType } from '@nest-boot/graphql';
 
 export enum IssueStatusType {
   TRIAGE = 'TRIAGE',
@@ -10,9 +10,7 @@ export enum IssueStatusType {
   DUPLICATE = 'DUPLICATE',
 }
 
-/** GraphQL documentation for IssueStatusType. */
-export const issueStatusTypeEnum = {
-  type: IssueStatusType,
+describeEnumType(IssueStatusType, {
   name: 'IssueStatusType',
   description:
     'The lifecycle category of an issue status, determining how issue timestamps and duplicate relations behave.',
@@ -46,4 +44,4 @@ export const issueStatusTypeEnum = {
         'Closed category for issues marked as duplicates of another issue; records `canceledAt` and clears `completedAt`.',
     },
   },
-} satisfies GraphQLEnumOptions;
+});

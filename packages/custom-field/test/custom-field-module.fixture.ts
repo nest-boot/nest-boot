@@ -20,8 +20,6 @@ class MockInfrastructureModule {}
       enums: [
         {
           type: WorkspaceRole,
-          name: "WorkspaceRole",
-          description: "Workspace roles.",
           values: { ADMIN: { value: "admin" } },
         },
       ],

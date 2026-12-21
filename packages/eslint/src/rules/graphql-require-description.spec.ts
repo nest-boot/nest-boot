@@ -139,7 +139,6 @@ ruleTester.run("graphql-require-description", rule, {
         }
       }
     `,
-    // Dynamic enum & mutated valuesMap object built in a loop
   ],
   invalid: [
     {

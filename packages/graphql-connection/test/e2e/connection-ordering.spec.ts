@@ -21,7 +21,6 @@ import {
   ConnectionManager,
   type ConnectionResult,
   OrderDirection,
-  orderDirectionEnum,
 } from "../../src/index.js";
 import { fixtureId } from "../fixture-id.js";
 
@@ -121,7 +120,7 @@ async function createModule({
 
   return await Test.createTestingModule({
     imports: [
-      GraphQLModule.forFeature({ enums: [orderDirectionEnum] }),
+      GraphQLModule.forFeature({ enums: [OrderDirection] }),
       GraphQLModule.forRoot({ autoSchemaFile: true }),
     ],
     providers: [BookResolver],

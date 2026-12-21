@@ -34,6 +34,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "graphql-field-config-from-types",
       "graphql-field-definite-assignment",
       "graphql-no-direct-nestjs-import",
+      "graphql-require-describe-enum-type",
       "graphql-require-description",
       "logger-no-direct-nestjs-import",
       "queue-processor-name",
@@ -74,6 +75,7 @@ describe("@nest-boot/eslint public plugin API", () => {
       "nest-boot/graphql-field-config-from-types": "error",
       "nest-boot/graphql-field-definite-assignment": "error",
       "nest-boot/graphql-no-direct-nestjs-import": "error",
+      "nest-boot/graphql-require-describe-enum-type": "error",
       "nest-boot/graphql-require-description": "error",
       "nest-boot/queue-processor-name": "error",
       "nest-boot/queue-require-module-import": "error",
@@ -91,6 +93,7 @@ describe("@nest-boot/eslint public plugin API", () => {
     expect(tsTestEntry.plugins).toEqual({ "nest-boot": nestBoot });
     expect(tsTestEntry.rules).toEqual({
       "nest-boot/database-no-entity-construction": "off",
+      "nest-boot/graphql-require-describe-enum-type": "off",
       "nest-boot/graphql-require-description": "off",
     });
 

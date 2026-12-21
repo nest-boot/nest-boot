@@ -120,7 +120,7 @@ With `GraphQLRateLimitModule`, opening a subscription checks `maxCost` without s
 
 ## Schema Modeling
 
-> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, and `GraphQLEnumOptions` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and static enum member.
+> **Import from `@nest-boot/graphql` and document every schema element**: Always import `@ObjectType`, `@InputType`, `@ArgsType`, `@Field`, `@Query`, `@Mutation`, `@Subscription`, `@ResolveField`, `@Args`, `@Parent`, `@Resolver`, `ID`, `Int`, `Float`, `PartialType`, `PickType`, `OmitType`, `IntersectionType`, `describeEnumType`, and `createDynamicEnumType` from **`@nest-boot/graphql`**—never from `@nestjs/graphql`. `@nest-boot/eslint` requires non-empty `description` strings on every GraphQL type, field, argument, operation, and static enum member.
 
 With `@Resolver(() => Book)`, Nest Boot calls the type function once during registration to read the schema name and calls it again when building the schema. Keep the function free of side effects. For list fields, specify the item type with `@Field(() => [Book])` because TypeScript only records `Array` at runtime.
 
@@ -128,10 +128,10 @@ Use `getObjectTypeName(Book)` during `forFeature()` registration to read the cla
 
 ### Registering Enums
 
-Export the enum and its documentation together in `enums/<stem>.enum.ts`. Register the definition in the owning module with `GraphQLModule.forFeature()`.
+Export only the enum from `enums/<stem>.enum.ts`. Call `describeEnumType` once in that file to attach metadata to the enum object. TypeScript checks the keys in `valuesMap` against the member names.
 
 ```typescript title="src/app/issue/enums/issue-state.enum.ts"
-import type { GraphQLEnumOptions } from "@nest-boot/graphql";
+import { describeEnumType } from "@nest-boot/graphql";
 
 export enum IssueState {
   OPEN = "OPEN",
@@ -139,8 +139,7 @@ export enum IssueState {
   CLOSED = "CLOSED",
 }
 
-export const issueStateEnum = {
-  type: IssueState,
+describeEnumType(IssueState, {
   name: "IssueState",
   description: "Lifecycle state of an issue.",
   valuesMap: {
@@ -148,47 +147,47 @@ export const issueStateEnum = {
     IN_PROGRESS: { description: "Issue is actively being worked on." },
     CLOSED: { description: "Issue has been resolved or closed." },
   },
-} satisfies GraphQLEnumOptions;
+});
 ```
 
-Register the definition in `IssueModule`. The builder follows fields, arguments, and union members from the current application's resolvers. List additional types in `types` when they are referenced by name or are otherwise unreachable, such as implementations of an interface.
+Pass the enum itself to `GraphQLModule.forFeature()` in `IssueModule`. The builder follows fields, arguments, and union members from the current application's resolvers. List additional types in `types` when they are referenced by name or are otherwise unreachable, such as implementations of an interface.
 
 ```typescript title="src/app/issue/issue.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
-import { issueStateEnum } from "./enums/issue-state.enum.js";
+import { IssueState } from "./enums/issue-state.enum.js";
 
 @Module({
-  imports: [GraphQLModule.forFeature({ enums: [issueStateEnum] })],
+  imports: [GraphQLModule.forFeature({ enums: [IssueState] })],
 })
 export class IssueModule {}
 ```
 
-`enums` supplies definitions. An enum appears in the schema only when referenced or explicitly included in `types`. Register only the definitions required by enabled features.
+Describing an enum does not register it. Static registrations accept only the enum itself. `GraphQLEnumOptions` accepts only `type` and `values` for dynamic contributions. The recommended ESLint rule `nest-boot/graphql-require-describe-enum-type` flags static configuration objects in source files and allows dynamic `values` contributions. An enum appears in the schema only when referenced or explicitly included in `types`. Register only the definitions required by enabled features.
+
+Keep the call in the enum file so Vite reloads the enum and its documentation together. `describeEnumType` returns `void` and rejects a second call on the same object. Reloading a separate documentation file could repeat the call on a cached enum.
 
 ### Dynamic enums
 
-Use one object as the reference for both `@Field(() => OwnerType)` and each module’s enum definition. Each module supplies its own `values` through `GraphQLModule.forFeature()`. The schema builder merges contributions for that reference within the current application, including in Nest preview.
+Call `createDynamicEnumType` once at the top level of the enum file with the name, description and optional directives. Export the returned reference and import it for both `@Field(() => OwnerType)` and each module’s `{ type: OwnerType, values }` contribution. Each call creates a distinct reference. The schema builder merges contributions for the same reference within the current application, including in Nest preview.
 
-Member descriptions in `GraphQLEnumValueConfigMap` are optional. Identical members are deduplicated. Schema generation fails if names, descriptions or directives disagree, a member has conflicting definitions, or different members map to the same internal value.
+Member descriptions in `GraphQLEnumValueConfigMap` are optional. Identical members are deduplicated. Schema generation fails if a member has conflicting definitions or different members map to the same internal value.
 
 ```typescript
-import { GraphQLModule } from "@nest-boot/graphql";
+import { createDynamicEnumType, GraphQLModule } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
 
-export const OwnerType = Object.freeze<Record<string, string>>({});
-const ownerEnum = {
-  type: OwnerType,
+export const OwnerType = createDynamicEnumType({
   name: "OwnerType",
   description: "Resources that can own a record.",
-};
+});
 
 @Module({
   imports: [
     GraphQLModule.forFeature({
       enums: [
         {
-          ...ownerEnum,
+          type: OwnerType,
           values: { ISSUE: { value: "Issue", description: "An issue." } },
         },
       ],
@@ -200,7 +199,7 @@ export class IssueModule {}
 @Module({
   imports: [
     GraphQLModule.forFeature({
-      enums: [{ ...ownerEnum, values: { PROJECT: { value: "Project" } } }],
+      enums: [{ type: OwnerType, values: { PROJECT: { value: "Project" } } }],
     }),
   ],
 })

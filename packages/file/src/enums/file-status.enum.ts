@@ -1,4 +1,4 @@
-import type { GraphQLEnumOptions } from "@nest-boot/graphql";
+import { describeEnumType } from "@nest-boot/graphql";
 
 /** Lifecycle of a managed object. Only ready files have a downloadable URL. */
 export enum FileStatus {
@@ -9,9 +9,7 @@ export enum FileStatus {
   DELETING = "deleting",
 }
 
-/** GraphQL documentation for FileStatus. */
-export const fileStatusEnum = {
-  type: FileStatus,
+describeEnumType(FileStatus, {
   name: "FileStatus",
   description:
     "Processing and storage lifecycle status of a managed file. Only `READY` files expose a downloadable `url`.",
@@ -35,4 +33,4 @@ export const fileStatusEnum = {
         "File has been marked for deletion and is awaiting background object-storage cleanup.",
     },
   },
-} satisfies GraphQLEnumOptions;
+});

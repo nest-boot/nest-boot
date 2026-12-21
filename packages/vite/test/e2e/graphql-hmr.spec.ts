@@ -8,12 +8,37 @@ import { createViteProject } from "../fixtures/vite-project.fixture.js";
 
 const createGraphQLProject = async () => {
   const root = await createViteProject();
+  const writePriority = (member: string, description: string) =>
+    writeFile(
+      join(root, "priority.enum.ts"),
+      `
+      import { describeEnumType } from "@nest-boot/graphql";
+      export enum Priority { ${member} = "current" }
+      describeEnumType(Priority, {
+        name: "Priority",
+        description: "Widget priority.",
+        valuesMap: { ${member}: { description: "${description}" } },
+      });
+    `,
+    );
+  const writeStatus = (description: string) =>
+    writeFile(
+      join(root, "status.enum.ts"),
+      `
+      import { createDynamicEnumType } from "@nest-boot/graphql";
+      export const Status = createDynamicEnumType({
+        name: "Status",
+        description: "${description}",
+      });
+    `,
+    );
   const writeModel = (field: string, status: string, archive = true) =>
     writeFile(
       join(root, "model.ts"),
       `
       import { Field, ObjectType } from "@nest-boot/graphql";
-      import { Status } from "./state.js";
+      import { Priority } from "./priority.enum.js";
+      import { Status } from "./status.enum.js";
       export const archiveEnabled = ${String(archive)};
       export const statuses = { ${status}: { value: "current", description: "Current status." } };
 
@@ -24,6 +49,9 @@ const createGraphQLProject = async () => {
 
         @Field(() => Status, { description: "Widget status." })
         status = "current";
+
+        @Field(() => Priority, { description: "Widget priority." })
+        priority = "current";
       }
     `,
     );
@@ -51,7 +79,6 @@ const createGraphQLProject = async () => {
   await writeFile(
     join(root, "state.ts"),
     `
-    export const Status = Object.freeze<Record<string, string>>({});
     export const events: string[] = [];
   `,
   );
@@ -63,16 +90,17 @@ const createGraphQLProject = async () => {
     import { GraphQLModule, createDynamicResolver } from "@nest-boot/graphql";
     import { WidgetResolver } from "./resolver.js";
     import { archiveEnabled, statuses } from "./model.js";
-    import { events, Status } from "./state.js";
+    import { Priority } from "./priority.enum.js";
+    import { events } from "./state.js";
+    import { Status } from "./status.enum.js";
 
-    const status = { type: Status, name: "Status", description: "Widget status." };
     @Module({
       imports: [
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
         ...(archiveEnabled ? [
-          GraphQLModule.forFeature({ enums: [{ ...status, values: { ARCHIVED: {} } }] }),
+          GraphQLModule.forFeature({ enums: [{ type: Status, values: { ARCHIVED: {} } }] }),
         ] : []),
-        GraphQLModule.forFeature({ enums: [{ ...status, values: statuses }] }),
+        GraphQLModule.forFeature({ enums: [Priority, { type: Status, values: statuses }] }),
       ],
       providers: [createDynamicResolver(WidgetResolver, [SetMetadata("fixture", true)])],
     })
@@ -86,14 +114,17 @@ const createGraphQLProject = async () => {
     }
   `,
   );
+  await writePriority("LOW", "Low priority.");
+  await writeStatus("Widget status.");
   await writeModel("title", "DRAFT");
   await writeResolver("widget", "label");
 
-  return { root, writeResolver, writeModel };
+  return { root, writeResolver, writeModel, writePriority, writeStatus };
 };
 
-it("rebuilds the live GraphQL schema when Vite reloads a resolver or model", async () => {
-  const { root, writeResolver, writeModel } = await createGraphQLProject();
+it("rebuilds the live GraphQL schema when Vite reloads a resolver, model or enum", async () => {
+  const { root, writeResolver, writeModel, writePriority, writeStatus } =
+    await createGraphQLProject();
   const server = await createServer({
     root,
     configFile: false,
@@ -151,6 +182,9 @@ it("rebuilds the live GraphQL schema when Vite reloads a resolver or model", asy
     expect(await query(original)).toEqual(first);
     await expectStatuses("ARCHIVED", "DRAFT");
 
+    const loadPriority = async () =>
+      (await server.ssrLoadModule("/priority.enum.ts")).Priority;
+    const originalPriority = await loadPriority();
     expect(events).toEqual(["init"]);
 
     await writeResolver("item", "caption");
@@ -193,6 +227,40 @@ it("rebuilds the live GraphQL schema when Vite reloads a resolver or model", asy
     await expect.poll(() => query(original), reload).toEqual(first);
     await expectMissing(renamed, "item");
     await expectStatuses("ARCHIVED", "DRAFT");
+
+    const status = () =>
+      query('{ widget { status } __type(name: "Status") { description } }');
+    const expectedStatus = (description: string) => ({
+      data: { widget: { status: "DRAFT" }, __type: { description } },
+    });
+    expect(await status()).toEqual(expectedStatus("Widget status."));
+    await writeStatus("Updated widget status.");
+    await expect
+      .poll(status, reload)
+      .toEqual(expectedStatus("Updated widget status."));
+    await expectStatuses("ARCHIVED", "DRAFT");
+
+    expect(await loadPriority()).toBe(originalPriority);
+    const priority = () =>
+      query(
+        '{ widget { priority } __type(name: "Priority") { enumValues { name description } } }',
+      );
+    const expected = (name: string, description: string) => ({
+      data: {
+        widget: { priority: name },
+        __type: { enumValues: [{ name, description }] },
+      },
+    });
+    expect(await priority()).toEqual(expected("LOW", "Low priority."));
+    await writePriority("LOW", "Can wait.");
+    await expect.poll(priority, reload).toEqual(expected("LOW", "Can wait."));
+    expect(await loadPriority()).not.toBe(originalPriority);
+    await writePriority("HIGH", "Urgent.");
+    await expect.poll(priority, reload).toEqual(expected("HIGH", "Urgent."));
+    await writePriority("LOW", "Low priority.");
+    await expect
+      .poll(priority, reload)
+      .toEqual(expected("LOW", "Low priority."));
   } finally {
     await server.close();
   }

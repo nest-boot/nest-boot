@@ -3,14 +3,14 @@ import { GraphQLModule } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
 
 import { ConnectionManager } from "./connection.manager.js";
-import { countPrecisionEnum } from "./enums/count-precision.enum.js";
-import { orderDirectionEnum } from "./enums/order-direction.enum.js";
+import { CountPrecision } from "./enums/count-precision.enum.js";
+import { OrderDirection } from "./enums/order-direction.enum.js";
 
 /** Singleton core module hosting {@link ConnectionManager}. */
 @Module({
   imports: [
     GraphQLModule.forFeature({
-      enums: [countPrecisionEnum, orderDirectionEnum],
+      enums: [CountPrecision, OrderDirection],
     }),
     DatabaseModule,
   ],

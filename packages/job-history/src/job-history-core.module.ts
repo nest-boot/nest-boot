@@ -11,7 +11,7 @@ import { Module } from "@nestjs/common";
 import { DiscoveryModule } from "@nestjs/core";
 
 import { Job } from "./entities/job.entity.js";
-import { jobStatusEnum } from "./enums/job-status.enum.js";
+import { JobStatus } from "./enums/job-status.enum.js";
 import { JOB_HISTORY_OPTIONS } from "./job-history.constants.js";
 import { CleanupJob } from "./jobs/cleanup.job.js";
 import { SyncJob } from "./jobs/sync.job.js";
@@ -26,7 +26,7 @@ import { JobVisibilityService } from "./services/job-visibility.service.js";
 /** Singleton core module hosting job queue, processor, and service. */
 @Module({
   imports: [
-    GraphQLModule.forFeature({ enums: [jobStatusEnum] }),
+    GraphQLModule.forFeature({ enums: [JobStatus] }),
     DiscoveryModule,
     QueueModule,
     AuthModule,
