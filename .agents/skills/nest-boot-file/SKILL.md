@@ -1,6 +1,6 @@
 ---
 name: nest-boot-file
-description: Manage database-backed user and workspace files, staged direct-to-S3 uploads, tracked FileReference ownership, JWT-signed download redirects, and Markdown embedded images with @nest-boot/file in Nest Boot v8. Use when configuring FileModule.forRoot / forRootAsync (fileRedirectController, temporaryFileUploadResolver), enabling UserFileModule / WorkspaceFileModule and their .forFeature([Owner]) registrations, calling createTemporaryFileUploads / createWorkspaceFile / createUserFile, streaming server uploads via uploadWorkspaceFile / importWorkspaceFile, maintaining FileReference rows with replaceFileReferences, rewriting Markdown image URLs, or running file and schedule cleanup workers.
+description: Manage database-backed user and workspace files, staged direct-to-S3 uploads, business attachment tables, JWT-signed download redirects, and Markdown embedded images with @nest-boot/file in Nest Boot v8. Use when configuring FileModule.forRoot / forRootAsync (fileRedirectController, temporaryFileUploadResolver), enabling UserFileModule / WorkspaceFileModule and registering reference entities with FileModule.forFeature, calling createTemporaryFileUploads / createWorkspaceFile / createUserFile, streaming server uploads via uploadWorkspaceFile / importWorkspaceFile, synchronizing attachments with MikroORM, rewriting Markdown image URLs, or running file and schedule cleanup workers.
 ---
 
 # Nest Boot file uploads and references
@@ -9,9 +9,9 @@ description: Manage database-backed user and workspace files, staged direct-to-S
 
 Configure `FileModule` once. Pass `fileRedirectController` and `temporaryFileUploadResolver` at registration time because Nest scans their decorators before `useFactory` runs. Resolve storage, redirect, upload and queue options in the factory.
 
-Register owners in the domain with `WorkspaceFileModule.forFeature([Document])` or `UserFileModule.forFeature([Owner])`. This wires reference foreign keys and the scoped service. Service-only consumers import the static scope module.
+Register concrete reference entities in the domain with `FileModule.forFeature([DocumentFile])`. This re-exports the scoped service. Service-only consumers import the static scope module.
 
-Compose the matching file reference mixin for paginated reads. If a plain base interrupts GraphQL inheritance, explicitly implement `HasWorkspaceFileReferences` or `HasUserFileReferences`. Include the scope's owner resolver when generating SDL directly so pagination arguments appear.
+To paginate attachments, implement `HasWorkspaceFileReferences` or `HasUserFileReferences` and define the resolver in the domain. Authorize the parent and pass a file ID subquery to the scoped file service.
 
 ## Upload and promote
 
@@ -21,7 +21,11 @@ Compose the matching file reference mixin for paginated reads. If a plain base i
 
 ## Keep references consistent
 
-Persist unsigned file addresses in Markdown. Strip token query strings and retain the file ID. Inside the owner write transaction, lock and verify the scoped file rows, then call `replaceFileReferences(em, owner, fileIds)` with the complete set. Soft deletion keeps references until hard deletion.
+Declare a business attachment entity extending `mixinWorkspaceFile(BaseEntity)` or `mixinUserFile(BaseEntity)`. Add a named relationship such as `@WorkspaceManyToOne(() => Post, { deleteRule: "cascade" }) post!: Ref<Post>`. Use `@Unique({ properties: ["post"] })` for a cover or `@Unique({ properties: ["post", "file"] })` for distinct images. Compose `mixinPosition` for ordered collections. Generate migrations for registration changes.
+
+Save unsigned paths. In the same transaction, authorize and lock the record for editing, verify scoped files, and use the business repositories to add missing links and remove stale ones. The example uses `FileMarkdownService.persist` and `FileMarkdownService.sync`. Omitted fields leave links intact. Soft deletion keeps references until hard deletion.
+
+Domain code controls owner timestamps. Removing the last link keeps the file in the library. Delete files explicitly through the scoped service. Query `em.find(FileUsage, { fileId: { $in: ids } })` for counts and treat missing IDs as zero.
 
 Use `fileService.missingFileUrl` for deleted images. Sign links in `@ResolveField` after checking read permission. Ensure the public redirect route matches the deployed prefix and proxy. The redirect verifies the token and issues a short-lived S3 URL.
 

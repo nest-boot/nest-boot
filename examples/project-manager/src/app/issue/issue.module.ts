@@ -2,7 +2,7 @@ import { AuthModule } from '@nest-boot/auth';
 import { CustomFieldModule } from '@nest-boot/custom-field';
 import { CustomViewModule } from '@nest-boot/custom-view';
 import { DatabaseModule } from '@nest-boot/database';
-import { WorkspaceFileModule } from '@nest-boot/file';
+import { FileModule } from '@nest-boot/file';
 import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { ScheduleModule } from '@nest-boot/schedule';
@@ -14,6 +14,7 @@ import { ProjectModule } from '@/app/project/project.module.js';
 
 import { IssueConnection } from './dtos/issue.connection.js';
 import { Issue } from './entities/issue.entity.js';
+import { IssueFile } from './entities/issue-file.entity.js';
 import { issueRelationTypeEnum } from './enums/issue-relation-type.enum.js';
 import { IssueRepository } from './repositories/issue.repository.js';
 import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
@@ -67,7 +68,7 @@ const tools = [
     DatabaseModule,
     CustomFieldModule.forFeature([Issue]),
     CustomViewModule.forFeature([IssueConnection]),
-    WorkspaceFileModule.forFeature([Issue]),
+    FileModule.forFeature([IssueFile]),
     AuthModule,
     FileMarkdownModule,
     GraphQLConnectionModule,

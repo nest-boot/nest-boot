@@ -8,8 +8,8 @@ import { Issue } from '@/app/issue/entities/issue.entity.js';
 import { IssueLabel } from './issue-label.entity.js';
 
 @Entity({ tableName: 'issue_label' })
-@Unique({ properties: ['issue', 'label'] })
-@Index({ properties: ['label'] })
+@Unique({ properties: ['issue', 'workspace', 'label'] })
+@Index({ properties: ['label', 'workspace'] })
 export class IssueLabelAssignment extends mixinWorkspace(BaseEntity) {
   @WorkspaceManyToOne(() => Issue, {
     foreignKeyName: 'issue_label_workspace_issue_foreign',

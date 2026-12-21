@@ -40,26 +40,26 @@ npx skills add https://github.com/nest-boot/nest-boot \
 
 ## 官方 Skills 目录
 
-| Skill                           | 对应文档                                                                    | 覆盖范围                                                                                                                                |
-| ------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `nest-boot-module-design` | [Vite](/docs/vite)、[架构](/docs/architecture)、[工程工具](/docs/tooling) | 应用初始化、服务端构建、模块边界、`ConfigModule` 和 `nb` CLI |
-| `nest-boot-database`            | [数据库持久化](/docs/database)                                              | `@nest-boot/database`、`@nest-boot/database-crypt`、UUIDv7 `BaseEntity`、`Ref<T>`、`EntityRepository`、Mixin 与 `nb database` CLI       |
-| `nest-boot-row-level-security`  | [数据库持久化](/docs/database)、[CASL 授权与 RLS](/docs/auth/authorization) | MikroORM 7.2 原生 PostgreSQL/PGlite RLS 策略、`app.auth.*` 会话变量、`mixinWorkspace` 与后台任务作用域 fork                             |
-| `nest-boot-auth`                | [认证与授权](/docs/auth)                                                    | Better Auth、多工作区与邀请、三级 API Key（`UserApiKey`、`WorkspaceApiKey`、`SystemApiKey`）与 CASL                                     |
-| `nest-boot-validator`           | [数据校验](/docs/validator)                                                 | Zod v4 `@ZodField`、`@ZodObject`、`.nullish()` 可空输入规范、`ZodPartialType` 与 `toZodSchema`                                          |
-| `nest-boot-graphql`             | [GraphQL](/docs/graphql)、[GraphQL 游标分页](/docs/graphql-connection)      | `@nest-boot/graphql`、`graphql-require-description`、`snake_case` `ConnectionBuilder`、独立 `Count` 与成本预算                        |
-| `nest-boot-i18n` | [国际化](/docs/i18n) | 请求与后台任务的语言选择、共享语言文件、动态翻译键提取 |
-| `nest-boot-queue` | [消息队列](/docs/queue) | Job 定义、投递、处理及 Worker |
-| `nest-boot-job-history` | [任务历史](/docs/job-history) | 持久化任务进度、按归属查询、排查缺失记录 |
-| `nest-boot-schedule` | [定时任务](/docs/schedule) | Cron 和间隔调度、调度 Worker |
-| `nest-boot-file`                | [文件存储与引用](/docs/file)                                                | S3 直传暂存（`createTemporaryFileUploads`）、`replaceFileReferences`、JWT 下载重定向与 Markdown 图片动态签名                            |
-| `nest-boot-custom-field`        | [动态自定义字段](/docs/custom-field)                                        | 工作区动态字段（16 种类型）、`readRoles` / `writeRoles` 子集约束与事务内 `applyValueChanges`                                            |
-| `nest-boot-mastra`              | [Mastra AI](/docs/mastra)                                                   | `BaseAgent`、`BaseTool`、`BaseStep`、`BaseWorkflow`、`@MastraAuthorize`、AI SDK v7 流式会话与 RLS 对话记忆                              |
-| `nest-boot-logger`              | [结构化日志](/docs/logger)                                                  | 瞬态 Pino `Logger`、`RequestContext` `logger.assign()` 与敏感请求头脱敏                                                                 |
-| `nest-boot-temporary-directory` | [请求级临时目录](/docs/temporary-directory)                                 | 请求级隔离临时目录生命周期与流式回调边界路径捕获                                                                                        |
-| `nest-boot-domain-renaming`     | [架构与工程规范](/docs/architecture)                                        | 跨源码、仓储、数据保留型迁移、RLS、GraphQL、队列与客户端 codegen 的安全重命名流程                                                       |
-| `nodejs-streaming`              | [文件存储与引用](/docs/file)                                                | 内存有界的 Node.js 与 Web Streams 管道、字节上限、串行重试与 `AbortSignal` 超时取消                                                     |
-| `nest-boot-maintainer`          | [工程规范与预设](/docs/tooling)                                             | 硬/软约束分层设计（Enforcement Pyramid）与 `nest-boot/nest-boot` 主仓 `packages/*`、`apps/docs/*`、`.agents/skills/*` 维护流程          |
+| Skill                           | 对应文档                                                                    | 覆盖范围                                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `nest-boot-module-design`       | [Vite](/docs/vite)、[架构](/docs/architecture)、[工程工具](/docs/tooling)   | 应用初始化、服务端构建、模块边界、`ConfigModule` 和 `nb` CLI                                                                      |
+| `nest-boot-database`            | [数据库持久化](/docs/database)                                              | `@nest-boot/database`、`@nest-boot/database-crypt`、UUIDv7 `BaseEntity`、`Ref<T>`、`EntityRepository`、Mixin 与 `nb database` CLI |
+| `nest-boot-row-level-security`  | [数据库持久化](/docs/database)、[CASL 授权与 RLS](/docs/auth/authorization) | MikroORM 7.2 原生 PostgreSQL/PGlite RLS 策略、`app.auth.*` 会话变量、`mixinWorkspace` 与后台任务作用域 fork                       |
+| `nest-boot-auth`                | [认证与授权](/docs/auth)                                                    | Better Auth、多工作区与邀请、三级 API Key（`UserApiKey`、`WorkspaceApiKey`、`SystemApiKey`）与 CASL                               |
+| `nest-boot-validator`           | [数据校验](/docs/validator)                                                 | Zod v4 `@ZodField`、`@ZodObject`、`.nullish()` 可空输入规范、`ZodPartialType` 与 `toZodSchema`                                    |
+| `nest-boot-graphql`             | [GraphQL](/docs/graphql)、[GraphQL 游标分页](/docs/graphql-connection)      | `@nest-boot/graphql`、`graphql-require-description`、`snake_case` `ConnectionBuilder`、独立 `Count` 与成本预算                    |
+| `nest-boot-i18n`                | [国际化](/docs/i18n)                                                        | 请求与后台任务的语言选择、共享语言文件、动态翻译键提取                                                                            |
+| `nest-boot-queue`               | [消息队列](/docs/queue)                                                     | Job 定义、投递、处理及 Worker                                                                                                     |
+| `nest-boot-job-history`         | [任务历史](/docs/job-history)                                               | 持久化任务进度、按归属查询、排查缺失记录                                                                                          |
+| `nest-boot-schedule`            | [定时任务](/docs/schedule)                                                  | Cron 和间隔调度、调度 Worker                                                                                                      |
+| `nest-boot-file`                | [文件存储与引用](/docs/file)                                                | S3 直传暂存（`createTemporaryFileUploads`）、`FileModule.forFeature`、JWT 下载重定向与 Markdown 图片动态签名                      |
+| `nest-boot-custom-field`        | [动态自定义字段](/docs/custom-field)                                        | 工作区动态字段（16 种类型）、`readRoles` / `writeRoles` 子集约束与事务内 `applyValueChanges`                                      |
+| `nest-boot-mastra`              | [Mastra AI](/docs/mastra)                                                   | `BaseAgent`、`BaseTool`、`BaseStep`、`BaseWorkflow`、`@MastraAuthorize`、AI SDK v7 流式会话与 RLS 对话记忆                        |
+| `nest-boot-logger`              | [结构化日志](/docs/logger)                                                  | 瞬态 Pino `Logger`、`RequestContext` `logger.assign()` 与敏感请求头脱敏                                                           |
+| `nest-boot-temporary-directory` | [请求级临时目录](/docs/temporary-directory)                                 | 请求级隔离临时目录生命周期与流式回调边界路径捕获                                                                                  |
+| `nest-boot-domain-renaming`     | [架构与工程规范](/docs/architecture)                                        | 跨源码、仓储、数据保留型迁移、RLS、GraphQL、队列与客户端 codegen 的安全重命名流程                                                 |
+| `nodejs-streaming`              | [文件存储与引用](/docs/file)                                                | 内存有界的 Node.js 与 Web Streams 管道、字节上限、串行重试与 `AbortSignal` 超时取消                                               |
+| `nest-boot-maintainer`          | [工程规范与预设](/docs/tooling)                                             | 硬/软约束分层设计（Enforcement Pyramid）与 `nest-boot/nest-boot` 主仓 `packages/*`、`apps/docs/*`、`.agents/skills/*` 维护流程    |
 
 ## 面向 Agent 的在线纯 Markdown 接口
 

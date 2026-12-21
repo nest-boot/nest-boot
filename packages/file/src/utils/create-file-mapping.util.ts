@@ -1,19 +1,17 @@
-import type { EntityClass } from "@mikro-orm/core";
-
+import { FileUsage } from "../entities/file-usage.entity.js";
 import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
-import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
+import type { FileAttachmentEntity } from "../types/file-attachment-entity.type.js";
 import { createManagedFileMapping } from "./create-managed-file-mapping.util.js";
 
 /**
- * Creates independent ORM schemas for this registration, with cascading owner and file foreign keys.
- * @param owners - Entity classes registered by feature modules.
- * @param options - Enabled file ownership scopes.
- * @returns ORM entities and their post-discovery mapping for runtime and migration generation.
+ * @param references - Explicit reference classes, as in FileModule.forFeature.
+ * @param options - Enabled file scopes.
+ * @returns Standalone ORM mapping including the virtual usage entity.
  */
 export function createFileMapping(
-  owners: readonly EntityClass<FileReferenceOwner>[] = [],
+  references: readonly FileAttachmentEntity[] = [],
   options: FileMappingOptions = {},
 ) {
-  const mapping = createManagedFileMapping(owners, options);
-  return { ...mapping, entities: [...mapping.entities, ...new Set(owners)] };
+  const mapping = createManagedFileMapping(references, options);
+  return { ...mapping, entities: [...mapping.entities, FileUsage] };
 }

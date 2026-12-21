@@ -1,153 +1,55 @@
-import type { EntityMetadata, Platform } from "@mikro-orm/core";
-import { User, Workspace } from "@nest-boot/auth";
+import type {
+  EntityMetadata,
+  MetadataStorage,
+  Platform,
+} from "@mikro-orm/core";
 
-import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
-import { resolveOwnerMetadataScope } from "./resolve-owner-metadata-scope.util.js";
+import { File } from "../entities/file.entity.js";
+import { FileUsage } from "../entities/file-usage.entity.js";
+import type { FileAttachmentEntity } from "../types/file-attachment-entity.type.js";
 
 /**
- * Binds user/workspace access and usage checks to this connection's discovered SQL mappings.
- * @param file - File entity mapping.
- * @param reference - File reference entity mapping.
- * @param owners - Registered owner mappings.
- * @param platform - Database platform used to quote identifiers and values.
- * @param options - Enabled file ownership scopes.
- * @param options.user - Whether user-owned files are enabled.
- * @param options.workspace - Whether workspace-owned files are enabled.
+ * @param storage - Discovered metadata, including effective column and key types.
+ * @param platform - SQL quoting and schema helpers for this connection.
+ * @param references - Concrete attachment classes.
+ * @throws {TypeError} A registered file relation uses an unavailable scope.
  */
 export function configureFileMapping(
-  file: EntityMetadata,
-  reference: EntityMetadata,
-  owners: readonly EntityMetadata[],
+  storage: MetadataStorage,
   platform: Platform,
-  { user = true, workspace = true }: FileMappingOptions = {},
-): void {
-  const defaultSchema =
+  references: readonly FileAttachmentEntity[],
+) {
+  const schema =
     platform.getConfig().get("schema") ?? platform.getDefaultSchemaName();
-  const table = (meta: EntityMetadata) => {
-    const schema = meta.schema ?? defaultSchema;
-    return platform.quoteIdentifier(
-      schema ? `${schema}.${meta.tableName}` : meta.tableName,
-    );
-  };
+  const quote = (name: string) => platform.quoteIdentifier(name);
+  const table = (meta: EntityMetadata) =>
+    quote([meta.schema ?? schema, meta.tableName].filter(Boolean).join("."));
   const column = (meta: EntityMetadata, property: string) =>
-    platform.quoteIdentifier(meta.properties[property].fieldNames[0]);
-  const ref = platform.quoteIdentifier(reference.tableName);
-  const asset = platform.quoteIdentifier(file.tableName);
-  const target = reference.tableName === "target" ? "file_owner" : "target";
-  const fileId = column(reference, "file");
-  const refUser = user ? column(reference, "user") : undefined;
-  const refWorkspace = workspace ? column(reference, "workspace") : undefined;
-  const fileUser = user ? column(file, "user") : undefined;
-  const fileWorkspace = workspace ? column(file, "workspace") : undefined;
-
-  const userScope =
-    refUser && fileUser
-      ? {
-          refColumn: refUser,
-          fileColumn: fileUser,
-          guard: `${ref}.${refUser} is not null${refWorkspace ? ` and ${ref}.${refWorkspace} is null` : ""}`,
-        }
-      : undefined;
-
-  const workspaceScope =
-    refWorkspace && fileWorkspace
-      ? {
-          refColumn: refWorkspace,
-          fileColumn: fileWorkspace,
-          guard: `${ref}.${refWorkspace} is not null${refUser ? ` and ${ref}.${refUser} is null` : ""}`,
-        }
-      : undefined;
-
-  const requireUserScope = (className: string) => {
-    if (!userScope) {
-      throw new Error(
-        `File reference owner ${className} requires user file support`,
-      );
+    quote(meta.properties[property].fieldNames[0]);
+  const file = storage.get(File);
+  const usage = storage.get(FileUsage);
+  // Keep predicates on the native file_id type so each branch can use its index.
+  usage.properties.fileId.customType = file.properties.id.customType;
+  const parts: string[] = [];
+  for (const entity of references) {
+    const link = storage.get(entity);
+    if (!file.properties[entity.fileScope] || !link.properties.file) {
+      throw new TypeError(`Incompatible file scope for ${entity.name}`);
     }
-    return userScope;
-  };
-
-  const requireWorkspaceScope = (className: string) => {
-    if (!workspaceScope) {
-      throw new Error(
-        `File reference owner ${className} requires workspace file support`,
-      );
-    }
-    return workspaceScope;
-  };
-
-  const ownerChecks = owners.map((owner) => {
-    const ownerScope = resolveOwnerMetadataScope(owner);
-    let scopeCondition: string;
-    if (ownerScope === "workspace") {
-      const scope = requireWorkspaceScope(owner.className);
-      const ownerColumn =
-        owner.class === Workspace
-          ? column(owner, "id")
-          : column(owner, "workspace");
-      scopeCondition = `${scope.guard} and ${target}.${ownerColumn} = ${ref}.${scope.refColumn}`;
-    } else {
-      const scope = requireUserScope(owner.className);
-      const ownerColumn =
-        owner.class === User ? column(owner, "id") : column(owner, "user");
-      scopeCondition = `${scope.guard} and ${target}.${ownerColumn} = ${ref}.${scope.refColumn}`;
-    }
-
-    return `(${column(reference, "ownerType")} = ${platform.quoteValue(owner.tableName)} and exists (
-      select 1 from ${table(owner)} as ${target}
-      where ${target}.${column(owner, "id")} = ${ref}.${column(reference, "ownerId")}
-        and ${scopeCondition}
-    ))`;
-  });
-
-  const fileScopeChecks: string[] = [];
-  if (userScope) {
-    fileScopeChecks.push(
-      `(${userScope.guard} and ${asset}.${userScope.fileColumn} = ${ref}.${userScope.refColumn})`,
-    );
+    const fileColumn = column(link, "file");
+    link.policies.push({
+      name: "attachment_ready_file",
+      type: "restrictive",
+      roles: ["authenticated"],
+      using: "true",
+      check: `exists (select 1 from ${table(file)} as asset where asset.${column(file, "id")} = ${quote(link.tableName)}.${fileColumn} and asset.${column(file, "status")} = 'ready' for share of asset)`,
+    });
+    parts.push(`select ${fileColumn} as file_id from ${table(link)}`);
   }
-  if (workspaceScope) {
-    fileScopeChecks.push(
-      `(${workspaceScope.guard} and ${asset}.${workspaceScope.fileColumn} = ${ref}.${workspaceScope.refColumn})`,
-    );
-  }
-  const fileScopePredicate =
-    fileScopeChecks.length > 1
-      ? `(${fileScopeChecks.join(" or ")})`
-      : (fileScopeChecks[0] ?? "false");
-
-  reference.policies.push({
-    name: "file_reference_target_scope",
-    type: "restrictive",
-    roles: ["authenticated"],
-    using: "true",
-    check: `exists (
-      select 1 from ${table(file)}
-      where ${asset}.${column(file, "id")} = ${ref}.${fileId} and ${asset}.${column(file, "status")} = 'ready'
-        and ${fileScopePredicate}
-      for share of ${asset}
-    ) and (${ownerChecks.join(" or ") || "false"})`,
-  });
-
-  const usageChecks: string[] = [];
-  if (userScope) {
-    usageChecks.push(
-      `usage.${userScope.refColumn} = __FILE_ALIAS__.${userScope.fileColumn}`,
-    );
-  }
-  if (workspaceScope) {
-    usageChecks.push(
-      `usage.${workspaceScope.refColumn} = __FILE_ALIAS__.${workspaceScope.fileColumn}`,
-    );
-  }
-  const usageTemplate =
-    usageChecks.length > 1
-      ? `(${usageChecks.join(" or ")})`
-      : (usageChecks[0] ?? "false");
-
-  file.properties.isUsed.formula = (_columns, source) => `exists (
-    select 1 from ${table(reference)} as usage
-    where usage.${fileId} = ${source.alias}.${column(file, "id")}
-      and ${usageTemplate.replaceAll("__FILE_ALIAS__", source.alias)}
-  )`;
+  const source =
+    parts.sort().join(" union all ") ||
+    `select ${column(file, "id")} as file_id from ${table(file)} where false`;
+  usage.expression = `select refs.file_id, count(*)::integer as reference_count from (${source}) refs group by refs.file_id`;
+  file.properties.isUsed.formula = (_columns, origin) =>
+    `exists (select 1 from (${source}) refs where refs.file_id = ${origin.alias}.${column(file, "id")})`;
 }

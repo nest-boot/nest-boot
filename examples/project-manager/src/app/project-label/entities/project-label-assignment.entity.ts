@@ -8,8 +8,8 @@ import { Project } from '@/app/project/entities/project.entity.js';
 import { ProjectLabel } from './project-label.entity.js';
 
 @Entity()
-@Unique({ properties: ['project', 'label'] })
-@Index({ properties: ['label'] })
+@Unique({ properties: ['project', 'workspace', 'label'] })
+@Index({ properties: ['label', 'workspace'] })
 export class ProjectLabelAssignment extends mixinWorkspace(BaseEntity) {
   @WorkspaceManyToOne(() => Project, {
     foreignKeyName: 'project_label_assignment_workspace_project_foreign',

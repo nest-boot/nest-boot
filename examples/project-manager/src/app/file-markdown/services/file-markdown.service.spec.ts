@@ -14,6 +14,8 @@ import {
 import { Test, type TestingModule } from '@nestjs/testing';
 import { get } from 'lodash-es';
 
+import { CommentFileRepository } from '../repositories/comment-file.repository.js';
+import { IssueFileRepository } from '../repositories/issue-file.repository.js';
 import { FileMarkdownService } from './file-markdown.service.js';
 
 const storageKey = 'files/2026/11/26/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
@@ -46,7 +48,11 @@ beforeAll(async () => {
       FileModule.forRoot({ s3: { bucket: 'test', region: 'us-east-1' } }),
       WorkspaceFileModule,
     ],
-    providers: [FileMarkdownService],
+    providers: [
+      { provide: CommentFileRepository, useValue: {} },
+      { provide: IssueFileRepository, useValue: {} },
+      FileMarkdownService,
+    ],
   }).compile();
   files = moduleRef.get(FileService);
   workspaceFiles = moduleRef.get(WorkspaceFileService);

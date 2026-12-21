@@ -27,7 +27,7 @@
     "test:integration": "pnpm -r --filter './packages/**' --if-present test:integration",
     "test:e2e": "pnpm -r --filter './packages/**' --if-present test:e2e",
     "test:cov": "pnpm -r --filter './packages/**' --if-present test:cov",
-    "test:mutation": "turbo run test:mutation --filter='./packages/*' --concurrency=2",
+    "test:mutation": "turbo run test:mutation --filter='./packages/*' --filter=@nest-boot/example-project-manager --concurrency=2",
     "format": "prettier --write \"**/*.{ts,tsx,md}\" \"packages/*/tsconfig*.json\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,md}\" \"packages/*/tsconfig*.json\"",
     "lint": "turbo run lint",
