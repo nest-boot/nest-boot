@@ -5,8 +5,24 @@ import { EntityManager } from "@mikro-orm/core";
 import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 
+import { Repository } from "../../src/decorators/repository.decorator.js";
 import { EntityRepository } from "../../src/repositories/entity.repository.js";
 import { TestEntity } from "../entities/test.entity.js";
+
+@Repository(TestEntity)
+class TestEntityRepository extends EntityRepository<TestEntity> {
+  readonly loadLabel = this.createLoader<string, string | null>(
+    async (em, ids, schema) => {
+      const rows = await em.find(
+        TestEntity,
+        { id: { $in: ids } },
+        { fields: ["id", "label"], schema, disableIdentityMap: true },
+      );
+      const labels = new Map(rows.map((row) => [row.id, row.label]));
+      return ids.map((key) => labels.get(key) ?? null);
+    },
+  );
+}
 
 const session = (label: string) => ({
   role: "reader",
@@ -72,6 +88,21 @@ describe("Repository database session boundaries", () => {
     ]);
   });
 
+  it("keeps custom batches separate from entity reads and uses the schema captured per call", async () => {
+    const em = orm.em.fork();
+    const repo = new TestEntityRepository(em, TestEntity);
+    const find = vi.spyOn(em, "find");
+    const original = repo.loadLabel(id);
+    const duplicate = repo.loadLabel(id);
+    const entity = repo.load(id);
+    em.schema = "tenant";
+    await expect(
+      Promise.all([original, duplicate, repo.loadLabel(id)]),
+    ).resolves.toEqual(["visible", "visible", "tenant"]);
+    expect((await entity)?.label).toBe("visible");
+    expect(find).toHaveBeenCalledTimes(3);
+  });
+
   it("honors active ORM filters when an entity is already managed without an RLS session", async () => {
     const em = orm.em.fork();
     const repo = new EntityRepository(em, TestEntity);
@@ -112,8 +143,12 @@ describe("Repository database session boundaries", () => {
             session: session("hidden"),
           });
           ctx.set(EntityManager, em);
-          const repo = new EntityRepository(orm.em, TestEntity);
-          const pending = [repo.load(id), repo.loadBy("label", "visible")];
+          const repo = new TestEntityRepository(orm.em, TestEntity);
+          const pending = [
+            repo.load(id),
+            repo.loadBy("label", "visible"),
+            repo.loadLabel(id),
+          ];
           if (change === "session") {
             em.setSessionContext(session("visible"));
           } else {
@@ -122,13 +157,18 @@ describe("Repository database session boundaries", () => {
               em.fork({ useContext: true, session: session("visible") }),
             );
           }
-          const current = [repo.load(id), repo.loadBy("label", "visible")];
+          const current = [
+            repo.load(id),
+            repo.loadBy("label", "visible"),
+            repo.loadLabel(id),
+          ] as const;
           await Promise.all(
             pending.map((read) =>
               expect(read).rejects.toThrow(/context changed/i),
             ),
           );
-          const [first, second] = await Promise.all(current);
+          const [first, second, label] = await Promise.all(current);
+          expect(label).toBe("visible");
           expect(first?.id).toBe(id);
           expect(second).toBe(first);
         },
@@ -137,16 +177,34 @@ describe("Repository database session boundaries", () => {
     },
   );
 
-  it("keeps direct reads isolated when the identity map is disabled", async () => {
+  it("rejects stale batches and batches new reads with the identity map globally disabled", async () => {
     const previous = orm.config.get("disableIdentityMap");
     orm.config.set("disableIdentityMap", true);
     try {
       const em = orm.em.fork({ session: session("hidden") });
-      const repo = new EntityRepository(em, TestEntity);
-      const pending = [repo.load(id), repo.loadBy("label", "visible")];
+      const repo = new TestEntityRepository(em, TestEntity);
+      const find = vi.spyOn(em, "find");
+      const pending = [
+        repo.load(id),
+        repo.loadBy("label", "visible"),
+        repo.loadLabel(id),
+      ];
       em.setSessionContext(session("visible"));
-      await expect(Promise.all(pending)).resolves.toEqual([null, null]);
-      expect((await repo.load(id))?.id).toBe(id);
+      await Promise.all(
+        pending.map((read) => expect(read).rejects.toThrow(/context changed/i)),
+      );
+      expect(find).not.toHaveBeenCalled();
+      const [first, second, label, duplicate] = await Promise.all([
+        repo.load(id),
+        repo.loadBy("id", id),
+        repo.loadLabel(id),
+        repo.loadLabel(id),
+      ]);
+      expect(first?.id).toBe(id);
+      expect(second).toBe(first);
+      expect([label, duplicate]).toEqual(["visible", "visible"]);
+      expect(find).toHaveBeenCalledTimes(2);
+      expect(em.getUnitOfWork().getIdentityMap().keys()).toHaveLength(0);
     } finally {
       orm.config.set("disableIdentityMap", previous);
     }

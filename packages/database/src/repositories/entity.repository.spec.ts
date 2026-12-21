@@ -228,7 +228,7 @@ describe("EntityRepository", () => {
         expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
           TestEntity,
           { id: { $in: unique } },
-          { limit: unique.length },
+          { limit: unique.length, disableIdentityMap: false, refresh: false },
         );
       }),
     );
@@ -256,7 +256,7 @@ describe("EntityRepository", () => {
     expect(mocks.find).toHaveBeenCalledWith(
       TestEntity,
       { id: { $in: [upper.id, lower.id, decimal.id, empty.id] } },
-      { limit: 4 },
+      { limit: 4, disableIdentityMap: false, refresh: false },
     );
   });
 
@@ -332,19 +332,23 @@ describe("EntityRepository", () => {
     await expect(repository.load(wrongEntity)).rejects.toThrow(ValidationError);
   });
 
-  it("starts ID reads immediately when the identity map is disabled", async () => {
+  it("batches implicit and explicit detached ID reads when the identity map is globally disabled", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     mocks.config.get.mockImplementation((key) => key === "disableIdentityMap");
-    const entity = createEntity(ID_1, { name: "direct" });
-    mocks.find.mockResolvedValue([entity]);
+    const first = createEntity(ID_1);
+    const second = createEntity(ID_2);
+    mocks.find.mockResolvedValue([second, first]);
     const repository = new EntityRepository(em, TestEntity);
-    const read = repository.load(ID_1);
+    const rows = await Promise.all([
+      repository.load(ID_1),
+      repository.loadBy("id", ID_2, { disableIdentityMap: true }),
+    ]);
+    expect(rows).toEqual([first, second]);
     expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
       TestEntity,
-      { id: { $in: [ID_1] } },
-      { limit: 1 },
+      { id: { $in: [ID_1, ID_2] } },
+      { limit: 2, disableIdentityMap: true, refresh: false },
     );
-    await expect(read).resolves.toBe(entity);
   });
 
   it("supports custom failHandler in loadOrFail and keeps NotFoundException fallback when failHandler is undefined", async () => {
@@ -460,7 +464,7 @@ describe("EntityRepository", () => {
     expect(mocks.find).toHaveBeenCalledWith(
       TestEntity,
       { id: { $in: [ID_1, ID_2] } },
-      { limit: 2 },
+      { limit: 2, disableIdentityMap: false, refresh: false },
     );
   });
 
