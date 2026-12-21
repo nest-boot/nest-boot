@@ -36,6 +36,7 @@ export { nullOnInvalidId } from "./utils/null-on-invalid-id.util.js";
 export { onFullTextCreate } from "./utils/on-full-text-create.util.js";
 export { onFullTextUpdate } from "./utils/on-full-text-update.util.js";
 export { primaryKeySql } from "./utils/primary-key-sql.util.js";
+export { toSearchableText } from "./utils/to-searchable-text.util.js";
 export { tokenizer } from "./utils/tokenizer.util.js";
 export { whenChanged } from "./utils/when-changed.util.js";
 export type { EntityName, MaybePromise } from "@mikro-orm/core";
