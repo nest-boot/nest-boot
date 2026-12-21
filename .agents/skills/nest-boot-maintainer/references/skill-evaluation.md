@@ -11,5 +11,5 @@
 
 - Split by distinct tasks and completion criteria. Update directory names, frontmatter, evals, cross-links, and `AGENTS.md` routing together. Document the old-to-new mapping outside the generated README table.
 - Check the consumer's installed names and CLI version. Test the relevant commands in a disposable copy first. An update can leave retired skills installed.
-- After confirming the merge on `main`, sync only authorized consumer projects. Preserve local edits, remove retired names, and install each replacement using the project's installation mode. For universal copies, use `npx skills remove <old>` and `npx skills add https://github.com/nest-boot/nest-boot --skill <new> --agent universal --copy`.
+- After confirming the merge on `main`, sync only authorized consumer projects. Preserve local edits. If the split retains the original name, update it in place and add the new skill. Use `npx skills remove <retired-name>` only for discontinued names. For universal copies, run `npx skills add https://github.com/nest-boot/nest-boot --skill <name> --agent universal --copy` for each current name.
 - Compare installed files with the merged source, verify `skills-lock.json` and removal of obsolete entries, then rerun the affected prompts to check for missing or competing triggers.

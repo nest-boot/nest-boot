@@ -12,7 +12,8 @@ Check the host's package versions, TypeScript and ESLint presets before scaffold
 ## Domain ownership
 
 - Give each domain a module under `src/app/`. Register shared infrastructure once in `AppModule`. Import static modules where their providers are needed. Use `forFeature` for domain contributions and a typed `useFactory` when root options depend on injected services.
-- Keep transport mapping at the entry point. Put authorization and transaction boundaries in the service that owns the operation. When a service grows, split by independent workflows such as ordering and lifecycle. Keep SQL and locking with the entity's repository. Extract pure calculations separately.
+- Keep transport mapping at the entry point. Split oversized services by workflow into `@Injectable()` providers in `services/`. Each owns authorization, transactions and ordinary ORM calls. Put raw SQL and locks on an `EntityRepository<T>` subclass. Keep `utils/*.util.ts` pure.
+- Co-locate `*.service.spec.ts` with each service. Put database or HTTP end-to-end tests in `test/e2e/*.spec.ts`.
 - Use a runtime class for decorated inputs and a shared domain enum for persisted and public values.
 - For a configurable package, let a singleton core own shared state. Use `ConfigurableModuleBuilder` with `.build({})` only when empty options are valid. Register middleware in the module constructor.
 - Order HTTP middleware by class and request-context middleware by unique name using `before` and `after`. Import the target modules because missing targets are ignored.
@@ -21,7 +22,7 @@ Check the host's package versions, TypeScript and ESLint presets before scaffold
 
 - Share `AppModule` across HTTP and `CommandFactory.run(AppModule)`. Add CLI-only imports through `CommandFactory.run([AppModule, ReplModule])` for `nb repl` and `DatabaseModule.forFeature({ migrations })` for migrations.
 - Import `ConfigModule` for injected `ConfigService`. Standalone scripts can use its static getters. Use `isDebug` for diagnostics and `isProduction` for deployment defaults.
-- Fix schema metadata at startup. [Contribute enums](../nest-boot-graphql/references/inputs-enums-and-relations.md) per application. Register the original resolver by default. If a registration requires extra decorators, decorate a subclass before scanning. Let a guard evaluate request-specific policies.
+- Fix schema metadata at startup. [Contribute enum members](../nest-boot-graphql/references/inputs-enums-and-relations.md) per application with optional descriptions. Check for collisions at schema build time. Register the original resolver unless extra decorators require a subclass before scanning. Inject workspace policy into a fixed guard for request-time decisions.
 - Keep loaders and transactions in their own scopes. Close streams and connections when their owner shuts down. For isolation tests, compile two applications with different features in one process. See [testing](../nest-boot-testing/SKILL.md).
 
 ## References

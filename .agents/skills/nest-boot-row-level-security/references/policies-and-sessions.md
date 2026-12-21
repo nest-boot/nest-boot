@@ -2,7 +2,7 @@
 
 ## 1. Initial HTTP database session
 
-`AuthModule` registers `"auth-session"` before `"database"`. The first HTTP fork uses `anonymous` and empty `app.auth.*` and `app.selected.workspace.id` settings. Auth owns those values even when a workspace header or cookie is present. Authentication and revocation preserve unrelated application variables.
+`AuthModule` registers `"auth-session"` before `"database"` and calls `DatabaseSession.add()` with the initial HTTP session. The first HTTP fork uses `anonymous` and empty `app.auth.*` and `app.selected.workspace.id` settings. Auth owns those values even when a workspace header or cookie is present. Authentication and revocation preserve unrelated application variables.
 
 Use a distinct name per feature. Registering a name twice replaces the earlier handler. Import `RequestContextModule` in the feature module and register middleware in its constructor. `DatabaseModule.forFeature()` has no `session` option.
 

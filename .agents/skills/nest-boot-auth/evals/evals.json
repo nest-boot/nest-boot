@@ -3,8 +3,8 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "我们要在 Nest Boot v8 项目里启用工作区（Workspace）、管理员后台以及个人/工作区/系统三级 API Key，并用 CASL 控制 Issue 的读写和定义级管理权限（issue:manage）。请给出 AuthModule 配置、Service 鉴权写法以及三级 API Key 在 permissions 为空数组时的权限差异。",
-      "expected_output": "Configures AuthModule.forRootAsync with admin, workspace, and apiKey.{user,workspace,system} enabled plus buildAbility, pairs @PreAuthorize / authorize / authorizeUnrestricted in Services, and explains that empty permissions: [] inherits owner permissions on UserApiKey/WorkspaceApiKey but grants zero permissions on SystemApiKey.",
+      "prompt": "我们要在 Nest Boot v8 项目里启用工作区（Workspace）、管理员后台以及个人/工作区/系统三级 API Key，并用 CASL 控制 Issue 的读写和定义级管理权限（issue:manage）。请给出 AuthModule 配置、Service 鉴权写法以及三级 API Key 在 permissions 为空数组时的权限差异。撤销后还能修改或删除单个 Key 吗？",
+      "expected_output": "Configures AuthModule.forRootAsync with admin, workspace, and apiKey.{user,workspace,system} enabled plus buildAbility, pairs @PreAuthorize / authorize / authorizeUnrestricted in Services, and explains that empty permissions: [] inherits owner permissions on UserApiKey/WorkspaceApiKey but grants zero permissions on SystemApiKey. Covers permanent, read-only revocation via revokedAt and the absence of individual deletion.",
       "files": [],
       "expectations": [
         "Configures AuthModule.forRootAsync with features: { admin: { enabled: true }, workspace: { enabled: true }, apiKey: { user: { enabled: true }, workspace: { enabled: true }, system: { enabled: true } } } at registration, declares roles under features, and returns buildAbility from useFactory",

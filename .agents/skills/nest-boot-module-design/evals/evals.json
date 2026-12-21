@@ -7,7 +7,7 @@
       "expected_output": "A src/app/billing/ layout matching @nest-boot/eslint/app role directories, direct singleton module imports without @Global() wrappers, Zod validation via @nest-boot/validator, and @Repository(Invoice) registered in the module providers with DatabaseModule imported.",
       "files": [],
       "expectations": [
-        "Places files under src/app/billing/ with entities/invoice.entity.ts, repositories/invoice.repository.ts, services/invoice.service.ts, resolvers/invoice.resolver.ts, dtos/create-invoice.input.ts, enums/invoice-status.enum.ts, and schedulers/overdue-invoice.scheduler.ts",
+        "Places files under src/app/billing/ with entities/invoice.entity.ts, repositories/invoice.repository.ts, services/invoice.service.ts, resolvers/invoice.resolver.ts, dtos/create-invoice.input.ts, enums/invoice-status.enum.ts, and a schedulers/*.scheduler.ts for overdue invoices",
         "Registers InvoiceRepository with DatabaseModule imported and providers: [InvoiceRepository] without exporting InvoiceRepository or DatabaseModule from BillingModule",
         "Uses @nest-boot/validator (@ZodField / ValidatorModule) instead of class-validator",
         "Omits index.ts barrel files under src/app/billing/"
@@ -15,7 +15,7 @@
     },
     {
       "id": 2,
-      "prompt": "我们的 OrderService 已经超过 550 行触发了 ESLint max-lines 报错。同事建议把里面的几个带 EntityManager 事务和原生 SQL 的私有方法拆到 src/app/order/utils/ 下面来凑 500 行以内，这样做合理吗？按 Nest Boot v8 规范应该怎么拆？",
+      "prompt": "我们的 OrderService 已经超过 550 行触发了 ESLint max-lines 报错。同事建议把里面的几个带 EntityManager 事务和原生 SQL 的私有方法拆到 src/app/order/utils/ 下面来凑 500 行以内，这样做合理吗？按 Nest Boot v8 规范应该怎么拆？拆完后单元测试和端到端测试分别放哪里？",
       "expected_output": "Rejects moving database/EntityManager logic into utils/ as an anti-pattern, and splits by cohesive domain sub-services plus moving single-table raw SQL into OrderRepository.",
       "files": [],
       "expectations": [

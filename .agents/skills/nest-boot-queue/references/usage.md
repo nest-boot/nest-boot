@@ -82,4 +82,4 @@ For ordinary jobs, options passed to `add(data, opts)` or to each item in `addBu
 
 Declare recurring work with `@Cron` or `@Interval` from `@nest-boot/schedule`. A scheduler can call `job.add(data)` when it fires. See the `nest-boot-schedule` skill.
 
-Declare an optional `resultSchema` for a job that returns a value. The decorator checks the processor signature at compile time. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Use the job provider for submissions and the queue for operations such as `getJob` and `getDelayed`.
+Declare `resultSchema` for jobs that return a value. `JobExecution<typeof MyJob>` infers both schemas’ input types. For an explicit return type, use `Promise<z.input<MyJob["resultSchema"]>>` to keep it in sync. Submission, consumption and completion validate the original JSON values with Zod. Handlers receive a native BullMQ job typed with `z.input`, including on retries after `updateData()`. Use the job provider for submissions and the queue for operations such as `getJob` and `getDelayed`.

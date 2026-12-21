@@ -14,7 +14,7 @@
     },
     {
       "id": 2,
-      "prompt": "Our Nest Boot app sends order emails in a queue job. HTTP responses are translated, but production emails contain raw keys after deploying only dist. What should we change for recipients who prefer different languages?",
+      "prompt": "Our Nest Boot app sends order emails in a queue job. HTTP responses are translated, but production emails contain raw keys after deploying only dist. What should we change for recipients who prefer different languages? Would the same setup work for a standalone worker?",
       "expected_output": "Diagnose deployment, preloading and per-recipient language selection.",
       "files": [],
       "expectations": [
