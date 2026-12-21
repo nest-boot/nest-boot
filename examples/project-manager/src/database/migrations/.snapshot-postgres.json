@@ -2850,6 +2850,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "searchable_text": {
+          "name": "searchable_text",
+          "type": "tsvector",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": []
+        },
         "size": {
           "name": "size",
           "type": "int",
@@ -2961,6 +2977,15 @@
           "keyName": "file_pkey",
           "primary": true,
           "unique": true
+        },
+        {
+          "columnNames": ["searchable_text"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_searchable_text_index",
+          "primary": false,
+          "unique": false,
+          "type": "fulltext"
         },
         {
           "columnNames": ["storage_key"],

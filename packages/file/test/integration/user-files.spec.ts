@@ -163,7 +163,7 @@ it("isolates user files from other users and from workspace files even when both
       };
     });
     const uploaded = await userFiles.uploadUserFile(alice, {
-      filename: "direct.txt",
+      filename: "Direct upload.txt",
       data: "note",
       contentType: "text/plain",
     });
@@ -196,6 +196,11 @@ it("isolates user files from other users and from workspace files even when both
           workspaceFiles.listWorkspaceFiles({ first: 5 }),
         ).rejects.toThrow("not allowed");
 
+        const search = await ownerResolver.files(alice, {
+          first: 10,
+          query: "direct used:false",
+        });
+        expect(search.edges.map(({ node }) => node.id)).toEqual([uploaded.id]);
         fileReads.length = 0;
         const page = await ownerResolver.files(alice, {
           first: 10,

@@ -254,7 +254,7 @@ Detaching a file or deleting its business record removes the corresponding links
 
 - Define each file field in the resolver for its owning type. The project manager exposes `Issue.descriptionFiles`, `Project.descriptionFiles` and `Comment.bodyFiles`. The domain service authorizes the parent and limits the query to its linked file IDs.
 - Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` to paginate, filter and sort files in both library and linked file fields.
-- Use `query: "release* used:false"` to find unused files whose names start with `release`. Without the trailing `*`, the search matches the entire filename.
+- Use `query: "release used:false"` to find unused files with the word `release` in their names, such as `Project Release notes.txt`. Full-text search uses the standard tokenizer. A name like `release.txt` can form a single token. Quote terms containing punctuation, for example `query: "\"release.txt\""`.
 - Select `used: Boolean!` on a file to check whether it has any visible links. Use `files(first: 30, filter: { used: false })` or `files(first: 30, query: "used:false")` to find unused files. Both forms return an empty page on fields restricted to linked files. Use `true` to find files in use.
 - When resolving `url`, concurrent signing requests batch their database reads under RLS. Each file is authorized using persisted metadata, leaving unsaved edits intact.
 - GraphQL resolves `used` on demand at a cost of one point per file. Concurrent checks share one query within the caller's database session. Ordinary reads skip the usage expression unless a filter requires it.

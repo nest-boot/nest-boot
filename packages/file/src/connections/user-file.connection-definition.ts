@@ -14,7 +14,7 @@ export const userFileConnectionDefinition: ConnectionBuildResult<UserFile> =
       sortable: true,
       filterable: true,
       searchable: true,
-      prefix: true,
+      fulltext: "searchableText",
     })
     .addField({
       field: "mime_type",

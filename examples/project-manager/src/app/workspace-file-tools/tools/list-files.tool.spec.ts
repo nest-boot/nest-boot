@@ -33,7 +33,7 @@ it('forwards the search expression and flat filters to the workspace file connec
     }
     const input = {
       after: 'cursor',
-      query: 'logo*',
+      query: 'release',
       mimeType: 'image/png',
       used: false,
     };
@@ -45,7 +45,7 @@ it('forwards the search expression and flat filters to the workspace file connec
     expect(listWorkspaceFiles).toHaveBeenCalledExactlyOnceWith({
       first: 10,
       after: 'cursor',
-      query: 'logo*',
+      query: 'release',
       filter: {
         mimeType: 'image/png',
         used: false,

@@ -15,7 +15,7 @@ const inputSchema = toolPaginationSchema.extend({
     .max(240)
     .optional()
     .describe(
-      'Filename search. Use release* for a prefix or "release.txt" with quotes for an exact filename.',
+      'Full-text filename search. Use release for "Release notes.txt". Quote terms with punctuation, such as "logo.png".',
     ),
   mimeType: z
     .string()

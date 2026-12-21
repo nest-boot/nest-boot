@@ -1,7 +1,7 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261221071517 extends Migration {
-  override name = 'Migration20261221071517';
+export class Migration20261221073845 extends Migration {
+  override name = 'Migration20261221073845';
 
   override up(): void | Promise<void> {
     this.addSql(
@@ -399,9 +399,12 @@ export class Migration20261221071517 extends Migration {
     );
 
     this.addSql(
-      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "last_modified_at" timestamptz(3) null, "filename" text not null, "mime_type" text null, "size" int null, "alt" text null, "storage_key" text null, "original_source" text null, "status" text not null default 'pending', "kind" text not null, "workspace_id" uuid null, "created_by_id" uuid null, "last_modified_by_id" uuid null, primary key ("id"));`,
+      `create table "file" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "last_modified_at" timestamptz(3) null, "filename" text not null, "searchable_text" tsvector null, "mime_type" text null, "size" int null, "alt" text null, "storage_key" text null, "original_source" text null, "status" text not null default 'pending', "kind" text not null, "workspace_id" uuid null, "created_by_id" uuid null, "last_modified_by_id" uuid null, primary key ("id"));`,
     );
     this.addSql(`create index "file_kind_index" on "file" ("kind");`);
+    this.addSql(
+      `create index "file_searchable_text_index" on "public"."file" using gin("searchable_text");`,
+    );
     this.addSql(
       `create index "file_id_index" on "file" ("id") where ("workspace_id" is null or "status" != 'ready');`,
     );

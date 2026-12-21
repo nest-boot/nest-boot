@@ -295,7 +295,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     });
     const personalFile = em.create(UserFile, {
       user,
-      filename: "draft",
+      filename: "Private Draft notes.txt",
       storageKey: "draft",
       mimeType: "text/plain",
       size: 8,
@@ -468,7 +468,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         expect(
           (
             await userFiles.listUserFiles(
-              { first: 5, query: "dra* used:true" },
+              { first: 5, query: "draft used:true" },
               {
                 user: user.id,
                 filename: personalFile.filename,

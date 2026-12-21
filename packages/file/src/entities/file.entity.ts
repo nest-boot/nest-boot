@@ -1,7 +1,7 @@
 import { type FilterQuery, type Opt, type Ref, t } from "@mikro-orm/core";
 import { Entity, Enum, Property, Unique } from "@mikro-orm/decorators/legacy";
 import type { User, Workspace, WorkspaceMember } from "@nest-boot/auth";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, SearchableProperty } from "@nest-boot/database";
 import { Field, HideField, ID, Int, ObjectType } from "@nest-boot/graphql";
 
 import { FileStatus } from "../enums/file-status.enum.js";
@@ -70,6 +70,10 @@ export abstract class File extends BaseEntity {
     description: "Original or updated display file name including extension.",
   })
   filename!: string;
+
+  @SearchableProperty({ properties: ["filename"], nullable: true })
+  @HideField()
+  searchableText: string | null = null;
 
   @Property({ type: t.text, nullable: true })
   @Field(() => String, {

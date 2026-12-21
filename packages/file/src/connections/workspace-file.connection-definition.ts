@@ -14,7 +14,7 @@ export const workspaceFileConnectionDefinition: ConnectionBuildResult<WorkspaceF
       sortable: true,
       filterable: true,
       searchable: true,
-      prefix: true,
+      fulltext: "searchableText",
     })
     .addField({
       field: "mime_type",

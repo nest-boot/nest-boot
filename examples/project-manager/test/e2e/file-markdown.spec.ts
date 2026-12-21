@@ -100,7 +100,7 @@ describe('File Markdown (e2e)', () => {
     };
     const createImage = async (imageScope: typeof scope) => {
       const result = await gql(
-        'mutation ($source: String!) { createWorkspaceFile(input: {originalSource: $source, filename: "screenshot.png"}) { id status url } }',
+        'mutation ($source: String!) { createWorkspaceFile(input: {originalSource: $source, filename: "Draft screenshot.png"}) { id status url } }',
         { ...imageScope, variables: { source: upload.resourceUrl } },
       );
       expectNoGraphQLErrors(result);
@@ -165,12 +165,15 @@ describe('File Markdown (e2e)', () => {
     expect(file.body.data.currentWorkspace.file.url).toContain(
       `#file=${fileId}`,
     );
-    const list = await gql(
-      'query { currentWorkspace { files(first: 10) { edges { node { id } } } } }',
-      scope,
-    );
-    expectNoGraphQLErrors(list);
-    expect(list.body.data.currentWorkspace.files.edges).toEqual([
+    const searchFiles = async (query: string) => {
+      const list = await gql(
+        'query ($query: String!) { currentWorkspace { files(first: 10, query: $query) { edges { node { id } } } } }',
+        { ...scope, variables: { query } },
+      );
+      expectNoGraphQLErrors(list);
+      return list.body.data.currentWorkspace.files.edges;
+    };
+    expect(await searchFiles('draft used:true')).toEqual([
       { node: { id: fileId } },
     ]);
     const renamed = await gql(
@@ -179,16 +182,20 @@ describe('File Markdown (e2e)', () => {
         ...scope,
         variables: {
           id: fileId,
-          input: { filename: 'screenshot.png', alt: 'Screenshot' },
+          input: { filename: 'Final screenshot.png', alt: 'Screenshot' },
         },
       },
     );
     expectNoGraphQLErrors(renamed);
     expect(renamed.body.data.updateWorkspaceFile).toEqual({
       id: fileId,
-      filename: 'screenshot.png',
+      filename: 'Final screenshot.png',
       alt: 'Screenshot',
     });
+    expect(await searchFiles('draft')).toEqual([]);
+    expect(await searchFiles('final used:true')).toEqual([
+      { node: { id: fileId } },
+    ]);
     const deleteMutation =
       'mutation ($id: ID!) { deleteWorkspaceFile(id: $id) }';
     const notes = Buffer.from('project note');
