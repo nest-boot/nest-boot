@@ -761,22 +761,14 @@ type CancelWorkspaceInvitationPayload {
 }
 
 """A Markdown discussion message posted on an issue in a workspace."""
-type Comment implements HasWorkspaceFileReferences {
+type Comment {
   """
   The comment’s message body in Markdown, with embedded workspace file URLs signed on read.
   """
   body: String!
 
-  """When the resource was created, in UTC."""
-  createdAt: DateTime!
-
-  """
-  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
-  """
-  createdBy: WorkspaceMember
-
-  """Managed workspace files actively referenced by this resource."""
-  files(
+  """Workspace files referenced by images in the comment body."""
+  bodyFiles(
     """Returns the elements that come after the specified cursor."""
     after: String
 
@@ -805,10 +797,18 @@ type Comment implements HasWorkspaceFileReferences {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mime_type`, `created_at`
+    `filename`, `mime_type`, `created_at`, `used`
     """
     query: String
   ): WorkspaceFileConnection!
+
+  """When the resource was created, in UTC."""
+  createdAt: DateTime!
+
+  """
+  The workspace member who created the resource. Null if created by a system process or if the member is no longer visible in the workspace.
+  """
+  createdBy: WorkspaceMember
 
   """The resource's unique identifier, stable across updates and renames."""
   id: ID!
@@ -992,6 +992,15 @@ input CreateCustomFieldDefinitionInput {
   writeRoles: [WorkspaceRole!]
 }
 
+"""A ready workspace file and the active issue to attach it to."""
+input CreateIssueAttachmentInput {
+  """UUID of a ready file in the same workspace."""
+  fileId: ID!
+
+  """UUID of the issue in the current workspace."""
+  issueId: ID!
+}
+
 """The details for creating a new issue in the current workspace."""
 input CreateIssueInput {
   """
@@ -1100,6 +1109,15 @@ input CreateLabelInput {
   name: String!
 }
 
+"""A ready workspace file and the active project to attach it to."""
+input CreateProjectAttachmentInput {
+  """UUID of a ready file in the same workspace."""
+  fileId: ID!
+
+  """UUID of the project in the current workspace."""
+  projectId: ID!
+}
+
 """The details for creating a new project in the current workspace."""
 input CreateProjectInput {
   """
@@ -1108,7 +1126,7 @@ input CreateProjectInput {
   customFields: [CustomFieldValueInput!]
 
   """
-  Optional summary of the project, trimmed and up to 5,000 characters. Pass null to clear.
+  Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
   """
   description: String
 
@@ -1778,48 +1796,10 @@ interface HasCustomFields {
   ): [CustomField]!
 }
 
-"""A resource with references to managed workspace files."""
-interface HasWorkspaceFileReferences {
-  """Managed workspace files actively referenced by this resource."""
-  files(
-    """Returns the elements that come after the specified cursor."""
-    after: String
-
-    """Returns the elements that come before the specified cursor."""
-    before: String
-
-    """Apply a visible saved view for this resource."""
-    customViewId: ID
-
-    """Filter workspace files using MongoDB query syntax."""
-    filter: WorkspaceFileFilter
-
-    """
-    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
-    """
-    first: Int
-
-    """
-    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
-    """
-    last: Int
-
-    """Ordering options for the returned workspace files."""
-    orderBy: WorkspaceFileOrder
-
-    """
-    Apply one or multiple filters to the query.
-    Supported filter parameters:
-    `filename`, `mime_type`, `created_at`
-    """
-    query: String
-  ): WorkspaceFileConnection!
-}
-
 """
 A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields.
 """
-type Issue implements HasCustomFields & HasWorkspaceFileReferences {
+type Issue implements HasCustomFields {
   """
   When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources remain stored and can be restored, but are excluded from lists unless `includeArchived` is true.
   """
@@ -1834,6 +1814,38 @@ type Issue implements HasCustomFields & HasWorkspaceFileReferences {
   The workspace member assigned to the issue. Null if unassigned or if the member is no longer visible in the workspace.
   """
   assignee: WorkspaceMember
+
+  """Files attached separately to this issue, newest first by default."""
+  attachments(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter issue attachments using MongoDB query syntax."""
+    filter: IssueAttachmentFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned issue attachments."""
+    orderBy: IssueAttachmentOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `created_at`
+    """
+    query: String
+  ): IssueAttachmentConnection!
 
   """
   When the issue entered a canceled or duplicate issue status, in UTC. Cleared when moved out of those status categories.
@@ -1955,16 +1967,8 @@ type Issue implements HasCustomFields & HasWorkspaceFileReferences {
   """
   description: String
 
-  """The issue due date in YYYY-MM-DD format, or null if unset."""
-  dueDate: Date
-
-  """
-  Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated.
-  """
-  estimate: Int
-
-  """Managed workspace files actively referenced by this resource."""
-  files(
+  """Workspace files referenced by images in the issue description."""
+  descriptionFiles(
     """Returns the elements that come after the specified cursor."""
     after: String
 
@@ -1993,10 +1997,18 @@ type Issue implements HasCustomFields & HasWorkspaceFileReferences {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mime_type`, `created_at`
+    `filename`, `mime_type`, `created_at`, `used`
     """
     query: String
   ): WorkspaceFileConnection!
+
+  """The issue due date in YYYY-MM-DD format, or null if unset."""
+  dueDate: Date
+
+  """
+  Estimated effort in positive integer points from 1 to 100. Null if the issue has not been estimated.
+  """
+  estimate: Int
 
   """The resource's unique identifier, stable across updates and renames."""
   id: ID!
@@ -2164,6 +2176,67 @@ type Issue implements HasCustomFields & HasWorkspaceFileReferences {
 
   """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
+}
+
+"""
+A workspace file attached to the issue independently of its Markdown description.
+"""
+type IssueAttachment {
+  """When the file was attached, in UTC."""
+  createdAt: DateTime!
+
+  """The workspace file linked to this issue."""
+  file: WorkspaceFile!
+
+  """The unique identifier of the attachment."""
+  id: ID!
+
+  """When the attachment was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""A page of independent issue attachments."""
+type IssueAttachmentConnection {
+  """A list of edges."""
+  edges: [IssueAttachmentEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one IssueAttachment and a cursor during pagination.
+"""
+type IssueAttachmentEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of IssueAttachmentEdge."""
+  node: IssueAttachment!
+}
+
+"""
+A filter for IssueAttachment that accepts MongoDB query syntax.
+Supported fields: created_at
+"""
+scalar IssueAttachmentFilter
+
+"""Ordering options for issue attachment connections."""
+input IssueAttachmentOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order issue attachments by."""
+  field: IssueAttachmentOrderField!
+}
+
+"""Properties by which issue attachment connections can be ordered."""
+enum IssueAttachmentOrderField {
+  """Order issue attachments by `created_at`."""
+  CREATED_AT
+
+  """Order issue attachments by unique identifier."""
+  ID
 }
 
 """A paginated connection of issues and pagination metadata."""
@@ -2789,6 +2862,14 @@ type Mutation {
   ): Issue!
 
   """
+  Attaches a workspace file to the issue or returns its existing attachment.
+  """
+  createIssueAttachment(
+    """The issue and workspace file to link."""
+    input: CreateIssueAttachmentInput!
+  ): IssueAttachment!
+
+  """
   Creates a typed relationship between two distinct active issues in the workspace.
   """
   createIssueRelation(
@@ -2815,6 +2896,14 @@ type Mutation {
     """The project details to create."""
     input: CreateProjectInput!
   ): Project!
+
+  """
+  Attaches a workspace file to the project or returns its existing attachment.
+  """
+  createProjectAttachment(
+    """The project and workspace file to link."""
+    input: CreateProjectAttachmentInput!
+  ): ProjectAttachment!
 
   """Creates a new project label in the current workspace."""
   createProjectLabel(
@@ -2964,6 +3053,14 @@ type Mutation {
   ): ID!
 
   """
+  Removes the issue attachment and returns its UUID. The file stays in the workspace library.
+  """
+  deleteIssueAttachment(
+    """UUID of the issue attachment to remove."""
+    id: ID!
+  ): ID!
+
+  """
   Removes an issue relation by UUID without reverting the issue status of either issue, and returns the deleted relation UUID.
   """
   deleteIssueRelation(
@@ -2992,6 +3089,14 @@ type Mutation {
   """
   deleteProject(
     """The UUID of the project to delete."""
+    id: ID!
+  ): ID!
+
+  """
+  Removes the project attachment and returns its UUID. The file stays in the workspace library.
+  """
+  deleteProjectAttachment(
+    """UUID of the project attachment to remove."""
     id: ID!
   ): ID!
 
@@ -3651,6 +3756,38 @@ type Project implements HasCustomFields {
   """
   archivedBy: WorkspaceMember
 
+  """Files attached separately to this project, newest first by default."""
+  attachments(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Filter project attachments using MongoDB query syntax."""
+    filter: ProjectAttachmentFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned project attachments."""
+    orderBy: ProjectAttachmentOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `created_at`
+    """
+    query: String
+  ): ProjectAttachmentConnection!
+
   """When the resource was created, in UTC."""
   createdAt: DateTime!
 
@@ -3676,9 +3813,44 @@ type Project implements HasCustomFields {
   ): [CustomField]!
 
   """
-  Optional summary of the project’s scope and goals. Null if no description is set.
+  The project description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored.
   """
   description: String
+
+  """Workspace files referenced by images in the project description."""
+  descriptionFiles(
+    """Returns the elements that come after the specified cursor."""
+    after: String
+
+    """Returns the elements that come before the specified cursor."""
+    before: String
+
+    """Apply a visible saved view for this resource."""
+    customViewId: ID
+
+    """Filter workspace files using MongoDB query syntax."""
+    filter: WorkspaceFileFilter
+
+    """
+    Returns up to the first `n` elements from the list. Use a value from 1 to 100.
+    """
+    first: Int
+
+    """
+    Returns up to the last `n` elements from the list. Use a value from 1 to 100.
+    """
+    last: Int
+
+    """Ordering options for the returned workspace files."""
+    orderBy: WorkspaceFileOrder
+
+    """
+    Apply one or multiple filters to the query.
+    Supported filter parameters:
+    `filename`, `mime_type`, `created_at`, `used`
+    """
+    query: String
+  ): WorkspaceFileConnection!
 
   """The resource's unique identifier, stable across updates and renames."""
   id: ID!
@@ -3803,6 +3975,67 @@ type Project implements HasCustomFields {
 
   """When the resource record was last updated, in UTC."""
   updatedAt: DateTime!
+}
+
+"""
+A workspace file attached to the project independently of its Markdown description.
+"""
+type ProjectAttachment {
+  """When the file was attached, in UTC."""
+  createdAt: DateTime!
+
+  """The workspace file linked to this project."""
+  file: WorkspaceFile!
+
+  """The unique identifier of the attachment."""
+  id: ID!
+
+  """When the attachment was last updated, in UTC."""
+  updatedAt: DateTime!
+}
+
+"""A page of independent project attachments."""
+type ProjectAttachmentConnection {
+  """A list of edges."""
+  edges: [ProjectAttachmentEdge!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+}
+
+"""
+An auto-generated type which holds one ProjectAttachment and a cursor during pagination.
+"""
+type ProjectAttachmentEdge {
+  """A cursor for use in pagination."""
+  cursor: String!
+
+  """The item at the end of ProjectAttachmentEdge."""
+  node: ProjectAttachment!
+}
+
+"""
+A filter for ProjectAttachment that accepts MongoDB query syntax.
+Supported fields: created_at
+"""
+scalar ProjectAttachmentFilter
+
+"""Ordering options for project attachment connections."""
+input ProjectAttachmentOrder {
+  """The ordering direction."""
+  direction: OrderDirection!
+
+  """The field to order project attachments by."""
+  field: ProjectAttachmentOrderField!
+}
+
+"""Properties by which project attachment connections can be ordered."""
+enum ProjectAttachmentOrderField {
+  """Order project attachments by `created_at`."""
+  CREATED_AT
+
+  """Order project attachments by unique identifier."""
+  ID
 }
 
 """A paginated connection of projects and pagination metadata."""
@@ -5616,7 +5849,7 @@ input UpdateProjectInput {
   customFields: [CustomFieldValueInput!]
 
   """
-  Optional summary of the project, trimmed and up to 5,000 characters. Pass null to clear.
+  Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.
   """
   description: String
 
@@ -6595,14 +6828,9 @@ type Workspace {
     """
     Apply one or multiple filters to the query.
     Supported filter parameters:
-    `filename`, `mime_type`, `created_at`
+    `filename`, `mime_type`, `created_at`, `used`
     """
     query: String
-
-    """
-    Optional filter by reference status: `true` returns only files referenced by a workspace resource, `false` returns only unreferenced files, and omitting it returns both.
-    """
-    used: Boolean
   ): WorkspaceFileConnection!
 
   """The workspace's unique identifier."""
@@ -7095,11 +7323,6 @@ type WorkspaceFile {
   id: ID!
 
   """
-  Whether at least one domain resource currently holds an active reference to this file.
-  """
-  isUsed: Boolean!
-
-  """
   When the file metadata was last modified, in UTC. Null if never modified after creation.
   """
   lastModifiedAt: DateTime
@@ -7127,6 +7350,11 @@ type WorkspaceFile {
   Short-lived signed download URL for the workspace file. Null unless `status` is `READY`.
   """
   url: String
+
+  """
+  Whether at least one domain resource currently holds an active reference to this file.
+  """
+  used: Boolean!
 }
 
 """
@@ -7153,7 +7381,7 @@ type WorkspaceFileEdge {
 
 """
 A filter for WorkspaceFile that accepts MongoDB query syntax.
-Supported fields: filename, mime_type, created_at
+Supported fields: filename, mime_type, created_at, used
 """
 scalar WorkspaceFileFilter
 

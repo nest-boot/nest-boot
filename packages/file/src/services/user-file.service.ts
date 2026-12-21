@@ -72,6 +72,10 @@ export class UserFileService {
     return await this.fileService.getScopedFile(this.config, fileIdOrEntity);
   }
 
+  async isUserFileUsed(file: UserFile): Promise<boolean> {
+    return await this.fileService.isFileUsed(file);
+  }
+
   @PreAuthorize("read", UserFile)
   async signUserFileUrl(
     fileIdOrEntity: IdOrEntity<File>,

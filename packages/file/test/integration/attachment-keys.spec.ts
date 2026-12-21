@@ -21,7 +21,6 @@ import { Test } from "@nestjs/testing";
 import {
   createFileMapping,
   FileStatus,
-  FileUsage,
   mixinUserFile,
   mixinWorkspaceFile,
   UserFile,
@@ -213,24 +212,24 @@ it("keeps native owner keys and cascades only the matching owner on hard delete"
     expect((await em.fork().findOneOrFail(InvoiceFile, link.id)).caption).toBe(
       "annual report",
     );
-    const usage = async () =>
-      (await em.fork().findOne(FileUsage, { fileId: file.id }))
-        ?.referenceCount ?? 0;
-    expect(await usage()).toBe(4);
+    const used = () => em.count(WorkspaceFile, { id: file.id, used: true });
+    expect(await used()).toBe(1);
     await scoped.transactional(async (tx) => {
-      expect(await tx.count(FileUsage)).toBe(1);
+      expect(await tx.count(WorkspaceFile, { used: true })).toBe(1);
       await tx.execute("select set_config('app.auth.workspace.id', ?, true)", [
         other.id,
       ]);
-      expect(await tx.findAll(FileUsage)).toEqual([]);
+      expect(await tx.count(WorkspaceFile, { used: true })).toBe(0);
     });
     await em.nativeDelete(Invoice, bigintId);
-    expect(await usage()).toBe(3);
     expect(await em.count(InvoiceFile)).toBe(0);
+    expect(await used()).toBe(1);
     await em.nativeDelete(AttachmentOwner, bigintId);
-    expect(await usage()).toBe(2);
+    expect(await em.count(AttachmentOwnerFiles)).toBe(1);
+    expect(await used()).toBe(1);
     await em.nativeDelete(Workspace, workspace.id);
-    expect(await usage()).toBe(0);
+    expect(await em.count(MemoFiles)).toBe(0);
+    expect(await em.count(AttachmentOwnerFiles)).toBe(0);
   } finally {
     await app.close();
   }
@@ -267,9 +266,8 @@ it("checks mapped owner keys and scope without installing polymorphic triggers",
     em.create(ReceiptFiles, { workspace, receipt, file });
     em.create(TicketFiles, { workspace, ticket, file });
     await em.flush();
-    expect(
-      (await em.findOneOrFail(FileUsage, { fileId: file.id })).referenceCount,
-    ).toBe(2);
+    const used = () => em.count(WorkspaceFile, { id: file.id, used: true });
+    expect(await used()).toBe(1);
     await expect(
       em.execute('update receipt set "ReceiptId" = ?', [randomUUID()]),
     ).rejects.toMatchObject({ code: "23503" });
@@ -277,8 +275,9 @@ it("checks mapped owner keys and scope without installing polymorphic triggers",
       em.execute("update ticket set workspace_id = ?", [other.id]),
     ).rejects.toMatchObject({ code: "23503" });
     await em.nativeDelete(Receipt, receipt.id);
+    expect(await used()).toBe(1);
     await em.nativeDelete(Ticket, ticket.id);
-    expect(await em.count(FileUsage)).toBe(0);
+    expect(await used()).toBe(0);
   } finally {
     await orm.close(true);
   }

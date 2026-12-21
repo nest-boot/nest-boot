@@ -267,10 +267,9 @@ describe('Workspace custom views (e2e)', () => {
           files(first: 10, customViewId: $view) { edges { node { id } } }
         }
         issue(id: $issue) {
-          ... on HasWorkspaceFileReferences {
-            files(first: 10, customViewId: $view) { edges { node { id } } }
-          }
-          allAttachments: files(first: 10) { edges { node { id } } }
+          descriptionFiles(first: 10, customViewId: $view) { edges { node { id } } }
+          allDescriptionFiles: descriptionFiles(first: 10, filter: { used: true }) { edges { node { id } } }
+          unused: descriptionFiles(first: 10, query: "used:false") { edges { node { id } } }
         }
       }`,
       {
@@ -286,11 +285,12 @@ describe('Workspace custom views (e2e)', () => {
       { node: { id: attached.id } },
       { node: { id: standalone.id } },
     ]);
-    expect(result.body.data.issue.files.edges).toEqual([
+    expect(result.body.data.issue.descriptionFiles.edges).toEqual([
       { node: { id: attached.id } },
     ]);
-    expect(result.body.data.issue.allAttachments.edges).toHaveLength(2);
-    expect(result.body.data.issue.allAttachments.edges).toContainEqual({
+    expect(result.body.data.issue.unused.edges).toEqual([]);
+    expect(result.body.data.issue.allDescriptionFiles.edges).toHaveLength(2);
+    expect(result.body.data.issue.allDescriptionFiles.edges).toContainEqual({
       node: { id: otherType.id },
     });
   });

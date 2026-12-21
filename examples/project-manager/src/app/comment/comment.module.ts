@@ -7,7 +7,7 @@ import { Module } from '@nestjs/common';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 
-import { CommentFile } from './entities/comment-file.entity.js';
+import { CommentBodyFile } from './entities/comment-body-file.entity.js';
 import { CommentRepository } from './repositories/comment.repository.js';
 import { CommentResolver } from './resolvers/comment.resolver.js';
 import { IssueCommentsResolver } from './resolvers/issue-comments.resolver.js';
@@ -29,7 +29,7 @@ const tools = [
 @Module({
   imports: [
     DatabaseModule,
-    FileModule.forFeature([CommentFile]),
+    FileModule.forFeature([CommentBodyFile]),
     AuthModule,
     FileMarkdownModule,
     GraphQLConnectionModule,

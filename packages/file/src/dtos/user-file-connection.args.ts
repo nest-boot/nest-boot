@@ -1,13 +1,16 @@
-import { ArgsType, Field } from "@nest-boot/graphql";
+import { ArgsType } from "@nest-boot/graphql";
+import type { OrderDirection } from "@nest-boot/graphql-connection";
 
-import { ReferencedUserFileConnectionArgs } from "./referenced-user-file-connection.args.js";
+import { userFileConnectionDefinition } from "../connections/user-file.connection-definition.js";
 
+/** Pagination and filters for user files in a library or linked to a resource. */
 @ArgsType()
-export class UserFileConnectionArgs extends ReferencedUserFileConnectionArgs {
-  @Field(() => Boolean, {
-    nullable: true,
-    description:
-      "Optional filter by reference status: `true` returns only files referenced by a resource, `false` returns only unreferenced files, and omitting it returns both.",
-  })
-  used?: boolean;
+export class UserFileConnectionArgs
+  extends userFileConnectionDefinition.ConnectionArgs
+{
+  // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- The builder decorates the inherited orderBy field.
+  declare orderBy?: {
+    field: "id" | "filename" | "createdAt";
+    direction: OrderDirection;
+  } | null;
 }

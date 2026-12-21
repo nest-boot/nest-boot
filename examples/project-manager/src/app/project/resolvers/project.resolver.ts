@@ -1,4 +1,14 @@
-import { AuthWorkspace, PreAuthorize, type Workspace } from '@nest-boot/auth';
+import {
+  AuthWorkspace,
+  can,
+  PreAuthorize,
+  type Workspace,
+} from '@nest-boot/auth';
+import {
+  WorkspaceFile,
+  WorkspaceFileConnection,
+  WorkspaceFileConnectionArgs,
+} from '@nest-boot/file';
 import {
   Args,
   ID,
@@ -14,6 +24,7 @@ import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { mixinArchiveResolver } from '@/app/common/utils/mixin-archive-resolver.util.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
 import { mixinTrashResolver } from '@/app/common/utils/mixin-trash-resolver.util.js';
+import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
 import { CreateProjectInput } from '../dtos/create-project.input.js';
@@ -28,8 +39,40 @@ import { ProjectService } from '../services/project.service.js';
 export class ProjectResolver extends mixinTrashResolver(
   mixinArchiveResolver(mixinAuditResolver()),
 ) {
-  constructor(private readonly projectService: ProjectService) {
+  constructor(
+    private readonly projectService: ProjectService,
+    private readonly fileMarkdownService: FileMarkdownService,
+  ) {
     super();
+  }
+
+  @ResolveField(() => String, {
+    nullable: true,
+    description:
+      'The project description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored.',
+  })
+  async description(
+    @Parent() project: Project,
+    @AuthWorkspace() workspace: Workspace | null,
+  ): Promise<string | null> {
+    const { description } = project;
+    return description &&
+      workspace?.id === project.workspace.id &&
+      can('read', Project) &&
+      can('read', WorkspaceFile)
+      ? await this.fileMarkdownService.sign(description)
+      : description;
+  }
+
+  @ResolveField(() => WorkspaceFileConnection, {
+    description:
+      'Workspace files referenced by images in the project description.',
+  })
+  descriptionFiles(
+    @Parent() project: Project,
+    @Args() args: WorkspaceFileConnectionArgs,
+  ) {
+    return this.fileMarkdownService.listFiles(project, args);
   }
 
   @ResolveField(() => ProjectStatus, {

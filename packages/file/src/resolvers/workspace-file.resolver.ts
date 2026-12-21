@@ -25,6 +25,15 @@ import { WorkspaceFileService } from "../services/workspace-file.service.js";
 export class WorkspaceFileResolver {
   constructor(private readonly workspaceFileService: WorkspaceFileService) {}
 
+  @ResolveField(() => Boolean, {
+    cost: 1,
+    description:
+      "Whether at least one domain resource currently holds an active reference to this file.",
+  })
+  async used(@Parent() file: WorkspaceFile): Promise<boolean> {
+    return await this.workspaceFileService.isWorkspaceFileUsed(file);
+  }
+
   @ResolveField(() => String, {
     nullable: true,
     description:

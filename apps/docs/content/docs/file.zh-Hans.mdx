@@ -7,7 +7,7 @@ description: "使用 @nest-boot/file 管理基于 PostgreSQL 与 S3 的用户及
 
 `UserFile` 和 `WorkspaceFile` 是共用 `file` 表的 MikroORM 实体。通过对应作用域的服务创建文件。实体的只读属性 `kind` 取值为 `"user"` 或 `"workspace"`。GraphQL 客户端可以查询 `__typename` 判断具体类型。只查询一种文件时，直接查询对应的子类。后台任务可以通过基类 `File` 同时读取两种文件，再用 `instanceof UserFile` 或 `instanceof WorkspaceFile` 判断类型。
 
-在 `FileModule.forRoot` 中设置 `primaryKey` 可配置文件和引用的主键，宿主主键独立配置。永久路径保留小写 UUIDv4 和 UUIDv7 文件名，其他 ID 使用 `id-` 加 ID 的 base64url 编码。临时上传仍使用 UUID 文件名。 详见[主键配置](/docs/database)。
+在 `FileModule.forRoot` 中设置 `primaryKey` 可配置文件和引用的主键，宿主主键独立配置。永久路径保留小写 UUIDv4 和 UUIDv7 文件名，其他 ID 使用 `id-` 加 ID 的 base64url 编码。临时上传要求使用 UUIDv7 文件名。详见[主键配置](/docs/database)。
 
 ## 安装
 
@@ -23,7 +23,7 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 ## 模块配置与环境变量
 
 - 在 `AppModule` 中调用一次 `FileModule.forRoot()` 或 `FileModule.forRootAsync()`。业务模块可以直接导入 `FileModule` 来注入 `FileService`。
-- 在业务模块中调用 `FileModule.forFeature([CommentFile])` 注册具体的关联实体，同时启用对应的作用域和服务。仅使用服务时直接导入 `UserFileModule` 或 `WorkspaceFileModule`。
+- 在业务模块中调用 `FileModule.forFeature([CommentBodyFile])` 注册具体的关联实体，同时启用对应的作用域和服务。仅使用服务时直接导入 `UserFileModule` 或 `WorkspaceFileModule`。
 
 ```typescript title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -120,20 +120,20 @@ import { DatabaseModule } from "@nest-boot/database";
 import { FileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
-import { CommentFile } from "./entities/comment-file.entity.js";
+import { CommentBodyFile } from "./entities/comment-body-file.entity.js";
 import { CommentRepository } from "./repositories/comment.repository.js";
 import { CommentResolver } from "./resolvers/comment.resolver.js";
 import { CommentService } from "./services/comment.service.js";
 
 @Module({
-  imports: [DatabaseModule, FileModule, FileModule.forFeature([CommentFile])],
+  imports: [DatabaseModule, FileModule, FileModule.forFeature([CommentBodyFile])],
   providers: [CommentRepository, CommentService, CommentResolver],
   exports: [CommentService],
 })
 export class CommentModule {}
 ```
 
-注册 `CommentFile` 会将其纳入文件引用统计。业务模块负责定义 `CommentFile.comment` 和查询附件的 GraphQL 字段。
+注册 `CommentBodyFile` 后，检查文件是否被使用时会查询该表。业务模块负责定义 `CommentBodyFile.comment` 和查询附件的 GraphQL 字段。
 
 ## 文件上传与导入流程
 
@@ -248,26 +248,18 @@ export const postFiles = FileModule.forFeature([PostCover, PostImage]);
 
 独立使用 MikroORM 时，注册业务实体并使用 `createFileMapping([PostCover, PostImage])` 返回的 `entities` 和 `discovery`。变更注册后生成迁移。
 
-解绑或删除业务宿主只会移除对应的引用。即使引用数降为零，文件仍保留在文件库中。使用 `deleteWorkspaceFile` 或 `deleteUserFile` 主动删除文件。
+解绑或删除业务宿主只会移除对应的引用。移除最后一条关联后，文件仍保留在文件库中。使用 `deleteWorkspaceFile` 或 `deleteUserFile` 主动删除文件。
 
-### 批量查询引用次数
+### 查询 `files`、`used` 与删除文件
 
-`FileUsage` 是只读的 MikroORM 虚拟实体，查询时用 `UNION ALL` 汇总已注册的关联表并按 `file_id` 分组，无需创建数据库视图。每张表都有以 `file_id` 开头的索引。查询结果遵循调用者的 RLS 策略。没有可见引用的文件按零次计算。
-
-```ts
-import { FileUsage } from "@nest-boot/file";
-
-const rows = await em.find(FileUsage, { fileId: { $in: ids } });
-const counts = new Map(rows.map((row) => [row.fileId, row.referenceCount]));
-const totals = ids.map((id) => counts.get(id) ?? 0);
-```
-
-### 查询 `files`、`isUsed` 与删除文件
-
-- 项目管理示例通过 `HasWorkspaceFileReferences` 和业务层的 `FileMarkdownResolver` 提供 `comment { files(first: 20) { edges { node { id } } } }`。
-- **引用状态筛选（`used` 与 `isUsed`）**：每个 `WorkspaceFile` 与 `UserFile` 均暴露 `isUsed: Boolean!`，且支持通过 `currentWorkspace { files(first: 30, used: false) { ... } }` 按是否被业务实体引用（`used: true | false`）筛选文件库。
+- 在所属类型的解析器中定义文件字段。项目管理示例提供 `Issue.descriptionFiles`、`Project.descriptionFiles` 和 `Comment.bodyFiles`。业务服务校验父记录的访问权限，并将查询限定在该记录关联的文件 ID 范围内。
+- 文件库和关联文件字段统一使用 `WorkspaceFileConnectionArgs` 或 `UserFileConnectionArgs` 进行分页、筛选和排序。
+- 使用 `query: "release used:false"` 查找文件名中包含单词 `release` 的未使用文件，例如 `Project Release notes.txt`。全文搜索使用默认分词器，`release.txt` 可能被视为一个完整的词。搜索含标点的词时要加引号，例如 `query: "\"release.txt\""`。
+- 文件的 `used: Boolean!` 字段表示当前用户能否看到该文件的关联记录。使用 `files(first: 30, filter: { used: false })` 或 `files(first: 30, query: "used:false")` 查询未使用的文件。两种写法在仅返回已关联文件的字段上都会得到空页。将 `false` 改为 `true` 即可查询已使用的文件。
 - 并发解析 `url` 时，服务在当前 RLS 会话下批量读取文件，按已保存的元数据逐个校验读取权限，保留尚未保存的修改。
-- **删除文件（`deleteWorkspaceFile` / `deleteUserFile`）**：将文件状态标记为 `FileStatus.DELETING` 并清空 `originalSource`。处于 `DELETING` 状态的文件会立即被默认 `activeFile` 过滤器从 `file`、`files`、宿主附件列表及 `isUsed` 统计中隐藏，随后由后台任务从 S3 与数据库中物理清除。
+- GraphQL 按需解析 `used`，每个文件计 1 点。同一数据库会话内的并发查询会合并为一次批量查询。未选择该字段且未按使用状态筛选时，普通文件查询会跳过关联检查。
+- 在应用代码中调用 `workspaceFileService.isWorkspaceFileUsed(file)` 或 `userFileService.isUserFileUsed(file)`。直接使用 MikroORM 时，可以通过 `populate: ["used"]` 加载该属性。
+- `deleteWorkspaceFile` 和 `deleteUserFile` 将文件标记为 `FileStatus.DELETING` 并清空 `originalSource`。文件会立即从 `file`、`files` 和附件列表中隐藏，随后由后台任务清理 S3 对象和数据库记录。
 
 ## Markdown 内嵌图片最佳实践
 
@@ -277,7 +269,7 @@ Project Manager 的 Nest 下载路由 `/files/` 与 [TanStack Start](/docs/tanst
 /files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
 ```
 
-**切勿**将具有 24 小时有效期的 `?token=...` 查询参数直接持久化进数据库的 Markdown 列（如 `Issue.description`、`Comment.body`）。正确模式是在**写入时剥离签名、读取时按需动态重签**：
+**切勿**将具有 24 小时有效期的 `?token=...` 查询参数直接持久化进数据库的 Markdown 列（如 `Issue.description`、`Project.description`、`Comment.body`）。正确模式是在**写入时剥离签名、读取时按需动态重签**：
 
 1. **写入时（在 `em.transactional` 事务内）**：
    - 若 `await this.fileService.isTemporaryFile(imageUrl)` 为 `true`，拒绝尚未通过 `createWorkspaceFile` 转正的 `tmp/` 临时链接。

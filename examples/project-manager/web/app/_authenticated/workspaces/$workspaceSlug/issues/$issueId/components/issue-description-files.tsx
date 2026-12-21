@@ -8,11 +8,11 @@ import { ConnectionNavigation } from "../../../components/connection-navigation"
 import { FileLinks } from "../../../components/file-links";
 import { workspaceRequest } from "../../../components/workspace-form";
 
-const attachmentsQuery = graphql(`
-  query IssueAttachments($issueId: ID!, $after: String) {
+const descriptionFilesQuery = graphql(`
+  query IssueDescriptionFiles($issueId: ID!, $after: String) {
     issue(id: $issueId) {
       id
-      files(first: 20, after: $after) {
+      descriptionFiles(first: 20, after: $after) {
         edges {
           node {
             id
@@ -29,22 +29,22 @@ const attachmentsQuery = graphql(`
   }
 `);
 
-export function IssueFiles({ issueId }: { issueId: string }) {
+export function IssueDescriptionFiles({ issueId }: { issueId: string }) {
   const { t } = useTranslation("file");
   const workspace = useSelectedWorkspaceContext();
   const [cursors, setCursors] = useState<Array<string | null>>([null]);
-  const { data, error } = useQuery(attachmentsQuery, {
+  const { data, error } = useQuery(descriptionFilesQuery, {
     variables: { issueId, after: cursors.at(-1) },
     context: workspaceRequest(workspace.slug),
     fetchPolicy: "no-cache",
   });
-  const page = data?.issue.files;
+  const page = data?.issue.descriptionFiles;
   if (!error && (!page || (page.edges.length === 0 && cursors.length === 1)))
     return null;
 
   return (
     <section className="space-y-2">
-      <h2 className="font-medium">{t("attachments")}</h2>
+      <h2 className="font-medium">{t("description_files")}</h2>
       {error && <p role="alert">{t("load_failed")}</p>}
       {page && (
         <>

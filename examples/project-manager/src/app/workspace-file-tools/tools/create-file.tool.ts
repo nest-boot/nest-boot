@@ -31,6 +31,9 @@ export class CreateFileTool extends BaseTool({
         background: true,
       },
     );
-    return fileToolResultSchema.parse(resource);
+    return fileToolResultSchema.parse({
+      ...resource,
+      used: await this.workspaceFileService.isWorkspaceFileUsed(resource),
+    });
   }
 }

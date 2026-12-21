@@ -234,7 +234,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
           { action: "manage", subject: WorkspaceFile },
         ]);
         RequestContext.set(AuthAbility, manageFiles);
-        const args = { first: 5, used: false };
+        const args = { first: 5, filter: { used: false } };
         // A caller with an ability must never read through the privileged base connection.
         await expect(files.getWorkspaceFile(file)).rejects.toThrow(
           "Unauthorized",
@@ -252,6 +252,7 @@ it("isolates file queries, edits and signed links across workspaces until retent
           "another workspace",
         );
         expect((await files.getWorkspaceFile(file))?.id).toBe(file.id);
+        expect(await resolver.used(file)).toBe(false);
         selectWorkspace(other);
         expect((await ownerResolver.files(other, args)).edges).toEqual([]);
         expect(

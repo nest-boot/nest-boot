@@ -23,7 +23,6 @@ import {
   File,
   FileModule,
   FileStatus,
-  FileUsage,
   mixinWorkspaceFile,
   WorkspaceFile,
   WorkspaceFileModule,
@@ -31,6 +30,7 @@ import {
 import { ImportFileJob } from "../../src/jobs/import-file.job.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 // Keep the PostgreSQL cases in one Vitest worker. MikroORM lists tables
 // across schemas before resolving their indexes, so dropping another test's
@@ -166,7 +166,7 @@ postgresTest(
 );
 
 postgresTest(
-  "updates virtual totals without view DDL when changing reference tables",
+  "updates usage filters without view DDL when changing reference tables",
   async () => {
     const schema = `usage_${randomUUID().replaceAll("-", "")}`;
     const open = (images: boolean) =>
@@ -194,7 +194,6 @@ postgresTest(
         filename: "a",
         status: FileStatus.READY,
       });
-      em.create(ReportFile, { workspace, report: owner, file });
       await em.flush();
       for (const images of [true, false]) {
         const app = await open(images);
@@ -220,9 +219,11 @@ postgresTest(
             await tx.flush();
           }
           expect(
-            (await tx.findOneOrFail(FileUsage, { fileId: file.id }))
-              .referenceCount,
-          ).toBe(images ? 2 : 1);
+            await tx.count(WorkspaceFile, { id: file.id, used: true }),
+          ).toBe(images ? 1 : 0);
+          expect(await testRepositories(tx).file.loadUsed(file.id)).toBe(
+            images,
+          );
         } finally {
           await app.close();
         }

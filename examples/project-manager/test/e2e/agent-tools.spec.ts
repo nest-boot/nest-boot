@@ -440,6 +440,18 @@ describe('Agent tools (e2e)', () => {
       [expect.objectContaining({ id: labelId })],
       { labels: [expect.objectContaining({ id: labelId })], nextCursor: null },
     ]);
+    const fileId = randomUUID();
+    for (const [id, workspaceId, filename, mimeType] of [
+      [fileId, workspace.id, 'Project Release notes.txt', 'text/plain'],
+      [randomUUID(), workspace.id, 'design.txt', 'text/plain'],
+      [randomUUID(), workspace.id, 'Release summary.pdf', 'application/pdf'],
+      [randomUUID(), foreign.id, 'Project Release notes.txt', 'text/plain'],
+    ]) {
+      await ctx.migrationOrm.em.execute(
+        "insert into file (kind, id, workspace_id, status, filename, mime_type, storage_key, searchable_text) values ('workspace', ?, ?, 'ready', ?, ?, ?, to_tsvector('simple', ?))",
+        [id, workspaceId, filename, mimeType, `files/${id}`, filename],
+      );
+    }
     const readContent = await runTools(
       [
         { name: 'list_comments', arguments: { issueId: home.issueId } },
@@ -448,7 +460,10 @@ describe('Agent tools (e2e)', () => {
           arguments: { issueId: home.issueId, query: 'deployment' },
         },
         { name: 'get_label', arguments: { id: labelId } },
-        { name: 'list_files', arguments: {} },
+        {
+          name: 'list_files',
+          arguments: { query: 'release', mimeType: 'text/plain', used: false },
+        },
       ],
       reader.apiKey,
     );
@@ -474,7 +489,23 @@ describe('Agent tools (e2e)', () => {
         nextCursor: null,
       },
       expect.objectContaining({ id: labelId }),
+      {
+        files: [expect.objectContaining({ id: fileId, used: false })],
+        nextCursor: null,
+      },
+    ]);
+    const files = await runTools(
+      [
+        { name: 'list_files', arguments: { query: '"notes.txt"' } },
+        { name: 'list_files', arguments: { used: true } },
+        { name: 'get_file', arguments: { id: fileId } },
+      ],
+      reader.apiKey,
+    );
+    expect(files.outputs).toEqual([
+      { files: [expect.objectContaining({ id: fileId })], nextCursor: null },
       { files: [], nextCursor: null },
+      expect.objectContaining({ id: fileId, used: false }),
     ]);
     const workspaceScope = {
       workspaceId: workspace.id,

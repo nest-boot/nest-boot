@@ -17,6 +17,7 @@ it('returns an accepted import and reads its status before its metadata is avail
   const files = {
     importWorkspaceFile: vi.fn().mockResolvedValue(file),
     getWorkspaceFile: vi.fn().mockResolvedValue(file),
+    isWorkspaceFileUsed: vi.fn().mockResolvedValue(false),
   };
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -33,6 +34,7 @@ it('returns an accepted import and reads its status before its metadata is avail
       status: FileStatus.PENDING,
       mimeType: null,
       size: null,
+      used: false,
     });
     expect(files.importWorkspaceFile).toHaveBeenCalledExactlyOnceWith(input, {
       background: true,
@@ -44,6 +46,7 @@ it('returns an accepted import and reads its status before its metadata is avail
       status: FileStatus.PROCESSING,
       mimeType: null,
       size: null,
+      used: false,
     });
   } finally {
     await moduleRef.close();

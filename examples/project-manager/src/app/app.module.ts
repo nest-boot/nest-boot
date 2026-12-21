@@ -22,6 +22,7 @@ import { Module } from '@nestjs/common';
 
 import { AgentModule } from '@/app/agent/agent.module.js';
 import { AgentSkillModule } from '@/app/agent-skill/agent-skill.module.js';
+import { AttachmentModule } from '@/app/attachment/attachment.module.js';
 import { CommentModule } from '@/app/comment/comment.module.js';
 import { CreateCommentTool } from '@/app/comment/tools/create-comment.tool.js';
 import { GetCommentTool } from '@/app/comment/tools/get-comment.tool.js';
@@ -190,6 +191,7 @@ import { languages } from '../../i18n.js';
     IssueModule,
     IssueLabelModule,
     CommentModule,
+    AttachmentModule,
     AgentSkillModule,
     AgentModule,
   ],

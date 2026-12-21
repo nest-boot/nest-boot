@@ -9,7 +9,6 @@ import {
   File,
   FileModule,
   FileStatus,
-  FileUsage,
   mixinWorkspaceFile,
   UserFileModule,
   WorkspaceFile,
@@ -92,9 +91,7 @@ it("uses file keys independently of the registered owner and Auth keys", async (
     const reference = await em.findOneOrFail(WorkspaceAttachment, {
       workspace: workspace.id,
     });
-    expect(
-      await em.findOneOrFail(FileUsage, { fileId: file.id }),
-    ).toMatchObject({ fileId: file.id, referenceCount: 1 });
+    expect(await em.count(WorkspaceFile, { id: file.id, used: true })).toBe(1);
     expect(reference.file.id).toBe(file.id);
     expect(reference.id).toBe("9007199254740994");
   } finally {

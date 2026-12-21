@@ -2,14 +2,17 @@ import { AuthModule } from '@nest-boot/auth';
 import { CustomFieldModule } from '@nest-boot/custom-field';
 import { CustomViewModule } from '@nest-boot/custom-view';
 import { DatabaseModule } from '@nest-boot/database';
+import { FileModule } from '@nest-boot/file';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
+import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 
 import { ProjectConnection } from './dtos/project.connection.js';
 import { Project } from './entities/project.entity.js';
+import { ProjectDescriptionFile } from './entities/project-description-file.entity.js';
 import { ProjectRepository } from './repositories/project.repository.js';
 import { ProjectResolver } from './resolvers/project.resolver.js';
 import { ProjectRetentionScheduler } from './schedulers/project-retention.scheduler.js';
@@ -39,6 +42,8 @@ const tools = [
     DatabaseModule,
     CustomFieldModule.forFeature([Project]),
     CustomViewModule.forFeature([ProjectConnection]),
+    FileModule.forFeature([ProjectDescriptionFile]),
+    FileMarkdownModule,
     AuthModule,
     GraphQLConnectionModule,
     ProjectStatusModule,

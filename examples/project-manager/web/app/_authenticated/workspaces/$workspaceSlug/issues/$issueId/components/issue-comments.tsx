@@ -34,7 +34,7 @@ const commentsQuery = graphql(`
               id
               name
             }
-            files(first: 20) @include(if: $showFiles) {
+            bodyFiles(first: 20) @include(if: $showFiles) {
               edges {
                 node {
                   id
@@ -195,9 +195,9 @@ export function IssueComments({
                   ) : (
                     <Markdown>{node.body}</Markdown>
                   )}
-                  {node.files && node.files.edges.length > 0 && (
+                  {node.bodyFiles && node.bodyFiles.edges.length > 0 && (
                     <FileLinks
-                      files={node.files.edges.map(({ node: file }) => file)}
+                      files={node.bodyFiles.edges.map(({ node: file }) => file)}
                     />
                   )}
                 </li>

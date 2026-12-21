@@ -13,7 +13,6 @@ import {
   createFileMapping,
   File,
   FileStatus,
-  FileUsage,
   mixinWorkspaceFile,
   WorkspaceFile,
 } from "../../src/index.js";
@@ -149,7 +148,7 @@ it("lets the business schema enforce a single cover and a same-workspace product
   expect(await em.count(File, { workspace: workspace.id })).toBe(3);
 });
 
-it("counts links across business tables for arbitrary ordered collections and cascades", async () => {
+it("checks usage across business tables for arbitrary ordered collections and cascades", async () => {
   const index = fc.integer({ min: 0, max: 2 });
   await fc.assert(
     fc.property(
@@ -181,21 +180,16 @@ it("counts links across business tables for arbitrary ordered collections and ca
         expect((await readImages()).map((row) => row.file.id)).toEqual(
           images.map((i) => files[i].id),
         );
-        const where = { fileId: { $in: files.map((file) => file.id) } };
-        const rows = await em.find(FileUsage, where);
-        const counts = new Map(
-          rows.map((row) => [row.fileId, row.referenceCount]),
-        );
-        const used = await em
-          .fork()
-          .find(File, { workspace: workspace.id, isUsed: true });
+        const used = () =>
+          em.fork().find(File, { workspace: workspace.id, used: true });
+        const matches = await used();
         for (const [i, file] of files.entries()) {
-          const count = Number(cover === i) + Number(images.includes(i));
-          expect(counts.get(file.id) ?? 0).toBe(count);
-          expect(used.some((row) => row.id === file.id)).toBe(count > 0);
+          expect(matches.some((row) => row.id === file.id)).toBe(
+            cover === i || images.includes(i),
+          );
         }
         await em.nativeDelete(Product, product.id);
-        expect(await em.find(FileUsage, where)).toEqual([]);
+        expect(await used()).toEqual([]);
         expect(await em.count(File, { workspace: workspace.id })).toBe(3);
       },
     ),

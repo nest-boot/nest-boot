@@ -21,6 +21,15 @@ export class UserFileResolver {
     private readonly userService: UserService,
   ) {}
 
+  @ResolveField(() => Boolean, {
+    cost: 1,
+    description:
+      "Whether at least one domain resource currently holds an active reference to this file.",
+  })
+  async used(@Parent() file: UserFile): Promise<boolean> {
+    return await this.userFileService.isUserFileUsed(file);
+  }
+
   @ResolveField(() => String, {
     nullable: true,
     description:

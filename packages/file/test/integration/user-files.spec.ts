@@ -167,7 +167,7 @@ it("isolates user files from other users and from workspace files even when both
       };
     });
     const uploaded = await userFiles.uploadUserFile(alice, {
-      filename: "direct.txt",
+      filename: "Direct upload.txt",
       data: "note",
       contentType: "text/plain",
     });
@@ -200,10 +200,15 @@ it("isolates user files from other users and from workspace files even when both
           workspaceFiles.listWorkspaceFiles({ first: 5 }),
         ).rejects.toThrow("not allowed");
 
+        const search = await ownerResolver.files(alice, {
+          first: 10,
+          query: "direct used:false",
+        });
+        expect(search.edges.map(({ node }) => node.id)).toEqual([uploaded.id]);
         fileReads.length = 0;
         const page = await ownerResolver.files(alice, {
           first: 10,
-          used: false,
+          query: "used:false",
         });
         expect(page.edges.map(({ node }) => node.id)).toEqual([
           uploaded.id,
@@ -229,6 +234,10 @@ it("isolates user files from other users and from workspace files even when both
           "files/local.png",
           expect.anything(),
         );
+        await expect(
+          Promise.all(page.edges.map(({ node }) => resolver.used(node))),
+        ).resolves.toEqual([false, false]);
+        expect(fileReads).toHaveLength(3);
         expect(editing.filename).toBe("draft.png");
         expect(editing.storageKey).toBe("files/local.png");
         requestEm.clear();
@@ -241,7 +250,6 @@ it("isolates user files from other users and from workspace files even when both
         ).resolves.toEqual([null, null]);
         expect(sign).not.toHaveBeenCalled();
 
-        expect(await baseFiles.signScopedFileUrl(null)).toBeNull();
         const missingKey = em.create(UserFile, {
           user: alice,
           filename: "missing.png",

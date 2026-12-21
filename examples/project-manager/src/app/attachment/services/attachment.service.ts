@@ -1,0 +1,227 @@
+import { EntityManager, LockMode } from '@mikro-orm/core';
+import { authorize, PreAuthorize, type Workspace } from '@nest-boot/auth';
+import {
+  FileStatus,
+  WorkspaceFile,
+  WorkspaceFileService,
+} from '@nest-boot/file';
+import {
+  ConnectionManager,
+  OrderDirection,
+} from '@nest-boot/graphql-connection';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
+import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
+import { Issue } from '@/app/issue/entities/issue.entity.js';
+import { IssueService } from '@/app/issue/services/issue.service.js';
+import { Project } from '@/app/project/entities/project.entity.js';
+import { ProjectService } from '@/app/project/services/project.service.js';
+
+import type { CreateIssueAttachmentInput } from '../dtos/create-issue-attachment.input.js';
+import type { CreateProjectAttachmentInput } from '../dtos/create-project-attachment.input.js';
+import { IssueAttachmentConnection } from '../dtos/issue-attachment.connection.js';
+import type { IssueAttachmentConnectionArgs } from '../dtos/issue-attachment-connection.args.js';
+import { ProjectAttachmentConnection } from '../dtos/project-attachment.connection.js';
+import type { ProjectAttachmentConnectionArgs } from '../dtos/project-attachment-connection.args.js';
+import type { Attachment } from '../entities/attachment.entity.js';
+import { IssueAttachmentRepository } from '../repositories/issue-attachment.repository.js';
+import { ProjectAttachmentRepository } from '../repositories/project-attachment.repository.js';
+
+const newestFirst = {
+  field: 'createdAt',
+  direction: OrderDirection.DESC,
+} as const;
+
+@Injectable()
+export class AttachmentService {
+  constructor(
+    private readonly em: EntityManager,
+    private readonly cm: ConnectionManager,
+    private readonly issueAttachmentRepository: IssueAttachmentRepository,
+    private readonly projectAttachmentRepository: ProjectAttachmentRepository,
+    private readonly issueService: IssueService,
+    private readonly projectService: ProjectService,
+    private readonly workspaceFileService: WorkspaceFileService,
+  ) {}
+
+  @PreAuthorize('read', WorkspaceFile)
+  async getFile(attachment: Attachment) {
+    const file = await attachment.file.loadOrFail({
+      dataloader: true,
+      refresh: true,
+    });
+    authorize('read', file);
+    return file;
+  }
+
+  @PreAuthorize('read', WorkspaceFile)
+  async listIssueAttachments(
+    workspace: Workspace | null,
+    issue: Issue,
+    args: IssueAttachmentConnectionArgs,
+  ) {
+    const current = requireWorkspace(workspace);
+    authorize('read', issue);
+    return await this.cm.find(
+      IssueAttachmentConnection,
+      { ...args, orderBy: args.orderBy ?? newestFirst },
+      {
+        where: {
+          workspace: current.id,
+          issue: issue.id,
+          file: { status: FileStatus.READY },
+        },
+      },
+    );
+  }
+
+  @PreAuthorize('read', WorkspaceFile)
+  async listProjectAttachments(
+    workspace: Workspace | null,
+    project: Project,
+    args: ProjectAttachmentConnectionArgs,
+  ) {
+    const current = requireWorkspace(workspace);
+    authorize('read', project);
+    return await this.cm.find(
+      ProjectAttachmentConnection,
+      { ...args, orderBy: args.orderBy ?? newestFirst },
+      {
+        where: {
+          workspace: current.id,
+          project: project.id,
+          file: { status: FileStatus.READY },
+        },
+      },
+    );
+  }
+
+  @PreAuthorize('update', Issue)
+  async createIssueAttachment(
+    workspace: Workspace | null,
+    input: CreateIssueAttachmentInput,
+  ) {
+    const current = requireWorkspace(workspace);
+    return await this.em.transactional(
+      async (em) => {
+        const issue = await this.requireWritableIssue(
+          current.id,
+          input.issueId,
+        );
+        const file = await this.requireFile(current, input.fileId);
+        const link = { workspace: current.id, issue, file };
+        const existing = await this.issueAttachmentRepository.findOne(link);
+        if (existing) {
+          return existing;
+        }
+        const attachment = this.issueAttachmentRepository.create(link);
+        this.touch(issue);
+        em.persist(attachment);
+        return attachment;
+      },
+      { clear: true },
+    );
+  }
+
+  @PreAuthorize('update', Project)
+  async createProjectAttachment(
+    workspace: Workspace | null,
+    input: CreateProjectAttachmentInput,
+  ) {
+    const current = requireWorkspace(workspace);
+    return await this.em.transactional(
+      async (em) => {
+        const project = await this.projectService.requireWritableProject(
+          current.id,
+          input.projectId,
+        );
+        const file = await this.requireFile(current, input.fileId);
+        const link = { workspace: current.id, project, file };
+        const existing = await this.projectAttachmentRepository.findOne(link);
+        if (existing) {
+          return existing;
+        }
+        const attachment = this.projectAttachmentRepository.create(link);
+        this.touch(project);
+        em.persist(attachment);
+        return attachment;
+      },
+      { clear: true },
+    );
+  }
+
+  @PreAuthorize('update', Issue)
+  async deleteIssueAttachment(workspace: Workspace | null, id: string) {
+    const current = requireWorkspace(workspace);
+    return await this.em.transactional(
+      async () => {
+        const where = { workspace: current.id, id };
+        const attachment = await this.issueAttachmentRepository.findOne(where);
+        if (!attachment) {
+          throw new NotFoundException('Issue attachment not found');
+        }
+        const issue = await this.requireWritableIssue(
+          current.id,
+          attachment.issue.id,
+        );
+        if (await this.issueAttachmentRepository.nativeDelete(where)) {
+          this.touch(issue);
+        }
+        return attachment.id;
+      },
+      { clear: true },
+    );
+  }
+
+  @PreAuthorize('update', Project)
+  async deleteProjectAttachment(workspace: Workspace | null, id: string) {
+    const current = requireWorkspace(workspace);
+    return await this.em.transactional(
+      async () => {
+        const where = { workspace: current.id, id };
+        const attachment =
+          await this.projectAttachmentRepository.findOne(where);
+        if (!attachment) {
+          throw new NotFoundException('Project attachment not found');
+        }
+        const project = await this.projectService.requireWritableProject(
+          current.id,
+          attachment.project.id,
+        );
+        if (await this.projectAttachmentRepository.nativeDelete(where)) {
+          this.touch(project);
+        }
+        return attachment.id;
+      },
+      { clear: true },
+    );
+  }
+
+  private async requireWritableIssue(workspaceId: string, id: string) {
+    const issue = await this.issueService.requireWritableIssue(workspaceId, id);
+    authorize('update', issue);
+    return issue;
+  }
+
+  private async requireFile(workspace: Workspace, id: string) {
+    const { edges } = await this.workspaceFileService.listWorkspaceFiles(
+      { first: 1 },
+      { id, status: FileStatus.READY },
+      { workspace, lockMode: LockMode.PESSIMISTIC_READ },
+    );
+    if (!edges.length) {
+      throw new BadRequestException('File is unavailable in this workspace');
+    }
+    return edges[0].node;
+  }
+
+  private touch(owner: Issue | Project) {
+    owner.lastModifiedAt = new Date();
+    owner.lastModifiedBy = getAuditActor();
+  }
+}

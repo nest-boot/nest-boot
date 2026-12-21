@@ -2,6 +2,7 @@ import { basename } from "node:path";
 
 import { EntityManager, type FilterQuery, LockMode } from "@mikro-orm/core";
 import type { AuthAbility } from "@nest-boot/auth";
+import { toSearchableText } from "@nest-boot/database";
 import { UnrecoverableError } from "@nest-boot/queue";
 import {
   BadRequestException,
@@ -60,12 +61,7 @@ export class FileLifecycleService {
       file.status = FileStatus.READY;
       authorizeCreate(file);
     }
-    file.status = FileStatus.PENDING;
-    // Reserve only the file row so retention can recover its key after a rollback.
-    await em.transactional(() => this.fileRepository.insert(file), {
-      propagation: "requires_new",
-      clear: true,
-    });
+    await this.insertPendingFile(em, file);
     // The lock and the READY transition belong to the same transaction.
     return await em.transactional(
       async () => {
@@ -105,12 +101,8 @@ export class FileLifecycleService {
       ability.authorize("create", file);
       originalSource = upload.stagedUrl ?? url;
     }
-    file.status = FileStatus.PENDING;
     file.originalSource = originalSource;
-    await em.transactional(() => this.fileRepository.insert(file), {
-      propagation: "requires_new",
-      clear: true,
-    });
+    await this.insertPendingFile(em, file);
     // The row is the durable intent. Redis availability must not hold the request open.
     void this.importFileJob.enqueue(file.id).catch(() => {
       Logger.warn(
@@ -306,6 +298,20 @@ export class FileLifecycleService {
       originalSource: { $ne: null },
       status: { $in: [FileStatus.PENDING, FileStatus.PROCESSING] },
     };
+  }
+
+  private async insertPendingFile(
+    em: EntityManager,
+    file: File,
+  ): Promise<void> {
+    file.status = FileStatus.PENDING;
+    // Insert only the file so owner edits stay in the caller's transaction.
+    // Native inserts skip the searchable property's onCreate hook.
+    file.searchableText = toSearchableText(file.filename);
+    await em.transactional(() => this.fileRepository.insert(file), {
+      propagation: "requires_new",
+      clear: true,
+    });
   }
 
   private assignMetadata(file: File, upload: PreparedFileUpload): void {

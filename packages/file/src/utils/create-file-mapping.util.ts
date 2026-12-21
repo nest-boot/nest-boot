@@ -1,17 +1,39 @@
-import { FileUsage } from "../entities/file-usage.entity.js";
+import type { MetadataStorage, Platform } from "@mikro-orm/core";
+
+import { File } from "../entities/file.entity.js";
+import { UserFile } from "../entities/user-file.entity.js";
+import { WorkspaceFile } from "../entities/workspace-file.entity.js";
 import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
 import type { FileAttachmentEntity } from "../types/file-attachment-entity.type.js";
-import { createManagedFileMapping } from "./create-managed-file-mapping.util.js";
+import { configureFileMapping } from "./configure-file-mapping.util.js";
+import { createFileSchema } from "./create-file-schema.util.js";
 
 /**
- * @param references - Explicit reference classes, as in FileModule.forFeature.
+ * @param entities - Concrete reference entities.
  * @param options - Enabled file scopes.
- * @returns Standalone ORM mapping including the virtual usage entity.
+ * @returns File metadata and a discovery callback for this connection.
  */
 export function createFileMapping(
-  references: readonly FileAttachmentEntity[] = [],
+  entities: readonly FileAttachmentEntity[] = [],
   options: FileMappingOptions = {},
 ) {
-  const mapping = createManagedFileMapping(references, options);
-  return { ...mapping, entities: [...mapping.entities, FileUsage] };
+  const references = [...new Set(entities)];
+  const file = createFileSchema(options);
+  const subtypes = [
+    ...(options.user !== false ? [UserFile] : []),
+    ...(options.workspace !== false ? [WorkspaceFile] : []),
+  ];
+  return {
+    entities: [file, ...references, ...subtypes],
+    discovery: {
+      afterDiscovered(storage: MetadataStorage, platform: Platform) {
+        const root = storage.get(File);
+        configureFileMapping(storage, platform, references);
+        for (const subtype of subtypes) {
+          storage.get<File>(subtype).properties.used.formula =
+            root.properties.used.formula;
+        }
+      },
+    },
+  };
 }

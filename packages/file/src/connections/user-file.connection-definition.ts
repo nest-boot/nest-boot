@@ -13,6 +13,8 @@ export const userFileConnectionDefinition: ConnectionBuildResult<UserFile> =
       type: "string",
       sortable: true,
       filterable: true,
+      searchable: true,
+      fulltext: "searchableText",
     })
     .addField({
       field: "mime_type",
@@ -25,6 +27,11 @@ export const userFileConnectionDefinition: ConnectionBuildResult<UserFile> =
       replacement: "createdAt",
       type: "date",
       sortable: true,
+      filterable: true,
+    })
+    .addField({
+      field: "used",
+      type: "boolean",
       filterable: true,
     })
     .build();

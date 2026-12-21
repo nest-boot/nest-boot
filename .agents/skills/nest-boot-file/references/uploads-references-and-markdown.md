@@ -27,7 +27,7 @@ import { Module } from "@nestjs/common";
 export class AppModule {}
 ```
 
-Define `CommentFile extends mixinWorkspaceFile(BaseEntity)`. Declare `@WorkspaceManyToOne(() => Comment, { deleteRule: "cascade" }) comment!: Ref<Comment>` and a unique constraint on `["comment", "file"]`. Register the class with `FileModule.forFeature([CommentFile])` to enable `WorkspaceFileService`.
+Define `CommentBodyFile extends mixinWorkspaceFile(BaseEntity)`. Declare `@WorkspaceManyToOne(() => Comment, { deleteRule: "cascade" }) comment!: Ref<Comment>` and a unique constraint on `["comment", "workspace", "file"]`. Register the class with `FileModule.forFeature([CommentBodyFile])` to enable `WorkspaceFileService`.
 
 ```ts
 import { DatabaseModule } from "@nest-boot/database";
@@ -36,7 +36,7 @@ import { Module } from "@nestjs/common";
 
 import { FileMarkdownModule } from "@/app/file-markdown/file-markdown.module.js";
 
-import { CommentFile } from "./entities/comment-file.entity.js";
+import { CommentBodyFile } from "./entities/comment-body-file.entity.js";
 import { CommentRepository } from "./repositories/comment.repository.js";
 import { CommentResolver } from "./resolvers/comment.resolver.js";
 import { CommentService } from "./services/comment.service.js";
@@ -44,7 +44,7 @@ import { CommentService } from "./services/comment.service.js";
 @Module({
   imports: [
     DatabaseModule,
-    FileModule.forFeature([CommentFile]),
+    FileModule.forFeature([CommentBodyFile]),
     FileMarkdownModule,
   ],
   providers: [CommentRepository, CommentService, CommentResolver],
@@ -53,11 +53,11 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-To expose `Comment.files(first: 20)`, implement `HasWorkspaceFileReferences` on the GraphQL type. Provide a business resolver that authorizes the comment and filters `listWorkspaceFiles` using the matching file IDs. See the project manager’s `FileMarkdownResolver` and `FileMarkdownService`.
+Define `Comment.bodyFiles(first: 20)` in `CommentResolver` with `@ResolveField(() => WorkspaceFileConnection)` and `@Args() args: WorkspaceFileConnectionArgs`. The project manager’s `FileMarkdownService.listFiles` authorizes the comment and restricts `listWorkspaceFiles` to its linked file IDs. Use `UserFileConnectionArgs` for the equivalent user-owned field.
 
 ## 2. Markdown Image Persistence & Dynamic Signing Pattern
 
-When embedding uploaded workspace images in Markdown (`Issue.description`, `Comment.body`, `Document.content`):
+When embedding uploaded workspace images in Markdown (`Issue.description`, `Project.description`, `Comment.body`, `Document.content`):
 
 1. **Client upload**:
    - Call `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])`.
@@ -114,8 +114,10 @@ When embedding uploaded workspace images in Markdown (`Issue.description`, `Comm
    }
    ```
 
+Select `used` on the file and use `filter: { used: false }` or `query: "used:false"` to list unused files.
+
 ## 3. Deletion & Worker Lifecycle
 
-- `deleteWorkspaceFile` / `deleteUserFile` marks the row `FileStatus.DELETING` (immediately hidden from file lists and `isUsed` / attachment connections by the default `activeFile` filter) and returns its ID.
+- `deleteWorkspaceFile` / `deleteUserFile` marks the row `FileStatus.DELETING` (immediately hidden from file lists and attachment connections by the default `activeFile` filter) and returns its ID.
 - Deleting a `User` or `Workspace` sets `file.user_id` or `file.workspace_id` to `NULL` (`ON DELETE SET NULL`).
 - Run `pnpm exec nb queue start --queue file --queue schedule` alongside the API so `ImportFileProcessor` imports queued files and `FileRetentionScheduler` deletes `DELETING`, orphaned, and >24h abandoned objects from S3 before removing their database rows.

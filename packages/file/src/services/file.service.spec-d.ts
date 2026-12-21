@@ -12,6 +12,11 @@ declare const files: FileService;
 declare const personal: UserFileService;
 declare const shared: WorkspaceFileService;
 declare const id: string;
+declare const userFile: UserFile;
+
+await files.signScopedFileUrl(userFile, UserFile);
+// @ts-expect-error Signing requires the expected file scope.
+await files.signScopedFileUrl(userFile);
 
 declare const byUser: FilterQuery<UserFile>;
 await personal.listUserFiles({}, byUser);

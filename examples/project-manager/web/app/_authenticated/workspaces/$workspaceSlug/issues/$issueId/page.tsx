@@ -17,7 +17,7 @@ import { useSelectedWorkspaceContext } from "../../contexts/selected-workspace-c
 import { useWorkspaceToday } from "../../hooks/use-workspace-today";
 import { useIssueStatusName } from "../components/use-issue-status-name";
 import { IssueComments } from "./components/issue-comments";
-import { IssueFiles } from "./components/issue-files";
+import { IssueDescriptionFiles } from "./components/issue-description-files";
 import { IssueLabels } from "./components/issue-labels";
 import { IssueRelations } from "./components/issue-relations";
 import { IssueSubIssues } from "./components/issue-sub-issues";
@@ -249,7 +249,7 @@ function IssueDetails({ issueId }: { issueId: string }) {
                   />
                 )}
                 {ability.can("read", "WorkspaceFile") && (
-                  <IssueFiles issueId={issueId} />
+                  <IssueDescriptionFiles issueId={issueId} />
                 )}
               </div>
             </PageLayoutSection>

@@ -20,6 +20,7 @@ import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
 import { trashCutoff } from '@/app/common/utils/trash-cutoff.util.js';
 import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
+import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
 import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.js';
 import { ProjectStatusService } from '@/app/project-status/services/project-status.service.js';
 
@@ -39,6 +40,7 @@ export class ProjectService {
     private readonly projectRepository: ProjectRepository,
     private readonly customFieldService: CustomFieldService,
     private readonly projectStatusService: ProjectStatusService,
+    private readonly fileMarkdownService: FileMarkdownService,
     private readonly cm: ConnectionManager,
   ) {}
 
@@ -112,7 +114,7 @@ export class ProjectService {
     const { id: workspaceId } = requireWorkspace(workspace);
     return await this.em.transactional(async (em) => {
       const actor = getAuditActor();
-      const { customFields, statusId, ...fields } = input;
+      const { customFields, statusId, description, ...fields } = input;
       const status =
         statusId === undefined
           ? await this.projectStatusService.requireFirstActive(workspaceId)
@@ -120,8 +122,13 @@ export class ProjectService {
               workspaceId,
               statusId,
             );
+      const content =
+        description == null
+          ? null
+          : await this.fileMarkdownService.persist(description);
       const project = this.projectRepository.create({
         ...fields,
+        description: content?.markdown ?? null,
         status,
         workspace: workspaceId,
         createdBy: actor,
@@ -133,7 +140,10 @@ export class ProjectService {
         project,
         customFields ?? [],
       );
-      await em.persist(project).flush();
+      em.persist(project);
+      if (content?.fileIds.length) {
+        await this.fileMarkdownService.sync(project, content.fileIds);
+      }
       return project;
     });
   }
@@ -149,7 +159,7 @@ export class ProjectService {
       this.em.transactional(
         async () => {
           const project = await this.requireWritableProject(workspaceId, id);
-          const { customFields, statusId, ...fields } = input;
+          const { customFields, statusId, description, ...fields } = input;
           if (statusId !== undefined) {
             const status = await this.projectStatusService.requireAssignable(
               workspaceId,
@@ -161,6 +171,17 @@ export class ProjectService {
             await this.customFieldService.applyValueChanges(
               project,
               customFields,
+            );
+          }
+          if (description !== undefined) {
+            const content =
+              description === null
+                ? null
+                : await this.fileMarkdownService.persist(description);
+            project.description = content?.markdown ?? null;
+            await this.fileMarkdownService.sync(
+              project,
+              content?.fileIds ?? [],
             );
           }
           return this.projectRepository.assign(

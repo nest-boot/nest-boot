@@ -114,7 +114,7 @@ test("deletes used and unused workspace files", async ({ page }) => {
     .poll(() => embedded.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(1);
   await expect(
-    page.getByRole("heading", { name: "Attachments" }),
+    page.getByRole("heading", { name: "Files in description" }),
   ).toBeVisible();
 
   const issueUrl = page.url();
@@ -129,6 +129,11 @@ test("deletes used and unused workspace files", async ({ page }) => {
     .getByRole("listitem")
     .filter({ has: page.getByRole("link", { name: "unused.png" }) });
   await expect(unused.getByText(/image\/png.*Unused/)).toBeVisible();
+  const usage = page.getByRole("combobox", { name: "File usage" });
+  await usage.click();
+  await page.getByRole("option", { name: "Unused", exact: true }).click();
+  await expect(page.getByText(/image\/png.*In use/)).toHaveCount(0);
+  await expect(unused).toBeVisible();
   await unused.getByRole("button", { name: "Delete", exact: true }).click();
   await page
     .getByRole("alertdialog")
@@ -136,10 +141,14 @@ test("deletes used and unused workspace files", async ({ page }) => {
     .click();
   await expect(unused).toHaveCount(0);
 
+  await usage.click();
+  await page.getByRole("option", { name: "In use", exact: true }).click();
   const used = page.getByRole("listitem").filter({ hasText: "In use" });
   await used.getByRole("button", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Issues and comments that use this file");
+  await expect(dialog).toContainText(
+    "Issues, projects and comments that use this file",
+  );
   await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(used).toHaveCount(0);
   const missing = page.waitForResponse(

@@ -26,10 +26,10 @@ import { useSelectedWorkspaceContext } from "../contexts/selected-workspace-cont
 import type { WorkspaceFilesQuery } from "@/gql/graphql";
 
 const filesQuery = graphql(`
-  query WorkspaceFiles($after: String, $used: Boolean) {
+  query WorkspaceFiles($after: String, $filter: WorkspaceFileFilter) {
     currentWorkspace {
       id
-      files(first: 20, after: $after, used: $used) {
+      files(first: 20, after: $after, filter: $filter) {
         edges {
           node {
             id
@@ -38,7 +38,7 @@ const filesQuery = graphql(`
             mimeType
             size
             alt
-            isUsed
+            used
           }
         }
         pageInfo {
@@ -104,7 +104,7 @@ function WorkspaceFiles() {
   const { data, loading, error, refetch } = useQuery(filesQuery, {
     variables: {
       after: cursors.at(-1),
-      used: usage === "all" ? null : usage === "used",
+      filter: usage === "all" ? null : { used: usage === "used" },
     },
     context,
     fetchPolicy: "no-cache",
@@ -125,7 +125,7 @@ function WorkspaceFiles() {
   async function removeFile(file: WorkspaceFile) {
     const confirmed = await alertDialog({
       title: t("delete_title", { filename: file.filename }),
-      description: file.isUsed ? t("delete_in_use_description") : undefined,
+      description: file.used ? t("delete_in_use_description") : undefined,
       confirmText: t("common:action.delete"),
       cancelText: t("common:action.cancel"),
       variant: "destructive",
@@ -201,7 +201,7 @@ function WorkspaceFiles() {
                     {node.size == null
                       ? null
                       : sizeFormat.format(node.size / 1000)}{" "}
-                    · {node.isUsed ? t("in_use") : t("unused")}
+                    · {node.used ? t("in_use") : t("unused")}
                   </p>
                 </div>
                 <div className="flex gap-1">

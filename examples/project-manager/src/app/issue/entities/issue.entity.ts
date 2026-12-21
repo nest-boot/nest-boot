@@ -19,7 +19,6 @@ import {
   mixinPosition,
   SearchableProperty,
 } from '@nest-boot/database';
-import { HasWorkspaceFileReferences } from '@nest-boot/file';
 import {
   Field,
   GraphQLDate,
@@ -36,7 +35,6 @@ import { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js'
 import { Project } from '@/app/project/entities/project.entity.js';
 
 @ObjectType({
-  implements: () => [HasWorkspaceFileReferences],
   description:
     'A work item in a workspace with a title, issue status, and optional assignee, project, parent issue, labels, and custom fields.',
 })

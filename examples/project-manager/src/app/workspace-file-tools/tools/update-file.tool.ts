@@ -31,6 +31,9 @@ export class UpdateFileTool extends BaseTool({
       input.id,
       input.input,
     );
-    return fileToolResultSchema.parse(resource);
+    return fileToolResultSchema.parse({
+      ...resource,
+      used: await this.workspaceFileService.isWorkspaceFileUsed(resource),
+    });
   }
 }

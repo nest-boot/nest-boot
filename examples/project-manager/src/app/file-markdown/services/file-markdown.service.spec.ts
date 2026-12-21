@@ -14,8 +14,9 @@ import {
 import { Test, type TestingModule } from '@nestjs/testing';
 import { get } from 'lodash-es';
 
-import { CommentFileRepository } from '../repositories/comment-file.repository.js';
-import { IssueFileRepository } from '../repositories/issue-file.repository.js';
+import { CommentBodyFileRepository } from '../repositories/comment-body-file.repository.js';
+import { IssueDescriptionFileRepository } from '../repositories/issue-description-file.repository.js';
+import { ProjectDescriptionFileRepository } from '../repositories/project-description-file.repository.js';
 import { FileMarkdownService } from './file-markdown.service.js';
 
 const storageKey = 'files/2026/11/26/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
@@ -24,7 +25,7 @@ const file = {
   storageKey,
   mimeType: 'image/png',
 } as WorkspaceFile;
-const temporaryKey = 'tmp/6636648d-0c03-405c-aca4-bdef0dd88af9.png';
+const temporaryKey = 'tmp/019b7cd3-9dad-71d1-aca4-bdef0dd88af9.png';
 const resourceUrl = `https://storage.example.test/bucket/${temporaryKey}?response-content-type=image%2Fpng`;
 const downloadUrl = `/files/${storageKey}?token=test`;
 const signedUrl = `${downloadUrl}#file=${file.id}`;
@@ -49,8 +50,9 @@ beforeAll(async () => {
       WorkspaceFileModule,
     ],
     providers: [
-      { provide: CommentFileRepository, useValue: {} },
-      { provide: IssueFileRepository, useValue: {} },
+      { provide: CommentBodyFileRepository, useValue: {} },
+      { provide: IssueDescriptionFileRepository, useValue: {} },
+      { provide: ProjectDescriptionFileRepository, useValue: {} },
       FileMarkdownService,
     ],
   }).compile();

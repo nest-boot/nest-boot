@@ -6,7 +6,11 @@ import {
   type Workspace,
   WorkspaceMember,
 } from '@nest-boot/auth';
-import { WorkspaceFile } from '@nest-boot/file';
+import {
+  WorkspaceFile,
+  WorkspaceFileConnection,
+  WorkspaceFileConnectionArgs,
+} from '@nest-boot/file';
 import {
   Args,
   ID,
@@ -84,6 +88,17 @@ export class IssueResolver extends mixinTrashResolver(
       can('read', WorkspaceFile)
       ? await this.fileMarkdownService.sign(description)
       : description;
+  }
+
+  @ResolveField(() => WorkspaceFileConnection, {
+    description:
+      'Workspace files referenced by images in the issue description.',
+  })
+  descriptionFiles(
+    @Parent() issue: Issue,
+    @Args() args: WorkspaceFileConnectionArgs,
+  ) {
+    return this.fileMarkdownService.listFiles(issue, args);
   }
 
   @ResolveField(() => String, {

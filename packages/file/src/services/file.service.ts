@@ -101,16 +101,15 @@ export class FileService {
     config: ScopedFileConfig<TFile> & {
       connection: Type<ConnectionInterface<TFile>>;
     },
-    args: ConnectionArgsInterface<TFile> & { used?: boolean },
+    args: ConnectionArgsInterface<TFile>,
     where: FilterQuery<TFile> = {},
     { lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<TFile>> {
-    const { used, ...connectionArgs } = args;
     const manager = this.requireAuthenticatedManager() as SqlEntityManager;
     const page = await new ConnectionManager(manager).find(
       config.connection,
       {
-        ...connectionArgs,
+        ...args,
         orderBy: args.orderBy ?? {
           field: "createdAt",
           direction: OrderDirection.DESC,
@@ -118,13 +117,7 @@ export class FileService {
       },
       {
         lockMode,
-        where: {
-          $and: [
-            config.scopeWhere,
-            where,
-            ...(used != null ? [{ isUsed: used }] : []),
-          ],
-        },
+        where: { $and: [config.scopeWhere, where] },
       },
     );
     for (const { node } of page.edges) {
@@ -151,24 +144,22 @@ export class FileService {
     return file instanceof config.subjectType ? file : null;
   }
 
-  async signScopedFileUrl(file: File | null): Promise<string | null>;
+  async isFileUsed(file: File): Promise<boolean> {
+    this.requireAuthenticatedManager();
+    authorize("read", file);
+    return await this.fileRepository.loadUsed(file.id);
+  }
+
   async signScopedFileUrl(
     fileIdOrEntity: IdOrEntity<File>,
     subjectType: Type<File>,
-  ): Promise<string | null>;
-  async signScopedFileUrl(
-    fileIdOrEntity: IdOrEntity<File> | null,
-    subjectType?: Type<File>,
   ): Promise<string | null> {
-    if (fileIdOrEntity === null) {
-      return null;
-    }
     this.requireAuthenticatedManager();
     // Sign persisted metadata without refreshing a caller's in-progress edits.
     const file = await this.fileRepository
       .load(this.fileId(fileIdOrEntity), { disableIdentityMap: true })
       .catch(invalidFileId);
-    if (!file || (subjectType && !(file instanceof subjectType))) {
+    if (!(file instanceof subjectType)) {
       return null;
     }
     authorize("read", file);

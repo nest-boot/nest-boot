@@ -45,7 +45,7 @@ export class Project extends mixinCustomFields(
   @Field(() => String, {
     nullable: true,
     description:
-      'Optional summary of the project’s scope and goals. Null if no description is set.',
+      'The project description in Markdown with embedded workspace file URLs signed on read, or null if no description is stored.',
   })
   @Property({ type: t.text, nullable: true })
   description: string | null = null;

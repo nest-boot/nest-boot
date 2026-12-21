@@ -32,7 +32,6 @@ import {
   FileModule,
   FileService,
   FileStatus,
-  FileUsage,
   mixinUserFile,
   mixinWorkspaceFile,
   UserFile,
@@ -205,7 +204,6 @@ it("registers user and workspace files, cascades references, and purges only orp
     );
     await purge();
     expect(remove).toHaveBeenCalledExactlyOnceWith("photo");
-    expect(await em.count(FileUsage)).toBe(0);
     expect(await em.count(File, {}, { filters: false })).toBe(0);
   } finally {
     await app.close();
@@ -299,7 +297,7 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     });
     const personalFile = em.create(UserFile, {
       user,
-      filename: "draft",
+      filename: "Private Draft notes.txt",
       storageKey: "draft",
       mimeType: "text/plain",
       size: 8,
@@ -447,13 +445,22 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
             },
           ]),
         );
-        const args = { first: 5, used: true };
+        const args = { first: 5, query: "used:true" };
         const used = await workspaceFiles.listWorkspaceFiles(args);
         expect(used.edges.map(({ node }) => node.id)).toEqual([file.id]);
-        expect(used.edges[0].node.isUsed).toBe(true);
+        expect(used.edges[0].node.used).toBeUndefined();
+        expect(
+          await workspaceFiles.isWorkspaceFileUsed(used.edges[0].node),
+        ).toBe(true);
+        expect(await userFiles.isUserFileUsed(personalFile)).toBe(true);
+        const personalMatches = await workspaceFiles.listWorkspaceFiles({
+          first: 5,
+          query: "draft used:true",
+        });
+        expect(personalMatches.edges).toEqual([]);
         const unused = await workspaceFiles.listWorkspaceFiles({
           first: 5,
-          used: false,
+          filter: { used: false },
         });
         expect(unused.edges).toEqual([]);
         expect(
@@ -466,33 +473,32 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         ).toEqual([file.id]);
         expect(
           (
-            await userFiles.listUserFiles(args, {
-              user: user.id,
-              filename: personalFile.filename,
-            })
+            await userFiles.listUserFiles(
+              { first: 5, query: "draft used:true" },
+              {
+                user: user.id,
+                filename: personalFile.filename,
+              },
+            )
           ).edges.map(({ node }) => node.id),
         ).toEqual([personalFile.id]);
       },
       { type: "test" },
     );
-    expect(
-      (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
-    ).toBe(true);
-    expect(
-      (await em.findOneOrFail(File, personalFile.id, { refresh: true })).isUsed,
-    ).toBe(true);
+    expect(await testRepositories(em).file.loadUsed(file.id)).toBe(true);
+    expect(await testRepositories(em).file.loadUsed(personalFile.id)).toBe(
+      true,
+    );
 
     const deleting = em.fork();
     await deleting.remove(deleting.getReference(MeetingNote, note.id)).flush();
-    expect(await em.count(FileUsage)).toBe(1);
+    expect(await em.count(DraftAsset)).toBe(1);
     await em.nativeDelete(UserDraft, draft.id);
-    expect(await em.count(FileUsage)).toBe(0);
-    expect(
-      (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
-    ).toBe(false);
-    expect(
-      (await em.findOneOrFail(File, personalFile.id, { refresh: true })).isUsed,
-    ).toBe(false);
+    expect(await em.count(DraftAsset)).toBe(0);
+    expect(await testRepositories(em).file.loadUsed(file.id)).toBe(false);
+    expect(await testRepositories(em).file.loadUsed(personalFile.id)).toBe(
+      false,
+    );
   } finally {
     await orm.close();
   }
@@ -535,14 +541,10 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     await em.persist([user, file, bookmark]).flush();
     const link = em.create(BookmarkFile, { user, bookmark, file });
     await em.flush();
-    expect(
-      (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
-    ).toBe(true);
+    expect(await testRepositories(em).file.loadUsed(file.id)).toBe(true);
     em.remove(link);
     await em.flush();
-    expect(
-      (await em.findOneOrFail(File, file.id, { refresh: true })).isUsed,
-    ).toBe(false);
+    expect(await testRepositories(em).file.loadUsed(file.id)).toBe(false);
 
     const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
@@ -638,9 +640,7 @@ it("classifies user owners with nullable workspace relations consistently across
       .transactional(async (tx) => {
         tx.create(NoteFile, { user, note, file: userFile });
       });
-    expect(
-      (await em.findOneOrFail(File, userFile.id, { refresh: true })).isUsed,
-    ).toBe(true);
+    expect(await testRepositories(em).file.loadUsed(userFile.id)).toBe(true);
   } finally {
     await orm.close();
   }

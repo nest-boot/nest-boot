@@ -6,9 +6,9 @@ import { mixinWorkspaceFile } from '@nest-boot/file';
 
 import { Comment } from './comment.entity.js';
 
-@Entity({ tableName: 'comment_files' })
+@Entity({ tableName: 'comment_body_files' })
 @Unique({ properties: ['comment', 'workspace', 'file'] })
-export class CommentFile extends mixinWorkspaceFile(BaseEntity) {
+export class CommentBodyFile extends mixinWorkspaceFile(BaseEntity) {
   @WorkspaceManyToOne(() => Comment, { deleteRule: 'cascade' })
   comment!: Ref<Comment>;
 }
