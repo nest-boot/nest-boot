@@ -13,18 +13,27 @@ import {
 } from "@nest-boot/graphql";
 import { HashService } from "@nest-boot/hash";
 import { Mailer } from "@nest-boot/mailer";
-import { type ExecutionContext, Injectable, Scope } from "@nestjs/common";
+import {
+  type ExecutionContext,
+  Inject,
+  Injectable,
+  Scope,
+} from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { GraphQLInputObjectType, GraphQLObjectType } from "graphql";
 
 import { AdminUserService } from "../../src/admin/services/admin-user.service.js";
 import { SystemAccountService } from "../../src/admin/services/system-account.service.js";
-import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
-import { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../src/api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
+import { ApiKeyRepository } from "../../src/api-key/repositories/api-key.repository.js";
+import { SystemApiKeyRepository } from "../../src/api-key/repositories/system-api-key.repository.js";
+import { UserApiKeyRepository } from "../../src/api-key/repositories/user-api-key.repository.js";
+import { WorkspaceApiKeyRepository } from "../../src/api-key/repositories/workspace-api-key.repository.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
@@ -37,11 +46,21 @@ import type { AuthFeatureOptions } from "../../src/core/interfaces/auth-feature-
 import { UserService } from "../../src/core/services/user.service.js";
 import { WorkspaceMember } from "../../src/workspace/entities/workspace-member.entity.js";
 
-/** Application-owned subclasses retain ordinary Nest constructor injection. */
+/** An application-owned guard retains ordinary Nest constructor injection. */
 @Injectable()
 class ApplicationAuthGuard extends AuthGuard {}
+
 @Injectable()
-class ApplicationUserApiKeyService extends UserApiKeyService {}
+class ApiKeyConsumer {
+  constructor(
+    @Inject(UserApiKeyService)
+    readonly userApiKeyService: UserApiKeyService | null,
+    @Inject(WorkspaceApiKeyService)
+    readonly workspaceApiKeyService: WorkspaceApiKeyService | null,
+    @Inject(SystemApiKeyService)
+    readonly systemApiKeyService: SystemApiKeyService | null,
+  ) {}
+}
 
 /** An application-owned endpoint whose authorization does not require the admin GraphQL API. */
 @Resolver()
@@ -89,7 +108,7 @@ export async function verifyAuthFeatures(
         }),
       },
       ApplicationAuthGuard,
-      ApplicationUserApiKeyService,
+      ApiKeyConsumer,
     ],
     imports: [
       DatabaseModule.forRoot({
@@ -125,9 +144,12 @@ export async function verifyAuthFeatures(
     })
     .compile();
   expect(module.get(ApplicationAuthGuard)).toBeInstanceOf(AuthGuard);
-  expect(module.get(ApplicationUserApiKeyService)).toBeInstanceOf(
-    UserApiKeyService,
+  const consumer = module.get(ApiKeyConsumer);
+  expect(consumer.userApiKeyService).toBe(module.get(UserApiKeyService));
+  expect(consumer.workspaceApiKeyService).toBe(
+    module.get(WorkspaceApiKeyService),
   );
+  expect(consumer.systemApiKeyService).toBe(module.get(SystemApiKeyService));
   const app = module.createNestApplication();
   try {
     await app.init();
@@ -204,19 +226,19 @@ export async function verifyAuthFeatures(
     expect(!!orm.getMetadata().find(WorkspaceMember)).toBe(expected.workspace);
     if (expected.owners.length > 0) {
       const expectedOwnerColumns = [
+        ...(expected.owners.includes("WorkspaceMember")
+          ? [{ column_name: "member_id" }]
+          : []),
         ...(expected.owners.includes("SystemAccount")
-          ? [{ column_name: "owner_system_account_id" }]
+          ? [{ column_name: "system_account_id" }]
           : []),
         ...(expected.owners.includes("User")
-          ? [{ column_name: "owner_user_id" }]
-          : []),
-        ...(expected.owners.includes("WorkspaceMember")
-          ? [{ column_name: "owner_workspace_member_id" }]
+          ? [{ column_name: "user_id" }]
           : []),
       ];
       expect(
         await orm.em.execute(
-          "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name like 'owner_%_id' order by column_name",
+          "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name in ('user_id','member_id','system_account_id') order by column_name",
         ),
       ).toEqual(expectedOwnerColumns);
       const userActorEnabled =
@@ -246,6 +268,10 @@ export async function verifyAuthFeatures(
       ).toEqual(expectedActorColumns);
     }
     for (const [token, enabled] of [
+      [ApiKeyRepository, expected.owners.length > 0],
+      [UserApiKeyRepository, expected.owners.includes("User")],
+      [WorkspaceApiKeyRepository, expected.owners.includes("WorkspaceMember")],
+      [SystemApiKeyRepository, expected.owners.includes("SystemAccount")],
       [ApiKeyAuthenticationService, expected.owners.length > 0],
       [AdminUserService, expected.admin],
       [SystemAccountService, expected.admin],
@@ -253,7 +279,11 @@ export async function verifyAuthFeatures(
       [WorkspaceApiKeyService, expected.owners.includes("WorkspaceMember")],
       [SystemApiKeyService, systemManagement],
     ] as const) {
-      expect(!!app.get(token)).toBe(enabled);
+      if (enabled) {
+        expect(app.get(token)).toBeInstanceOf(token);
+      } else {
+        expect(app.get(token)).toBeNull();
+      }
     }
     for (const scope of ["User", "Workspace", "System"]) {
       const input = schema.getType(`Update${scope}ApiKeyInput`) as
@@ -492,8 +522,8 @@ export async function verifyAuthFeatures(
         permissions: ["user:read"],
       });
       const plaintext = "pre-provisioned-system-key";
-      const key = em.create(ApiKey, {
-        owner: account,
+      const key = em.create(SystemApiKey, {
+        systemAccount: account,
         name: "Provisioned key",
         key: hashApiKey(plaintext),
         permissions: ["user:read"],

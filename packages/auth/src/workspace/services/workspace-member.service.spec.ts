@@ -14,9 +14,9 @@ import {
 } from "../../../test/fixtures/workspace-service.fixture.js";
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { can } from "../../common/utils/can.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
@@ -394,9 +394,9 @@ describe("WorkspaceMemberService", () => {
         );
         expect(authorization.assertCurrentWorkspace).not.toHaveBeenCalled();
         expect(authorization.authorize).not.toHaveBeenCalled();
-        RequestContext.set<ApiKeyObject | null>(
+        RequestContext.set<ApiKeyRecord | null>(
           ApiKey,
-          new WorkspaceApiKey(persistedEntity(new ApiKey())),
+          persistedEntity(new WorkspaceApiKey()),
         );
         RequestContext.set(
           User,

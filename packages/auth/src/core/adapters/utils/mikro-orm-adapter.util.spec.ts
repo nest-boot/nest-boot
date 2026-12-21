@@ -4,8 +4,8 @@ import type { BetterAuthOptions } from "better-auth";
 
 import { mockRepositoryCreation } from "../../../../test/fixtures/mock-repository-creation.fixture.js";
 import { mockRlsContext } from "../../../../test/mock-rls-context.js";
-import { UserApiKey } from "../../../api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../../api-key/dtos/workspace-api-key.object.js";
+import { UserApiKey } from "../../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../../api-key/entities/workspace-api-key.entity.js";
 import { Workspace } from "../../../workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../../../workspace/entities/workspace-invitation.entity.js";
 import { WorkspaceMember } from "../../../workspace/entities/workspace-member.entity.js";

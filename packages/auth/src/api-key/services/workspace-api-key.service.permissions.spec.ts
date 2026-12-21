@@ -26,12 +26,12 @@ import type { AuthModuleOptions } from "../../core/interfaces/auth-module-option
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
-import type { ApiKeyObject } from "../dtos/api-key.object.js";
-import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
-import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
-import { toApiKeyView } from "../utils/to-api-key-view.util.js";
+import { UserApiKey } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 describe("API-key management permissions", () => {
   afterEach(() => {
@@ -54,17 +54,19 @@ describe("API-key management permissions", () => {
       const user = Object.assign(createTestUser(), { roles: ["admin"] });
       stageIdentity({ user });
       createTestAuthContext(undefined, withAuthTestFeatures(options)).refresh();
-      const key = Object.assign(persistedEntity(new ApiKey()), {
+      const key = Object.assign(persistedEntity(new WorkspaceApiKey()), {
         id: "conditional-key",
         key: "already-hydrated-key-hash",
         permissions: [],
-        owner: ref(WorkspaceMember, createTestWorkspaceMember()),
+        member: ref(WorkspaceMember, createTestWorkspaceMember()),
       });
       const read = () =>
         service.getWorkspaceApiKey(key.id, createTestWorkspace());
       em.findOne.mockResolvedValue(key);
-      expect(await read()).toEqual(toApiKeyView(key));
-      expect(await read()).not.toHaveProperty("key");
+      const result = await read();
+      expect(result).toBeInstanceOf(WorkspaceApiKey);
+      expect(result?.id).toBe(key.id);
+      expect(result).not.toHaveProperty("key");
       expect(key.key).toBe("already-hydrated-key-hash");
       key.revokedAt = new Date();
       await expect(read()).rejects.toThrow(ForbiddenException);
@@ -87,8 +89,8 @@ describe("API-key management permissions", () => {
       const user = Object.assign(createTestUser(), { roles: ["admin"] });
       stageIdentity({ user });
       createTestAuthContext(undefined, withAuthTestFeatures(options)).refresh();
-      const key = Object.assign(persistedEntity(new ApiKey()), {
-        owner: ref(WorkspaceMember, createTestWorkspaceMember()),
+      const key = Object.assign(persistedEntity(new WorkspaceApiKey()), {
+        member: ref(WorkspaceMember, createTestWorkspaceMember()),
       });
       const result = {
         edges: [{ cursor: "cursor", node: key }],
@@ -101,13 +103,10 @@ describe("API-key management permissions", () => {
         service.getWorkspaceApiKeyConnection(createTestWorkspace(), {
           first: 1,
         });
-      await expect(read()).resolves.toEqual({
-        ...result,
-        edges: result.edges.map((edge) => ({
-          ...edge,
-          node: toApiKeyView(edge.node),
-        })),
-      });
+      const page = await read();
+      expect(page.edges).toHaveLength(1);
+      expect(page.edges[0].node).toBeInstanceOf(WorkspaceApiKey);
+      expect(page.edges[0].node).not.toBe(key);
       key.revokedAt = new Date();
       await expect(read()).rejects.toThrow(ForbiddenException);
       expect(result.edges).toHaveLength(1);
@@ -353,7 +352,7 @@ describe("API-key management permissions", () => {
         "WorkspaceMember API key contains unknown permissions: user:read",
       );
       const user = createTestUser();
-      const userKey = Object.assign(persistedEntity(new ApiKey()), {
+      const userKey = Object.assign(persistedEntity(new UserApiKey()), {
         user: ref(User, user),
       });
       em.findOne.mockResolvedValue(userKey);
@@ -385,7 +384,7 @@ describe("API-key management permissions", () => {
       );
       expect(memberKey.permissions).toEqual([]);
       const user = createTestUser();
-      const userKey = Object.assign(persistedEntity(new ApiKey()), {
+      const userKey = Object.assign(persistedEntity(new UserApiKey()), {
         user: ref(User, user),
       });
       em.findOne.mockResolvedValue(userKey);
@@ -428,12 +427,15 @@ describe("API-key management permissions", () => {
         permissions: ["workspace:update"],
       });
       em.findOne.mockResolvedValue(targetKey);
-      const authenticatingKey = Object.assign(persistedEntity(new ApiKey()), {
-        user: ref(User, createTestUser()),
-        permissions: ["workspace:update"],
-      });
+      const authenticatingKey = Object.assign(
+        persistedEntity(new UserApiKey()),
+        {
+          user: ref(User, createTestUser()),
+          permissions: ["workspace:update"],
+        },
+      );
       await RequestContext.run(async () => {
-        RequestContext.set<ApiKeyObject | null>(ApiKey, authenticatingKey);
+        RequestContext.set<ApiKeyRecord | null>(ApiKey, authenticatingKey);
         await expect(
           service.createWorkspaceApiKey(workspace, {
             member: RequestContext.get(WorkspaceMember),
@@ -489,7 +491,7 @@ describe("API-key management permissions", () => {
       });
       RequestContext.delete(User);
       RequestContext.set(WorkspaceMember, account);
-      RequestContext.set<ApiKeyObject | null>(
+      RequestContext.set<ApiKeyRecord | null>(
         ApiKey,
         Object.assign(createTestApiKey(), {
           member: ref(WorkspaceMember, account),
@@ -505,15 +507,14 @@ describe("API-key management permissions", () => {
         { first: 10 },
         {
           where: expect.objectContaining({
-            ownerType: "workspace_member",
             permissions: { $contained: ["workspace:update"], $ne: [] },
           }),
-          populate: ["owner"],
+          populate: ["member"],
           exclude: ["key"],
         },
       );
       expect(await service.getWorkspaceApiKey(target.id, workspace)).toEqual(
-        toApiKeyView(target),
+        toApiKeyRecord(target),
       );
       await expect(
         service.createWorkspaceApiKey(workspace, {
@@ -555,7 +556,7 @@ describe("API-key management permissions", () => {
       const currentKey = Object.assign(createTestApiKey(), {
         permissions: ["workspace:read"],
       });
-      RequestContext.set<ApiKeyObject | null>(ApiKey, currentKey);
+      RequestContext.set<ApiKeyRecord | null>(ApiKey, currentKey);
       const target = Object.assign(createTestApiKey(), {
         permissions: ["workspace:delete"],
       });
@@ -578,10 +579,9 @@ describe("API-key management permissions", () => {
         { first: 10 },
         {
           where: expect.objectContaining({
-            ownerType: "workspace_member",
             permissions: { $contained: ["workspace:read"], $ne: [] },
           }),
-          populate: ["owner"],
+          populate: ["member"],
           exclude: ["key"],
         },
       );

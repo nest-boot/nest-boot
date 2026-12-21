@@ -198,7 +198,7 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
     }
     const validation =
       await this.apiKeyAuthenticationService.validate(plaintext);
-    if (validation.ownerType === "system_account") {
+    if ("systemAccount" in validation) {
       return {
         apiKey: validation.apiKey,
         user: null,
@@ -212,15 +212,14 @@ export class AuthMiddleware implements NestMiddleware, OnModuleInit {
       user: validation.user,
       session: null,
       selectedWorkspace: workspace,
-      member:
-        validation.ownerType === "user"
-          ? await this.authContextService.findWorkspaceMember(
-              validation.user,
-              workspace,
-            )
-          : workspace?.id === validation.workspace.id
-            ? validation.member
-            : null,
+      member: !("member" in validation)
+        ? await this.authContextService.findWorkspaceMember(
+            validation.user,
+            workspace,
+          )
+        : workspace?.id === validation.workspace.id
+          ? validation.member
+          : null,
     };
   }
 

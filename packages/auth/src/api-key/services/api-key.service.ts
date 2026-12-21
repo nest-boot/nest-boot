@@ -10,7 +10,6 @@ import {
 
 import { authorize } from "../../common/utils/authorize.util.js";
 import { copyIdentity } from "../../common/utils/copy-identity.util.js";
-import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
@@ -19,8 +18,10 @@ import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.i
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { generateApiKey } from "../utils/generate-api-key.util.js";
+import { getApiKeyEntity } from "../utils/get-api-key-entity.util.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { isCurrentApiKey } from "../utils/is-current-api-key.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 interface ApiKeyActorInput {
   user?: User | null;
@@ -38,6 +39,7 @@ export class ApiKeyService {
     private readonly em: EntityManager,
     private readonly authContextService: AuthContextService,
   ) {}
+
   /**
    * Prepares shared credential fields without choosing an owner or authorizing persistence.
    * @param options - Configuration for this operation.
@@ -126,15 +128,11 @@ export class ApiKeyService {
       throw new BadRequestException("API key is revoked");
     }
     if (Object.keys(data).length) {
-      // Native writes have no ORM snapshot, so maintain derived name tokens explicitly.
-      if (input.name !== undefined) {
-        updated.searchableName =
-          onFullTextCreate<ApiKeyRecord>("name")(updated);
-      }
       const lastModifiedAt = new Date();
-      const resolvedActor = this.resolveActor(apiKey.ownerType, actor);
+      const entityClass = getApiKeyEntity(apiKey.kind);
+      const resolvedActor = this.resolveActor(apiKey, actor);
       updated.lastModifiedAt = lastModifiedAt;
-      if (apiKey.ownerType === "workspace_member") {
+      if (apiKey.kind === "workspace_member") {
         updated.lastModifiedByWorkspaceMember = resolvedActor.workspaceMember
           ? ref(WorkspaceMember, resolvedActor.workspaceMember)
           : null;
@@ -145,25 +143,26 @@ export class ApiKeyService {
       }
       const row = await this.apiKeyRepository.updateReturningTimestamp(
         this.manager as SqlEntityManager,
-        { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
+        entityClass,
+        { id: apiKey.id, revokedAt: null },
         {
           ...data,
           lastModifiedAt,
-          ...(apiKey.ownerType === "workspace_member"
+          ...(apiKey.kind === "workspace_member"
             ? {
                 lastModifiedByWorkspaceMember:
                   resolvedActor.workspaceMember?.id ?? null,
               }
             : { lastModifiedByUser: resolvedActor.user?.id ?? null }),
           ...(input.name !== undefined && {
-            searchableName: updated.searchableName,
+            searchableName: onFullTextCreate<ApiKeyRecord>("name")(updated),
           }),
         },
       );
       if (!row) {
-        const persisted = await this.apiKeyRepository.findOne(
-          { id: apiKey.id, ownerType: apiKey.ownerType },
-          { refresh: true, disableIdentityMap: true },
+        const persisted = await this.apiKeyRepository.findAfterConcurrentWrite(
+          entityClass,
+          apiKey.id,
         );
         if (persisted?.revokedAt) {
           throw new BadRequestException("API key is revoked");
@@ -193,9 +192,10 @@ export class ApiKeyService {
       return apiKey;
     }
     const revokedAt = new Date();
-    const resolvedActor = this.resolveActor(apiKey.ownerType, actor);
+    const entityClass = getApiKeyEntity(apiKey.kind);
+    const resolvedActor = this.resolveActor(apiKey, actor);
     const actorRefs =
-      apiKey.ownerType === "workspace_member"
+      apiKey.kind === "workspace_member"
         ? {
             revokedByWorkspaceMember: resolvedActor.workspaceMember
               ? ref(WorkspaceMember, resolvedActor.workspaceMember)
@@ -222,11 +222,12 @@ export class ApiKeyService {
     // A conditional write preserves the first timestamp and actor under concurrent revocation.
     const row = await this.apiKeyRepository.updateReturningTimestamp(
       this.manager as SqlEntityManager,
-      { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
+      entityClass,
+      { id: apiKey.id, revokedAt: null },
       {
         revokedAt,
         lastModifiedAt: revokedAt,
-        ...(apiKey.ownerType === "workspace_member"
+        ...(apiKey.kind === "workspace_member"
           ? {
               revokedByWorkspaceMember:
                 resolvedActor.workspaceMember?.id ?? null,
@@ -242,9 +243,9 @@ export class ApiKeyService {
     if (row) {
       candidate.updatedAt = row.updatedAt;
     } else {
-      const persisted = await this.apiKeyRepository.findOne(
-        { id: apiKey.id, ownerType: apiKey.ownerType },
-        { refresh: true, disableIdentityMap: true },
+      const persisted = await this.apiKeyRepository.findAfterConcurrentWrite(
+        entityClass,
+        apiKey.id,
       );
       if (!persisted?.revokedAt) {
         throw new NotFoundException("API key not found");
@@ -265,10 +266,10 @@ export class ApiKeyService {
   }
 
   private resolveActor(
-    ownerType: ApiKeyRecord["ownerType"],
+    apiKey: ApiKeyRecord,
     actor?: ApiKeyActorInput,
   ): Required<ApiKeyActorInput> {
-    if (ownerType === "workspace_member") {
+    if (apiKey.kind === "workspace_member") {
       const workspaceMember =
         actor?.workspaceMember !== undefined
           ? actor.workspaceMember
@@ -302,9 +303,7 @@ export class ApiKeyService {
     ) {
       this.authContextService.clear();
     } else {
-      const identity = omitCredentials(apiKey, ["key"]);
-      identity.permissions = [...apiKey.permissions];
-      this.authContextService.update({ apiKey: identity });
+      this.authContextService.update({ apiKey: toApiKeyRecord(apiKey) });
     }
   }
 

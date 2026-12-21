@@ -13,7 +13,7 @@ import {
 } from "../../test/fixtures/workspace-service.fixture.js";
 import { adminProviders } from "../admin/admin.providers.js";
 import { AdminUserService } from "../admin/services/admin-user.service.js";
-import { ApiKey } from "../api-key/entities/api-key.entity.js";
+import { UserApiKey } from "../api-key/entities/user-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../api-key/services/api-key-authentication.service.js";
 import { MODULE_OPTIONS_TOKEN } from "../auth.constants.js";
 import { AuthAbility } from "../common/auth.ability.js";
@@ -40,7 +40,7 @@ describe("auth service execution boundaries", () => {
     };
     em.getSessionContext.mockReturnValue(session);
     const user = Object.assign(new User(), { id: "user-1" });
-    const apiKey = Object.assign(new ApiKey(), {
+    const apiKey = Object.assign(new UserApiKey(), {
       id: "key-1",
       user,
       revokedAt: null,
@@ -56,8 +56,7 @@ describe("auth service execution boundaries", () => {
       async () => {
         RequestContext.set(EntityManager, em);
         await expect(service.validate("credential")).resolves.toMatchObject({
-          apiKey,
-          ownerType: "user",
+          apiKey: { id: apiKey.id, user },
           user,
         });
         expect(isolated.clearSessionContext).toHaveBeenCalledOnce();

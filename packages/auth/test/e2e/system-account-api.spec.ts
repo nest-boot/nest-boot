@@ -9,9 +9,10 @@ import { Mailer } from "@nest-boot/mailer";
 import { type INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
-import { SystemApiKey } from "../../src/api-key/dtos/system-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
@@ -321,9 +322,9 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
       const admin = await em.findOneOrFail(User, {
         email: "administrator@example.test",
       });
-      const unrelated = em.create(ApiKey, {
+      const unrelated = em.create(UserApiKey, {
         name: "Global list",
-        owner: admin,
+        user: admin,
         key: "unrelated-user-credential",
       });
       await em.persist(unrelated).flush();
@@ -371,8 +372,8 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
         expect(
           (
             await graphql(
-              "query($owner: ID!, $key: ID!) { systemApiKeyPermissions(systemAccountId: $owner, apiKeyId: $key) { permission } }",
-              { owner: first, key: ids[0] },
+              "query($account: ID!, $key: ID!) { systemApiKeyPermissions(systemAccountId: $account, apiKeyId: $key) { permission } }",
+              { account: first, key: ids[0] },
             )
           ).errors?.[0]?.message,
         ).toMatch(/not both/i);
@@ -754,8 +755,8 @@ describe("system-account GraphQL lifecycle over HTTP", () => {
 
     const issuedByBot = data(
       await graphql(
-        'mutation($ownerId: ID!) { createWorkspaceApiKey(input: { memberId: $ownerId, name: "Bot-Managed Key", permissions: [WORKSPACE_MEMBER__READ] }) { entity { id lastModifiedAt createdBy { id type } lastModifiedBy { id type } revokedBy { id } } } }',
-        { ownerId: botMemberId },
+        'mutation($memberId: ID!) { createWorkspaceApiKey(input: { memberId: $memberId, name: "Bot-Managed Key", permissions: [WORKSPACE_MEMBER__READ] }) { entity { id lastModifiedAt createdBy { id type } lastModifiedBy { id type } revokedBy { id } } } }',
+        { memberId: botMemberId },
         tempBotToken,
         true,
         ws.id,

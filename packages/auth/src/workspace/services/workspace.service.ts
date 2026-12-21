@@ -31,6 +31,7 @@ import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
+import { isSystemApiKey } from "../../common/utils/is-system-api-key.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -234,9 +235,7 @@ export class WorkspaceService {
     }
     if (workspace) {
       authorize(
-        getCurrentAccessCredential()?.ownerType === "system_account"
-          ? "read-any"
-          : "read",
+        isSystemApiKey(getCurrentAccessCredential()) ? "read-any" : "read",
         workspace,
       );
     }

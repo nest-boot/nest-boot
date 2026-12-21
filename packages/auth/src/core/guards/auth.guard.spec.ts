@@ -10,7 +10,8 @@ import { Test } from "@nestjs/testing";
 import { firstValueFrom, type Observable, of } from "rxjs";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
-import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -115,7 +116,7 @@ describe("AuthGuard", () => {
 
   it.each(["user", "workspace_member"] as const)(
     "accepts an API key without a session (%s)",
-    async (ownerType) => {
+    async (kind) => {
       const { guard } = await createGuard(
         AuthGuard,
         vi.fn(() => false),
@@ -123,11 +124,14 @@ describe("AuthGuard", () => {
       await RequestContext.run(
         () => {
           stageIdentity({
-            apiKey: Object.assign(new ApiKey(), {
-              ...(ownerType === "user"
-                ? { user: new User() }
-                : { member: new WorkspaceMember() }),
-            }),
+            apiKey: Object.assign(
+              kind === "user" ? new UserApiKey() : new WorkspaceApiKey(),
+              {
+                ...(kind === "user"
+                  ? { user: new User() }
+                  : { member: new WorkspaceMember() }),
+              },
+            ),
           });
           expect(guard.canActivate(createContext())).toBe(true);
         },

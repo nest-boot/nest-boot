@@ -16,7 +16,7 @@ export interface ApiKeyAccountOption {
   label: string;
 }
 
-interface ApiKeyOwnerTypeFieldProps {
+interface ApiKeyMemberSelectionFieldProps {
   id: string;
   value: "you" | "serviceAccount";
   onChange: (value: "you" | "serviceAccount") => void;
@@ -25,13 +25,13 @@ interface ApiKeyOwnerTypeFieldProps {
 }
 
 /** Workspace credentials can belong to the current member or a service account. */
-export function ApiKeyOwnerTypeField({
+export function ApiKeyMemberSelectionField({
   id,
   value,
   onChange,
   disabled,
   canSelectServiceAccount,
-}: ApiKeyOwnerTypeFieldProps) {
+}: ApiKeyMemberSelectionFieldProps) {
   const { t } = useTranslation();
   return (
     <Field>

@@ -9,8 +9,14 @@ import { vi } from "vitest";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyRepository } from "../../src/api-key/repositories/api-key.repository.js";
 import { SystemAccountRepository } from "../../src/api-key/repositories/system-account.repository.js";
+import { SystemApiKeyRepository } from "../../src/api-key/repositories/system-api-key.repository.js";
+import { UserApiKeyRepository } from "../../src/api-key/repositories/user-api-key.repository.js";
+import { WorkspaceApiKeyRepository } from "../../src/api-key/repositories/workspace-api-key.repository.js";
 import { Account } from "../../src/core/entities/account.entity.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
@@ -67,6 +73,15 @@ export function testRepositories(manager: unknown) {
     get apiKey() {
       return bind(ApiKeyRepository, ApiKey);
     },
+    get userApiKey() {
+      return bind(UserApiKeyRepository, UserApiKey);
+    },
+    get workspaceApiKey() {
+      return bind(WorkspaceApiKeyRepository, WorkspaceApiKey);
+    },
+    get systemApiKey() {
+      return bind(SystemApiKeyRepository, SystemApiKey);
+    },
     get session() {
       return bind(SessionRepository, Session);
     },
@@ -101,6 +116,9 @@ export function testRepositoryProviders(manager: unknown) {
     { provide: AccountRepository, useValue: r.account },
     { provide: UserRepository, useValue: r.user },
     { provide: SessionRepository, useValue: r.session },
+    { provide: UserApiKeyRepository, useValue: r.userApiKey },
+    { provide: WorkspaceApiKeyRepository, useValue: r.workspaceApiKey },
+    { provide: SystemApiKeyRepository, useValue: r.systemApiKey },
     { provide: ApiKeyRepository, useValue: r.apiKey },
     { provide: SystemAccountRepository, useValue: r.systemAccount },
   ];

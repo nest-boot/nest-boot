@@ -8,9 +8,9 @@ import { parseCookie } from "cookie";
 import { createTestAuthContext } from "../../../test/fixtures/auth-context.fixture.js";
 import { testRepositoryProviders } from "../../../test/fixtures/repositories.fixture.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -189,13 +189,13 @@ describe("SessionService", () => {
           if (principal !== "anonymous") {
             RequestContext.set(User, new User());
           }
-          const key = new WorkspaceApiKey(new ApiKey());
+          const key = new WorkspaceApiKey();
           if (principal === "api-key") {
             RequestContext.set(
               Session,
               Object.assign(new Session(), { token: "session-token" }),
             );
-            RequestContext.set<ApiKeyObject | null>(ApiKey, key);
+            RequestContext.set<ApiKeyRecord | null>(ApiKey, key);
           }
           for (const invoke of [
             () => service.getCurrentSessionHeaders(),

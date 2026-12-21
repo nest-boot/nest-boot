@@ -24,6 +24,9 @@ import { SystemAccountService } from "./admin/services/system-account.service.js
 import { apiKeyProviders } from "./api-key/api-key.providers.js";
 import { ApiKeyRepository } from "./api-key/repositories/api-key.repository.js";
 import { SystemAccountRepository } from "./api-key/repositories/system-account.repository.js";
+import { SystemApiKeyRepository } from "./api-key/repositories/system-api-key.repository.js";
+import { UserApiKeyRepository } from "./api-key/repositories/user-api-key.repository.js";
+import { WorkspaceApiKeyRepository } from "./api-key/repositories/workspace-api-key.repository.js";
 import { ApiKeyService } from "./api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "./api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "./api-key/services/user-api-key.service.js";
@@ -92,6 +95,9 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     AccountRepository,
     UserRepository,
     SessionRepository,
+    UserApiKeyRepository,
+    WorkspaceApiKeyRepository,
+    SystemApiKeyRepository,
     ApiKeyRepository,
     SystemAccountRepository,
     {
@@ -164,11 +170,9 @@ import { WorkspaceMemberService } from "./workspace/services/workspace-member.se
     AccountRepository,
     UserRepository,
     SessionRepository,
-    ApiKeyRepository,
     SystemAccountRepository,
     MODULE_OPTIONS_TOKEN,
     AdminUserService,
-    ApiKeyService,
     AccountService,
     SystemAccountService,
     SystemApiKeyService,

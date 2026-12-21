@@ -1,17 +1,15 @@
-import type { ApiKey } from "../entities/api-key.entity.js";
+import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { getCurrentApiKey } from "./get-current-api-key.util.js";
 /**
  * Whether a credential authenticates this request.
  * @param apiKey - Credential identifying the current request.
- * @returns Result of the requested operation.
+ * @returns Whether both the scope and identifier match the current API key.
  */
 export function isCurrentApiKey(
-  apiKey: Pick<ApiKey, "id" | "ownerType">,
+  apiKey: Pick<ApiKeyRecord, "id" | "kind">,
 ): boolean {
   const current = getCurrentApiKey();
   return (
-    !!current &&
-    current.ownerType === apiKey.ownerType &&
-    current.id === apiKey.id
+    current !== null && current.id === apiKey.id && current.kind === apiKey.kind
   );
 }

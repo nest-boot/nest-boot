@@ -16,10 +16,10 @@ import {
 } from "../../../test/fixtures/workspace-service.fixture.js";
 import { restoreAuthorization } from "../../../test/mock-authorization.js";
 import { mockRlsContext } from "../../../test/mock-rls-context.js";
-import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
-import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
-import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKey } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../api-key/entities/workspace-api-key.entity.js";
+import type { ApiKeyRecord } from "../../api-key/types/api-key-record.type.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
@@ -321,12 +321,12 @@ describe("permission management", () => {
               );
             }
             if (key) {
-              RequestContext.set<ApiKeyObject | null>(
+              RequestContext.set<ApiKeyRecord | null>(
                 ApiKey,
                 Object.assign(
                   key === "user"
-                    ? new UserApiKey(persistedEntity(new ApiKey()))
-                    : new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                    ? persistedEntity(new UserApiKey())
+                    : persistedEntity(new WorkspaceApiKey()),
                   {
                     user: key === "user" ? ref(User, user) : null,
                     permissions:
@@ -491,12 +491,12 @@ describe("permission management", () => {
             RequestContext.set(SELECTED_WORKSPACE, workspace);
             RequestContext.set(WorkspaceMember, actor);
             if (scenario.key) {
-              RequestContext.set<ApiKeyObject | null>(
+              RequestContext.set<ApiKeyRecord | null>(
                 ApiKey,
                 Object.assign(
                   scenario.key === "user"
-                    ? new UserApiKey(persistedEntity(new ApiKey()))
-                    : new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                    ? persistedEntity(new UserApiKey())
+                    : persistedEntity(new WorkspaceApiKey()),
                   {
                     user: scenario.key === "user" ? ref(User, user) : null,
                     member:
