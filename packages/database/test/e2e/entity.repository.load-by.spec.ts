@@ -1,14 +1,15 @@
 import { EntityManager, MikroORM, t } from "@mikro-orm/core";
 import { Entity, Property, Unique } from "@mikro-orm/decorators/legacy";
 import { PgliteDriver } from "@mikro-orm/pglite";
+import {
+  BaseEntity,
+  DatabaseModule,
+  EntityRepository,
+  Repository,
+} from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
 import { Injectable, Module, NotFoundException } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
-
-import { DatabaseModule } from "../../src/database.module.js";
-import { Repository } from "../../src/decorators/repository.decorator.js";
-import { BaseEntity } from "../../src/entities/base.entity.js";
-import { EntityRepository } from "../../src/repositories/entity.repository.js";
 
 @Entity()
 @Unique({ properties: ["code"] })

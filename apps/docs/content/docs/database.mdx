@@ -710,10 +710,12 @@ export class Article extends BaseEntity {
 }
 ```
 
-Query `@SearchableProperty` columns directly with MikroORM's `$fulltext` operator and `tokenizer`, or expose them through [`@nest-boot/graphql-connection`](/docs/graphql-connection) via `fulltext: "searchableText"`:
+Use `toSearchableText(input)` from `@nest-boot/database` to join lowercase tokens with spaces. It returns `null` if the input contains no words. Native inserts skip the creation hook, so populate the search field before calling `insert()`. For a filename, use `file.searchableText = toSearchableText(file.filename)`.
+
+Query `@SearchableProperty` columns directly with MikroORM's `$fulltext` operator and `toSearchableText`, or expose them through [`@nest-boot/graphql-connection`](/docs/graphql-connection) via `fulltext: "searchableText"`:
 
 ```typescript title="src/app/article/services/article-search.service.ts"
-import { tokenizer } from "@nest-boot/database";
+import { toSearchableText } from "@nest-boot/database";
 import { Injectable } from "@nestjs/common";
 
 import type { Article } from "../entities/article.entity.js";
@@ -724,7 +726,7 @@ export class ArticleSearchService {
   constructor(private readonly articleRepository: ArticleRepository) {}
 
   async search(rawQuery: string): Promise<Article[]> {
-    const terms = tokenizer(rawQuery).join(" ");
+    const terms = toSearchableText(rawQuery);
     if (!terms) {
       return [];
     }
