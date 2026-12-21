@@ -98,13 +98,25 @@ describe("EntityRepository.loadBy", () => {
       1,
       TestUser,
       { email: { $in: ["alice@example.com"] } },
-      { populate: ["email"], orderBy: { id: "ASC" }, limit: 1 },
+      {
+        populate: ["email"],
+        orderBy: { id: "ASC" },
+        limit: 1,
+        disableIdentityMap: false,
+        refresh: false,
+      },
     );
     expect(mocks.find).toHaveBeenNthCalledWith(
       2,
       SecondUser,
       { email: { $in: ["bob@example.com"] } },
-      { populate: ["email"], orderBy: { id: "ASC" }, limit: 1 },
+      {
+        populate: ["email"],
+        orderBy: { id: "ASC" },
+        limit: 1,
+        disableIdentityMap: false,
+        refresh: false,
+      },
     );
   });
 
@@ -191,19 +203,24 @@ describe("EntityRepository.loadBy", () => {
     );
   });
 
-  it("loads directly when the identity map is disabled", async () => {
+  it("separates explicit managed reads from globally detached reads", async () => {
     const { em, mocks } = createEntityManager();
     mocks.config.get.mockImplementation((key) => key === "disableIdentityMap");
-    const user = createUser(ID_1, { email: "direct@example.com" });
-    mocks.find.mockResolvedValue([user]);
+    const user = createUser(ID_1, { email: "alice@example.com" });
+    const managed = createUser(ID_1, { email: user.email });
+    mocks.find.mockImplementation((_entity, _where, options) => [
+      options.disableIdentityMap ? user : managed,
+    ]);
     const repo = new EntityRepository(em, TestUser);
-    const read = repo.loadBy("email", user.email);
-    expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
-      TestUser,
-      { email: { $in: [user.email] } },
-      { populate: ["email"], orderBy: { id: "ASC" }, limit: 1 },
-    );
-    await expect(read).resolves.toBe(user);
+    const [first, second, third] = await Promise.all([
+      repo.loadBy("email", user.email),
+      repo.loadBy("email", user.email, { disableIdentityMap: false }),
+      repo.loadByOrFail("email", user.email, { disableIdentityMap: false }),
+    ]);
+    expect(first).toBe(user);
+    expect(second).toBe(managed);
+    expect(third).toBe(managed);
+    expect(mocks.find).toHaveBeenCalledTimes(2);
   });
 
   it("honors the custom and default failure handlers", async () => {

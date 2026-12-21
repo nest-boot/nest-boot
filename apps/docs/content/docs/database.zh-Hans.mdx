@@ -283,18 +283,24 @@ MikroORM 负责创建仓储实例，Nest 通过工厂获取该实例。仓储中
 
 `EntityRepository<T>` 继承自 MikroORM `SqlEntityRepository<T>`，并额外内置：
 
-- `load(idOrEntity)` / `loadOrFail(idOrEntity)`：在相同的 `EntityManager`、数据库会话和 Schema 内合并同一轮主键查询。每批都通过数据库查询检查行可见性，MikroORM 仍会复用可见行对应的托管实例。记录不存在或 ID 不是字符串时，`load` 返回 `null`，`loadOrFail` 默认抛出 `NotFoundException`。DataLoader 按原始字符串精确匹配，区分大小写。请使用数据库返回的 ID 格式（如小写 UUID）。仓库只校验 ID 是否为字符串，并通过一次 `$in` 查询将字符串原样传给数据库。如果某个字符串无法转换为主键列的类型，整批查询可能失败，当前事务也可能中止。
+- `load(idOrEntity)` / `loadOrFail(idOrEntity)`：在相同的 `EntityManager`、数据库会话和 Schema 内合并同一轮主键查询。每批都通过数据库查询检查行可见性，MikroORM 默认复用可见行对应的托管实例。记录不存在或 ID 不是字符串时，`load` 返回 `null`，`loadOrFail` 默认抛出 `NotFoundException`。DataLoader 按原始字符串精确匹配，区分大小写。请使用数据库返回的 ID 格式（如小写 UUID）。仓库只校验 ID 是否为字符串，并通过一次 `$in` 查询将字符串原样传给数据库。如果某个字符串无法转换为主键列的类型，整批查询可能失败，当前事务也可能中止。
 - `findOneOrFail(where, options?)`：查询单条记录，不存在时默认抛出 NestJS `NotFoundException`。
 - `chunkById(where, { limit: 500 }, async (batch) => { ... })`：采用游标键集分页（`WHERE id > lastId ORDER BY id ASC`）按固定内存上限分批遍历数据。
 - `loadBy("status", status)` / `loadByOrFail("status", status)` 按标量字段查询，返回当前可见记录中 `id` 最小的一条。无匹配时，前者返回 `null`，后者默认抛出 `NotFoundException`。TypeScript 根据字段名推断非空值类型，支持日期，排除关系、集合和方法。`loadBy("id", id)` 与 `load(id)` 共用同一批次。
+- 在仓储子类中，用受保护的 `this.createLoader<Key, Value>(batch)` 创建实例字段，批量读取计算字段或部分列。回调接收 `(em, keys, schema)`，查询时传入该 `schema`，按输入顺序为每个键返回一个结果，包括重复键。加载器不缓存结果。
 
 主键和 MikroORM 元数据中声明的普通单字段唯一约束共用 `IN` 查询，跳过排序和 `DISTINCT ON`。支持 `@Property({ unique: true })`、字段级 `@Unique()` 和类级 `@Unique({ properties: ["email"] })`。
 
-其他字段（包括仅受联合唯一索引或部分唯一索引约束的字段）查询单值时使用 `ORDER BY id ASC LIMIT 1`，查询多个不同值时通过 PostgreSQL `DISTINCT ON` 在一条 SQL 中分别选出最小的可见 `id`。设置 `disableIdentityMap: true` 时，每次调用立即查询。对于频繁按非唯一字段查询的大表，可根据执行计划考虑建立联合索引，例如 `(status, id)`。需要组合条件时请使用 `findOne({ workspace, slug })`。
+其他字段（包括仅受联合唯一索引或部分唯一索引约束的字段）查询单值时使用 `ORDER BY id ASC LIMIT 1`，查询多个不同值时通过 PostgreSQL `DISTINCT ON` 在一条 SQL 中分别选出最小的可见 `id`。对于频繁按非唯一字段查询的大表，可根据执行计划考虑建立联合索引，例如 `(status, id)`。需要组合条件时请使用 `findOne({ workspace, slug })`。
 
-切换身份前，先等待 `load()` 和 `loadBy()` 完成。批量读取会使用入队时的 Schema。如果派发时或返回结果前发现管理器或会话已更换，旧批次会被拒绝。手动切换权限时，在事务开始前调用 `em.fork({ session })`，通过 `repository.withManager(scopedEm)` 在新作用域内读写。直接调用 `setSessionContext()` 或 `clearSessionContext()` 会保留旧的 Identity Map，因此 `nest-boot/database-no-session-context-mutation` 会报错。
+`load`、`loadBy` 及其 `OrFail` 版本支持两个可选参数。只有查询字段和两个选项的有效值都相同时，调用才会合并。全局配置和单次调用中的 `disableIdentityMap` 遵循相同的合批规则。
 
-> **保持自定义 Repository 精简**：常规的 `find`、`findOne`、`findOneOrFail`、`loadOrFail`、`create`、`assign`、`upsertMany` 与 `nativeDelete` 应直接在领域 Service 中调用，切勿编写单处调用的透传包装方法。仅在封装原生 SQL / 递归 CTE（`this.getEntityManager().execute(...)`）、复杂 `QueryBuilder` 管道或跨 Service 复用的加锁原语时，才在 Repository 上添加自定义方法。
+- `repository.load(id, { disableIdentityMap: true })` 返回独立实体，保留当前管理器中尚未保存的修改。
+- `repository.loadBy("email", email, { refresh: true })` 用数据库记录刷新受管实体，可能覆盖本地修改。两项同时开启时，刷新只影响独立读取中的实体。
+
+切换身份前，先等待仓储中所有批量读取完成。批量读取会使用入队时的 Schema。如果派发时或返回结果前发现管理器或会话已更换，旧批次会被拒绝。手动切换权限时，在事务开始前调用 `em.fork({ session })`，通过 `repository.withManager(scopedEm)` 在新作用域内读写。直接调用 `setSessionContext()` 或 `clearSessionContext()` 会保留旧的 Identity Map，因此 `nest-boot/database-no-session-context-mutation` 会报错。
+
+> **保持自定义 Repository 精简**：常规的 `find`、`findOne`、`findOneOrFail`、`loadOrFail`、`create`、`assign`、`upsertMany` 与 `nativeDelete` 应直接在领域 Service 中调用，切勿编写单处调用的透传包装方法。仅在封装自定义批量读取、原生 SQL / 递归 CTE（`this.getEntityManager().execute(...)`）、复杂 `QueryBuilder` 管道或跨 Service 复用的加锁原语时，才在 Repository 上添加自定义方法。
 
 ```typescript title="src/app/issue/repositories/issue.repository.ts"
 import { EntityRepository, Repository } from "@nest-boot/database";

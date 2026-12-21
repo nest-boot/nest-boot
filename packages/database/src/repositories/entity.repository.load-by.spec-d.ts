@@ -25,6 +25,23 @@ class User extends BaseEntity {
 declare const repo: EntityRepository<User>;
 
 describe("EntityRepository.loadBy type contracts", () => {
+  it("accepts identity map options without exposing arbitrary find options", () => {
+    void repo.load("uuid", { disableIdentityMap: true });
+    void repo.loadBy("email", "a@example.com", { refresh: true });
+    void repo.loadOrFail("uuid", {
+      refresh: true,
+      failHandler: () => new Error(),
+    });
+    void repo.loadByOrFail("id", "uuid", {
+      refresh: true,
+      disableIdentityMap: true,
+    });
+    // @ts-expect-error projections would change the return type
+    void repo.load("uuid", { fields: ["id"] });
+    // @ts-expect-error refresh must be a boolean
+    void repo.loadBy("id", "uuid", { refresh: "true" });
+  });
+
   it("infers the result and the non-null lookup value from the property", () => {
     expectTypeOf(repo.loadBy("email", "a@example.com")).toEqualTypeOf<
       Promise<Loaded<User> | null>

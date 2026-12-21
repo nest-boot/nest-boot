@@ -160,6 +160,52 @@ describe("EntityRepository.loadBy integration", () => {
     expect(filtered.map((row) => row.code)).toEqual(["G-2", "G-3"]);
   });
 
+  it("batches matching load options and separates refresh and detached reads", async () => {
+    const em = orm.em.fork();
+    const repo = new AccountItemRepository(em, AccountItem);
+    const managed = await repo.loadByOrFail("code", "G-1");
+    const { id } = managed;
+    selects.length = 0;
+    const [normal, same, detached, sameDetached, refreshed, both] =
+      await Promise.all([
+        repo.load(id),
+        repo.loadBy("id", id, { refresh: false, disableIdentityMap: false }),
+        repo.load(id, { disableIdentityMap: true }),
+        repo.loadBy("id", id, { disableIdentityMap: true }),
+        repo.loadOrFail(id, { refresh: true }),
+        repo.loadByOrFail("id", id, {
+          refresh: true,
+          disableIdentityMap: true,
+        }),
+      ]);
+    expect(selects).toHaveLength(4);
+    expect(normal).toBe(managed);
+    expect(same).toBe(managed);
+    expect(refreshed).toBe(managed);
+    expect(detached?.id).toBe(id);
+    expect(detached).not.toBe(managed);
+    expect(sameDetached).toBe(detached);
+    expect(both).not.toBe(detached);
+    expect(both).not.toBe(managed);
+  });
+
+  it("keeps local edits on detached scalar reads and replaces them on refresh", async () => {
+    const em = orm.em.fork();
+    const repo = new AccountItemRepository(em, AccountItem);
+    const managed = await repo.loadByOrFail("code", "G-1");
+    managed.email = "draft@example.com";
+    const [odd, even] = await Promise.all([
+      repo.loadBy("groupName", "odd", { disableIdentityMap: true }),
+      repo.loadBy("groupName", "even", { disableIdentityMap: true }),
+    ]);
+    expect(odd?.email).toBe("group1@example.com");
+    expect(even?.code).toBe("G-2");
+    expect(managed.email).toBe("draft@example.com");
+    const refreshed = await repo.loadBy("code", "G-1", { refresh: true });
+    expect(refreshed).toBe(managed);
+    expect(managed.email).toBe("group1@example.com");
+  });
+
   it.each([false, true])(
     "returns the lowest ID for a single value with disableIdentityMap=%s",
     async (disabled) => {
@@ -173,7 +219,7 @@ describe("EntityRepository.loadBy integration", () => {
           repo.loadByOrFail("groupName", "odd"),
         ]);
         expect(results.map((row) => row?.code)).toEqual(["G-1", "G-1"]);
-        expect(selects).toHaveLength(disabled ? 2 : 1);
+        expect(selects).toHaveLength(1);
         expect(selects[0]).not.toMatch(/distinct on/i);
         expect(selects[0]).toMatch(/order by .*id.* asc limit/i);
       } finally {

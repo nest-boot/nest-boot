@@ -7,6 +7,7 @@ import {
   type EntityMetadata,
   type FilterQuery,
   type FindOneOrFailOptions,
+  type FindOptions,
   type FromEntityType,
   type IndexFilterQuery,
   type Loaded,
@@ -24,9 +25,15 @@ import type { ChunkByIdOptions } from "../types/chunk-by-id-options.type.js";
 import type { IdOrEntity } from "../types/id-or-entity.type.js";
 import type { LoadablePropertyKey } from "../types/loadable-property-key.type.js";
 import type { LoadableScalar } from "../types/loadable-scalar.type.js";
+import type { RepositoryBatch } from "../types/repository-batch.type.js";
 import { createRepositoryLoader } from "../utils/create-repository-loader.util.js";
 import { getManagedRepository } from "../utils/get-managed-repository.util.js";
 import { resolveFailHandler } from "../utils/resolve-fail-handler.util.js";
+
+type LoadOptions<Entity extends BaseEntity> = Pick<
+  FindOptions<Entity>,
+  "disableIdentityMap" | "refresh"
+>;
 
 type LookupValue<
   Entity extends BaseEntity,
@@ -68,26 +75,61 @@ export class EntityRepository<
     );
   }
 
-  readonly #load = createRepositoryLoader<
-    LoadableScalar,
-    Loaded<Entity> | null
-  >(async (em, property, values, schema) => {
-    const unique = new Map(values.map((value) => [lookupKey(value), value]));
-    const rows = await this.#findBy(em, property, [...unique.values()], schema);
-    const removed = em.getUnitOfWork().getRemoveStack();
-    const entities = new Map<ReturnType<typeof lookupKey>, Loaded<Entity>>();
-    for (const row of rows) {
-      if (removed.has(row)) {
-        continue;
-      }
-      const key =
-        property === "id"
-          ? row.id
-          : lookupKey(Reflect.get(row, property) as LoadableScalar);
-      entities.set(key, row);
-    }
-    return values.map((value) => entities.get(lookupKey(value)) ?? null);
-  });
+  /**
+   * Creates a per-repository loader that batches concurrent reads without caching results.
+   * Store it once on the repository. Each call resolves the current manager and session.
+   * @template Key - Non-null lookup key.
+   * @template Value - Result for one key.
+   * @param batch - Query with the captured schema and return one value per key in input order, including duplicates.
+   * @returns A function that queues a single key.
+   */
+  protected createLoader<Key, Value>(
+    batch: RepositoryBatch<Key, Value>,
+  ): (key: Key) => Promise<Value> {
+    const load = createRepositoryLoader(batch);
+    return (key) => {
+      const em = this.getEntityManager().getContext();
+      return load(em, key, em.getMetadata().find(this.entityName)?.schema);
+    };
+  }
+
+  readonly #propertyLoaders = new Map<
+    string,
+    (value: LoadableScalar) => Promise<Loaded<Entity> | null>
+  >();
+
+  #createPropertyLoader(property: string, options: LoadOptions<Entity>) {
+    return this.createLoader<LoadableScalar, Loaded<Entity> | null>(
+      async (em, values, schema) => {
+        const unique = new Map(
+          values.map((value) => [lookupKey(value), value]),
+        );
+        const rows = await this.#findBy(
+          em,
+          property,
+          [...unique.values()],
+          schema,
+          options,
+        );
+        const removed = em.getUnitOfWork().getRemoveStack();
+        const entities = new Map<
+          ReturnType<typeof lookupKey>,
+          Loaded<Entity>
+        >();
+        for (const row of rows) {
+          if (removed.has(row)) {
+            continue;
+          }
+          const key =
+            property === "id"
+              ? row.id
+              : lookupKey(Reflect.get(row, property) as LoadableScalar);
+          entities.set(key, row);
+        }
+        return values.map((value) => entities.get(lookupKey(value)) ?? null);
+      },
+    );
+  }
 
   #isUnique(em: SqlEntityManager, property: string) {
     if (property === "id") {
@@ -115,9 +157,11 @@ export class EntityRepository<
     property: string,
     values: LoadableScalar[],
     schema: string | undefined,
+    loadOptions: LoadOptions<Entity>,
   ) {
     const where = { [property]: { $in: values } };
     const options = {
+      ...loadOptions,
       ...(schema !== undefined ? { schema } : {}),
       ...(property !== "id" ? { populate: [property as never] } : {}),
     };
@@ -165,22 +209,27 @@ export class EntityRepository<
    * Loads an entity by string ID or entity instance using the same batch as `loadBy("id", id)`.
    * IDs must match the database representation exactly. The database can reject the entire batch if a value cannot be cast.
    * @param idOrEntity - String ID or entity instance.
+   * @param options - Read detached entities or refresh managed ones. Only matching options share a batch.
    * @returns The entity or null for missing or non-string IDs.
    */
-  async load(idOrEntity: IdOrEntity<Entity>): Promise<Loaded<Entity> | null> {
-    return await this.loadBy("id", this.#primaryKey(idOrEntity));
+  async load(
+    idOrEntity: IdOrEntity<Entity>,
+    options?: LoadOptions<Entity>,
+  ): Promise<Loaded<Entity> | null> {
+    return await this.loadBy("id", this.#primaryKey(idOrEntity), options);
   }
 
   /**
    * Loads an entity by string ID or entity instance, failing if missing.
    * @param idOrEntity - String ID or entity instance.
-   * @param options - Optional failure handler.
+   * @param options - Identity map options and optional failure handler.
    * @returns The loaded entity.
    * @throws {NotFoundException} When the entity is missing and no custom handler is configured.
    */
   async loadOrFail(
     idOrEntity: IdOrEntity<Entity>,
-    options?: Pick<FindOneOrFailOptions<Entity>, "failHandler">,
+    options?: LoadOptions<Entity> &
+      Pick<FindOneOrFailOptions<Entity>, "failHandler">,
   ): Promise<Loaded<Entity>> {
     return await this.loadByOrFail("id", this.#primaryKey(idOrEntity), options);
   }
@@ -190,11 +239,13 @@ export class EntityRepository<
    * @template Key - Entity property name.
    * @param property - Mapped scalar field.
    * @param value - Non-null value of the selected field.
+   * @param options - Read detached entities or refresh managed ones. Only matching options share a batch.
    * @returns The matching entity or null.
    */
   async loadBy<Key extends LoadablePropertyKey<Entity>>(
     property: Key,
     value: LookupValue<Entity, Key>,
+    options?: LoadOptions<Entity>,
   ): Promise<Loaded<Entity> | null> {
     const em = this.getEntityManager().getContext();
     const meta = em.getMetadata().find(this.entityName);
@@ -235,7 +286,21 @@ export class EntityRepository<
       );
     }
 
-    return await this.#load(em, property, key, meta?.schema);
+    const disableIdentityMap =
+      options?.disableIdentityMap ??
+      em.config.get("disableIdentityMap") ??
+      false;
+    const refresh = options?.refresh ?? false;
+    const batchKey = [property, disableIdentityMap, refresh].join(":");
+    let load = this.#propertyLoaders.get(batchKey);
+    if (!load) {
+      load = this.#createPropertyLoader(property, {
+        disableIdentityMap,
+        refresh,
+      });
+      this.#propertyLoaders.set(batchKey, load);
+    }
+    return await load(key);
   }
 
   /**
@@ -243,16 +308,17 @@ export class EntityRepository<
    * @template Key - Entity property name.
    * @param property - Mapped scalar field.
    * @param value - Non-null value of the selected field.
-   * @param options - Optional failure handler.
+   * @param options - Identity map options and optional failure handler.
    * @returns The matching entity.
    * @throws {NotFoundException} When no entity matches and no custom handler is configured.
    */
   async loadByOrFail<Key extends LoadablePropertyKey<Entity>>(
     property: Key,
     value: LookupValue<Entity, Key>,
-    options?: Pick<FindOneOrFailOptions<Entity>, "failHandler">,
+    options?: LoadOptions<Entity> &
+      Pick<FindOneOrFailOptions<Entity>, "failHandler">,
   ): Promise<Loaded<Entity>> {
-    const entity = await this.loadBy(property, value);
+    const entity = await this.loadBy(property, value, options);
     if (entity === null) {
       const root = this.getEntityManager();
       const fail = resolveFailHandler<Entity>(
