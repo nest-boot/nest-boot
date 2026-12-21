@@ -22,7 +22,7 @@ Set `primaryKey` in the root options or async factory to share one key strategy 
 
 ## Choose credentials
 
-On ordinary routes, cookie sessions take precedence over API keys. Empty permissions inherit live owner grants for user and workspace keys, but grant zero access for system keys. Omitting `memberId` on a workspace key creates a service account. Return plaintext once and treat revocation as permanent.
+On ordinary routes, cookie sessions take precedence over API keys. Empty permissions inherit live owner grants for user and workspace keys, but grant zero access for system keys. Omitting `memberId` on a workspace key creates a service account. Return plaintext once. Revocation sets `revokedAt` permanently. Revoked keys are read-only and have no individual delete mutation.
 
 For delegated OAuth access, enable workspace and `features.oauthProvider`, set `allowedPermissions` and bind consent to one active member. Use the same service authorization across REST, GraphQL and MCP. A grant carries only delegated workspace permissions and cannot replace a login session.
 

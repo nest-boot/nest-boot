@@ -11,7 +11,7 @@ description: Reproduce, diagnose, and fix a concrete Nest Boot v8 defect or code
 2. State the violated public invariant, including side effects. Resolve ambiguous policy before encoding it. Identify who owns the state, how long it lives and which paths can change it. Consider whether a single owner or narrower API eliminates the failure.
 3. Write a focused [regression test](../nest-boot-testing/SKILL.md) before fixing the cause. Add a bounded property when many inputs can violate the same invariant. Use an independent oracle.
 4. Run against the affected implementation. Confirm the test count, exercised path and expected failure. If it passes, revisit the hypothesis and the build. Setup errors and synthetic mutants cannot establish a historical failure. Report an unavailable original revision.
-5. Fix the owning layer. Keep the assertion intact. Rebuild exports, repeat the check and cover the nearest unaffected case and relevant consumers. For complex state or algorithms consider [mutation testing](../nest-boot-testing/SKILL.md#mutation-testing).
+5. Fix the owning layer. Keep the assertion intact. Rebuild exports, repeat the check and cover the nearest unaffected case and relevant consumers. For complex logic, try a [targeted mutation](../nest-boot-testing/SKILL.md#mutation-testing), such as removing a settlement guard. Confirm the regression test catches it.
 6. Keep the regression. Report the invariant, cause, runnable command, before and after results, and gaps. Repeat per independent cause. Follow [maintainer guidance](../nest-boot-maintainer/SKILL.md) for delivery.
 
 ## Example of a review finding

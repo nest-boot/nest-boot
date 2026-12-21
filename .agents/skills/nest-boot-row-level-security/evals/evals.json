@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "我们在用 @nest-boot/auth 和 @nest-boot/database（v8），需要给 Document 实体加上按工作区隔离的 RLS，并且同一工作区内的私有文档只有创建者（WorkspaceMember）或公开文档（isPublic = true）可见。请问应该用哪些 session 变量和装饰器？",
+      "prompt": "我们在用 @nest-boot/auth 和 @nest-boot/database（v8），需要给 Document 实体加上按工作区隔离的 RLS，并且同一工作区内的私有文档只有创建者（WorkspaceMember）或公开文档（isPublic = true）可见。请问应该用哪些 session 变量和装饰器？使用策略回调时，元数据缓存有什么限制？",
       "expected_output": "Uses mixinWorkspace(BaseEntity) (backed by app.auth.workspace.id) plus a restrictive @Entity({ policies }) rule referencing app.auth.workspace_member.id with nullif(..., '')::uuid.",
       "files": [],
       "expectations": [
@@ -15,7 +15,7 @@
     },
     {
       "id": 2,
-      "prompt": "In a BullMQ processor (@nest-boot/queue), I need to run several repository queries scoped to a specific workspaceId under PostgreSQL RLS without leaking session state to other jobs or breaking transactions. Show the exact RequestContext and EntityManager pattern.",
+      "prompt": "In a BullMQ processor (@nest-boot/queue), I need to run several repository queries scoped to a specific workspaceId under PostgreSQL RLS without leaking session state to other jobs or breaking transactions. Show the exact RequestContext and EntityManager pattern. Can I also run raw SQL through the underlying connection?",
       "expected_output": "Verifies current EM is not in a transaction, forks EntityManager with role 'authenticated' and app.auth.* variables, binds EntityManager in a child RequestContext.run callback, and opens em.transactional inside that scope.",
       "files": [],
       "expectations": [
@@ -27,7 +27,7 @@
     },
     {
       "id": 3,
-      "prompt": "How do we initialize PostgreSQL roles for RLS in a brand-new Nest Boot v8 project and ensure unauthenticated HTTP requests fail closed before AuthMiddleware runs?",
+      "prompt": "How do we initialize PostgreSQL roles for RLS in a brand-new Nest Boot v8 project and ensure unauthenticated HTTP requests fail closed before AuthMiddleware runs? How do we verify the roles actually enforce the policies?",
       "expected_output": "Generates the initial role migration with nb database migration init, registers it in the CLI, applies it with nb database migration up and explains how AuthModule initializes anonymous HTTP sessions before the database fork.",
       "files": [],
       "expectations": [

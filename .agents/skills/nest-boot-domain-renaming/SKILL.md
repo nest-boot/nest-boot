@@ -12,7 +12,7 @@ description: Execute complete, data-safe cross-layer domain, entity, module, or 
 3. Decide whether the stored name should change. Preserve it with `tableName` or `fieldName` when appropriate. Otherwise create a new migration with `nb database migration create`. Replace destructive drop/create pairs with SQL renames. Keep released migrations intact.
 4. Backfill enum values and file or custom field `owner_type` discriminators in the same migration as their constraints. Check generated foreign keys, partial indexes, checks and RLS policies. Apply `nb database migration up` to a populated test database. Verify existing rows and scoped access, then run `nb database migration check`.
 5. Plan the deployment window. Drain old jobs or retain their wire names until consumers migrate. Scheduler IDs derive from class and method names. Map legacy external fields at the boundary if needed.
-6. Regenerate `schema.gql` and client codegen. Run the affected checks and search again. Account for each remaining match, including historical migrations.
+6. Regenerate `schema.gql` and client codegen. Search for stale enum literals in agent tool schemas, translations and tests. Run the affected checks. Account for each remaining match, including historical migrations.
 
 ## References
 

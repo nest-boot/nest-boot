@@ -9,18 +9,20 @@ description: Build and maintain NestJS persistence layers with @nest-boot/databa
 
 - `BaseEntity` generates UUIDv7 by default via `onCreate`. Use `repository.create(data)` for an immediate ID, adding `{ persist: false }` for drafts. Use `DatabaseModule.forFeature({ entities, primaryKey: { type, generate } })` for application-generated UUID, bigint or text keys. PostgreSQL triggers maintain timestamps, so reload when a caller needs the database's final values.
 - Read a to-one ID from `entity.project?.id` without fetching the target. Use `ref.load({ dataloader: true })` when traversing relations. Choose the workspace or tenant decorator when a foreign key must also enforce scope.
-- Register `@Repository(Issue)` classes as providers alongside the owning service and import `DatabaseModule`. MikroORM constructs repositories. Inject collaborators in the service and pass values into queries. Repository providers drive entity discovery. Use `forFeature` or `forFeatureAsync` for additional entities and discovery hooks.
+- Register `@Repository(Issue)` classes as providers alongside the owning service and import `DatabaseModule`. Keep repositories private to their domain and export services to other modules. MikroORM constructs repositories. Inject collaborators in the service and pass values into queries. Repository providers drive entity discovery. Use `forFeature` or `forFeatureAsync` for additional entities and discovery hooks.
 - Use [`DatabaseSession`](../nest-boot-row-level-security/references/policies-and-sessions.md) before `"database"` for feature settings. Only root options accept a `session` callback.
 
 ## Choose the query boundary
 
-- Call standard repository methods directly. Add custom methods for reusable queries, locks or raw SQL. Use `this.getEntityManager().execute(...)` to preserve the repository's transaction and session.
+- Use repository methods such as `find` and `nativeDelete` directly. Keep `persist`, `remove`, `flush` and `transactional` on the manager. Add custom methods for reusable queries, locks or raw SQL. Use `this.getEntityManager().execute(...)` to preserve the repository's transaction and session.
 - Batch independent point reads with `load(id)` or `loadBy("email", email)`. IDs match the exact string returned by the database. A non-unique key returns the first match by ascending ID. Use `find` for all matches and `chunkById` for bounded scans.
 - Finish reads and commit writes before changing identity. For an isolated task, use `repository.withManager(em.fork({ session }))`. See [row-level security](../nest-boot-row-level-security/SKILL.md).
 
 ## Migrations
 
-Start with `CommandFactory.run(AppModule)` and run `nb database migration init` before importing the first index. Register the generated migration index via `DatabaseModule.forFeature({ migrations })` in the CLI only. Discovery uses registrations, so verify new entities appear in the generated migration.
+For [v8 migrations](references/migrations.md), inject repository classes in plain services. The public API dropped `EntityService`, `@InjectRepository`, `getRepositoryToken`, `getDatabaseConfig` and `withAuthDatabaseConfig`. Configure `AppModule` directly and remove `mikro-orm.config.ts`.
+
+Replace `@mikro-orm/cli` with `nb database migration` commands. Start with `CommandFactory.run(AppModule)` and run `nb database migration init` before importing the first index. Register the generated migration index via `DatabaseModule.forFeature({ migrations })` in the CLI only. Discovery uses registrations, so verify new entities appear in the generated migration.
 
 ## References
 

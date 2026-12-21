@@ -15,7 +15,7 @@
     },
     {
       "id": 2,
-      "prompt": "We customized `.agents/skills/nest-boot-database` locally in our company SaaS repo while upgrading to v8: two changes fix general `@Repository(Entity)` guidance, and one change hardcodes our internal ` acme_tenant_id ` column convention. How should we upstream this?",
+      "prompt": "We customized `.agents/skills/nest-boot-database` locally in our company SaaS repo while upgrading to v8: two changes fix general `@Repository(Entity)` guidance, and one change hardcodes our internal ` acme_tenant_id ` column convention. How should we upstream this? How should we sync the upstream result back into the consumer project?",
       "expected_output": "Separates generalizable @Repository(Entity) improvements from company-private acme_tenant_id rules (keeping private conventions local), strips all company identifiers/URLs, ports the general improvements to .agents/skills/nest-boot-database in nest-boot/nest-boot with updated evals, runs pnpm skills:readme and pnpm skills:check, and re-syncs the consumer repo from nest-boot/nest-boot after merge.",
       "files": [],
       "expectations": [

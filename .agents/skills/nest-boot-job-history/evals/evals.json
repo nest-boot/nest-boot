@@ -3,11 +3,11 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Workspace members need to query export progress through GraphQL in Nest Boot. The export job already exists. What do I register, how do I submit it, and how do I get the ID for a detail query?",
-      "expected_output": "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeature (no mikro-orm.config.ts), requires JobHistoryModule.forFeature([ExportJob]) + workspaceId in job.data + running the job queue worker, and enforces ownership in JobService without PostgreSQL RLS. Reads the UUID from the scoped history connection.",
+      "prompt": "Workspace members need to query export progress through GraphQL in Nest Boot. The export job already exists. What do I register, how do I submit it, and how do I get the ID for a detail query? How is the history table registered and who controls access to each scope?",
+      "expected_output": "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeatureAsync (no mikro-orm.config.ts), requires JobHistoryModule.forFeature([ExportJob]) + workspaceId in job.data + running the job queue worker, and enforces ownership in JobService without PostgreSQL RLS. Reads the history ID from the scoped history connection.",
       "files": [],
       "expectations": [
-        "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeature and no mikro-orm.config.ts is needed",
+        "Explains that JobHistoryModule.forRoot() mounts JobResolver and auto-registers JobEntity via DatabaseModule.forFeatureAsync and no mikro-orm.config.ts is needed",
         "Registers the export job class with JobHistoryModule.forFeature([ExportJob]) and includes workspaceId in job.data for workspace-scoped visibility",
         "Notes that the job queue worker must run (nb queue start / --queue job) and that JobService enforces user/workspace/system authorization without RLS on the job table",
         "Gets the history ID for workspaceJob from workspaceJobs rather than using the Redis job ID"

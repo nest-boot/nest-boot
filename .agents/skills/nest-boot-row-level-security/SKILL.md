@@ -7,10 +7,10 @@ description: Design, migrate, audit, and verify PostgreSQL and PGlite native Row
 
 ## Establish the database scope
 
-- Run `nb database migration init` once to generate the initial role migration. Register the migration index in the CLI and apply it with `nb database migration up`. Test under `anonymous` and `authenticated` because owners normally bypass RLS.
-- Auth starts HTTP requests as `anonymous`. Add variables with `DatabaseSession.setVariables()` before `next()` in [root middleware](references/policies-and-sessions.md) ordered `before: ["database"]`. Scope tenant work explicitly in workers.
+- Run `nb database migration init` once to generate the initial role migration. Register the migration index in the CLI and apply it with `nb database migration up`. Verify the session switches to `anonymous` or `authenticated`. Table owners normally bypass RLS and roles with `BYPASSRLS` always do.
+- Before the database fork, `AuthModule` seeds `DatabaseSession` with `anonymous` and empty identity settings for HTTP requests. Add variables with `DatabaseSession.setVariables()` before `next()` in [root middleware](references/policies-and-sessions.md) ordered `before: ["database"]`. Scope tenant work explicitly in workers.
 - Before changing identity, finish reads and commit writes. Auth replaces the request manager, so reload entities through injected repositories. For scoped tasks, bind `em.fork({ session })` inside a child `RequestContext.run()` before opening the transaction. This supplies database visibility only. CASL still needs its own identity.
-- Execute raw SQL through the repository's `SqlEntityManager.execute()`. Direct connection calls bypass session settings.
+- Execute raw SQL through the repository's `SqlEntityManager.execute()`. `em.getConnection().execute()` bypasses session settings.
 
 ## Choose policies
 
@@ -27,7 +27,7 @@ Each scoped relation maps its public Ref by ID. A hidden mapping supplies the co
 
 `app.selected.workspace.id` is an unverified target. Use the verified workspace for access. Service accounts can lack a user ID. For UUID keys, cast optional settings with `nullif(current_setting('app.auth.workspace.id', true), '')::uuid`. For configurable keys use `primaryKeySql(() => WorkspaceMember, (columns, type) => ...)` to cast the setting to the mapped type.
 
-Permissive policies combine with OR. Restrictive policies narrow that result with AND. Scope each policy to the intended command so reads cannot grant writes. Keep metadata caching disabled for policy callbacks. Verify allowed and denied reads and writes, including cross-tenant relations.
+Permissive policies combine with OR. Restrictive policies narrow that result with AND. Scope each policy to the intended command so reads cannot grant writes. For policy callbacks, keep the default `metadataCache: { enabled: false }` because the cache cannot serialize functions. Verify allowed and denied reads and writes, including cross-tenant relations.
 
 ## References
 

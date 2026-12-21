@@ -47,7 +47,7 @@ pnpm --filter @nest-boot/example-project-manager test:e2e
 
 ## 3. Skills and docs
 
-Run `pnpm skills:readme` after frontmatter changes. Run `pnpm skills:check` for skill structure, eval definitions, routing links, generated README, bilingual docs parity and fenced code examples. It checks syntax and exports but cannot prove type correctness or runtime behavior. Reserve `snippet-check=false` for intentionally invalid examples.
+Run `pnpm skills:readme` to sync the generated table. Run `pnpm skills:check` for skill structure, eval definitions, routing links, generated README, bilingual docs parity and fenced code examples. It checks syntax and exports but cannot prove type correctness or runtime behavior. Reserve `snippet-check=false` for intentionally invalid examples.
 
 ## 4. Commit, Changeset & PR Hygiene
 

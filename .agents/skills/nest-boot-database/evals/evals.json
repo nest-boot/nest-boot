@@ -15,7 +15,7 @@
     },
     {
       "id": 2,
-      "prompt": "We are migrating an older service that extends EntityService<Project>, uses @InjectRepository(Project) in another service, and has a mikro-orm.config.ts calling getDatabaseConfig() and withAuthDatabaseConfig(). How should this be rewritten for Nest Boot v8?",
+      "prompt": "We are migrating an older service that extends EntityService<Project>, uses @InjectRepository(Project) in another service, and has a mikro-orm.config.ts calling getDatabaseConfig() and withAuthDatabaseConfig(). How should this be rewritten for Nest Boot v8? Which test injection tokens need replacing, and where do queries, writes and transactions belong?",
       "expected_output": "Removes EntityService, @InjectRepository, and mikro-orm.config.ts, replacing them with @Repository(Project) extending EntityRepository<Project>, providers: [ProjectRepository], plain @Injectable() ProjectService, and src/cli.ts with nb database commands.",
       "files": [],
       "expectations": [
