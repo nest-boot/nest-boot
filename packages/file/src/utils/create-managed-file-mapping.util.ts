@@ -45,6 +45,10 @@ export function createManagedFileMapping(
       afterDiscovered(storage: MetadataStorage, platform: Platform) {
         const usage: EntityMetadata = storage.get(FileReference);
         const ownerTypeColumn = usage.properties.ownerType.fieldNames[0];
+        const ownerType = platform.quoteIdentifier(ownerTypeColumn);
+        const ownerId = platform.quoteIdentifier(
+          usage.properties.ownerId.fieldNames[0],
+        );
         const targets = ownerClasses.map((owner) => storage.get(owner));
         const tables = targets.map((target) => target.tableName);
         if (new Set(tables).size !== tables.length) {
@@ -52,13 +56,19 @@ export function createManagedFileMapping(
             "File reference owners must have distinct table names",
           );
         }
+        for (const target of targets) {
+          const relation = usage.properties[`owner${target.className}`];
+          relation.generated = `(case when ${ownerType} = ${platform.quoteValue(target.tableName)} then ${ownerId} else null end) stored`;
+        }
         // PostgreSQL only lists checks that reference a column in constraint_column_usage.
         usage.checks.push({
           name: "file_reference_owner_type_check",
           expression: tables.length
             ? platform.getEnumCheckConstraintExpression(ownerTypeColumn, tables)
-            : `${platform.quoteIdentifier(ownerTypeColumn)} = any ('{}'::text[])`,
+            : `${ownerType} = any ('{}'::text[])`,
         });
+        // Recompute the dirty-checking metadata now that the owner columns are generated.
+        usage.sync();
         const root = storage.get(File);
         configureFileMapping(root, usage, targets, platform, scopes);
         for (const subtype of subtypes) {

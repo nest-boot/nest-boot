@@ -24,7 +24,7 @@ export class FileReference extends BaseEntity {
   @Property({ type: t.text })
   ownerType!: string;
 
-  @Property({ type: t.text })
+  @Property({ type: t.uuid })
   ownerId!: string;
 
   @ManyToOne(() => File, { ref: true, deleteRule: "cascade" })

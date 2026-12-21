@@ -5,7 +5,7 @@ import type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
 import { createManagedFileMapping } from "./create-managed-file-mapping.util.js";
 
 /**
- * Creates independent ORM schemas for this registration, with owner cleanup triggers and file foreign keys.
+ * Creates independent ORM schemas for this registration, with cascading owner and file foreign keys.
  * @param owners - Entity classes registered by feature modules.
  * @param options - Enabled file ownership scopes.
  * @returns ORM entities and their post-discovery mapping for runtime and migration generation.

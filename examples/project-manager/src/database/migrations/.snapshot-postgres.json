@@ -2102,21 +2102,6 @@
       "checks": [],
       "triggers": [
         {
-          "name": "delete_file_references",
-          "timing": "after",
-          "events": ["delete"],
-          "forEach": "row",
-          "body": "delete from \"public\".\"file_reference\" where \"owner_type\" = 'comment' and \"owner_id\" = old.\"id\"::text; return old;"
-        },
-        {
-          "name": "restrict_file_owner_key_update",
-          "timing": "after",
-          "events": ["update"],
-          "forEach": "row",
-          "body": "perform 1 from \"public\".\"comment\" where \"id\" = new.\"id\" for update; if exists (\n        select 1 from \"public\".\"file_reference\" where \"owner_type\" = 'comment' and \"owner_id\" = old.\"id\"::text\n      ) then raise exception 'Cannot change a referenced file owner ID or scope' using errcode = '23503'; end if;\n      return new;",
-          "when": "((new.id IS DISTINCT FROM old.id) OR (new.workspace_id IS DISTINCT FROM old.workspace_id))"
-        },
-        {
           "name": "set_last_modified_by",
           "timing": "before",
           "events": ["insert", "update"],
@@ -2991,9 +2976,27 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "owner_comment_id": {
+          "name": "owner_comment_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid",
+          "generated": "(case when \"owner_type\" = 'comment' then \"owner_id\" else null end) stored"
+        },
         "owner_id": {
           "name": "owner_id",
-          "type": "text",
+          "type": "uuid",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
@@ -3006,7 +3009,25 @@
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "text"
+          "mappedType": "uuid"
+        },
+        "owner_issue_id": {
+          "name": "owner_issue_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid",
+          "generated": "(case when \"owner_type\" = 'issue' then \"owner_id\" else null end) stored"
         },
         "owner_type": {
           "name": "owner_type",
@@ -3062,6 +3083,22 @@
       },
       "indexes": [
         {
+          "columnNames": ["owner_comment_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_reference_owner_comment_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
+          "columnNames": ["owner_issue_id"],
+          "composite": false,
+          "constraint": false,
+          "keyName": "file_reference_owner_issue_id_index",
+          "primary": false,
+          "unique": false
+        },
+        {
           "columnNames": ["owner_type", "owner_id", "file_id"],
           "composite": true,
           "constraint": true,
@@ -3103,13 +3140,6 @@
       ],
       "triggers": [
         {
-          "name": "check_file_owner",
-          "timing": "after",
-          "events": ["insert", "update"],
-          "forEach": "row",
-          "body": "case new.\"owner_type\" when 'comment' then\n        perform 1 from \"public\".\"comment\" as target\n        where target.\"id\" = new.\"owner_id\"::uuid\n          and target.\"id\"::text = new.\"owner_id\"\n          and target.\"workspace_id\" = new.\"workspace_id\"\n        for key share of target; when 'issue' then\n        perform 1 from \"public\".\"issue\" as target\n        where target.\"id\" = new.\"owner_id\"::uuid\n          and target.\"id\"::text = new.\"owner_id\"\n          and target.\"workspace_id\" = new.\"workspace_id\"\n        for key share of target; end case;\n      if not found then raise exception 'File reference owner does not exist in this scope' using errcode = '23503'; end if;\n      return new;"
-        },
-        {
           "name": "preserve_owner",
           "timing": "before",
           "events": ["update"],
@@ -3131,6 +3161,22 @@
           "localTableName": "public.file_reference",
           "referencedColumnNames": ["id"],
           "referencedTableName": "public.file",
+          "deleteRule": "cascade"
+        },
+        "file_reference_owner_comment_id_foreign": {
+          "columnNames": ["owner_comment_id"],
+          "constraintName": "file_reference_owner_comment_id_foreign",
+          "localTableName": "public.file_reference",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.comment",
+          "deleteRule": "cascade"
+        },
+        "file_reference_owner_issue_id_foreign": {
+          "columnNames": ["owner_issue_id"],
+          "constraintName": "file_reference_owner_issue_id_foreign",
+          "localTableName": "public.file_reference",
+          "referencedColumnNames": ["id"],
+          "referencedTableName": "public.issue",
           "deleteRule": "cascade"
         },
         "file_reference_workspace_id_foreign": {
@@ -3158,7 +3204,7 @@
           "type": "restrictive",
           "roles": ["authenticated"],
           "using": "true",
-          "check": "exists (\n      select 1 from \"public\".\"file\"\n      where \"file\".\"id\" = \"file_reference\".\"file_id\" and \"file\".\"status\" = 'ready'\n        and (\"file_reference\".\"workspace_id\" is not null and \"file\".\"workspace_id\" = \"file_reference\".\"workspace_id\")\n      for share of \"file\"\n    ) and ((\"file_reference\".\"owner_type\" = 'comment' and exists (\n      select 1 from \"public\".\"comment\" as target\n      where target.\"id\" = case when \"file_reference\".\"owner_type\" = 'comment' then \"file_reference\".\"owner_id\"::uuid else null end\n        and \"file_reference\".\"workspace_id\" is not null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )) or (\"file_reference\".\"owner_type\" = 'issue' and exists (\n      select 1 from \"public\".\"issue\" as target\n      where target.\"id\" = case when \"file_reference\".\"owner_type\" = 'issue' then \"file_reference\".\"owner_id\"::uuid else null end\n        and \"file_reference\".\"workspace_id\" is not null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )))"
+          "check": "exists (\n      select 1 from \"public\".\"file\"\n      where \"file\".\"id\" = \"file_reference\".\"file_id\" and \"file\".\"status\" = 'ready'\n        and (\"file_reference\".\"workspace_id\" is not null and \"file\".\"workspace_id\" = \"file_reference\".\"workspace_id\")\n      for share of \"file\"\n    ) and ((\"owner_type\" = 'comment' and exists (\n      select 1 from \"public\".\"comment\" as target\n      where target.\"id\" = \"file_reference\".\"owner_id\"\n        and \"file_reference\".\"workspace_id\" is not null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )) or (\"owner_type\" = 'issue' and exists (\n      select 1 from \"public\".\"issue\" as target\n      where target.\"id\" = \"file_reference\".\"owner_id\"\n        and \"file_reference\".\"workspace_id\" is not null and target.\"workspace_id\" = \"file_reference\".\"workspace_id\"\n    )))"
         }
       ],
       "rlsEnabled": true
@@ -3753,21 +3799,6 @@
         }
       ],
       "triggers": [
-        {
-          "name": "delete_file_references",
-          "timing": "after",
-          "events": ["delete"],
-          "forEach": "row",
-          "body": "delete from \"public\".\"file_reference\" where \"owner_type\" = 'issue' and \"owner_id\" = old.\"id\"::text; return old;"
-        },
-        {
-          "name": "restrict_file_owner_key_update",
-          "timing": "after",
-          "events": ["update"],
-          "forEach": "row",
-          "body": "perform 1 from \"public\".\"issue\" where \"id\" = new.\"id\" for update; if exists (\n        select 1 from \"public\".\"file_reference\" where \"owner_type\" = 'issue' and \"owner_id\" = old.\"id\"::text\n      ) then raise exception 'Cannot change a referenced file owner ID or scope' using errcode = '23503'; end if;\n      return new;",
-          "when": "((new.id IS DISTINCT FROM old.id) OR (new.workspace_id IS DISTINCT FROM old.workspace_id))"
-        },
         {
           "name": "set_archived_by",
           "timing": "before",

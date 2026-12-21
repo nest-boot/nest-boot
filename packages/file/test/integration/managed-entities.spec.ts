@@ -203,7 +203,7 @@ it("registers user and workspace files, cascades references, and purges only orp
   }
 });
 
-it("uses discovered owner, file and reference mappings for cleanup triggers, usage and cross-scope RLS policies", async () => {
+it("uses discovered owner, file and reference mappings for foreign keys, usage and cross-scope RLS policies", async () => {
   @Entity({ schema: "content" })
   class MeetingNote extends mixinWorkspace(BaseEntity) {}
 

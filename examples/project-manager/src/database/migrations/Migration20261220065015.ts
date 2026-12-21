@@ -1,7 +1,7 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261220133520 extends Migration {
-  override name = 'Migration20261220133520';
+export class Migration20261220065015 extends Migration {
+  override name = 'Migration20261220065015';
 
   override up(): void | Promise<void> {
     this.addSql(
@@ -416,19 +416,6 @@ export class Migration20261220133520 extends Migration {
     );
 
     this.addSql(
-      `create table "file_reference" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "owner_type" text not null, "owner_id" text not null, "file_id" uuid not null, "workspace_id" uuid not null, primary key ("id"));`,
-    );
-    this.addSql(
-      `create index "file_reference_workspace_id_file_id_index" on "file_reference" ("workspace_id", "file_id");`,
-    );
-    this.addSql(
-      `alter table "file_reference" add constraint "file_reference_owner_type_owner_id_file_id_unique" unique ("owner_type", "owner_id", "file_id");`,
-    );
-    this.addSql(
-      `alter table "file_reference" add constraint "file_reference_workspace_id_id_unique" unique ("workspace_id", "id");`,
-    );
-
-    this.addSql(
       `create table "comment" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "created_by_id" uuid null default (NULLIF(current_setting('app.auth.workspace_member.id'::text, true), ''::text))::uuid, "last_modified_at" timestamptz null, "last_modified_by_id" uuid null, "workspace_id" uuid not null, "body" text not null, "searchable_body" tsvector null, "issue_id" uuid not null, primary key ("id"));`,
     );
     this.addSql(
@@ -439,6 +426,25 @@ export class Migration20261220133520 extends Migration {
     );
     this.addSql(
       `alter table "comment" add constraint "comment_workspace_id_id_unique" unique ("workspace_id", "id");`,
+    );
+
+    this.addSql(
+      `create table "file_reference" ("id" uuid not null, "created_at" timestamptz(3) not null default statement_timestamp(), "updated_at" timestamptz(3) not null default statement_timestamp(), "owner_type" text not null, "owner_id" uuid not null, "file_id" uuid not null, "workspace_id" uuid not null, "owner_comment_id" uuid generated always as (case when "owner_type" = 'comment' then "owner_id" else null end) stored null, "owner_issue_id" uuid generated always as (case when "owner_type" = 'issue' then "owner_id" else null end) stored null, primary key ("id"));`,
+    );
+    this.addSql(
+      `create index "file_reference_owner_comment_id_index" on "file_reference" ("owner_comment_id");`,
+    );
+    this.addSql(
+      `create index "file_reference_owner_issue_id_index" on "file_reference" ("owner_issue_id");`,
+    );
+    this.addSql(
+      `create index "file_reference_workspace_id_file_id_index" on "file_reference" ("workspace_id", "file_id");`,
+    );
+    this.addSql(
+      `alter table "file_reference" add constraint "file_reference_owner_type_owner_id_file_id_unique" unique ("owner_type", "owner_id", "file_id");`,
+    );
+    this.addSql(
+      `alter table "file_reference" add constraint "file_reference_workspace_id_id_unique" unique ("workspace_id", "id");`,
     );
 
     this.addSql(
@@ -1190,19 +1196,6 @@ export class Migration20261220133520 extends Migration {
     this.addSql(
       `create trigger "set_trashed_by" BEFORE INSERT OR UPDATE on "issue" for each ROW execute function "issue_set_trashed_by_fn"();`,
     );
-    this.addSql(
-      `create or replace function "issue_delete_file_references_fn"() returns trigger as \$\$ begin delete from "public"."file_reference" where "owner_type" = 'issue' and "owner_id" = old."id"::text; return old; end; \$\$ language plpgsql;`,
-    );
-    this.addSql(
-      `create trigger "delete_file_references" AFTER DELETE on "issue" for each ROW execute function "issue_delete_file_references_fn"();`,
-    );
-    this
-      .addSql(`create or replace function "issue_restrict_file_owner_key_update_fn"() returns trigger as \$\$ begin perform 1 from "public"."issue" where "id" = new."id" for update; if exists (
-        select 1 from "public"."file_reference" where "owner_type" = 'issue' and "owner_id" = old."id"::text
-      ) then raise exception 'Cannot change a referenced file owner ID or scope' using errcode = '23503'; end if;       return new; end; \$\$ language plpgsql;`);
-    this
-      .addSql(`create trigger "restrict_file_owner_key_update" AFTER UPDATE on "issue" for each ROW
-  when (((new.id IS DISTINCT FROM old.id) OR (new.workspace_id IS DISTINCT FROM old.workspace_id))) execute function "issue_restrict_file_owner_key_update_fn"();`);
     this.addSql(`alter table "issue" enable row level security;`);
     this.addSql(
       `create policy "issue_all_policy" on "issue" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
@@ -1326,62 +1319,6 @@ export class Migration20261220133520 extends Migration {
     );
 
     this.addSql(
-      `alter table "file_reference" add constraint "file_reference_file_id_foreign" foreign key ("file_id") references "file" ("id") on delete cascade;`,
-    );
-    this.addSql(
-      `alter table "file_reference" add constraint "file_reference_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
-    );
-    this.addSql(
-      `alter table "file_reference" add constraint "file_reference_owner_type_check" check ("owner_type" in ('comment', 'issue'));`,
-    );
-    this.addSql(
-      `create or replace function "file_reference_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
-    );
-    this.addSql(
-      `create trigger "set_updated_at" BEFORE UPDATE on "file_reference" for each ROW execute function "file_reference_set_updated_at_fn"();`,
-    );
-    this.addSql(
-      `create or replace function "file_reference_preserve_owner_fn"() returns trigger as \$\$ begin if new."workspace_id" is distinct from old."workspace_id" then raise exception 'File reference owner cannot be changed' using errcode = '42501'; end if; return new; end; \$\$ language plpgsql;`,
-    );
-    this.addSql(
-      `create trigger "preserve_owner" BEFORE UPDATE on "file_reference" for each ROW execute function "file_reference_preserve_owner_fn"();`,
-    );
-    this
-      .addSql(`create or replace function "file_reference_check_file_owner_fn"() returns trigger as \$\$ begin case new."owner_type" when 'comment' then
-        perform 1 from "public"."comment" as target
-        where target."id" = new."owner_id"::uuid
-          and target."id"::text = new."owner_id"
-          and target."workspace_id" = new."workspace_id"
-        for key share of target; when 'issue' then
-        perform 1 from "public"."issue" as target
-        where target."id" = new."owner_id"::uuid
-          and target."id"::text = new."owner_id"
-          and target."workspace_id" = new."workspace_id"
-        for key share of target; end case;       if not found then raise exception 'File reference owner does not exist in this scope' using errcode = '23503'; end if;       return new; end; \$\$ language plpgsql;`);
-    this.addSql(
-      `create trigger "check_file_owner" AFTER INSERT OR UPDATE on "file_reference" for each ROW execute function "file_reference_check_file_owner_fn"();`,
-    );
-    this.addSql(`alter table "file_reference" enable row level security;`);
-    this.addSql(
-      `create policy "file_reference_all_policy" on "file_reference" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
-    );
-    this
-      .addSql(`create policy "file_reference_target_scope" on "file_reference" as restrictive to "authenticated" using (true) with check (exists (
-      select 1 from "public"."file"
-      where "file"."id" = "file_reference"."file_id" and "file"."status" = 'ready'
-        and ("file_reference"."workspace_id" is not null and "file"."workspace_id" = "file_reference"."workspace_id")
-      for share of "file"
-    ) and (("file_reference"."owner_type" = 'comment' and exists (
-      select 1 from "public"."comment" as target
-      where target."id" = case when "file_reference"."owner_type" = 'comment' then "file_reference"."owner_id"::uuid else null end
-        and "file_reference"."workspace_id" is not null and target."workspace_id" = "file_reference"."workspace_id"
-    )) or ("file_reference"."owner_type" = 'issue' and exists (
-      select 1 from "public"."issue" as target
-      where target."id" = case when "file_reference"."owner_type" = 'issue' then "file_reference"."owner_id"::uuid else null end
-        and "file_reference"."workspace_id" is not null and target."workspace_id" = "file_reference"."workspace_id"
-    ))));`);
-
-    this.addSql(
       `alter table "comment" add constraint "comment_created_by_id_foreign" foreign key ("created_by_id") references "workspace_member" ("id") on delete set null;`,
     );
     this.addSql(
@@ -1411,23 +1348,57 @@ export class Migration20261220133520 extends Migration {
     this.addSql(
       `create trigger "set_workspace" BEFORE INSERT on "comment" for each ROW execute function "comment_set_workspace_fn"();`,
     );
-    this.addSql(
-      `create or replace function "comment_delete_file_references_fn"() returns trigger as \$\$ begin delete from "public"."file_reference" where "owner_type" = 'comment' and "owner_id" = old."id"::text; return old; end; \$\$ language plpgsql;`,
-    );
-    this.addSql(
-      `create trigger "delete_file_references" AFTER DELETE on "comment" for each ROW execute function "comment_delete_file_references_fn"();`,
-    );
-    this
-      .addSql(`create or replace function "comment_restrict_file_owner_key_update_fn"() returns trigger as \$\$ begin perform 1 from "public"."comment" where "id" = new."id" for update; if exists (
-        select 1 from "public"."file_reference" where "owner_type" = 'comment' and "owner_id" = old."id"::text
-      ) then raise exception 'Cannot change a referenced file owner ID or scope' using errcode = '23503'; end if;       return new; end; \$\$ language plpgsql;`);
-    this
-      .addSql(`create trigger "restrict_file_owner_key_update" AFTER UPDATE on "comment" for each ROW
-  when (((new.id IS DISTINCT FROM old.id) OR (new.workspace_id IS DISTINCT FROM old.workspace_id))) execute function "comment_restrict_file_owner_key_update_fn"();`);
     this.addSql(`alter table "comment" enable row level security;`);
     this.addSql(
       `create policy "comment_all_policy" on "comment" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
     );
+
+    this.addSql(
+      `alter table "file_reference" add constraint "file_reference_file_id_foreign" foreign key ("file_id") references "file" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "file_reference" add constraint "file_reference_workspace_id_foreign" foreign key ("workspace_id") references "workspace" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "file_reference" add constraint "file_reference_owner_comment_id_foreign" foreign key ("owner_comment_id") references "comment" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "file_reference" add constraint "file_reference_owner_issue_id_foreign" foreign key ("owner_issue_id") references "issue" ("id") on delete cascade;`,
+    );
+    this.addSql(
+      `alter table "file_reference" add constraint "file_reference_owner_type_check" check ("owner_type" in ('comment', 'issue'));`,
+    );
+    this.addSql(
+      `create or replace function "file_reference_set_updated_at_fn"() returns trigger as \$\$ begin new."updated_at" := statement_timestamp(); return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "set_updated_at" BEFORE UPDATE on "file_reference" for each ROW execute function "file_reference_set_updated_at_fn"();`,
+    );
+    this.addSql(
+      `create or replace function "file_reference_preserve_owner_fn"() returns trigger as \$\$ begin if new."workspace_id" is distinct from old."workspace_id" then raise exception 'File reference owner cannot be changed' using errcode = '42501'; end if; return new; end; \$\$ language plpgsql;`,
+    );
+    this.addSql(
+      `create trigger "preserve_owner" BEFORE UPDATE on "file_reference" for each ROW execute function "file_reference_preserve_owner_fn"();`,
+    );
+    this.addSql(`alter table "file_reference" enable row level security;`);
+    this.addSql(
+      `create policy "file_reference_all_policy" on "file_reference" to "authenticated" using ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid) with check ("workspace_id" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid);`,
+    );
+    this
+      .addSql(`create policy "file_reference_target_scope" on "file_reference" as restrictive to "authenticated" using (true) with check (exists (
+      select 1 from "public"."file"
+      where "file"."id" = "file_reference"."file_id" and "file"."status" = 'ready'
+        and ("file_reference"."workspace_id" is not null and "file"."workspace_id" = "file_reference"."workspace_id")
+      for share of "file"
+    ) and (("owner_type" = 'comment' and exists (
+      select 1 from "public"."comment" as target
+      where target."id" = "file_reference"."owner_id"
+        and "file_reference"."workspace_id" is not null and target."workspace_id" = "file_reference"."workspace_id"
+    )) or ("owner_type" = 'issue' and exists (
+      select 1 from "public"."issue" as target
+      where target."id" = "file_reference"."owner_id"
+        and "file_reference"."workspace_id" is not null and target."workspace_id" = "file_reference"."workspace_id"
+    ))));`);
 
     this.addSql(
       `alter table "api_key" add constraint "api_key_owner_user_id_foreign" foreign key ("owner_user_id") references "user" ("id") on delete cascade;`,
@@ -1643,10 +1614,10 @@ export class Migration20261220133520 extends Migration {
       `alter table "file" drop constraint "file_workspace_id_foreign";`,
     );
     this.addSql(
-      `alter table "file_reference" drop constraint "file_reference_workspace_id_foreign";`,
+      `alter table "comment" drop constraint "comment_workspace_id_foreign";`,
     );
     this.addSql(
-      `alter table "comment" drop constraint "comment_workspace_id_foreign";`,
+      `alter table "file_reference" drop constraint "file_reference_workspace_id_foreign";`,
     );
     this.addSql(
       `alter table "agent_skill" drop constraint "agent_skill_workspace_id_foreign";`,
@@ -1769,7 +1740,13 @@ export class Migration20261220133520 extends Migration {
       `alter table "comment" drop constraint "comment_workspace_issue_foreign";`,
     );
     this.addSql(
+      `alter table "file_reference" drop constraint "file_reference_owner_issue_id_foreign";`,
+    );
+    this.addSql(
       `alter table "file_reference" drop constraint "file_reference_file_id_foreign";`,
+    );
+    this.addSql(
+      `alter table "file_reference" drop constraint "file_reference_owner_comment_id_foreign";`,
     );
 
     this.addSql(`drop trigger if exists "set_updated_at" on "jwk";`);
@@ -1968,14 +1945,6 @@ export class Migration20261220133520 extends Migration {
     this.addSql(`drop function if exists "issue_set_archived_by_fn"();`);
     this.addSql(`drop trigger if exists "set_trashed_by" on "issue";`);
     this.addSql(`drop function if exists "issue_set_trashed_by_fn"();`);
-    this.addSql(`drop trigger if exists "delete_file_references" on "issue";`);
-    this.addSql(`drop function if exists "issue_delete_file_references_fn"();`);
-    this.addSql(
-      `drop trigger if exists "restrict_file_owner_key_update" on "issue";`,
-    );
-    this.addSql(
-      `drop function if exists "issue_restrict_file_owner_key_update_fn"();`,
-    );
     this.addSql(`drop table if exists "issue" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "issue_relation";`);
     this.addSql(
@@ -2002,6 +1971,13 @@ export class Migration20261220133520 extends Migration {
     this.addSql(`drop trigger if exists "preserve_owner" on "file";`);
     this.addSql(`drop function if exists "file_preserve_owner_fn"();`);
     this.addSql(`drop table if exists "file" cascade;`);
+    this.addSql(`drop trigger if exists "set_updated_at" on "comment";`);
+    this.addSql(`drop function if exists "comment_set_updated_at_fn"();`);
+    this.addSql(`drop trigger if exists "set_last_modified_by" on "comment";`);
+    this.addSql(`drop function if exists "comment_set_last_modified_by_fn"();`);
+    this.addSql(`drop trigger if exists "set_workspace" on "comment";`);
+    this.addSql(`drop function if exists "comment_set_workspace_fn"();`);
+    this.addSql(`drop table if exists "comment" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "file_reference";`);
     this.addSql(
       `drop function if exists "file_reference_set_updated_at_fn"();`,
@@ -2010,32 +1986,7 @@ export class Migration20261220133520 extends Migration {
     this.addSql(
       `drop function if exists "file_reference_preserve_owner_fn"();`,
     );
-    this.addSql(
-      `drop trigger if exists "check_file_owner" on "file_reference";`,
-    );
-    this.addSql(
-      `drop function if exists "file_reference_check_file_owner_fn"();`,
-    );
     this.addSql(`drop table if exists "file_reference" cascade;`);
-    this.addSql(`drop trigger if exists "set_updated_at" on "comment";`);
-    this.addSql(`drop function if exists "comment_set_updated_at_fn"();`);
-    this.addSql(`drop trigger if exists "set_last_modified_by" on "comment";`);
-    this.addSql(`drop function if exists "comment_set_last_modified_by_fn"();`);
-    this.addSql(`drop trigger if exists "set_workspace" on "comment";`);
-    this.addSql(`drop function if exists "comment_set_workspace_fn"();`);
-    this.addSql(
-      `drop trigger if exists "delete_file_references" on "comment";`,
-    );
-    this.addSql(
-      `drop function if exists "comment_delete_file_references_fn"();`,
-    );
-    this.addSql(
-      `drop trigger if exists "restrict_file_owner_key_update" on "comment";`,
-    );
-    this.addSql(
-      `drop function if exists "comment_restrict_file_owner_key_update_fn"();`,
-    );
-    this.addSql(`drop table if exists "comment" cascade;`);
     this.addSql(`drop trigger if exists "set_updated_at" on "api_key";`);
     this.addSql(`drop function if exists "api_key_set_updated_at_fn"();`);
     this.addSql(`drop table if exists "api_key" cascade;`);

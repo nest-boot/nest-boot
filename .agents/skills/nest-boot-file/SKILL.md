@@ -9,7 +9,7 @@ description: Manage database-backed user and workspace files, staged direct-to-S
 
 Configure `FileModule` once. Pass `fileRedirectController` and `temporaryFileUploadResolver` at registration time because Nest scans their decorators before `useFactory` runs. Resolve storage, redirect, upload and queue options in the factory.
 
-Register owners in the domain with `WorkspaceFileModule.forFeature([Document])` or `UserFileModule.forFeature([Owner])`. This registers owner triggers and the scoped service. Service-only consumers import the static scope module.
+Register owners in the domain with `WorkspaceFileModule.forFeature([Document])` or `UserFileModule.forFeature([Owner])`. This wires reference foreign keys and the scoped service. Service-only consumers import the static scope module.
 
 Compose the matching file reference mixin for paginated reads. If a plain base interrupts GraphQL inheritance, explicitly implement `HasWorkspaceFileReferences` or `HasUserFileReferences`. Include the scope's owner resolver when generating SDL directly so pagination arguments appear.
 
@@ -22,8 +22,6 @@ Compose the matching file reference mixin for paginated reads. If a plain base i
 ## Keep references consistent
 
 Persist unsigned file addresses in Markdown. Strip token query strings and retain the file ID. Inside the owner write transaction, lock and verify the scoped file rows, then call `replaceFileReferences(em, owner, fileIds)` with the complete set. Soft deletion keeps references until hard deletion.
-
-Identify owners by table name (`owner_type`) and canonical UUID, bigint or text ID (`owner_id`). A write trigger checks the scope and locks the owner. An `AFTER DELETE` trigger cleans up its references. Keep IDs stable. Migrate the policies, owner checks and triggers when the set of owners changes.
 
 Use `fileService.missingFileUrl` for deleted images. Sign links in `@ResolveField` after checking read permission. Ensure the public redirect route matches the deployed prefix and proxy. The redirect verifies the token and issues a short-lived S3 URL.
 

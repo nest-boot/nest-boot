@@ -137,7 +137,7 @@ import { CommentService } from "./services/comment.service.js";
 export class CommentModule {}
 ```
 
-`WorkspaceFileModule.forFeature([Comment])` registers an `AFTER DELETE` trigger on the mapped `Comment` table. To expose `Comment.files(first: 20)`, extend `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))` on the `@ObjectType()` entity. Use `mixinUserFileReferences(mixinUser(BaseEntity))` for a user-scoped owner. Both mixins are exported by `@nest-boot/file`.
+`WorkspaceFileModule.forFeature([Comment])` registers the generated foreign key on `file_reference` (`ON DELETE CASCADE`). To expose `Comment.files(first: 20)`, extend `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))` on the `@ObjectType()` entity. Use `mixinUserFileReferences(mixinUser(BaseEntity))` for a user-scoped owner. Both mixins are exported by `@nest-boot/file`.
 
 Place the file mixin above plain base classes and ORM-only mixins. If a plain base class separates it from the concrete GraphQL type, declare the corresponding `HasWorkspaceFileReferences` or `HasUserFileReferences` interface in `@ObjectType({ implements: ... })`.
 
@@ -293,11 +293,7 @@ export class CommentService {
 }
 ```
 
-- **Cascade behavior**: When you hard-delete an owner row (`em.remove(comment)`), the trigger deletes matching references by `owner_type` and `owner_id`. The file itself remains. Soft-deleted or archived owners keep their `FileReference` rows intact so restoring them preserves all attachments.
-
-`file_reference` identifies an owner by its mapped table name (`owner_type`) and a text `owner_id`. Owners may use UUID, bigint or case-sensitive text keys. A write trigger verifies the canonical ID and user or workspace scope, then locks the owner row with `FOR KEY SHARE`. While references exist, an update trigger prevents changes to the owner ID and its user or workspace. Remove the references before moving an owner to a different user or workspace. For `id` and conventional `*_id` columns, PostgreSQL skips the trigger function when both the ID and scope stay the same. For custom names whose quoting depends on PostgreSQL keywords, the function checks both values before reading references. Use row-level `DELETE` for cleanup. File, user and workspace relations retain their native foreign keys.
-
-When upgrading, review the migration order. Drop dependent policies and old generated owner columns before converting existing values with `USING owner_id::text`. Preserve the unique constraint on `(owner_type, owner_id, file_id)`. Recreate policies and install triggers in the same migration. On rollback, restore the UUID type before restoring generated columns. Adding or removing owner types also requires a migration to update triggers, allowed types and RLS policies.
+- **Cascade behavior**: Hard-deleting an owner row (`em.remove(comment)`) cascades via PostgreSQL `ON DELETE CASCADE` to its `file_reference` rows automatically. Soft-deleted or archived owners keep their `FileReference` rows intact so restoring them preserves all attachments.
 
 ### Querying `files`, `isUsed` & Deleting Files
 
