@@ -1,7 +1,4 @@
 export type { FileData } from "../types/file-data.type.js";
-export type { FileReferenceOwner } from "../types/file-reference-owner.type.js";
-export type { UserFileReferenceOwner } from "../types/user-file-reference-owner.type.js";
-export type { WorkspaceFileReferenceOwner } from "../types/workspace-file-reference-owner.type.js";
 export type { FileListOptions } from "./file-list-options.interface.js";
 export type { FileMappingOptions } from "./file-mapping-options.interface.js";
 export type { FileModuleExtrasOptions } from "./file-module-extras-options.interface.js";

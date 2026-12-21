@@ -56,7 +56,6 @@ it("checks conditional create permissions against the inspected file before rese
     });
     const baseFiles = new FileService(
       testRepositories(requestEm).file,
-      testRepositories(requestEm).fileReference,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       imports,
       storage,
@@ -211,7 +210,6 @@ it("isolates file queries, edits and signed links across workspaces until retent
     };
     const baseFiles = new FileService(
       testRepositories(requestEm).file,
-      testRepositories(requestEm).fileReference,
       links,
       imports,
       storage,

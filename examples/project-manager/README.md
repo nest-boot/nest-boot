@@ -113,8 +113,8 @@ Select `isUsed` on `WorkspaceFile` to check for references, or pass `used: false
 Request roles can only update active files. Deleting a workspace sets its files’ `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
 Wait for `currentWorkspace { file(id) { status url } }` to return `READY`, then insert its signed URL into the Issue description or Comment body.
 Saving Markdown verifies the workspace file and records its unsigned download address and file reference in the same transaction.
-The example uses the shared `File` and `FileReference` entities with the `WorkspaceFile` GraphQL/CASL view from `@nest-boot/file`.
-`AppModule` imports `FileModule.forRoot()`, while `IssueModule` and `CommentModule` register `Issue` and `Comment` as workspace-scoped reference owners via `WorkspaceFileModule.forFeature([Issue])` and `WorkspaceFileModule.forFeature([Comment])` (and `FileMarkdownModule` / `WorkspaceFileToolsModule` import `WorkspaceFileModule`).
+The example defines the scoped associations on `IssueFile.issue` and `CommentFile.comment`. `FileMarkdownService` synchronizes the links in the same transaction as the Markdown write and queries linked files via `WorkspaceFileService`.
+`AppModule` imports `FileModule.forRoot()`, while `IssueModule` and `CommentModule` register `FileModule.forFeature([IssueFile])` and `FileModule.forFeature([CommentFile])` (and `FileMarkdownModule` / `WorkspaceFileToolsModule` import `WorkspaceFileModule`).
 Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
 the workspace files referenced by that resource's Markdown.
 
@@ -126,16 +126,15 @@ Nest serves `/files/` directly on the same origin as the web application.
 `FileModule` verifies the JWT and redirects to a presigned S3 URL that expires with
 the JWT. Both responses use `Cache-Control: no-store`. The S3 endpoint must
 be reachable by the client. The NestJS backend serves the public keys at `/.well-known/jwks.json`. The JWT issuer defaults to `APP_URL`.
-Saving either field restores permanent references for available images. Keep the URL
-fragment when editing Markdown so the server can resolve the file in the workspace.
-When a valid file ID is missing from that workspace (including an image deleted
-while an editor was open), the server saves the missing-file URL in its place,
-preserves the image's alternative text, and creates no file reference. Invalid
-IDs and mismatched storage keys for existing files still fail validation.
-The server saves the Markdown and its `file_reference` records in the same
-transaction. Each reference has an `owner_type` and an `owner_id`. Hard-deleting
-an issue or comment removes its references, including comments deleted with their
-issue. Archived issues and issues in the trash retain their references.
+Saving either field resolves images by storage key in the current workspace.
+When an image is unavailable, the server saves the missing-file URL, preserves
+its alternative text and omits the link. Invalid permanent paths and unpromoted
+temporary uploads fail validation.
+The server saves Markdown and its `issue_files` or `comment_files` rows in the
+same transaction. Each reference has its own primary key. Foreign keys cascade
+hard deletes, including comments deleted with their issue. Archived issues and
+issues in the trash retain their references. The `FileUsage` virtual entity counts both
+tables by file ID under the caller’s row-level security policies.
 `rustfs-init` configures the local bucket with a one-day expiration rule for
 `tmp/`. In other deployments, configure the same rule for the temporary
 storage prefix, including any configured storage root.
@@ -540,7 +539,7 @@ Planned Linear-parity capabilities, ordered by domain dependencies and daily wor
 
 - [ ] **Expanded `Project` planning model**: Add `status` (`Planned`, `In Progress`, `Paused`, `Completed`, `Canceled`), `lead`, `startDate`, `targetDate`, completion progress summaries, `ProjectMilestone` associations for issues, and a `ProjectUpdate` health feed (`On track`, `At risk`, `Off track`).
 - [ ] **`Cycle` time-boxed sprints**: Add workspace-scoped recurring `Cycle` periods (`number`, `startsAt`, `endsAt`) with `@nest-boot/schedule` jobs to create upcoming cycles and roll over unfinished issues.
-- [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `WorkspaceFileModule.forFeature([Document])` for tracked file references.
+- [ ] **`Document` knowledge base**: Add workspace- and project-scoped Markdown `Document` entities integrated with `FileModule.forFeature([DocumentFile])` for tracked file references.
 
 ### P3: Saved views, favorites, label groups, and triage
 

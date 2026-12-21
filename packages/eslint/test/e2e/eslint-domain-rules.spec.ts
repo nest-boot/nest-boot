@@ -140,6 +140,9 @@ export class MissingBase {}
 
 @Entity()
 export class NonBaseParent extends PlainParent {}
+
+@Entity({ expression: "select 1 as total" })
+export class Usage {}
 `,
       );
       const eslint = new ESLint({

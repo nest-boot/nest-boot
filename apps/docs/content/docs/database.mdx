@@ -517,6 +517,8 @@ For custom tenant models outside `@nest-boot/auth`, `@nest-boot/database` provid
 - For an entity defined with this mixin, `getResourceOwnerType(Invoice)` returns the `Organization` class. It returns `undefined` for an entity without a tenant mixin and throws if inherited mixins declare different owner types.
 - `@TenantManyToOne(() => Department, { tenantFieldName: "organization_id" })` enables `{ ref: true }` automatically and creates a same-tenant composite foreign key `(department_id, organization_id) -> (id, organization_id)` so cross-tenant references are impossible even at the SQL constraint level.
 
+MikroORM loads and writes the public relation through `department_id` alone. A hidden `mapToPk` relation uses the same columns for the composite foreign key. This supports `Collection.loadItems()` and `select-in` with single-column primary keys. The decorator’s `index: true` indexes both columns. MikroORM applies a relation’s `comment` to both columns of the composite key. For a shared tenant column, the last mapping determines the SQL comment. When declaring a separate `@Index` or `@Unique`, include the tenant property explicitly if the index should contain it, for example `@Index({ properties: ["department", "organization"] })`. Check the migration diff when upgrading.
+
 The composite foreign key shares the tenant column. Even a nullable `@TenantManyToOne` rejects `deleteRule: "set null"` because it would clear that column too. To keep the referencing rows, clear the relation before deleting the target.
 
 ```typescript title="src/app/billing/entities/invoice.entity.ts"

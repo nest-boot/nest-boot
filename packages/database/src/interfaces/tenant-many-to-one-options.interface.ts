@@ -26,6 +26,6 @@ export interface TenantManyToOneOptions {
   hidden?: boolean;
   /** Load relation lazily. */
   lazy?: boolean;
-  /** SQL column comment. */
+  /** SQL comment on the relation columns, including the shared tenant column for composite mappings. */
   comment?: string;
 }

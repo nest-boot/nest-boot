@@ -14,7 +14,6 @@ import {
   WorkspaceMemberType,
 } from '@nest-boot/auth';
 import { CustomFieldService } from '@nest-boot/custom-field';
-import { replaceFileReferences } from '@nest-boot/file';
 import {
   ConnectionManager,
   OrderDirection,
@@ -222,7 +221,7 @@ export class IssueService {
           );
           em.persist(issue);
           if (content.fileIds.length) {
-            await replaceFileReferences(em, issue, content.fileIds);
+            await this.fileMarkdownService.sync(issue, content.fileIds);
           }
           return issue;
         },
@@ -240,7 +239,7 @@ export class IssueService {
     const current = requireWorkspace(workspace);
     return await retryOnDeadlock(() =>
       this.em.transactional(
-        async (em) => {
+        async () => {
           if (
             input.parentId !== undefined &&
             !(await this.issueSequenceRepository.lockWorkspace(current.id))
@@ -345,7 +344,7 @@ export class IssueService {
             });
           }
           if (content.fileIds !== undefined) {
-            await replaceFileReferences(em, issue, content.fileIds);
+            await this.fileMarkdownService.sync(issue, content.fileIds);
           }
           return issue;
         },
