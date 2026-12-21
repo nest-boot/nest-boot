@@ -72,4 +72,4 @@ export class AuditModule {
 
 ## 迁移
 
-将 `apply(handler).forRoutes(...paths)` 改为 `use(handler, { include: paths })`。在每个处理器的 `exclude` 列表中声明排除规则。将 `{ dependencies: [A] }` 改为 `{ after: [A] }`。目标缺失时应用仍会启动，如果处理器必须依赖 A，请显式导入注册 A 的模块。将控制器类和版本选择器替换为公开路径模式。
+将 `apply(handler).forRoutes(...paths)` 改为 `use(handler, { include: paths })`。在每个处理器的 `exclude` 列表中声明排除规则。将控制器类和版本选择器替换为公开路径模式。

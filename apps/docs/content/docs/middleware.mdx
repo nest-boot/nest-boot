@@ -72,4 +72,4 @@ Use the public path, including any API prefix or URI version. Changing `app.setG
 
 ## Migration
 
-Replace `apply(handler).forRoutes(...paths)` with `use(handler, { include: paths })`. Move exclusions to each handler's `exclude` list. Replace `{ dependencies: [A] }` with `{ after: [A] }`. Import the module that registers A if your handler requires it. Missing targets no longer prevent startup. Replace controller classes and version selectors with public path patterns.
+Replace `apply(handler).forRoutes(...paths)` with `use(handler, { include: paths })`. Move exclusions to each handler's `exclude` list. Replace controller classes and version selectors with public path patterns.

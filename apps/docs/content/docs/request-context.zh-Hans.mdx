@@ -189,8 +189,7 @@ export class CatalogSyncService {
 
 <Callout type="info" title="在 database 中间件之后执行">
   `@nest-boot/database` 使用名称 `"database"` 注册创建请求级 `EntityManager`
-  的中间件。需要访问该实例时，请将原来的第三个参数 `["database"]` 改为
-  `{ after: ["database"] }`。
+  的中间件。需要访问该实例时，请设置 `{ after: ["database"] }`。
 </Callout>
 
 ```ts title="src/app/tenancy/tenancy.module.ts"

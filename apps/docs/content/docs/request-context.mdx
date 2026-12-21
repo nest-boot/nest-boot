@@ -189,8 +189,8 @@ The manager sorts the stack on each registration. Hints for missing names take e
 
 <Callout type="info" title="Ordering after the database middleware">
   `@nest-boot/database` registers the middleware that forks the request's
-  `EntityManager` as `"database"`. To access that manager, replace the old
-  third argument `["database"]` with `{ after: ["database"] }`.
+  `EntityManager` as `"database"`. Use `{ after: ["database"] }` when your middleware
+  needs to access that manager.
 </Callout>
 
 ```ts title="src/app/tenancy/tenancy.module.ts"

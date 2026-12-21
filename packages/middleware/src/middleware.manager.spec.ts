@@ -99,14 +99,6 @@ describe("MiddlewareManager", () => {
     expect(handlers).toHaveLength(0);
   });
 
-  it("rejects the old option instead of silently losing ordering", () => {
-    const { manager } = createRegistry();
-    expect(() => {
-      // @ts-expect-error The legacy option is also rejected for JavaScript callers.
-      manager.use(() => undefined, { dependencies: [FirstMiddleware] });
-    }).toThrow("after");
-  });
-
   it("rejects late registrations and repeated configuration", () => {
     const { manager } = createRegistry();
     manager.configure();

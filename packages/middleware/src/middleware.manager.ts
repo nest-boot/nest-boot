@@ -27,18 +27,12 @@ export class MiddlewareManager {
    * @param options - Absolute route filters and relative ordering hints.
    * @returns This manager for chaining.
    * @throws {Error} If HTTP middleware has already been configured.
-   * @throws {TypeError} If the removed dependencies option is present.
    */
   use(
     middleware: MiddlewareInstanceOrFunction,
     options: MiddlewareOptions = {},
   ): this {
     this.assertNotConfigured();
-    if ("dependencies" in options) {
-      throw new TypeError(
-        "Replace middleware dependencies with the after option.",
-      );
-    }
     this.registrations.set(middleware, options);
     return this;
   }

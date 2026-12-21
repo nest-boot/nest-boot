@@ -81,14 +81,6 @@ describe("RequestContextMiddlewareManager", () => {
     expect(calls).toEqual(["a", "work"]);
   });
 
-  it("rejects a bare name array instead of silently losing ordering", () => {
-    const manager = new RequestContextMiddlewareManager();
-    expect(() => {
-      // @ts-expect-error The legacy argument is also rejected for JavaScript callers.
-      manager.use("tenant", (_ctx, next) => next(), ["database"]);
-    }).toThrow("after");
-  });
-
   it("replaces same-name registrations and releases them on shutdown", async () => {
     const manager = new RequestContextMiddlewareManager();
     const ctx = new RequestContext({ type: "test" });

@@ -22,18 +22,12 @@ export class RequestContextMiddlewareManager implements OnApplicationShutdown {
    * @param middleware - Handler wrapping the rest of the request.
    * @param options - Relative ordering hints for this middleware.
    * @throws {Error} If the new ordering hints introduce a cycle.
-   * @throws {TypeError} If given a legacy array of middleware names.
    */
   use(
     name: string,
     middleware: RequestContextMiddlewareType,
     options: RequestContextMiddlewareOptions = {},
   ): void {
-    if (Array.isArray(options)) {
-      throw new TypeError(
-        "Replace the middleware name array with { after: names }.",
-      );
-    }
     const registrations = new Map(this.registrations);
     registrations.set(name, { ...options, middleware });
     const ordered = orderMiddleware(registrations, (key) => key);
