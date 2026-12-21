@@ -38,7 +38,7 @@ export class AuthAbility extends Ability<AbilityTuple, MongoQuery> {
    * @returns Authorization subject matching the concrete credential owner.
    */
   override detectSubjectType(object?: Subject): SubjectType {
-    if (object instanceof ApiKey && object.constructor === ApiKey) {
+    if (object instanceof ApiKey) {
       const view = getApiKeyView(object.ownerType);
       return super.detectSubjectType(new view(object));
     }

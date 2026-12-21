@@ -1,10 +1,5 @@
-import assert from "node:assert/strict";
+import type { CheckCallback } from "@mikro-orm/core";
 
-import type { CheckCallback, GeneratedColumnCallback } from "@mikro-orm/core";
-
-import { User } from "../../core/entities/user.entity.js";
-import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { SystemAccount } from "../entities/system-account.entity.js";
 import { createBaseApiKeySchema } from "./create-base-api-key-schema.util.js";
 
 const dummyTable = {
@@ -23,11 +18,6 @@ describe("createBaseApiKeySchema", () => {
   it.each([
     {
       options: undefined,
-      expectedOwnerProps: [
-        "ownerUser",
-        "ownerWorkspaceMember",
-        "ownerSystemAccount",
-      ],
       expectedActorProps: [
         "createdByUser",
         "lastModifiedByUser",
@@ -36,81 +26,44 @@ describe("createBaseApiKeySchema", () => {
         "lastModifiedByWorkspaceMember",
         "revokedByWorkspaceMember",
       ],
-      expectedTargets: [User, WorkspaceMember, SystemAccount],
-      expectedCheck: `"owner_type" in ('user', 'system_account', 'workspace_member')`,
       hasActorScopeCheck: true,
     },
     {
       options: { user: true, workspace: false, system: false },
-      expectedOwnerProps: ["ownerUser"],
       expectedActorProps: [
         "createdByUser",
         "lastModifiedByUser",
         "revokedByUser",
       ],
-      expectedTargets: [User],
-      expectedCheck: `"owner_type" in ('user')`,
       hasActorScopeCheck: false,
     },
     {
       options: { user: false, workspace: true, system: false },
-      expectedOwnerProps: ["ownerWorkspaceMember"],
       expectedActorProps: [
         "createdByWorkspaceMember",
         "lastModifiedByWorkspaceMember",
         "revokedByWorkspaceMember",
       ],
-      expectedTargets: [WorkspaceMember],
-      expectedCheck: `"owner_type" in ('workspace_member')`,
       hasActorScopeCheck: false,
     },
     {
       options: { user: false, workspace: false, system: true },
-      expectedOwnerProps: ["ownerSystemAccount"],
       expectedActorProps: [
         "createdByUser",
         "lastModifiedByUser",
         "revokedByUser",
       ],
-      expectedTargets: [SystemAccount],
-      expectedCheck: `"owner_type" in ('system_account')`,
       hasActorScopeCheck: false,
     },
   ])(
-    "defines generated cascading owner FKs and set-null actor FKs only for enabled scopes (%j)",
-    ({
-      options,
-      expectedOwnerProps,
-      expectedActorProps,
-      expectedTargets,
-      expectedCheck,
-      hasActorScopeCheck,
-    }) => {
+    "defines set-null actor FKs only for enabled scopes (%j)",
+    ({ options, expectedActorProps, hasActorScopeCheck }) => {
       const schema = createBaseApiKeySchema(options);
-      expect(Object.keys(schema.properties)).toEqual([
-        "owner",
-        ...expectedOwnerProps,
-        ...expectedActorProps,
-      ]);
-      expect(schema.properties.owner.entity()).toEqual(expectedTargets);
-
+      expect(Object.keys(schema.properties)).toEqual(expectedActorProps);
       const props = schema.properties as Record<
         string,
         { generated?: unknown }
       >;
-      for (const propName of expectedOwnerProps) {
-        const prop = props[propName];
-        expect(prop).toMatchObject({
-          kind: "m:1",
-          ref: true,
-          hidden: true,
-          nullable: true,
-          index: true,
-          deleteRule: "cascade",
-        });
-        expect(typeof prop.generated).toBe("function");
-      }
-
       for (const propName of expectedActorProps) {
         const prop = props[propName];
         expect(prop).toMatchObject({
@@ -125,79 +78,34 @@ describe("createBaseApiKeySchema", () => {
       }
 
       expect(schema.meta.checks).toHaveLength(hasActorScopeCheck ? 2 : 1);
-      const check = schema.meta.checks[0];
-      expect(check.name).toBe("api_key_owner_type_check");
-      const evaluateCheck = check.expression as CheckCallback<
-        Record<string, string>
-      >;
-      expect(
-        evaluateCheck(
-          {
-            owner: "owner_type",
-            ownerUser: "owner_user_id",
-            ownerWorkspaceMember: "owner_workspace_member_id",
-            ownerSystemAccount: "owner_system_account_id",
-          } as never,
-          dummyTable,
-        ),
-      ).toBe(expectedCheck);
     },
   );
 
-  it("quotes mapped identifiers and adapts to custom naming strategies in generated and check expressions", () => {
-    const schema = createBaseApiKeySchema();
-    const props = schema.properties as Record<
-      string,
-      { generated?: GeneratedColumnCallback<Record<string, string>> }
+  it("quotes mapped identifiers and limits the owner check to enabled subtypes", () => {
+    const schema = createBaseApiKeySchema({
+      user: false,
+      workspace: true,
+      system: false,
+    });
+    const check = schema.meta.checks[0].expression as CheckCallback<
+      Record<string, string>
     >;
-    const userGen = props.ownerUser.generated;
-    const workspaceGen = props.ownerWorkspaceMember.generated;
-    const systemGen = props.ownerSystemAccount.generated;
-    assert(userGen);
-    assert(workspaceGen);
-    assert(systemGen);
+    expect(
+      check({ kind: "kind", member: 'fk"member' } as never, dummyTable),
+    ).toBe(
+      `num_nonnulls("fk""member") = 1 and (("kind" = 'workspace_member' and "fk""member" is not null))`,
+    );
+  });
 
-    expect(
-      userGen(
-        {
-          owner: "owner_type",
-          ownerUser: "owner_user_id",
-        },
-        dummyTable,
-      ),
-    ).toBe(
-      `(case when "owner_type" = 'user' then "owner_id" else null end) stored`,
-    );
-    expect(
-      workspaceGen(
-        {
-          owner: "ownerType",
-          ownerWorkspaceMember: "ownerWorkspaceMember",
-        },
-        dummyTable,
-      ),
-    ).toBe(
-      `(case when "ownerType" = 'workspace_member' then "owner" else null end) stored`,
-    );
-    expect(
-      systemGen(
-        {
-          owner: 'custom"owner_type',
-          ownerSystemAccount: 'custom"owner_system_account_pk',
-        },
-        dummyTable,
-      ),
-    ).toBe(
-      `(case when "custom""owner_type" = 'system_account' then "custom""owner_pk" else null end) stored`,
-    );
-
+  it("limits audit relations to the proper scope", () => {
+    const schema = createBaseApiKeySchema();
     const actorCheck = schema.meta.checks[1].expression as CheckCallback<
       Record<string, string>
     >;
     expect(
       actorCheck(
         {
-          owner: "owner_type",
+          kind: "kind",
           createdByUser: "created_by_user_id",
           lastModifiedByUser: "last_modified_by_user_id",
           revokedByUser: "revoked_by_user_id",
@@ -208,7 +116,7 @@ describe("createBaseApiKeySchema", () => {
         dummyTable,
       ),
     ).toBe(
-      `("owner_type" = 'workspace_member' and "created_by_user_id" is null and "last_modified_by_user_id" is null and "revoked_by_user_id" is null) or ("owner_type" <> 'workspace_member' and "created_by_workspace_member_id" is null and "last_modified_by_workspace_member_id" is null and "revoked_by_workspace_member_id" is null)`,
+      `("kind" = 'workspace_member' and "created_by_user_id" is null and "last_modified_by_user_id" is null and "revoked_by_user_id" is null) or ("kind" <> 'workspace_member' and "created_by_workspace_member_id" is null and "last_modified_by_workspace_member_id" is null and "revoked_by_workspace_member_id" is null)`,
     );
   });
 });

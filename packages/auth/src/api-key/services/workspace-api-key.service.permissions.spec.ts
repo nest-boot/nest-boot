@@ -31,6 +31,8 @@ import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 
 describe("API-key management permissions", () => {
@@ -54,11 +56,11 @@ describe("API-key management permissions", () => {
       const user = Object.assign(createTestUser(), { roles: ["admin"] });
       stageIdentity({ user });
       createTestAuthContext(undefined, withAuthTestFeatures(options)).refresh();
-      const key = Object.assign(persistedEntity(new ApiKey()), {
+      const key = Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
         id: "conditional-key",
         key: "already-hydrated-key-hash",
         permissions: [],
-        owner: ref(WorkspaceMember, createTestWorkspaceMember()),
+        member: ref(WorkspaceMember, createTestWorkspaceMember()),
       });
       const read = () =>
         service.getWorkspaceApiKey(key.id, createTestWorkspace());
@@ -87,8 +89,8 @@ describe("API-key management permissions", () => {
       const user = Object.assign(createTestUser(), { roles: ["admin"] });
       stageIdentity({ user });
       createTestAuthContext(undefined, withAuthTestFeatures(options)).refresh();
-      const key = Object.assign(persistedEntity(new ApiKey()), {
-        owner: ref(WorkspaceMember, createTestWorkspaceMember()),
+      const key = Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
+        member: ref(WorkspaceMember, createTestWorkspaceMember()),
       });
       const result = {
         edges: [{ cursor: "cursor", node: key }],
@@ -353,7 +355,7 @@ describe("API-key management permissions", () => {
         "WorkspaceMember API key contains unknown permissions: user:read",
       );
       const user = createTestUser();
-      const userKey = Object.assign(persistedEntity(new ApiKey()), {
+      const userKey = Object.assign(persistedEntity(new UserApiKeyEntity()), {
         user: ref(User, user),
       });
       em.findOne.mockResolvedValue(userKey);
@@ -385,7 +387,7 @@ describe("API-key management permissions", () => {
       );
       expect(memberKey.permissions).toEqual([]);
       const user = createTestUser();
-      const userKey = Object.assign(persistedEntity(new ApiKey()), {
+      const userKey = Object.assign(persistedEntity(new UserApiKeyEntity()), {
         user: ref(User, user),
       });
       em.findOne.mockResolvedValue(userKey);
@@ -428,10 +430,13 @@ describe("API-key management permissions", () => {
         permissions: ["workspace:update"],
       });
       em.findOne.mockResolvedValue(targetKey);
-      const authenticatingKey = Object.assign(persistedEntity(new ApiKey()), {
-        user: ref(User, createTestUser()),
-        permissions: ["workspace:update"],
-      });
+      const authenticatingKey = Object.assign(
+        persistedEntity(new UserApiKeyEntity()),
+        {
+          user: ref(User, createTestUser()),
+          permissions: ["workspace:update"],
+        },
+      );
       await RequestContext.run(async () => {
         RequestContext.set<ApiKeyObject | null>(ApiKey, authenticatingKey);
         await expect(
@@ -505,10 +510,10 @@ describe("API-key management permissions", () => {
         { first: 10 },
         {
           where: expect.objectContaining({
-            ownerType: "workspace_member",
+            kind: "workspace_member",
             permissions: { $contained: ["workspace:update"], $ne: [] },
           }),
-          populate: ["owner"],
+          populate: ["member"],
           exclude: ["key"],
         },
       );
@@ -578,10 +583,10 @@ describe("API-key management permissions", () => {
         { first: 10 },
         {
           where: expect.objectContaining({
-            ownerType: "workspace_member",
+            kind: "workspace_member",
             permissions: { $contained: ["workspace:read"], $ne: [] },
           }),
-          populate: ["owner"],
+          populate: ["member"],
           exclude: ["key"],
         },
       );

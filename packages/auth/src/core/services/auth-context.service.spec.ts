@@ -12,6 +12,8 @@ import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { assertApiKeyPermissionCeiling } from "../../common/utils/assert-api-key-permission-ceiling.util.js";
 import { can } from "../../common/utils/can.util.js";
@@ -78,11 +80,11 @@ describe("AuthContextService", () => {
           credential === "session"
             ? null
             : credential === "user-key"
-              ? Object.assign(persistedEntity(new ApiKey()), {
+              ? Object.assign(persistedEntity(new UserApiKeyEntity()), {
                   user,
                   permissions: [],
                 })
-              : Object.assign(persistedEntity(new ApiKey()), {
+              : Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
                   member,
                   permissions: [],
                 });
@@ -309,9 +311,9 @@ describe("AuthContextService", () => {
       user,
       workspace,
     });
-    const apiKey = Object.assign(persistedEntity(new ApiKey()), {
+    const apiKey = Object.assign(persistedEntity(new UserApiKeyEntity()), {
       id: "key",
-      owner: ref(User, user),
+      user: ref(User, user),
       revokedAt: null,
       permissions: ["user:read", "workspace:delete"],
     });
@@ -408,7 +410,7 @@ describe("AuthContextService", () => {
         const parent = resolveRequestPermissions(withAuthTestFeatures(options));
         await RequestContext.run(() => {
           stageIdentity({
-            apiKey: Object.assign(persistedEntity(new ApiKey()), {
+            apiKey: Object.assign(persistedEntity(new UserApiKeyEntity()), {
               user,
               permissions: [],
             }),
@@ -533,12 +535,17 @@ describe("AuthContextService", () => {
                   roles: ["owner"],
                 })
               : null;
-          const key = Object.assign(persistedEntity(new ApiKey()), {
-            ...(user
-              ? { user }
-              : { member: persistedEntity(new WorkspaceMember()) }),
-            permissions: ["user:read", "workspace:delete"],
-          });
+          const key = Object.assign(
+            persistedEntity(
+              user ? new UserApiKeyEntity() : new WorkspaceApiKeyEntity(),
+            ),
+            {
+              ...(user
+                ? { user }
+                : { member: persistedEntity(new WorkspaceMember()) }),
+              permissions: ["user:read", "workspace:delete"],
+            },
+          );
           stageIdentity({
             apiKey: key,
             user,
@@ -691,9 +698,12 @@ describe("post-commit authorization", () => {
             });
             RequestContext.set<ApiKeyObject | null>(
               ApiKey,
-              Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
-                permissions: ["user:read", "workspace:read"],
-              }),
+              Object.assign(
+                new UserApiKey(persistedEntity(new UserApiKeyEntity())),
+                {
+                  permissions: ["user:read", "workspace:read"],
+                },
+              ),
             );
             RequestContext.set(
               AuthAbility,

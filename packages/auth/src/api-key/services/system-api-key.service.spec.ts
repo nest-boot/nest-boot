@@ -21,6 +21,7 @@ import type { AuthModuleOptions } from "../../core/interfaces/auth-module-option
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
 import { SystemApiKeyService } from "./system-api-key.service.js";
 
 /**
@@ -115,8 +116,8 @@ apiKeyTest(
   "rejects permission inspection and updates when the owning system account is concurrently deleted or missing",
   async () => {
     const { em, account, service } = fixture("prefix");
-    const key = Object.assign(persistedEntity(new ApiKey()), {
-      owner: ref(SystemAccount, account),
+    const key = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
+      systemAccount: ref(SystemAccount, account),
       name: "System key",
     });
     em.findOne.mockImplementation((entity: unknown) =>

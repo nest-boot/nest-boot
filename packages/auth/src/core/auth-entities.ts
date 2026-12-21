@@ -1,5 +1,8 @@
 import { ApiKey } from "../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../api-key/entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../api-key/entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../api-key/entities/workspace-api-key.entity.js";
 import { BaseApiKeySchema } from "../api-key/utils/create-base-api-key-schema.util.js";
 import { Workspace } from "../workspace/entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../workspace/entities/workspace-invitation.entity.js";
@@ -17,6 +20,9 @@ export const entities = [
   Verification,
   BaseApiKeySchema,
   ApiKey,
+  UserApiKeyEntity,
+  WorkspaceApiKeyEntity,
+  SystemApiKeyEntity,
   SystemAccount,
 ];
 

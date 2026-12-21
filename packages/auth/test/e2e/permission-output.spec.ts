@@ -10,6 +10,9 @@ import { Test } from "@nestjs/testing";
 import { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { assertApiKeyOwner } from "../../src/api-key/utils/assert-api-key-owner.util.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
@@ -180,22 +183,22 @@ describe("permission output after catalog removal", () => {
       name: "Permission system",
       permissions: ["user:read", "retired:system"],
     });
-    userKey = em.create(ApiKey, {
+    userKey = em.create(UserApiKeyEntity, {
       name: "User output",
       key: hashApiKey("user-output"),
-      owner: user,
+      user,
       permissions: ["project:read", "retired:key"],
     });
-    workspaceKey = em.create(ApiKey, {
+    workspaceKey = em.create(WorkspaceApiKeyEntity, {
       name: "Workspace output",
       key: hashApiKey("workspace-output"),
-      owner: member,
+      member,
       permissions: ["task:read", "retired:key"],
     });
-    systemKey = em.create(ApiKey, {
+    systemKey = em.create(SystemApiKeyEntity, {
       name: "System output",
       key: hashApiKey("system-output"),
-      owner: account,
+      systemAccount: account,
       permissions: ["user:read", "retired:key"],
     });
     await em
@@ -282,10 +285,10 @@ describe("permission output after catalog removal", () => {
 
   it("keeps a key restricted when every stored grant was removed from the output catalog", async () => {
     const em = orm.em.fork();
-    const key = em.create(ApiKey, {
+    const key = em.create(UserApiKeyEntity, {
       name: "Retired grants only",
       key: hashApiKey("retired-output"),
-      owner: user,
+      user,
       permissions: ["retired:key"],
     });
     await em.persist(key).flush();
@@ -321,10 +324,10 @@ describe("permission output after catalog removal", () => {
   });
   it("renames a retired-only workspace credential without replacing its restriction", async () => {
     const em = orm.em.fork();
-    const key = em.create(ApiKey, {
+    const key = em.create(WorkspaceApiKeyEntity, {
       name: "Retired workspace grants",
       key: hashApiKey("workspace-retired-output"),
-      owner: member,
+      member,
       permissions: ["retired:key"],
     });
     await em.persist(key).flush();

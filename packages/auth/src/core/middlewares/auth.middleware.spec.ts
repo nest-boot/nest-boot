@@ -15,6 +15,9 @@ import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../api-key/entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../../api-key/entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../api-key/services/api-key-authentication.service.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
@@ -177,7 +180,7 @@ describe("AuthMiddleware", () => {
         permissions: ["workspace:read-any"],
       });
       const apiKey = Object.assign(
-        new SystemApiKey(persistedEntity(new ApiKey())),
+        new SystemApiKey(persistedEntity(new SystemApiKeyEntity())),
         {
           owner: { id: account.id, unwrap: () => account },
           permissions: ["workspace:read-any"],
@@ -240,7 +243,7 @@ describe("AuthMiddleware", () => {
         permissions: ["Workspace:update", "workspace:update"],
       });
       const apiKey = Object.assign(
-        new UserApiKey(persistedEntity(new ApiKey())),
+        new UserApiKey(persistedEntity(new UserApiKeyEntity())),
         {
           user,
           permissions: ["user:read", "Workspace:UPDATE"],
@@ -314,8 +317,8 @@ describe("AuthMiddleware", () => {
       });
       const apiKey = Object.assign(
         kind === "member-key"
-          ? new WorkspaceApiKey(persistedEntity(new ApiKey()))
-          : new UserApiKey(persistedEntity(new ApiKey())),
+          ? new WorkspaceApiKey(persistedEntity(new WorkspaceApiKeyEntity()))
+          : new UserApiKey(persistedEntity(new UserApiKeyEntity())),
         {
           user: kind === "member-key" ? null : user,
           member: kind === "member-key" ? member : null,
@@ -425,12 +428,17 @@ describe("AuthMiddleware", () => {
         apiKey:
           kind === "member-key"
             ? Object.assign(
-                new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                new WorkspaceApiKey(
+                  persistedEntity(new WorkspaceApiKeyEntity()),
+                ),
                 { member },
               )
-            : Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
-                user,
-              }),
+            : Object.assign(
+                new UserApiKey(persistedEntity(new UserApiKeyEntity())),
+                {
+                  user,
+                },
+              ),
         ownerType: kind === "user-key" ? "user" : "workspace_member",
         user: kind === "member-key" ? null : user,
         member: kind === "member-key" ? member : null,
@@ -807,7 +815,7 @@ describe("optional workspace behavior", () => {
         validate: vi.fn().mockResolvedValue({
           ownerType: "user",
           user,
-          apiKey: new UserApiKey(persistedEntity(new ApiKey())),
+          apiKey: new UserApiKey(persistedEntity(new UserApiKeyEntity())),
         }),
       };
       const em = {

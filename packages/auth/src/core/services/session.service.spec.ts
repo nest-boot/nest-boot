@@ -11,6 +11,7 @@ import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { AUTH_TOKEN } from "../constants/auth.constants.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -189,7 +190,7 @@ describe("SessionService", () => {
           if (principal !== "anonymous") {
             RequestContext.set(User, new User());
           }
-          const key = new WorkspaceApiKey(new ApiKey());
+          const key = new WorkspaceApiKey(new WorkspaceApiKeyEntity());
           if (principal === "api-key") {
             RequestContext.set(
               Session,

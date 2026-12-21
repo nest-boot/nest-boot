@@ -16,7 +16,7 @@ import { Verification } from "./entities/verification.entity.js";
 describe("built-in auth entity field ownership", () => {
   it.each([
     [Account, ["providerId", "accountId", "user"]],
-    [ApiKey, ["name", "searchableName", "key", "lastModifiedAt", "ownerType"]],
+    [ApiKey, ["name", "searchableName", "key", "lastModifiedAt", "kind"]],
     [SystemAccount, ["permissions", "createdBy", "enabled"]],
     [Session, ["user", "token", "expiresAt"]],
     [User, ["name", "email"]],
@@ -35,19 +35,15 @@ describe("built-in auth entity field ownership", () => {
         : Object.values(MetadataStorage.getMetadata()).find(
             (meta) => meta.class === entity,
           );
-    expect(metadata?.abstract).not.toBe(true);
+    expect(!!metadata?.abstract).toBe(entity === ApiKey);
     for (const field of fields) {
       expect(metadata?.properties).toHaveProperty(field);
     }
   });
 
-  it("keeps only the feature-dependent owner mapping on the abstract base", () => {
+  it("keeps only the feature-dependent audit mapping on the abstract base", () => {
     expect(BaseApiKeySchema.meta.abstract).toBe(true);
     expect(Object.keys(BaseApiKeySchema.properties)).toEqual([
-      "owner",
-      "ownerUser",
-      "ownerWorkspaceMember",
-      "ownerSystemAccount",
       "createdByUser",
       "lastModifiedByUser",
       "revokedByUser",

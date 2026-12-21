@@ -25,6 +25,7 @@ import { UserApiKey } from "../../src/api-key/dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../src/api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
@@ -202,19 +203,19 @@ export async function verifyAuthFeatures(
     expect(!!orm.getMetadata().find(WorkspaceMember)).toBe(expected.workspace);
     if (expected.owners.length > 0) {
       const expectedOwnerColumns = [
+        ...(expected.owners.includes("WorkspaceMember")
+          ? [{ column_name: "member_id" }]
+          : []),
         ...(expected.owners.includes("SystemAccount")
-          ? [{ column_name: "owner_system_account_id" }]
+          ? [{ column_name: "system_account_id" }]
           : []),
         ...(expected.owners.includes("User")
-          ? [{ column_name: "owner_user_id" }]
-          : []),
-        ...(expected.owners.includes("WorkspaceMember")
-          ? [{ column_name: "owner_workspace_member_id" }]
+          ? [{ column_name: "user_id" }]
           : []),
       ];
       expect(
         await orm.em.execute(
-          "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name like 'owner_%_id' order by column_name",
+          "select column_name from information_schema.columns where table_schema = 'public' and table_name = 'api_key' and column_name in ('user_id','member_id','system_account_id') order by column_name",
         ),
       ).toEqual(expectedOwnerColumns);
       const userActorEnabled =
@@ -487,8 +488,8 @@ export async function verifyAuthFeatures(
         permissions: ["user:read"],
       });
       const plaintext = "pre-provisioned-system-key";
-      const key = em.create(ApiKey, {
-        owner: account,
+      const key = em.create(SystemApiKeyEntity, {
+        systemAccount: account,
         name: "Provisioned key",
         key: hashApiKey(plaintext),
         permissions: ["user:read"],

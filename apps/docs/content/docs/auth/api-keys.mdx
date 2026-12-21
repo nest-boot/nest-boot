@@ -1,9 +1,9 @@
 ---
 title: "API Keys"
-description: "Three-tier polymorphic API keys (UserApiKey, WorkspaceApiKey, SystemApiKey), permission ceilings, Bearer authentication, and terminal revocation in @nest-boot/auth."
+description: "Three-tier API keys (UserApiKey, WorkspaceApiKey, SystemApiKey), permission ceilings, Bearer authentication, and terminal revocation in @nest-boot/auth."
 ---
 
-`@nest-boot/auth` provides a three-tier API key architecture stored in a single polymorphic `api_key` table with SHA-256 hashed secrets, stored generated foreign-key cascades (`ON DELETE CASCADE`), configurable permission ceilings, and permanent revocation audit trails.
+`@nest-boot/auth` stores three API key subtypes in `api_key` using single-table inheritance (STI). The `kind` discriminator selects the owner. A database check requires exactly one matching foreign key among `user_id`, `member_id` and `system_account_id`. Deleting the owner removes its credentials through `ON DELETE CASCADE`.
 
 ## Enabling API Keys
 

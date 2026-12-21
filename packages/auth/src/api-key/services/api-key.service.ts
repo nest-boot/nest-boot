@@ -13,7 +13,6 @@ import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
@@ -117,7 +116,7 @@ export class ApiKeyService {
       ...(input.expiresAt !== undefined && { expiresAt: input.expiresAt }),
       ...(permissions !== undefined && { permissions }),
     };
-    const updated = Object.assign(new ApiKey(), apiKey, data);
+    const updated = Object.assign(this.copy(apiKey), data);
     authorize("write", updated);
     for (const field of Object.keys(data)) {
       authorize("write", updated, field);
@@ -128,7 +127,8 @@ export class ApiKeyService {
     if (Object.keys(data).length) {
       // Native writes have no ORM snapshot, so maintain derived name tokens explicitly.
       if (input.name !== undefined) {
-        updated.searchableName = onFullTextCreate<ApiKey>("name")(updated);
+        updated.searchableName =
+          onFullTextCreate<ApiKeyRecord>("name")(updated);
       }
       const lastModifiedAt = new Date();
       const resolvedActor = this.resolveActor(apiKey.ownerType, actor);
@@ -144,7 +144,7 @@ export class ApiKeyService {
       }
       const row = await this.apiKeyRepository.updateReturningTimestamp(
         this.manager as SqlEntityManager,
-        { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
+        { id: apiKey.id, kind: apiKey.kind, revokedAt: null },
         {
           ...data,
           lastModifiedAt,
@@ -161,7 +161,7 @@ export class ApiKeyService {
       );
       if (!row) {
         const persisted = await this.apiKeyRepository.findOne(
-          { id: apiKey.id, ownerType: apiKey.ownerType },
+          { id: apiKey.id, kind: apiKey.kind },
           { refresh: true, disableIdentityMap: true },
         );
         if (persisted?.revokedAt) {
@@ -211,7 +211,7 @@ export class ApiKeyService {
               ? ref(User, resolvedActor.user)
               : null,
           };
-    const candidate = Object.assign(new ApiKey(), apiKey, {
+    const candidate: Key = Object.assign(this.copy(apiKey), {
       revokedAt,
       lastModifiedAt: revokedAt,
       ...actorRefs,
@@ -221,7 +221,7 @@ export class ApiKeyService {
     // A conditional write preserves the first timestamp and actor under concurrent revocation.
     const row = await this.apiKeyRepository.updateReturningTimestamp(
       this.manager as SqlEntityManager,
-      { id: apiKey.id, ownerType: apiKey.ownerType, revokedAt: null },
+      { id: apiKey.id, kind: apiKey.kind, revokedAt: null },
       {
         revokedAt,
         lastModifiedAt: revokedAt,
@@ -242,7 +242,7 @@ export class ApiKeyService {
       candidate.updatedAt = row.updatedAt;
     } else {
       const persisted = await this.apiKeyRepository.findOne(
-        { id: apiKey.id, ownerType: apiKey.ownerType },
+        { id: apiKey.id, kind: apiKey.kind },
         { refresh: true, disableIdentityMap: true },
       );
       if (!persisted?.revokedAt) {
@@ -252,7 +252,7 @@ export class ApiKeyService {
       candidate.revokedByUser = persisted.revokedByUser ?? null;
       candidate.revokedByWorkspaceMember =
         persisted.revokedByWorkspaceMember ?? null;
-      (candidate as ApiKey).lastModifiedAt = persisted.lastModifiedAt ?? null;
+      candidate.lastModifiedAt = persisted.lastModifiedAt ?? null;
       candidate.lastModifiedByUser = persisted.lastModifiedByUser ?? null;
       candidate.lastModifiedByWorkspaceMember =
         persisted.lastModifiedByWorkspaceMember ?? null;
@@ -261,6 +261,11 @@ export class ApiKeyService {
     }
     this.publish(candidate);
     return candidate;
+  }
+
+  private copy<Key extends ApiKeyRecord>(apiKey: Key): Key {
+    const Entity = apiKey.constructor as new () => Key;
+    return Object.assign(new Entity(), apiKey);
   }
 
   private resolveActor(

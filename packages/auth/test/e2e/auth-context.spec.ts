@@ -4,6 +4,7 @@ import { RequestContext } from "@nest-boot/request-context";
 import { BadRequestException } from "@nestjs/common";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
@@ -79,8 +80,8 @@ describe("Auth request identity and persistence boundaries", () => {
       roles: ["admin"],
       emailVerified: true,
     });
-    const key = em.create(ApiKey, {
-      owner: ref(User, user),
+    const key = em.create(UserApiKeyEntity, {
+      user: ref(User, user),
       name: "Original",
       key: crypto.randomUUID(),
       permissions: ["user-api-key:write", "user:read"],
@@ -204,8 +205,8 @@ describe("Auth request identity and persistence boundaries", () => {
 
   it("allows changing another key in a transaction and preserves identity on rollback", async () => {
     await inRequest(async ({ em, user }) => {
-      const other = em.create(ApiKey, {
-        owner: ref(User, user),
+      const other = em.create(UserApiKeyEntity, {
+        user: ref(User, user),
         name: "Other",
         key: crypto.randomUUID(),
         permissions: ["user:read"],

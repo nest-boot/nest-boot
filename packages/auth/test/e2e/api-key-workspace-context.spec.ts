@@ -22,6 +22,9 @@ import { Test } from "@nestjs/testing";
 import { AuthApiKey } from "../../src/api-key/decorators/auth-api-key.decorator.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
 import { AuthModule } from "../../src/auth.module.js";
@@ -301,8 +304,8 @@ describe("workspace selection independently of authentication", () => {
     const plaintexts = credentials.map(() => "sys_" + crypto.randomUUID());
     [key, readKey, emptyKey, oversizedKey] = plaintexts;
     const keys = credentials.map(([owner, permissions], index) =>
-      em.create(ApiKey, {
-        owner,
+      em.create(SystemApiKeyEntity, {
+        systemAccount: owner,
         name: "Machine key",
         key: hashApiKey(plaintexts[index]),
         permissions: [...permissions],
@@ -321,8 +324,8 @@ describe("workspace selection independently of authentication", () => {
       roles: ["owner"],
     });
     userKey = "user_" + crypto.randomUUID();
-    const personalKey = em.create(ApiKey, {
-      owner: user,
+    const personalKey = em.create(UserApiKeyEntity, {
+      user,
       name: "Personal key",
       key: hashApiKey(userKey),
       permissions: [],
@@ -330,8 +333,8 @@ describe("workspace selection independently of authentication", () => {
     workspaceKey = "workspace_" + crypto.randomUUID();
     serviceKey = "service_" + crypto.randomUUID();
     const memberKeys = [member, serviceMember].map((owner, index) =>
-      em.create(ApiKey, {
-        owner,
+      em.create(WorkspaceApiKeyEntity, {
+        member: owner,
         name: "Workspace key",
         key: hashApiKey(index ? serviceKey : workspaceKey),
         permissions: [],

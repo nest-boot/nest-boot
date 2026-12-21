@@ -1,15 +1,15 @@
-import { type Opt, type Ref, ref, Reference, t } from "@mikro-orm/core";
+import { type Opt, type Ref, Reference, t } from "@mikro-orm/core";
 import { Check, Entity, Index, Property } from "@mikro-orm/decorators/legacy";
 import { SearchableProperty } from "@nest-boot/database";
 
-import { User } from "../../core/entities/user.entity.js";
-import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
+import type { User } from "../../core/entities/user.entity.js";
+import type { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { quoteSqlIdentifier } from "../utils/quote-sql-identifier.util.js";
 import { BaseApiKey } from "./base-api-key.entity.js";
-import { SystemAccount } from "./system-account.entity.js";
+import type { SystemAccount } from "./system-account.entity.js";
 
-/** Shared credential entity with a feature-specific abstract owner mapping. */
-@Entity()
+/** Single-table root for credentials with a globally unique hash. */
+@Entity({ abstract: true, discriminator: "kind" })
 @Check<typeof ApiKey>({
   name: "api_key_revoked_by_check",
   expression: (columns) => {
@@ -38,66 +38,33 @@ import { SystemAccount } from "./system-account.entity.js";
     return `${quoteSqlIdentifier(columns.lastModifiedAt)} is not null or ${condition}`;
   },
 })
-@Index({ properties: ["owner"] })
 @Index({ properties: ["key"] })
 @Index({ properties: ["prefix"] })
 @Index({ properties: ["createdAt"] })
-export class ApiKey extends BaseApiKey {
+export abstract class ApiKey extends BaseApiKey {
+  /** STI discriminator maintained by MikroORM. */
+  @Property({ type: t.text })
+  declare readonly kind: Opt<"user" | "workspace_member" | "system_account">;
+
+  /* eslint-disable nest-boot/database-entity-property-config-from-types -- Only enabled STI subtypes map their respective foreign keys. */
+  declare user: Ref<User> | undefined;
+  declare member: Ref<WorkspaceMember> | undefined;
+  declare systemAccount: Ref<SystemAccount> | undefined;
+  /* eslint-enable nest-boot/database-entity-property-config-from-types */
+
   /**
-   * Polymorphic owner discriminator, maintained by the owner relation.
-   * @returns Concrete kind of the polymorphic credential owner.
+   * @returns The identity kind exposed to authorization and request consumers.
    */
-  @Property({ type: t.string, persist: false })
   get ownerType(): Opt<"user" | "workspace_member" | "system_account"> {
-    const owner = Reference.unwrapReference<
-      User | WorkspaceMember | SystemAccount
-    >(this.owner);
-    return owner instanceof User
-      ? "user"
-      : owner instanceof WorkspaceMember
-        ? "workspace_member"
-        : "system_account";
+    return this.kind;
   }
 
   /**
-   * Owning user exposed by the user-key management API.
-   * @returns Owning user reference, or undefined for other owner kinds.
+   * @returns The identity reference for the concrete credential.
    */
-  get user(): Ref<User> | undefined {
-    return this.ownerType === "user" ? (this.owner as Ref<User>) : undefined;
-  }
-
-  set user(user: Ref<User> | User | undefined) {
-    if (user) {
-      this.owner = ref(User, user);
-    }
-  }
-
-  /**
-   * Owning member exposed by the member-key management API.
-   * @returns Owning member reference, or undefined for other owner kinds.
-   */
-  get member(): Ref<WorkspaceMember> | undefined {
-    return this.ownerType === "workspace_member"
-      ? (this.owner as Ref<WorkspaceMember>)
-      : undefined;
-  }
-
-  set member(member: Ref<WorkspaceMember> | WorkspaceMember | undefined) {
-    if (member) {
-      this.owner = ref(WorkspaceMember, member);
-    }
-  }
-
-  /**
-   * Owning system identity, absent for user and member keys.
-   * @returns Owning system-account reference, or undefined for other owner kinds.
-   */
-  get systemAccount(): Ref<SystemAccount> | undefined {
-    return this.ownerType === "system_account"
-      ? (this.owner as Ref<SystemAccount>)
-      : undefined;
-  }
+  abstract get owner(): Opt<
+    Ref<User> | Ref<WorkspaceMember> | Ref<SystemAccount>
+  >;
 
   /**
    * Scope-appropriate creator reference (`User` or `WorkspaceMember`).

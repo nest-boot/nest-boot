@@ -14,7 +14,7 @@ import { ApiKeyObject } from "./api-key.object.js";
 export class WorkspaceApiKey extends ApiKeyObject {
   /**
    * Owner kind represented by this API view.
-   * @returns Concrete kind of the polymorphic credential owner.
+   * @returns Concrete kind of the credential owner.
    */
   override get ownerType(): "workspace_member" {
     return "workspace_member";

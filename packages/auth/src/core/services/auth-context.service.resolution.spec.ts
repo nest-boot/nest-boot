@@ -15,6 +15,8 @@ import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { serializeAbilityRules } from "../../common/utils/serialize-ability-rules.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
@@ -53,10 +55,13 @@ describe("unified request abilities", () => {
           const current = identity();
           current.member.roles = [];
           current.member.permissions = ["workspace-member:read"];
-          const apiKey = Object.assign(persistedEntity(new ApiKey()), {
-            member: ref(WorkspaceMember, current.member),
-            permissions: ["workspace-member:read", "workspace-member:write"],
-          });
+          const apiKey = Object.assign(
+            persistedEntity(new WorkspaceApiKeyEntity()),
+            {
+              member: ref(WorkspaceMember, current.member),
+              permissions: ["workspace-member:read", "workspace-member:write"],
+            },
+          );
           stageIdentity({ ...current, apiKey });
           expect(
             buildRequestAbility(
@@ -353,12 +358,19 @@ describe("unified request abilities", () => {
         await RequestContext.run(
           () => {
             const current = identity();
-            const apiKey = Object.assign(persistedEntity(new ApiKey()), {
-              permissions: ["workspace-member:read"],
-              ...(Entity === UserApiKey
-                ? { user: ref(User, current.user) }
-                : { member: ref(WorkspaceMember, current.member) }),
-            });
+            const apiKey = Object.assign(
+              persistedEntity(
+                Entity === UserApiKey
+                  ? new UserApiKeyEntity()
+                  : new WorkspaceApiKeyEntity(),
+              ),
+              {
+                permissions: ["workspace-member:read"],
+                ...(Entity === UserApiKey
+                  ? { user: ref(User, current.user) }
+                  : { member: ref(WorkspaceMember, current.member) }),
+              },
+            );
             stageIdentity({ ...current, apiKey });
             const configure = vi.fn();
             const ability = buildRequestAbility(
@@ -466,7 +478,7 @@ describe("session transitions and profile reloads", () => {
     await service.revalidateSession();
     await RequestContext.run(
       async () => {
-        const apiKey = new UserApiKey(persistedEntity(new ApiKey()));
+        const apiKey = new UserApiKey(persistedEntity(new UserApiKeyEntity()));
         RequestContext.set<ApiKeyObject | null>(ApiKey, apiKey);
         await service.revalidateSession();
         expect(RequestContext.get(ApiKey)).toBe(apiKey);
@@ -646,7 +658,7 @@ describe("session transitions and profile reloads", () => {
         );
         RequestContext.set<ApiKeyObject | null>(
           ApiKey,
-          new WorkspaceApiKey(persistedEntity(new ApiKey())),
+          new WorkspaceApiKey(persistedEntity(new WorkspaceApiKeyEntity())),
         );
         RequestContext.set(
           AuthAbility,
@@ -683,9 +695,12 @@ describe("session transitions and profile reloads", () => {
       name: "New name",
       permissions: ["user:read", "user:delete"],
     });
-    const key = Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
-      permissions: ["user:read"],
-    });
+    const key = Object.assign(
+      new UserApiKey(persistedEntity(new UserApiKeyEntity())),
+      {
+        permissions: ["user:read"],
+      },
+    );
     const findOne = vi.fn().mockResolvedValue(user);
     const { service, em } = createTransitionMocks(findOne);
     mockRlsContext(em).variables = {
@@ -766,7 +781,7 @@ describe("session transitions and profile reloads", () => {
         RequestContext.set(User, persistedEntity(new User()));
         RequestContext.set<ApiKeyObject | null>(
           ApiKey,
-          new WorkspaceApiKey(persistedEntity(new ApiKey())),
+          new WorkspaceApiKey(persistedEntity(new WorkspaceApiKeyEntity())),
         );
         RequestContext.set(
           SELECTED_WORKSPACE,

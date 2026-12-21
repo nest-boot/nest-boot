@@ -53,7 +53,7 @@ export class ApiKeyAuthenticationService {
       const apiKey = await this.apiKeyRepository.findOne(
         {
           key,
-          ownerType: { $in: owners },
+          kind: { $in: owners },
         },
         { refresh: true, exclude: ["key"] },
       );

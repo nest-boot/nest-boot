@@ -8,6 +8,7 @@ import {
   SELECTED_WORKSPACE,
   Session,
   User,
+  UserApiKeyEntity,
   UserService,
   Workspace,
   WorkspaceMember,
@@ -212,7 +213,7 @@ describe("scoped Job GraphQL API", () => {
         if (req.header("x-test-api-key") === "true") {
           context.set(
             ApiKey,
-            Object.assign(new ApiKey(), {
+            Object.assign(new UserApiKeyEntity(), {
               id: "401",
               user,
               permissions: [],

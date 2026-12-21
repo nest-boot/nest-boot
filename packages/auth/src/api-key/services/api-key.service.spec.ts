@@ -16,6 +16,9 @@ import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
 
 apiKeyTest(
@@ -24,8 +27,8 @@ apiKeyTest(
     const { em, writeQuery } = createService();
     const options = withAuthTestFeatures({});
     const user = createTestUser();
-    const record = Object.assign(new ApiKey(), {
-      owner: ref(User, user),
+    const record = Object.assign(new UserApiKeyEntity(), {
+      user: ref(User, user),
       key: "persisted-hash",
       name: "Original",
       permissions: ["user-api-key:read"],
@@ -34,7 +37,7 @@ apiKeyTest(
     const before = getCurrentApiKey();
     const condition = {
       id: record.id,
-      ownerType: record.ownerType,
+      kind: record.kind,
       name: "Original",
     };
     em.applyFilters.mockResolvedValueOnce(condition);
@@ -58,15 +61,15 @@ apiKeyTest(
     });
     expect(em.applyFilters).toHaveBeenCalledWith(
       ApiKey,
-      { id: record.id, ownerType: record.ownerType, revokedAt: null },
+      { id: record.id, kind: record.kind, revokedAt: null },
       {},
       "update",
     );
     expect(writeQuery.where).toHaveBeenCalledWith(condition);
     expect(writeQuery.returning).toHaveBeenCalledWith("updatedAt");
-    expect(updated).toBeInstanceOf(ApiKey);
+    expect(updated).toBeInstanceOf(UserApiKeyEntity);
     const identity = getCurrentApiKey();
-    expect(identity).toBeInstanceOf(ApiKey);
+    expect(identity).toBeInstanceOf(UserApiKeyEntity);
     expect(identity).not.toBe(record);
     expect(identity).toMatchObject({ id: record.id, name: "Renamed" });
     expect(identity).not.toHaveProperty("key");
@@ -81,8 +84,8 @@ apiKeyTest(
   async () => {
     const { em, writeQuery } = createService();
     const user = createTestUser();
-    const record = Object.assign(new ApiKey(), {
-      owner: ref(User, user),
+    const record = Object.assign(new UserApiKeyEntity(), {
+      user: ref(User, user),
       key: "persisted-hash",
       name: "Original",
       permissions: ["user-api-key:read"],
@@ -107,18 +110,18 @@ apiKeyTest(
   },
 );
 
-for (const [Owner, subject] of [
-  [User, "UserApiKey"],
-  [WorkspaceMember, "WorkspaceApiKey"],
-  [SystemAccount, "SystemApiKey"],
+for (const [Entity, Owner, relation, subject] of [
+  [UserApiKeyEntity, User, "user", "UserApiKey"],
+  [WorkspaceApiKeyEntity, WorkspaceMember, "member", "WorkspaceApiKey"],
+  [SystemApiKeyEntity, SystemAccount, "systemAccount", "SystemApiKey"],
 ] as const) {
   apiKeyTest(
     `rejects edits outside the authorized ${subject} fields before writing`,
     async () => {
       const { em, authorization, writeQuery } = createService();
       authorization.authorize.mockRestore();
-      const record = Object.assign(new ApiKey(), {
-        owner: ref(new Owner()),
+      const record = Object.assign(new Entity(), {
+        [relation]: ref(new Owner()),
         name: "Original",
         permissions: [],
       });
@@ -145,7 +148,9 @@ apiKeyTest(
   async () => {
     const { em, writeQuery } = createService();
     const user = createTestUser();
-    const record = Object.assign(new ApiKey(), { owner: ref(User, user) });
+    const record = Object.assign(new UserApiKeyEntity(), {
+      user: ref(User, user),
+    });
     stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });
     record.revokedAt = new Date();
     await createTestApiKeyService(em).revoke(record);
@@ -160,8 +165,8 @@ apiKeyTest(
   async () => {
     const { em, writeQuery } = createService();
     const user = createTestUser();
-    const record = Object.assign(new ApiKey(), {
-      owner: ref(User, user),
+    const record = Object.assign(new UserApiKeyEntity(), {
+      user: ref(User, user),
       name: "Original",
     });
     stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });
@@ -184,8 +189,8 @@ apiKeyTest(
   async () => {
     const { em, writeQuery } = createService();
     const user = createTestUser();
-    const alreadyRevoked = Object.assign(new ApiKey(), {
-      owner: ref(User, user),
+    const alreadyRevoked = Object.assign(new UserApiKeyEntity(), {
+      user: ref(User, user),
       name: "Revoked",
       revokedAt: new Date(),
     });
@@ -198,13 +203,13 @@ apiKeyTest(
     ).rejects.toThrow("API key is revoked");
     expect(writeQuery.execute.mock.calls).toHaveLength(0);
 
-    const active = Object.assign(new ApiKey(), {
-      owner: ref(User, user),
+    const active = Object.assign(new UserApiKeyEntity(), {
+      user: ref(User, user),
       name: "Active",
     });
     writeQuery.execute.mockResolvedValueOnce(undefined);
     em.findOne.mockResolvedValueOnce(
-      Object.assign(new ApiKey(), active, { revokedAt: new Date() }),
+      Object.assign(new UserApiKeyEntity(), active, { revokedAt: new Date() }),
     );
     await expect(
       createTestApiKeyService(em).update(
@@ -226,8 +231,8 @@ apiKeyTest(
     const memberActor = Object.assign(new WorkspaceMember(), {
       id: "member-actor",
     });
-    const memberKey = Object.assign(new ApiKey(), {
-      owner: ref(WorkspaceMember, memberOwner),
+    const memberKey = Object.assign(new WorkspaceApiKeyEntity(), {
+      member: ref(WorkspaceMember, memberOwner),
       name: "Workspace key",
     });
     writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
@@ -253,7 +258,7 @@ apiKeyTest(
     const firstRevokedAt = new Date("2026-03-01T00:00:00.000Z");
     writeQuery.execute.mockResolvedValueOnce(undefined);
     em.findOne.mockResolvedValueOnce(
-      Object.assign(new ApiKey(), memberKey, {
+      Object.assign(new WorkspaceApiKeyEntity(), memberKey, {
         revokedAt: firstRevokedAt,
         lastModifiedAt: null,
         revokedByWorkspaceMember: ref(WorkspaceMember, memberActor),
@@ -285,8 +290,8 @@ apiKeyTest(
     const systemOwner = Object.assign(new SystemAccount(), {
       id: "sys-owner",
     });
-    const systemKey = Object.assign(new ApiKey(), {
-      owner: ref(SystemAccount, systemOwner),
+    const systemKey = Object.assign(new SystemApiKeyEntity(), {
+      systemAccount: ref(SystemAccount, systemOwner),
       name: "System key",
     });
     writeQuery.execute.mockResolvedValueOnce({ updatedAt: new Date() });
@@ -318,8 +323,8 @@ for (const operation of ["update", "revoke"] as const) {
     async () => {
       const { em, writeQuery } = createService();
       const user = createTestUser();
-      const record = Object.assign(new ApiKey(), {
-        owner: ref(User, user),
+      const record = Object.assign(new UserApiKeyEntity(), {
+        user: ref(User, user),
         name: "Original",
       });
       stageIdentity({ user, apiKey: omitCredentials(record, ["key"]) });

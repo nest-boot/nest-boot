@@ -6,26 +6,37 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import { toApiKeyView } from "./to-api-key-view.util.js";
 
 describe("API-key public views", () => {
   it.each([
-    { owner: () => ref(User, new User()), view: UserApiKey },
     {
+      entity: UserApiKeyEntity,
+      property: "user",
+      owner: () => ref(User, new User()),
+      view: UserApiKey,
+    },
+    {
+      entity: WorkspaceApiKeyEntity,
+      property: "member",
       owner: () => ref(WorkspaceMember, new WorkspaceMember()),
       view: WorkspaceApiKey,
     },
     {
+      entity: SystemApiKeyEntity,
+      property: "systemAccount",
       owner: () => ref(SystemAccount, new SystemAccount()),
       view: SystemApiKey,
     },
   ])(
     "preserves authorization conditions and managed state for $view.name snapshots",
-    ({ owner, view }) => {
-      const key = Object.assign(new ApiKey(), {
-        owner: owner(),
+    ({ owner, view, entity, property }) => {
+      const key = Object.assign(new entity(), {
+        [property]: owner(),
         key: "stored-credential-hash",
         internalState: "private",
       });
@@ -41,7 +52,7 @@ describe("API-key public views", () => {
       snapshot.permissions.push("snapshot-only");
       expect(key.permissions).not.toContain("snapshot-only");
       expect(snapshot.owner).toBe(key.owner);
-      expect(key.constructor).toBe(ApiKey);
+      expect(key.constructor).toBe(entity);
       expect(key.key).toBe("stored-credential-hash");
       expect(ability.can("read", key)).toBe(true);
       expect(ability.can("read", snapshot)).toBe(true);

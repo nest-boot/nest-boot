@@ -6,7 +6,7 @@ import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import type { WorkspaceMemberService } from "../../workspace/services/workspace-member.service.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import { WorkspaceApiKeyRelationResolver } from "./workspace-api-key-relation.resolver.js";
 
 describe("WorkspaceApiKeyRelationResolver", () => {
@@ -29,8 +29,8 @@ describe("WorkspaceApiKeyRelationResolver", () => {
       getWorkspaceMember,
     } as unknown as WorkspaceMemberService);
 
-    const entity = Object.assign(persistedEntity(new ApiKey()), {
-      owner: ref(WorkspaceMember, owner),
+    const entity = Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
+      member: ref(WorkspaceMember, owner),
       permissions: ["workspace:read", "retired:grant"],
       createdByWorkspaceMember: ref(WorkspaceMember, creator),
       lastModifiedByWorkspaceMember: ref(WorkspaceMember, modifier),

@@ -3,14 +3,14 @@ import { ref } from "@mikro-orm/core";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { ApiKey } from "../entities/api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import { WorkspaceApiKey } from "./workspace-api-key.object.js";
 
 describe("WorkspaceApiKey", () => {
   it("exposes its concrete identity relation", () => {
     const owner = persistedEntity(new WorkspaceMember());
     const key = Object.assign(
-      new WorkspaceApiKey(persistedEntity(new ApiKey())),
+      new WorkspaceApiKey(persistedEntity(new WorkspaceApiKeyEntity())),
       {
         member: ref(WorkspaceMember, owner),
       },

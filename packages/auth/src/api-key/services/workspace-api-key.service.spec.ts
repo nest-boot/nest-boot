@@ -28,6 +28,8 @@ import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 
 describe("API-key management", () => {
   describe("API-key management services", () => {
@@ -67,10 +69,15 @@ describe("API-key management", () => {
           WorkspaceApiKeyConnection,
           { first: 10 },
           expect.objectContaining({
-            where: expect.objectContaining({
-              ownerType: "workspace_member",
-              owner: member,
-            }),
+            where: {
+              $and: [
+                expect.objectContaining({
+                  kind: "workspace_member",
+                  member: { $in: "member-query" },
+                }),
+                { member },
+              ],
+            },
             exclude: ["key"],
           }),
         ] as const;
@@ -142,7 +149,7 @@ describe("API-key management", () => {
         });
         em.findOne.mockResolvedValue(target);
         stageIdentity({
-          apiKey: Object.assign(new ApiKey(), {
+          apiKey: Object.assign(new WorkspaceApiKeyEntity(), {
             member,
             permissions: ["workspace:read"],
           }),
@@ -292,9 +299,8 @@ describe("API-key management", () => {
               entity: { member: target },
             });
             expect(em.create).toHaveBeenCalledWith(
-              ApiKey,
-              expect.objectContaining({ owner: target }),
-              undefined,
+              WorkspaceApiKeyEntity,
+              expect.objectContaining({ member: target }),
             );
           } else {
             await expect(create).rejects.toThrow();
@@ -396,7 +402,7 @@ describe("API-key management", () => {
         );
         RequestContext.set<ApiKeyObject | null>(
           ApiKey,
-          Object.assign(persistedEntity(new ApiKey()), {
+          Object.assign(persistedEntity(new UserApiKeyEntity()), {
             user: ref(User, createTestUser()),
             permissions: ["workspace:update"],
           }),
@@ -509,7 +515,7 @@ describe("API-key management", () => {
           default: false,
         });
         stageIdentity({
-          apiKey: Object.assign(persistedEntity(new ApiKey()), {
+          apiKey: Object.assign(persistedEntity(new UserApiKeyEntity()), {
             user: ref(User, user),
             permissions: ["user:read"],
           }),
@@ -558,7 +564,7 @@ describe("API-key management", () => {
           })),
         });
         expect(find).toHaveBeenLastCalledWith(UserApiKeyConnection, args, {
-          where: { owner: user, ownerType: "user" },
+          where: { user, kind: "user" },
           exclude: ["key"],
         });
         await expect(
@@ -578,8 +584,8 @@ describe("API-key management", () => {
           })),
         });
         expect(find).toHaveBeenLastCalledWith(WorkspaceApiKeyConnection, args, {
-          where: expect.objectContaining({ ownerType: "workspace_member" }),
-          populate: ["owner"],
+          where: expect.objectContaining({ kind: "workspace_member" }),
+          populate: ["member"],
           exclude: ["key"],
         });
         expect(find.mock.instances[0]).toHaveProperty("em", em);
@@ -641,7 +647,7 @@ describe("API-key management", () => {
         });
         expect(result.apiKey).toMatch(/^nb-[A-Za-z0-9_-]{64}$/);
         expect(em.create).toHaveBeenCalledWith(
-          ApiKey,
+          WorkspaceApiKeyEntity,
           expect.objectContaining({
             revokedAt: null,
             key: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
@@ -649,9 +655,8 @@ describe("API-key management", () => {
             permissions: [],
             prefix: "nb-",
             start: result.apiKey.slice(0, 8),
-            owner: member,
+            member,
           }),
-          undefined,
         );
         expect(JSON.stringify(result.entity)).not.toContain(result.apiKey);
         expect(em.flush).toHaveBeenCalledTimes(1);
@@ -667,9 +672,8 @@ describe("API-key management", () => {
           permissions: ["workspace-member:invite"],
         });
         expect(em.create).toHaveBeenCalledWith(
-          ApiKey,
+          WorkspaceApiKeyEntity,
           expect.objectContaining({ permissions: ["workspace-member:invite"] }),
-          undefined,
         );
         const existing = createTestApiKey();
         em.findOne.mockResolvedValue(existing);
@@ -683,9 +687,8 @@ describe("API-key management", () => {
           permissions: ["workspace-member:invite"],
         });
         expect(em.create).toHaveBeenCalledWith(
-          ApiKey,
+          UserApiKeyEntity,
           expect.objectContaining({ permissions: ["workspace-member:invite"] }),
-          undefined,
         );
       },
     );
@@ -699,9 +702,8 @@ describe("API-key management", () => {
         permissions,
       });
       expect(em.create).toHaveBeenCalledWith(
-        ApiKey,
+        WorkspaceApiKeyEntity,
         expect.objectContaining({ permissions }),
-        undefined,
       );
     });
     apiKeyTest(
@@ -736,21 +738,18 @@ describe("API-key management", () => {
         );
         expect(em.create).toHaveBeenNthCalledWith(
           1,
-          ApiKey,
+          WorkspaceApiKeyEntity,
           expect.objectContaining({ permissions: ["workspace:update"] }),
-          undefined,
         );
         expect(em.create).toHaveBeenNthCalledWith(
           2,
-          ApiKey,
+          WorkspaceApiKeyEntity,
           expect.objectContaining({ permissions: [] }),
-          undefined,
         );
         expect(em.create).toHaveBeenNthCalledWith(
           3,
-          ApiKey,
+          UserApiKeyEntity,
           expect.objectContaining({ permissions: ["user:read"] }),
-          undefined,
         );
       },
     );

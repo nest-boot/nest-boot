@@ -1,9 +1,9 @@
 ---
 title: "API Key 管理"
-description: "@nest-boot/auth 中的三级多态 API Key（UserApiKey、WorkspaceApiKey、SystemApiKey）、权限上限交集收敛、Bearer 认证与不可逆吊销审计模型。"
+description: "@nest-boot/auth 中的三级 API Key（UserApiKey、WorkspaceApiKey、SystemApiKey）、权限上限交集收敛、Bearer 认证与不可逆吊销审计模型。"
 ---
 
-`@nest-boot/auth` 提供统一的三级 API Key 体系，底层共用单张多态 `api_key` 表，采用 SHA-256 摘要落盘、数据库存储生成列外键级联清理（`ON DELETE CASCADE`）、可配置权限上限（Ceiling）交集收敛与永久吊销审计链。
+`@nest-boot/auth` 使用单表继承（STI）把三种 API Key 存储在 `api_key` 表中。判别列 `kind` 决定密钥对应的外键，数据库要求 `user_id`、`member_id`、`system_account_id` 中恰好一列非空，且与类型匹配。删除所有者时，数据库通过 `ON DELETE CASCADE` 删除对应密钥。
 
 ## 启用 API Key 功能
 

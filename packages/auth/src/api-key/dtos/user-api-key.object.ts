@@ -14,7 +14,7 @@ import { ApiKeyObject } from "./api-key.object.js";
 export class UserApiKey extends ApiKeyObject {
   /**
    * Owner kind represented by this API view.
-   * @returns Concrete kind of the polymorphic credential owner.
+   * @returns Concrete kind of the credential owner.
    */
   override get ownerType(): "user" {
     return "user";

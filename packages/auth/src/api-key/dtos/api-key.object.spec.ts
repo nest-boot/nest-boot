@@ -5,8 +5,8 @@ import { AuthAbility } from "../../common/auth.ability.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
 import { toApiKeyView } from "../utils/to-api-key-view.util.js";
 import { SystemApiKey } from "./system-api-key.object.js";
 import { UserApiKey } from "./user-api-key.object.js";
@@ -54,8 +54,8 @@ describe("credential DTO authorization boundaries", () => {
       },
     ]);
     for (const owner of [account, otherAccount]) {
-      const record = Object.assign(persistedEntity(new ApiKey()), {
-        owner: ref(SystemAccount, owner),
+      const record = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
+        systemAccount: ref(SystemAccount, owner),
         key: "credential-hash",
       });
       const view = toApiKeyView(record);

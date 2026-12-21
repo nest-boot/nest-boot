@@ -165,8 +165,8 @@ describe("atomic API key and service-account creation", () => {
     expect(result.entity).not.toHaveProperty("key");
     expect(
       await reader().count(ApiKey, {
-        ownerType: "system_account",
-        owner: account,
+        kind: "system_account",
+        systemAccount: account,
       }),
     ).toBe(1);
   });
@@ -192,7 +192,7 @@ describe("atomic API key and service-account creation", () => {
       });
       expect(account.workspace.id).toBe(workspace.id);
       expect(result.entity.memberId).not.toBe(member.id);
-      expect(await reader().count(ApiKey, { owner: account })).toBe(1);
+      expect(await reader().count(ApiKey, { member: account })).toBe(1);
     },
   );
 

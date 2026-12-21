@@ -1,7 +1,6 @@
 import {
   EntityManager,
   type FilterObject,
-  raw,
   ref,
   Reference,
 } from "@mikro-orm/core";
@@ -42,6 +41,7 @@ import { WorkspaceApiKeyConnection } from "../dtos/workspace-api-key.connection.
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
 import type { WorkspaceApiKeyPermissionOption } from "../dtos/workspace-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import type { CreateWorkspaceApiKeyOptions } from "../interfaces/create-workspace-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
@@ -151,13 +151,12 @@ export class WorkspaceApiKeyService {
           "WorkspaceMember does not belong to the selected workspace",
         );
       }
-      where.owner = member;
     }
     const connection = await new ConnectionManager(
       this.em as SqlEntityManager,
     ).find(WorkspaceApiKeyConnection, args, {
-      where,
-      populate: ["owner"],
+      where: member ? { $and: [where, { member }] } : where,
+      populate: ["member"],
       exclude: ["key"],
     });
     // Reject the whole page rather than silently changing cursor pagination.
@@ -317,13 +316,16 @@ export class WorkspaceApiKeyService {
         const actor = this.currentActorMember();
         const actorRef = actor ? ref(WorkspaceMember, actor) : null;
         const now = new Date();
-        const entity = this.apiKeyRepository.create({
-          ...data,
-          owner: member,
-          createdByWorkspaceMember: actorRef,
-          lastModifiedAt: now,
-          lastModifiedByWorkspaceMember: actorRef,
-        });
+        const entity = this.apiKeyRepository.createScoped(
+          WorkspaceApiKeyEntity,
+          {
+            ...data,
+            member,
+            createdByWorkspaceMember: actorRef,
+            lastModifiedAt: now,
+            lastModifiedByWorkspaceMember: actorRef,
+          },
+        );
         assertApiKeyOwner(entity, "workspace_member");
         this.apiKeyService.authorizeCreation(entity, options);
         await em.persist(entity).flush();
@@ -347,7 +349,7 @@ export class WorkspaceApiKeyService {
       {
         $and: [{ id }, this.getOwnedListFilter(workspace)],
       },
-      { populate: ["owner"], exclude: ["key"] },
+      { populate: ["member"], exclude: ["key"] },
     );
     if (!apiKey) {
       return null;
@@ -368,9 +370,9 @@ export class WorkspaceApiKeyService {
     id: string,
   ): Promise<OwnedApiKey<"workspace_member">> {
     const apiKey = await this.apiKeyRepository.findOne(
-      { id, ownerType: "workspace_member" },
+      { id, kind: "workspace_member" },
       {
-        populate: ["owner"],
+        populate: ["member"],
         exclude: ["key"],
         refresh: true,
       },
@@ -393,8 +395,8 @@ export class WorkspaceApiKeyService {
   private getOwnedListFilter(workspace: Workspace): FilterObject<ApiKey> {
     const ceiling = resolveRequestPermissions(this.authOptions).apiKey;
     return {
-      ownerType: "workspace_member",
-      [raw((alias) => `${alias}."owner_id"`)]: {
+      kind: "workspace_member",
+      member: {
         $in: this.workspaceMemberRepository
           .createQueryBuilder()
           .select("id")

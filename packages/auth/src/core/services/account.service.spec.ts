@@ -7,6 +7,7 @@ import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { AccountConnection } from "../dtos/account.connection.js";
 import { Account } from "../entities/account.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -83,7 +84,7 @@ describe("AccountService", () => {
             if (identity === "api-key") {
               RequestContext.set<ApiKeyObject | null>(
                 ApiKey,
-                new WorkspaceApiKey(new ApiKey()),
+                new WorkspaceApiKey(new WorkspaceApiKeyEntity()),
               );
             }
             await check();

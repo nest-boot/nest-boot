@@ -34,6 +34,7 @@ import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
 import { UserApiKey } from "../dtos/user-api-key.object.js";
 import type { UserApiKeyPermissionOption } from "../dtos/user-api-key-permission-option.object.js";
 import { ApiKey } from "../entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { CreatedApiKey } from "../interfaces/created-api-key.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
@@ -242,9 +243,9 @@ export class UserApiKeyService {
     const now = new Date();
     const entity = await this.em.transactional(
       async (em) => {
-        const entity = this.apiKeyRepository.create({
+        const entity = this.apiKeyRepository.createScoped(UserApiKeyEntity, {
           ...data,
-          owner: user,
+          user,
           createdByUser: actorRef,
           lastModifiedAt: now,
           lastModifiedByUser: actorRef,
@@ -272,7 +273,7 @@ export class UserApiKeyService {
       {
         $and: [{ id }, this.getOwnedListFilter(user)],
       },
-      { populate: ["owner"], exclude: ["key"] },
+      { populate: ["user"], exclude: ["key"] },
     );
     if (!apiKey) {
       return null;
@@ -285,9 +286,9 @@ export class UserApiKeyService {
 
   private async findWritableApiKey(id: string): Promise<OwnedApiKey<"user">> {
     const apiKey = await this.apiKeyRepository.findOne(
-      { id, ownerType: "user" },
+      { id, kind: "user" },
       {
-        populate: ["owner"],
+        populate: ["user"],
         exclude: ["key"],
         refresh: true,
       },
@@ -304,8 +305,8 @@ export class UserApiKeyService {
   private getOwnedListFilter(user: User): FilterQuery<ApiKey> {
     const ceiling = resolveRequestPermissions(this.authOptions).apiKey;
     return {
-      ownerType: "user",
-      owner: user,
+      kind: "user",
+      user,
       ...(ceiling !== null
         ? { permissions: { $contained: ceiling, $ne: [] } }
         : {}),

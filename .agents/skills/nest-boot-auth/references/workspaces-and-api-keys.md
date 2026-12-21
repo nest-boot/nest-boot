@@ -8,7 +8,9 @@
 
 ## 2. Three-Tier API Keys & Ceiling Semantics
 
-All API keys live in the single polymorphic `api_key` table with stored generated foreign-key columns (`ON DELETE CASCADE`), SHA-256 hashed secrets, and `Authorization: Bearer <secret>` authentication (`x-api-key` headers are not used; active Cookie sessions take precedence over Bearer headers):
+API keys use single-table inheritance in `api_key`. Registering a scope enables its subtype (`UserApiKeyEntity`, `WorkspaceApiKeyEntity` or `SystemApiKeyEntity`) with a direct cascading foreign key. Query the mapped `user`, `member` or `systemAccount` relation. For shared `ApiKey` queries, filter by `kind`. Keep the GraphQL views below as CASL subjects.
+
+Secrets are stored as SHA-256 hashes. Send `Authorization: Bearer <secret>`. Active cookie sessions take precedence.
 
 | Key Type          | Owner & Prefix            | Permission Ceiling Rule                                                                                                                                                                                                                                                            | Auto-Creation Convenience                                                                                                                                           |
 | ----------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

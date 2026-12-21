@@ -10,6 +10,9 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { WorkspaceMemberType } from "../../workspace/enums/workspace-member-type.enum.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { ApiKeyAuthenticationService } from "./api-key-authentication.service.js";
 
@@ -20,7 +23,7 @@ import { ApiKeyAuthenticationService } from "./api-key-authentication.service.js
 function fixture() {
   const user = persistedEntity(new User());
   const workspace = persistedEntity(new Workspace());
-  const userKey = Object.assign(persistedEntity(new ApiKey()), {
+  const userKey = Object.assign(persistedEntity(new UserApiKeyEntity()), {
     user: ref(User, user),
   });
   const member: WorkspaceMember = Object.assign(
@@ -30,12 +33,15 @@ function fixture() {
       workspace: ref(Workspace, workspace),
     },
   );
-  const memberKey = Object.assign(persistedEntity(new ApiKey()), {
-    member: ref(WorkspaceMember, member),
-  });
+  const memberKey = Object.assign(
+    persistedEntity(new WorkspaceApiKeyEntity()),
+    {
+      member: ref(WorkspaceMember, member),
+    },
+  );
   const systemAccount = persistedEntity(new SystemAccount());
-  const systemKey = Object.assign(persistedEntity(new ApiKey()), {
-    owner: ref(SystemAccount, systemAccount),
+  const systemKey = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
+    systemAccount: ref(SystemAccount, systemAccount),
   });
   const identities = {
     user: user as User | null,
@@ -135,7 +141,7 @@ describe("API-key authentication", () => {
         ApiKey,
         {
           key: hashApiKey("plaintext"),
-          ownerType: { $in: ["user", "workspace_member", "system_account"] },
+          kind: { $in: ["user", "workspace_member", "system_account"] },
         },
         { refresh: true, exclude: ["key"] },
       );
@@ -260,7 +266,7 @@ describe("optional workspace behavior", () => {
 
   it("authenticates user keys without touching optional member tables", async () => {
     const user = persistedEntity(new User());
-    const key = Object.assign(persistedEntity(new ApiKey()), {
+    const key = Object.assign(persistedEntity(new UserApiKeyEntity()), {
       user,
     });
     const em = {
@@ -289,14 +295,14 @@ describe("optional workspace behavior", () => {
       ApiKey,
       {
         key: hashApiKey("personal-key"),
-        ownerType: { $in: ["user"] },
+        kind: { $in: ["user"] },
       },
       { refresh: true, exclude: ["key"] },
     );
     expect(em.findOne).toHaveBeenCalledWith(User, user.id, { refresh: true });
     expect(em.nativeUpdate).toHaveBeenCalledTimes(1);
     em.findOne.mockResolvedValue(
-      Object.assign(persistedEntity(new ApiKey()), {
+      Object.assign(persistedEntity(new WorkspaceApiKeyEntity()), {
         member: persistedEntity(new WorkspaceMember()),
       }),
     );

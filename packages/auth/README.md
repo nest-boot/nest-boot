@@ -84,7 +84,7 @@ AuthModule automatically registers its enabled entities through `DatabaseModule`
 Use `nb database migration` and `nb database schema`
 from your application's CLI entry to share runtime configuration and entity metadata.
 No separate MikroORM config file or auth configuration helper is needed.
-For direct ORM consumers, `entities` and `workspaceEntities` contain the complete model, including the decorated `ApiKey` and abstract `BaseApiKeySchema`. Register `ApiKey` alongside `createBaseApiKeySchema({ user, workspace, system })` and the enabled owner classes for a feature-specific model. `BaseApiKey` declares only the owner relation; its schema supplies feature-dependent owner targets, constraints and RLS. Ordinary fields, indexes and `SearchableProperty` are defined on `ApiKey`. Auth entities share the application database schema; Auth has no separate schema configuration.
+For direct ORM consumers, `entities` and `workspaceEntities` contain the complete model. To register selected scopes, include `ApiKey`, `createBaseApiKeySchema({ user, workspace, system })`, the corresponding concrete key classes and their identity targets. The abstract schema supplies feature-dependent audit relations, constraints and RLS. Ordinary fields, indexes and `SearchableProperty` are defined on `ApiKey`. Auth entities share the application database schema; Auth has no separate schema configuration.
 
 Disabled applications expose no workspace/member/invitation/member-key GraphQL APIs
 or user workspace/invitation relation fields. Their middleware ignores workspace
@@ -124,8 +124,8 @@ Auth owns the concrete `User`, `Account`, `Session`, `Verification`,
 metadata, relations, RLS policies, and connections. There are no public auth
 `Base*` classes or `AuthModuleOptions.entities` overrides.
 
-`ApiKey` is the sole credential persistence class, mapped through native
-`EntitySchema` definitions to the automatically named `api_key` table.
+`ApiKey` is the abstract root of the `api_key` table. MikroORM registers
+a concrete subtype for each enabled key scope.
 `UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` are ordinary GraphQL DTOs,
 each with its own permission enum and concrete identity field. They do not
 inherit ORM state or expose stored credential hashes.
@@ -873,18 +873,27 @@ builders and identity assertions remain functions.
 
 ## Independent system accounts and shared credential storage
 
-`UserApiKey`, `WorkspaceApiKey`, and `SystemApiKey` remain scoped TypeScript service and authorization views; GraphQL uses these three distinct object types with their own permission enums. `ApiKey` is the persistent entity. Its required polymorphic `owner` is a `User`, `WorkspaceMember`, or `SystemAccount`, stored as `owner_type` and `owner_id` in `api_key`. No additional scope column or single-table inheritance is used. Credential hashes are globally unique.
+MikroORM uses single-table inheritance (STI) for `api_key`. Credential hashes stay globally unique. The database requires exactly one owner foreign key matching `kind`.
 
-For direct ORM operations, query `ApiKey` with the owner discriminator and a typed owner reference. The view classes are not separate ORM entities:
+| Persistence class       | `kind`             | Relation        | Foreign key         | GraphQL and CASL view |
+| ----------------------- | ------------------ | --------------- | ------------------- | --------------------- |
+| `UserApiKeyEntity`      | `user`             | `user`          | `user_id`           | `UserApiKey`          |
+| `WorkspaceApiKeyEntity` | `workspace_member` | `member`        | `member_id`         | `WorkspaceApiKey`     |
+| `SystemApiKeyEntity`    | `system_account`   | `systemAccount` | `system_account_id` | `SystemApiKey`        |
+
+Create keys through the scoped services. Direct ORM readers can query an enabled subtype or the shared `ApiKey` root. Use the mapped relation and `kind` for filters. The `owner` and `ownerType` getters expose the loaded identity to request consumers.
 
 ```typescript
-import { ApiKey, User } from "@nest-boot/auth";
+import { UserApiKeyEntity } from "@nest-boot/auth";
 
-const keys = await em.find(ApiKey, {
-  ownerType: "user",
-  owner: em.getReference(User, userId),
-});
+const keys = await em.find(
+  UserApiKeyEntity,
+  { user: userId },
+  { exclude: ["key"] },
+);
 ```
+
+For existing databases, review the generated migration before applying it. Preserve the old discriminator values in `kind`. For each enabled owner, convert its stored generated column to a regular column with `DROP EXPRESSION` and rename it according to the table above. Replace the old policy, indexes and checks, then drop `owner_id` after verifying the owner IDs. The project manager example ships a fresh baseline for empty databases.
 
 A User with an administrator role and the explicit `system-account:read/write` and `system-account-api-key:read/write` permissions manages system identities. Management requires a human user session; user, member and system API keys cannot issue system credentials. Use `SystemAccountService` for create/read/paginate/update/delete and `SystemApiKeyService` for key lifecycle operations. GraphQL exposes `systemAccounts`, `systemAccount`, `createSystemAccount`, `updateSystemAccount`, `deleteSystemAccount`, `systemApiKey`, and the corresponding key mutations. `User.apiKeys`, `WorkspaceMember.apiKeys`, and `SystemAccount.apiKeys` return their own scoped connections. Root `workspaceApiKeys` and `systemApiKeys` provide aggregate lists. GraphQL exposes nullable `UserApiKey.user`, `WorkspaceApiKey.member`, and `SystemApiKey.systemAccount`, with separate identity authorization and self-profile access. Inaccessible identities return null. Disabled credential APIs introduce no schema dependencies; keys expose no generic owner union or redundant identity ID fields.
 
@@ -917,7 +926,7 @@ System-key grants are the intersection of the account's current permissions, the
 
 The built-in system catalog is `user:read`, `user:update`, `user:delete`, `workspace:read-any`, `workspace:update-any`, and `workspace:delete-any`. Existing user operations enforce their User ability grants. Workspace platform operations are separate: `workspaces`, `platformWorkspace(id)`, `updatePlatformWorkspace(id, input)`, and `deletePlatformWorkspace(id)`. Ordinary membership-scoped APIs retain their existing checks. Workspace grants are ineffective when workspace features are disabled. No system grant automatically authorizes arbitrary business tables.
 
-Enabled API-key owner targets add hidden PostgreSQL `GENERATED ALWAYS AS (...) STORED` columns with native `ON DELETE CASCADE` foreign keys (and no custom triggers). Deleting a `User`, `WorkspaceMember`, `SystemAccount`, or `Workspace` cascades deletion to its owned `api_key` rows. Audit actor references use feature-gated Exclusive Arc nullable foreign-key columns (`created_by_user_id` / `last_modified_by_user_id` / `revoked_by_user_id` and `created_by_workspace_member_id` / `last_modified_by_workspace_member_id` / `revoked_by_workspace_member_id`) with `ON DELETE SET NULL` and database `CHECK` constraints (`api_key_actor_scope_check`, `api_key_last_modified_by_check`, `api_key_revoked_by_check`), so deleting an actor never cascade-deletes keys owned by another member, workspace service account, or system account. GraphQL exposes permission-checked `createdBy`, `lastModifiedBy`, and `revokedBy` (`User` on `UserApiKey` and `SystemApiKey`, `WorkspaceMember` on `WorkspaceApiKey`, without a raw `createdById` scalar) alongside `lastModifiedAt` (updated only on creation, metadata updates, and first revocation—never on `lastUsedAt` usage tracking), plus connection filter aliases `created_by_id`, `last_modified_by_id`, `revoked_by_id` and filterable/sortable `last_modified_at`. Authentication reloads the owner and rejects missing, disabled, or banned identities. After validating the key and its owner, the authentication service updates `lastUsedAt` through the injected API key repository before business processing starts. A later business transaction rollback preserves the timestamp.
+Each enabled subtype declares a direct `ON DELETE CASCADE` foreign key. Deleting a `User`, `WorkspaceMember`, `SystemAccount`, or `Workspace` cascades deletion to its owned `api_key` rows. Audit actor references use feature-gated Exclusive Arc nullable foreign-key columns (`created_by_user_id` / `last_modified_by_user_id` / `revoked_by_user_id` and `created_by_workspace_member_id` / `last_modified_by_workspace_member_id` / `revoked_by_workspace_member_id`) with `ON DELETE SET NULL` and database `CHECK` constraints (`api_key_actor_scope_check`, `api_key_last_modified_by_check`, `api_key_revoked_by_check`), so deleting an actor never cascade-deletes keys owned by another member, workspace service account, or system account. GraphQL exposes permission-checked `createdBy`, `lastModifiedBy`, and `revokedBy` (`User` on `UserApiKey` and `SystemApiKey`, `WorkspaceMember` on `WorkspaceApiKey`, without a raw `createdById` scalar) alongside `lastModifiedAt` (updated only on creation, metadata updates, and first revocation—never on `lastUsedAt` usage tracking), plus connection filter aliases `created_by_id`, `last_modified_by_id`, `revoked_by_id` and filterable/sortable `last_modified_at`. Authentication reloads the owner and rejects missing, disabled, or banned identities. After validating the key and its owner, the authentication service updates `lastUsedAt` through the injected API key repository before business processing starts. A later business transaction rollback preserves the timestamp.
 
 System credentials and accounts are unavailable to request-role SQL; their management services require an administrator session.
 
@@ -929,7 +938,7 @@ API-key editors submit only changed permission fields. Metadata-only user/worksp
 
 API keys use `revokedAt: Date | null` instead of an `enabled` column or single-key deletion mutations (`deleteUserApiKey`, `deleteWorkspaceApiKey`, and `deleteSystemApiKey` are removed). `revokeUserApiKey`, `revokeWorkspaceApiKey` and `revokeSystemApiKey` record the first server-generated revocation timestamp and actor (`revokedBy` and `lastModifiedAt` / `lastModifiedBy`) and retain the row for audit until its owning identity is deleted. Revocation is permanent, idempotent under concurrent calls, and places the key in a strictly read-only terminal state: any subsequent `update*ApiKey` call is rejected with `API key is revoked`, and update inputs expose neither `enabled` nor `revokedAt`. Revoking the authenticating credential clears request authorization only after the database write succeeds. Authentication refreshes stored key state before accepting it. The client renders revoked keys as read-only and offers neither an enable/disable toggle nor a single-key delete action.
 
-Persistence services and the injected `ApiKeyService` work with native `ApiKey` records, including native records queried without their hash. Owner validation narrows only the polymorphic relation. Public service results are projected into `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey` DTOs, while committed request identities store detached `ApiKey` entities without their `key` hash directly in `RequestContext`. Use these concrete DTO types or `ApiKey` directly instead of the removed identity alias `ApiKeyMetadata<T>`.
+Persistence services and the injected `ApiKeyService` work with native `ApiKey` records, including native records queried without their hash. The discriminator identifies the concrete owner relation. Public service results are projected into `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey` DTOs, while committed request identities store detached `ApiKey` entities without their `key` hash directly in `RequestContext`. Use these concrete DTO types or `ApiKey` directly instead of the removed identity alias `ApiKeyMetadata<T>`.
 
 Services publish request identity changes directly after successful persistence. Updating or revoking the authenticating API key requires execution outside externally owned transactions, matching the restrictions for current User/WorkspaceMember authorization changes and workspace exit. Administrative revocation of the current session and platform changes to the selected workspace follow the same rule, including transactions without RLS. Other credentials and workspaces can still be changed inside transactions. There is no transaction subscriber, deferred identity queue or Nest event bus.
 

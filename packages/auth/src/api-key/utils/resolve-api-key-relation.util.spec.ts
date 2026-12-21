@@ -9,8 +9,10 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
 import { UserApiKey } from "../dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../dtos/workspace-api-key.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../entities/workspace-api-key.entity.js";
 import { resolveApiKeyRelation } from "./resolve-api-key-relation.util.js";
 
 describe("resolveApiKeyRelation", () => {
@@ -27,19 +29,19 @@ describe("resolveApiKeyRelation", () => {
     const members = vi.fn().mockResolvedValue(member);
     const systems = vi.fn().mockResolvedValue(system);
     const userKey = Object.assign(
-      new UserApiKey(persistedEntity(new ApiKey())),
+      new UserApiKey(persistedEntity(new UserApiKeyEntity())),
       {
         user: ref(User, user),
       },
     );
     const workspaceKey = Object.assign(
-      new WorkspaceApiKey(persistedEntity(new ApiKey())),
+      new WorkspaceApiKey(persistedEntity(new WorkspaceApiKeyEntity())),
       {
         member: ref(WorkspaceMember, member),
       },
     );
     const systemKey = Object.assign(
-      new SystemApiKey(persistedEntity(new ApiKey())),
+      new SystemApiKey(persistedEntity(new SystemApiKeyEntity())),
       {
         owner: ref(SystemAccount, system),
       },
@@ -76,9 +78,12 @@ describe("resolveApiKeyRelation", () => {
     "lookup failed",
   ])("handles %s without granting identity access", async (state) => {
     const user = persistedEntity(new User());
-    const key = Object.assign(new UserApiKey(persistedEntity(new ApiKey())), {
-      user: ref(User, user),
-    });
+    const key = Object.assign(
+      new UserApiKey(persistedEntity(new UserApiKeyEntity())),
+      {
+        user: ref(User, user),
+      },
+    );
     const read = vi.fn().mockResolvedValue(user);
     if (state === "key forbidden") {
       authorization.authorize.mockImplementation(() => {
@@ -109,7 +114,7 @@ describe("resolveApiKeyRelation", () => {
     const read = vi.fn();
     await expect(
       resolveApiKeyRelation(
-        new SystemApiKey(persistedEntity(new ApiKey())),
+        new SystemApiKey(persistedEntity(new SystemApiKeyEntity())),
         null,
         SystemAccount,
         read,
@@ -130,13 +135,13 @@ describe("resolveApiKeyRelation", () => {
         authorization.can.mockReturnValue(false);
         const read = vi.fn();
         const key = Object.assign(
-          new UserApiKey(persistedEntity(new ApiKey())),
+          new UserApiKey(persistedEntity(new UserApiKeyEntity())),
           {
             user: ref(User, user),
           },
         );
         const workspaceKey = Object.assign(
-          new WorkspaceApiKey(persistedEntity(new ApiKey())),
+          new WorkspaceApiKey(persistedEntity(new WorkspaceApiKeyEntity())),
           {
             member: ref(WorkspaceMember, member),
           },

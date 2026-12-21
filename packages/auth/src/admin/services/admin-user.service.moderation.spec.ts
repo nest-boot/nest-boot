@@ -9,6 +9,7 @@ import { testRepositories } from "../../../test/fixtures/repositories.fixture.js
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import * as assertCanGrantPermissionsUtil from "../../common/utils/assert-can-grant-permissions.util.js";
 import * as authorizeUtil from "../../common/utils/authorize.util.js";
@@ -143,7 +144,7 @@ describe("AdminUserService moderation and impersonation", () => {
       id: "self",
       banned: false,
     });
-    const key = Object.assign(new UserApiKey(new ApiKey()), {
+    const key = Object.assign(new UserApiKey(new UserApiKeyEntity()), {
       id: "key",
       user: ref(User, user),
       lastUsedAt: null,

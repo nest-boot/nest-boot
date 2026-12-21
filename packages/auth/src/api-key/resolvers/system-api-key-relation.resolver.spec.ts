@@ -7,8 +7,8 @@ import type { SystemAccountService } from "../../admin/services/system-account.s
 import { User } from "../../core/entities/user.entity.js";
 import type { UserService } from "../../core/services/user.service.js";
 import { SystemApiKey } from "../dtos/system-api-key.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import { SystemAccount } from "../entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../entities/system-api-key.entity.js";
 import { SystemApiKeyRelationResolver } from "./system-api-key-relation.resolver.js";
 
 describe("SystemApiKeyRelationResolver", () => {
@@ -31,8 +31,8 @@ describe("SystemApiKeyRelationResolver", () => {
       { getUser } as unknown as UserService,
     );
 
-    const entity = Object.assign(persistedEntity(new ApiKey()), {
-      owner: ref(SystemAccount, account),
+    const entity = Object.assign(persistedEntity(new SystemApiKeyEntity()), {
+      systemAccount: ref(SystemAccount, account),
       permissions: ["user:read", "retired:grant"],
       createdByUser: ref(User, creator),
       lastModifiedByUser: ref(User, modifier),

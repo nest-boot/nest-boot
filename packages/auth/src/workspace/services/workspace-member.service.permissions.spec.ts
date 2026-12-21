@@ -20,6 +20,8 @@ import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { assertCanGrantPermissions } from "../../common/utils/assert-can-grant-permissions.util.js";
 import { canGrantPermissions } from "../../common/utils/can-grant-permissions.util.js";
@@ -325,8 +327,10 @@ describe("permission management", () => {
                 ApiKey,
                 Object.assign(
                   key === "user"
-                    ? new UserApiKey(persistedEntity(new ApiKey()))
-                    : new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                    ? new UserApiKey(persistedEntity(new UserApiKeyEntity()))
+                    : new WorkspaceApiKey(
+                        persistedEntity(new WorkspaceApiKeyEntity()),
+                      ),
                   {
                     user: key === "user" ? ref(User, user) : null,
                     permissions:
@@ -495,8 +499,10 @@ describe("permission management", () => {
                 ApiKey,
                 Object.assign(
                   scenario.key === "user"
-                    ? new UserApiKey(persistedEntity(new ApiKey()))
-                    : new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                    ? new UserApiKey(persistedEntity(new UserApiKeyEntity()))
+                    : new WorkspaceApiKey(
+                        persistedEntity(new WorkspaceApiKeyEntity()),
+                      ),
                   {
                     user: scenario.key === "user" ? ref(User, user) : null,
                     member:

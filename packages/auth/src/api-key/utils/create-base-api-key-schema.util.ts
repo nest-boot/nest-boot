@@ -1,35 +1,24 @@
-import {
-  EntitySchema,
-  type EntitySchemaMetadata,
-  type Ref,
-} from "@mikro-orm/core";
+import { EntitySchema, type EntitySchemaMetadata } from "@mikro-orm/core";
 
 import { User } from "../../core/entities/user.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { BaseApiKey } from "../entities/base-api-key.entity.js";
-import { SystemAccount } from "../entities/system-account.entity.js";
 import type { BaseApiKeySchemaOptions } from "../interfaces/base-api-key-schema-options.interface.js";
 import { apiKeyOwnerPolicy } from "./api-key-owner-policy.util.js";
 import { quoteSqlIdentifier } from "./quote-sql-identifier.util.js";
-import { resolveApiKeyOwnerColumns } from "./resolve-api-key-owner-columns.util.js";
 
 type BaseApiKeySchemaModel = Pick<
   BaseApiKey,
-  | "owner"
   | "createdByUser"
   | "createdByWorkspaceMember"
   | "lastModifiedByUser"
   | "lastModifiedByWorkspaceMember"
   | "revokedByUser"
   | "revokedByWorkspaceMember"
-> & {
-  ownerUser?: Ref<User> | null;
-  ownerWorkspaceMember?: Ref<WorkspaceMember> | null;
-  ownerSystemAccount?: Ref<SystemAccount> | null;
-};
+>;
 
 /**
- * Defines only the owner, audit-actor, and policy mappings that depend on enabled features.
+ * Defines only the audit, integrity and policy mappings that depend on enabled features.
  * @param options - Enabled owner targets.
  * @param options.user - Whether user credentials are enabled.
  * @param options.workspace - Whether member credentials are enabled.
@@ -40,30 +29,17 @@ export function createBaseApiKeySchema({
   user = true,
   workspace = true,
   system = true,
-}: BaseApiKeySchemaOptions = {}): EntitySchema<Pick<BaseApiKey, "owner">> {
+}: BaseApiKeySchemaOptions = {}): EntitySchema<BaseApiKeySchemaModel> {
   const owners = [
-    ...(user ? [User] : []),
-    ...(workspace ? [WorkspaceMember] : []),
-    ...(system ? [SystemAccount] : []),
-  ];
-  const kinds = [
-    ...(user ? ["user"] : []),
-    ...(system ? ["system_account"] : []),
-    ...(workspace ? ["workspace_member"] : []),
+    ...(user ? [["user", "user"]] : []),
+    ...(workspace ? [["workspace_member", "member"]] : []),
+    ...(system ? [["system_account", "systemAccount"]] : []),
   ];
   if (!owners.length) {
     throw new Error("An API-key schema requires at least one enabled owner");
   }
   const userActor = user || system;
   const workspaceActor = workspace;
-
-  const generatedOwnerExpression = (
-    columns: Record<string, string>,
-    discriminator: "user" | "workspace_member" | "system_account",
-  ): string => {
-    const { ownerType, ownerId } = resolveApiKeyOwnerColumns(columns);
-    return `(case when ${quoteSqlIdentifier(ownerType)} = '${discriminator}' then ${quoteSqlIdentifier(ownerId)} else null end) stored`;
-  };
 
   const actorRelation = <Target extends typeof User | typeof WorkspaceMember>(
     target: Target,
@@ -81,63 +57,7 @@ export function createBaseApiKeySchema({
   type SchemaProperties = NonNullable<
     EntitySchemaMetadata<BaseApiKeySchemaModel>["properties"]
   >;
-  const properties: Pick<SchemaProperties, "owner"> &
-    Partial<Omit<SchemaProperties, "owner">> = {
-    owner: {
-      kind: "m:1",
-      entity: () => owners,
-      ref: true,
-      discriminator: "owner",
-      discriminatorMap: {
-        ...(user ? { user: User.name } : {}),
-        ...(workspace ? { workspace_member: WorkspaceMember.name } : {}),
-        ...(system ? { system_account: SystemAccount.name } : {}),
-      },
-    },
-    ...(user
-      ? {
-          ownerUser: {
-            kind: "m:1",
-            entity: () => User,
-            ref: true,
-            hidden: true,
-            nullable: true,
-            index: true,
-            deleteRule: "cascade",
-            generated: (columns) => generatedOwnerExpression(columns, "user"),
-          },
-        }
-      : {}),
-    ...(workspace
-      ? {
-          ownerWorkspaceMember: {
-            kind: "m:1",
-            entity: () => WorkspaceMember,
-            ref: true,
-            hidden: true,
-            nullable: true,
-            index: true,
-            deleteRule: "cascade",
-            generated: (columns) =>
-              generatedOwnerExpression(columns, "workspace_member"),
-          },
-        }
-      : {}),
-    ...(system
-      ? {
-          ownerSystemAccount: {
-            kind: "m:1",
-            entity: () => SystemAccount,
-            ref: true,
-            hidden: true,
-            nullable: true,
-            index: true,
-            deleteRule: "cascade",
-            generated: (columns) =>
-              generatedOwnerExpression(columns, "system_account"),
-          },
-        }
-      : {}),
+  const properties: Partial<SchemaProperties> = {
     ...(userActor
       ? {
           createdByUser: actorRelation(User),
@@ -157,21 +77,28 @@ export function createBaseApiKeySchema({
   return new EntitySchema<BaseApiKeySchemaModel>({
     class: BaseApiKey,
     abstract: true,
-    policies: [apiKeyOwnerPolicy(workspace)],
+    policies: [apiKeyOwnerPolicy(user, workspace)],
     checks: [
       {
-        name: "api_key_owner_type_check",
-        expression: (columns) =>
-          `${quoteSqlIdentifier(resolveApiKeyOwnerColumns(columns).ownerType)} in (${kinds.map((kind) => `'${kind}'`).join(", ")})`,
+        name: "api_key_owner_check",
+        expression: (columns: Record<string, string>) => {
+          const kind = quoteSqlIdentifier(columns.kind);
+          const keys = owners.map(([, property]) =>
+            quoteSqlIdentifier(columns[property]),
+          );
+          const matches = owners.map(
+            ([value], index) =>
+              `(${kind} = '${value}' and ${keys[index]} is not null)`,
+          );
+          return `num_nonnulls(${keys.join(", ")}) = 1 and (${matches.join(" or ")})`;
+        },
       },
       ...(userActor && workspaceActor
         ? [
             {
               name: "api_key_actor_scope_check",
               expression: (columns: Record<string, string>) => {
-                const ownerType = quoteSqlIdentifier(
-                  resolveApiKeyOwnerColumns(columns).ownerType,
-                );
+                const kind = quoteSqlIdentifier(columns.kind);
                 const userNulls = [
                   "createdByUser",
                   "lastModifiedByUser",
@@ -186,7 +113,7 @@ export function createBaseApiKeySchema({
                 ]
                   .map((prop) => `${quoteSqlIdentifier(columns[prop])} is null`)
                   .join(" and ");
-                return `(${ownerType} = 'workspace_member' and ${userNulls}) or (${ownerType} <> 'workspace_member' and ${memberNulls})`;
+                return `(${kind} = 'workspace_member' and ${userNulls}) or (${kind} <> 'workspace_member' and ${memberNulls})`;
               },
             },
           ]
@@ -196,5 +123,5 @@ export function createBaseApiKeySchema({
   });
 }
 
-/** Complete owner mapping for direct ORM consumers; register alongside ApiKey. */
+/** Complete audit and policy mapping for direct ORM consumers. */
 export const BaseApiKeySchema = createBaseApiKeySchema();

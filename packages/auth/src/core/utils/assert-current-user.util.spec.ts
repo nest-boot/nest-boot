@@ -5,7 +5,8 @@ import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
 import { persistedEntity } from "../../../test/fixtures/persisted-entity.fixture.js";
 import { UserApiKey } from "../../api-key/dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
-import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
@@ -76,11 +77,16 @@ describe("identity assertions", () => {
               assertUserSession(persistedEntity(new User()));
             }).toThrow(ForbiddenException);
             stageIdentity({
-              apiKey: Object.assign(new ApiKey(), {
-                ...(Key === UserApiKey
-                  ? { user }
-                  : { member: persistedEntity(new WorkspaceMember()) }),
-              }),
+              apiKey: Object.assign(
+                Key === UserApiKey
+                  ? new UserApiKeyEntity()
+                  : new WorkspaceApiKeyEntity(),
+                {
+                  ...(Key === UserApiKey
+                    ? { user }
+                    : { member: persistedEntity(new WorkspaceMember()) }),
+                },
+              ),
             });
             expect(() => {
               assertUserSession(user);

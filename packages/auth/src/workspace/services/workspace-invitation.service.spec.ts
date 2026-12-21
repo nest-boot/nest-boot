@@ -18,6 +18,7 @@ import { mockRlsContext } from "../../../test/mock-rls-context.js";
 import type { ApiKeyObject } from "../../api-key/dtos/api-key.object.js";
 import { WorkspaceApiKey } from "../../api-key/dtos/workspace-api-key.object.js";
 import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { AuthAbility } from "../../common/auth.ability.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
@@ -572,7 +573,9 @@ describe("read authorization", () => {
             RequestContext.set<ApiKeyObject | null>(
               ApiKey,
               Object.assign(
-                new WorkspaceApiKey(persistedEntity(new ApiKey())),
+                new WorkspaceApiKey(
+                  persistedEntity(new WorkspaceApiKeyEntity()),
+                ),
                 {
                   user: null,
                   workspace: ref(Workspace, workspace),

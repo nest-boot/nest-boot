@@ -6,7 +6,7 @@ import { mockAuthorization } from "../../../test/mock-authorization.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { UserService } from "../../core/services/user.service.js";
 import { UserApiKey } from "../dtos/user-api-key.object.js";
-import { ApiKey } from "../entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../entities/user-api-key.entity.js";
 import { UserApiKeyRelationResolver } from "./user-api-key-relation.resolver.js";
 
 describe("UserApiKeyRelationResolver", () => {
@@ -29,8 +29,8 @@ describe("UserApiKeyRelationResolver", () => {
       getUser,
     } as unknown as UserService);
 
-    const entity = Object.assign(persistedEntity(new ApiKey()), {
-      owner: ref(User, owner),
+    const entity = Object.assign(persistedEntity(new UserApiKeyEntity()), {
+      user: ref(User, owner),
       permissions: ["user:read", "retired:grant"],
       createdByUser: ref(User, creator),
       lastModifiedByUser: ref(User, modifier),

@@ -13,6 +13,9 @@ import { UserApiKeyConnection } from "../../src/api-key/dtos/user-api-key.connec
 import { WorkspaceApiKeyConnection } from "../../src/api-key/dtos/workspace-api-key.connection.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemAccount } from "../../src/api-key/entities/system-account.entity.js";
+import { SystemApiKeyEntity } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
@@ -85,16 +88,13 @@ describe("Auth name search through real connection queries", () => {
         email: `contact-${crypto.randomUUID()}@example.test`,
       });
       const account = em.create(SystemAccount, { name });
-      const key = em.create(ApiKey, {
-        name,
-        key: crypto.randomUUID(),
-        owner:
-          label === "workspace key"
-            ? member
-            : label === "system key"
-              ? account
-              : user,
-      });
+      const data = { name, key: crypto.randomUUID() };
+      const key =
+        label === "workspace key"
+          ? em.create(WorkspaceApiKeyEntity, { ...data, member })
+          : label === "system key"
+            ? em.create(SystemApiKeyEntity, { ...data, systemAccount: account })
+            : em.create(UserApiKeyEntity, { ...data, user });
       await em.persist([user, workspace, member, account, key]).flush();
       const record = [user, workspace, member, account, key].find(
         (row) => row instanceof entity,

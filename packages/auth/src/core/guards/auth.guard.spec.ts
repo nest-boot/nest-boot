@@ -10,7 +10,8 @@ import { Test } from "@nestjs/testing";
 import { firstValueFrom, type Observable, of } from "rxjs";
 
 import { stageIdentity } from "../../../test/fixtures/auth-context.fixture.js";
-import { ApiKey } from "../../api-key/entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../../api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../api-key/entities/workspace-api-key.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
@@ -123,11 +124,16 @@ describe("AuthGuard", () => {
       await RequestContext.run(
         () => {
           stageIdentity({
-            apiKey: Object.assign(new ApiKey(), {
-              ...(ownerType === "user"
-                ? { user: new User() }
-                : { member: new WorkspaceMember() }),
-            }),
+            apiKey: Object.assign(
+              ownerType === "user"
+                ? new UserApiKeyEntity()
+                : new WorkspaceApiKeyEntity(),
+              {
+                ...(ownerType === "user"
+                  ? { user: new User() }
+                  : { member: new WorkspaceMember() }),
+              },
+            ),
           });
           expect(guard.canActivate(createContext())).toBe(true);
         },

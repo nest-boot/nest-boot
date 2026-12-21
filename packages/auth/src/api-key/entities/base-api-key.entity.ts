@@ -4,14 +4,10 @@ import { BaseEntity } from "@nest-boot/database";
 
 import type { User } from "../../core/entities/user.entity.js";
 import type { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { SystemAccount } from "./system-account.entity.js";
 
-/** Abstract persistence base for feature-specific owner and audit actor mappings. */
+/** Abstract persistence base for feature-specific audit actor mappings. */
 @Entity({ abstract: true })
 export abstract class BaseApiKey extends BaseEntity {
-  /** User, workspace member or independent system account that owns the credential. */
-  owner!: Ref<User | WorkspaceMember | SystemAccount>;
-
   /* eslint-disable nest-boot/database-entity-property-config-from-types -- Feature-dependent actor foreign keys are registered dynamically by createBaseApiKeySchema so disabled scopes do not pull unused entities into ORM metadata. */
   /** User recorded as creator for personal and system credentials. */
   createdByUser?: Ref<User> | null = null;

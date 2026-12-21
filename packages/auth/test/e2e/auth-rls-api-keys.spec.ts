@@ -7,6 +7,8 @@ import { CountPrecision } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import { UserApiKeyEntity } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKeyEntity } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import {
   type AuthModuleOptions,
@@ -314,8 +316,8 @@ describe("Auth services and native API-key RLS boundaries", () => {
           expect(
             await admin.count(ApiKey, {
               name: "Rolled back",
-              ownerType: "workspace_member",
-              owner: retainedAccount,
+              kind: "workspace_member",
+              member: retainedAccount,
             }),
           ).toBe(0);
           vi.restoreAllMocks();
@@ -344,14 +346,14 @@ describe("Auth services and native API-key RLS boundaries", () => {
       name: "Owner",
       roles: ["owner"],
     });
-    const inherited = admin.create(ApiKey, {
-      owner: actor,
+    const inherited = admin.create(WorkspaceApiKeyEntity, {
+      member: actor,
       name: "Full owner grants",
       key: randomUUID(),
       permissions: [],
     });
-    const limited = admin.create(ApiKey, {
-      owner: actor,
+    const limited = admin.create(WorkspaceApiKeyEntity, {
+      member: actor,
       name: "Limited",
       key: randomUUID(),
       permissions: ["workspace-api-key:read", "workspace-api-key:write"],
@@ -548,7 +550,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
       ownerId: string,
     ) =>
       em.execute(
-        `insert into api_key (id, owner_type, owner_id, name, key) values (?, ?, ?, ?, ?)`,
+        `insert into api_key (id, kind, ${ownerType === "user" ? "user_id" : "member_id"}, name, key) values (?, ?, ?, ?, ?)`,
         [id, ownerType, ownerId, "Policy probe", randomUUID()],
       );
 
@@ -583,13 +585,13 @@ describe("Auth services and native API-key RLS boundaries", () => {
       });
       keys = [user, workspace, foreignUser, foreignWorkspace].map((owner) =>
         owner instanceof User
-          ? admin.create(ApiKey, {
-              owner: owner,
+          ? admin.create(UserApiKeyEntity, {
+              user: owner,
               name: "Owner boundary fixture",
               key: randomUUID(),
             })
-          : admin.create(ApiKey, {
-              owner: ref(
+          : admin.create(WorkspaceApiKeyEntity, {
+              member: ref(
                 WorkspaceMember,
                 admin.create(WorkspaceMember, {
                   id: owner.id,
@@ -672,21 +674,20 @@ describe("Auth services and native API-key RLS boundaries", () => {
           ),
         ).rejects.toThrow(/foreign key/i);
         expect(await em.count(ApiKey, missingOwnerKeyId)).toBe(0);
-        const otherType = ownerType === "user" ? "workspace_member" : "user";
-        expect(
-          await em.execute(
-            "select column_name from information_schema.columns where table_name = ? and column_name = ?",
-            [table, otherType + "_id"],
-          ),
-        ).toEqual([]);
-        expect(
-          await em.execute(
-            "select column_name, is_generated from information_schema.columns where table_name = ? and column_name = ?",
-            [table, `owner_${ownerType}_id`],
-          ),
-        ).toEqual([
-          { column_name: `owner_${ownerType}_id`, is_generated: "ALWAYS" },
-        ]);
+        const column = ownerType === "user" ? "user_id" : "member_id";
+        const otherColumn = ownerType === "user" ? "member_id" : "user_id";
+        for (const [owner, other] of [
+          [null, null],
+          [userId, userId],
+          [null, userId],
+        ]) {
+          await expect(
+            em.execute(
+              `insert into api_key (id, name, key, kind, ${column}, ${otherColumn}) values (gen_random_uuid(), 'Invalid owner', ?, ?, ?, ?)`,
+              [randomUUID(), ownerType, owner, other],
+            ),
+          ).rejects.toThrow(/api_key_owner_check/);
+        }
       },
     );
 
@@ -706,13 +707,13 @@ describe("Auth services and native API-key RLS boundaries", () => {
         name: "Surviving member",
         user: null,
       });
-      const removedKey = em.create(ApiKey, {
-        owner: ref(WorkspaceMember, removedMember),
+      const removedKey = em.create(WorkspaceApiKeyEntity, {
+        member: ref(WorkspaceMember, removedMember),
         name: "Removed member key",
         key: randomUUID(),
       });
-      const survivingKey = em.create(ApiKey, {
-        owner: ref(WorkspaceMember, survivingMember),
+      const survivingKey = em.create(WorkspaceApiKeyEntity, {
+        member: ref(WorkspaceMember, survivingMember),
         name: "Surviving member key",
         key: randomUUID(),
       });
@@ -819,10 +820,10 @@ describe("Auth services and native API-key RLS boundaries", () => {
           );
           await insertKey(em, id, ownerType, userId);
           await expect(
-            em.execute(`update api_key set owner_id = ? where id = ?`, [
-              foreignId,
-              id,
-            ]),
+            em.execute(
+              `update api_key set ${ownerType === "user" ? "user_id" : "member_id"} = ? where id = ?`,
+              [foreignId, id],
+            ),
           ).rejects.toThrow(/row.level security/i);
           const stored = await em.findOneOrFail<ApiKey>(ApiKey, id);
           expect(
