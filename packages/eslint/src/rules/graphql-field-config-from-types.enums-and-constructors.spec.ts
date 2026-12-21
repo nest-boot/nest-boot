@@ -19,8 +19,7 @@ const ruleTester = new RuleTester({
 ruleTester.run("graphql-field-config-from-types", rule, {
   valid: [
     /* typescript */ `
-      interface DynamicEnumType { readonly [brand]: unknown }
-      declare const brand: unique symbol;
+      declare class DynamicEnumType { private readonly brand: never }
       declare const role: DynamicEnumType;
       class GraphQLEnumType {}
       const orderField = new GraphQLEnumType();

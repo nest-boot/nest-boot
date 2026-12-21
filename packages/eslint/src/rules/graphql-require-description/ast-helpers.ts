@@ -112,17 +112,7 @@ export function resolveConstExpression(
   ) {
     return unwrapped;
   }
-  return unwrapInitializer(source, def.node.init);
-}
-
-/**
- * Unwraps type annotations and Object.freeze without following another binding.
- * @param source - ESLint source code.
- * @param node - Initializer of a const declaration.
- * @returns The expression that provides the runtime value.
- */
-function unwrapInitializer(source: Readonly<SourceCode>, node: TSESTree.Node) {
-  const init = unwrapExpression(node);
+  const init = unwrapExpression(def.node.init);
   if (
     init.type === AST_NODE_TYPES.CallExpression &&
     init.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -247,11 +237,10 @@ export function evaluateDescriptionValue(
 }
 
 /**
- * Resolves only enum objects created in this file. Freezing an imported value
- * preserves its identity, so it cannot own a new declaration on hot reload.
+ * Resolves an identifier to its local runtime enum declaration.
  * @param source - ESLint source code.
  * @param node - Enum reference.
- * @returns The local declaration or literal, if known.
+ * @returns The TypeScript enum declared in this file, if any.
  */
 export function localEnumDeclaration(
   source: Readonly<SourceCode>,
@@ -262,54 +251,15 @@ export function localEnumDeclaration(
     return;
   }
   const variable = ASTUtils.findVariable(source.getScope(ref), ref);
-  for (const def of variable?.defs ?? []) {
-    if (def.node.type === AST_NODE_TYPES.TSEnumDeclaration) {
-      return def.node;
-    }
+  for (const { node: declaration } of variable?.defs ?? []) {
     if (
-      def.type === Scope.DefinitionType.Variable &&
-      def.parent.kind === "const" &&
-      def.node.init
+      declaration.type === AST_NODE_TYPES.TSEnumDeclaration &&
+      !declaration.declare &&
+      !declaration.const
     ) {
-      const init = unwrapInitializer(source, def.node.init);
-      if (init.type === AST_NODE_TYPES.ObjectExpression) {
-        return init;
-      }
+      return declaration;
     }
   }
-}
-
-/**
- * Extracts the named members of a local TypeScript enum or literal.
- * @param source - ESLint source code.
- * @param enumRef - First argument of describeEnumType.
- * @returns Known member names, or null for an unresolved definition.
- */
-export function resolveStaticEnumMembers(
-  source: Readonly<SourceCode>,
-  enumRef: TSESTree.Node,
-): string[] | null {
-  const declaration = localEnumDeclaration(source, enumRef);
-  if (!declaration) {
-    return null;
-  }
-  if (declaration.type === AST_NODE_TYPES.TSEnumDeclaration) {
-    return declaration.body.members.map(({ id }) =>
-      ASTUtils.isIdentifier(id) ? id.name : id.value,
-    );
-  }
-  const keys: string[] = [];
-  for (const prop of declaration.properties) {
-    if (prop.type !== AST_NODE_TYPES.Property) {
-      return null;
-    }
-    const key = ASTUtils.getPropertyName(prop, source.getScope(prop));
-    if (!key) {
-      return null;
-    }
-    keys.push(key);
-  }
-  return keys;
 }
 
 /**

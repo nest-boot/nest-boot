@@ -23,7 +23,7 @@ new RuleTester().run("graphql-require-describe-enum-type", rule, {
       Gql.forFeature({ enums: [Priority, { ...feature }, ...getEnums()] });
     `,
     `import * as gql from "@nest-boot/graphql";
-      const Role = Object.freeze({ ADMIN: "admin" });
+      enum Role { ADMIN = "admin" }
       gql.describeEnumType(Role, metadata);
       gql.GraphQLModule.forFeature({ enums: [Role] });
     `,
@@ -32,42 +32,43 @@ new RuleTester().run("graphql-require-describe-enum-type", rule, {
       describeEnumType(Status, {});
       GraphQLModule.forFeature({ enums: [{ type: Status, name: "Status" }] });
     `,
-    {
-      filename: "owner.enum.ts",
-      code: `${imports}
-        export const Owner = createDynamicEnumType({ name: "Owner", description: "Owner." });
-      `,
-    },
   ],
   invalid: [
     {
       code: `${imports}
-        import { Remote } from "./remote.enum.js";
-        const Alias = Object.freeze(Remote);
-        describeStatus(Alias, metadata);
+        const enum Inlined { READY }
+        declare enum Ambient { READY }
+        describeStatus(Inlined, metadata);
+        describeStatus(Ambient, metadata);
       `,
-      errors: [{ messageId: "location" }],
+      errors: [{ messageId: "location" }, { messageId: "location" }],
+    },
+    {
+      code: `${imports}
+        const Plain = { OPEN: "open" };
+        const Literal = { OPEN: "open" } as const;
+        const Frozen = Object.freeze({ OPEN: "open" });
+        describeStatus(Plain, metadata);
+        describeStatus(Literal, metadata);
+        describeStatus(Frozen, metadata);
+      `,
+      errors: [
+        { messageId: "location" },
+        { messageId: "location" },
+        { messageId: "location" },
+      ],
+    },
+    {
+      code: `import * as gql from "@nest-boot/graphql";
+        gql.describeEnumType({ OPEN: "open" }, metadata);
+        gql.describeEnumType(Object.freeze({ OPEN: "open" }), metadata);
+      `,
+      errors: [{ messageId: "location" }, { messageId: "location" }],
     },
     {
       code: `${imports}
         const config = { type: Status, name: "Status", valuesMap: {} };
         Gql.forFeature({ enums: [config] });
-      `,
-      errors: [{ messageId: "staticOptions" }],
-    },
-    {
-      code: `import * as gql from "@nest-boot/graphql";
-        import { Status } from "./status.enum.js";
-        const base = { type: Status, name: "Status" };
-        const enums = [{ ...base, description: "Status." }] as const;
-        gql.GraphQLModule.forFeature({ enums });
-      `,
-      errors: [{ messageId: "staticOptions" }],
-    },
-    {
-      filename: "status.enum.ts",
-      code: `${imports}
-        export const statusEnum = { type: Status, name: "Status", valuesMap: {} };
       `,
       errors: [{ messageId: "staticOptions" }],
     },

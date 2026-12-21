@@ -14,8 +14,8 @@ import {
   isFunctionLike,
   isNullishNode,
   isStringLikeLiteral,
+  localEnumDeclaration,
   resolveConstExpression,
-  resolveStaticEnumMembers,
 } from "./graphql-require-description/ast-helpers.js";
 
 /** Diagnostic message IDs reported by `nest-boot/graphql-require-description`. */
@@ -205,7 +205,7 @@ export default createRule<[], GraphqlRequireDescriptionMessageId>({
         return;
       }
       checkOptionsDescription(optionsObj, optionsObj, "describeEnumType");
-      const staticMembers = resolveStaticEnumMembers(source, target);
+      const staticMembers = localEnumDeclaration(source, target)?.body.members;
       if (staticMembers?.length === 0) {
         return;
       }
@@ -295,7 +295,8 @@ export default createRule<[], GraphqlRequireDescriptionMessageId>({
           (prop) => prop.type === AST_NODE_TYPES.SpreadElement,
         )
       ) {
-        for (const memberName of staticMembers) {
+        for (const { id } of staticMembers) {
+          const memberName = ASTUtils.isIdentifier(id) ? id.name : id.value;
           if (!describedKeys.has(memberName)) {
             context.report({
               node: valuesMapProp.value,

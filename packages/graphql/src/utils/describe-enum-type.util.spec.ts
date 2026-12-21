@@ -3,7 +3,9 @@ import "reflect-metadata";
 import { describeEnumType } from "./describe-enum-type.util.js";
 
 it("rejects incomplete documentation before attaching metadata", () => {
-  const Status = { OPEN: "open" };
+  enum Status {
+    OPEN = "open",
+  }
   const options = { name: "Status", description: "Issue status." };
   const declareStatus = (description: string) => {
     describeEnumType(Status, {

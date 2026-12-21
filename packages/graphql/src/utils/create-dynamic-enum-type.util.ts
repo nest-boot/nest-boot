@@ -1,7 +1,7 @@
 import { assertName } from "graphql";
 
+import type { DynamicEnumType } from "../dynamic-enum-type.js";
 import { DYNAMIC_ENUM_TYPE_METADATA } from "../graphql.constants.js";
-import type { DynamicEnumType } from "../interfaces/dynamic-enum-type.interface.js";
 import type { GraphQLEnumTypeOptions } from "../interfaces/graphql-enum-type-options.interface.js";
 import { assertEnumDescription } from "./assert-enum-description.util.js";
 
@@ -17,11 +17,11 @@ export function createDynamicEnumType(
   const { name, description, directives } = options;
   assertName(name);
   assertEnumDescription(name, description);
-  return Object.freeze({
-    [DYNAMIC_ENUM_TYPE_METADATA]: Object.freeze({
-      name,
-      description,
-      directives: directives?.slice(),
-    }),
-  });
+  const type = Object.freeze({}) as DynamicEnumType;
+  Reflect.defineMetadata(
+    DYNAMIC_ENUM_TYPE_METADATA,
+    { name, description, directives: directives?.slice() },
+    type,
+  );
+  return type;
 }
