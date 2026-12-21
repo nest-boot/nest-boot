@@ -1,6 +1,9 @@
 import { EntityManager } from "@mikro-orm/core";
 import { nullOnInvalidId } from "@nest-boot/database";
-import { RequestContext } from "@nest-boot/request-context";
+import {
+  RequestContext,
+  type RequestContextToken,
+} from "@nest-boot/request-context";
 import {
   BadRequestException,
   Inject,
@@ -36,6 +39,23 @@ import { buildRequestAbility } from "../utils/build-request-ability.util.js";
 import { clearAuthenticationContext } from "../utils/clear-authentication-context.util.js";
 import { isUserBanned } from "../utils/is-user-banned.util.js";
 import { setAuthSession } from "../utils/set-auth-session.util.js";
+
+/**
+ * Shadows inherited request values when an identity field is cleared.
+ * @template T - Type of the identity field.
+ * @param token - Request context key.
+ * @param value - Local value, or nullish to remove it.
+ */
+function setIdentityValue<T extends object>(
+  token: RequestContextToken<T>,
+  value: T | null | undefined,
+): void {
+  if (value) {
+    RequestContext.set(token, value);
+  } else {
+    RequestContext.delete(token);
+  }
+}
 
 /**
  * Internal coordinator synchronizing request identity, database RLS scope, CASL ability,
@@ -126,7 +146,8 @@ export class AuthContextService {
     this.assign(patch);
     try {
       const derived = this.syncContextScope();
-      const current = this.requestManager.getSessionContext();
+      const manager = this.requestManager;
+      const current = manager.getSessionContext();
       const scope = this.databaseScope(derived);
       if (
         current &&
@@ -135,7 +156,7 @@ export class AuthContextService {
             ([key, value]) => current.variables?.[key] !== value,
           ))
       ) {
-        setAuthSession(this.requestManager, scope);
+        setAuthSession(manager, scope);
       }
       RequestContext.set(
         AuthAbility,
@@ -152,17 +173,13 @@ export class AuthContextService {
     if (!RequestContext.isActive()) {
       return;
     }
-    invalidateRequestPermissions();
-    RequestContext.delete(AuthAbility);
     const derived = this.syncContextScope();
     RequestContext.set(AuthAbility, buildRequestAbility(this.options, derived));
   }
 
   /** Clears all request authentication state and resets database RLS to anonymous. */
   clear(): void {
-    if (RequestContext.isActive()) {
-      clearAuthenticationContext(this.requestManager);
-    }
+    clearAuthenticationContext(this.requestManager);
   }
 
   /** Clears a deleted workspace selection and its associated authenticated membership. */
@@ -194,12 +211,13 @@ export class AuthContextService {
         token,
         expiresAt: { $gt: new Date() },
       });
-      const user = session
-        ? await this.userRepository.findOne({ id: session.user.id })
-        : null;
+      if (!session) {
+        return null;
+      }
+      const user = await this.userRepository.findOne({ id: session.user.id });
       return { session, user };
     });
-    if (!data.session || !data.user || isUserBanned(data.user)) {
+    if (!data?.user || isUserBanned(data.user)) {
       throw new UnauthorizedException("The new session is not valid");
     }
     try {
@@ -287,11 +305,7 @@ export class AuthContextService {
     workspace: Workspace | null,
   ): Promise<WorkspaceMember | null> {
     const members = this.workspaceMemberRepository;
-    if (
-      !members ||
-      this.options.features?.workspace?.enabled !== true ||
-      !workspace
-    ) {
+    if (!members || !this.workspaceEnabled || !workspace) {
       return null;
     }
     return await runAuthQuery(this.em, () =>
@@ -308,6 +322,10 @@ export class AuthContextService {
     return await runAuthQuery(this.em, () =>
       this.userRepository.findOneOrFail({ id }),
     );
+  }
+
+  private get workspaceEnabled(): boolean {
+    return this.options.features?.workspace?.enabled === true;
   }
 
   private get requestManager(): EntityManager {
@@ -329,63 +347,35 @@ export class AuthContextService {
       RequestContext.delete(OAUTH_GRANT);
     }
     if ("user" in patch) {
-      if (patch.user) {
-        RequestContext.set(User, patch.user);
-      } else {
-        RequestContext.delete(User);
-      }
+      setIdentityValue(User, patch.user);
     }
     if ("session" in patch) {
-      if (patch.session) {
-        RequestContext.set(Session, patch.session);
-      } else {
-        RequestContext.delete(Session);
-      }
+      setIdentityValue(Session, patch.session);
     }
     if ("apiKey" in patch) {
-      if (patch.apiKey) {
-        RequestContext.set<ApiKeyRecord>(ApiKey, patch.apiKey);
-      } else {
-        RequestContext.delete(ApiKey);
-      }
+      setIdentityValue<ApiKeyRecord>(ApiKey, patch.apiKey);
     }
     if ("selectedWorkspace" in patch) {
-      if (patch.selectedWorkspace) {
-        RequestContext.set(SELECTED_WORKSPACE, patch.selectedWorkspace);
-      } else {
-        RequestContext.delete(SELECTED_WORKSPACE);
-      }
+      setIdentityValue(SELECTED_WORKSPACE, patch.selectedWorkspace);
     }
     if ("member" in patch) {
-      if (patch.member) {
-        RequestContext.set(WorkspaceMember, patch.member);
-      } else {
-        RequestContext.delete(WorkspaceMember);
-      }
+      setIdentityValue(WorkspaceMember, patch.member);
     }
-    invalidateRequestPermissions();
-    RequestContext.delete(AuthAbility);
   }
 
   private syncContextScope(): {
     member: WorkspaceMember | null;
     workspace: Workspace | null;
   } {
-    const member =
-      this.options.features?.workspace?.enabled === true
-        ? resolveRequestWorkspaceMember()
-        : null;
-    if (member) {
-      RequestContext.set(WorkspaceMember, member);
-    } else {
-      RequestContext.delete(WorkspaceMember);
-    }
+    invalidateRequestPermissions();
+    RequestContext.delete(AuthAbility);
+    const member = this.workspaceEnabled
+      ? resolveRequestWorkspaceMember()
+      : null;
+    // Pin the validated membership locally, even when inherited from a parent request.
+    setIdentityValue(WorkspaceMember, member);
     const workspace = resolveAuthWorkspace(this.options, member);
-    if (workspace) {
-      RequestContext.set(Workspace, workspace);
-    } else {
-      RequestContext.delete(Workspace);
-    }
+    setIdentityValue(Workspace, workspace);
     return { member, workspace };
   }
 
@@ -393,12 +383,8 @@ export class AuthContextService {
     member: WorkspaceMember | null;
     workspace: Workspace | null;
   }) {
-    const user = RequestContext.isActive()
-      ? (RequestContext.get(User) ?? null)
-      : null;
-    const selectedWorkspace = RequestContext.isActive()
-      ? (RequestContext.get<Workspace>(SELECTED_WORKSPACE) ?? null)
-      : null;
+    const user = RequestContext.get(User);
+    const selectedWorkspace = RequestContext.get<Workspace>(SELECTED_WORKSPACE);
     const authenticated = Boolean(user ?? getCurrentAccessCredential());
     return {
       role: authenticated ? "authenticated" : "anonymous",
