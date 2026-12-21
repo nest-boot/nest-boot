@@ -1,5 +1,9 @@
 export const PREPARED_ARGS_EXTENSION = "nestBootPreparedArgs";
 
+export const DYNAMIC_ENUM_TYPE_METADATA = Symbol("graphql:dynamicEnumType");
+
+export const ENUM_TYPE_METADATA = Symbol("graphql:enumType");
+
 export const GRAPHQL_FEATURE = Symbol("GRAPHQL_FEATURE");
 
 export const RESOLVER_TYPE_METADATA = "graphql:resolver_type";

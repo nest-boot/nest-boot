@@ -1,9 +1,7 @@
-export const SystemAccountPermission = Object.freeze<Record<string, string>>(
-  {},
-);
-export const systemAccountPermissionEnum = {
-  type: SystemAccountPermission,
+import { createDynamicEnumType } from "@nest-boot/graphql";
+
+export const SystemAccountPermission = createDynamicEnumType({
   name: "SystemAccountPermission",
   description:
     "Platform-level permissions that can be granted to non-interactive system accounts.",
-};
+});

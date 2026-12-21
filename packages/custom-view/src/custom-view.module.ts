@@ -6,9 +6,9 @@ import { CUSTOM_VIEW_FEATURE_RESOURCES } from "./custom-view.constants.js";
 import { ConfigurableModuleClass } from "./custom-view.module-definition.js";
 import { CustomViewCoreModule } from "./custom-view-core.module.js";
 import {
-  customViewResourceTypeEnum,
-  userCustomViewResourceTypeEnum,
-  workspaceCustomViewResourceTypeEnum,
+  CustomViewResourceType,
+  UserCustomViewResourceType,
+  WorkspaceCustomViewResourceType,
 } from "./enums/custom-view-resource-type.enum.js";
 import { UserCustomViewModule } from "./user-custom-view.module.js";
 import { describeViewResource } from "./utils/describe-view-resource.util.js";
@@ -50,11 +50,11 @@ export class CustomViewModule extends ConfigurableModuleClass {
             };
             const scoped =
               scope === "user"
-                ? userCustomViewResourceTypeEnum
-                : workspaceCustomViewResourceTypeEnum;
+                ? UserCustomViewResourceType
+                : WorkspaceCustomViewResourceType;
             return [
-              { ...customViewResourceTypeEnum, values },
-              { ...scoped, values },
+              { type: CustomViewResourceType, values },
+              { type: scoped, values },
             ];
           }),
         }),

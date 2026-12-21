@@ -2,6 +2,8 @@ import { Test } from "@nestjs/testing";
 import { isEnumType, isInterfaceType } from "graphql";
 
 import {
+  createDynamicEnumType,
+  describeEnumType,
   Field,
   type GraphQLEnumOptions,
   GraphQLModule,
@@ -32,8 +34,16 @@ class Image implements Resource {
   id!: string;
 }
 
-const access = Object.freeze({});
+const access = createDynamicEnumType({
+  name: "Access",
+  description: "Available permissions.",
+});
 const unused = { OTHER: "other" };
+describeEnumType(unused, {
+  name: "Unused",
+  description: "Unreferenced enum.",
+  valuesMap: { OTHER: { description: "Other." } },
+});
 
 @Resolver()
 class CatalogResolver {
@@ -65,13 +75,12 @@ async function build(
       GraphQLSchemaBuilderModule,
       GraphQLModule.forFeature({
         types: [implementation],
-        enums: [shared ?? { type: unused, name: "Unused" }],
+        enums: [shared ?? unused],
       }),
       GraphQLModule.forFeature({
         enums: [
           {
             type: access,
-            name: "Access",
             values: { [permission]: { value: "read" } },
           },
         ],
@@ -109,7 +118,6 @@ it("isolates registrations when two applications compile shared declarations con
 it("merges contributions without mutating the shared definition across builds", async () => {
   const shared = {
     type: access,
-    name: "Access",
     values: Object.freeze({ WRITE: { value: "write" } }),
   };
   for (const permission of ["READ", "VIEW"]) {
@@ -125,7 +133,6 @@ it("merges contributions without mutating the shared definition across builds", 
 it("deduplicates equivalent members across features", async () => {
   const schema = await build(Article, "READ", {
     type: access,
-    name: "Access",
     values: { READ: { value: "read" }, WRITE: { value: "write" } },
   });
   const type = schema.getType("Access");
@@ -133,16 +140,13 @@ it("deduplicates equivalent members across features", async () => {
   expect(type.getValues()).toHaveLength(2);
 });
 
-const base = { type: access, name: "Access" };
 const conflicts: GraphQLEnumOptions[] = [
-  { ...base, values: { VIEW: { value: "read" } } },
-  { ...base, values: { READ: { value: "write" } } },
+  { type: access, values: { VIEW: { value: "read" } } },
+  { type: access, values: { READ: { value: "write" } } },
   {
-    ...base,
+    type: access,
     values: { READ: { value: "read", description: "Another description" } },
   },
-  { ...base, values: { WRITE: {} }, description: "Different enum metadata" },
-  { ...base, valuesMap: {} },
 ];
 it.each(conflicts)(
   "rejects conflicting enum definitions %j",

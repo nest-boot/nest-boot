@@ -4,7 +4,7 @@ import { GraphQLModule } from '@nest-boot/graphql';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { Module } from '@nestjs/common';
 
-import { projectStatusTypeEnum } from './enums/project-status-type.enum.js';
+import { ProjectStatusType } from './enums/project-status-type.enum.js';
 import { ProjectStatusRepository } from './repositories/project-status.repository.js';
 import { ProjectStatusResolver } from './resolvers/project-status.resolver.js';
 import { WorkspaceProjectStatusesResolver } from './resolvers/workspace-project-statuses.resolver.js';
@@ -14,7 +14,7 @@ import { ListProjectStatusesTool } from './tools/list-project-statuses.tool.js';
 
 @Module({
   imports: [
-    GraphQLModule.forFeature({ enums: [projectStatusTypeEnum] }),
+    GraphQLModule.forFeature({ enums: [ProjectStatusType] }),
     DatabaseModule,
     AuthModule,
     GraphQLConnectionModule,

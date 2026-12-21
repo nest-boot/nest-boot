@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { GraphQLSchema } from "graphql";
 
 import type { BuildSchemaOptions } from "../interfaces/build-schema-options.interface.js";
-import type { GraphQLEnumOptions } from "../types/graphql-enum-options.type.js";
+import type { GraphQLFeatureOptions } from "../interfaces/graphql-feature-options.interface.js";
 import { EnumDefinitionFactory } from "./factories/enum-definition.factory.js";
 import { InputTypeDefinitionFactory } from "./factories/input-type-definition.factory.js";
 import { InterfaceDefinitionFactory } from "./factories/interface-definition.factory.js";
@@ -24,7 +24,7 @@ export class TypeDefinitionsGenerator {
 
   generate(
     options: BuildSchemaOptions,
-    enums: GraphQLEnumOptions[] = [],
+    enums: GraphQLFeatureOptions["enums"] = [],
     types: ReadonlySet<object | symbol> = new Set(),
   ) {
     const storage = this.typeDefinitionsStorage;

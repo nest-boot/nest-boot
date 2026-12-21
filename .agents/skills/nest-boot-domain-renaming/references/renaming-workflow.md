@@ -8,7 +8,7 @@
 | Persistence & Repository  | `entities/<new>.entity.ts`, `repositories/<new>.repository.ts` (`@Repository(NewEntity)`), injected constructor parameter `private readonly newEntityRepository: NewEntityRepository`                                  |
 | Database schema & RLS     | Table name, FK column names, `@Unique` / `@Index` / `@Check` names, `@Entity({ policies })` policy names & SQL expressions, `FileModule.forFeature` attachment tables & `CustomFieldModule.forFeature` owner type rows |
 | Authorization (CASL)      | Permission strings (`<new>:read`, `<new>:write`), `buildAbility` subject classes, `@PreAuthorize` / `@GuardAuthorize` / `authorize` calls                                                                              |
-| GraphQL & Connections     | `@ObjectType()`, `@InputType()`, `@ArgsType()`, `GraphQLEnumOptions`, `connections/<new>.connection-definition.ts` (`snake_case` fields), `schema.gql`                                                                 |
+| GraphQL & Connections     | `@ObjectType()`, `@InputType()`, `@ArgsType()`, `describeEnumType`, `connections/<new>.connection-definition.ts` (`snake_case` fields), `schema.gql`                                                                   |
 | Mastra & Background Jobs  | `tools/*.tool.ts`, `agents/*.agent.ts`, `@Queue()` and `@Job()` Redis names, `@Processor()` class names (`nest-boot/queue-processor-name`), `@Cron` scheduler IDs                                                      |
 | Client & i18n             | Route directories, GraphQL documents + `codegen`, `locales/{en,zh}/*.json` keys, Playwright `e2e/*.spec.ts`                                                                                                            |
 

@@ -9,7 +9,7 @@ Use classes for GraphQL and [Zod DTOs](../../nest-boot-validator/SKILL.md) becau
 Keep a single source of truth per finite domain set and layer persistence/API metadata onto that one enum:
 
 ```ts
-import type { GraphQLEnumOptions } from "@nest-boot/graphql";
+import { describeEnumType } from "@nest-boot/graphql";
 
 export enum IssueRelationType {
   BLOCKS = "BLOCKS",
@@ -17,8 +17,7 @@ export enum IssueRelationType {
   RELATED = "RELATED",
 }
 
-export const issueRelationTypeEnum = {
-  type: IssueRelationType,
+describeEnumType(IssueRelationType, {
   name: "IssueRelationType",
   description: "Directional or symmetric relationship between two issues.",
   valuesMap: {
@@ -26,8 +25,8 @@ export const issueRelationTypeEnum = {
     DUPLICATE: { description: "Source issue duplicates the target issue." },
     RELATED: { description: "Issues are related without blocking." },
   },
-} satisfies GraphQLEnumOptions;
+});
 ```
 
-- Import `GraphQLModule.forFeature({ enums: [issueRelationTypeEnum] })` in the owning module.
+- Import `GraphQLModule.forFeature({ enums: [IssueRelationType] })` in the owning module.
 - Reference the same enum in MikroORM `@Enum(() => IssueRelationType)` on entities and `@ZodField((z) => z.enum(IssueRelationType))` on DTOs.

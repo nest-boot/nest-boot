@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import {
   Args,
+  describeEnumType,
   Directive,
   Field,
   GraphQLModule,
@@ -26,6 +27,16 @@ enum Status {
   DRAFT = "draft",
   PUBLIC = "public",
 }
+
+describeEnumType(Status, {
+  name: "Status",
+  description: "Publication status.",
+  directives: ["@catalog"],
+  valuesMap: {
+    DRAFT: { description: "Unpublished article.", directives: ["@internal"] },
+    PUBLIC: { description: "Published article." },
+  },
+});
 
 @InputType()
 class Filter {
@@ -81,14 +92,7 @@ it("writes the transformed schema once and preserves enum defaults and inherited
         transformSchema: transform,
       }),
       GraphQLModule.forFeature({
-        enums: [
-          {
-            name: "Status",
-            type: Status,
-            directives: ["@catalog"],
-            valuesMap: { DRAFT: { directives: ["@internal"] } },
-          },
-        ],
+        enums: [Status],
       }),
     ],
     providers: [ArticleResolver],

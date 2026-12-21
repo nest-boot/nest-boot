@@ -3,7 +3,13 @@ import { Test } from "@nestjs/testing";
 import { isEnumType } from "graphql";
 
 import { GRAPHQL_MODULE_OPTIONS } from "./graphql.constants.js";
-import { GraphQLModule, GraphQLSchemaHost, Query, Resolver } from "./index.js";
+import {
+  createDynamicEnumType,
+  GraphQLModule,
+  GraphQLSchemaHost,
+  Query,
+  Resolver,
+} from "./index.js";
 
 describe("GraphQLModule", () => {
   it.each([
@@ -92,10 +98,13 @@ describe("GraphQLModule", () => {
   });
 
   it("builds an in-memory schema without resolving application options in preview mode", async () => {
-    const status = { type: Object.freeze({}), name: "Status" };
+    const Status = createDynamicEnumType({
+      name: "Status",
+      description: "Preview status.",
+    });
     @Resolver()
     class PreviewResolver {
-      @Query(() => status.type)
+      @Query(() => Status)
       status() {
         return "READY";
       }
@@ -106,10 +115,10 @@ describe("GraphQLModule", () => {
       imports: [
         GraphQLModule.forRootAsync({ useFactory }),
         GraphQLModule.forFeature({
-          enums: [{ ...status, values: { READY: {} } }],
+          enums: [{ type: Status, values: { READY: {} } }],
         }),
         GraphQLModule.forFeature({
-          enums: [{ ...status, values: { PENDING: {} } }],
+          enums: [{ type: Status, values: { PENDING: {} } }],
         }),
       ],
       providers: [PreviewResolver],

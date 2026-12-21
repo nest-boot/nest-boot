@@ -16,7 +16,7 @@
     {
       "id": 2,
       "prompt": "We renamed `IssueRelationType.RELATES_TO` and `DUPLICATE_OF` to `RELATED` and `DUPLICATE` across our Nest Boot v8 server and React client. What exact database constraints, migrations, GraphQL artifacts, and client files need to be updated and checked?",
-      "expected_output": "Lists enum definition + GraphQLEnumOptions, @Check / partial @Unique index expressions on IssueRelation entity, data backfill + constraint update in a new nb database migration, nb database migration check, schema.gql, client GraphQL codegen, i18n locale keys, and unit/E2E tests.",
+      "expected_output": "Lists enum definition + describeEnumType, @Check / partial @Unique index expressions on IssueRelation entity, data backfill + constraint update in a new nb database migration, nb database migration check, schema.gql, client GraphQL codegen, i18n locale keys, and unit/E2E tests.",
       "files": [],
       "expectations": [
         "Updates enums/issue-relation-type.enum.ts, entity @Check and partial @Unique where expressions, and backfills existing stored enum values in the migration",

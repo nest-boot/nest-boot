@@ -120,7 +120,7 @@ Yoga 会预读部分事件，HTTP 输出缓冲区满后暂停从异步迭代器�
 
 ## Schema 建模规范
 
-> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@Subscription`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType` 与 `GraphQLEnumOptions`。`@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及静态枚举成员都必须提供非空的 `description`。
+> **统一从 `@nest-boot/graphql` 导入并为所有元素编写文档描述**：请始终从 **`@nest-boot/graphql`**（切勿直接从 `@nestjs/graphql`）导入 `@ObjectType`、`@InputType`、`@ArgsType`、`@Field`、`@Query`、`@Mutation`、`@Subscription`、`@ResolveField`、`@Args`、`@Parent`、`@Resolver`、`ID`、`Int`、`Float`、`PartialType`、`PickType`、`OmitType`、`IntersectionType`、`describeEnumType` 与 `createDynamicEnumType`。`@nest-boot/eslint` 强制要求每个类型、字段、具名参数、操作及静态枚举成员都必须提供非空的 `description`。
 
 使用 `@Resolver(() => Book)` 时，框架在注册解析器时读取一次类型名称，构建 Schema 时还会调用类型函数。请保持这个函数无副作用。列表字段要用 `@Field(() => [Book])` 显式声明元素类型，因为 TypeScript 的运行时元数据只保留了 `Array`。
 
@@ -128,10 +128,10 @@ Yoga 会预读部分事件，HTTP 输出缓冲区满后暂停从异步迭代器�
 
 ### 注册枚举类型
 
-在 `enums/<stem>.enum.ts` 中导出枚举及其描述。将枚举定义传给所属模块的 `GraphQLModule.forFeature()`。
+在 `enums/<stem>.enum.ts` 中只导出枚举，并在同一文件中调用一次 `describeEnumType`，将元数据附加到枚举对象上。TypeScript 会根据枚举成员名检查 `valuesMap` 的键。
 
 ```typescript title="src/app/issue/enums/issue-state.enum.ts"
-import type { GraphQLEnumOptions } from "@nest-boot/graphql";
+import { describeEnumType } from "@nest-boot/graphql";
 
 export enum IssueState {
   OPEN = "OPEN",
@@ -139,8 +139,7 @@ export enum IssueState {
   CLOSED = "CLOSED",
 }
 
-export const issueStateEnum = {
-  type: IssueState,
+describeEnumType(IssueState, {
   name: "IssueState",
   description: "Lifecycle state of an issue.",
   valuesMap: {
@@ -148,47 +147,47 @@ export const issueStateEnum = {
     IN_PROGRESS: { description: "Issue is actively being worked on." },
     CLOSED: { description: "Issue has been resolved or closed." },
   },
-} satisfies GraphQLEnumOptions;
+});
 ```
 
-在 `IssueModule` 中注册该定义。构建器从当前应用的 Resolver 出发，沿字段、参数和联合类型收集引用。只有按名称引用的类型、无法从字段到达的接口实现等额外类型才需要列在 `types` 中。
+在 `IssueModule` 中将枚举本身传给 `GraphQLModule.forFeature()`。构建器从当前应用的 Resolver 出发，沿字段、参数和联合类型收集引用。只有按名称引用的类型、无法从字段到达的接口实现等额外类型才需要列在 `types` 中。
 
 ```typescript title="src/app/issue/issue.module.ts"
 import { GraphQLModule } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
-import { issueStateEnum } from "./enums/issue-state.enum.js";
+import { IssueState } from "./enums/issue-state.enum.js";
 
 @Module({
-  imports: [GraphQLModule.forFeature({ enums: [issueStateEnum] })],
+  imports: [GraphQLModule.forFeature({ enums: [IssueState] })],
 })
 export class IssueModule {}
 ```
 
-`enums` 提供枚举定义。只有被引用的枚举或显式列入 `types` 的枚举才会出现在 Schema 中。仅注册当前应用启用的功能所需的定义。
+附加描述不会自动注册枚举。注册静态枚举时只能传入枚举本身。`GraphQLEnumOptions` 仅用于动态枚举，只接受 `type` 和 `values`。推荐配置中的 ESLint 规则 `nest-boot/graphql-require-describe-enum-type` 会在源码中报告静态枚举配置对象，并允许通过 `values` 贡献动态成员。只有被引用的枚举或显式列入 `types` 的枚举才会出现在 Schema 中。仅注册当前应用启用的功能所需的定义。
+
+将调用和枚举放在同一文件中，Vite 热更新时会一起重新加载两者。`describeEnumType` 返回 `void`，对同一对象重复调用会报错。如果把描述单独放在另一个文件中，只修改描述时就可能对缓存的枚举再次调用该函数。
 
 ### 动态枚举
 
-在模块顶层声明一个稳定的对象，供 `@Field(() => OwnerType)` 和各模块的枚举定义共同引用。每个模块通过 `GraphQLModule.forFeature()` 提供自己的 `values`。构建 Schema 时，GraphQL 按引用合并当前应用的成员，Nest Preview 也支持这种方式。
+在枚举文件顶层调用一次 `createDynamicEnumType`，填写名称、描述和可选的指令，导出返回的引用。字段用 `@Field(() => OwnerType)`，各模块用 `{ type: OwnerType, values }` 提供成员。每次调用都会创建新引用，因此各模块应导入同一份声明。构建 Schema 时，GraphQL 按引用合并当前应用的成员，Nest Preview 也支持这种方式。
 
-成员使用 `GraphQLEnumValueConfigMap`，描述可选。重复的相同成员会去重。枚举名称、描述或指令不一致，同名成员定义冲突，或不同成员映射到同一内部值，都会导致构建失败。
+成员使用 `GraphQLEnumValueConfigMap`，描述可选。重复的相同成员会去重。同名成员定义冲突，或不同成员映射到同一内部值，都会导致构建失败。
 
 ```typescript
-import { GraphQLModule } from "@nest-boot/graphql";
+import { createDynamicEnumType, GraphQLModule } from "@nest-boot/graphql";
 import { Module } from "@nestjs/common";
 
-export const OwnerType = Object.freeze<Record<string, string>>({});
-const ownerEnum = {
-  type: OwnerType,
+export const OwnerType = createDynamicEnumType({
   name: "OwnerType",
   description: "Resources that can own a record.",
-};
+});
 
 @Module({
   imports: [
     GraphQLModule.forFeature({
       enums: [
         {
-          ...ownerEnum,
+          type: OwnerType,
           values: { ISSUE: { value: "Issue", description: "An issue." } },
         },
       ],
@@ -200,7 +199,7 @@ export class IssueModule {}
 @Module({
   imports: [
     GraphQLModule.forFeature({
-      enums: [{ ...ownerEnum, values: { PROJECT: { value: "Project" } } }],
+      enums: [{ type: OwnerType, values: { PROJECT: { value: "Project" } } }],
     }),
   ],
 })

@@ -187,7 +187,7 @@ export class OrderModule {}
 - **对一关联（`@ManyToOne` / `@OneToOne`）**：必须开启 `{ ref: true }` 并将属性类型声明为 `Ref<Target>`（或 `Ref<Target> | null`）。通过 `Ref<T>` 可以在不触发隐式懒加载查询的前提下同步读取外键 ID（`issue.project?.id`），并在 GraphQL 字段解析器中通过 `await issue.project.load({ dataloader: true })` 实现无 N+1 的批量加载。
 
 ```typescript title="src/app/issue/enums/issue-priority.enum.ts"
-import type { GraphQLEnumOptions } from "@nest-boot/graphql";
+import { describeEnumType } from "@nest-boot/graphql";
 
 export enum IssuePriority {
   LOW = "LOW",
@@ -196,8 +196,7 @@ export enum IssuePriority {
   URGENT = "URGENT",
 }
 
-export const issuePriorityEnum = {
-  type: IssuePriority,
+describeEnumType(IssuePriority, {
   name: "IssuePriority",
   description: "Relative urgency assigned to an issue.",
   valuesMap: {
@@ -208,10 +207,10 @@ export const issuePriorityEnum = {
     },
     URGENT: { description: "Critical work requiring immediate attention." },
   },
-} satisfies GraphQLEnumOptions;
+});
 ```
 
-在所属模块的 `imports` 中加入 `GraphQLModule.forFeature({ enums: [issuePriorityEnum] })`。
+在所属模块的 `imports` 中加入 `GraphQLModule.forFeature({ enums: [IssuePriority] })`。
 
 ```typescript title="src/app/issue/entities/issue.entity.ts"
 import { type Opt, type Ref, t } from "@mikro-orm/core";

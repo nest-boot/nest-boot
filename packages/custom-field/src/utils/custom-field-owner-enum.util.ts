@@ -1,6 +1,6 @@
 import { underscore } from "inflection";
 
-import { customFieldOwnerTypeEnum } from "../enums/custom-field-owner-type.enum.js";
+import { CustomFieldOwnerType } from "../enums/custom-field-owner-type.enum.js";
 import { customFieldOwnerNameSchema } from "../schemas/custom-field-owner-name.schema.js";
 import type { CustomFieldOwnerClass } from "../types/custom-field-owner-class.type.js";
 
@@ -14,7 +14,7 @@ export function customFieldOwnerEnum(owner: CustomFieldOwnerClass) {
     customFieldOwnerNameSchema.parse(owner.name),
   ).toUpperCase();
   return {
-    ...customFieldOwnerTypeEnum,
+    type: CustomFieldOwnerType,
     values: {
       [name]: {
         value: owner.name,

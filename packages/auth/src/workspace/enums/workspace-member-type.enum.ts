@@ -1,4 +1,4 @@
-import type { GraphQLEnumOptions } from "@nest-boot/graphql";
+import { describeEnumType } from "@nest-boot/graphql";
 
 /** Identity represented by a workspace member. */
 export enum WorkspaceMemberType {
@@ -8,9 +8,7 @@ export enum WorkspaceMemberType {
   SERVICE_ACCOUNT = "SERVICE_ACCOUNT",
 }
 
-/** GraphQL documentation for WorkspaceMemberType. */
-export const workspaceMemberTypeEnum = {
-  type: WorkspaceMemberType,
+describeEnumType(WorkspaceMemberType, {
   name: "WorkspaceMemberType",
   description: "Kind of principal represented by a workspace member record.",
   valuesMap: {
@@ -23,4 +21,4 @@ export const workspaceMemberTypeEnum = {
         "Non-interactive workspace automation identity authenticated via workspace API keys.",
     },
   },
-} satisfies GraphQLEnumOptions;
+});

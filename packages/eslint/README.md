@@ -119,17 +119,17 @@ export default [
 
 ## Exports & Configs
 
-| Entry Point                                          | Description                                                                                                                                                                                     |
-| :--------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@nest-boot/eslint/base`                             | Shared base preset (generic JS/TS/JSDoc/import-sort/Prettier and `max-lines` rules without `nest-boot` plugin rules; inherited by `app`, `library`, and `eslint-plugin`)                        |
-| `@nest-boot/eslint/app`                              | Full application preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + application directory layout and import-boundary rules)                                           |
-| `@nest-boot/eslint/library`                          | Full library preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + library directory layout and declaration rules)                                                       |
-| `@nest-boot/eslint/eslint-plugin`                    | Full ESLint plugin preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + ESLint rule authoring and metadata checks)                                                      |
-| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | Standard ESLint plugin recommended preset (registers the `nest-boot` plugin, enables the recommended rules, disables `graphql-require-description` in TS test files, and checks JS test layout) |
+| Entry Point                                          | Description                                                                                                                                                                                                                              |
+| :--------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nest-boot/eslint/base`                             | Shared base preset (generic JS/TS/JSDoc/import-sort/Prettier and `max-lines` rules without `nest-boot` plugin rules; inherited by `app`, `library`, and `eslint-plugin`)                                                                 |
+| `@nest-boot/eslint/app`                              | Full application preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + application directory layout and import-boundary rules)                                                                                    |
+| `@nest-boot/eslint/library`                          | Full library preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + library directory layout and declaration rules)                                                                                                |
+| `@nest-boot/eslint/eslint-plugin`                    | Full ESLint plugin preset (inherits `@nest-boot/eslint/base` + `nestBoot.configs.recommended` + ESLint rule authoring and metadata checks)                                                                                               |
+| `@nest-boot/eslint` (`nestBoot.configs.recommended`) | Standard ESLint plugin recommended preset (registers the `nest-boot` plugin, enables the recommended rules, disables `graphql-require-describe-enum-type` and `graphql-require-description` in TS test files, and checks JS test layout) |
 
 ## Rules
 
-For TypeScript source files, `recommended` enables every rule below except `logger-no-direct-nestjs-import`. The `app` preset enables that rule in application source. For TypeScript tests (`**/test/**` or `*.{spec,spec-d,test,test-d}.*`), `recommended` disables `graphql-require-description`. For JavaScript files, it enables only `test-layout`.
+For TypeScript source files, `recommended` enables every rule below except `logger-no-direct-nestjs-import`. The `app` preset enables that rule in application source. For TypeScript tests (`**/test/**` or `*.{spec,spec-d,test,test-d}.*`), `recommended` disables `graphql-require-describe-enum-type` and `graphql-require-description`. For JavaScript files, it enables only `test-layout`.
 
 <!-- begin auto-generated rules list -->
 
@@ -153,6 +153,7 @@ For TypeScript source files, `recommended` enables every rule below except `logg
 | [graphql-field-config-from-types](docs/rules/graphql-field-config-from-types.md)                           | enforce @Field decorator type and nullable configuration from TypeScript types                                          | 🔧  | 💭  |
 | [graphql-field-definite-assignment](docs/rules/graphql-field-definite-assignment.md)                       | require definite assignment assertions on uninitialized GraphQL @Field properties                                       | 🔧  |     |
 | [graphql-no-direct-nestjs-import](docs/rules/graphql-no-direct-nestjs-import.md)                           | require importing GraphQL symbols through the Nest Boot public entry point                                              |     |     |
+| [graphql-require-describe-enum-type](docs/rules/graphql-require-describe-enum-type.md)                     | require describeEnumType beside static GraphQL enums and register the enum directly                                     |     |     |
 | [graphql-require-description](docs/rules/graphql-require-description.md)                                   | require non-empty GraphQL descriptions on types, fields, operations, arguments, enums, unions, and scalars              |     |     |
 | [logger-no-direct-nestjs-import](docs/rules/logger-no-direct-nestjs-import.md)                             | require importing Logger from @nest-boot/logger instead of @nestjs/common                                               |     |     |
 | [queue-processor-name](docs/rules/queue-processor-name.md)                                                 | require a processor class name to match its declared job class                                                          |     | 💭  |

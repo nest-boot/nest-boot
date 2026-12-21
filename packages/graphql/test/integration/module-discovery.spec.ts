@@ -1,5 +1,6 @@
 import {
   createUnionType,
+  describeEnumType,
   Field,
   GraphQLModule,
   GraphQLSchemaHost,
@@ -35,12 +36,21 @@ enum Level {
   Warning,
 }
 
+describeEnumType(Level, {
+  name: "Level",
+  description: "Audit severity.",
+  valuesMap: {
+    Info: { description: "Informational event." },
+    Warning: { description: "Potential issue." },
+  },
+});
+
 @Global()
 @Module({
   imports: [
     GraphQLModule.forFeature({
       types: [AuditResult, Level],
-      enums: [{ name: "Level", type: Level }],
+      enums: [Level],
     }),
   ],
   providers: [AuditResolver],

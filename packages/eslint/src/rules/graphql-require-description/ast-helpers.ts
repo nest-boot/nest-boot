@@ -112,7 +112,17 @@ export function resolveConstExpression(
   ) {
     return unwrapped;
   }
-  const init = unwrapExpression(def.node.init);
+  return unwrapInitializer(source, def.node.init);
+}
+
+/**
+ * Unwraps type annotations and Object.freeze without following another binding.
+ * @param source - ESLint source code.
+ * @param node - Initializer of a const declaration.
+ * @returns The expression that provides the runtime value.
+ */
+function unwrapInitializer(source: Readonly<SourceCode>, node: TSESTree.Node) {
+  const init = unwrapExpression(node);
   if (
     init.type === AST_NODE_TYPES.CallExpression &&
     init.callee.type === AST_NODE_TYPES.MemberExpression &&
@@ -237,61 +247,69 @@ export function evaluateDescriptionValue(
 }
 
 /**
- * Extracts static enum member keys when `enumRef` resolves to a `TSEnumDeclaration` or static `ObjectExpression`.
+ * Resolves only enum objects created in this file. Freezing an imported value
+ * preserves its identity, so it cannot own a new declaration on hot reload.
  * @param source - ESLint source code.
- * @param enumRef - The type property of a static enum definition.
- * @returns List of enum keys, or null when dynamic.
+ * @param node - Enum reference.
+ * @returns The local declaration or literal, if known.
+ */
+export function localEnumDeclaration(
+  source: Readonly<SourceCode>,
+  node: TSESTree.Node,
+) {
+  const ref = unwrapExpression(node);
+  if (!ASTUtils.isIdentifier(ref)) {
+    return;
+  }
+  const variable = ASTUtils.findVariable(source.getScope(ref), ref);
+  for (const def of variable?.defs ?? []) {
+    if (def.node.type === AST_NODE_TYPES.TSEnumDeclaration) {
+      return def.node;
+    }
+    if (
+      def.type === Scope.DefinitionType.Variable &&
+      def.parent.kind === "const" &&
+      def.node.init
+    ) {
+      const init = unwrapInitializer(source, def.node.init);
+      if (init.type === AST_NODE_TYPES.ObjectExpression) {
+        return init;
+      }
+    }
+  }
+}
+
+/**
+ * Extracts the named members of a local TypeScript enum or literal.
+ * @param source - ESLint source code.
+ * @param enumRef - First argument of describeEnumType.
+ * @returns Known member names, or null for an unresolved definition.
  */
 export function resolveStaticEnumMembers(
   source: Readonly<SourceCode>,
-  enumRef: TSESTree.Node | undefined,
+  enumRef: TSESTree.Node,
 ): string[] | null {
-  if (!enumRef || enumRef.type === AST_NODE_TYPES.SpreadElement) {
+  const declaration = localEnumDeclaration(source, enumRef);
+  if (!declaration) {
     return null;
   }
-  const unwrapped = unwrapExpression(enumRef);
-  if (ASTUtils.isIdentifier(unwrapped)) {
-    const variable = ASTUtils.findVariable(
-      source.getScope(unwrapped),
-      unwrapped,
+  if (declaration.type === AST_NODE_TYPES.TSEnumDeclaration) {
+    return declaration.body.members.map(({ id }) =>
+      ASTUtils.isIdentifier(id) ? id.name : id.value,
     );
-    const enumDef = variable?.defs.find(
-      (def) => def.node.type === AST_NODE_TYPES.TSEnumDeclaration,
-    );
-    if (enumDef?.node.type === AST_NODE_TYPES.TSEnumDeclaration) {
-      const members: string[] = [];
-      for (const member of enumDef.node.body.members) {
-        if (ASTUtils.isIdentifier(member.id)) {
-          members.push(member.id.name);
-        } else if (
-          member.id.type === AST_NODE_TYPES.Literal &&
-          typeof member.id.value === "string"
-        ) {
-          members.push(member.id.value);
-        }
-      }
-      return members;
-    }
   }
-  const resolved = resolveConstExpression(source, unwrapped);
-  if (
-    resolved.type === AST_NODE_TYPES.ObjectExpression &&
-    resolved.properties.every((prop) => prop.type === AST_NODE_TYPES.Property)
-  ) {
-    const keys: string[] = [];
-    for (const prop of resolved.properties) {
-      if (prop.type !== AST_NODE_TYPES.Property) {
-        return null;
-      }
-      const key = ASTUtils.getPropertyName(prop, source.getScope(prop));
-      if (!key) {
-        return null;
-      }
-      keys.push(key);
+  const keys: string[] = [];
+  for (const prop of declaration.properties) {
+    if (prop.type !== AST_NODE_TYPES.Property) {
+      return null;
     }
-    return keys;
+    const key = ASTUtils.getPropertyName(prop, source.getScope(prop));
+    if (!key) {
+      return null;
+    }
+    keys.push(key);
   }
-  return null;
+  return keys;
 }
 
 /**
@@ -330,4 +348,16 @@ export function resolveFeatureEnums(
   return entries.type === AST_NODE_TYPES.ArrayExpression
     ? entries.elements
     : [];
+}
+
+/**
+ * Checks whether an AST expression resolves to `undefined` or `null`.
+ * @param node - Resolved AST node.
+ * @returns True when `node` represents `undefined` or `null`.
+ */
+export function isNullishNode(node: TSESTree.Node): boolean {
+  return (
+    (ASTUtils.isIdentifier(node) && node.name === "undefined") ||
+    (node.type === AST_NODE_TYPES.Literal && node.value === null)
+  );
 }
