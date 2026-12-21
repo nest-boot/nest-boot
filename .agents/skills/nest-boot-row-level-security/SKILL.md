@@ -23,6 +23,8 @@ Match each mixin to its composite foreign key decorator and session variable.
 | User          | `mixinUser`            | `@UserManyToOne`            | `app.auth.user.id`             |
 | Custom tenant | `mixinTenant`          | `@TenantManyToOne`          | `app.tenant.id` by default     |
 
+Each scoped relation maps its public Ref by ID. A hidden mapping supplies the composite foreign key. Use the decorator’s `index: true` for a composite index, or list the scope explicitly in separate indexes and unique constraints, e.g. `@Unique({ properties: ["issue", "workspace", "file"] })`.
+
 `app.selected.workspace.id` is an unverified target. Use the verified workspace for access. Service accounts can lack a user ID. For UUID keys, cast optional settings with `nullif(current_setting('app.auth.workspace.id', true), '')::uuid`. For configurable keys use `primaryKeySql(() => WorkspaceMember, (columns, type) => ...)` to cast the setting to the mapped type.
 
 Permissive policies combine with OR. Restrictive policies narrow that result with AND. Scope each policy to the intended command so reads cannot grant writes. Keep metadata caching disabled for policy callbacks. Verify allowed and denied reads and writes, including cross-tenant relations.

@@ -24,6 +24,12 @@ describe("WorkspaceManyToOne", () => {
     expect(meta.properties.project).toMatchObject({
       ref: true,
       nullable: true,
+      fieldName: "project_id",
+      createForeignKeyConstraint: false,
+    });
+    expect(meta.properties.__projectTenantConstraint__).toMatchObject({
+      mapToPk: true,
+      hidden: true,
       deleteRule: "no action",
       updateRule: "no action",
       joinColumns: ["project_id", "workspace_id"],

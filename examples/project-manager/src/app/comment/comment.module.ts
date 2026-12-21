@@ -1,13 +1,13 @@
 import { AuthModule } from '@nest-boot/auth';
 import { DatabaseModule } from '@nest-boot/database';
-import { WorkspaceFileModule } from '@nest-boot/file';
+import { FileModule } from '@nest-boot/file';
 import { GraphQLConnectionModule } from '@nest-boot/graphql-connection';
 import { Module } from '@nestjs/common';
 
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 
-import { Comment } from './entities/comment.entity.js';
+import { CommentFile } from './entities/comment-file.entity.js';
 import { CommentRepository } from './repositories/comment.repository.js';
 import { CommentResolver } from './resolvers/comment.resolver.js';
 import { IssueCommentsResolver } from './resolvers/issue-comments.resolver.js';
@@ -29,7 +29,7 @@ const tools = [
 @Module({
   imports: [
     DatabaseModule,
-    WorkspaceFileModule.forFeature([Comment]),
+    FileModule.forFeature([CommentFile]),
     AuthModule,
     FileMarkdownModule,
     GraphQLConnectionModule,

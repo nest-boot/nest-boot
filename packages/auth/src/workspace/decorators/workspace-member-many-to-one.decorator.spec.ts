@@ -22,6 +22,12 @@ describe("WorkspaceMemberManyToOne", () => {
     ];
     expect(meta.properties.thread).toMatchObject({
       ref: true,
+      fieldName: "thread_id",
+      createForeignKeyConstraint: false,
+    });
+    expect(meta.properties.__threadTenantConstraint__).toMatchObject({
+      mapToPk: true,
+      hidden: true,
       deleteRule: "cascade",
       updateRule: "no action",
       joinColumns: ["thread_id", "workspace_member_id"],

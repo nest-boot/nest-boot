@@ -42,6 +42,10 @@ export const entityBaseClass: TSESLint.RuleModule<"missingBaseEntity"> = {
       const options = entityDecorator.call.arguments.findLast(
         (arg) => arg.type === AST_NODE_TYPES.ObjectExpression,
       );
+      // A MikroORM virtual entity has no primary key or persisted base fields.
+      if (options && findObjectProperty(options, "expression", source)) {
+        return;
+      }
       const abstractOption = options
         ? findObjectProperty(options, "abstract", source)
         : undefined;

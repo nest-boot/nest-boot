@@ -609,13 +609,12 @@ describe("@nest-boot/eslint/app", () => {
           "export class FileModule {",
           "  static forRoot(options?: Record<string, unknown>): DynamicModule;",
           "  static forRootAsync(options: Record<string, unknown>): DynamicModule;",
+          "  static forFeature(entities: unknown[]): DynamicModule;",
           "}",
           "export class TenantModule { static forRoot(...args: [string]): DynamicModule; }",
           "export class RequiredModule { static forRoot(options: object): DynamicModule; }",
           "export class PlainModule { static forRoot: boolean; }",
-          "export class WorkspaceFileModule {",
-          "  static forFeature(_owners: unknown[]): DynamicModule { return { module: WorkspaceFileModule }; }",
-          "}",
+          "export class WorkspaceFileModule {}",
         ].join("\n"),
       );
 
@@ -630,7 +629,7 @@ describe("@nest-boot/eslint/app", () => {
         join(cwd, "src/app/project/project.module.ts"),
         [
           'import { ConfigModule } from "@nest-boot/config";',
-          'import { FileModule, WorkspaceFileModule } from "@nest-boot/file";',
+          'import { FileModule } from "@nest-boot/file";',
           'import { Module } from "@nestjs/common";',
           "class ExternalModule { static forRoot() { return ExternalModule; } }",
           "const tree = { forRoot() { return 1; } }; tree.forRoot();",
@@ -641,7 +640,7 @@ describe("@nest-boot/eslint/app", () => {
           "const catalog = { forRoot() { return { module: 'trees' }; } }; catalog.forRoot();",
           "const factory = { async forRootAsync() { return { module: ExternalModule }; } };",
           "factory.forRootAsync();",
-          "@Module({ imports: [ConfigModule, FileModule, WorkspaceFileModule.forFeature([]), registered, ExternalModule.forRoot()] })",
+          "@Module({ imports: [ConfigModule, FileModule, FileModule.forFeature([]), registered, ExternalModule.forRoot()] })",
           "export class ProjectModule { static forRoot() { return ProjectModule; } }",
         ].join("\n"),
       );

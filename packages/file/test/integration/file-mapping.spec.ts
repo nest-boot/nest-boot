@@ -1,14 +1,14 @@
-import { MikroORM, ref } from "@mikro-orm/pglite";
+import { MikroORM } from "@mikro-orm/pglite";
 import { Workspace } from "@nest-boot/auth";
 
 import {
   createFileMapping,
-  FileReference,
   FileStatus,
+  FileUsage,
   WorkspaceFile,
 } from "../../src/index.js";
 
-it("keeps a stable schema and rejects references when no owners are registered", async () => {
+it("keeps a stable schema and reports no usage when no attachments are registered", async () => {
   const orm = await MikroORM.init({
     dbName: "memory://",
     ...createFileMapping([], { user: false }),
@@ -28,13 +28,10 @@ it("keeps a stable schema and rejects references when no owners are registered",
     });
     await em.flush();
 
-    const reference = new FileReference();
-    reference.setOwner(workspace);
-    reference.file = ref(file);
-    await expect(em.persist(reference).flush()).rejects.toMatchObject({
-      code: "23514",
-      constraint: "file_reference_owner_type_check",
-    });
+    expect(await em.count(FileUsage)).toBe(0);
+    expect((await em.fork().findOneOrFail(WorkspaceFile, file.id)).isUsed).toBe(
+      false,
+    );
   } finally {
     await orm.close(true);
   }

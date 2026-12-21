@@ -135,32 +135,32 @@ NODE_ENV=production pnpm start
 
 ### 工程工具与基础原语
 
-| 包名                         | 文档入口                            | 核心职责                                                                        |
-| ---------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
-| `@nest-boot/vite` | [Vite](/docs/vite) | Nest 服务端热重载、API 与 CLI 生产构建 |
-| `@nest-boot/tanstack-start` | [TanStack Start](/docs/tanstack-start) | 可选的 React 前端、服务端渲染和 Server Functions |
-| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)     | ESLint v9 flat config 预设（`app`、`library`、`base`）及领域与类型同步规则 |
-| `@nest-boot/tsconfig`        | [工程规范与预设](/docs/tooling)     | 面向应用与库的 TypeScript 6 `NodeNext` 原生 ESM 共享配置                        |
-| `@nest-boot/common`          | [通用基础原语](/docs/common)        | `@Public()`、单例核心 `ConfigurableModuleBuilder` 与 `createDynamicController`  |
-| `@nest-boot/config`          | [环境配置](/docs/config)            | 原生 `.env` 文件加载与 `ConfigService` |
-| `@nest-boot/request-context` | [请求上下文](/docs/request-context) | 贯通 HTTP、GraphQL、队列、定时任务、CLI 与 REPL 的 `AsyncLocalStorage` 上下文   |
-| `@nest-boot/repl`            | [REPL](/docs/repl)                  | 在独立进程内启动带请求上下文的 Nest 交互式会话                                  |
-| `@nest-boot/middleware` | [中间件编排](/docs/middleware) | HTTP 中间件顺序与路由匹配 |
+| 包名                         | 文档入口                               | 核心职责                                                                       |
+| ---------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
+| `@nest-boot/vite`            | [Vite](/docs/vite)                     | Nest 服务端热重载、API 与 CLI 生产构建                                         |
+| `@nest-boot/tanstack-start`  | [TanStack Start](/docs/tanstack-start) | 可选的 React 前端、服务端渲染和 Server Functions                               |
+| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)        | ESLint v9 flat config 预设（`app`、`library`、`base`）及领域与类型同步规则     |
+| `@nest-boot/tsconfig`        | [工程规范与预设](/docs/tooling)        | 面向应用与库的 TypeScript 6 `NodeNext` 原生 ESM 共享配置                       |
+| `@nest-boot/common`          | [通用基础原语](/docs/common)           | `@Public()`、单例核心 `ConfigurableModuleBuilder` 与 `createDynamicController` |
+| `@nest-boot/config`          | [环境配置](/docs/config)               | 原生 `.env` 文件加载与 `ConfigService`                                         |
+| `@nest-boot/request-context` | [请求上下文](/docs/request-context)    | 贯通 HTTP、GraphQL、队列、定时任务、CLI 与 REPL 的 `AsyncLocalStorage` 上下文  |
+| `@nest-boot/repl`            | [REPL](/docs/repl)                     | 在独立进程内启动带请求上下文的 Nest 交互式会话                                 |
+| `@nest-boot/middleware`      | [中间件编排](/docs/middleware)         | HTTP 中间件顺序与路由匹配                                                      |
 
 ### 数据持久化与 GraphQL API
 
-| 包名                            | 文档入口                                                    | 核心职责                                                                                               |
-| ------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `@nest-boot/database`           | [数据库持久化](/docs/database)                              | MikroORM 7.2、UUIDv7 `BaseEntity`、`EntityRepository`、PostgreSQL RLS、实体 Mixin 与 `nb database` CLI |
-| `@nest-boot/database-crypt`     | [数据库持久化](/docs/database#encrypted-properties)         | 基于 AES-256-GCM 的 `@EncryptedProperty()` 透明列加密                                                  |
-| `@nest-boot/validator`          | [数据校验](/docs/validator)                                 | Zod v4 DTO 校验（`@ZodField`、`@ZodObject`、`ZodPartialType`、`toZodSchema`）                          |
-| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                                    | GraphQL Yoga Code-First GraphQL、字段默认成本、错误转换与动态 Resolver                                 |
-| `@nest-boot/graphql-connection` | [GraphQL 游标分页](/docs/graphql-connection)                | `snake_case` `ConnectionBuilder` 游标分页、MongoDB 风格过滤、搜索语法与独立有界 `Count`                |
-| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql) | 查询成本预算与漏桶限流（支持内存与 Redis 驱动）                                                      |
-| `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)                  | 自动将 GraphQL 操作元数据（`id`、`name`、`type`）绑定至请求日志                                        |
-| `@nest-boot/custom-view` | [自定义视图](/docs/custom-view) | 保存并复用查询筛选条件与排序 |
-| `@nest-boot/custom-field`       | [动态自定义字段](/docs/custom-field)                        | 工作区级动态自定义字段（16 种类型）、角色读写子集规则与事务内 JSONB 校验                               |
-| `@nest-boot/file`               | [文件存储与引用](/docs/file)                                | S3 直传暂存、`FileReference` 引用追踪、JWT 签名下载重定向与 Markdown 图片动态签名                      |
+| 包名                            | 文档入口                                            | 核心职责                                                                                               |
+| ------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `@nest-boot/database`           | [数据库持久化](/docs/database)                      | MikroORM 7.2、UUIDv7 `BaseEntity`、`EntityRepository`、PostgreSQL RLS、实体 Mixin 与 `nb database` CLI |
+| `@nest-boot/database-crypt`     | [数据库持久化](/docs/database#encrypted-properties) | 基于 AES-256-GCM 的 `@EncryptedProperty()` 透明列加密                                                  |
+| `@nest-boot/validator`          | [数据校验](/docs/validator)                         | Zod v4 DTO 校验（`@ZodField`、`@ZodObject`、`ZodPartialType`、`toZodSchema`）                          |
+| `@nest-boot/graphql`            | [GraphQL](/docs/graphql)                            | GraphQL Yoga Code-First GraphQL、字段默认成本、错误转换与动态 Resolver                                 |
+| `@nest-boot/graphql-connection` | [GraphQL 游标分页](/docs/graphql-connection)        | `snake_case` `ConnectionBuilder` 游标分页、MongoDB 风格过滤、搜索语法与独立有界 `Count`                |
+| `@nest-boot/graphql-rate-limit` | [GraphQL](/docs/graphql)                            | 查询成本预算与漏桶限流（支持内存与 Redis 驱动）                                                        |
+| `@nest-boot/graphql-logger`     | [GraphQL](/docs/graphql#operation-logging)          | 自动将 GraphQL 操作元数据（`id`、`name`、`type`）绑定至请求日志                                        |
+| `@nest-boot/custom-view`        | [自定义视图](/docs/custom-view)                     | 保存并复用查询筛选条件与排序                                                                           |
+| `@nest-boot/custom-field`       | [动态自定义字段](/docs/custom-field)                | 工作区级动态自定义字段（16 种类型）、角色读写子集规则与事务内 JSONB 校验                               |
+| `@nest-boot/file`               | [文件存储与引用](/docs/file)                        | S3 直传暂存、`FileUsage` 引用统计、JWT 签名下载重定向与 Markdown 图片动态签名                          |
 
 ### 身份认证与安全
 
@@ -173,14 +173,14 @@ NODE_ENV=production pnpm start
 
 ### 异步队列、定时调度与 AI
 
-| 包名                     | 文档入口                                                          | 核心职责                                                                                          |
-| ------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `@nest-boot/queue`       | [消息队列](/docs/queue)                                           | 基于 BullMQ 6 与 Zod `dataSchema` 的强类型队列、`@Processor(JobClass)` 与 `nb queue start`        |
-| `@nest-boot/job-history` | [任务历史](/docs/job-history) | 异步任务历史落库与 `JobHistoryModule.forFeature()` 个人/工作区/系统级 GraphQL 查询                |
-| `@nest-boot/schedule`    | [定时任务](/docs/schedule)                                        | 基于 BullMQ 的分布式 `@Cron`、`@Interval` 与 `@Schedule` 调度器                                   |
-| `@nest-boot/redis`       | [Redis 客户端](/docs/redis)                                       | 支持 `REDIS_URL` 解析、健康检查探针与优雅关闭的共享 `ioredis` 客户端                              |
-| `@nest-boot/mastra`      | [Mastra AI](/docs/mastra)                                         | 支持依赖注入的 `BaseAgent`、`BaseTool`、`BaseStep`、`BaseWorkflow`、`@MastraAuthorize` 与流式对话 |
-| `@nest-boot/mastra-mcp` | [工作区 MCP](/docs/mastra#工作区-mcp) | 通过带认证的 Streamable HTTP 接口开放指定的 Mastra 工具。 |
+| 包名                     | 文档入口                              | 核心职责                                                                                          |
+| ------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `@nest-boot/queue`       | [消息队列](/docs/queue)               | 基于 BullMQ 6 与 Zod `dataSchema` 的强类型队列、`@Processor(JobClass)` 与 `nb queue start`        |
+| `@nest-boot/job-history` | [任务历史](/docs/job-history)         | 异步任务历史落库与 `JobHistoryModule.forFeature()` 个人/工作区/系统级 GraphQL 查询                |
+| `@nest-boot/schedule`    | [定时任务](/docs/schedule)            | 基于 BullMQ 的分布式 `@Cron`、`@Interval` 与 `@Schedule` 调度器                                   |
+| `@nest-boot/redis`       | [Redis 客户端](/docs/redis)           | 支持 `REDIS_URL` 解析、健康检查探针与优雅关闭的共享 `ioredis` 客户端                              |
+| `@nest-boot/mastra`      | [Mastra AI](/docs/mastra)             | 支持依赖注入的 `BaseAgent`、`BaseTool`、`BaseStep`、`BaseWorkflow`、`@MastraAuthorize` 与流式对话 |
+| `@nest-boot/mastra-mcp`  | [工作区 MCP](/docs/mastra#工作区-mcp) | 通过带认证的 Streamable HTTP 接口开放指定的 Mastra 工具。                                         |
 
 ### CLI、可观测性与交付组件
 

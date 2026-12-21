@@ -209,21 +209,9 @@ export class FileLifecycleService {
       return;
     }
     const cutoff = new Date(Date.now() - 60_000);
-    let cursor: string | undefined;
-    for (;;) {
-      const files: Pick<File, "id">[] = await this.fileRepository.find(
-        {
-          $and: [
-            importable,
-            {
-              updatedAt: { $lt: cutoff },
-              ...(cursor && { id: { $gt: cursor } }),
-            },
-          ],
-        },
-        { fields: ["id"], filters, orderBy: { id: "asc" }, limit: 100 },
-      );
-      for (const { id } of files) {
+    await this.forEachFileId(
+      { $and: [importable, { updatedAt: { $lt: cutoff } }] },
+      async (id) => {
         const job = await this.importFileJob.enqueue(id);
         if ((await job.getState()) === "failed") {
           await this.fileRepository.nativeUpdate(
@@ -232,12 +220,23 @@ export class FileLifecycleService {
             { filters },
           );
         }
-      }
-      if (files.length < 100) {
-        return;
-      }
-      cursor = files.at(-1)?.id;
-    }
+      },
+    );
+  }
+
+  private async forEachFileId(
+    where: FilterQuery<File>,
+    visit: (id: string) => Promise<void>,
+  ): Promise<void> {
+    await this.fileRepository.chunkById(
+      where,
+      { fields: ["id"], filters, limit: 100, disableIdentityMap: true },
+      async (files) => {
+        for (const { id } of files) {
+          await visit(id);
+        }
+      },
+    );
   }
 
   /**
@@ -249,12 +248,8 @@ export class FileLifecycleService {
       return;
     }
     const where = File.purgeCriteria(new Date(Date.now() - 86_400_000), scopes);
-    const files = await this.fileRepository.find(where, {
-      fields: ["id"],
-      filters,
-    });
     const failures: unknown[] = [];
-    for (const { id } of files) {
+    await this.forEachFileId(where, async (id) => {
       try {
         await this.em.transactional(
           async () => {
@@ -277,7 +272,7 @@ export class FileLifecycleService {
       } catch (error) {
         failures.push(error);
       }
-    }
+    });
     if (failures.length) {
       throw new AggregateError(failures, "Could not clean up deleted files");
     }
@@ -299,7 +294,7 @@ export class FileLifecycleService {
     if (!scopes) {
       return null;
     }
-    const ownerCondition: FilterQuery<File> =
+    const ownerCondition =
       scopes.user && scopes.workspace
         ? { $or: [{ user: { $ne: null } }, { workspace: { $ne: null } }] }
         : scopes.user

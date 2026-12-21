@@ -1,6 +1,6 @@
 ---
 title: "文件存储 (File)"
-description: "使用 @nest-boot/file 管理基于 PostgreSQL 与 S3 的用户及工作区文件、浏览器直传 S3 暂存上传、FileReference 引用追踪、JWT 下载重定向与 Markdown 内嵌图片。"
+description: "使用 @nest-boot/file 管理基于 PostgreSQL 与 S3 的用户及工作区文件、浏览器直传 S3 暂存上传、业务附件追踪、JWT 下载重定向与 Markdown 内嵌图片。"
 ---
 
 使用 `@nest-boot/file` 管理用户和工作区文件。PostgreSQL 保存文件元数据和引用，S3 兼容存储保存文件内容。
@@ -23,7 +23,7 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 ## 模块配置与环境变量
 
 - 在 `AppModule` 中调用一次 `FileModule.forRoot()` 或 `FileModule.forRootAsync()`。业务模块可以直接导入 `FileModule` 来注入 `FileService`。
-- 在拥有文件引用的业务模块中调用 `UserFileModule.forFeature([UserOwner])` 或 `WorkspaceFileModule.forFeature([WorkspaceOwner])`，启用对应作用域并注入其服务。没有宿主实体的模块可直接导入对应的作用域模块。
+- 在业务模块中调用 `FileModule.forFeature([CommentFile])` 注册具体的关联实体，同时启用对应的作用域和服务。仅使用服务时直接导入 `UserFileModule` 或 `WorkspaceFileModule`。
 
 ```typescript title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -89,7 +89,7 @@ export class AppModule {}
 | `redirect`                    | `useFactory` 返回值 | 公开下载地址和令牌有效期。默认使用根相对地址，有效期 1 天。              |
 | `queue`                       | `useFactory` 返回值 | Redis 连接和队列前缀。默认复用 `QueueModule` 的配置。                    |
 
-### CASL 权限配置与宿主实体注册
+### CASL 权限配置与附件注册
 
 在 [`AuthModule`](/docs/auth/authorization) 的 `buildAbility` 工厂中为 `WorkspaceFile`（及按需使用的 `UserFile`）授予 CASL 权限：
 
@@ -117,46 +117,23 @@ export function registerFileAbilities(
 
 ```typescript title="src/app/comment/comment.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
-import { FileModule, WorkspaceFileModule } from "@nest-boot/file";
+import { FileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
-import { Comment } from "./entities/comment.entity.js";
+import { CommentFile } from "./entities/comment-file.entity.js";
 import { CommentRepository } from "./repositories/comment.repository.js";
 import { CommentResolver } from "./resolvers/comment.resolver.js";
 import { CommentService } from "./services/comment.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule,
-    FileModule,
-    WorkspaceFileModule.forFeature([Comment]),
-  ],
+  imports: [DatabaseModule, FileModule, FileModule.forFeature([CommentFile])],
   providers: [CommentRepository, CommentService, CommentResolver],
   exports: [CommentService],
 })
 export class CommentModule {}
 ```
 
-`WorkspaceFileModule.forFeature([Comment])` 会在 `file_reference` 表上注册带 `ON DELETE CASCADE` 的生成外键。要公开 `Comment.files(first: 20)`，在带 `@ObjectType()` 的实体上继承 `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))`。用户作用域实体使用 `mixinUserFileReferences(mixinUser(BaseEntity))`。两个 mixin 均由 `@nest-boot/file` 导出。
-
-将文件引用 mixin 放在普通基类和纯 ORM mixin 的外层。如果文件引用 mixin 和具体 GraphQL 类型之间有普通基类，在 `@ObjectType({ implements: ... })` 中显式声明对应的 `HasWorkspaceFileReferences` 或 `HasUserFileReferences` 接口。
-
-直接用 `GraphQLSchemaFactory.create()` 生成 SDL 时，将对应作用域的 `WorkspaceFileReferenceOwnerResolver` 或 `UserFileReferenceOwnerResolver` 加入 resolver 列表，以包含分页参数。
-
-### 升级未注册文件引用所有者的数据库
-
-未注册引用所有者时，可以独立保存文件，数据库会拒绝向 `file_reference` 写入任何记录。旧版使用 `CHECK (false)`，MikroORM 对比实际数据库结构时可能漏掉这条约束。
-
-如果数据库中的 `file_reference_owner_type_check` 仍为 `CHECK (false)`，且应用仍未注册任何引用所有者，请在迁移中一次性替换该约束。如果生成的迁移只包含添加约束的语句，请将该语句替换为以下 SQL。
-
-```sql
-ALTER TABLE "file_reference"
-  DROP CONSTRAINT "file_reference_owner_type_check",
-  ADD CONSTRAINT "file_reference_owner_type_check"
-    CHECK ("owner_type" = ANY ('{}'::text[]));
-```
-
-表名和列名以实际映射为准。新数据库和约束中已列出引用所有者的数据库可跳过此步骤。迁移后运行 `nb database schema update --dump`，确认差异中不再出现该约束。
+注册 `CommentFile` 会将其纳入文件引用统计。业务模块负责定义 `CommentFile.comment` 和查询附件的 GraphQL 字段。
 
 ## 文件上传与导入流程
 
@@ -234,70 +211,60 @@ ALTER TABLE "file_reference"
 
 ## 引用关系追踪、查询与删除
 
-### 在写事务内同步引用（`replaceFileReferences`）
+### 单个和多个附件
 
-当业务宿主实体创建或更新关联附件时，请在 `this.em.transactional(async (em) => { ... })` 事务回调内部调用 `await replaceFileReferences(em, owner, fileIds)`。该函数会先 flush 待定实体变更，再对 `(ownerType, owner.id)` 下的现有 `FileReference` 行做差量对比，原子化删除已解绑引用并插入新增引用：
+业务模块定义宿主关联。`mixinWorkspaceFile(BaseEntity)` 提供 `workspace` 和 `file`，个人文件使用 `mixinUserFile(BaseEntity)` 搭配 `@UserManyToOne`。关联记录有独立的主键和时间戳，宿主保留自己的主键类型。
 
-```typescript title="src/app/comment/services/comment.service.ts"
-import { EntityManager, LockMode } from "@mikro-orm/core";
-import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
-import { replaceFileReferences } from "@nest-boot/file";
-import { Injectable } from "@nestjs/common";
+```ts
+import type { Ref } from "@mikro-orm/core";
+import { Entity, Unique } from "@mikro-orm/decorators/legacy";
+import { mixinWorkspace, WorkspaceManyToOne } from "@nest-boot/auth";
+import { BaseEntity, mixinPosition } from "@nest-boot/database";
+import { FileModule, mixinWorkspaceFile } from "@nest-boot/file";
 
-import { Comment } from "../entities/comment.entity.js";
-import { CommentRepository } from "../repositories/comment.repository.js";
+@Entity()
+class Post extends mixinWorkspace(BaseEntity) {}
 
-@Injectable()
-export class CommentService {
-  constructor(
-    private readonly em: EntityManager,
-    private readonly commentRepository: CommentRepository,
-  ) {}
-
-  @PreAuthorize("create", Comment)
-  async create(
-    workspace: Workspace,
-    body: string,
-    attachmentFileIds: readonly string[],
-  ): Promise<Comment> {
-    return await this.em.transactional(async (em) => {
-      const comment = this.commentRepository.create({
-        workspace: workspace.id,
-        body,
-      });
-      authorize("create", comment);
-      em.persist(comment);
-      await replaceFileReferences(em, comment, attachmentFileIds);
-      await em.flush();
-      return comment;
-    });
-  }
-
-  @PreAuthorize("update", Comment)
-  async updateAttachments(
-    workspace: Workspace,
-    commentId: string,
-    attachmentFileIds: readonly string[],
-  ): Promise<Comment> {
-    return await this.em.transactional(async (em) => {
-      const comment = await this.commentRepository.findOneOrFail(
-        { id: commentId, workspace: workspace.id },
-        { lockMode: LockMode.PESSIMISTIC_WRITE },
-      );
-      authorize("update", comment);
-      await replaceFileReferences(em, comment, attachmentFileIds);
-      await em.flush();
-      return comment;
-    });
-  }
+@Entity()
+@Unique({ properties: ["post"] })
+class PostCover extends mixinWorkspaceFile(BaseEntity) {
+  @WorkspaceManyToOne(() => Post, { deleteRule: "cascade" })
+  post!: Ref<Post>;
 }
+
+@Entity()
+@Unique({ properties: ["post", "file"] })
+class PostImage extends mixinPosition(mixinWorkspaceFile(BaseEntity)) {
+  @WorkspaceManyToOne(() => Post, { deleteRule: "cascade" })
+  post!: Ref<Post>;
+}
+
+export const postFiles = FileModule.forFeature([PostCover, PostImage]);
 ```
 
-- **级联清理机制**：物理删除宿主实体（`em.remove(comment)`）时，PostgreSQL `ON DELETE CASCADE` 会自动清理其 `file_reference` 行；而处于软删除或归档回收站状态的宿主实体会保留其引用，确保恢复记录时附件完好无损。
+将 `postFiles` 加入业务模块的 `imports`。唯一约束让每篇文章最多拥有一张封面，图库中的每个文件只能出现一次。创建有序图片时传入 `position`。复合外键保证文章和文件属于同一工作区。硬删除通过外键级联删除关联记录，软删除保留关联。
+
+写入前先校验宿主和文件的访问权限。编辑时在事务中锁定宿主，用业务仓库查询已有记录，删除失效的关联并创建缺少的关联。项目管理示例将这一步放在 `FileMarkdownService.sync` 中。省略 Markdown 字段时保留原关联，清空正文时移除全部关联。业务模块决定何时更新宿主的时间戳。
+
+独立使用 MikroORM 时，注册业务实体并使用 `createFileMapping([PostCover, PostImage])` 返回的 `entities` 和 `discovery`。变更注册后生成迁移。
+
+解绑或删除业务宿主只会移除对应的引用。即使引用数降为零，文件仍保留在文件库中。使用 `deleteWorkspaceFile` 或 `deleteUserFile` 主动删除文件。
+
+### 批量查询引用次数
+
+`FileUsage` 是只读的 MikroORM 虚拟实体，查询时用 `UNION ALL` 汇总已注册的关联表并按 `file_id` 分组，无需创建数据库视图。每张表都有以 `file_id` 开头的索引。查询结果遵循调用者的 RLS 策略。没有可见引用的文件按零次计算。
+
+```ts
+import { FileUsage } from "@nest-boot/file";
+
+const rows = await em.find(FileUsage, { fileId: { $in: ids } });
+const counts = new Map(rows.map((row) => [row.fileId, row.referenceCount]));
+const totals = ids.map((id) => counts.get(id) ?? 0);
+```
 
 ### 查询 `files`、`isUsed` 与删除文件
 
-- **宿主附件分页查询**：直接查询 `comment { files(first: 20) { edges { node { id filename mimeType byteSize status url } } } }`。
+- 项目管理示例通过 `HasWorkspaceFileReferences` 和业务层的 `FileMarkdownResolver` 提供 `comment { files(first: 20) { edges { node { id } } } }`。
 - **引用状态筛选（`used` 与 `isUsed`）**：每个 `WorkspaceFile` 与 `UserFile` 均暴露 `isUsed: Boolean!`，且支持通过 `currentWorkspace { files(first: 30, used: false) { ... } }` 按是否被业务实体引用（`used: true | false`）筛选文件库。
 - **删除文件（`deleteWorkspaceFile` / `deleteUserFile`）**：将文件状态标记为 `FileStatus.DELETING` 并清空 `originalSource`。处于 `DELETING` 状态的文件会立即被默认 `activeFile` 过滤器从 `file`、`files`、宿主附件列表及 `isUsed` 统计中隐藏，随后由后台任务从 S3 与数据库中物理清除。
 
@@ -314,64 +281,36 @@ Project Manager 的 Nest 下载路由 `/files/` 与 [TanStack Start](/docs/tanst
 1. **写入时（在 `em.transactional` 事务内）**：
    - 若 `await this.fileService.isTemporaryFile(imageUrl)` 为 `true`，拒绝尚未通过 `createWorkspaceFile` 转正的 `tmp/` 临时链接。
    - 调用 `this.fileService.parseFileUrl(imageUrl)` 提取规范化存储键（自动剥离域名、`/files/` 前缀、`?token=...` 与 `#file=...`）。
-   - 校验当前工作区内的 `WorkspaceFile`：将有效图片重写为不带令牌的规范化地址 `${this.fileService.getFileUrl(storageKey)}#file=${fileId}`（若图片已被他人并发删除，则优雅重写为返回 HTTP `404` 的 `this.fileService.missingFileUrl`，即 `/files/404`），并将提取出的全部 `fileIds` 传给 `await replaceFileReferences(em, owner, fileIds)`。
+   - 校验当前工作区内的图片，将地址统一为不带令牌的 `this.fileService.getFileUrl(storageKey)`，缺失的图片使用 `this.fileService.missingFileUrl`。项目管理示例在同一事务中调用 `await this.fileMarkdownService.sync(comment, content.fileIds)`。
 2. **读取时（`@ResolveField` + `FileRedirectController`）**：
-   - 在 `@ResolveField(() => String, { nullable: true })` 中校验调用方拥有 `can("read", WorkspaceFile)` 权限后，将正文中匹配的 `/files/<key>#file=<id>` 动态替换为 `await this.workspaceFileService.signWorkspaceFileUrl(fileId)`。
+   - 在 `@ResolveField` 中校验工作区和读取权限，调用示例项目的 `FileMarkdownService.sign`，根据存储键批量查找文件并重新签名。
    - 当浏览器请求 `<img src="/files/files/...?token=..." />` 时，`FileRedirectController`（`GET /files/*key`，默认 `@Public()`）会附加 `Cache-Control: no-store` 与 `X-Content-Type-Options: nosniff` 响应头，使用 `APP_SECRET` / `APP_URL` 校验 24 小时 JWT，并返回 `302 Found` 重定向至剩余有效期一致的 S3 预签名 `GetObject` URL（对于 HTML、SVG 等非安全内联预览 MIME 类型会自动强制设置 `Content-Disposition: attachment` 以防 XSS）。
 
 ```typescript title="src/app/comment/resolvers/comment.resolver.ts"
 import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
-import {
-  FileService,
-  WorkspaceFile,
-  WorkspaceFileService,
-} from "@nest-boot/file";
+import { WorkspaceFile } from "@nest-boot/file";
 import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+
+import { FileMarkdownService } from "@/app/file-markdown/services/file-markdown.service.js";
 
 import { Comment } from "../entities/comment.entity.js";
 
-const FILE_FRAGMENT_URL_PATTERN =
-  /(\/files\/[^\s)"#?]+)(?:\?[^\s)"#]*)?#file=([0-9a-f-]{36})/gi;
-
 @Resolver(() => Comment)
 export class CommentResolver {
-  constructor(
-    private readonly fileService: FileService,
-    private readonly workspaceFileService: WorkspaceFileService,
-  ) {}
+  constructor(private readonly fileMarkdownService: FileMarkdownService) {}
 
   @ResolveField(() => String, {
-    description:
-      "Markdown comment body with dynamically signed 24-hour workspace image URLs.",
+    description: "Comment Markdown with signed image URLs.",
   })
   async body(
     @Parent() comment: Comment,
     @AuthWorkspace() workspace: Workspace | null,
   ): Promise<string> {
-    if (
-      workspace?.id !== comment.workspace.id ||
-      !can("read", Comment) ||
-      !can("read", WorkspaceFile)
-    ) {
-      return comment.body;
-    }
-
-    const matches = [...comment.body.matchAll(FILE_FRAGMENT_URL_PATTERN)];
-    if (matches.length === 0) {
-      return comment.body;
-    }
-
-    let signedBody = comment.body;
-    for (const [fullMatch, rawPath, fileId] of matches) {
-      if (!this.fileService.parseFileUrl(rawPath)) {
-        continue;
-      }
-      const signedUrl =
-        (await this.workspaceFileService.signWorkspaceFileUrl(fileId)) ??
-        this.fileService.missingFileUrl;
-      signedBody = signedBody.replace(fullMatch, signedUrl);
-    }
-    return signedBody;
+    return workspace?.id === comment.workspace.id &&
+      can("read", Comment) &&
+      can("read", WorkspaceFile)
+      ? await this.fileMarkdownService.sign(comment.body)
+      : comment.body;
   }
 }
 ```

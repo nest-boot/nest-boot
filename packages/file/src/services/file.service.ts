@@ -1,11 +1,6 @@
 import { basename } from "node:path";
 
-import {
-  EntityManager,
-  type FilterQuery,
-  LockMode,
-  wrap,
-} from "@mikro-orm/core";
+import { EntityManager, type FilterQuery, LockMode } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { ApiKey, authorize, getAuthAbility, User } from "@nest-boot/auth";
 import { type IdOrEntity, nullOnInvalidId } from "@nest-boot/database";
@@ -32,7 +27,6 @@ import type { BaseFileFieldsInput } from "../inputs/base-file-fields.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
 import { FileRepository } from "../repositories/file.repository.js";
-import { FileReferenceRepository } from "../repositories/file-reference.repository.js";
 import { filenameSchema } from "../schemas/filename.schema.js";
 import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import { FileLifecycleService } from "./file-lifecycle.service.js";
@@ -58,7 +52,6 @@ function invalidFileId(error: unknown): never {
 export class FileService {
   constructor(
     private readonly fileRepository: FileRepository,
-    private readonly fileReferenceRepository: FileReferenceRepository,
     private readonly fileLinkService: FileLinkService,
     private readonly fileLifecycleService: FileLifecycleService,
     private readonly fileStorageService: FileStorageService,
@@ -112,23 +105,10 @@ export class FileService {
     },
     args: ConnectionArgsInterface<NoInfer<TFile>> & { used?: boolean },
     where: ScopedFileWhere<NoInfer<TFile>> = {},
-    { owner, lockMode }: FileListOptions = {},
+    { lockMode }: FileListOptions = {},
   ): Promise<ConnectionResult<TFile>> {
     const { used, ...connectionArgs } = args;
-    if (owner) {
-      authorize("read", owner);
-    }
     const manager = this.requireAuthenticatedManager() as SqlEntityManager;
-    const references = owner
-      ? this.fileReferenceRepository
-          .createQueryBuilder()
-          .select("file")
-          .where({
-            ownerType: wrap(owner, true).__meta.tableName,
-            ownerId: owner.id,
-          })
-          .toRaw()
-      : undefined;
     const page = await new ConnectionManager(manager).find(
       config.connection,
       {
@@ -144,10 +124,7 @@ export class FileService {
           $and: [
             config.scopeWhere,
             where,
-            {
-              ...(used == null ? {} : { isUsed: used }),
-              ...(references && { id: { $in: references } }),
-            },
+            ...(used != null ? [{ isUsed: used }] : []),
           ],
         },
       },

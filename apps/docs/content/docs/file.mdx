@@ -1,6 +1,6 @@
 ---
 title: "File"
-description: "Manage database-backed user and workspace files, direct-to-S3 staged uploads, FileReference ownership tracking, JWT download redirects, and Markdown images with @nest-boot/file."
+description: "Manage database-backed user and workspace files, direct-to-S3 staged uploads, domain attachment tracking, JWT download redirects, and Markdown images with @nest-boot/file."
 ---
 
 `@nest-boot/file` manages user and workspace files. PostgreSQL stores metadata and references, and S3-compatible storage holds the file contents.
@@ -23,7 +23,7 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 ## Configuration & Environment Variables
 
 - Configure `FileModule.forRoot()` or `FileModule.forRootAsync()` once in `AppModule`. Feature modules can import `FileModule` to inject `FileService`.
-- Register file reference owners with `UserFileModule.forFeature([UserOwner])` or `WorkspaceFileModule.forFeature([WorkspaceOwner])`. This enables the scope and makes its service injectable. Modules without owners can import the scope module directly.
+- Register reference entities with `FileModule.forFeature([CommentFile])`. This enables the corresponding scope and service. Service-only consumers can import `UserFileModule` or `WorkspaceFileModule` directly.
 
 ```typescript title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -89,7 +89,7 @@ When `s3` options are omitted from `FileModule.forRoot`, `@nest-boot/file` resol
 | `redirect`                    | `useFactory` result | Public URL and token lifetime. Defaults to root-relative URLs and a 1-day expiry.                             |
 | `queue`                       | `useFactory` result | Redis connection and queue prefix. Defaults to the shared `QueueModule` configuration.                        |
 
-### CASL Authorization & Reference Owners
+### CASL Authorization & Attachments
 
 Grant CASL abilities on `WorkspaceFile` (and/or `UserFile`) inside your [`AuthModule`](/docs/auth/authorization) `buildAbility` callback:
 
@@ -117,46 +117,23 @@ For example, register file references for workspace comments.
 
 ```typescript title="src/app/comment/comment.module.ts"
 import { DatabaseModule } from "@nest-boot/database";
-import { FileModule, WorkspaceFileModule } from "@nest-boot/file";
+import { FileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
-import { Comment } from "./entities/comment.entity.js";
+import { CommentFile } from "./entities/comment-file.entity.js";
 import { CommentRepository } from "./repositories/comment.repository.js";
 import { CommentResolver } from "./resolvers/comment.resolver.js";
 import { CommentService } from "./services/comment.service.js";
 
 @Module({
-  imports: [
-    DatabaseModule,
-    FileModule,
-    WorkspaceFileModule.forFeature([Comment]),
-  ],
+  imports: [DatabaseModule, FileModule, FileModule.forFeature([CommentFile])],
   providers: [CommentRepository, CommentService, CommentResolver],
   exports: [CommentService],
 })
 export class CommentModule {}
 ```
 
-`WorkspaceFileModule.forFeature([Comment])` registers the generated foreign key on `file_reference` (`ON DELETE CASCADE`). To expose `Comment.files(first: 20)`, extend `mixinWorkspaceFileReferences(mixinWorkspace(BaseEntity))` on the `@ObjectType()` entity. Use `mixinUserFileReferences(mixinUser(BaseEntity))` for a user-scoped owner. Both mixins are exported by `@nest-boot/file`.
-
-Place the file mixin above plain base classes and ORM-only mixins. If a plain base class separates it from the concrete GraphQL type, declare the corresponding `HasWorkspaceFileReferences` or `HasUserFileReferences` interface in `@ObjectType({ implements: ... })`.
-
-When generating SDL directly with `GraphQLSchemaFactory.create()`, include `WorkspaceFileReferenceOwnerResolver` or `UserFileReferenceOwnerResolver` for the file scopes in that schema to include the pagination arguments.
-
-### Upgrading a database with no registered reference owners
-
-Without registered owners, you can store standalone files. The database rejects all rows in `file_reference`. Older schemas used `CHECK (false)`, which MikroORM could miss when comparing the live schema.
-
-If your database still has `file_reference_owner_type_check` defined as `CHECK (false)` and you still have no owners, replace the constraint once in a migration. If the generated migration only adds the constraint, replace that statement with the following SQL.
-
-```sql
-ALTER TABLE "file_reference"
-  DROP CONSTRAINT "file_reference_owner_type_check",
-  ADD CONSTRAINT "file_reference_owner_type_check"
-    CHECK ("owner_type" = ANY ('{}'::text[]));
-```
-
-Use your mapped table and column names. Skip this step for new databases and constraints that already list registered owners. After applying the migration, run `nb database schema update --dump` to verify that the constraint no longer appears in the diff.
+Registering `CommentFile` includes it in file usage queries. The business module defines `CommentFile.comment` and the GraphQL field for reading attachments.
 
 ## Upload & Ingestion Flows
 
@@ -234,70 +211,60 @@ Backend services can create `READY` files directly from Node.js streams, buffers
 
 ## Tracking References, Querying & Deletion
 
-### Synchronizing Owner References (`replaceFileReferences`)
+### Single and multiple attachments
 
-Whenever an owner entity creates or updates its attached file IDs, call `await replaceFileReferences(em, owner, fileIds)` **inside** `this.em.transactional(async (em) => { ... })`. `replaceFileReferences` flushes pending entity changes, diffs existing `FileReference` rows for `(ownerType, owner.id)`, removes detached references, and inserts newly attached ones atomically:
+The business module defines the relationship. `mixinWorkspaceFile(BaseEntity)` supplies `workspace` and `file`. For personal files, pair `mixinUserFile(BaseEntity)` with `@UserManyToOne`. Each link has its own ID and timestamps. The business record keeps its native ID type.
 
-```typescript title="src/app/comment/services/comment.service.ts"
-import { EntityManager, LockMode } from "@mikro-orm/core";
-import { authorize, PreAuthorize, type Workspace } from "@nest-boot/auth";
-import { replaceFileReferences } from "@nest-boot/file";
-import { Injectable } from "@nestjs/common";
+```ts
+import type { Ref } from "@mikro-orm/core";
+import { Entity, Unique } from "@mikro-orm/decorators/legacy";
+import { mixinWorkspace, WorkspaceManyToOne } from "@nest-boot/auth";
+import { BaseEntity, mixinPosition } from "@nest-boot/database";
+import { FileModule, mixinWorkspaceFile } from "@nest-boot/file";
 
-import { Comment } from "../entities/comment.entity.js";
-import { CommentRepository } from "../repositories/comment.repository.js";
+@Entity()
+class Post extends mixinWorkspace(BaseEntity) {}
 
-@Injectable()
-export class CommentService {
-  constructor(
-    private readonly em: EntityManager,
-    private readonly commentRepository: CommentRepository,
-  ) {}
-
-  @PreAuthorize("create", Comment)
-  async create(
-    workspace: Workspace,
-    body: string,
-    attachmentFileIds: readonly string[],
-  ): Promise<Comment> {
-    return await this.em.transactional(async (em) => {
-      const comment = this.commentRepository.create({
-        workspace: workspace.id,
-        body,
-      });
-      authorize("create", comment);
-      em.persist(comment);
-      await replaceFileReferences(em, comment, attachmentFileIds);
-      await em.flush();
-      return comment;
-    });
-  }
-
-  @PreAuthorize("update", Comment)
-  async updateAttachments(
-    workspace: Workspace,
-    commentId: string,
-    attachmentFileIds: readonly string[],
-  ): Promise<Comment> {
-    return await this.em.transactional(async (em) => {
-      const comment = await this.commentRepository.findOneOrFail(
-        { id: commentId, workspace: workspace.id },
-        { lockMode: LockMode.PESSIMISTIC_WRITE },
-      );
-      authorize("update", comment);
-      await replaceFileReferences(em, comment, attachmentFileIds);
-      await em.flush();
-      return comment;
-    });
-  }
+@Entity()
+@Unique({ properties: ["post"] })
+class PostCover extends mixinWorkspaceFile(BaseEntity) {
+  @WorkspaceManyToOne(() => Post, { deleteRule: "cascade" })
+  post!: Ref<Post>;
 }
+
+@Entity()
+@Unique({ properties: ["post", "file"] })
+class PostImage extends mixinPosition(mixinWorkspaceFile(BaseEntity)) {
+  @WorkspaceManyToOne(() => Post, { deleteRule: "cascade" })
+  post!: Ref<Post>;
+}
+
+export const postFiles = FileModule.forFeature([PostCover, PostImage]);
 ```
 
-- **Cascade behavior**: Hard-deleting an owner row (`em.remove(comment)`) cascades via PostgreSQL `ON DELETE CASCADE` to its `file_reference` rows automatically. Soft-deleted or archived owners keep their `FileReference` rows intact so restoring them preserves all attachments.
+Import `postFiles` in the domain module. The unique constraint allows one cover per post and one link per distinct image. Supply a position when creating ordered images. The scoped foreign keys enforce a shared workspace. Hard deletion cascades through the declared foreign keys. Soft deletion keeps the links.
+
+Authorize the record and files before writing. In a transaction, lock the record when editing, then use the business repository to load its links, remove obsolete rows and create missing rows. The project manager example uses `FileMarkdownService.sync` for this step. Omitted Markdown leaves the links intact. Clearing the Markdown removes all its links. The domain decides when to update the record’s timestamp.
+
+For standalone MikroORM, register your business entities alongside the `entities` and `discovery` returned by `createFileMapping([PostCover, PostImage])`. Generate a migration whenever registrations change.
+
+Detaching a file or deleting its business record removes the corresponding links. The file stays in the library even when its reference count reaches zero. Use `deleteWorkspaceFile` or `deleteUserFile` to delete it explicitly.
+
+### Batch reference counts
+
+`FileUsage` is a read-only MikroORM virtual entity. Each query groups the `UNION ALL` of registered tables by `file_id` under the caller’s RLS policies. Each table has an index starting with `file_id`. No database view is required. Use zero for IDs without visible references.
+
+```ts
+import { FileUsage } from "@nest-boot/file";
+
+const rows = await em.find(FileUsage, { fileId: { $in: ids } });
+const counts = new Map(rows.map((row) => [row.fileId, row.referenceCount]));
+const totals = ids.map((id) => counts.get(id) ?? 0);
+```
 
 ### Querying `files`, `isUsed` & Deleting Files
 
-- **Owner attachments**: Query `comment { files(first: 20) { edges { node { id filename mimeType byteSize status url } } } }`.
+- The project manager implements `HasWorkspaceFileReferences` and provides `comment { files(first: 20) { edges { node { id } } } }` through its own `FileMarkdownResolver`.
 - **Reference filtering (`used` & `isUsed`)**: Every `WorkspaceFile` and `UserFile` exposes `isUsed: Boolean!`, and `currentWorkspace { files(first: 30, used: false) { ... } }` filters specifically for referenced (`used: true`) or unreferenced (`used: false`) files.
 - **Deletion (`deleteWorkspaceFile` / `deleteUserFile`)**: Marks the record `FileStatus.DELETING` and clears `originalSource`. Rows in `DELETING` status are immediately excluded from `file`, `files`, owner attachment connections, and `isUsed` counts while awaiting background S3 object deletion.
 
@@ -314,64 +281,36 @@ Never store expiring `?token=...` query parameters inside database Markdown colu
 1. **On write (inside `em.transactional`)**:
    - Reject unpromoted staging URLs where `await this.fileService.isTemporaryFile(imageUrl)` is `true`.
    - Extract the storage key with `this.fileService.parseFileUrl(imageUrl)` (which strips origin, `/files/` prefix, `?token=...`, and `#file=...`).
-   - Verify the matching `WorkspaceFile` in the current workspace: rewrite active files to canonical unsigned `${this.fileService.getFileUrl(storageKey)}#file=${fileId}` (or rewrite concurrently deleted files to `this.fileService.missingFileUrl`, which serves `/files/404`), and pass collected `fileIds` to `await replaceFileReferences(em, owner, fileIds)`.
+   - Verify workspace images and save unsigned paths from `this.fileService.getFileUrl(storageKey)`. Use `this.fileService.missingFileUrl` for missing images. In the example, call `await this.fileMarkdownService.sync(comment, content.fileIds)` inside the same transaction.
 2. **On read (`@ResolveField` + `FileRedirectController`)**:
-   - In `@ResolveField(() => String, { nullable: true })`, check `can("read", WorkspaceFile)` and replace each canonical `/files/<key>#file=<id>` image link with `await this.workspaceFileService.signWorkspaceFileUrl(fileId)`.
+   - In `@ResolveField`, check the workspace and read permissions. The example’s `FileMarkdownService.sign` looks up files in batches by storage key and signs their URLs.
    - When the browser loads `<img src="/files/files/...?token=..." />`, `FileRedirectController` (`GET /files/*key`, `@Public()`) responds with `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, verifies the 24-hour JWT against `APP_SECRET` / `APP_URL`, and issues a `302 Found` redirect to a matching-TTL presigned S3 `GetObject` URL (forcing `Content-Disposition: attachment` automatically for non-previewable MIME types such as HTML or SVG).
 
 ```typescript title="src/app/comment/resolvers/comment.resolver.ts"
 import { AuthWorkspace, can, type Workspace } from "@nest-boot/auth";
-import {
-  FileService,
-  WorkspaceFile,
-  WorkspaceFileService,
-} from "@nest-boot/file";
+import { WorkspaceFile } from "@nest-boot/file";
 import { Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+
+import { FileMarkdownService } from "@/app/file-markdown/services/file-markdown.service.js";
 
 import { Comment } from "../entities/comment.entity.js";
 
-const FILE_FRAGMENT_URL_PATTERN =
-  /(\/files\/[^\s)"#?]+)(?:\?[^\s)"#]*)?#file=([0-9a-f-]{36})/gi;
-
 @Resolver(() => Comment)
 export class CommentResolver {
-  constructor(
-    private readonly fileService: FileService,
-    private readonly workspaceFileService: WorkspaceFileService,
-  ) {}
+  constructor(private readonly fileMarkdownService: FileMarkdownService) {}
 
   @ResolveField(() => String, {
-    description:
-      "Markdown comment body with dynamically signed 24-hour workspace image URLs.",
+    description: "Comment Markdown with signed image URLs.",
   })
   async body(
     @Parent() comment: Comment,
     @AuthWorkspace() workspace: Workspace | null,
   ): Promise<string> {
-    if (
-      workspace?.id !== comment.workspace.id ||
-      !can("read", Comment) ||
-      !can("read", WorkspaceFile)
-    ) {
-      return comment.body;
-    }
-
-    const matches = [...comment.body.matchAll(FILE_FRAGMENT_URL_PATTERN)];
-    if (matches.length === 0) {
-      return comment.body;
-    }
-
-    let signedBody = comment.body;
-    for (const [fullMatch, rawPath, fileId] of matches) {
-      if (!this.fileService.parseFileUrl(rawPath)) {
-        continue;
-      }
-      const signedUrl =
-        (await this.workspaceFileService.signWorkspaceFileUrl(fileId)) ??
-        this.fileService.missingFileUrl;
-      signedBody = signedBody.replace(fullMatch, signedUrl);
-    }
-    return signedBody;
+    return workspace?.id === comment.workspace.id &&
+      can("read", Comment) &&
+      can("read", WorkspaceFile)
+      ? await this.fileMarkdownService.sign(comment.body)
+      : comment.body;
   }
 }
 ```

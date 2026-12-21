@@ -32,7 +32,7 @@ describe('Files (e2e)', () => {
         [fileId, workspace.id, fileId],
       );
       const attach = {
-        text: "insert into file_reference (id, file_id, workspace_id, owner_type, owner_id) values ($1, $2, $3, 'issue', $4)",
+        text: 'insert into issue_files (id, file_id, workspace_id, issue_id) values ($1, $2, $3, $4)',
         values: [
           uuidv7(),
           fileId,
@@ -96,7 +96,7 @@ describe('Files (e2e)', () => {
         ]);
         expect(hardDelete.rowCount).toBe(0);
         const { rows } = await first.query(
-          "select status = 'deleting' as pending, exists (select 1 from file_reference where file_id = $1) as used from file where id = $1",
+          "select status = 'deleting' as pending, exists (select 1 from issue_files where file_id = $1) as used from file where id = $1",
           [fileId],
         );
         expect(rows).toEqual([{ pending: true, used: referenceFirst }]);

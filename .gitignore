@@ -222,6 +222,7 @@ out
 # StrykerJS
 .stryker-tmp/
 packages/*/reports/
+examples/project-manager/reports/
 
 # Turborepo
 .turbo

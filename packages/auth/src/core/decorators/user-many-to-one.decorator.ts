@@ -4,8 +4,8 @@ import { type BaseEntity, TenantManyToOne } from "@nest-boot/database";
 import type { UserManyToOneOptions } from "../types/user-many-to-one-options.type.js";
 
 /**
- * Declares a user-scoped composite `ManyToOne` relation (`ref: true`)
- * sharing `user_id` so PostgreSQL enforces same-user referential integrity.
+ * Maps a single-column Ref and enforces scope with a composite foreign key
+ * sharing `user_id`.
  * @param entity - Target `BaseEntity` constructor thunk.
  * @param options - Optional relation overrides.
  * @returns Property decorator applying `@TenantManyToOne` for `user_id`.

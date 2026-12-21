@@ -6,6 +6,12 @@ import type { HasPosition } from "../interfaces/has-position.interface.js";
 import type { MixinPositionOptions } from "../interfaces/mixin-position-options.interface.js";
 import { assertAbstractBaseEntity } from "./assert-abstract-base-entity.util.js";
 
+// The generated class inherits static members (e.g. file scope metadata).
+type Positioned<TBase extends EntityCtor<BaseEntity>> = EntityCtor<
+  InstanceType<TBase> & HasPosition
+> &
+  Omit<TBase, "prototype">;
+
 const mixinCache = new WeakMap<EntityCtor<BaseEntity>, EntityCtor<object>>();
 let mixinSequence = 0;
 
@@ -18,14 +24,14 @@ let mixinSequence = 0;
 export function mixinPosition<TBase extends EntityCtor<BaseEntity>>(
   base: TBase,
   options?: MixinPositionOptions,
-): EntityCtor<InstanceType<TBase> & HasPosition> {
+): Positioned<TBase> {
   assertAbstractBaseEntity(base, "mixinPosition");
 
   const hasDecorators = (options?.decorators?.length ?? 0) > 0;
   if (!hasDecorators) {
     const cached = mixinCache.get(base);
     if (cached) {
-      return cached as EntityCtor<InstanceType<TBase> & HasPosition>;
+      return cached as Positioned<TBase>;
     }
   }
 
@@ -49,7 +55,7 @@ export function mixinPosition<TBase extends EntityCtor<BaseEntity>>(
     decorator(schema.class.prototype as object, "position");
   }
 
-  const created = schema.class as EntityCtor<InstanceType<TBase> & HasPosition>;
+  const created = schema.class as Positioned<TBase>;
   if (!hasDecorators) {
     mixinCache.set(base, created);
   }

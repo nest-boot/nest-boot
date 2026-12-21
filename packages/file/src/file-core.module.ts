@@ -1,4 +1,3 @@
-import type { EntityCtor } from "@mikro-orm/core";
 import { AuthModule } from "@nest-boot/auth";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
 import {
@@ -16,14 +15,13 @@ import { DiscoveryModule, DiscoveryService } from "@nestjs/core";
 import { fileStatusEnum } from "./enums/file-status.enum.js";
 import {
   BASE_MODULE_OPTIONS_TOKEN,
-  FILE_REFERENCE_OWNERS,
+  FILE_ATTACHMENT_ENTITIES,
   MODULE_OPTIONS_TOKEN,
 } from "./file.constants.js";
 import { ImportFileJob } from "./jobs/import-file.job.js";
 import { ImportFileProcessor } from "./processors/import-file.processor.js";
 import { FileQueue } from "./queues/file.queue.js";
 import { FileRepository } from "./repositories/file.repository.js";
-import { FileReferenceRepository } from "./repositories/file-reference.repository.js";
 import { FileRetentionScheduler } from "./schedulers/file-retention.scheduler.js";
 import { FileService } from "./services/file.service.js";
 import { FileLifecycleService } from "./services/file-lifecycle.service.js";
@@ -34,7 +32,7 @@ import { FileStorageClientService } from "./services/file-storage-client.service
 import { FileTemporaryUploadService } from "./services/file-temporary-upload.service.js";
 import { UserFileService } from "./services/user-file.service.js";
 import { WorkspaceFileService } from "./services/workspace-file.service.js";
-import type { FileReferenceOwner } from "./types/file-reference-owner.type.js";
+import type { FileAttachmentEntity } from "./types/file-attachment-entity.type.js";
 import { createManagedFileMapping } from "./utils/create-managed-file-mapping.util.js";
 import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
 
@@ -68,14 +66,13 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
         if (!user && !workspace) {
           return { entities: [] };
         }
-        const owners = providers
-          .filter((provider) => provider.token === FILE_REFERENCE_OWNERS)
+        const references = providers
+          .filter((provider) => provider.token === FILE_ATTACHMENT_ENTITIES)
           .flatMap(
-            (provider) =>
-              provider.instance as readonly EntityCtor<FileReferenceOwner>[],
+            (provider) => provider.instance as readonly FileAttachmentEntity[],
           );
         return {
-          ...createManagedFileMapping(owners, { user, workspace }),
+          ...createManagedFileMapping(references, { user, workspace }),
           primaryKey: options?.primaryKey,
         };
       },
@@ -83,7 +80,6 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
   ],
   providers: [
     FileRepository,
-    FileReferenceRepository,
     {
       provide: MODULE_OPTIONS_TOKEN,
       inject: [

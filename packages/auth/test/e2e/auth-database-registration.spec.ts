@@ -109,13 +109,15 @@ it.each([
       await orm.em.execute("create role anonymous nologin");
       await orm.schema.create();
       const em = orm.em.fork();
-      expect(orm.getMetadata(Task).properties.project.columnTypes).toEqual([
-        "uuid",
-        type,
-      ]);
-      expect(orm.getMetadata(Task).properties.project.ownColumns).toEqual([
-        "project_id",
-      ]);
+      const task = orm.getMetadata(Task);
+      expect(task.properties.project.columnTypes).toEqual(["uuid"]);
+      expect(task.properties.project.ownColumns).toEqual(["project_id"]);
+      expect(
+        task.props.find((prop) => prop.mapToPk && prop.hidden),
+      ).toMatchObject({
+        columnTypes: ["uuid", type],
+        fieldNames: ["project_id", "workspace_id"],
+      });
       const first = em.create(Workspace, { name: "First" });
       const second = em.create(Workspace, { name: "Second" });
       await em.flush();

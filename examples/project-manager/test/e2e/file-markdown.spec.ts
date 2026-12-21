@@ -287,7 +287,7 @@ describe('File Markdown (e2e)', () => {
     ]);
     await expect(
       scopedEm.execute(
-        "insert into file_reference (id, file_id, workspace_id, owner_type, owner_id) values (?, ?, ?, 'issue', ?)",
+        'insert into issue_files (id, file_id, workspace_id, issue_id) values (?, ?, ?, ?)',
         [uuidv7(), standaloneId, workspace.id, issueId],
       ),
     ).rejects.toThrow(/row.level security/i);
@@ -314,14 +314,22 @@ describe('File Markdown (e2e)', () => {
     const commentId = comment.body.data.createComment.id as string;
     expect(
       await ctx.migrationOrm.em.execute(
-        'select owner_type, owner_id::text as owner_id from file_reference where file_id = ? order by owner_type',
-        [fileId],
+        `select 'comment' as owner_type, comment_id as owner_id from comment_files where file_id = ?
+        union all select 'issue', issue_id from issue_files where file_id = ? order by owner_type`,
+        [fileId, fileId],
       ),
     ).toEqual([
       { owner_type: 'comment', owner_id: commentId },
       { owner_type: 'issue', owner_id: issueId },
     ]);
 
+    const issueLinks = () =>
+      ctx.migrationOrm.em.execute(
+        'select id, file_id from issue_files where issue_id = ?',
+        [issueId],
+      );
+    const original = await issueLinks();
+    expect(original).toEqual([{ id: expect.any(String), file_id: fileId }]);
     const updateDescription =
       'mutation ($id: ID!, $description: String!) { updateIssue(id: $id, input: { description: $description }) { id } }';
     expectNoGraphQLErrors(
@@ -379,6 +387,7 @@ describe('File Markdown (e2e)', () => {
         variables: { id: issueId, description: managedDescription },
       }),
     );
+    expect(await issueLinks()).toEqual(original);
     expectNoGraphQLErrors(
       await gql(deleteMutation, {
         ...scope,
@@ -559,12 +568,13 @@ describe('File Markdown (e2e)', () => {
             [workspace.id],
           );
           await em.execute(
-            `insert into file_reference (id, owner_type, owner_id, file_id, workspace_id)
-             values (?, 'issue', ?, ?, ?)`,
+            `insert into issue_files (id, issue_id, file_id, workspace_id) values (?, ?, ?, ?)`,
             [uuidv7(), ownerId, targetFileId, workspace.id],
           );
         }),
-      ).rejects.toMatchObject({ code: '42501' });
+      ).rejects.toMatchObject({
+        code: ownerId === otherIssueId ? '23503' : '42501',
+      });
     }
     expectNoGraphQLErrors(
       await gql(
@@ -584,6 +594,15 @@ describe('File Markdown (e2e)', () => {
           variables: { id: otherIssueId, permanent },
         }),
       );
+      // A hard delete cascades through both the issue and its comments immediately.
+      expect(
+        await ctx.migrationOrm.em.execute(
+          `select count(*)::integer as reference_count from (
+             select file_id from issue_files union all select file_id from comment_files
+           ) refs where file_id = ? group by file_id`,
+          [otherFileId],
+        ),
+      ).toEqual(permanent ? [] : [{ reference_count: 2 }]);
       const usage = await gql(fileQuery, {
         ...otherScope,
         variables: { id: otherFileId },
@@ -666,8 +685,8 @@ describe('File Markdown (e2e)', () => {
       .expect(302);
     const remainingReferences = () =>
       ctx.migrationOrm.em.execute(
-        'select id from file_reference where file_id = ?',
-        [fileId],
+        'select id from issue_files where file_id = ? union all select id from comment_files where file_id = ?',
+        [fileId, fileId],
       );
     expect(await remainingReferences()).toHaveLength(2);
     expect((await fetch(redirect.headers.location)).status).toBe(200);
