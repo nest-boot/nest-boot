@@ -1,5 +1,5 @@
 ---
-"@nest-boot/auth": minor
+"@nest-boot/auth": major
 "@nest-boot/mastra-mcp": patch
 ---
 
