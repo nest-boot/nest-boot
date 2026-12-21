@@ -28,11 +28,11 @@
     {
       "id": 3,
       "prompt": "How do we initialize PostgreSQL roles for RLS in a brand-new Nest Boot v8 project and ensure unauthenticated HTTP requests fail closed before AuthMiddleware runs?",
-      "expected_output": "Runs nb database migration init to create Migration00000000000000 (anonymous and authenticated roles) and configures DatabaseModuleOptions.session with createSessionContext returning role 'anonymous' and empty app.auth.* variables for HTTP contexts.",
+      "expected_output": "Runs nb database migration init to create the anonymous and authenticated roles and explains how AuthModule initializes anonymous HTTP sessions before the database fork.",
       "files": [],
       "expectations": [
         "Runs nb database migration init to generate Migration00000000000000 with anonymous and authenticated roles",
-        "Configures session: createSessionContext on DatabaseModule.forRoot / forRootAsync returning role: 'anonymous' and empty app.auth.* variables when RequestContext.current().type === 'http'",
+        "Explains that AuthModule uses DatabaseSession before the database middleware to supply the anonymous role and empty identity variables automatically for HTTP contexts",
         "Explains that table owners/BYPASSRLS bypass RLS unless session role switching is active, requiring E2E tests under restricted roles"
       ]
     }

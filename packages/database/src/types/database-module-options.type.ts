@@ -21,9 +21,9 @@ export type DatabaseModuleOptions = Omit<
   /** Register migration classes through DatabaseModule.forFeature(). */
   migrations?: Omit<MigrationsOptions, "migrationsList">;
   /**
-   * Creates the native database session for each request-scoped EntityManager.
+   * Contributes to the initial session alongside DatabaseSession middleware.
    * Runs synchronously inside RequestContext, before authentication middleware.
-   * Return undefined to leave the fork without an explicit session override.
+   * Return undefined to contribute nothing. Duplicate roles or variable names throw.
    */
   session?: () => ForkOptions["session"];
 

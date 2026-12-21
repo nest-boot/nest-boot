@@ -215,7 +215,7 @@ export function createClientAbility(rules: GraphQLAbilityRule[]): MongoAbility {
 
 ### 会话变量类型与限制性策略
 
-`createSessionContext()` 和 `AuthMiddleware` 使用空字符串表示未设置的变量。先用 `nullif` 将空字符串转为 `NULL`，再用 `primaryKeySql` 提供的目标主键类型转换。
+`AuthModule` 使用空字符串表示未设置的变量。先用 `nullif` 将空字符串转为 `NULL`，再用 `primaryKeySql` 提供的目标主键类型转换。
 
 当工作区内的某张表需要更细粒度的行级可见性（例如公开任务与仅创建者本人可见的私有草稿）时，可在 `mixinWorkspace(BaseEntity)` 生成的宽松（Permissive）租户策略之上叠加 `type: "restrictive"` 限制性策略（与租户策略按 `AND` 求交集）：
 
@@ -291,7 +291,7 @@ export class Issue extends mixinWorkspace(BaseEntity) {
 
 ## 后台队列消费者与 CLI 命令的 RLS 作用域隔离
 
-异步队列处理器（`@nest-boot/queue`）与 CLI 命令（`@nest-boot/command`）在各自独立的根 `RequestContext` 中运行，不携带 HTTP Cookie 或 Bearer 令牌（此时 `createSessionContext` 返回 `undefined`）。
+异步队列处理器（`@nest-boot/queue`）与 CLI 命令（`@nest-boot/command`）在各自独立的根 `RequestContext` 中运行，不携带 HTTP Cookie 或 Bearer 令牌。
 
 若希望后台任务同样在严格的 PostgreSQL RLS 租户隔离下执行，且不污染父级上下文的 `EntityManager`：
 

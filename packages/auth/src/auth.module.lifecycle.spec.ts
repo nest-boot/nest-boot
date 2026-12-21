@@ -4,6 +4,7 @@ import { MiddlewareManager } from "@nest-boot/middleware";
 import {
   RequestContext,
   RequestContextMiddleware,
+  RequestContextMiddlewareManager,
 } from "@nest-boot/request-context";
 import { Test } from "@nestjs/testing";
 
@@ -71,6 +72,7 @@ async function createAuthModule(
   const moduleRef = await Test.createTestingModule({
     providers: [
       AuthCoreModule,
+      RequestContextMiddlewareManager,
       {
         provide: AUTH_TOKEN,
         useValue: auth,

@@ -27,6 +27,7 @@ import {
 } from "./database.constants.js";
 import { DatabaseHealthIndicator } from "./database.health-indicator.js";
 import { DatabaseFeatureRegistry } from "./database-feature.registry.js";
+import { DatabaseSession } from "./database-session.js";
 import type { DatabaseModuleOptions } from "./types/database-module-options.type.js";
 import { closeDatabaseConnection } from "./utils/close-database-connection.util.js";
 import { resolveDatabaseOptions } from "./utils/resolve-database-options.util.js";
@@ -122,11 +123,12 @@ export class DatabaseCoreModule implements OnApplicationShutdown {
     options: DatabaseModuleOptions,
   ) {
     requestContextMiddlewareManager.use("database", (ctx, next) => {
+      const session = DatabaseSession.forFork(options.session?.());
       ctx.set(
         EntityManager,
         orm.em.fork({
           useContext: true,
-          ...(options.session ? { session: options.session() } : {}),
+          ...(session || options.session ? { session } : {}),
         }),
       );
       return next();

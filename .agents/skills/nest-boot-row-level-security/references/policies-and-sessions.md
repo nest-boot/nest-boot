@@ -1,30 +1,10 @@
 # RLS Policies, Mixins, Child Contexts & Verification
 
-## 1. Fail-Closed HTTP Session Factory
+## 1. Initial HTTP database session
 
-Initialize HTTP request forks as `anonymous` so unauthenticated endpoints or early queries never accidentally run as the privileged migration connection role:
+`AuthModule` registers `"auth-session"` before `"database"`. The first HTTP fork uses `anonymous` and empty `app.auth.*` and `app.selected.workspace.id` settings. Auth owns those values even when a workspace header or cookie is present. Authentication and revocation preserve unrelated application variables.
 
-```ts
-import type { ForkOptions } from "@mikro-orm/core";
-import { RequestContext } from "@nest-boot/request-context";
-
-export function createSessionContext(): ForkOptions["session"] {
-  if (RequestContext.current().type !== "http") {
-    return undefined;
-  }
-  return {
-    role: "anonymous",
-    variables: {
-      "app.auth.user.id": "",
-      "app.auth.workspace_member.id": "",
-      "app.auth.workspace.id": "",
-      "app.selected.workspace.id": "",
-    },
-  };
-}
-```
-
-Pass `session: createSessionContext` in `DatabaseModule.forRootAsync({ driver: PostgreSqlDriver, useFactory: () => ({ session: createSessionContext }) })`.
+Register middleware with `{ before: ["database"] }` to contribute variables through `DatabaseSession.setVariables()`. Without Auth, set the role with `DatabaseSession.setRole()` or the root `DatabaseModuleOptions.session` factory. Duplicate roles or variable names stop the request. Use `DatabaseSession.get()` to inspect a snapshot of the current scope.
 
 ## 2. Composing Built-In Scope Mixins & Custom Restrictive Policies
 

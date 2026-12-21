@@ -8,7 +8,7 @@ description: Design, migrate, audit, and verify PostgreSQL and PGlite native Row
 ## Establish the database scope
 
 - Run `nb database migration init` once to provision `anonymous` and `authenticated` and their privileges. Test policies under both roles. Owners normally bypass RLS and privileged connection checks alone cannot prove isolation.
-- Set `DatabaseModuleOptions.session` synchronously so HTTP starts as `anonymous` with empty identity variables before Auth runs. Give workers an explicit scope for tenant operations. Only trusted tasks should use the base connection role.
+- `AuthModule` starts HTTP forks as `anonymous` with empty identity variables. Add independent variables with `DatabaseSession.setVariables()` in root context middleware ordered `before: ["database"]`. Give workers an explicit scope for tenant operations. Only trusted tasks should use the base connection role.
 - Before changing identity, finish reads and commit writes. Auth replaces the request manager, so reload entities through injected repositories. For scoped tasks, bind `em.fork({ session })` inside a child `RequestContext.run()` before opening the transaction. This supplies database visibility only. CASL still needs its own identity.
 - Execute raw SQL through the repository's `SqlEntityManager.execute()`. Direct connection calls bypass session settings.
 
