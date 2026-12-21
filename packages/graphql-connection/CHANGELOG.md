@@ -1,3 +1,21 @@
+## 8.6.0
+
+### Minor Changes
+
+- 2b41762: Accept any string ID in repository lookups, chunk boundaries and GraphQL connection cursors. DataLoader now matches keys exactly, preserving case. Pass IDs in the format returned by the database, such as lowercase UUIDs. The repository sends strings unchanged in a plain `$in` query. A string rejected by the database can fail the entire batch and abort an active transaction.
+
+### Patch Changes
+
+- 7e4463c: Add an inclusive cursor range bound alongside the strict tie-breaking predicate for non-null cursors on root-table scalar sort fields (`NOT NULL` columns in both directions, and nullable root columns when the effective SQL order places `NULL` values first) so PostgreSQL B-tree indexes can seek directly to the cursor boundary on deep pages. Validate cursor payloads against the sort field's scalar type and nullability metadata before querying the database.
+- Updated dependencies [2b41762]
+- Updated dependencies [a45635f]
+- Updated dependencies [2b41762]
+- Updated dependencies [06a7f8e]
+- Updated dependencies [f81f802]
+- Updated dependencies [ece8127]
+- Updated dependencies [a45635f]
+  - @nest-boot/database@8.10.0
+
 ## 8.5.0
 
 ### Minor Changes
