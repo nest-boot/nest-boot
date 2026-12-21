@@ -13,6 +13,7 @@ description: "在 Redis 和 BullMQ 上定义、投递和消费类型安全的后
 
 ```bash
 pnpm add @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context zod
+pnpm add -D vite@^8.3.8
 ```
 
 `@nest-boot/queue` 会安装 BullMQ，并导出 `UnrecoverableError` 以及 `JobProgress`、`JobState` 和 `JobSchedulerTemplateOptions` 类型。仅当应用代码直接导入 `bullmq` 时，才需要在应用中显式安装它。
@@ -185,6 +186,8 @@ export class EmailSubmissionService {
 
 启动 HTTP 服务只会初始化 `BaseQueue` 实例、`QueueEvents` 监听器与健康检查指标，**不会**自动启动 BullMQ `Worker` 消费者。请通过 [`@nest-boot/command`](/docs/command) CLI 入口文件（`src/cli.ts`）在独立进程中运行 Worker：
 
+开发时，`nb` 使用应用安装的 Vite 加载 `src/cli.ts`。采用 [`nestBoot()`](/docs/vite) 的应用执行 `pnpm build` 时会同时生成 `dist/cli.js`，生产环境直接用 Node.js 启动独立的 Worker 进程。
+
 ```ts title="src/cli.ts"
 import { CommandFactory } from "@nest-boot/command";
 
@@ -203,7 +206,7 @@ pnpm exec nb queue start
 pnpm exec nb queue start --queue email
 
 # 生产环境编译产物启动
-node dist/cli.js queue start --queue email
+NODE_ENV=production node dist/cli.js queue start --queue email
 ```
 
 如果传入了未注册的 `--queue` 队列名，或所选队列没有任何匹配的 `@Processor` 提供者，`QueueStartCommand` 会立即报错退出以尽早暴露部署配置错误。收到 `SIGINT` 或 `SIGTERM` 信号时，`QueueManager` 会停止拉取新任务，并在优雅等待执行中的任务完成后关闭连接。

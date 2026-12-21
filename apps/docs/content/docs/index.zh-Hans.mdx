@@ -21,7 +21,7 @@ Nest Boot v8 提供构建 API、后台任务和全栈应用的 NestJS 模块。�
 
 ### 1. 安装应用依赖与构建工具
 
-所需的插件版本尚未发布到 npm 时，请按 [Vite 指南](/docs/vite) 使用本地包。
+在应用根目录安装运行时依赖和开发工具。[Vite 插件](/docs/vite) 负责开发和构建，生产环境只需 Node.js 和应用的运行时依赖。
 
 ```bash
 pnpm add @nestjs/common@^12.6.0 @nestjs/core@^12.6.0 @nestjs/platform-express@^12.6.0 express@5 reflect-metadata rxjs \

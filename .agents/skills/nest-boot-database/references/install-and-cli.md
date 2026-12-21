@@ -9,6 +9,7 @@ pnpm add @nest-boot/database @nest-boot/command @nest-boot/config @nest-boot/gra
   @nest-boot/middleware @nest-boot/request-context \
   @mikro-orm/core @mikro-orm/decorators @mikro-orm/nestjs \
   @mikro-orm/sql @mikro-orm/postgresql graphql
+pnpm add -D vite@^8.3.8
 ```
 
 ## Module Registration
@@ -24,7 +25,7 @@ Slow queries (at least `slowQueryThreshold`, default 500 ms) emit `Slow query` a
 
 Built-in defaults include `dataloader: DataloaderType.ALL`, `entityRepository: EntityRepository`, `findOneOrFailHandler` throwing NestJS `NotFoundException`, `timezone: "UTC"`, `metadataProvider: MetadataProvider`, `metadataCache: { enabled: false }` (required when using RLS `policies` callbacks), `autoLoadEntities: true`, and `healthCheck: true`.
 
-When customizing root options asynchronously (for example, configuring RLS `session` callbacks), pass `driver` at the top level of `forRootAsync`:
+Pass `driver` at the top level of `forRootAsync`. Its options factory may be async. The optional `session` callback itself runs synchronously for each root context and merges with [feature settings](../../nest-boot-row-level-security/references/policies-and-sessions.md). With Auth, leave the HTTP role and identity settings to `AuthModule`.
 
 ```ts
 import { Module } from "@nestjs/common";

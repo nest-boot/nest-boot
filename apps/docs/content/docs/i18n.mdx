@@ -49,7 +49,7 @@ The server preloads the configured languages and namespaces before synchronous `
 
 ### Locale Resource Files
 
-Store translations in `locales/<language>/<namespace>.json`. The server loads JSON from its working directory at runtime. For Vite, `tsc`, and `nest build`, deploy `locales/` alongside `dist/` and start the HTTP server and CLI from the application root.
+Store translations in `locales/<language>/<namespace>.json`. The server reads JSON from the working directory at runtime. After the [Vite build](/docs/vite), deploy `locales/` alongside `dist/` and start the HTTP server and CLI from the application root.
 
 Project Manager uses Vite dynamic imports to load the same resources by route in the browser. Only store public messages in the shared directory because matching files are included in the browser build.
 

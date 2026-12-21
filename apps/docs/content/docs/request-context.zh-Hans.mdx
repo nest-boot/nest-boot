@@ -88,10 +88,10 @@ export class AuditContextService {
     return RequestContext.getOrSet("auditMemo", new Map<string, string>());
   }
 
-  async runAnonymously<T>(work: () => Promise<T>): Promise<T> {
+  async withUserHidden<T>(work: () => Promise<T>): Promise<T> {
     return await RequestContext.run(async (childCtx) => {
       childCtx.set(IMPERSONATION_REASON, "system-redaction-preview");
-      // 在当前子作用域内屏蔽继承的 User，而不修改父级 HTTP 上下文
+      // 仅屏蔽 User 的读取。数据库角色和 CASL 权限保持不变。
       childCtx.delete(User);
       const preview = await work();
 
@@ -187,9 +187,8 @@ export class CatalogSyncService {
 
 管理器在每次注册时重新排序，尚未注册的目标会在注册后生效。多个中间件都可以执行时，优先执行先注册的中间件。引入循环的注册会立即抛出异常，原有顺序和处理器保持不变。
 
-<Callout type="info" title="在 database 中间件之后执行">
-  `@nest-boot/database` 使用名称 `"database"` 注册创建请求级 `EntityManager`
-  的中间件。需要访问该实例时，请设置 `{ after: ["database"] }`。
+<Callout type="info" title="数据库中间件的执行顺序">
+  在应用中注册 `DatabaseModule`，它会提供名为 `"database"` 的中间件。添加初始会话变量时，在 `{ before: ["database"] }` 中间件调用 `next()` 前使用 [`DatabaseSession.setVariables()`](/docs/database)。读取请求级 `EntityManager` 时，使用 `{ after: ["database"] }`。排序选项不会自动注册目标模块。
 </Callout>
 
 ```ts title="src/app/tenancy/tenancy.module.ts"
@@ -202,12 +201,14 @@ import { Module } from "@nestjs/common";
 
 @Module({ imports: [RequestContextModule] })
 export class TenancyModule {
-  constructor(requestContextMiddlewareManager: RequestContextMiddlewareManager) {
+  constructor(
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
+  ) {
     requestContextMiddlewareManager.use(
       "tenancy-trace",
       async (ctx, next) => {
-        const em = ctx.get(EntityManager);
-        ctx.set("hasDatabaseFork", Boolean(em));
+        const em = ctx.getOrThrow(EntityManager);
+        ctx.set("initialDatabaseRole", em.getSessionContext()?.role ?? null);
         return await next();
       },
       { after: ["database"] },

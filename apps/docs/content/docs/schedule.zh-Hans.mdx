@@ -11,6 +11,7 @@ description: "面向多副本 Nest Boot 应用、基于 BullMQ 的分布式 Cron
 
 ```bash
 pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context zod
+pnpm add -D vite@^8.3.8
 ```
 
 ## 模块配置
@@ -157,6 +158,8 @@ export class DailyEmailScheduler {
 
 启动 HTTP 服务仅负责向 Redis 同步和清理调度定义，**不会**消费 `schedule` 队列。请通过 [`@nest-boot/command`](/docs/command)（`src/cli.ts`）启动队列 Worker 进程以执行定时任务：
 
+开发时，`nb` 使用应用安装的 Vite 加载 `src/cli.ts`。采用 [`nestBoot()`](/docs/vite) 的应用执行 `pnpm build` 时会同时生成 `dist/cli.js`，生产环境直接用 Node.js 启动独立的 Worker 进程。
+
 ```ts title="src/cli.ts"
 import { CommandFactory } from "@nest-boot/command";
 
@@ -173,6 +176,9 @@ pnpm exec nb queue start
 
 # 启动仅消费 schedule 队列的专用 Worker
 pnpm exec nb queue start --queue schedule
+
+# 生产环境
+NODE_ENV=production node dist/cli.js queue start --queue schedule
 ```
 
 如需查询调度器投递的业务任务的执行进度，见[任务历史](/docs/job-history)。

@@ -91,13 +91,15 @@ export class AppModule {}
 
 ## 2. Authorization Decorators & Imperative Checks
 
+`middleware.includeRoutes` and `middleware.excludeRoutes` control identity resolution. The initial anonymous database session and global guard still apply on excluded routes. The guard accepts sessions, API keys and OAuth grants. Use `@Public()` to permit anonymous access.
+
 | API                                                            | Stage & When to Use                                                                                                                                       |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@Public()`                                                    | Marks a Controller route or GraphQL `@Query`/`@Mutation` accessible without a 401 session/API key (`AuthAbility` still builds anonymous rules).           |
+| `@Public()`                                                    | Allows anonymous callers while preserving the identity of authenticated callers.                                                                          |
 | `@GuardAuthorize(action, Subject)`                             | NestJS `CanActivate` guard stage (runs before pipes/interceptors; stackable with top-down `AND` semantics).                                               |
 | `@PreAuthorize(action, Subject \| predicate)`                  | Synchronous fast-path wrapper on Service, Resolver (`@Query`, `@Mutation`, `@ResolveField`), or Controller methods; preserves DataLoader batching.        |
 | `authorize(action, entityInstance, field?)`                    | Imperative check inside a Service after loading an entity row; throws `ForbiddenException` when conditional CASL rules reject the instance.               |
-| `can(action, subject, field?)`                                 | Boolean check without throwing (for example, conditionally signing private Markdown file links).                                                          |
+| `can(action, subject, field?)`                                 | Returns a boolean for a prepared ability. A missing ability raises `ForbiddenException`.                                                                  |
 | `getAuthAbility().authorizeUnrestricted(action, SubjectClass)` | Requires an unconditional, non-field-restricted grant on the entire resource type (used for schema-level actions like managing `CustomFieldDefinition`s). |
 | `@PostAuthorize(action \| predicate)`                          | Read-only post-return check (`null`/`undefined` passes through; **never** use on write mutations).                                                        |
 

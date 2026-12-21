@@ -1,6 +1,6 @@
 ---
 name: nest-boot-module-design
-description: Design, scaffold, split, or refactor Nest Boot v8 and NestJS 12 application modules, library packages, CLI entrypoints, environment configuration, and test layouts. Use when setting up ESM/tsconfig/ESLint presets, creating a new domain module under src/app, organizing entities/repositories/services/resolvers/controllers/DTOs/enums/utils, splitting oversized files (over 500 lines), configuring ConfigModule/CommandModule/HealthCheckModule, or organizing unit, integration, and E2E Vitest suites. For cross-layer renames across code, GraphQL, and migrations, use nest-boot-domain-renaming instead.
+description: Design, scaffold, split, or refactor Nest Boot v8 and NestJS 12 application modules, library packages, CLI entrypoints, environment configuration, and test layouts. Use when setting up a Nest Express app with @nest-boot/vite, configuring ESM/tsconfig/ESLint presets, creating a new domain module under src/app, organizing entities/repositories/services/resolvers/controllers/DTOs/enums/utils, splitting oversized files (over 500 lines), configuring ConfigModule/CommandModule/HealthCheckModule, or organizing unit, integration, and E2E Vitest suites. For cross-layer renames across code, GraphQL, and migrations, use nest-boot-domain-renaming instead.
 ---
 
 # Nest Boot module design
@@ -14,7 +14,8 @@ Check the host's package versions, TypeScript and ESLint presets before scaffold
 - Give each domain a module under `src/app/`. Register shared infrastructure once in `AppModule`. Import static modules where their providers are needed. Use `forFeature` for domain contributions and a typed `useFactory` when root options depend on injected services.
 - Keep transport mapping at the entry point. Put authorization and transaction boundaries in the service that owns the operation. When a service grows, split by independent workflows such as ordering and lifecycle. Keep SQL and locking with the entity's repository. Extract pure calculations separately.
 - Use a runtime class for decorated inputs and a shared domain enum for persisted and public values.
-- For a configurable package, let a singleton core own shared state. Use `ConfigurableModuleBuilder` with `.build({})` only when empty options are valid. Register pre-route middleware in the module constructor so it precedes route initialization.
+- For a configurable package, let a singleton core own shared state. Use `ConfigurableModuleBuilder` with `.build({})` only when empty options are valid. Register middleware in the module constructor.
+- Order HTTP middleware by class and request-context middleware by unique name using `before` and `after`. Import the target modules because missing targets are ignored.
 
 ## Choose the lifetime of module state
 

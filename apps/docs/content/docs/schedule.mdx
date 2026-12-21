@@ -11,6 +11,7 @@ Install `@nest-boot/schedule` along with `@nest-boot/queue` and its CLI/runtime 
 
 ```bash
 pnpm add @nest-boot/schedule @nest-boot/queue @nest-boot/command @nest-boot/config @nest-boot/health-check @nest-boot/logger @nest-boot/middleware @nest-boot/redis @nest-boot/request-context zod
+pnpm add -D vite@^8.3.8
 ```
 
 ## Module Configuration
@@ -157,6 +158,8 @@ Because `RunScheduleProcessor` is a `@nest-boot/queue` `@Processor(JobClass)` co
 
 Starting your HTTP server synchronizes schedule definitions in Redis, **without** consuming the `schedule` queue. Run a queue worker process via [`@nest-boot/command`](/docs/command) (`src/cli.ts`) so scheduled jobs are executed:
 
+During development, `nb` uses the application’s Vite installation to load `src/cli.ts`. With [`nestBoot()`](/docs/vite), `pnpm build` also emits `dist/cli.js`. Start a separate Node.js worker process in production.
+
 ```ts title="src/cli.ts"
 import { CommandFactory } from "@nest-boot/command";
 
@@ -173,6 +176,9 @@ pnpm exec nb queue start
 
 # Run a dedicated worker consuming only the schedule queue
 pnpm exec nb queue start --queue schedule
+
+# Production
+NODE_ENV=production node dist/cli.js queue start --queue schedule
 ```
 
 To query progress for a business job submitted by a scheduler, see [Job History](/docs/job-history).
