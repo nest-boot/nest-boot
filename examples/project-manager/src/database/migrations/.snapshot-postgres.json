@@ -444,13 +444,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -634,13 +627,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -817,7 +803,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -863,13 +849,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -1162,13 +1141,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -2057,7 +2029,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -2114,13 +2086,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -2270,7 +2235,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -2320,13 +2285,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -2693,13 +2651,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -3600,7 +3551,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3744,13 +3695,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -3937,7 +3881,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -3987,13 +3931,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -4143,7 +4080,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -4192,13 +4129,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -4408,7 +4338,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -4495,13 +4425,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -4683,13 +4606,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -4937,13 +4853,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -5315,13 +5224,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -8059,7 +7961,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -8153,13 +8055,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -8440,13 +8335,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -8588,7 +8476,7 @@
           "length": null,
           "precision": null,
           "scale": null,
-          "default": null,
+          "default": "(NULLIF(current_setting('app.auth.workspace.id'::text, true), ''::text))::uuid",
           "comment": null,
           "collation": null,
           "enumItems": [],
@@ -8637,13 +8525,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -8922,13 +8803,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
@@ -10271,13 +10145,6 @@
           "events": ["update"],
           "forEach": "row",
           "body": "new.\"updated_at\" := statement_timestamp(); return new;"
-        },
-        {
-          "name": "set_workspace",
-          "timing": "before",
-          "events": ["insert"],
-          "forEach": "row",
-          "body": "if new.\"workspace_id\" is null then new.\"workspace_id\" := nullif(current_setting('app.auth.workspace.id', true), '')::uuid; end if; return new;"
         }
       ],
       "foreignKeys": {
