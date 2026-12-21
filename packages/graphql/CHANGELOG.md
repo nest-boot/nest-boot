@@ -1,3 +1,17 @@
+## 8.6.0
+
+### Minor Changes
+
+- eeb4610: Document static enums with `describeEnumType` in the enum file and pass the enum directly to `GraphQLModule.forFeature({ enums: [IssueState] })`. The recommended ESLint rule `nest-boot/graphql-require-describe-enum-type` checks this pattern in TypeScript source.
+  
+  Static configuration objects are no longer accepted. Replace the removed Auth and GraphQL Connection configuration exports with `WorkspaceInvitationStatus`, `WorkspaceMemberStatus`, `WorkspaceMemberType`, `CountPrecision` and `OrderDirection`.
+  
+  Create dynamic enums with `createDynamicEnumType({ name, description, directives })` and share the result across fields and features. Pass only `{ type, values }` to `forFeature`. Plain object references and per-feature enum metadata are no longer accepted. Replace Auth configuration exports such as `userRoleEnum` with the corresponding reference, such as `UserRole`.
+
+### Patch Changes
+
+- 081aa9c: The recommended ESLint rules require a local TypeScript `enum` for direct calls to `describeEnumType`. Replace plain or frozen object maps with enum declarations. Dynamic enums now use Reflect metadata. TypeScript rejects object spreads of dynamic enum references in feature contributions. Share the original `createDynamicEnumType` reference across features and supply `{ type, values }` for every registration.
+
 ## 8.5.0
 
 ### Minor Changes
