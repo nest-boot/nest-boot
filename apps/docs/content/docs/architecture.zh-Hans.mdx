@@ -92,7 +92,7 @@ export class BillingModule {}
 多工作区应用由两层互补机制共同保障租户与权限安全（详见 [CASL 授权与 RLS](/docs/auth/authorization) 与 [数据库持久化](/docs/database)）：
 
 1. **PostgreSQL 行级安全（RLS）作为数据库硬隔离边界**：
-   - `DatabaseModule` 对 `"http"` 请求配置默认拒绝（fail-closed）的 `session` 回调（`role: "anonymous"` 且 `app.auth.*` 会话变量为空串），同时让 CLI 迁移与后台连接保持主数据库角色直至显式 fork。
+   - `AuthModule` 在 `"database"` 中间件之前通过 `DatabaseSession` 将 HTTP 请求的角色设为 `anonymous` 并清空身份变量。CLI 和后台任务的角色由应用自行配置。
    - `AuthMiddleware` 在识别有效会话或 API Key 后切换为 `role: "authenticated"`，并注入 `app.auth.user.id`、`app.auth.workspace.id` 与 `app.auth.workspace_member.id`。
    - 业务实体组合 `mixinWorkspace(BaseEntity)` 与 `@WorkspaceManyToOne(...)`，自动生成原生 PostgreSQL RLS 策略及同工作区复合外键 `(workspace_id, target_id)`。
 2. **服务层 CASL `AuthAbility` 执行细粒度业务鉴权**：

@@ -1,4 +1,5 @@
 export { DatabaseModule } from "./database.module.js";
+export { DatabaseSession } from "./database-session.js";
 export { Repository } from "./decorators/repository.decorator.js";
 export { SearchableProperty } from "./decorators/searchable-property.decorator.js";
 export { TenantManyToOne } from "./decorators/tenant-many-to-one.decorator.js";

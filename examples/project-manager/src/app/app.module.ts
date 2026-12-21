@@ -30,7 +30,6 @@ import { ListCommentsTool } from '@/app/comment/tools/list-comments.tool.js';
 import { UpdateCommentTool } from '@/app/comment/tools/update-comment.tool.js';
 import { authFeatures } from '@/app/common/constants/auth.constants.js';
 import { createAuthOptions } from '@/app/common/utils/create-auth-options.util.js';
-import { createSessionContext } from '@/app/common/utils/create-session-context.util.js';
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
 import { IssueModule } from '@/app/issue/issue.module.js';
 import { ArchiveIssueTool } from '@/app/issue/tools/archive-issue.tool.js';
@@ -87,7 +86,6 @@ import { languages } from '../../i18n.js';
     DatabaseModule.forRoot({
       driver: PostgreSqlDriver,
       migrations: { snapshotOnMigrate: false },
-      session: createSessionContext,
     }),
     AuthModule.forRootAsync({
       features: authFeatures,

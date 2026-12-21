@@ -1,12 +1,13 @@
 import { MikroORM } from "@mikro-orm/core";
 import { ConfigModule, ConfigService } from "@nest-boot/config";
-import { DatabaseModule } from "@nest-boot/database";
+import { DatabaseModule, DatabaseSession } from "@nest-boot/database";
 import { GraphQLConnectionModule } from "@nest-boot/graphql-connection";
 import { HashModule, HashService } from "@nest-boot/hash";
 import { Mailer, MailerModule } from "@nest-boot/mailer";
 import { MiddlewareManager, MiddlewareModule } from "@nest-boot/middleware";
 import {
   RequestContextMiddleware,
+  RequestContextMiddlewareManager,
   RequestContextModule,
 } from "@nest-boot/request-context";
 import { ValidatorModule } from "@nest-boot/validator";
@@ -55,6 +56,7 @@ import { SessionService } from "./core/services/session.service.js";
 import { UserService } from "./core/services/user.service.js";
 import { UserDeletionService } from "./core/services/user-deletion.service.js";
 import type { ResolvedAuthModuleOptions } from "./core/types/resolved-auth-module-options.type.js";
+import { createAuthDatabaseSession } from "./core/utils/create-auth-database-session.util.js";
 import { createAuthInstance } from "./core/utils/create-auth-instance.util.js";
 import { resolveAuthModuleOptions } from "./core/utils/resolve-auth-module-options.util.js";
 import {
@@ -191,6 +193,7 @@ export class AuthCoreModule {
   /**
    * Creates a new AuthCoreModule instance and mounts auth middlewares.
    * @param options - Resolved auth module configuration options
+   * @param requestContextMiddlewareManager - Registers the initial HTTP database scope.
    * @param middlewareManager - Middleware manager for registering auth middleware
    * @param authHandlerMiddleware - The dependency-injected auth endpoint handler
    * @param authMiddleware - The auth middleware instance
@@ -198,10 +201,21 @@ export class AuthCoreModule {
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
     options: ResolvedAuthModuleOptions,
+    requestContextMiddlewareManager: RequestContextMiddlewareManager,
     middlewareManager: MiddlewareManager,
     authHandlerMiddleware: AuthHandlerMiddleware,
     authMiddleware: AuthMiddleware,
   ) {
+    requestContextMiddlewareManager.use(
+      "auth-session",
+      (ctx, next) => {
+        if (ctx.type === "http") {
+          DatabaseSession.add(createAuthDatabaseSession());
+        }
+        return next();
+      },
+      { before: ["database"] },
+    );
     const routes = [options.basePath];
     if (options.features?.oauthProvider?.enabled) {
       routes.push(

@@ -10,6 +10,7 @@ import { WorkspaceMember } from "../../workspace/entities/workspace-member.entit
 import { SELECTED_WORKSPACE } from "../constants/auth.constants.js";
 import { Session } from "../entities/session.entity.js";
 import { User } from "../entities/user.entity.js";
+import { createAuthDatabaseSession } from "./create-auth-database-session.util.js";
 import { setAuthSession } from "./set-auth-session.util.js";
 
 /**
@@ -32,15 +33,13 @@ export function clearAuthenticationContext(em?: EntityManager): void {
 
   em ??= RequestContext.get(EntityManager);
   if (em?.getSessionContext()) {
-    setAuthSession(em, {
-      role: "anonymous",
-      variables: {
-        "app.auth.user.id": "",
-        "app.auth.workspace.id": "",
-        "app.auth.workspace_member.id": "",
-        "app.selected.workspace.id":
-          RequestContext.get<Workspace | null>(SELECTED_WORKSPACE)?.id ?? "",
-      },
-    });
+    setAuthSession(
+      em,
+      createAuthDatabaseSession({
+        selectedWorkspaceId: RequestContext.get<Workspace | null>(
+          SELECTED_WORKSPACE,
+        )?.id,
+      }),
+    );
   }
 }

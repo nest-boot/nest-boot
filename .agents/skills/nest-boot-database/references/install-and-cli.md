@@ -30,14 +30,16 @@ When customizing root options asynchronously (for example, configuring RLS `sess
 import { Module } from "@nestjs/common";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { DatabaseModule } from "@nest-boot/database";
-import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
+import { RequestContext } from "@nest-boot/request-context";
 
 @Module({
   imports: [
     DatabaseModule.forRootAsync({
       driver: PostgreSqlDriver,
       useFactory: () => ({
-        session: createSessionContext,
+        session: () => ({
+          variables: { "app.request.id": RequestContext.id },
+        }),
       }),
     }),
   ],

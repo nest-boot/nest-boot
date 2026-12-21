@@ -62,14 +62,16 @@ export class AppModule {}
 import { Module } from "@nestjs/common";
 import { PostgreSqlDriver } from "@mikro-orm/postgresql";
 import { DatabaseModule } from "@nest-boot/database";
-import { createSessionContext } from "@/app/common/utils/create-session-context.util.js";
+import { RequestContext } from "@nest-boot/request-context";
 
 @Module({
   imports: [
     DatabaseModule.forRootAsync({
       driver: PostgreSqlDriver,
       useFactory: () => ({
-        session: createSessionContext,
+        session: () => ({
+          variables: { "app.request.id": RequestContext.id },
+        }),
       }),
     }),
   ],
@@ -487,30 +489,38 @@ pnpm exec nb database migration init
 
 该命令生成 `Migration00000000000000`，负责创建 `anonymous` 与 `authenticated` 两个 `NOLOGIN NOINHERIT` 角色、将其授予迁移连接账号，并为 `public` Schema 下的表和序列设置 `ALTER DEFAULT PRIVILEGES`。
 
-### 2. HTTP 请求默认拒绝（Fail-Closed）会话工厂
+### 2. 初始数据库会话
 
-数据库表所有者（Owner）与 `BYPASSRLS` 连接在不切换角色（`SET LOCAL ROLE`）时会绕过 RLS。在 `DatabaseModule` 上配置同步的 `session` 工厂函数，使所有 HTTP 请求在认证中间件执行前默认以 `role: "anonymous"` 及空字符串 `app.auth.*` 会话变量启动；而受信任的 CLI / 队列根上下文则返回 `undefined`，直至业务逻辑显式收窄作用域：
+表所有者和具有 `BYPASSRLS` 权限的连接通常会绕过行级策略。启用 `AuthModule` 时，`"auth-session"` 中间件在创建 HTTP 请求的首个 `EntityManager` 前设置 `anonymous` 角色，并清空 `app.auth.*` 和 `app.selected.workspace.id`。Auth 不为队列任务和 CLI 设置角色。未启用 Auth 时，应用可通过 `DatabaseSession.setRole()` 指定角色。
 
-```typescript title="src/app/common/utils/create-session-context.util.ts"
-import type { ForkOptions } from "@mikro-orm/core";
-import { RequestContext } from "@nest-boot/request-context";
+业务模块可以在 `"database"` 之前调用 `DatabaseSession.setVariables()`，向当前请求添加变量。以下示例记录请求 ID。
 
-export function createSessionContext(): ForkOptions["session"] {
-  if (RequestContext.current().type !== "http") {
-    return undefined;
+```ts title="src/app/audit/audit.module.ts"
+import { DatabaseSession } from "@nest-boot/database";
+import {
+  RequestContextMiddlewareManager,
+  RequestContextModule,
+} from "@nest-boot/request-context";
+import { Module } from "@nestjs/common";
+
+@Module({ imports: [RequestContextModule] })
+export class AuditModule {
+  constructor(requestContextMiddlewareManager: RequestContextMiddlewareManager) {
+    requestContextMiddlewareManager.use(
+      "audit-session",
+      (ctx, next) => {
+        if (ctx.type === "http") {
+          DatabaseSession.setVariables({ "app.audit.request_id": ctx.id });
+        }
+        return next();
+      },
+      { before: ["database"] },
+    );
   }
-
-  return {
-    role: "anonymous",
-    variables: {
-      "app.auth.user.id": "",
-      "app.auth.workspace_member.id": "",
-      "app.auth.workspace.id": "",
-      "app.selected.workspace.id": "",
-    },
-  };
 }
 ```
+
+`DatabaseSession.add({ role, variables })` 可以一次设置角色和变量。数据库中间件在首次 fork 前合并各模块与根配置 `session` 工厂的结果。重复设置角色或同名变量（不区分大小写）会立即抛错。请在根上下文中、首次 fork 前完成配置。`DatabaseSession.get()` 返回当前会话的快照，首次 fork 后会读取当前 `EntityManager` 的会话。
 
 ### 3. 多租户 Mixin（`mixinTenant` 与 `@TenantManyToOne`）
 

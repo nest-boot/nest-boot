@@ -37,6 +37,7 @@ import { SessionRepository } from "../repositories/session.repository.js";
 import { UserRepository } from "../repositories/user.repository.js";
 import { buildRequestAbility } from "../utils/build-request-ability.util.js";
 import { clearAuthenticationContext } from "../utils/clear-authentication-context.util.js";
+import { createAuthDatabaseSession } from "../utils/create-auth-database-session.util.js";
 import { isUserBanned } from "../utils/is-user-banned.util.js";
 import { setAuthSession } from "../utils/set-auth-session.util.js";
 
@@ -385,15 +386,12 @@ export class AuthContextService {
   }) {
     const user = RequestContext.get(User);
     const selectedWorkspace = RequestContext.get<Workspace>(SELECTED_WORKSPACE);
-    const authenticated = Boolean(user ?? getCurrentAccessCredential());
-    return {
-      role: authenticated ? "authenticated" : "anonymous",
-      variables: {
-        "app.auth.user.id": user?.id ?? "",
-        "app.auth.workspace.id": derived.workspace?.id ?? "",
-        "app.auth.workspace_member.id": derived.member?.id ?? "",
-        "app.selected.workspace.id": selectedWorkspace?.id ?? "",
-      },
-    };
+    return createAuthDatabaseSession({
+      authenticated: Boolean(user ?? getCurrentAccessCredential()),
+      userId: user?.id,
+      workspaceId: derived.workspace?.id,
+      memberId: derived.member?.id,
+      selectedWorkspaceId: selectedWorkspace?.id,
+    });
   }
 }

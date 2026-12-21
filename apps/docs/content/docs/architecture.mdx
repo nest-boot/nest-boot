@@ -92,7 +92,7 @@ Only standalone custom scripts outside those entry points need an explicit `awai
 Multi-tenant applications combine two complementary enforcement layers (see [Authorization & RLS](/docs/auth/authorization) and [Database](/docs/database)):
 
 1. **PostgreSQL Row-Level Security (RLS) as the hard tenant boundary**:
-   - `DatabaseModule` configures a fail-closed `session` callback for `"http"` contexts (`role: "anonymous"`, empty `app.auth.*` variables) while leaving CLI/migration/worker contexts on the primary connection role unless explicitly forked.
+   - `AuthModule` uses `DatabaseSession` before the `"database"` middleware to start HTTP requests as `anonymous` with empty identity variables. Applications choose the scope for CLI and worker contexts.
    - `AuthMiddleware` upgrades authenticated HTTP/GraphQL requests to `role: "authenticated"` and binds `app.auth.user.id`, `app.auth.workspace.id`, and `app.auth.workspace_member.id`.
    - Domain entities compose `mixinWorkspace(BaseEntity)` and `@WorkspaceManyToOne(...)`, generating native PostgreSQL `ENABLE ROW LEVEL SECURITY` policies and composite same-workspace foreign keys (`(workspace_id, target_id)`).
 2. **CASL `AuthAbility` in Services for fine-grained permissions**:
