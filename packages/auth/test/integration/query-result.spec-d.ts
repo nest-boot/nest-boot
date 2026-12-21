@@ -1,5 +1,6 @@
 import { expectTypeOf } from "vitest";
 
+import type { WorkspaceApiKeyConnection } from "../../src/api-key/dtos/workspace-api-key.connection.js";
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
 import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
@@ -74,6 +75,9 @@ describe("Credential-free query result types", () => {
   });
 
   it("omits credential hashes from workspace_member-key reads and mutations", () => {
+    expectTypeOf<
+      WorkspaceApiKeyConnection["edges"][number]["node"]
+    >().not.toBeAny();
     type Service = WorkspaceApiKeyService;
     type Result = ApiKeyRecord<WorkspaceApiKey>;
     expectTypeOf<

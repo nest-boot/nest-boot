@@ -19,7 +19,6 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
-import type { GraphQLResolveInfo } from "graphql";
 
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { assertApiKeyPermissionCeiling } from "../../common/utils/assert-api-key-permission-ceiling.util.js";
@@ -126,23 +125,18 @@ export class WorkspaceApiKeyService {
    * Paginates all selected-workspace member keys within the caller's permission ceilings.
    * @param workspace - The workspace that scopes this operation.
    * @param args - Pagination, filtering, and ordering arguments.
-   * @param memberOrInfo - Optional parent member or legacy GraphQL selection metadata.
-   * @param legacyMember - Parent member in the former four-argument call.
+   * @param member - Optional parent member within the selected workspace.
    * @returns Paginated member API key metadata with credential hashes omitted.
    */
   async getWorkspaceApiKeyConnection(
     workspace: Workspace,
     args: ConnectionArgsInterface<ApiKey>,
-    memberOrInfo?: WorkspaceMember | GraphQLResolveInfo,
-    legacyMember?: WorkspaceMember,
+    member?: WorkspaceMember,
   ): Promise<ConnectionResult<ApiKeyRecord<WorkspaceApiKey>>> {
     assertApiKeyFeature(this.authOptions, "workspaceApiKey");
     this.assertWorkspacePrincipal(workspace);
     authorize("read", WorkspaceApiKey);
     const where = this.getOwnedListFilter(workspace);
-    const member =
-      legacyMember ??
-      (memberOrInfo && "fieldNodes" in memberOrInfo ? undefined : memberOrInfo);
     if (member) {
       authorize("read", member);
       if (member.workspace.id !== workspace.id) {

@@ -179,18 +179,17 @@ fields or the underlying Better Auth APIs.
 
 ## Connection query services
 
-Connection-returning methods use `get<Entity>Connection` for an unscoped entity connection
-and `get<Entity>ConnectionBy<Parent>` when a parent supplies the query scope.
-For example, `getApiKeyConnectionByUser(user, args)` and
-`getApiKeyConnectionByWorkspace(workspace, args)` take the parent first and
-pagination arguments second. Collection queries use connections rather than separate
-array or offset-based APIs. GraphQL field names, arguments, authorization, and
-pagination behavior are unchanged.
+Pass the parent first and pagination arguments second. Use
+`WorkspaceService.getWorkspaceConnectionByUser(user, args)` and
+`WorkspaceMemberService.getWorkspaceMemberConnectionByWorkspace(workspace, args)`
+for workspace and member connections.
 
-Use `WorkspaceService.getWorkspaceConnectionByUser(user, args)` and
-`WorkspaceMemberService.getWorkspaceMemberConnectionByWorkspace(workspace, args)` for workspace/member connections, and
-`UserApiKeyService.getUserApiKeyConnection(user, args)` / `WorkspaceApiKeyService.getWorkspaceApiKeyConnection(workspace, args)`
-for API-key connections. Services own authorization, query scopes and
+For API keys, use `UserApiKeyService.getUserApiKeyConnection(user, args)` or
+`WorkspaceApiKeyService.getWorkspaceApiKeyConnection(workspace, args, member?)`.
+Omit `member` to list keys across the selected workspace. Pass a `WorkspaceMember`
+as the third argument to restrict the results to that member.
+
+Services own authorization, query scopes and
 `ConnectionManager` execution. User, session, workspace, member, API-key and
 invitation connection reads retain the request's native RLS scope. API-key ownership and credential permission ceilings still apply.
 
