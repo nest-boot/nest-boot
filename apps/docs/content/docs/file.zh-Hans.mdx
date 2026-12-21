@@ -254,6 +254,7 @@ export const postFiles = FileModule.forFeature([PostCover, PostImage]);
 
 - 在所属类型的解析器中定义文件字段。项目管理示例提供 `Issue.descriptionFiles`、`Project.descriptionFiles` 和 `Comment.bodyFiles`。业务服务校验父记录的访问权限，并将查询限定在该记录关联的文件 ID 范围内。
 - 文件库和关联文件字段统一使用 `WorkspaceFileConnectionArgs` 或 `UserFileConnectionArgs` 进行分页、筛选和排序。
+- 使用 `query: "release* used:false"` 查找文件名以 `release` 开头且未使用的文件。省略末尾的 `*` 时，搜索词需匹配完整文件名。
 - 文件的 `used: Boolean!` 字段表示当前用户能否看到该文件的关联记录。使用 `files(first: 30, filter: { used: false })` 或 `files(first: 30, query: "used:false")` 查询未使用的文件。两种写法在仅返回已关联文件的字段上都会得到空页。将 `false` 改为 `true` 即可查询已使用的文件。
 - 并发解析 `url` 时，服务在当前 RLS 会话下批量读取文件，按已保存的元数据逐个校验读取权限，保留尚未保存的修改。
 - GraphQL 按需解析 `used`，每个文件计 1 点。同一数据库会话内的并发查询会合并为一次批量查询。未选择该字段且未按使用状态筛选时，普通文件查询会跳过关联检查。

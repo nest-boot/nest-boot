@@ -447,6 +447,11 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
           await workspaceFiles.isWorkspaceFileUsed(used.edges[0].node),
         ).toBe(true);
         expect(await userFiles.isUserFileUsed(personalFile)).toBe(true);
+        const personalMatches = await workspaceFiles.listWorkspaceFiles({
+          first: 5,
+          query: "draft used:true",
+        });
+        expect(personalMatches.edges).toEqual([]);
         const unused = await workspaceFiles.listWorkspaceFiles({
           first: 5,
           filter: { used: false },
@@ -462,10 +467,13 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         ).toEqual([file.id]);
         expect(
           (
-            await userFiles.listUserFiles(args, {
-              user: user.id,
-              filename: personalFile.filename,
-            })
+            await userFiles.listUserFiles(
+              { first: 5, query: "dra* used:true" },
+              {
+                user: user.id,
+                filename: personalFile.filename,
+              },
+            )
           ).edges.map(({ node }) => node.id),
         ).toEqual([personalFile.id]);
       },

@@ -13,6 +13,8 @@ export const userFileConnectionDefinition: ConnectionBuildResult<UserFile> =
       type: "string",
       sortable: true,
       filterable: true,
+      searchable: true,
+      prefix: true,
     })
     .addField({
       field: "mime_type",

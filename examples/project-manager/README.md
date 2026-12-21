@@ -109,6 +109,9 @@ Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` to 
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `currentWorkspace { files(first: ...) file(id: ...) }` to browse the workspace file library.
 Select `WorkspaceFile.used` to check for references. List unused files with `filter: { used: false }` or `query: "used:false"`.
+
+The agent tool `list_files({ query: "logo*", mimeType: "image/png", used: false })` lists unused PNGs in the current workspace whose filenames start with `logo`. The tool passes `query` directly to the GraphQL connection. Quote a complete filename with punctuation, for example `query: '"logo.png"'`. The MIME type must match exactly. Omit `used` to include both linked and unlinked files. Pass `nextCursor` as `after` with the same filters for the next page.
+
 `updateWorkspaceFile` changes the filename or alternative text. `deleteWorkspaceFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/files/404`.
 Request roles can only update active files. Deleting a workspace sets its files’ `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
 Wait for `currentWorkspace { file(id: $id) { status url } }` to return `READY` before using the file.

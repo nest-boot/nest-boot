@@ -108,6 +108,8 @@ Define fields such as `Issue.descriptionFiles` and `Comment.bodyFiles` on the ow
 
 Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` for both library and linked file fields. Select `used` on a file to check whether it has any visible links. Filter with `filter: { used: false }` or `query: "used:false"` to find unused files. Both forms return an empty page on a field restricted to linked files.
 
+Use `query: "release* used:false"` to find unused files whose names start with `release`. Without the trailing `*`, the search matches the entire filename.
+
 GraphQL resolves `used` on demand at a cost of one point per file. The loader batches concurrent checks under the caller's database session. Ordinary reads skip the usage expression unless a filter requires it. In application code, call `workspaceFileService.isWorkspaceFileUsed(file)` or `userFileService.isUserFileUsed(file)`. Direct MikroORM reads can request the lazy property with `populate: ["used"]`.
 
 ## HTTP and GraphQL

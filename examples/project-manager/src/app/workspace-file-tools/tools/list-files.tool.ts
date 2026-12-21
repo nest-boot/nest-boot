@@ -8,14 +8,35 @@ import { toolPaginationSchema } from '@/app/common/schemas/tool-pagination.schem
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 
 const inputSchema = toolPaginationSchema.extend({
-  filter: z.strictObject({ used: z.boolean() }).optional(),
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(240)
+    .optional()
+    .describe(
+      'Filename search. Use release* for a prefix or "release.txt" with quotes for an exact filename.',
+    ),
+  mimeType: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .optional()
+    .describe('Exact MIME type, for example image/png.'),
+  used: z
+    .boolean()
+    .optional()
+    .describe(
+      'True for files with visible links, false for unlinked files. Omit for both.',
+    ),
 });
 
 @MastraAuthorize('read', WorkspaceFile)
 @Injectable()
 export class ListFilesTool extends BaseTool({
   description:
-    'List a page of files in the current workspace. Optionally filter by whether a file is in use.',
+    'List files in the current workspace. All supplied filename, MIME type and usage filters must match.',
   inputSchema,
   outputSchema: z.object({
     files: z.array(fileToolResultSchema),
@@ -27,7 +48,13 @@ export class ListFilesTool extends BaseTool({
   }
 
   async execute(input: z.output<typeof inputSchema>) {
-    const page = await this.workspaceFileService.listWorkspaceFiles(input);
+    const { first, after, query, ...filter } = input;
+    const page = await this.workspaceFileService.listWorkspaceFiles({
+      first,
+      after,
+      query,
+      filter,
+    });
     return {
       files: await Promise.all(
         page.edges.map(async ({ node }) =>
