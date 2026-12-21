@@ -24,7 +24,14 @@ import { FileStorageService } from "../../src/services/file-storage.service.js";
 import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 it("isolates user files from other users and from workspace files even when both session variables are set", async () => {
+  const fileReads: string[] = [];
   const orm = await MikroORM.init({
+    onQuery(sql) {
+      if (/^select .* from "file" /i.test(sql)) {
+        fileReads.push(sql);
+      }
+      return sql;
+    },
     dbName: "memory://",
     ...createFileMapping(),
   });
@@ -193,6 +200,7 @@ it("isolates user files from other users and from workspace files even when both
           workspaceFiles.listWorkspaceFiles({ first: 5 }),
         ).rejects.toThrow("not allowed");
 
+        fileReads.length = 0;
         const page = await ownerResolver.files(alice, {
           first: 10,
           used: false,
@@ -201,6 +209,47 @@ it("isolates user files from other users and from workspace files even when both
           uploaded.id,
           aliceFile.id,
         ]);
+
+        const editing = page.edges[1].node;
+        editing.filename = "draft.png";
+        editing.storageKey = "files/local.png";
+        const urls = await Promise.all(
+          page.edges.map(({ node }) => resolver.url(node)),
+        );
+        expect(urls).toEqual([
+          `/signed-user#file=${uploaded.id}`,
+          `/signed-user#file=${aliceFile.id}`,
+        ]);
+        expect(fileReads).toHaveLength(2);
+        expect(sign).toHaveBeenCalledWith(
+          "files/avatar.png",
+          expect.anything(),
+        );
+        expect(sign).not.toHaveBeenCalledWith(
+          "files/local.png",
+          expect.anything(),
+        );
+        expect(editing.filename).toBe("draft.png");
+        expect(editing.storageKey).toBe("files/local.png");
+        requestEm.clear();
+        sign.mockClear();
+        await expect(
+          Promise.all([
+            userFiles.signUserFileUrl(bobFile.id),
+            userFiles.signUserFileUrl(workspaceFile.id),
+          ]),
+        ).resolves.toEqual([null, null]);
+        expect(sign).not.toHaveBeenCalled();
+
+        expect(await baseFiles.signScopedFileUrl(null)).toBeNull();
+        const missingKey = em.create(UserFile, {
+          user: alice,
+          filename: "missing.png",
+          status: FileStatus.READY,
+        });
+        await em.flush();
+        expect(await userFiles.signUserFileUrl(missingKey.id)).toBeNull();
+        expect(sign).not.toHaveBeenCalled();
 
         const filtered = await userFiles.listUserFiles(
           { first: 10 },

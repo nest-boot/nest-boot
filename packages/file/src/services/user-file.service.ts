@@ -72,11 +72,11 @@ export class UserFileService {
     return await this.fileService.getScopedFile(this.config, fileIdOrEntity);
   }
 
+  @PreAuthorize("read", UserFile)
   async signUserFileUrl(
     fileIdOrEntity: IdOrEntity<File>,
   ): Promise<string | null> {
-    const file = await this.getUserFile(fileIdOrEntity);
-    return await this.fileService.signScopedFileUrl(file);
+    return await this.fileService.signScopedFileUrl(fileIdOrEntity, UserFile);
   }
 
   importUserFile(

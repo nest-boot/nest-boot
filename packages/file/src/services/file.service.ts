@@ -151,8 +151,28 @@ export class FileService {
     return file instanceof config.subjectType ? file : null;
   }
 
-  async signScopedFileUrl(file: File | null): Promise<string | null> {
-    if (file?.status !== FileStatus.READY || !file.storageKey) {
+  async signScopedFileUrl(file: File | null): Promise<string | null>;
+  async signScopedFileUrl(
+    fileIdOrEntity: IdOrEntity<File>,
+    subjectType: Type<File>,
+  ): Promise<string | null>;
+  async signScopedFileUrl(
+    fileIdOrEntity: IdOrEntity<File> | null,
+    subjectType?: Type<File>,
+  ): Promise<string | null> {
+    if (fileIdOrEntity === null) {
+      return null;
+    }
+    this.requireAuthenticatedManager();
+    // Sign persisted metadata without refreshing a caller's in-progress edits.
+    const file = await this.fileRepository
+      .load(this.fileId(fileIdOrEntity), { disableIdentityMap: true })
+      .catch(invalidFileId);
+    if (!file || (subjectType && !(file instanceof subjectType))) {
+      return null;
+    }
+    authorize("read", file);
+    if (file.status !== FileStatus.READY || !file.storageKey) {
       return null;
     }
     const apiKey = RequestContext.isActive()
@@ -304,14 +324,18 @@ export class FileService {
     return this.em;
   }
 
-  private fileWhere(fileIdOrEntity: IdOrEntity<File>) {
+  private fileId(fileIdOrEntity: IdOrEntity<File>) {
     const id =
       typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id;
     if (typeof id !== "string") {
       throw new BadRequestException("Invalid file ID");
     }
+    return id;
+  }
+
+  private fileWhere(fileIdOrEntity: IdOrEntity<File>) {
     return {
-      id,
+      id: this.fileId(fileIdOrEntity),
       status: { $ne: FileStatus.DELETING },
     };
   }

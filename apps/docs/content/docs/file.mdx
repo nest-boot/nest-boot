@@ -266,6 +266,7 @@ const totals = ids.map((id) => counts.get(id) ?? 0);
 
 - The project manager implements `HasWorkspaceFileReferences` and provides `comment { files(first: 20) { edges { node { id } } } }` through its own `FileMarkdownResolver`.
 - **Reference filtering (`used` & `isUsed`)**: Every `WorkspaceFile` and `UserFile` exposes `isUsed: Boolean!`, and `currentWorkspace { files(first: 30, used: false) { ... } }` filters specifically for referenced (`used: true`) or unreferenced (`used: false`) files.
+- When resolving `url`, concurrent signing requests batch their database reads under RLS. Each file is authorized using persisted metadata, leaving unsaved edits intact.
 - **Deletion (`deleteWorkspaceFile` / `deleteUserFile`)**: Marks the record `FileStatus.DELETING` and clears `originalSource`. Rows in `DELETING` status are immediately excluded from `file`, `files`, owner attachment connections, and `isUsed` counts while awaiting background S3 object deletion.
 
 ## Markdown Embedded Images Pattern
