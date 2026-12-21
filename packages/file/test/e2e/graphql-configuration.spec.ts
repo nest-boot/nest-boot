@@ -34,9 +34,6 @@ import {
   mixinWorkspaceFile,
   WorkspaceFileService,
 } from "../../src/index.js";
-import { FileRepository } from "../../src/repositories/file.repository.js";
-import { UserFileRepository } from "../../src/repositories/user-file.repository.js";
-import { WorkspaceFileRepository } from "../../src/repositories/workspace-file.repository.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
 import { FileTestModule } from "../fixtures/file-test.module.js";
 
@@ -130,11 +127,6 @@ describe("FileModule GraphQL registration", () => {
     const app = module.createNestApplication();
     try {
       await app.init();
-      expect(module.get(FileRepository)).toBeInstanceOf(FileRepository);
-      expect(module.get(UserFileRepository)).toBeInstanceOf(UserFileRepository);
-      expect(module.get(WorkspaceFileRepository)).toBeInstanceOf(
-        WorkspaceFileRepository,
-      );
       expect(
         module
           .get(FILE_ATTACHMENT_ENTITIES, { strict: false, each: true })
@@ -302,10 +294,6 @@ describe("FileModule GraphQL registration", () => {
     const scopedApp = scopedRef.createNestApplication();
     try {
       await scopedApp.init();
-      expect(scopedRef.get(UserFileRepository)).toBeInstanceOf(
-        UserFileRepository,
-      );
-      expect(() => scopedRef.get(WorkspaceFileRepository)).toThrow();
       const schema = scopedRef.get(GraphQLSchemaHost).schema;
       expect(
         schema.getMutationType()?.getFields().createUserFile,

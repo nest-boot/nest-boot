@@ -5,8 +5,6 @@ import { HideField, ObjectType } from "@nest-boot/graphql";
 import { FileStatus } from "../enums/file-status.enum.js";
 import { File } from "./file.entity.js";
 
-const kind = "user";
-
 /** User-owned file stored in the shared file table. */
 @Filter({
   name: "activeFile",
@@ -14,7 +12,7 @@ const kind = "user";
   default: true,
 })
 @Index({ properties: ["user", "createdAt"] })
-@Entity({ discriminatorValue: kind })
+@Entity({ discriminatorValue: "user" })
 @ObjectType({
   isAbstract: true,
   description:
@@ -24,8 +22,6 @@ export class UserFile extends mixinUser(File, {
   policy: false,
   property: { nullable: true, deleteRule: "set null" },
 }) {
-  override readonly kind = kind;
-
   @HideField()
   get userId(): string | null {
     return this.user?.id ?? null;

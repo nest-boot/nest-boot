@@ -106,19 +106,15 @@ it("isolates user files from other users and from workspace files even when both
         },
       },
     });
-    const repositories = testRepositories(requestEm);
     const baseFiles = new FileService(
-      repositories.file,
+      testRepositories(requestEm).file,
       links,
       imports,
       storage,
       requestEm,
     );
-    const userFiles = new UserFileService(baseFiles, repositories.userFile);
-    const workspaceFiles = new WorkspaceFileService(
-      baseFiles,
-      repositories.workspaceFile,
-    );
+    const userFiles = new UserFileService(baseFiles);
+    const workspaceFiles = new WorkspaceFileService(baseFiles);
     const userService = {
       getUser: vi.fn().mockResolvedValue(alice),
     } as unknown as UserService;
@@ -199,17 +195,6 @@ it("isolates user files from other users and from workspace files even when both
         });
         expect(page.edges.map(({ node }) => node.id)).toEqual([
           uploaded.id,
-          aliceFile.id,
-        ]);
-
-        const filtered = await userFiles.listUserFiles(
-          { first: 10 },
-          {
-            kind: { $eq: "user" },
-            id: { $in: [aliceFile.id, workspaceFile.id] },
-          },
-        );
-        expect(filtered.edges.map(({ node }) => node.id)).toEqual([
           aliceFile.id,
         ]);
 

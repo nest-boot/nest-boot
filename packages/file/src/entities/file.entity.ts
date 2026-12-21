@@ -1,10 +1,4 @@
-import {
-  type FilterQuery,
-  type Opt,
-  type OptionalProps,
-  type Ref,
-  t,
-} from "@mikro-orm/core";
+import { type FilterQuery, type Opt, type Ref, t } from "@mikro-orm/core";
 import { Entity, Enum, Property, Unique } from "@mikro-orm/decorators/legacy";
 import type { User, Workspace, WorkspaceMember } from "@nest-boot/auth";
 import { BaseEntity } from "@nest-boot/database";
@@ -16,7 +10,7 @@ import type { FileMappingOptions } from "../interfaces/file-mapping-options.inte
 @ObjectType({ isAbstract: true })
 @Entity({
   abstract: true,
-  discriminator: "kind",
+  discriminatorColumn: "kind",
   policies: [
     {
       name: "file_update_active_only",
@@ -38,13 +32,9 @@ import type { FileMappingOptions } from "../interfaces/file-mapping-options.inte
 })
 @Unique({ properties: ["storageKey"] })
 export abstract class File extends BaseEntity {
-  // Keep kind a plain literal for narrowing while making it optional in em.create().
-  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types, nest-boot/graphql-field-config-from-types -- Type-only MikroORM marker.
-  declare [OptionalProps]?: "kind";
-
-  @Enum({ type: t.string })
+  // eslint-disable-next-line nest-boot/database-entity-property-config-from-types -- MikroORM creates the STI discriminator property.
   @HideField()
-  declare readonly kind: "user" | "workspace";
+  declare readonly kind: Opt<"user" | "workspace">;
 
   @Field(() => ID, {
     description: "The file's unique identifier.",

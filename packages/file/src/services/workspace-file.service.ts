@@ -1,4 +1,4 @@
-import { type FilterQuery, ref } from "@mikro-orm/core";
+import { ref } from "@mikro-orm/core";
 import {
   PostAuthorize,
   PreAuthorize,
@@ -18,26 +18,19 @@ import type { CreateWorkspaceFileInput } from "../inputs/create-workspace-file.i
 import type { UpdateWorkspaceFileInput } from "../inputs/update-workspace-file.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
-import { WorkspaceFileRepository } from "../repositories/workspace-file.repository.js";
+import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import { requireWorkspace } from "../utils/require-workspace.util.js";
 import { FileService } from "./file.service.js";
+
+const workspaceFileConfig = {
+  subjectType: WorkspaceFile,
+  scopeWhere: { workspace: { $ne: null } },
+};
 
 /** Manages files owned by an authenticated workspace. */
 @Injectable()
 export class WorkspaceFileService {
-  private readonly config;
-
-  constructor(
-    private readonly fileService: FileService,
-    workspaceFileRepository: WorkspaceFileRepository,
-  ) {
-    this.config = {
-      subjectType: WorkspaceFile,
-      connection: WorkspaceFileConnection,
-      scopeWhere: { workspace: { $ne: null } },
-      repository: workspaceFileRepository,
-    };
-  }
+  constructor(private readonly fileService: FileService) {}
 
   async uploadWorkspaceFile(
     workspace: IdOrEntity<Workspace>,
@@ -50,7 +43,7 @@ export class WorkspaceFileService {
   @PreAuthorize("read", WorkspaceFile)
   async listWorkspaceFiles(
     args: WorkspaceFileConnectionArgs,
-    where: FilterQuery<WorkspaceFile> = {},
+    where: ScopedFileWhere<WorkspaceFile> = {},
     options: FileListOptions & { workspace?: Workspace } = {},
   ): Promise<ConnectionResult<WorkspaceFile>> {
     const { workspace, ...listOptions } = options;
@@ -58,7 +51,7 @@ export class WorkspaceFileService {
       requireWorkspace(this.currentWorkspace, workspace);
     }
     return await this.fileService.listScopedFiles(
-      this.config,
+      { ...workspaceFileConfig, connection: WorkspaceFileConnection },
       args,
       where,
       listOptions,
@@ -74,7 +67,10 @@ export class WorkspaceFileService {
     if (workspace) {
       requireWorkspace(this.currentWorkspace, workspace);
     }
-    return await this.fileService.getScopedFile(this.config, fileIdOrEntity);
+    return await this.fileService.getScopedFile(
+      workspaceFileConfig,
+      fileIdOrEntity,
+    );
   }
 
   async signWorkspaceFileUrl(
@@ -99,7 +95,7 @@ export class WorkspaceFileService {
   ): Promise<WorkspaceFile> {
     return await this.fileService.importScopedFile(
       {
-        subjectType: WorkspaceFile,
+        ...workspaceFileConfig,
         createFile: () =>
           this.newWorkspaceFile(requireWorkspace(this.currentWorkspace)),
       },
@@ -115,7 +111,7 @@ export class WorkspaceFileService {
   ): Promise<WorkspaceFile> {
     return await this.fileService.updateScopedFile(
       {
-        ...this.config,
+        ...workspaceFileConfig,
         applyAudit: (file) => {
           file.lastModifiedBy = this.auditActor;
         },
@@ -127,7 +123,10 @@ export class WorkspaceFileService {
 
   @PreAuthorize("delete", WorkspaceFile)
   async deleteWorkspaceFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
-    return await this.fileService.deleteScopedFile(this.config, fileIdOrEntity);
+    return await this.fileService.deleteScopedFile(
+      workspaceFileConfig,
+      fileIdOrEntity,
+    );
   }
 
   private get currentWorkspace(): Workspace | null {
@@ -138,19 +137,15 @@ export class WorkspaceFileService {
   }
 
   private newWorkspaceFile(workspace: IdOrEntity<Workspace>): WorkspaceFile {
-    const actor = this.auditActor;
-    return this.config.repository.create(
-      {
-        workspace: ref(
-          Workspace,
-          typeof workspace === "string" ? workspace : workspace.id,
-        ),
-        createdBy: actor,
-        lastModifiedAt: new Date(),
-        lastModifiedBy: actor,
-      },
-      { partial: true, persist: false },
+    const file = this.fileService.createDraft(WorkspaceFile);
+    file.workspace = ref(
+      Workspace,
+      typeof workspace === "string" ? workspace : workspace.id,
     );
+    file.createdBy = this.auditActor;
+    file.lastModifiedAt = new Date();
+    file.lastModifiedBy = file.createdBy;
+    return file;
   }
 
   private get auditActor() {

@@ -1,4 +1,4 @@
-import { type FilterQuery, ref } from "@mikro-orm/core";
+import { ref } from "@mikro-orm/core";
 import { PostAuthorize, PreAuthorize, User } from "@nest-boot/auth";
 import type { IdOrEntity } from "@nest-boot/database";
 import type { ConnectionResult } from "@nest-boot/graphql-connection";
@@ -13,26 +13,19 @@ import type { CreateUserFileInput } from "../inputs/create-user-file.input.js";
 import type { UpdateUserFileInput } from "../inputs/update-user-file.input.js";
 import type { FileListOptions } from "../interfaces/file-list-options.interface.js";
 import type { UploadFileInput } from "../interfaces/upload-file-input.interface.js";
-import { UserFileRepository } from "../repositories/user-file.repository.js";
+import type { ScopedFileWhere } from "../types/scoped-file-where.type.js";
 import { requireUser } from "../utils/require-user.util.js";
 import { FileService } from "./file.service.js";
+
+const userFileConfig = {
+  subjectType: UserFile,
+  scopeWhere: { user: { $ne: null } },
+};
 
 /** Manages files owned by an authenticated user. */
 @Injectable()
 export class UserFileService {
-  private readonly config;
-
-  constructor(
-    private readonly fileService: FileService,
-    userFileRepository: UserFileRepository,
-  ) {
-    this.config = {
-      subjectType: UserFile,
-      connection: UserFileConnection,
-      scopeWhere: { user: { $ne: null } },
-      repository: userFileRepository,
-    };
-  }
+  constructor(private readonly fileService: FileService) {}
 
   async uploadUserFile(
     user: IdOrEntity<User>,
@@ -45,7 +38,7 @@ export class UserFileService {
   @PreAuthorize("read", UserFile)
   async listUserFiles(
     args: UserFileConnectionArgs,
-    where: FilterQuery<UserFile> = {},
+    where: ScopedFileWhere<UserFile> = {},
     options: FileListOptions & { user?: User } = {},
   ): Promise<ConnectionResult<UserFile>> {
     const { user, ...listOptions } = options;
@@ -53,7 +46,7 @@ export class UserFileService {
       requireUser(this.currentUser, user);
     }
     return await this.fileService.listScopedFiles(
-      this.config,
+      { ...userFileConfig, connection: UserFileConnection },
       args,
       where,
       listOptions,
@@ -69,7 +62,7 @@ export class UserFileService {
     if (user) {
       requireUser(this.currentUser, user);
     }
-    return await this.fileService.getScopedFile(this.config, fileIdOrEntity);
+    return await this.fileService.getScopedFile(userFileConfig, fileIdOrEntity);
   }
 
   async signUserFileUrl(
@@ -94,7 +87,7 @@ export class UserFileService {
   ): Promise<UserFile> {
     return await this.fileService.importScopedFile(
       {
-        subjectType: UserFile,
+        ...userFileConfig,
         createFile: () => this.newUserFile(requireUser(this.currentUser)),
       },
       input,
@@ -108,7 +101,7 @@ export class UserFileService {
     input: UpdateUserFileInput,
   ): Promise<UserFile> {
     return await this.fileService.updateScopedFile(
-      this.config,
+      userFileConfig,
       fileIdOrEntity,
       input,
     );
@@ -116,7 +109,10 @@ export class UserFileService {
 
   @PreAuthorize("delete", UserFile)
   async deleteUserFile(fileIdOrEntity: IdOrEntity<File>): Promise<string> {
-    return await this.fileService.deleteScopedFile(this.config, fileIdOrEntity);
+    return await this.fileService.deleteScopedFile(
+      userFileConfig,
+      fileIdOrEntity,
+    );
   }
 
   private get currentUser(): User | null {
@@ -126,12 +122,9 @@ export class UserFileService {
   }
 
   private newUserFile(user: IdOrEntity<User>): UserFile {
-    return this.config.repository.create(
-      {
-        user: ref(User, typeof user === "string" ? user : user.id),
-        lastModifiedAt: new Date(),
-      },
-      { partial: true, persist: false },
-    );
+    const file = this.fileService.createDraft(UserFile);
+    file.user = ref(User, typeof user === "string" ? user : user.id);
+    file.lastModifiedAt = new Date();
+    return file;
   }
 }
