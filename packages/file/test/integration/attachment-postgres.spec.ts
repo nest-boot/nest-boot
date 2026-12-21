@@ -1,19 +1,53 @@
 import { randomUUID } from "node:crypto";
 
-import { IsolationLevel, MikroORM, type Ref } from "@mikro-orm/core";
+import {
+  type Connection,
+  IsolationLevel,
+  MikroORM,
+  type Ref,
+  ref,
+} from "@mikro-orm/core";
 import { Entity, Unique } from "@mikro-orm/decorators/legacy";
 import type { SqlEntityManager } from "@mikro-orm/sql";
-import { mixinWorkspace, Workspace, WorkspaceManyToOne } from "@nest-boot/auth";
+import {
+  AuthAbility,
+  mixinWorkspace,
+  Workspace,
+  WorkspaceManyToOne,
+} from "@nest-boot/auth";
 import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import { Test } from "@nestjs/testing";
 
 import {
   createFileMapping,
+  File,
+  FileModule,
   FileStatus,
   FileUsage,
   mixinWorkspaceFile,
   WorkspaceFile,
+  WorkspaceFileModule,
 } from "../../src/index.js";
+import { ImportFileJob } from "../../src/jobs/import-file.job.js";
+import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
+import { FileStorageService } from "../../src/services/file-storage.service.js";
+
+// Keep the PostgreSQL cases in one Vitest worker. MikroORM lists tables
+// across schemas before resolving their indexes, so dropping another test's
+// schema between those queries invalidates the list.
+const postgresTest = it.runIf(
+  /^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""),
+);
+
+/**
+ * @param connection - PostgreSQL connection for creating the roles used by file policies.
+ */
+async function ensureRoles(connection: Connection) {
+  for (const role of ["anonymous", "authenticated"]) {
+    await connection.execute(`do $$ begin create role "${role}" nologin noinherit;
+      exception when duplicate_object or unique_violation then null; end $$`);
+  }
+}
 
 @Entity()
 class Report extends mixinWorkspace(BaseEntity) {}
@@ -31,7 +65,7 @@ class ReportImage extends mixinWorkspaceFile(BaseEntity) {
   report!: Ref<Report>;
 }
 
-it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
+postgresTest(
   "enforces business uniqueness and cascades native deletes and prevents rekeys",
   async () => {
     const schema = `file_owner_${randomUUID().replaceAll("-", "")}`;
@@ -46,10 +80,7 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
     const orm = app.get(MikroORM);
     const em = orm.em.fork() as SqlEntityManager;
     try {
-      for (const role of ["anonymous", "authenticated"]) {
-        await em.execute(`do $$ begin create role "${role}" nologin noinherit;
-        exception when duplicate_object or unique_violation then null; end $$`);
-      }
+      await ensureRoles(em.getConnection());
       await orm.schema.create();
       expect(await orm.schema.getUpdateSchemaSQL({ schema, wrap: false })).toBe(
         "",
@@ -134,7 +165,7 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
   },
 );
 
-it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
+postgresTest(
   "updates virtual totals without view DDL when changing reference tables",
   async () => {
     const schema = `usage_${randomUUID().replaceAll("-", "")}`;
@@ -154,10 +185,7 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
     const orm = initial.get(MikroORM);
     const em = orm.em.fork() as SqlEntityManager;
     try {
-      for (const role of ["anonymous", "authenticated"]) {
-        await em.execute(`do $$ begin create role "${role}" nologin noinherit;
-        exception when duplicate_object or unique_violation then null; end $$`);
-      }
+      await ensureRoles(em.getConnection());
       await orm.schema.create();
       const workspace = em.create(Workspace, { name: "Publishing" });
       const owner = em.create(Report, { workspace });
@@ -202,6 +230,91 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
     } finally {
       await em.execute(`drop schema if exists "${schema}" cascade`);
       await initial.close();
+    }
+  },
+);
+
+postgresTest.each(["publication", "queued import"] as const)(
+  "commits only the pending file during %s when the outer transaction rolls back",
+  async (operation) => {
+    const schema = `file_publication_${randomUUID().replaceAll("-", "")}`;
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    const app = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({ schema, entities: [] }),
+        FileModule.forRoot({ s3: { bucket: "test" } }),
+        WorkspaceFileModule,
+      ],
+    })
+      .overrideProvider(ImportFileJob)
+      .useValue({ enqueue })
+      .compile();
+    const orm = app.get(MikroORM);
+    const em = orm.em.fork();
+    const connection = em.getConnection();
+    try {
+      await ensureRoles(connection);
+      await orm.schema.create();
+      const workspace = em.create(Workspace, { name: "File publication" });
+      await em.flush();
+      const file = em.create(
+        WorkspaceFile,
+        {},
+        { partial: true, persist: false },
+      );
+      file.filename = "file.txt";
+      const id = file.id;
+      const key = `files/${id}.txt`;
+      const source = "https://example.test/staged.txt";
+      const copy = vi.fn().mockResolvedValue(undefined);
+      vi.spyOn(app.get(FileStorageService), "prepareUpload").mockResolvedValue({
+        id,
+        key,
+        size: 3,
+        contentType: "text/plain",
+        copy,
+      });
+      const files = app.get(FileLifecycleService);
+      const rollback = new Error("Roll back the owner transaction");
+      await expect(
+        em.transactional(async (tx) => {
+          const owner = await tx.findOneOrFail(Workspace, workspace.id);
+          owner.name = "Uncommitted owner edit";
+          file.workspace = ref(owner);
+          if (operation === "publication") {
+            await files.createReadyFile(tx, file, { url: source });
+            expect(copy).toHaveBeenCalledOnce();
+            const published = await tx.findOneOrFail(File, id, {
+              refresh: true,
+            });
+            expect(published.status).toBe(FileStatus.READY);
+          } else {
+            const ability = new AuthAbility([
+              { action: "create", subject: WorkspaceFile },
+            ]);
+            await files.submitImport(tx, file, source, ability, WorkspaceFile);
+            expect(enqueue).toHaveBeenCalledWith(id);
+          }
+          throw rollback;
+        }),
+      ).rejects.toBe(rollback);
+
+      const reader = orm.em.fork();
+      const owner = await reader.findOneOrFail(Workspace, workspace.id);
+      expect(owner.name).toBe("File publication");
+      const reserved = await reader.findOneOrFail(File, id, { filters: false });
+      expect(reserved).toBeInstanceOf(WorkspaceFile);
+      expect(reserved).toMatchObject({
+        status: FileStatus.PENDING,
+        storageKey: operation === "publication" ? key : null,
+        originalSource: operation === "queued import" ? source : null,
+      });
+    } finally {
+      try {
+        await connection.execute(`drop schema if exists "${schema}" cascade`);
+      } finally {
+        await app.close();
+      }
     }
   },
 );
