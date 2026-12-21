@@ -1,7 +1,7 @@
 import { Migration } from '@mikro-orm/migrations';
 
-export class Migration20261221032008 extends Migration {
-  override name = 'Migration20261221032008';
+export class Migration20261221033338 extends Migration {
+  override name = 'Migration20261221033338';
 
   override up(): void | Promise<void> {
     this.addSql(

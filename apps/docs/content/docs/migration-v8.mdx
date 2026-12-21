@@ -75,7 +75,7 @@ For a new Nest Express build, follow the [Vite guide](/docs/vite). When migratin
   - Update `buildAbility` to the single-context signature `buildAbility: ({ builder, user, workspace, systemAccount, selectedWorkspace, permissions }) => { ... }`. Replace removed `assertCan` / `getAbility` helpers with `authorize()`, `can()`, `@PreAuthorize()`, or `@GuardAuthorize()`.
 - **Three-tier API keys**:
   - Move flat `defaultPermissions` / `allowedPermissions` under `features.apiKey.user`, `features.apiKey.workspace`, and `features.apiKey.system` (and configure `defaultPrefix` per scope instead of the removed `API_KEY_PREFIX` env var).
-  - GraphQL retains `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey`. Direct ORM writers use `UserApiKeyEntity`, `WorkspaceApiKeyEntity` and `SystemApiKeyEntity`. When upgrading a polymorphic table, preserve `owner_type` values in `kind`, convert enabled generated columns to regular foreign keys (`user_id`, `member_id`, `system_account_id`), update RLS policies and constraints, and verify the data before dropping `owner_id`.
+  - GraphQL retains `UserApiKey`, `WorkspaceApiKey` and `SystemApiKey`. Direct ORM writers use `UserApiKeyEntity`, `WorkspaceApiKeyEntity` and `SystemApiKeyEntity`. These entities share the `api_key` table and use `kind` as the STI discriminator.
 - **Mutation payloads**:
   - `signUp` returns `SignUpPayload { id, token }` (query `currentUser` after sign-in).
   - Administrative `createUser`, `updateUser`, `setUserRoles`, `setUserPermissions`, `banUser`, and `unbanUser` return `{ id }`.
