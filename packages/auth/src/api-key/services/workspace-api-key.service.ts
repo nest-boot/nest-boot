@@ -337,10 +337,7 @@ export class WorkspaceApiKeyService {
       },
       { populate: ["member"], exclude: ["key"] },
     );
-    if (
-      !(apiKey instanceof WorkspaceApiKey) ||
-      apiKey.kind !== "workspace_member"
-    ) {
+    if (!(apiKey instanceof WorkspaceApiKey)) {
       return null;
     }
     if (apiKey.member) {
@@ -365,10 +362,7 @@ export class WorkspaceApiKeyService {
         refresh: true,
       },
     );
-    if (
-      !(apiKey instanceof WorkspaceApiKey) ||
-      apiKey.kind !== "workspace_member"
-    ) {
+    if (!(apiKey instanceof WorkspaceApiKey)) {
       throw new NotFoundException("API key not found");
     }
     if (apiKey.member) {

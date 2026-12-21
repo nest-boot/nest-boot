@@ -348,42 +348,27 @@ for (const operation of ["update", "revoke"] as const) {
   );
 }
 
-for (const mismatch of ["class", "kind"]) {
-  apiKeyTest(
-    `rejects a mismatched ${mismatch} before reading or modifying scoped keys`,
-    async () => {
-      const { em, service, writeQuery } = createService();
-      const user = createTestUser();
-      const workspace = createTestWorkspace();
-      const personal = Object.assign(persistedEntity(new UserApiKey()), {
-        user: ref(User, user),
-      });
-      const member = createTestApiKey();
+apiKeyTest(
+  "rejects workspace keys in user operations and user keys in workspace operations",
+  async () => {
+    const { em, service, writeQuery } = createService();
+    const member = createTestApiKey();
+    em.findOne.mockResolvedValue(member);
+    await expect(
+      service.getUserApiKey(member.id, createTestUser()),
+    ).resolves.toBeNull();
+    await expect(service.revokeUserApiKey(member.id)).rejects.toThrow(
+      "API key not found",
+    );
 
-      if (mismatch === "class") {
-        Object.setPrototypeOf(personal, WorkspaceApiKey.prototype);
-        Object.setPrototypeOf(member, UserApiKey.prototype);
-      } else {
-        Object.assign(personal, { kind: "workspace_member" });
-        Object.assign(member, { kind: "user" });
-      }
-
-      em.findOne.mockResolvedValue(personal);
-      await expect(
-        service.getUserApiKey(personal.id, user),
-      ).resolves.toBeNull();
-      await expect(service.revokeUserApiKey(personal.id)).rejects.toThrow(
-        "API key not found",
-      );
-
-      em.findOne.mockResolvedValue(member);
-      await expect(
-        service.getWorkspaceApiKey(member.id, workspace),
-      ).resolves.toBeNull();
-      await expect(service.revokeWorkspaceApiKey(member.id)).rejects.toThrow(
-        "API key not found",
-      );
-      expect(writeQuery.execute).not.toHaveBeenCalled();
-    },
-  );
-}
+    const personal = persistedEntity(new UserApiKey());
+    em.findOne.mockResolvedValue(personal);
+    await expect(
+      service.getWorkspaceApiKey(personal.id, createTestWorkspace()),
+    ).resolves.toBeNull();
+    await expect(service.revokeWorkspaceApiKey(personal.id)).rejects.toThrow(
+      "API key not found",
+    );
+    expect(writeQuery.execute).not.toHaveBeenCalled();
+  },
+);

@@ -5,7 +5,6 @@ import { authorize } from "../../common/utils/authorize.util.js";
 import type { ApiKey } from "../entities/api-key.entity.js";
 import type { ApiKeyMetadata } from "../types/api-key-metadata.type.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
-import { getApiKeyEntity } from "./get-api-key-entity.util.js";
 import { toApiKeyRecord } from "./to-api-key-record.util.js";
 
 /**
@@ -23,10 +22,7 @@ export function authorizeApiKeyConnection<Key extends ApiKey>(
   return {
     ...page,
     edges: page.edges.map((edge) => {
-      if (
-        !(edge.node instanceof entity) ||
-        getApiKeyEntity(edge.node.kind) !== entity
-      ) {
+      if (!(edge.node instanceof entity)) {
         throw new Error("Unexpected API key subtype");
       }
       authorize("read", edge.node);

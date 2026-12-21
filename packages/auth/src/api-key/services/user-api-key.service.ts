@@ -265,7 +265,7 @@ export class UserApiKeyService {
       },
       { populate: ["user"], exclude: ["key"] },
     );
-    if (!(apiKey instanceof UserApiKey) || apiKey.kind !== "user") {
+    if (!(apiKey instanceof UserApiKey)) {
       return null;
     }
     this.assertUser(apiKey, user);
@@ -284,7 +284,7 @@ export class UserApiKeyService {
         refresh: true,
       },
     );
-    if (!(apiKey instanceof UserApiKey) || apiKey.kind !== "user") {
+    if (!(apiKey instanceof UserApiKey)) {
       throw new NotFoundException("API key not found");
     }
     assertCurrentUser(this.unwrapUser(apiKey));

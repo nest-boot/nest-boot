@@ -70,16 +70,13 @@ it("rejects a foreign subtype even when the caller can read both scopes", async 
         AuthAbility,
         new AuthAbility([{ action: "read", subject: "all" }]),
       );
-      const wrongClass = new WorkspaceApiKey();
-      const wrongKind = new UserApiKey();
-      Object.assign(wrongClass, { kind: "user" });
-      Object.assign(wrongKind, { kind: "workspace_member" });
-      for (const node of [new WorkspaceApiKey(), wrongClass, wrongKind]) {
-        const page = { edges: [{ cursor: "cursor", node }], pageInfo };
-        expect(() => authorizeApiKeyConnection(page, UserApiKey)).toThrow(
-          "Unexpected API key subtype",
-        );
-      }
+      const page = {
+        edges: [{ cursor: "cursor", node: new WorkspaceApiKey() }],
+        pageInfo,
+      };
+      expect(() => authorizeApiKeyConnection(page, UserApiKey)).toThrow(
+        "Unexpected API key subtype",
+      );
     },
     { type: "test" },
   );

@@ -137,7 +137,7 @@ apiKeyTest(
 
 /**
  * Provides a stored credential and its owning account for scoped lookups.
- * @returns The entity, system key service and write mock.
+ * @returns The stored key, account, service and persistence mocks.
  */
 function existingKeyFixture() {
   const { em, account, service, writeQuery } = fixture("prefix");
@@ -150,7 +150,7 @@ function existingKeyFixture() {
   em.findOne.mockImplementation((entity: unknown) =>
     Promise.resolve(entity === SystemApiKey ? key : account),
   );
-  return { key, service, writeQuery };
+  return { em, account, key, service, writeQuery };
 }
 
 apiKeyTest("reads, renames and revokes a stored system key", async () => {
@@ -170,26 +170,23 @@ apiKeyTest("reads, renames and revokes a stored system key", async () => {
   expect(writeQuery.execute).toHaveBeenCalledTimes(2);
 });
 
-for (const mismatch of ["class", "kind"]) {
-  apiKeyTest(
-    `rejects a mismatched ${mismatch} before reading or modifying system keys`,
-    async () => {
-      const { key, service, writeQuery } = existingKeyFixture();
-      if (mismatch === "class") {
-        Object.setPrototypeOf(key, UserApiKey.prototype);
-      } else {
-        Object.assign(key, { kind: "user" });
-      }
-      const missing = new NotFoundException("System account API key not found");
-      await expect(service.getSystemApiKey(key.id)).resolves.toBeNull();
-      await expect(
-        service.getSystemApiKeyPermissions(undefined, key.id),
-      ).rejects.toThrow(missing);
-      await expect(
-        service.updateSystemApiKey(key.id, { name: "Renamed" }),
-      ).rejects.toThrow(missing);
-      await expect(service.revokeSystemApiKey(key.id)).rejects.toThrow(missing);
-      expect(writeQuery.execute).not.toHaveBeenCalled();
-    },
-  );
-}
+apiKeyTest("rejects user keys in system key operations", async () => {
+  const { em, account, key, service, writeQuery } = existingKeyFixture();
+  const personal = Object.assign(persistedEntity(new UserApiKey()), {
+    id: key.id,
+  });
+  em.findOne.mockResolvedValue(personal);
+  const missing = new NotFoundException("System account API key not found");
+  await expect(service.getSystemApiKey(key.id)).resolves.toBeNull();
+  await expect(
+    service.getSystemApiKeyPermissions(undefined, key.id),
+  ).rejects.toThrow(missing);
+  await expect(service.revokeSystemApiKey(key.id)).rejects.toThrow(missing);
+
+  // Return the foreign subtype when the update reloads the key under lock.
+  em.findOne.mockResolvedValueOnce(key).mockResolvedValueOnce(account);
+  await expect(
+    service.updateSystemApiKey(key.id, { name: "Renamed" }),
+  ).rejects.toThrow(missing);
+  expect(writeQuery.execute).not.toHaveBeenCalled();
+});
