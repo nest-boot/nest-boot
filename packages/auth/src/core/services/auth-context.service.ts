@@ -317,9 +317,6 @@ export class AuthContextService {
   }
 
   private assign(patch: AuthContextPatch): void {
-    if (!RequestContext.isActive()) {
-      return;
-    }
     if (patch.oauthGrant) {
       RequestContext.set(
         OAUTH_GRANT,

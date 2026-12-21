@@ -7,6 +7,8 @@ description: "@nest-boot/auth 中的三级 API Key（UserApiKey、WorkspaceApiKe
 
 这三个子类同时用作 MikroORM 实体、GraphQL 输出类型和 CASL 授权对象。认证时，Auth 按哈希查询基类 `ApiKey`，再检查返回的子类是否已启用。ORM 管理隐式判别列 `kind`。只查询一种密钥时，直接查询对应的子类。MikroORM 返回 `UserApiKey`、`WorkspaceApiKey` 或 `SystemApiKey` 实例。可以用 `instanceof` 判断子类，分别读取 `user`、`member` 或 `systemAccount` 关联。Auth 会重新加载对应身份，检查其当前状态。
 
+管理密钥时，直接注入已启用的对应 Service。Service 和 `getCurrentAccessCredential()` 返回的密钥元数据使用 `ApiKeyRecord<T>` 类型。通过 `instanceof` 判断子类后，即可读取对应的身份关联。返回值只包含允许的字段，不包含哈希、搜索分词或 ORM 订阅器额外写入的属性。权限数组和时间戳会独立复制，关联实体仍保留引用。
+
 ## 启用 API Key 功能
 
 在 [`AuthModule`](/docs/auth/configuration) 的 `features.apiKey` 下按需独立启用每类密钥。

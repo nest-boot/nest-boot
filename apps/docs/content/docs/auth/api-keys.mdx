@@ -7,6 +7,8 @@ description: "Three-tier API keys (UserApiKey, WorkspaceApiKey, SystemApiKey), p
 
 The same three classes serve as MikroORM entities, GraphQL output types and CASL subjects. Auth queries the shared `ApiKey` by hash and verifies that the returned subtype is enabled. The ORM manages the implicit `kind` column. Query a concrete subtype to limit results to one scope. MikroORM returns a `UserApiKey`, `WorkspaceApiKey` or `SystemApiKey`. Use `instanceof` to narrow the credential and read its `user`, `member` or `systemAccount` relation. Auth reloads that identity to check its current status.
 
+Inject the enabled scope-specific services for management. The services and `getCurrentAccessCredential()` return API key metadata typed as `ApiKeyRecord<T>`. After an `instanceof` check, the scope-specific relation is available. The hash, search tokens and any extra properties attached by ORM subscribers stay out of the record. Permissions and timestamps are copied. Related entities remain references.
+
 ## Enabling API Keys
 
 Enable each API key owner independently under `features.apiKey` in [`AuthModule`](/docs/auth/configuration).

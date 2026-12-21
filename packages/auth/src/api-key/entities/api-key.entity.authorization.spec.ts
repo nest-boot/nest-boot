@@ -5,7 +5,7 @@ import { AuthAbility } from "../../common/auth.ability.js";
 import { User } from "../../core/entities/user.entity.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 import { SystemAccount } from "./system-account.entity.js";
 import { SystemApiKey } from "./system-api-key.entity.js";
 import { UserApiKey } from "./user-api-key.entity.js";
@@ -56,7 +56,7 @@ describe("API key authorization conditions", () => {
         systemAccount: ref(SystemAccount, owner),
         key: "credential-hash",
       });
-      const view = omitApiKeyHash(record);
+      const view = toApiKeyRecord(record);
       expect(ability.can("write", record)).toBe(owner === account);
       expect(ability.can("write", view)).toBe(owner === account);
       expect(view).not.toHaveProperty("key");

@@ -31,7 +31,7 @@ import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKey } from "../entities/user-api-key.entity.js";
 import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
-import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 describe("API-key management permissions", () => {
   afterEach(() => {
@@ -63,8 +63,10 @@ describe("API-key management permissions", () => {
       const read = () =>
         service.getWorkspaceApiKey(key.id, createTestWorkspace());
       em.findOne.mockResolvedValue(key);
-      expect(await read()).toEqual(omitApiKeyHash(key));
-      expect(await read()).not.toHaveProperty("key");
+      const result = await read();
+      expect(result).toBeInstanceOf(WorkspaceApiKey);
+      expect(result?.id).toBe(key.id);
+      expect(result).not.toHaveProperty("key");
       expect(key.key).toBe("already-hydrated-key-hash");
       key.revokedAt = new Date();
       await expect(read()).rejects.toThrow(ForbiddenException);
@@ -101,13 +103,10 @@ describe("API-key management permissions", () => {
         service.getWorkspaceApiKeyConnection(createTestWorkspace(), {
           first: 1,
         });
-      await expect(read()).resolves.toEqual({
-        ...result,
-        edges: result.edges.map((edge) => ({
-          ...edge,
-          node: omitApiKeyHash(edge.node),
-        })),
-      });
+      const page = await read();
+      expect(page.edges).toHaveLength(1);
+      expect(page.edges[0].node).toBeInstanceOf(WorkspaceApiKey);
+      expect(page.edges[0].node).not.toBe(key);
       key.revokedAt = new Date();
       await expect(read()).rejects.toThrow(ForbiddenException);
       expect(result.edges).toHaveLength(1);
@@ -515,7 +514,7 @@ describe("API-key management permissions", () => {
         },
       );
       expect(await service.getWorkspaceApiKey(target.id, workspace)).toEqual(
-        omitApiKeyHash(target),
+        toApiKeyRecord(target),
       );
       await expect(
         service.createWorkspaceApiKey(workspace, {

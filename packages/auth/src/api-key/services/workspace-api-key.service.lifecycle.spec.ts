@@ -27,7 +27,7 @@ import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKey } from "../entities/user-api-key.entity.js";
 import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
-import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 describe("API-key management lifecycle", () => {
   afterEach(() => {
@@ -214,14 +214,14 @@ describe("API-key management lifecycle", () => {
               });
         writeQuery.execute.mockRejectedValueOnce(new Error("Commit failed"));
         await expect(invoke()).rejects.toThrow("Commit failed");
-        expect(RequestContext.get(ApiKey)).toMatchObject(omitApiKeyHash(key));
+        expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyRecord(key));
         expect(key.revokedAt).toBeNull();
         expect(key.lastUsedAt).toEqual(new Date(0));
         expect(key.permissions).toEqual(["workspace:update", "workspace:read"]);
         expect(RequestContext.get(AuthAbility)).toBe(ability);
         expect(em.setSessionContext).not.toHaveBeenCalled();
         writeQuery.execute.mockImplementationOnce(() => {
-          expect(RequestContext.get(ApiKey)).toMatchObject(omitApiKeyHash(key));
+          expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyRecord(key));
           expect(em.setSessionContext).not.toHaveBeenCalled();
           return Promise.resolve({ updatedAt: new Date() });
         });

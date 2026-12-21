@@ -33,9 +33,10 @@ import { SystemAccountRepository } from "../repositories/system-account.reposito
 import { SystemApiKeyRepository } from "../repositories/system-api-key.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
+import { authorizeApiKeyConnection } from "../utils/authorize-api-key-connection.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
-import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
 import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 import { ApiKeyService } from "./api-key.service.js";
 
 /** Human-administrator management of credentials owned by independent system accounts. */
@@ -122,7 +123,7 @@ export class SystemApiKeyService {
         return null;
       }
       authorize("read", key);
-      return omitApiKeyHash(key);
+      return toApiKeyRecord(key);
     });
   }
 
@@ -151,18 +152,7 @@ export class SystemApiKeyService {
           exclude: ["key"],
         },
       );
-      for (const { node } of page.edges) {
-        authorize("read", node);
-      }
-      return {
-        ...page,
-        edges: page.edges.map((edge) => {
-          if (!(edge.node instanceof SystemApiKey)) {
-            throw new Error("Unexpected API key subtype");
-          }
-          return { ...edge, node: omitApiKeyHash(edge.node) };
-        }),
-      };
+      return authorizeApiKeyConnection(page, SystemApiKey);
     });
   }
 
@@ -218,7 +208,7 @@ export class SystemApiKeyService {
           });
           this.apiKeyService.authorizeCreation(entity, input);
           await tx.persist(entity).flush();
-          return { apiKey, entity: omitApiKeyHash(entity) };
+          return { apiKey, entity: toApiKeyRecord(entity) };
         },
         { clear: true },
       ),
@@ -301,7 +291,7 @@ export class SystemApiKeyService {
             permissions,
             { user },
           );
-          return omitApiKeyHash(updated);
+          return toApiKeyRecord(updated);
         },
         { clear: true },
       ),
@@ -324,7 +314,7 @@ export class SystemApiKeyService {
         throw new NotFoundException("System account API key not found");
       }
       authorize("write", key);
-      return omitApiKeyHash(await this.apiKeyService.revoke(key, { user }));
+      return toApiKeyRecord(await this.apiKeyService.revoke(key, { user }));
     });
   }
 

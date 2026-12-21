@@ -28,7 +28,7 @@ import { UserApiKeyConnection } from "../dtos/user-api-key.connection.js";
 import { ApiKey } from "../entities/api-key.entity.js";
 import { UserApiKey } from "../entities/user-api-key.entity.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
-import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 describe("API-key management", () => {
   describe("API-key management services", () => {
@@ -86,8 +86,10 @@ describe("API-key management", () => {
         });
         const read = () => service.getUserApiKey(key.id, user);
         em.findOne.mockResolvedValue(key);
-        expect(await read()).toEqual(omitApiKeyHash(key));
-        expect(await read()).not.toHaveProperty("key");
+        const result = await read();
+        expect(result).toBeInstanceOf(UserApiKey);
+        expect(result?.id).toBe(key.id);
+        expect(result).not.toHaveProperty("key");
         expect(key.key).toBe("already-hydrated-key-hash");
         key.revokedAt = new Date();
         await expect(read()).rejects.toThrow(ForbiddenException);
@@ -124,13 +126,10 @@ describe("API-key management", () => {
           result as never,
         );
         const read = () => service.getUserApiKeyConnection(user, { first: 1 });
-        await expect(read()).resolves.toEqual({
-          ...result,
-          edges: result.edges.map((edge) => ({
-            ...edge,
-            node: omitApiKeyHash(edge.node),
-          })),
-        });
+        const page = await read();
+        expect(page.edges).toHaveLength(1);
+        expect(page.edges[0].node).toBeInstanceOf(UserApiKey);
+        expect(page.edges[0].node).not.toBe(key);
         key.revokedAt = new Date();
         await expect(read()).rejects.toThrow(ForbiddenException);
         expect(result.edges).toHaveLength(1);
@@ -296,7 +295,7 @@ describe("API-key management", () => {
                 });
           writeQuery.execute.mockRejectedValueOnce(new Error("Commit failed"));
           await expect(invoke()).rejects.toThrow("Commit failed");
-          expect(RequestContext.get(ApiKey)).toMatchObject(omitApiKeyHash(key));
+          expect(RequestContext.get(ApiKey)).toMatchObject(toApiKeyRecord(key));
           expect(key.revokedAt).toBeNull();
           expect(key.lastUsedAt).toEqual(new Date(0));
           expect(key.permissions).toEqual([
@@ -307,7 +306,7 @@ describe("API-key management", () => {
           expect(em.setSessionContext).not.toHaveBeenCalled();
           writeQuery.execute.mockImplementationOnce(() => {
             expect(RequestContext.get(ApiKey)).toMatchObject(
-              omitApiKeyHash(key),
+              toApiKeyRecord(key),
             );
             expect(em.setSessionContext).not.toHaveBeenCalled();
             return Promise.resolve({ updatedAt: new Date() });

@@ -27,7 +27,7 @@ import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { generateApiKey } from "../utils/generate-api-key.util.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { isCurrentApiKey } from "../utils/is-current-api-key.util.js";
-import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 interface ApiKeyActorInput {
   user?: User | null;
@@ -134,11 +134,6 @@ export class ApiKeyService {
       throw new BadRequestException("API key is revoked");
     }
     if (Object.keys(data).length) {
-      // Native writes have no ORM snapshot, so maintain derived name tokens explicitly.
-      if (input.name !== undefined) {
-        updated.searchableName =
-          onFullTextCreate<ApiKeyRecord>("name")(updated);
-      }
       const lastModifiedAt = new Date();
       const entityClass = apiKey.constructor as EntityClass<ApiKey>;
       const resolvedActor = this.resolveActor(apiKey, actor);
@@ -166,7 +161,7 @@ export class ApiKeyService {
               }
             : { lastModifiedByUser: resolvedActor.user?.id ?? null }),
           ...(input.name !== undefined && {
-            searchableName: updated.searchableName,
+            searchableName: onFullTextCreate<ApiKeyRecord>("name")(updated),
           }),
         },
       );
@@ -314,7 +309,7 @@ export class ApiKeyService {
     ) {
       this.authContextService.clear();
     } else {
-      this.authContextService.update({ apiKey: omitApiKeyHash(apiKey) });
+      this.authContextService.update({ apiKey: toApiKeyRecord(apiKey) });
     }
   }
 

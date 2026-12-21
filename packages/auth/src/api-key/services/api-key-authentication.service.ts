@@ -15,7 +15,7 @@ import { SystemAccountRepository } from "../repositories/system-account.reposito
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import type { ApiKeyValidation } from "../types/api-key-validation.type.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
-import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 
 /**
  * Authenticates all three credential kinds; management stays in their domain services.
@@ -62,7 +62,7 @@ export class ApiKeyAuthenticationService {
         throw new UnauthorizedException("API key has expired");
       }
       const identity = await this.validateIdentity(
-        omitApiKeyHash(apiKey),
+        toApiKeyRecord(apiKey),
         features,
       );
       const now = new Date();

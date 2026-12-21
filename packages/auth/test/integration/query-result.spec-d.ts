@@ -1,17 +1,48 @@
 import { expectTypeOf } from "vitest";
 
-import type { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
-import type { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
-import type { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
-import type { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
+import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
+import { SystemApiKey } from "../../src/api-key/entities/system-api-key.entity.js";
+import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
+import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import type { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import type { SystemApiKeyService } from "../../src/api-key/services/system-api-key.service.js";
 import type { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import type { WorkspaceApiKeyService } from "../../src/api-key/services/workspace-api-key.service.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
+import { getCurrentAccessCredential } from "../../src/common/utils/get-current-access-credential.util.js";
 import type { AccountService } from "../../src/core/services/account.service.js";
 import type { SessionService } from "../../src/core/services/session.service.js";
+
+declare const persistedKey: ApiKey;
+
 describe("Credential-free query result types", () => {
+  it("narrows credentials by scope without inventing persistence fields", () => {
+    const credential = getCurrentAccessCredential();
+    if (credential instanceof UserApiKey) {
+      expectTypeOf(credential.user).not.toBeNullable();
+      expectTypeOf(credential).not.toHaveProperty("key");
+    }
+    if (credential instanceof WorkspaceApiKey) {
+      expectTypeOf(credential.member).not.toBeNullable();
+      expectTypeOf(credential).not.toHaveProperty("key");
+    }
+    if (credential instanceof SystemApiKey) {
+      expectTypeOf(credential.systemAccount).not.toBeNullable();
+      expectTypeOf(credential).not.toHaveProperty("key");
+    }
+    if (credential instanceof ApiKey) {
+      expectTypeOf(credential).not.toHaveProperty("key");
+      expectTypeOf(credential).not.toHaveProperty("searchableName");
+    }
+  });
+
+  it("retains loaded persistence fields on an ORM entity after narrowing", () => {
+    if (persistedKey instanceof UserApiKey) {
+      expectTypeOf(persistedKey.user).not.toBeNullable();
+      expectTypeOf(persistedKey.key).toBeString();
+    }
+  });
+
   it("omits session tokens and account credentials from list result types", () => {
     type SessionNode = Awaited<
       ReturnType<SessionService["getSessionConnectionByUser"]>

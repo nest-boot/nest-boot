@@ -15,7 +15,7 @@ import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.en
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { getCurrentApiKey } from "../../src/api-key/utils/get-current-api-key.util.js";
 import { hashApiKey } from "../../src/api-key/utils/hash-api-key.util.js";
-import { omitApiKeyHash } from "../../src/api-key/utils/omit-api-key-hash.util.js";
+import { toApiKeyRecord } from "../../src/api-key/utils/to-api-key-record.util.js";
 import { AuthModule } from "../../src/auth.module.js";
 import { PreAuthorize } from "../../src/common/decorators/pre-authorize.decorator.js";
 import { User } from "../../src/core/entities/user.entity.js";
@@ -35,7 +35,7 @@ class PermissionProbeResolver {
       throw new Error("Expected user key");
     }
     observedCredential = key;
-    return omitApiKeyHash(key);
+    return toApiKeyRecord(key);
   }
 
   @PreAuthorize("read", Task)

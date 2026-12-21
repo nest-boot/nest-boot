@@ -47,10 +47,11 @@ import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.i
 import { WorkspaceApiKeyRepository } from "../repositories/workspace-api-key.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { assertApiKeyFeature } from "../utils/assert-api-key-feature.util.js";
+import { authorizeApiKeyConnection } from "../utils/authorize-api-key-connection.util.js";
 import { getCurrentApiKey } from "../utils/get-current-api-key.util.js";
 import { normalizeApiKeyPermissions } from "../utils/normalize-api-key-permissions.util.js";
-import { omitApiKeyHash } from "../utils/omit-api-key-hash.util.js";
 import { resolveApiKeyPermissionCatalog } from "../utils/resolve-api-key-permission-catalog.util.js";
+import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
 import { ApiKeyService } from "./api-key.service.js";
 
 /** Manages member-owned, workspace-scoped API keys within the current request's authorization scope. */
@@ -118,7 +119,7 @@ export class WorkspaceApiKeyService {
     if (apiKey) {
       authorize("read", apiKey);
     }
-    return apiKey ? omitApiKeyHash(apiKey) : null;
+    return apiKey ? toApiKeyRecord(apiKey) : null;
   }
 
   /**
@@ -157,19 +158,7 @@ export class WorkspaceApiKeyService {
       populate: ["member"],
       exclude: ["key"],
     });
-    // Reject the whole page rather than silently changing cursor pagination.
-    for (const { node } of connection.edges) {
-      authorize("read", node);
-    }
-    return {
-      ...connection,
-      edges: connection.edges.map((edge) => {
-        if (!(edge.node instanceof WorkspaceApiKey)) {
-          throw new Error("Unexpected API key subtype");
-        }
-        return { ...edge, node: omitApiKeyHash(edge.node) };
-      }),
-    };
+    return authorizeApiKeyConnection(connection, WorkspaceApiKey);
   }
 
   /**
@@ -233,7 +222,7 @@ export class WorkspaceApiKeyService {
         finalPermissions,
       );
     }
-    return omitApiKeyHash(
+    return toApiKeyRecord(
       await this.apiKeyService.update(apiKey, input, permissions, {
         workspaceMember: this.currentActorMember(),
       }),
@@ -252,7 +241,7 @@ export class WorkspaceApiKeyService {
     authorize("write", WorkspaceApiKey);
     const key = await this.findWritableApiKey(id);
     authorize("write", key);
-    return omitApiKeyHash(
+    return toApiKeyRecord(
       await this.apiKeyService.revoke(key, {
         workspaceMember: this.currentActorMember(),
       }),
@@ -335,7 +324,7 @@ export class WorkspaceApiKeyService {
       apiKeyId: entity.id,
       memberId: entity.member.id,
     });
-    return { apiKey, entity: omitApiKeyHash(entity) };
+    return { apiKey, entity: toApiKeyRecord(entity) };
   }
 
   private async getVisibleApiKey(
