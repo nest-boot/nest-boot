@@ -1,9 +1,4 @@
-import {
-  type EntityClass,
-  EntityManager,
-  ref,
-  TransactionContext,
-} from "@mikro-orm/core";
+import { EntityManager, ref, TransactionContext } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { onFullTextCreate } from "@nest-boot/database";
 import { RequestContext } from "@nest-boot/request-context";
@@ -18,13 +13,12 @@ import { copyIdentity } from "../../common/utils/copy-identity.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { ApiKey } from "../entities/api-key.entity.js";
-import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { generateApiKey } from "../utils/generate-api-key.util.js";
+import { getApiKeyEntity } from "../utils/get-api-key-entity.util.js";
 import { hashApiKey } from "../utils/hash-api-key.util.js";
 import { isCurrentApiKey } from "../utils/is-current-api-key.util.js";
 import { toApiKeyRecord } from "../utils/to-api-key-record.util.js";
@@ -135,10 +129,10 @@ export class ApiKeyService {
     }
     if (Object.keys(data).length) {
       const lastModifiedAt = new Date();
-      const entityClass = apiKey.constructor as EntityClass<ApiKey>;
+      const entityClass = getApiKeyEntity(apiKey.kind);
       const resolvedActor = this.resolveActor(apiKey, actor);
       updated.lastModifiedAt = lastModifiedAt;
-      if (apiKey instanceof WorkspaceApiKey) {
+      if (apiKey.kind === "workspace_member") {
         updated.lastModifiedByWorkspaceMember = resolvedActor.workspaceMember
           ? ref(WorkspaceMember, resolvedActor.workspaceMember)
           : null;
@@ -154,7 +148,7 @@ export class ApiKeyService {
         {
           ...data,
           lastModifiedAt,
-          ...(apiKey instanceof WorkspaceApiKey
+          ...(apiKey.kind === "workspace_member"
             ? {
                 lastModifiedByWorkspaceMember:
                   resolvedActor.workspaceMember?.id ?? null,
@@ -198,10 +192,10 @@ export class ApiKeyService {
       return apiKey;
     }
     const revokedAt = new Date();
-    const entityClass = apiKey.constructor as EntityClass<ApiKey>;
+    const entityClass = getApiKeyEntity(apiKey.kind);
     const resolvedActor = this.resolveActor(apiKey, actor);
     const actorRefs =
-      apiKey instanceof WorkspaceApiKey
+      apiKey.kind === "workspace_member"
         ? {
             revokedByWorkspaceMember: resolvedActor.workspaceMember
               ? ref(WorkspaceMember, resolvedActor.workspaceMember)
@@ -233,7 +227,7 @@ export class ApiKeyService {
       {
         revokedAt,
         lastModifiedAt: revokedAt,
-        ...(apiKey instanceof WorkspaceApiKey
+        ...(apiKey.kind === "workspace_member"
           ? {
               revokedByWorkspaceMember:
                 resolvedActor.workspaceMember?.id ?? null,
@@ -275,7 +269,7 @@ export class ApiKeyService {
     apiKey: ApiKeyRecord,
     actor?: ApiKeyActorInput,
   ): Required<ApiKeyActorInput> {
-    if (apiKey instanceof WorkspaceApiKey) {
+    if (apiKey.kind === "workspace_member") {
       const workspaceMember =
         actor?.workspaceMember !== undefined
           ? actor.workspaceMember

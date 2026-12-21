@@ -1,6 +1,5 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
 import { resolveApiKeyPermissionCatalog } from "../../api-key/utils/resolve-api-key-permission-catalog.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import type { AuthModuleOptions } from "../../core/interfaces/auth-module-options.interface.js";
@@ -10,6 +9,7 @@ import { REQUEST_PERMISSIONS } from "../constants/resolve-request-permissions.co
 import type { RequestPermissions } from "../interfaces/request-permissions.interface.js";
 import { getCurrentAccessCredential } from "./get-current-access-credential.util.js";
 import { intersectPermissions } from "./intersect-permissions.util.js";
+import { isSystemApiKey } from "./is-system-api-key.util.js";
 import { isWorkspaceCredential } from "./is-workspace-credential.util.js";
 import { resolveUserPermissions } from "./resolve-user-permissions.util.js";
 import { resolveWorkspaceMemberPermissions } from "./resolve-workspace-member-permissions.util.js";
@@ -42,7 +42,7 @@ export function resolveRequestPermissions(
   const credentialPermissions = Array.isArray(credential?.permissions)
     ? credential.permissions
     : [];
-  if (credential instanceof SystemApiKey) {
+  if (isSystemApiKey(credential)) {
     const account = credential.systemAccount?.unwrap();
     const allowed = resolveApiKeyPermissionCatalog(
       options,

@@ -70,7 +70,7 @@ describe("AuthContextService", () => {
           });
         }
         if (state === "wrong-owner") {
-          if (apiKey instanceof WorkspaceApiKey) {
+          if (apiKey?.kind === "workspace_member") {
             Object.assign(apiKey, {
               member: persistedEntity(new WorkspaceMember()),
             });

@@ -1,8 +1,8 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
 import type { AuthAbility } from "../../common/auth.ability.js";
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
+import { isSystemApiKey } from "../../common/utils/is-system-api-key.util.js";
 import { isWorkspaceCredential } from "../../common/utils/is-workspace-credential.util.js";
 import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
 import { Workspace } from "../../workspace/entities/workspace.entity.js";
@@ -30,6 +30,7 @@ export function buildRequestAbility(
   },
 ): AuthAbility {
   const credential = getCurrentAccessCredential();
+  const systemKey = isSystemApiKey(credential);
   const memberKey = isWorkspaceCredential(credential);
   const user = memberKey ? null : (RequestContext.get(User) ?? null);
   const member =
@@ -52,12 +53,8 @@ export function buildRequestAbility(
           ? (RequestContext.get<Workspace | null>(SELECTED_WORKSPACE) ?? null)
           : null,
       member,
-      userPermissions:
-        user || credential instanceof SystemApiKey ? permissions.user : [],
-      systemAccount:
-        credential instanceof SystemApiKey
-          ? credential.systemAccount?.unwrap()
-          : undefined,
+      userPermissions: user || systemKey ? permissions.user : [],
+      systemAccount: systemKey ? credential.systemAccount?.unwrap() : undefined,
       workspacePermissions: workspace ? permissions.workspace : [],
     },
     options,

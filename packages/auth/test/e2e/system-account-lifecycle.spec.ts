@@ -382,8 +382,8 @@ describe("system account and API-key lifecycle", () => {
     const first = orm.em.fork();
     const second = orm.em.fork();
     const snapshots = await Promise.all([
-      first.findOneOrFail(ApiKey, issued.entity.id),
-      second.findOneOrFail(ApiKey, issued.entity.id),
+      first.findOneOrFail(SystemApiKey, issued.entity.id),
+      second.findOneOrFail(SystemApiKey, issued.entity.id),
     ]);
     const results = await asAdministrator(
       async () =>
@@ -447,7 +447,7 @@ describe("system account and API-key lifecycle", () => {
     const { orm, asAdministrator, issue } = harness;
     const issued = await issue(["user:read"]);
     const em = orm.em.fork();
-    const snapshot = await em.findOneOrFail(ApiKey, issued.entity.id);
+    const snapshot = await em.findOneOrFail(SystemApiKey, issued.entity.id);
     await orm.em.fork().nativeDelete(ApiKey, issued.entity.id);
     await asAdministrator(async () => {
       await expect(

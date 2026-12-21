@@ -38,7 +38,7 @@ it("rejects the whole page for any denied record and preserves order and cursors
             }),
           }));
           const read = () =>
-            authorizeApiKeyConnection({ edges, pageInfo }, UserApiKey);
+            authorizeApiKeyConnection({ edges, pageInfo }, "user");
           if (revoked.includes(true)) {
             expect(read).toThrow(ForbiddenException);
           } else {
@@ -74,8 +74,34 @@ it("rejects a foreign subtype even when the caller can read both scopes", async 
         edges: [{ cursor: "cursor", node: new WorkspaceApiKey() }],
         pageInfo,
       };
-      expect(() => authorizeApiKeyConnection(page, UserApiKey)).toThrow(
+      expect(() => authorizeApiKeyConnection(page, "user")).toThrow(
         "Unexpected API key subtype",
+      );
+    },
+    { type: "test" },
+  );
+});
+
+it("evaluates conditions on the loaded entity before projecting public metadata", async () => {
+  await RequestContext.run(
+    () => {
+      RequestContext.set(
+        AuthAbility,
+        new AuthAbility([
+          {
+            action: "read",
+            subject: UserApiKey,
+            conditions: { visible: true },
+          },
+        ]),
+      );
+      const node = Object.assign(new UserApiKey(), { visible: true });
+      const page = { edges: [{ cursor: "first", node }], pageInfo };
+      const result = authorizeApiKeyConnection(page, "user");
+      expect(result.edges[0].node).not.toHaveProperty("visible");
+      node.visible = false;
+      expect(() => authorizeApiKeyConnection(page, "user")).toThrow(
+        ForbiddenException,
       );
     },
     { type: "test" },

@@ -1,6 +1,5 @@
 import { RequestContext } from "@nest-boot/request-context";
 
-import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
 import { getCurrentApiKey } from "../../api-key/utils/get-current-api-key.util.js";
 import { resolveRequestPermissions } from "../../common/utils/resolve-request-permissions.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
@@ -36,7 +35,7 @@ export function resolveAuthWorkspace(
   if (member) {
     return workspace;
   }
-  return getCurrentApiKey() instanceof SystemApiKey &&
+  return getCurrentApiKey()?.kind === "system_account" &&
     resolveRequestPermissions(options).user.some((permission) =>
       permission.startsWith("workspace:"),
     )

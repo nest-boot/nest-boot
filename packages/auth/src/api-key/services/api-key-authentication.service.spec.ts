@@ -106,15 +106,18 @@ describe("API-key authentication", () => {
       await expect(service.validate("key")).rejects.toThrow("Invalid API key");
     },
   );
-  it("rejects an unrecognized prototype even with a valid user relation", async () => {
-    const { service, key, em } = fixture();
-    em.findOne.mockResolvedValueOnce(
-      Object.assign(Object.create(ApiKey.prototype) as ApiKey, key),
-    );
-    await expect(service.validate("key")).rejects.toThrow("Invalid API key");
-    expect(em.findOne).toHaveBeenCalledOnce();
-    expect(em.nativeUpdate).not.toHaveBeenCalled();
-  });
+  it.each([undefined, null, "", "unknown", "constructor", "__proto__"])(
+    "rejects an invalid kind (%j) even on a user key with a valid relation",
+    async (kind) => {
+      const { service, key, em } = fixture();
+      Object.assign(key, { kind });
+      await expect(service.validate("key")).rejects.toThrow(
+        new UnauthorizedException("Invalid API key"),
+      );
+      expect(em.findOne).toHaveBeenCalledOnce();
+      expect(em.nativeUpdate).not.toHaveBeenCalled();
+    },
+  );
   it("rejects member keys while their login user is banned", async () => {
     const { service, user } = fixture("member");
     user.banned = true;
@@ -168,6 +171,16 @@ describe("API-key authentication", () => {
         { lastUsedAt: expect.any(Date) },
         undefined,
       );
+    });
+    it(`authenticates a plain ${scope} record by kind and restores its CASL subject`, async () => {
+      const { service, key, identities } = fixture(scope);
+      const Entity = key.constructor;
+      Object.setPrototypeOf(key, Object.prototype);
+      const result = await service.validate("plaintext");
+      expect(result).toHaveProperty(relation, identities[scope]);
+      expect(result.apiKey).toBeInstanceOf(Entity);
+      expect(result.apiKey.kind).toBe(key.kind);
+      expect(result.apiKey).not.toHaveProperty("key");
     });
     it(`rejects a disabled ${scope} scope before looking up its identity`, async () => {
       const { service, em } = fixture(

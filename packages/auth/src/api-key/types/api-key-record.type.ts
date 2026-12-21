@@ -1,4 +1,7 @@
 import type { ApiKey } from "../entities/api-key.entity.js";
+import type { SystemApiKey } from "../entities/system-api-key.entity.js";
+import type { UserApiKey } from "../entities/user-api-key.entity.js";
+import type { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 
 /** Only these persisted fields may cross the service and request boundaries. */
 export const API_KEY_RECORD_FIELDS = Object.freeze([
@@ -34,8 +37,13 @@ type RecordGetter =
   | "workspaceId"
   | "systemAccountId";
 
-/** Credential metadata with the getters available on its concrete prototype. */
-export type ApiKeyRecord<Key extends Pick<ApiKey, RecordField> = ApiKey> = Pick<
-  Key,
-  RecordField | Extract<keyof Key, RecordGetter>
->;
+type RecordsByKind = {
+  [Key in UserApiKey | WorkspaceApiKey | SystemApiKey as Key["kind"]]: Pick<
+    Key,
+    RecordField | Extract<keyof Key, RecordGetter>
+  >;
+};
+
+/** Credential metadata discriminated by kind, including the corresponding relation and getters. */
+export type ApiKeyRecord<Key extends Pick<ApiKey, "kind"> = ApiKey> =
+  RecordsByKind[Key["kind"]];

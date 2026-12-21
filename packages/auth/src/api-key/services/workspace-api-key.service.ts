@@ -158,7 +158,7 @@ export class WorkspaceApiKeyService {
       populate: ["member"],
       exclude: ["key"],
     });
-    return authorizeApiKeyConnection(connection, WorkspaceApiKey);
+    return authorizeApiKeyConnection(connection, "workspace_member");
   }
 
   /**
@@ -337,7 +337,7 @@ export class WorkspaceApiKeyService {
       },
       { populate: ["member"], exclude: ["key"] },
     );
-    if (!(apiKey instanceof WorkspaceApiKey)) {
+    if (apiKey?.kind !== "workspace_member") {
       return null;
     }
     if (apiKey.member) {
@@ -362,7 +362,7 @@ export class WorkspaceApiKeyService {
         refresh: true,
       },
     );
-    if (!(apiKey instanceof WorkspaceApiKey)) {
+    if (apiKey?.kind !== "workspace_member") {
       throw new NotFoundException("API key not found");
     }
     if (apiKey.member) {
@@ -397,7 +397,7 @@ export class WorkspaceApiKeyService {
   private assertWorkspacePrincipal(workspace: Workspace): void {
     assertCurrentWorkspace(workspace);
     const apiKey = getCurrentApiKey();
-    if (apiKey instanceof WorkspaceApiKey) {
+    if (apiKey?.kind === "workspace_member") {
       this.assertWorkspace(apiKey, workspace);
     }
     const member = RequestContext.get(WorkspaceMember);

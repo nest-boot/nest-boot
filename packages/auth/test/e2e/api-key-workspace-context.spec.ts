@@ -93,7 +93,7 @@ class WorkspaceResourceController {
   ) {
     return {
       keyId: apiKey?.id ?? null,
-      entity: apiKey ? apiKey instanceof ApiKey : null,
+      kind: apiKey?.kind ?? null,
       hashLoaded: apiKey
         ? typeof Reflect.get(apiKey, "key") === "string"
         : null,
@@ -399,8 +399,14 @@ describe("workspace selection independently of authentication", () => {
       expect(response.status).toBe(200);
       const body = await response.json();
       const session = identity === "session" || identity === "session-over-key";
-      expect(body.entity).toBe(
-        identity === "anonymous" || session ? null : true,
+      expect(body.kind).toBe(
+        identity === "anonymous" || session
+          ? null
+          : identity === "user-key"
+            ? "user"
+            : identity === "system-key"
+              ? "system_account"
+              : "workspace_member",
       );
       expect(body.hashLoaded).toBe(
         identity === "anonymous" || session ? null : false,

@@ -247,7 +247,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
           expect(owner.roles).toEqual(role ? [role] : []);
           expect(owner.permissions).toEqual(permissions);
           const persistedKey = await admin.findOneOrFail(
-            ApiKey,
+            WorkspaceApiKey,
             created.entity.id,
             { exclude: ["key"] },
           );
@@ -825,13 +825,10 @@ describe("Auth services and native API-key RLS boundaries", () => {
           ).rejects.toThrow(/row.level security/i);
           const stored = await em.findOneOrFail<ApiKey>(ApiKey, id);
           expect(
-            (stored instanceof UserApiKey ? stored.user : stored.member)?.id,
+            (stored.kind === "user" ? stored.user : stored.member)?.id,
           ).toBe(userId);
           expect(
-            (stored instanceof UserApiKey
-              ? stored.user
-              : stored.member
-            )?.unwrap(),
+            (stored.kind === "user" ? stored.user : stored.member)?.unwrap(),
           ).toBeInstanceOf(kind === "user" ? User : WorkspaceMember);
           expect(await em.nativeDelete<ApiKey>(ApiKey, id)).toBe(1);
         } finally {

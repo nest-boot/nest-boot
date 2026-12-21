@@ -22,7 +22,6 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 
-import { SystemApiKey } from "../../api-key/entities/system-api-key.entity.js";
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { urlIdentifierSchema } from "../../common/constants/url-identifier.constants.js";
 import { PostAuthorize } from "../../common/decorators/post-authorize.decorator.js";
@@ -32,6 +31,7 @@ import { authorize } from "../../common/utils/authorize.util.js";
 import { generateUrlIdentifier } from "../../common/utils/generate-url-identifier.util.js";
 import { getCountAuthorization } from "../../common/utils/get-count-authorization.util.js";
 import { getCurrentAccessCredential } from "../../common/utils/get-current-access-credential.util.js";
+import { isSystemApiKey } from "../../common/utils/is-system-api-key.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { SELECTED_WORKSPACE } from "../../core/constants/auth.constants.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -235,9 +235,7 @@ export class WorkspaceService {
     }
     if (workspace) {
       authorize(
-        getCurrentAccessCredential() instanceof SystemApiKey
-          ? "read-any"
-          : "read",
+        isSystemApiKey(getCurrentAccessCredential()) ? "read-any" : "read",
         workspace,
       );
     }

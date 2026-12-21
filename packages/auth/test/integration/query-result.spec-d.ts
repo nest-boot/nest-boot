@@ -13,48 +13,28 @@ import { getCurrentAccessCredential } from "../../src/common/utils/get-current-a
 import type { AccountService } from "../../src/core/services/account.service.js";
 import type { SessionService } from "../../src/core/services/session.service.js";
 
-declare const persistedKey: ApiKey;
-declare const record:
-  | ApiKeyRecord<UserApiKey>
-  | ApiKeyRecord<WorkspaceApiKey>
-  | ApiKeyRecord<SystemApiKey>;
-
 describe("Credential-free query result types", () => {
-  it("narrows records by kind while keeping persistence fields private", () => {
-    if (record.kind === "workspace_member") {
-      expectTypeOf(record.member).not.toBeNullable();
-      expectTypeOf(record).not.toHaveProperty("key");
-    } else if (record.kind === "system_account") {
-      expectTypeOf(record.systemAccount).not.toBeNullable();
-    } else {
-      expectTypeOf(record.user).not.toBeNullable();
-    }
-  });
-
-  it("narrows credentials by scope without inventing persistence fields", () => {
+  it("narrows the current credential by kind while keeping persistence fields private", () => {
     const credential = getCurrentAccessCredential();
-    if (credential instanceof UserApiKey) {
-      expectTypeOf(credential.user).not.toBeNullable();
-      expectTypeOf(credential).not.toHaveProperty("key");
+    if (!credential || "clientId" in credential) {
+      return;
     }
-    if (credential instanceof WorkspaceApiKey) {
-      expectTypeOf(credential.member).not.toBeNullable();
-      expectTypeOf(credential).not.toHaveProperty("key");
-    }
-    if (credential instanceof SystemApiKey) {
-      expectTypeOf(credential.systemAccount).not.toBeNullable();
-      expectTypeOf(credential).not.toHaveProperty("key");
-    }
-    if (credential instanceof ApiKey) {
-      expectTypeOf(credential).not.toHaveProperty("key");
-      expectTypeOf(credential).not.toHaveProperty("searchableName");
-    }
-  });
-
-  it("retains loaded persistence fields on an ORM entity after narrowing", () => {
-    if (persistedKey instanceof UserApiKey) {
-      expectTypeOf(persistedKey.user).not.toBeNullable();
-      expectTypeOf(persistedKey.key).toBeString();
+    expectTypeOf(credential).toEqualTypeOf<ApiKeyRecord>();
+    expectTypeOf(credential).not.toHaveProperty("key");
+    expectTypeOf(credential).not.toHaveProperty("searchableName");
+    switch (credential.kind) {
+      case "user":
+        expectTypeOf(credential).toEqualTypeOf<ApiKeyRecord<UserApiKey>>();
+        expectTypeOf(credential.user).not.toBeNullable();
+        break;
+      case "workspace_member":
+        expectTypeOf(credential).toEqualTypeOf<ApiKeyRecord<WorkspaceApiKey>>();
+        expectTypeOf(credential.member).not.toBeNullable();
+        break;
+      case "system_account":
+        expectTypeOf(credential).toEqualTypeOf<ApiKeyRecord<SystemApiKey>>();
+        expectTypeOf(credential.systemAccount).not.toBeNullable();
+        break;
     }
   });
 

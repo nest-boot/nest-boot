@@ -31,7 +31,7 @@ class PermissionProbeResolver {
   @Query(() => UserApiKey)
   permissionProbeKey(): ApiKeyRecord<UserApiKey> {
     const key = getCurrentApiKey();
-    if (!(key instanceof UserApiKey)) {
+    if (key?.kind !== "user") {
       throw new Error("Expected user key");
     }
     observedCredential = key;

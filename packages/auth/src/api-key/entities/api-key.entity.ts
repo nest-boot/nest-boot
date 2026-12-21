@@ -11,7 +11,6 @@ import { Field, HideField, ID, ObjectType } from "@nest-boot/graphql";
 
 import type { User } from "../../core/entities/user.entity.js";
 import type { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import type { ApiKeyRecord } from "../types/api-key-record.type.js";
 import { quoteSqlIdentifier } from "../utils/quote-sql-identifier.util.js";
 import type { SystemAccount } from "./system-account.entity.js";
 
@@ -57,17 +56,6 @@ export abstract class ApiKey extends BaseEntity {
   @Enum({ type: t.string })
   @HideField()
   declare readonly kind: "user" | "workspace_member" | "system_account";
-
-  // Entities and metadata snapshots share a prototype. An instanceof check
-  // establishes the subtype, but cannot establish that its hash was loaded.
-  declare static readonly [Symbol.hasInstance]: <
-    T extends { prototype: unknown },
-  >(
-    this: T,
-    value: unknown,
-  ) => value is T["prototype"] extends ApiKey
-    ? ApiKeyRecord<T["prototype"]>
-    : T["prototype"];
 
   @Field(() => ID, {
     description: "The API key's unique identifier.",

@@ -75,14 +75,14 @@ describe("independent system accounts with real persistence and authentication",
       [memberKey.id]: "workspace_member",
     });
     expect(
-      rows.find((row) => row instanceof SystemApiKey)?.systemAccount?.id,
+      rows.find((row) => row.kind === "system_account")?.systemAccount?.id,
     ).toBe(account.id);
-    expect(rows.find((row) => row instanceof UserApiKey)?.user?.id).toBe(
+    expect(rows.find((row) => row.kind === "user")?.user?.id).toBe(
       administrator.id,
     );
-    expect(rows.find((row) => row instanceof WorkspaceApiKey)?.member?.id).toBe(
-      member.id,
-    );
+    expect(
+      rows.find((row) => row.kind === "workspace_member")?.member?.id,
+    ).toBe(member.id);
     await expect(
       em.execute(
         "insert into api_key (id, name, key, kind, user_id) values (gen_random_uuid(), 'Duplicate', ?, 'user', ?)",
@@ -258,7 +258,7 @@ describe("independent system accounts with real persistence and authentication",
         }),
       ).rejects.toThrow(/exceed system account/i);
       const metadata = await keys.getSystemApiKey(created.entity.id);
-      if (!(metadata instanceof SystemApiKey)) {
+      if (metadata?.kind !== "system_account") {
         throw new Error("Expected a system API key");
       }
       expect(metadata.permissions).toEqual(["user:read"]);

@@ -7,9 +7,7 @@ import { UserRepository } from "../../core/repositories/user.repository.js";
 import { isUserBanned } from "../../core/utils/is-user-banned.util.js";
 import { resolveAuthFeatures } from "../../core/utils/resolve-auth-features.util.js";
 import { WorkspaceMemberRepository } from "../../workspace/repositories/workspace-member.repository.js";
-import { SystemApiKey } from "../entities/system-api-key.entity.js";
-import { UserApiKey } from "../entities/user-api-key.entity.js";
-import { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
+import type { WorkspaceApiKey } from "../entities/workspace-api-key.entity.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
 import { SystemAccountRepository } from "../repositories/system-account.repository.js";
 import type { ApiKeyRecord } from "../types/api-key-record.type.js";
@@ -86,40 +84,43 @@ export class ApiKeyAuthenticationService {
     features: ReturnType<typeof resolveAuthFeatures>,
   ): Promise<ApiKeyValidation> {
     // Reload live status flags even when an identity is already cached.
-    if (
-      features.systemApiKey &&
-      apiKey instanceof SystemApiKey &&
-      apiKey.systemAccount?.id
-    ) {
-      const systemAccount = await this.systemAccountRepository.findOne(
-        apiKey.systemAccount.id,
-        { refresh: true },
-      );
-      if (!systemAccount?.enabled) {
-        throw new UnauthorizedException("Invalid API key");
+    switch (apiKey.kind) {
+      case "system_account": {
+        if (!features.systemApiKey || !apiKey.systemAccount?.id) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        const systemAccount = await this.systemAccountRepository.findOne(
+          apiKey.systemAccount.id,
+          { refresh: true },
+        );
+        if (!systemAccount?.enabled) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        return { apiKey, systemAccount };
       }
-      return { apiKey, systemAccount };
-    }
-    if (
-      features.userApiKey &&
-      apiKey instanceof UserApiKey &&
-      apiKey.user?.id
-    ) {
-      const user = await this.userRepository.findOne(apiKey.user.id, {
-        refresh: true,
-      });
-      if (!user || isUserBanned(user)) {
-        throw new UnauthorizedException("Invalid API key");
+      case "user": {
+        if (!features.userApiKey || !apiKey.user?.id) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        const user = await this.userRepository.findOne(apiKey.user.id, {
+          refresh: true,
+        });
+        if (!user || isUserBanned(user)) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        return { apiKey, user };
       }
-      return { apiKey, user };
+      case "workspace_member":
+        if (!features.workspaceApiKey || !apiKey.member?.id) {
+          throw new UnauthorizedException("Invalid API key");
+        }
+        return await this.validateMember(apiKey);
     }
-    if (
-      !features.workspaceApiKey ||
-      !(apiKey instanceof WorkspaceApiKey) ||
-      !apiKey.member?.id
-    ) {
-      throw new UnauthorizedException("Invalid API key");
-    }
+  }
+
+  private async validateMember(
+    apiKey: ApiKeyRecord<WorkspaceApiKey>,
+  ): Promise<ApiKeyValidation> {
     const member = await this.workspaceMemberRepository.findOne(
       apiKey.member.id,
       {
