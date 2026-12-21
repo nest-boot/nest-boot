@@ -32,7 +32,6 @@ export { FileService } from "./services/file.service.js";
 export { UserFileService } from "./services/user-file.service.js";
 export { WorkspaceFileService } from "./services/workspace-file.service.js";
 export type { FileAttachmentEntity } from "./types/file-attachment-entity.type.js";
-export type { ScopedFileWhere } from "./types/scoped-file-where.type.js";
 export { UserFileModule } from "./user-file.module.js";
 export { createFileMapping } from "./utils/create-file-mapping.util.js";
 export { createFileSchema } from "./utils/create-file-schema.util.js";

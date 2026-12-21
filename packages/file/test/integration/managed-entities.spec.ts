@@ -421,8 +421,9 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         },
       },
     });
+    const repositories = testRepositories(requestEm);
     const baseFiles = new FileService(
-      testRepositories(requestEm).file,
+      repositories.file,
       new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
       new FileLifecycleService(
         requestEm,
@@ -433,8 +434,11 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
       storage,
       requestEm,
     );
-    const workspaceFiles = new WorkspaceFileService(baseFiles);
-    const userFiles = new UserFileService(baseFiles);
+    const workspaceFiles = new WorkspaceFileService(
+      baseFiles,
+      repositories.workspaceFile,
+    );
+    const userFiles = new UserFileService(baseFiles, repositories.userFile);
 
     await RequestContext.run(
       async () => {

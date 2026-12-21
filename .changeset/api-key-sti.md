@@ -10,4 +10,6 @@ Use `ApiKey` as the root. `BaseApiKey` and `ApiKeyRepository` are no longer publ
 
 `ApiKey`, `File` and API key service records expose a read-only `kind` discriminator. Use it in ORM queries and serialized records. GraphQL keeps `kind` hidden and exposes the concrete type through `__typename`.
 
+File list services now accept MikroORM `FilterQuery<UserFile>` and `FilterQuery<WorkspaceFile>`. Replace imports of `ScopedFileWhere` with `FilterQuery` from `@mikro-orm/core`. Use fields mapped by the selected subtype. File reads, writes and draft creation use the corresponding subtype repository.
+
 Use `kind` to narrow the current API key and access its concrete relation. Remove the generic owner fields, `ApiKeyOwnerMap` and `OwnedApiKey`. Workspace OAuth grants are identified by `clientId`. MCP identifies system keys by `kind === "system_account"`.
