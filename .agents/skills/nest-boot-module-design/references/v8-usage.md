@@ -2,7 +2,7 @@
 
 ## Nest Express application setup
 
-Use native ESM (`"type": "module"`) and Node.js `>=24.21.0`. For new HTTP applications, install `@nest-boot/vite`, `vite@^8.3.8`, `@nest-boot/tsconfig`, `typescript@^6`, `@types/node@^24`, `@types/express@^5`, `vitest@^5.1.1`, `@nest-boot/eslint` and `eslint@^9` as development dependencies. Check the installed plugin exports when working with an older release.
+Use native ESM (`"type": "module"`) and Node.js `>=24.21.0`. For new HTTP applications, install `@nest-boot/vite`, `vite@^8.3.8`, `@nest-boot/tsconfig`, `typescript@^6`, `@types/node@^24`, `@types/express@^5`, `vitest@^5.1.1`, `@nest-boot/eslint` and `eslint@^10` as development dependencies. Check the installed plugin exports when working with an older release.
 
 In `vite.config.ts` use the standalone API configuration below. For a React frontend, see [full-stack layout](project-structure.md#vite-development-and-production-builds).
 

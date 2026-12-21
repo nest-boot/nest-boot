@@ -67,8 +67,7 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "dependencies": {
-    "@eslint/config-helpers": "^0.4.2",
-    "@eslint/js": "^9.39.2",
+    "@eslint/js": "^10.0.1",
     "@typescript-eslint/parser": "^8.74.0",
     "@typescript-eslint/utils": "^8.74.0",
     "eslint-config-prettier": "^10.1.8",
@@ -97,7 +96,7 @@
     "@types/node": "^24.0.0",
     "@typescript-eslint/rule-tester": "^8.74.0",
     "@vitest/coverage-v8": "catalog:dev",
-    "eslint": "^9.39.3",
+    "eslint": "catalog:dev",
     "eslint-doc-generator": "^3.7.1",
     "fast-check": "^5.0.1",
     "graphql-type-json": "0.3.2",

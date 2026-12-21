@@ -10,7 +10,7 @@ const { version } = require("../package.json") as { version: string };
 /** Flat configuration presets exported by the `@nest-boot/eslint` plugin. */
 export type NestBootConfigs = Readonly<Record<"recommended", Linter.Config[]>>;
 
-/** Standard ESLint v9 plugin exported by `@nest-boot/eslint`. */
+/** Standard ESLint v10 plugin exported by `@nest-boot/eslint`. */
 export interface NestBootPlugin extends Omit<
   ESLint.Plugin,
   "configs" | "meta" | "rules"

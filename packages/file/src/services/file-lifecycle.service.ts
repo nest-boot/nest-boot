@@ -190,6 +190,7 @@ export class FileLifecycleService {
       );
     } catch (error) {
       if (!lastAttempt && !(error instanceof BadRequestException)) {
+        // eslint-disable-next-line preserve-caught-error -- Storage errors may expose signed URLs in worker logs.
         throw new Error("File import attempt failed");
       }
       const failed = await this.fileRepository.nativeUpdate(

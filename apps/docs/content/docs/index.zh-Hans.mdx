@@ -27,7 +27,7 @@ Nest Boot v8 提供构建 API、后台任务和全栈应用的 NestJS 模块。�
 pnpm add @nestjs/common@^12.6.0 @nestjs/core@^12.6.0 @nestjs/platform-express@^12.6.0 express@5 reflect-metadata rxjs \
   @nest-boot/common @nest-boot/config @nest-boot/logger @nest-boot/middleware @nest-boot/request-context \
   @nest-boot/validator @nest-boot/health-check zod@4
-pnpm add -D vite@^8.3.8 @nest-boot/vite typescript@6 eslint@9 @types/node@24 @types/express@5 \
+pnpm add -D vite@^8.3.8 @nest-boot/vite typescript@6 eslint@10 @types/node@24 @types/express@5 \
   vitest@5 @nest-boot/tsconfig @nest-boot/eslint
 ```
 
@@ -139,7 +139,7 @@ NODE_ENV=production pnpm start
 | ---------------------------- | -------------------------------------- | ------------------------------------------------------------------------------ |
 | `@nest-boot/vite`            | [Vite](/docs/vite)                     | Nest 服务端热重载、API 与 CLI 生产构建                                         |
 | `@nest-boot/tanstack-start`  | [TanStack Start](/docs/tanstack-start) | 可选的 React 前端、服务端渲染和 Server Functions                               |
-| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)        | ESLint v9 flat config 预设（`app`、`library`、`base`）及领域与类型同步规则     |
+| `@nest-boot/eslint`          | [工程规范与预设](/docs/tooling)        | ESLint v10 flat config 预设（`app`、`library`、`base`）及领域与类型同步规则     |
 | `@nest-boot/tsconfig`        | [工程规范与预设](/docs/tooling)        | 面向应用与库的 TypeScript 6 `NodeNext` 原生 ESM 共享配置                       |
 | `@nest-boot/common`          | [通用基础原语](/docs/common)           | `@Public()`、单例核心 `ConfigurableModuleBuilder` 与 `createDynamicController` |
 | `@nest-boot/config`          | [环境配置](/docs/config)               | 原生 `.env` 文件加载与 `ConfigService`                                         |
@@ -189,7 +189,7 @@ NODE_ENV=production pnpm start
 | `@nest-boot/command`             | [命令行工具](/docs/command)                 | 共享 `AppModule` 配置的 Clipanion 4 强类型 CLI 命令（`nb`）                      |
 | `@nest-boot/logger`              | [结构化日志](/docs/logger)                  | 绑定 `INQUIRER` 类名的瞬态 Pino 日志、`logger.assign()` 请求绑定与敏感请求头脱敏 |
 | `@nest-boot/health-check`        | [健康检查](/docs/health-check)              | 内置 `GET /health` 端点、DB/Redis/Queue 自动探针注册与流式探针构建器             |
-| `@nest-boot/metrics`             | [Prometheus 指标](/docs/metrics)            | `GET /metrics` 端点导出与 `prom-client` `Registry` 注入                          |
+| `@nest-boot/metrics`             | [Prometheus 指标](/docs/metrics)            | `GET /metrics` 端点导出与 `@prometheus-io/client` `Registry` 注入                          |
 | `@nest-boot/i18n`                | [国际化](/docs/i18n)                        | 请求级 `i18next` 多语言切换、`Accept-Language` 中间件与 `t()` 辅助函数           |
 | `@nest-boot/mailer`              | [邮件发送](/docs/mailer)                    | 带启动参数校验与优雅关闭的 Nodemailer 10 SMTP 客户端                             |
 | `@nest-boot/view`                | [模板渲染](/docs/view)                      | 基于 LiquidJS 的 HTML 视图与邮件模板渲染                                         |
