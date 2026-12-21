@@ -1,13 +1,12 @@
-/// <reference lib="es2024.collection" />
-
 import { Injectable } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 
 import type { MiddlewareOptions } from "./interfaces/index.js";
 import type { MiddlewareInstanceOrFunction } from "./types/index.js";
 import { createMiddlewareHandler } from "./utils/create-middleware-handler.util.js";
+import { orderMiddleware } from "./utils/order-middleware.util.js";
 
-/** Orders middleware by dependency and mounts it on the application's HTTP adapter. */
+/** Orders middleware by relative position and mounts it on the application's HTTP adapter. */
 @Injectable()
 export class MiddlewareManager {
   private readonly registrations = new Map<
@@ -25,30 +24,39 @@ export class MiddlewareManager {
   /**
    * Registers middleware before controllers. Paths are independent of the Nest global prefix.
    * @param middleware - A function or injected middleware instance.
-   * @param options - Absolute route filters and required predecessors.
+   * @param options - Absolute route filters and relative ordering hints.
    * @returns This manager for chaining.
    * @throws {Error} If HTTP middleware has already been configured.
+   * @throws {TypeError} If the removed dependencies option is present.
    */
   use(
     middleware: MiddlewareInstanceOrFunction,
     options: MiddlewareOptions = {},
   ): this {
     this.assertNotConfigured();
+    if ("dependencies" in options) {
+      throw new TypeError(
+        "Replace middleware dependencies with the after option.",
+      );
+    }
     this.registrations.set(middleware, options);
     return this;
   }
 
   /**
    * Mounts ordered handlers at the adapter root to preserve the complete request URL.
-   * @throws {Error} If configuration is repeated or dependencies are invalid.
+   * @throws {Error} If configuration is repeated or ordering hints form a cycle.
    * @internal
    */
   configure(): void {
     this.assertNotConfigured();
     this.configured = true;
     const adapter = this.httpAdapterHost.httpAdapter;
-    const handlers = this.orderedMiddleware().map((middleware) =>
-      createMiddlewareHandler(middleware, this.registrations.get(middleware)),
+    const handlers = orderMiddleware(
+      this.registrations,
+      (middleware) => middleware.constructor,
+    ).map(([middleware, options]) =>
+      createMiddlewareHandler(middleware, options),
     );
     for (const handler of handlers) {
       adapter.use(handler);
@@ -62,46 +70,5 @@ export class MiddlewareManager {
         "Register middleware in the module constructor before Nest configures HTTP middleware.",
       );
     }
-  }
-
-  /**
-   * Visits each middleware's dependencies before the middleware itself.
-   * @returns The ordered middleware instances and functions.
-   * @throws {Error} If a dependency is missing or circular.
-   */
-  private orderedMiddleware(): MiddlewareInstanceOrFunction[] {
-    const byType = Map.groupBy(
-      this.registrations.keys(),
-      (middleware) => middleware.constructor,
-    );
-    const ordered = new Set<MiddlewareInstanceOrFunction>();
-    const visiting = new Set<MiddlewareInstanceOrFunction>();
-    const visit = (middleware: MiddlewareInstanceOrFunction) => {
-      if (ordered.has(middleware)) {
-        return;
-      }
-      if (visiting.has(middleware)) {
-        throw new Error("Circular dependency detected in middleware");
-      }
-      visiting.add(middleware);
-      for (const type of this.registrations.get(middleware)?.dependencies ??
-        []) {
-        const dependencies = byType.get(type);
-        if (!dependencies) {
-          throw new Error(
-            `Dependency middleware ${type.name} is not registered`,
-          );
-        }
-        for (const dependency of dependencies) {
-          visit(dependency);
-        }
-      }
-      visiting.delete(middleware);
-      ordered.add(middleware);
-    };
-    for (const middleware of this.registrations.keys()) {
-      visit(middleware);
-    }
-    return [...ordered];
   }
 }

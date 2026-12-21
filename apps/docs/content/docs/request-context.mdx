@@ -179,16 +179,18 @@ export class CatalogSyncService {
 
 ## Ordered `RequestContext` Middlewares
 
-Import `RequestContextModule`, inject `RequestContextMiddlewareManager` in the module constructor and call `use(name, middleware, dependencies?)`. Each Nest application runs only its own root middleware and releases its registrations on shutdown.
+Import `RequestContextModule`, inject `RequestContextMiddlewareManager` in the module constructor and call `use(name, middleware, options?)`. Each Nest application runs only its own root middleware and releases its registrations on shutdown.
 
 - **`name`**: Unique middleware identifier (re-registering the same name replaces the previous entry).
 - **`middleware`**: Async function `(ctx, next) => Promise<T>` wrapping downstream execution.
-- **`dependencies`**: Optional array of middleware names that must run **before** this middleware. `RequestContextMiddlewareManager` topologically sorts the stack on registration and throws immediately if a circular dependency is introduced.
+- **`options`** accepts middleware names in `before` and `after`. For example, `{ after: ["logger"], before: ["database"] }` runs this middleware between logging and database initialization.
+
+The manager sorts the stack on each registration. Hints for missing names take effect when those names are registered. When several handlers are ready, the earliest registration runs first. A registration that introduces a cycle throws immediately and leaves the previous handlers and order intact.
 
 <Callout type="info" title="Ordering after the database middleware">
-  `@nest-boot/database` registers its `EntityManager` fork middleware under the
-  name `"database"`. Pass `["database"]` as the `dependencies` array whenever
-  your custom `RequestContext` middleware queries or configures `EntityManager`.
+  `@nest-boot/database` registers the middleware that forks the request's
+  `EntityManager` as `"database"`. To access that manager, replace the old
+  third argument `["database"]` with `{ after: ["database"] }`.
 </Callout>
 
 ```ts title="src/app/tenancy/tenancy.module.ts"
@@ -209,7 +211,7 @@ export class TenancyModule {
         ctx.set("hasDatabaseFork", Boolean(em));
         return await next();
       },
-      ["database"],
+      { after: ["database"] },
     );
   }
 }

@@ -496,12 +496,12 @@ describe("AuthModule lifecycle", () => {
     expect(mockToNodeHandler).toHaveBeenCalledWith(auth);
     expect(middlewareManager.use).toHaveBeenCalledWith(authHandlerMiddleware, {
       include: ["/auth"],
-      dependencies: [RequestContextMiddleware],
+      after: [RequestContextMiddleware],
     });
     expect(middlewareManager.use).toHaveBeenCalledWith(authMiddleware, {
       include: ["/private"],
       exclude: ["/public"],
-      dependencies: [AuthHandlerMiddleware],
+      after: [AuthHandlerMiddleware],
     });
   });
   it("should use defaults and always register auth middleware on all routes", async () => {
@@ -518,10 +518,10 @@ describe("AuthModule lifecycle", () => {
     );
     expect(middlewareManager.use).toHaveBeenCalledWith(authHandlerMiddleware, {
       include: ["/api/auth"],
-      dependencies: [RequestContextMiddleware],
+      after: [RequestContextMiddleware],
     });
     expect(middlewareManager.use).toHaveBeenCalledWith(authMiddleware, {
-      dependencies: [AuthHandlerMiddleware],
+      after: [AuthHandlerMiddleware],
     });
   });
 });

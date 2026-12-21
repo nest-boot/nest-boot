@@ -51,7 +51,7 @@ export class AuditModule {
     private readonly correlationHeaderMiddleware: CorrelationHeaderMiddleware,
   ) {
     this.middlewareManager.use(this.correlationHeaderMiddleware, {
-      dependencies: [RequestContextMiddleware],
+      after: [RequestContextMiddleware],
       include: ["/api", "/graphql"],
       exclude: ["/api/health"],
     });
@@ -61,7 +61,8 @@ export class AuditModule {
 
 ## 执行顺序与路径匹配
 
-- `dependencies` 接收已注册的中间件类。管理器先挂载依赖类的所有实例，再挂载依赖它们的中间件。依赖缺失或循环会导致启动失败。每个中间件仍按自己的规则匹配请求。
+- `before` 和 `after` 接收中间件类。例如，`{ after: [A], before: [B] }` 让当前处理器在所有 A 实例之后、所有 B 实例之前执行。每个处理器仍按自己的规则匹配请求。
+- 未注册的目标会被忽略。多个处理器都可以执行时，优先执行先注册的处理器。循环约束会在挂载任何处理器之前导致启动失败。
 - 省略 `include` 时匹配所有请求，空数组不匹配任何请求。`exclude` 优先。
 - 字符串匹配绝对路径及其子路径。例如 `/api` 匹配 `/api/users`，不会匹配 `/apiary`。路径模式可以使用命名通配符，如 `/files/{*path}`。
 - 对象形式的 `{ path: "/users/:id", method: RequestMethod.GET }` 精确匹配指定方法和路径模式。从 `@nestjs/common` 导入 `RequestMethod`。
@@ -71,4 +72,4 @@ export class AuditModule {
 
 ## 迁移
 
-将 `apply(handler).forRoutes(...paths)` 改为 `use(handler, { include: paths })`。在每个处理器的 `exclude` 列表中声明排除规则，在依赖方的 `dependencies` 中指定前置中间件。将控制器类和版本选择器替换为公开路径模式。
+将 `apply(handler).forRoutes(...paths)` 改为 `use(handler, { include: paths })`。在每个处理器的 `exclude` 列表中声明排除规则。将 `{ dependencies: [A] }` 改为 `{ after: [A] }`。目标缺失时应用仍会启动，如果处理器必须依赖 A，请显式导入注册 A 的模块。将控制器类和版本选择器替换为公开路径模式。

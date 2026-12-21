@@ -32,16 +32,16 @@ const createRegistry = () => {
 };
 
 describe("MiddlewareManager", () => {
-  it("mounts shared prerequisites once before their dependents", () => {
+  it("runs after every instance of each target class exactly once", () => {
     const { manager, handlers } = createRegistry();
     const calls: string[] = [];
     const first = new FirstMiddleware("first", calls);
     const second = new SecondMiddleware("second", calls);
     manager
       .use(() => calls.push("third"), {
-        dependencies: [SecondMiddleware, FirstMiddleware],
+        after: [SecondMiddleware, FirstMiddleware],
       })
-      .use(second, { dependencies: [FirstMiddleware] })
+      .use(second, { after: [FirstMiddleware] })
       .use(first)
       .use(new FirstMiddleware("another first", calls));
     expect(handlers).toHaveLength(0);
@@ -52,27 +52,59 @@ describe("MiddlewareManager", () => {
     expect(calls).toEqual(["first", "another first", "second", "third"]);
   });
 
-  it("rejects a missing dependency before mounting any middleware", () => {
+  it("orders a function between classes and ignores absent targets", () => {
     const { manager, handlers } = createRegistry();
-    manager.use(new FirstMiddleware("first", []));
-    manager.use(() => undefined, { dependencies: [MissingMiddleware] });
-    expect(() => {
-      manager.configure();
-    }).toThrow("Dependency middleware MissingMiddleware is not registered");
-    expect(handlers).toHaveLength(0);
+    const calls: string[] = [];
+    manager
+      .use(new SecondMiddleware("second", calls))
+      .use(() => calls.push("middle"), {
+        before: [SecondMiddleware, MissingMiddleware],
+        after: [FirstMiddleware, MissingMiddleware],
+      })
+      .use(new SecondMiddleware("another second", calls))
+      .use(new FirstMiddleware("first", calls));
+    manager.configure();
+    for (const handler of handlers) {
+      handler({}, {}, vi.fn());
+    }
+    expect(calls).toEqual(["first", "middle", "second", "another second"]);
   });
 
-  it("rejects dependency cycles", () => {
-    const { manager } = createRegistry();
+  it("uses registration order when several handlers are ready", () => {
+    const { manager, handlers } = createRegistry();
+    const calls: string[] = [];
+    manager
+      .use(() => calls.push("last"), {
+        after: [SecondMiddleware, FirstMiddleware],
+      })
+      .use(new FirstMiddleware("first", calls))
+      .use(new SecondMiddleware("second", calls));
+    manager.configure();
+    for (const handler of handlers) {
+      handler({}, {}, vi.fn());
+    }
+    expect(calls).toEqual(["first", "second", "last"]);
+  });
+
+  it("rejects contradictory hints before mounting any middleware", () => {
+    const { manager, handlers } = createRegistry();
     manager.use(new FirstMiddleware("first", []), {
-      dependencies: [SecondMiddleware],
+      before: [SecondMiddleware],
+      after: [SecondMiddleware],
     });
-    manager.use(new SecondMiddleware("second", []), {
-      dependencies: [FirstMiddleware],
-    });
+    manager.use(new SecondMiddleware("second", []));
     expect(() => {
       manager.configure();
     }).toThrow("Circular dependency");
+    expect(handlers).toHaveLength(0);
+  });
+
+  it("rejects the old option instead of silently losing ordering", () => {
+    const { manager } = createRegistry();
+    expect(() => {
+      // @ts-expect-error The legacy option is also rejected for JavaScript callers.
+      manager.use(() => undefined, { dependencies: [FirstMiddleware] });
+    }).toThrow("after");
   });
 
   it("rejects late registrations and repeated configuration", () => {

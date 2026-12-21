@@ -54,7 +54,7 @@ pnpm up "@nest-boot/*@^8" "@nestjs/common@^12.6.0" "@nestjs/core@^12.6.0" "@nest
 - **运行时 CLI（`nb database`）**。删除独立的 `mikro-orm.config.ts` 和 `package.json` 中的 `"mikro-orm"` 字段。在 `src/cli.ts` 中用 `DatabaseModule.forFeature({ migrations })` 注册[生成的迁移索引](/docs/database)，通过 `pnpm exec nb database migration up` 应用迁移。
 - **UUIDv7 `BaseEntity` 与自定义仓储**：实体统一继承 `BaseEntity`（替代 `IdEntity`），编写带 `@Repository(Entity)` 的 `EntityRepository<Entity>` 子类，在所属模块导入 `DatabaseModule` 并将仓储类加入 `providers`（替代已移除的 `EntityService`、`@InjectRepository` 与 `getRepositoryToken`）。
 - **环境变量自动解析**：移除 `loadConfigFromEnv()` 与 `getDatabaseConfig()`；`DatabaseModule` 与 `RedisModule` 自动通过 `ConfigService` 解析 `DATABASE_URL` 与 `REDIS_URL`。`DatabaseModule.forRootAsync()` 中的 `driverHint` 重命名为 `driver`。
-- **请求上下文中间件**。将 `RequestContext.registerMiddleware(...)` 迁移到注入的 `RequestContextMiddlewareManager` 实例的 `use(...)`。数据库依赖名改为 `"database"`。在应用入口外手动创建根上下文时，传入 `moduleRef: app.get(ModuleRef)` 才会运行该应用的中间件。
+- **请求上下文中间件**。将 `RequestContext.registerMiddleware(...)` 迁移到注入的 `RequestContextMiddlewareManager` 实例的 `use(...)`。将第三个参数 `["database"]` 改为 `{ after: ["database"] }`。在应用入口外手动创建根上下文时，传入 `moduleRef: app.get(ModuleRef)` 才会运行该应用的中间件。
 - **PostgreSQL 原生 RLS**：移除 `@nest-boot/row-level-security` 自定义驱动与 `AuthTransactionContext`，改用 MikroORM 7.2 `@Entity({ policies })` 与 `DatabaseModuleOptions.session`。会话变量统一重命名为：
   - `app.auth.user.id`
   - `app.auth.workspace.id`
