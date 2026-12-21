@@ -127,6 +127,7 @@ export class WorkspaceApiKeyService {
    * @param args - Pagination, filtering, and ordering arguments.
    * @param member - Optional parent member within the selected workspace.
    * @returns Paginated member API key metadata with credential hashes omitted.
+   * @throws {BadRequestException} If an extra argument would silently drop a member filter.
    */
   async getWorkspaceApiKeyConnection(
     workspace: Workspace,
@@ -134,6 +135,9 @@ export class WorkspaceApiKeyService {
     member?: WorkspaceMember,
   ): Promise<ConnectionResult<ApiKeyRecord<WorkspaceApiKey>>> {
     assertApiKeyFeature(this.authOptions, "workspaceApiKey");
+    if (arguments.length > 3) {
+      throw new BadRequestException("Pass the member as the third argument");
+    }
     this.assertWorkspacePrincipal(workspace);
     authorize("read", WorkspaceApiKey);
     const where = this.getOwnedListFilter(workspace);

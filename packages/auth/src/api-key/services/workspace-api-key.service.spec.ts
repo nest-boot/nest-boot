@@ -84,6 +84,15 @@ describe("API-key management", () => {
             foreign,
           ),
         ).rejects.toThrow("selected workspace");
+        await expect(
+          service.getWorkspaceApiKeyConnection(
+            createTestWorkspace(),
+            { first: 10 },
+            undefined,
+            // @ts-expect-error A fourth argument must never silently drop the member filter.
+            member,
+          ),
+        ).rejects.toThrow("third argument");
         expect(find).toHaveBeenCalledOnce();
       },
     );
