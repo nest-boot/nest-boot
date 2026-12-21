@@ -1,5 +1,5 @@
 import type { FullTextProperties } from "../types/full-text-properties.type.js";
-import { tokenizer } from "./tokenizer.util.js";
+import { toSearchableText } from "./to-searchable-text.util.js";
 
 /**
  * Builds a native MikroORM onCreate callback that combines source text for FullTextType.
@@ -28,15 +28,14 @@ export function onFullTextCreate<Entity extends object>(
   }
 
   return (entity) => {
-    const words: string[] = [];
+    const parts: string[] = [];
     for (const property of sources) {
       const value: unknown = entity[property];
-      if (typeof value === "string") {
-        for (const word of tokenizer(value)) {
-          words.push(word);
-        }
+      const text = typeof value === "string" ? toSearchableText(value) : null;
+      if (text) {
+        parts.push(text);
       }
     }
-    return words.join(" ") || null;
+    return parts.join(" ") || null;
   };
 }

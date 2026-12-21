@@ -9,6 +9,7 @@ import { mixinSoftDelete } from "./utils/mixin-soft-delete.util.js";
 import { mixinTenant } from "./utils/mixin-tenant.util.js";
 import { onFullTextCreate } from "./utils/on-full-text-create.util.js";
 import { onFullTextUpdate } from "./utils/on-full-text-update.util.js";
+import { toSearchableText } from "./utils/to-searchable-text.util.js";
 import { tokenizer } from "./utils/tokenizer.util.js";
 import { whenChanged } from "./utils/when-changed.util.js";
 
@@ -21,6 +22,7 @@ describe("public API", () => {
     expect(publicApi.SearchableProperty).toBe(SearchableProperty);
     expect(publicApi.onFullTextCreate).toBe(onFullTextCreate);
     expect(publicApi.onFullTextUpdate).toBe(onFullTextUpdate);
+    expect(publicApi.toSearchableText).toBe(toSearchableText);
     expect(publicApi.tokenizer).toBe(tokenizer);
     expect(publicApi.whenChanged).toBe(whenChanged);
     expect(publicApi.mixinPosition).toBe(mixinPosition);

@@ -2,7 +2,7 @@ import { basename } from "node:path";
 
 import { EntityManager, type FilterQuery, LockMode } from "@mikro-orm/core";
 import type { AuthAbility } from "@nest-boot/auth";
-import { onFullTextCreate } from "@nest-boot/database";
+import { toSearchableText } from "@nest-boot/database";
 import { UnrecoverableError } from "@nest-boot/queue";
 import {
   BadRequestException,
@@ -20,7 +20,6 @@ import type { FileUploadSource } from "../types/file-upload-source.type.js";
 import { FileStorageService } from "./file-storage.service.js";
 
 const filters = { activeFile: false };
-const buildSearchableText = onFullTextCreate<File>("filename");
 
 /** Publishes staged files, recovers queued imports and purges discarded objects. */
 @Injectable()
@@ -308,7 +307,7 @@ export class FileLifecycleService {
     file.status = FileStatus.PENDING;
     // Insert only the file so owner edits stay in the caller's transaction.
     // Native inserts skip the searchable property's onCreate hook.
-    file.searchableText = buildSearchableText(file);
+    file.searchableText = toSearchableText(file.filename);
     await em.transactional(() => this.fileRepository.insert(file), {
       propagation: "requires_new",
       clear: true,
