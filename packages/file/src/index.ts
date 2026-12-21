@@ -1,15 +1,12 @@
 export { FileConnection } from "./dtos/file.connection.js";
 export { FileConnectionArgs } from "./dtos/file-connection.args.js";
-export { ReferencedUserFileConnectionArgs } from "./dtos/referenced-user-file-connection.args.js";
-export { ReferencedWorkspaceFileConnectionArgs } from "./dtos/referenced-workspace-file-connection.args.js";
 export * from "./dtos/temporary-file-upload.object.js";
 export * from "./dtos/temporary-file-upload-field.object.js";
 export { UserFileConnection } from "./dtos/user-file.connection.js";
 export { UserFileConnectionArgs } from "./dtos/user-file-connection.args.js";
 export { WorkspaceFileConnection } from "./dtos/workspace-file.connection.js";
 export { WorkspaceFileConnectionArgs } from "./dtos/workspace-file-connection.args.js";
-export { File, File as FileObject } from "./entities/file.entity.js";
-export { FileUsage } from "./entities/file-usage.entity.js";
+export { File } from "./entities/file.entity.js";
 export { UserFile } from "./entities/user-file.entity.js";
 export { WorkspaceFile } from "./entities/workspace-file.entity.js";
 export { FileStatus } from "./enums/file-status.enum.js";

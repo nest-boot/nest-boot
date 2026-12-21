@@ -27,6 +27,11 @@ export const fileConnectionDefinition: ConnectionBuildResult<File> =
       sortable: true,
       filterable: true,
     })
+    .addField({
+      field: "used",
+      type: "boolean",
+      filterable: true,
+    })
     .build();
 
 // Include this edge only when a resolver exposes its connection.

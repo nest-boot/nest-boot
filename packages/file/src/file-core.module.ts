@@ -33,7 +33,7 @@ import { FileTemporaryUploadService } from "./services/file-temporary-upload.ser
 import { UserFileService } from "./services/user-file.service.js";
 import { WorkspaceFileService } from "./services/workspace-file.service.js";
 import type { FileAttachmentEntity } from "./types/file-attachment-entity.type.js";
-import { createManagedFileMapping } from "./utils/create-managed-file-mapping.util.js";
+import { createFileMapping } from "./utils/create-file-mapping.util.js";
 import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
 
 /** Singleton core module hosting file storage, link signing, lifecycle, database mappings, and background workers. */
@@ -72,7 +72,7 @@ import { resolveFileOptions } from "./utils/resolve-file-options.util.js";
             (provider) => provider.instance as readonly FileAttachmentEntity[],
           );
         return {
-          ...createManagedFileMapping(references, { user, workspace }),
+          ...createFileMapping(references, { user, workspace }),
           primaryKey: options?.primaryKey,
         };
       },

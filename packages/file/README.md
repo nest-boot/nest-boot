@@ -2,7 +2,7 @@
 
 `FileModule`, `UserFileModule`, and `WorkspaceFileModule` manage user-owned and workspace-owned files in a MikroORM database and an S3-compatible bucket. Configure `FileModule.forRoot(options)` or `forRootAsync(options)` at most once in the root module, and import bare `FileModule` in feature modules that inject `FileService` (bare `FileModule` does not mount `FileRedirectController` or `TemporaryFileUploadResolver`). Import `UserFileModule` and/or `WorkspaceFileModule` to enable each ownership scope and inject `UserFileService` or `WorkspaceFileService`. The module imports `JwtModule` and uses the shared database and Auth configuration. Set the JWT issuer with `APP_URL`, or configure `JwtModule.forRoot({ issuer })` at the application root. Set `DATABASE_URL` and `APP_SECRET` (or configure their modules explicitly), and configure the bucket through `s3.bucket` or `S3_BUCKET`. Each explicit `s3` setting overrides its corresponding `S3_*` environment variable.
 
-Set `primaryKey` in `FileModule.forRoot` to configure file and reference IDs independently of owner IDs. Permanent paths keep lowercase UUIDv4 and UUIDv7 names. Other IDs use `id-` followed by base64url of the ID. Temporary uploads keep UUID filenames.
+Set `primaryKey` in `FileModule.forRoot` to configure file and reference IDs independently of owner IDs. Permanent paths keep lowercase UUIDv4 and UUIDv7 names. Other IDs use `id-` followed by base64url of the ID. Temporary uploads require UUIDv7 filenames.
 
 Browser uploads, Node.js streams and external URL imports all start in `tmp/`. Configure the bucket lifecycle to expire that prefix. Before copying an object to `files/YYYY/MM/DD/`, the module commits a `PENDING` File with its destination key. The copy uses the staged object's ETag. A failed copy or rolled-back owner edit leaves a record for the retention worker to clean up. A successful transaction publishes the File as `READY`.
 
@@ -20,7 +20,7 @@ FileModule.forRoot({
 // imports: [..., UserFileModule, WorkspaceFileModule]
 
 // Domain module owning workspace-scoped file references:
-// imports: [FileModule.forFeature([IssueFile, CommentFile])]
+// imports: [FileModule.forFeature([IssueDescriptionFile, IssueAttachment])]
 ```
 
 `fileRedirectController` and `temporaryFileUploadResolver` are synchronous top-level options on both `FileModule.forRoot` and `FileModule.forRootAsync`. Ownership scopes are opt-in via standalone modules: importing `UserFileModule` enables `UserFileService`, `UserFileResolver`, `UserFilesResolver`, and user-scoped database mappings; importing `WorkspaceFileModule` enables `WorkspaceFileService`, `WorkspaceFileResolver`, `WorkspaceFilesResolver`, and workspace-scoped database mappings. CASL permissions use `UserFile` and `WorkspaceFile` as subject types; the built-in GraphQL lists use `UserFileConnection` and `WorkspaceFileConnection`. On the server, `ConnectionManager.find(FileConnection, args)` paginates the enabled file types together under the current database session.
@@ -100,19 +100,15 @@ Authorize the record and files before writing. In a transaction, lock the record
 
 For standalone MikroORM, register your business entities alongside the `entities` and `discovery` returned by `createFileMapping([PostCover, PostImage])`. Generate a migration whenever registrations change.
 
-Detaching a file or deleting its business record removes the corresponding links. The file stays in the library even when its reference count reaches zero. Use `deleteWorkspaceFile` or `deleteUserFile` to delete it explicitly.
+Detaching a file or deleting its business record removes the corresponding links. The file stays in the library after the last link is removed. Use `deleteWorkspaceFile` or `deleteUserFile` to delete it explicitly.
 
-### Batch reference counts
+### GraphQL fields for linked files
 
-`FileUsage` is a read-only MikroORM virtual entity. Each query groups the `UNION ALL` of registered tables by `file_id` under the caller’s RLS policies. Each table has an index starting with `file_id`. No database view is required. Use zero for IDs without visible references.
+Define fields such as `Issue.descriptionFiles` and `Comment.bodyFiles` on the owning types. In the domain service, authorize the parent and restrict `listWorkspaceFiles` or `listUserFiles` to the file IDs linked to that parent.
 
-```ts
-import { FileUsage } from "@nest-boot/file";
+Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` for both library and linked file fields. Select `used` on a file to check whether it has any visible links. Filter with `filter: { used: false }` or `query: "used:false"` to find unused files. Both forms return an empty page on a field restricted to linked files.
 
-const rows = await em.find(FileUsage, { fileId: { $in: ids } });
-const counts = new Map(rows.map((row) => [row.fileId, row.referenceCount]));
-const totals = ids.map((id) => counts.get(id) ?? 0);
-```
+GraphQL resolves `used` on demand at a cost of one point per file. The loader batches concurrent checks under the caller's database session. Ordinary reads skip the usage expression unless a filter requires it. In application code, call `workspaceFileService.isWorkspaceFileUsed(file)` or `userFileService.isUserFileUsed(file)`. Direct MikroORM reads can request the lazy property with `populate: ["used"]`.
 
 ## HTTP and GraphQL
 

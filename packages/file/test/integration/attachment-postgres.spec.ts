@@ -10,10 +10,10 @@ import { Test } from "@nestjs/testing";
 import {
   createFileMapping,
   FileStatus,
-  FileUsage,
   mixinWorkspaceFile,
   WorkspaceFile,
 } from "../../src/index.js";
+import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 @Entity()
 class Report extends mixinWorkspace(BaseEntity) {}
@@ -135,7 +135,7 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
 );
 
 it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
-  "updates virtual totals without view DDL when changing reference tables",
+  "updates usage filters without view DDL when changing reference tables",
   async () => {
     const schema = `usage_${randomUUID().replaceAll("-", "")}`;
     const open = (images: boolean) =>
@@ -166,7 +166,6 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
         filename: "a",
         status: FileStatus.READY,
       });
-      em.create(ReportFile, { workspace, report: owner, file });
       await em.flush();
       for (const images of [true, false]) {
         const app = await open(images);
@@ -192,9 +191,11 @@ it.runIf(/^postgres(?:ql)?:/i.test(process.env.DATABASE_URL ?? ""))(
             await tx.flush();
           }
           expect(
-            (await tx.findOneOrFail(FileUsage, { fileId: file.id }))
-              .referenceCount,
-          ).toBe(images ? 2 : 1);
+            await tx.count(WorkspaceFile, { id: file.id, used: true }),
+          ).toBe(images ? 1 : 0);
+          expect(await testRepositories(tx).file.loadUsed(file.id)).toBe(
+            images,
+          );
         } finally {
           await app.close();
         }

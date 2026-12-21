@@ -30,7 +30,7 @@ vi.mock("../utils/fetch-external-file.util.js", async (importOriginal) => {
 
 const fetchExternalFileMock = vi.mocked(fetchExternalFile);
 
-const UUID_A = "550e8400-e29b-41d4-a716-446655440000";
+const UUID_A = "550e8400-e29b-71d4-a716-446655440000";
 const UUID_B = "019b7cd3-9dad-71d1-80b4-00c04fd430c8";
 
 /**
@@ -110,7 +110,7 @@ describe("FileStorageService uploads", () => {
       ).resolves.toMatch(/\.txt$/);
     });
 
-    it("promotes verified UUIDv4 temporary S3 URLs onto fresh keys and preserves headers", async () => {
+    it("promotes verified UUIDv7 temporary S3 URLs onto fresh keys and preserves headers", async () => {
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-31T12:00:00.000Z"));
       const { send, storage } = createStorage({

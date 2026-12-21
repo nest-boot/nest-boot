@@ -6,9 +6,9 @@ import { mixinWorkspaceFile } from '@nest-boot/file';
 
 import { Issue } from './issue.entity.js';
 
-@Entity({ tableName: 'issue_files' })
+@Entity({ tableName: 'issue_description_files' })
 @Unique({ properties: ['issue', 'workspace', 'file'] })
-export class IssueFile extends mixinWorkspaceFile(BaseEntity) {
+export class IssueDescriptionFile extends mixinWorkspaceFile(BaseEntity) {
   @WorkspaceManyToOne(() => Issue, { deleteRule: 'cascade' })
   issue!: Ref<Issue>;
 }

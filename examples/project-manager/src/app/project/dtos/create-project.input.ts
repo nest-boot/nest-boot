@@ -26,7 +26,7 @@ export class CreateProjectInput extends mixinCustomFieldsInput() {
   @Field(() => String, {
     nullable: true,
     description:
-      'Optional summary of the project, trimmed and up to 5,000 characters. Pass null to clear.',
+      'Optional Markdown description of the project, trimmed and up to 5,000 characters. Pass null to clear.',
   })
   @ZodField((z) => z.string().trim().max(5000).nullable().optional())
   description?: string | null;

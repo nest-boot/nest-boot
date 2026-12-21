@@ -4,7 +4,11 @@ import {
   PreAuthorize,
   type Workspace,
 } from '@nest-boot/auth';
-import { WorkspaceFile } from '@nest-boot/file';
+import {
+  WorkspaceFile,
+  WorkspaceFileConnection,
+  WorkspaceFileConnectionArgs,
+} from '@nest-boot/file';
 import {
   Args,
   ID,
@@ -47,6 +51,16 @@ export class CommentResolver extends mixinAuditResolver() {
       can('read', WorkspaceFile)
       ? await this.fileMarkdownService.sign(comment.body)
       : comment.body;
+  }
+
+  @ResolveField(() => WorkspaceFileConnection, {
+    description: 'Workspace files referenced by images in the comment body.',
+  })
+  bodyFiles(
+    @Parent() comment: Comment,
+    @Args() args: WorkspaceFileConnectionArgs,
+  ) {
+    return this.fileMarkdownService.listFiles(comment, args);
   }
 
   @PreAuthorize('read', Issue)

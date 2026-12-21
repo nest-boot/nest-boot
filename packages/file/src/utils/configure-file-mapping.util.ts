@@ -5,7 +5,6 @@ import type {
 } from "@mikro-orm/core";
 
 import { File } from "../entities/file.entity.js";
-import { FileUsage } from "../entities/file-usage.entity.js";
 import type { FileAttachmentEntity } from "../types/file-attachment-entity.type.js";
 
 /**
@@ -27,9 +26,6 @@ export function configureFileMapping(
   const column = (meta: EntityMetadata, property: string) =>
     quote(meta.properties[property].fieldNames[0]);
   const file = storage.get(File);
-  const usage = storage.get(FileUsage);
-  // Keep predicates on the native file_id type so each branch can use its index.
-  usage.properties.fileId.customType = file.properties.id.customType;
   const parts: string[] = [];
   for (const entity of references) {
     const link = storage.get(entity);
@@ -46,10 +42,9 @@ export function configureFileMapping(
     });
     parts.push(`select ${fileColumn} as file_id from ${table(link)}`);
   }
-  const source =
-    parts.sort().join(" union all ") ||
-    `select ${column(file, "id")} as file_id from ${table(file)} where false`;
-  usage.expression = `select refs.file_id, count(*)::integer as reference_count from (${source}) refs group by refs.file_id`;
-  file.properties.isUsed.formula = (_columns, origin) =>
-    `exists (select 1 from (${source}) refs where refs.file_id = ${origin.alias}.${column(file, "id")})`;
+  const source = parts.sort().join(" union all ");
+  file.properties.used.formula = (_columns, origin) =>
+    source
+      ? `exists (select 1 from (${source}) refs where refs.file_id = ${origin.alias}.${column(file, "id")})`
+      : "false";
 }

@@ -73,6 +73,10 @@ export class WorkspaceFileService {
     );
   }
 
+  async isWorkspaceFileUsed(file: WorkspaceFile): Promise<boolean> {
+    return await this.fileService.isFileUsed(file);
+  }
+
   @PreAuthorize("read", WorkspaceFile)
   async signWorkspaceFileUrl(
     fileIdOrEntity: IdOrEntity<File>,

@@ -2,14 +2,12 @@ import { type Ref, t } from '@mikro-orm/core';
 import { Entity, Index, Property } from '@mikro-orm/decorators/legacy';
 import { mixinWorkspace, WorkspaceManyToOne } from '@nest-boot/auth';
 import { BaseEntity, SearchableProperty } from '@nest-boot/database';
-import { HasWorkspaceFileReferences } from '@nest-boot/file';
 import { Field, HideField, ObjectType } from '@nest-boot/graphql';
 
 import { mixinAudit } from '@/app/common/utils/mixin-audit.util.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
 
 @ObjectType({
-  implements: () => [HasWorkspaceFileReferences],
   description:
     'A Markdown discussion message posted on an issue in a workspace.',
 })

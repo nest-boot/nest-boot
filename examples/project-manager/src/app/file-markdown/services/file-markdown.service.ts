@@ -1,11 +1,11 @@
 import { EntityManager, LockMode } from '@mikro-orm/core';
 import { authorize } from '@nest-boot/auth';
 import { ConfigService } from '@nest-boot/config';
-import type { ReferencedWorkspaceFileConnectionArgs } from '@nest-boot/file';
 import {
   FileService,
   isPermanentFileKey,
   type WorkspaceFile,
+  type WorkspaceFileConnectionArgs,
   WorkspaceFileService,
 } from '@nest-boot/file';
 import { OrderDirection } from '@nest-boot/graphql-connection';
@@ -16,12 +16,15 @@ import remarkGfm from 'remark-gfm';
 import { visit } from 'unist-util-visit';
 
 import type { Comment } from '@/app/comment/entities/comment.entity.js';
-import type { CommentFile } from '@/app/comment/entities/comment-file.entity.js';
+import type { CommentBodyFile } from '@/app/comment/entities/comment-body-file.entity.js';
 import { Issue } from '@/app/issue/entities/issue.entity.js';
-import type { IssueFile } from '@/app/issue/entities/issue-file.entity.js';
+import type { IssueDescriptionFile } from '@/app/issue/entities/issue-description-file.entity.js';
+import { Project } from '@/app/project/entities/project.entity.js';
+import type { ProjectDescriptionFile } from '@/app/project/entities/project-description-file.entity.js';
 
-import { CommentFileRepository } from '../repositories/comment-file.repository.js';
-import { IssueFileRepository } from '../repositories/issue-file.repository.js';
+import { CommentBodyFileRepository } from '../repositories/comment-body-file.repository.js';
+import { IssueDescriptionFileRepository } from '../repositories/issue-description-file.repository.js';
+import { ProjectDescriptionFileRepository } from '../repositories/project-description-file.repository.js';
 import { planMarkdownLinks } from '../utils/plan-markdown-links.util.js';
 
 const markdown = remark().use(remarkGfm);
@@ -36,8 +39,9 @@ const imageTypes = new Set([
 @Injectable()
 export class FileMarkdownService {
   constructor(
-    private readonly issueFileRepository: IssueFileRepository,
-    private readonly commentFileRepository: CommentFileRepository,
+    private readonly issueDescriptionFileRepository: IssueDescriptionFileRepository,
+    private readonly commentBodyFileRepository: CommentBodyFileRepository,
+    private readonly projectDescriptionFileRepository: ProjectDescriptionFileRepository,
     private readonly em: EntityManager,
     private readonly fileService: FileService,
     private readonly workspaceFileService: WorkspaceFileService,
@@ -73,24 +77,28 @@ export class FileMarkdownService {
   }
 
   async sync(
-    owner: Issue | Comment,
+    owner: Issue | Comment | Project,
     fileIds: readonly string[],
   ): Promise<void> {
     const current = await this.links(owner).getResultList();
-    const { remove, add } = planMarkdownLinks<IssueFile | CommentFile>(
-      current,
-      fileIds,
-    );
+    const { remove, add } = planMarkdownLinks<
+      IssueDescriptionFile | CommentBodyFile | ProjectDescriptionFile
+    >(current, fileIds);
     this.em.remove(remove);
     const workspace = owner.workspace.id;
     for (const file of add) {
       if (owner instanceof Issue) {
-        this.issueFileRepository.create(
+        this.issueDescriptionFileRepository.create(
           { workspace, issue: owner, file },
           { persist: true },
         );
+      } else if (owner instanceof Project) {
+        this.projectDescriptionFileRepository.create(
+          { workspace, project: owner, file },
+          { persist: true },
+        );
       } else {
-        this.commentFileRepository.create(
+        this.commentBodyFileRepository.create(
           { workspace, comment: owner, file },
           { persist: true },
         );
@@ -99,8 +107,8 @@ export class FileMarkdownService {
   }
 
   async listFiles(
-    owner: Issue | Comment,
-    args: ReferencedWorkspaceFileConnectionArgs,
+    owner: Issue | Comment | Project,
+    args: WorkspaceFileConnectionArgs,
   ) {
     authorize('read', owner);
     const files = this.links(owner, 'file').toRaw();
@@ -109,17 +117,24 @@ export class FileMarkdownService {
     });
   }
 
-  private links(owner: Issue | Comment, field: '*' | 'file' = '*') {
+  private links(owner: Issue | Comment | Project, field: '*' | 'file' = '*') {
     const workspace = owner.workspace.id;
-    return owner instanceof Issue
-      ? this.issueFileRepository
-          .createQueryBuilder()
-          .select([field])
-          .where({ workspace, issue: owner.id })
-      : this.commentFileRepository
-          .createQueryBuilder()
-          .select([field])
-          .where({ workspace, comment: owner.id });
+    if (owner instanceof Issue) {
+      return this.issueDescriptionFileRepository
+        .createQueryBuilder()
+        .select([field])
+        .where({ workspace, issue: owner.id });
+    }
+    if (owner instanceof Project) {
+      return this.projectDescriptionFileRepository
+        .createQueryBuilder()
+        .select([field])
+        .where({ workspace, project: owner.id });
+    }
+    return this.commentBodyFileRepository
+      .createQueryBuilder()
+      .select([field])
+      .where({ workspace, comment: owner.id });
   }
 
   async sign(value: string): Promise<string> {

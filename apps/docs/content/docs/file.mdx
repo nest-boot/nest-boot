@@ -7,7 +7,7 @@ description: "Manage database-backed user and workspace files, direct-to-S3 stag
 
 `UserFile` and `WorkspaceFile` are MikroORM entities that share the `file` table. Create files through the service for their scope. Background tasks can query the `File` root entity to read both kinds.
 
-Set `primaryKey` in `FileModule.forRoot` to configure file and reference IDs independently of owner IDs. Permanent paths keep lowercase UUIDv4 and UUIDv7 names. Other IDs use `id-` followed by base64url of the ID. Temporary uploads keep UUID filenames. See [database configuration](/docs/database).
+Set `primaryKey` in `FileModule.forRoot` to configure file and reference IDs independently of owner IDs. Permanent paths keep lowercase UUIDv4 and UUIDv7 names. Other IDs use `id-` followed by base64url of the ID. Temporary uploads require UUIDv7 filenames. See [database configuration](/docs/database).
 
 ## Installation
 
@@ -23,7 +23,7 @@ pnpm add @nest-boot/file @nest-boot/auth @nest-boot/database @nest-boot/graphql 
 ## Configuration & Environment Variables
 
 - Configure `FileModule.forRoot()` or `FileModule.forRootAsync()` once in `AppModule`. Feature modules can import `FileModule` to inject `FileService`.
-- Register reference entities with `FileModule.forFeature([CommentFile])`. This enables the corresponding scope and service. Service-only consumers can import `UserFileModule` or `WorkspaceFileModule` directly.
+- Register reference entities with `FileModule.forFeature([CommentBodyFile])`. This enables the corresponding scope and service. Service-only consumers can import `UserFileModule` or `WorkspaceFileModule` directly.
 
 ```typescript title="src/app/app.module.ts"
 import { AuthModule } from "@nest-boot/auth";
@@ -120,20 +120,20 @@ import { DatabaseModule } from "@nest-boot/database";
 import { FileModule } from "@nest-boot/file";
 import { Module } from "@nestjs/common";
 
-import { CommentFile } from "./entities/comment-file.entity.js";
+import { CommentBodyFile } from "./entities/comment-body-file.entity.js";
 import { CommentRepository } from "./repositories/comment.repository.js";
 import { CommentResolver } from "./resolvers/comment.resolver.js";
 import { CommentService } from "./services/comment.service.js";
 
 @Module({
-  imports: [DatabaseModule, FileModule, FileModule.forFeature([CommentFile])],
+  imports: [DatabaseModule, FileModule, FileModule.forFeature([CommentBodyFile])],
   providers: [CommentRepository, CommentService, CommentResolver],
   exports: [CommentService],
 })
 export class CommentModule {}
 ```
 
-Registering `CommentFile` includes it in file usage queries. The business module defines `CommentFile.comment` and the GraphQL field for reading attachments.
+Registering `CommentBodyFile` includes it in file usage queries. The business module defines `CommentBodyFile.comment` and the GraphQL field for reading attachments.
 
 ## Upload & Ingestion Flows
 
@@ -248,26 +248,17 @@ Authorize the record and files before writing. In a transaction, lock the record
 
 For standalone MikroORM, register your business entities alongside the `entities` and `discovery` returned by `createFileMapping([PostCover, PostImage])`. Generate a migration whenever registrations change.
 
-Detaching a file or deleting its business record removes the corresponding links. The file stays in the library even when its reference count reaches zero. Use `deleteWorkspaceFile` or `deleteUserFile` to delete it explicitly.
+Detaching a file or deleting its business record removes the corresponding links. The file stays in the library after the last link is removed. Use `deleteWorkspaceFile` or `deleteUserFile` to delete it explicitly.
 
-### Batch reference counts
+### Querying `files`, `used` & Deleting Files
 
-`FileUsage` is a read-only MikroORM virtual entity. Each query groups the `UNION ALL` of registered tables by `file_id` under the caller’s RLS policies. Each table has an index starting with `file_id`. No database view is required. Use zero for IDs without visible references.
-
-```ts
-import { FileUsage } from "@nest-boot/file";
-
-const rows = await em.find(FileUsage, { fileId: { $in: ids } });
-const counts = new Map(rows.map((row) => [row.fileId, row.referenceCount]));
-const totals = ids.map((id) => counts.get(id) ?? 0);
-```
-
-### Querying `files`, `isUsed` & Deleting Files
-
-- The project manager implements `HasWorkspaceFileReferences` and provides `comment { files(first: 20) { edges { node { id } } } }` through its own `FileMarkdownResolver`.
-- **Reference filtering (`used` & `isUsed`)**: Every `WorkspaceFile` and `UserFile` exposes `isUsed: Boolean!`, and `currentWorkspace { files(first: 30, used: false) { ... } }` filters specifically for referenced (`used: true`) or unreferenced (`used: false`) files.
+- Define each file field in the resolver for its owning type. The project manager exposes `Issue.descriptionFiles`, `Project.descriptionFiles` and `Comment.bodyFiles`. The domain service authorizes the parent and limits the query to its linked file IDs.
+- Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` to paginate, filter and sort files in both library and linked file fields.
+- Select `used: Boolean!` on a file to check whether it has any visible links. Use `files(first: 30, filter: { used: false })` or `files(first: 30, query: "used:false")` to find unused files. Both forms return an empty page on fields restricted to linked files. Use `true` to find files in use.
 - When resolving `url`, concurrent signing requests batch their database reads under RLS. Each file is authorized using persisted metadata, leaving unsaved edits intact.
-- **Deletion (`deleteWorkspaceFile` / `deleteUserFile`)**: Marks the record `FileStatus.DELETING` and clears `originalSource`. Rows in `DELETING` status are immediately excluded from `file`, `files`, owner attachment connections, and `isUsed` counts while awaiting background S3 object deletion.
+- GraphQL resolves `used` on demand at a cost of one point per file. Concurrent checks share one query within the caller's database session. Ordinary reads skip the usage expression unless a filter requires it.
+- In application code, call `workspaceFileService.isWorkspaceFileUsed(file)` or `userFileService.isUserFileUsed(file)`. Direct MikroORM reads can load the lazy property with `populate: ["used"]`.
+- `deleteWorkspaceFile` and `deleteUserFile` mark the file as `FileStatus.DELETING` and clear `originalSource`. This immediately hides the file from `file`, `files` and attachment connections while background cleanup removes the S3 object and database record.
 
 ## Markdown Embedded Images Pattern
 
@@ -277,7 +268,7 @@ Project Manager serves `/files/` through Nest on the same port as [TanStack Star
 /files/files/2026/12/08/0193a5e0-7c4b-7000-8000-112233445566.png?token=<24h-jwt>#file=0193a5e0-7c4b-7000-8000-112233445566
 ```
 
-Never store expiring `?token=...` query parameters inside database Markdown columns (`Issue.description`, `Comment.body`). Instead, strip tokens on write and re-sign dynamically on read:
+Never store expiring `?token=...` query parameters inside database Markdown columns (`Issue.description`, `Project.description`, `Comment.body`). Instead, strip tokens on write and re-sign dynamically on read:
 
 1. **On write (inside `em.transactional`)**:
    - Reject unpromoted staging URLs where `await this.fileService.isTemporaryFile(imageUrl)` is `true`.

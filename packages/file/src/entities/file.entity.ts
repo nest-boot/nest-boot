@@ -110,12 +110,9 @@ export abstract class File extends BaseEntity {
   })
   status!: FileStatus;
 
-  @Property({ type: t.boolean, persist: false })
-  @Field(() => Boolean, {
-    description:
-      "Whether at least one domain resource currently holds an active reference to this file.",
-  })
-  isUsed: Opt<boolean> = false;
+  @Property({ type: t.boolean, persist: false, lazy: true, nullable: true })
+  @HideField()
+  declare used?: boolean;
 
   static purgeCriteria(
     cutoff: Date,

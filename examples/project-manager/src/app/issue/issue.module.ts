@@ -14,7 +14,7 @@ import { ProjectModule } from '@/app/project/project.module.js';
 
 import { IssueConnection } from './dtos/issue.connection.js';
 import { Issue } from './entities/issue.entity.js';
-import { IssueFile } from './entities/issue-file.entity.js';
+import { IssueDescriptionFile } from './entities/issue-description-file.entity.js';
 import { issueRelationTypeEnum } from './enums/issue-relation-type.enum.js';
 import { IssueRepository } from './repositories/issue.repository.js';
 import { IssueRelationRepository } from './repositories/issue-relation.repository.js';
@@ -68,7 +68,7 @@ const tools = [
     DatabaseModule,
     CustomFieldModule.forFeature([Issue]),
     CustomViewModule.forFeature([IssueConnection]),
-    FileModule.forFeature([IssueFile]),
+    FileModule.forFeature([IssueDescriptionFile]),
     AuthModule,
     FileMarkdownModule,
     GraphQLConnectionModule,

@@ -108,33 +108,47 @@ The upload form and `resourceUrl` expire one day after signing.
 Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` to create a
 workspace file, or supply a supported external HTTP(S) file URL as `originalSource`.
 Use `currentWorkspace { files(first: ...) file(id: ...) }` to browse the workspace file library.
-Select `isUsed` on `WorkspaceFile` to check for references, or pass `used: false` to list unused files.
+Select `WorkspaceFile.used` to check for references. List unused files with `filter: { used: false }` or `query: "used:false"`.
 `updateWorkspaceFile` changes the filename or alternative text. `deleteWorkspaceFile` sets the file status to `deleting` and returns the file ID once the transaction commits. Deleted files immediately disappear from file lists and attachments. Markdown serves missing images at `/files/404`.
 Request roles can only update active files. Deleting a workspace sets its files’ `workspace_id` foreign key to null. The hourly queue worker deletes marked and orphaned files from S3, along with pending uploads abandoned for 24 hours. After S3 confirms deletion, the worker deletes the file row and PostgreSQL cascades the deletion to its references. Failed cleanup is retried. Previously issued download links can still serve the object until they expire or cleanup succeeds.
-Wait for `currentWorkspace { file(id) { status url } }` to return `READY`, then insert its signed URL into the Issue description or Comment body.
-Saving Markdown verifies the workspace file and records its unsigned download address and file reference in the same transaction.
-The example defines the scoped associations on `IssueFile.issue` and `CommentFile.comment`. `FileMarkdownService` synchronizes the links in the same transaction as the Markdown write and queries linked files via `WorkspaceFileService`.
-`AppModule` imports `FileModule.forRoot()`, while `IssueModule` and `CommentModule` register `FileModule.forFeature([IssueFile])` and `FileModule.forFeature([CommentFile])` (and `FileMarkdownModule` / `WorkspaceFileToolsModule` import `WorkspaceFileModule`).
-Use `Issue.files(first: ...)` or `Comment.files(first: ...)` to page through
-the workspace files referenced by that resource's Markdown.
+Wait for `currentWorkspace { file(id: $id) { status url } }` to return `READY` before using the file.
+
+### Markdown images
+
+Insert the signed URL into an image in `Issue.description`, `Project.description` or `Comment.body`.
+Use `Issue.descriptionFiles`, `Project.descriptionFiles` or `Comment.bodyFiles` to page through the images.
+`FileMarkdownService` synchronizes `IssueDescriptionFile`, `ProjectDescriptionFile` and `CommentBodyFile` references
+in the same transaction as the Markdown write. Omitting a description preserves
+its references. Setting it to null clears them.
+
+### Independent attachments
+
+Use `createIssueAttachment(input: { issueId, fileId })` or
+`createProjectAttachment(input: { projectId, fileId })` to attach a workspace file of any supported type.
+The parent must be editable. Repeating the same operation returns the existing attachment.
+Query `attachments(first: 10) { edges { node { id file { id filename url } } } }`
+on an issue or project to retrieve attachments, newest first.
+Pass the attachment ID to `deleteIssueAttachment(id: ...)` or `deleteProjectAttachment(id: ...)`
+to remove the link. The file stays in the workspace library.
+The same file can be both an attachment and a Markdown image. Editing Markdown only changes image references.
+
+### Storage and cleanup
 
 The file ID is the UUIDv7 in the permanent Storage key
 `files/YYYY/MM/DD/<id>.<ext>`. Markdown stores the download address without its query or fragment. GraphQL resolves
-`WorkspaceFile.url`, `Issue.description` and `Comment.body` with 24-hour JWT download URLs at
+`WorkspaceFile.url`, `Issue.description`, `Project.description` and `Comment.body` with 24-hour JWT download URLs at
 `/files/*?token=…` for authorized images.
 Nest serves `/files/` directly on the same origin as the web application.
 `FileModule` verifies the JWT and redirects to a presigned S3 URL that expires with
 the JWT. Both responses use `Cache-Control: no-store`. The S3 endpoint must
 be reachable by the client. The NestJS backend serves the public keys at `/.well-known/jwks.json`. The JWT issuer defaults to `APP_URL`.
-Saving either field resolves images by storage key in the current workspace.
+Saving Markdown resolves images by storage key in the current workspace.
 When an image is unavailable, the server saves the missing-file URL, preserves
 its alternative text and omits the link. Invalid permanent paths and unpromoted
 temporary uploads fail validation.
-The server saves Markdown and its `issue_files` or `comment_files` rows in the
-same transaction. Each reference has its own primary key. Foreign keys cascade
-hard deletes, including comments deleted with their issue. Archived issues and
-issues in the trash retain their references. The `FileUsage` virtual entity counts both
-tables by file ID under the caller’s row-level security policies.
+Each domain registers its reference entities through `FileModule.forFeature`.
+The `used` field checks for visible links across all five tables under the caller’s row-level security policies. GraphQL batches these checks when the field is selected.
+Archived and trashed resources retain their references. Hard deletes cascade to both image references and attachments.
 `rustfs-init` configures the local bucket with a one-day expiration rule for
 `tmp/`. In other deployments, configure the same rule for the temporary
 storage prefix, including any configured storage root.
@@ -456,11 +470,11 @@ them, `Project.labels` to read assignments, and `setProjectLabels` to replace a
 project's assigned set. `label_id` filters both project lists and counts.
 Deleting a project label removes its assignments.
 
-Start with an empty PostgreSQL database. The CLI applies two migrations in order.
+Start with an empty PostgreSQL database. This example uses a fresh schema baseline. The CLI applies two migrations in order.
 
 1. `Migration00000000000000` provisions request roles and default privileges.
    It is generated by `nb database migration init`.
-2. A single schema migration generated by `nb database migration create` builds
+2. The schema migration generated by `nb database migration create` builds
    the application tables, indexes, triggers and row-level security policies.
 
 `database migration create` generates subsequent schema changes from metadata and the

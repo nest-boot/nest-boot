@@ -11,7 +11,7 @@ Configure `FileModule` once. Pass `fileRedirectController` and `temporaryFileUpl
 
 Register concrete reference entities in the domain with `FileModule.forFeature([DocumentFile])`. This re-exports the scoped service. Service-only consumers import the static scope module.
 
-To paginate attachments, implement `HasWorkspaceFileReferences` or `HasUserFileReferences` and define the resolver in the domain. Authorize the parent and pass a file ID subquery to the scoped file service.
+Define fields such as `Comment.bodyFiles` on the owning GraphQL type. Use `WorkspaceFileConnectionArgs` or `UserFileConnectionArgs` for both library and linked file fields. Authorize the parent and pass a file ID subquery to the scoped file service.
 
 ## Upload and promote
 
@@ -25,7 +25,7 @@ Declare a business attachment entity extending `mixinWorkspaceFile(BaseEntity)` 
 
 Save unsigned paths. In the same transaction, authorize and lock the record for editing, verify scoped files, and use the business repositories to add missing links and remove stale ones. The example uses `FileMarkdownService.persist` and `FileMarkdownService.sync`. Omitted fields leave links intact. Soft deletion keeps references until hard deletion.
 
-Domain code controls owner timestamps. Removing the last link keeps the file in the library. Delete files explicitly through the scoped service. Query `em.find(FileUsage, { fileId: { $in: ids } })` for counts and treat missing IDs as zero.
+Domain code controls owner timestamps. Removing the last link keeps the file in the library. Delete files explicitly through the scoped service. Use `isWorkspaceFileUsed(file)` or `isUserFileUsed(file)` on the scoped service for usage checks. GraphQL resolves `used` on demand at a cost of one point per file.
 
 Use `fileService.missingFileUrl` for deleted images. Sign links in `@ResolveField` after checking read permission. Ensure the public redirect route matches the deployed prefix and proxy. The redirect verifies the token and issues a short-lived S3 URL.
 

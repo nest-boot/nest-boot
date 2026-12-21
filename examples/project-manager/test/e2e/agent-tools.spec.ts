@@ -440,6 +440,11 @@ describe('Agent tools (e2e)', () => {
       [expect.objectContaining({ id: labelId })],
       { labels: [expect.objectContaining({ id: labelId })], nextCursor: null },
     ]);
+    const fileId = randomUUID();
+    await ctx.migrationOrm.em.execute(
+      "insert into file (kind, id, workspace_id, status, filename, storage_key) values ('workspace', ?, ?, 'ready', 'release.txt', ?)",
+      [fileId, workspace.id, `files/${fileId}.txt`],
+    );
     const readContent = await runTools(
       [
         { name: 'list_comments', arguments: { issueId: home.issueId } },
@@ -448,7 +453,7 @@ describe('Agent tools (e2e)', () => {
           arguments: { issueId: home.issueId, query: 'deployment' },
         },
         { name: 'get_label', arguments: { id: labelId } },
-        { name: 'list_files', arguments: {} },
+        { name: 'list_files', arguments: { filter: { used: false } } },
       ],
       reader.apiKey,
     );
@@ -474,7 +479,21 @@ describe('Agent tools (e2e)', () => {
         nextCursor: null,
       },
       expect.objectContaining({ id: labelId }),
+      {
+        files: [expect.objectContaining({ id: fileId, used: false })],
+        nextCursor: null,
+      },
+    ]);
+    const files = await runTools(
+      [
+        { name: 'list_files', arguments: { filter: { used: true } } },
+        { name: 'get_file', arguments: { id: fileId } },
+      ],
+      reader.apiKey,
+    );
+    expect(files.outputs).toEqual([
       { files: [], nextCursor: null },
+      expect.objectContaining({ id: fileId, used: false }),
     ]);
     const workspaceScope = {
       workspaceId: workspace.id,

@@ -23,6 +23,9 @@ export class GetFileTool extends BaseTool({
     if (!resource) {
       return null;
     }
-    return fileToolResultSchema.parse(resource);
+    return fileToolResultSchema.parse({
+      ...resource,
+      used: await this.workspaceFileService.isWorkspaceFileUsed(resource),
+    });
   }
 }

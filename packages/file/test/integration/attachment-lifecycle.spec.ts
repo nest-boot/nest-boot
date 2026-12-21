@@ -95,9 +95,11 @@ it("keeps detached files and owner timestamps intact, and retries explicit delet
     await em.remove(finalLink).flush();
     await lifecycle.purgeDeletedFiles();
     expect(remove).not.toHaveBeenCalled();
-    expect(await em.fork().findOneOrFail(File, shared.id)).toMatchObject({
+    expect(
+      await em.fork().findOneOrFail(File, shared.id, { populate: ["used"] }),
+    ).toMatchObject({
       status: FileStatus.READY,
-      isUsed: false,
+      used: false,
       storageKey: "shared",
     });
 

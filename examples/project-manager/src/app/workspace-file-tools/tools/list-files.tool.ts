@@ -8,7 +8,7 @@ import { toolPaginationSchema } from '@/app/common/schemas/tool-pagination.schem
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 
 const inputSchema = toolPaginationSchema.extend({
-  used: z.boolean().optional(),
+  filter: z.strictObject({ used: z.boolean() }).optional(),
 });
 
 @MastraAuthorize('read', WorkspaceFile)
@@ -29,7 +29,14 @@ export class ListFilesTool extends BaseTool({
   async execute(input: z.output<typeof inputSchema>) {
     const page = await this.workspaceFileService.listWorkspaceFiles(input);
     return {
-      files: page.edges.map(({ node }) => fileToolResultSchema.parse(node)),
+      files: await Promise.all(
+        page.edges.map(async ({ node }) =>
+          fileToolResultSchema.parse({
+            ...node,
+            used: await this.workspaceFileService.isWorkspaceFileUsed(node),
+          }),
+        ),
+      ),
       nextCursor: page.pageInfo.hasNextPage
         ? (page.pageInfo.endCursor ?? null)
         : null,

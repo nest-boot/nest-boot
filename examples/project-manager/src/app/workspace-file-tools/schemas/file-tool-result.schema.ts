@@ -8,5 +8,5 @@ export const fileToolResultSchema = z.object({
   status: z.enum(FileStatus),
   mimeType: z.string().nullable(),
   size: z.number().nullable(),
-  isUsed: z.boolean(),
+  used: z.boolean(),
 });

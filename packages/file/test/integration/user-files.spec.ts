@@ -199,7 +199,7 @@ it("isolates user files from other users and from workspace files even when both
         fileReads.length = 0;
         const page = await ownerResolver.files(alice, {
           first: 10,
-          used: false,
+          query: "used:false",
         });
         expect(page.edges.map(({ node }) => node.id)).toEqual([
           uploaded.id,
