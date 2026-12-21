@@ -710,10 +710,12 @@ export class Article extends BaseEntity {
 }
 ```
 
-可直接使用 MikroORM 的 `$fulltext` 操作符配合 `tokenizer` 进行查询，或在 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 中通过 `fulltext: "searchableText"` 接入游标列表搜索：
+`@nest-boot/database` 的 `toSearchableText(input)` 会将分词结果转为小写并用空格连接。输入中没有词时返回 `null`。原生插入会跳过创建钩子，因此需要在调用 `insert()` 前填充搜索字段。例如，文件名的写法为 `file.searchableText = toSearchableText(file.filename)`。
+
+可直接使用 MikroORM 的 `$fulltext` 操作符配合 `toSearchableText` 进行查询，或在 [`@nest-boot/graphql-connection`](/docs/graphql-connection) 中通过 `fulltext: "searchableText"` 接入游标列表搜索：
 
 ```typescript title="src/app/article/services/article-search.service.ts"
-import { tokenizer } from "@nest-boot/database";
+import { toSearchableText } from "@nest-boot/database";
 import { Injectable } from "@nestjs/common";
 
 import type { Article } from "../entities/article.entity.js";
@@ -724,7 +726,7 @@ export class ArticleSearchService {
   constructor(private readonly articleRepository: ArticleRepository) {}
 
   async search(rawQuery: string): Promise<Article[]> {
-    const terms = tokenizer(rawQuery).join(" ");
+    const terms = toSearchableText(rawQuery);
     if (!terms) {
       return [];
     }

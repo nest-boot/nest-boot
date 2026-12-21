@@ -1,6 +1,6 @@
 import "reflect-metadata";
 
-import { QueryOrder } from "@mikro-orm/core";
+import { QueryOrder, ReferenceKind } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { BaseEntity } from "@nest-boot/database";
 
@@ -19,7 +19,7 @@ import { encodeCursor } from "./utils/encode-cursor.util.js";
 import { createFilter } from "./utils/index.js";
 
 class Book extends BaseEntity {
-  title!: string;
+  title!: string | null;
 
   isbn!: string;
 
@@ -81,7 +81,24 @@ function createEntityManager(entities: object[] = [], nullsLowest = false) {
   return {
     entityManager: {
       createQueryBuilder,
-      getMetadata: () => ({ properties: {} }),
+      getMetadata: () => ({
+        virtual: false,
+        properties: {
+          id: { kind: ReferenceKind.SCALAR, runtimeType: "string" },
+          createdAt: { kind: ReferenceKind.SCALAR, runtimeType: "Date" },
+          updatedAt: { kind: ReferenceKind.SCALAR, runtimeType: "Date" },
+          title: {
+            kind: ReferenceKind.SCALAR,
+            runtimeType: "string",
+            nullable: true,
+          },
+          isbn: { kind: ReferenceKind.SCALAR, runtimeType: "string" },
+          searchableTitle: {
+            kind: ReferenceKind.SCALAR,
+            runtimeType: "string",
+          },
+        },
+      }),
       getPlatform: () => ({ sortsNullsLowest: () => nullsLowest }),
       find,
     } as unknown as SqlEntityManager,
@@ -118,9 +135,16 @@ describe("ConnectionQueryBuilder", () => {
       direction: OrderDirection.ASC,
       value: "A",
       expected: {
-        $or: [
-          { title: { $gt: "A" } },
-          { $and: [{ title: { $eq: "A" } }, { id: { $gt: fixtureId(1) } }] },
+        $and: [
+          { title: { $gte: "A" } },
+          {
+            $or: [
+              { title: { $gt: "A" } },
+              {
+                $and: [{ title: { $eq: "A" } }, { id: { $gt: fixtureId(1) } }],
+              },
+            ],
+          },
         ],
       },
     },
@@ -435,7 +459,10 @@ describe("ConnectionQueryBuilder", () => {
     expect(result.edges).toHaveLength(2);
     expect(result.pageInfo.hasNextPage).toBe(true);
     expect(result.pageInfo.hasPreviousPage).toBe(true);
-    expect(decodeCursor(result.edges[0].cursor, "title").value).toBe("B");
+    expect(
+      decodeCursor(result.edges[0].cursor, { field: "title", type: "string" })
+        .value,
+    ).toBe("B");
   });
 
   it("uses descending ID tie-break filters for forward descending queries", async () => {
@@ -459,10 +486,15 @@ describe("ConnectionQueryBuilder", () => {
       1,
       Book,
       {
-        $or: [
-          { title: { $lt: "A" } },
+        $and: [
+          { title: { $lte: "A" } },
           {
-            $and: [{ title: { $eq: "A" } }, { id: { $lt: fixtureId(10) } }],
+            $or: [
+              { title: { $lt: "A" } },
+              {
+                $and: [{ title: { $eq: "A" } }, { id: { $lt: fixtureId(10) } }],
+              },
+            ],
           },
         ],
       },
@@ -517,10 +549,15 @@ describe("ConnectionQueryBuilder", () => {
       1,
       Book,
       {
-        $or: [
-          { title: { $lt: "E" } },
+        $and: [
+          { title: { $lte: "E" } },
           {
-            $and: [{ title: { $eq: "E" } }, { id: { $lt: fixtureId(5) } }],
+            $or: [
+              { title: { $lt: "E" } },
+              {
+                $and: [{ title: { $eq: "E" } }, { id: { $lt: fixtureId(5) } }],
+              },
+            ],
           },
         ],
       },

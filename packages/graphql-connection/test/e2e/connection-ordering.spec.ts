@@ -35,6 +35,12 @@ class Book extends BaseEntity {
   author!: Ref<Author> | null;
 }
 
+class IndexedRecord extends BaseEntity {
+  scope!: string;
+  title!: string;
+  lastUsedAt!: Date | null;
+}
+
 let orm: MikroORM<PgliteDriver>;
 beforeAll(async () => {
   orm = await MikroORM.init({
@@ -56,6 +62,15 @@ beforeAll(async () => {
             ref: true,
             nullable: true,
           },
+        },
+      }),
+      new EntitySchema({
+        class: IndexedRecord,
+        extends: BaseEntity,
+        properties: {
+          scope: { type: "string" },
+          title: { type: "string" },
+          lastUsedAt: { type: "Date", length: 3, nullable: true },
         },
       }),
     ],
@@ -220,5 +235,288 @@ it("traverses a Ref sort path exactly once per book, including ties and nulls", 
   } finally {
     vi.restoreAllMocks();
     await module.close();
+  }
+});
+
+it("paginates createdAt ties across page sizes and directions with an inclusive SQL timestamp bound", async () => {
+  const em = orm.em.fork();
+  const conn = em.getConnection();
+  await conn.execute('truncate table "indexed_record"');
+  const t1 = new Date("2026-01-01T00:00:01.000Z");
+  const t2 = new Date("2026-01-01T00:00:02.000Z");
+  const t3 = new Date("2026-01-01T00:00:03.000Z");
+  await em.insertMany(IndexedRecord, [
+    { id: fixtureId(1), scope: "A", title: "One", createdAt: t1 },
+    { id: fixtureId(2), scope: "A", title: "Two", createdAt: t2 },
+    { id: fixtureId(3), scope: "A", title: "Three", createdAt: t2 },
+    { id: fixtureId(4), scope: "A", title: "Four", createdAt: t2 },
+    { id: fixtureId(5), scope: "A", title: "Five", createdAt: t3 },
+    { id: fixtureId(6), scope: "A", title: "Six", createdAt: t3 },
+    { id: fixtureId(7), scope: "B", title: "Other", createdAt: t2 },
+  ]);
+  const { Connection } = new ConnectionBuilder(IndexedRecord)
+    .addField({
+      field: "created_at",
+      replacement: "createdAt",
+      type: "date",
+      sortable: true,
+    })
+    .build();
+  const manager = new ConnectionManager(em);
+  const execute = vi.spyOn(conn, "execute");
+  const ascendingIds = [1, 2, 3, 4, 5, 6].map(fixtureId);
+
+  try {
+    for (const direction of [OrderDirection.ASC, OrderDirection.DESC]) {
+      const expected =
+        direction === OrderDirection.ASC
+          ? ascendingIds
+          : ascendingIds.toReversed();
+      for (const backward of [false, true]) {
+        const sqlAscending = (direction === OrderDirection.ASC) !== backward;
+        const boundPattern = sqlAscending
+          ? /"created_at"\s*>=\s*\?/
+          : /"created_at"\s*<=\s*\?/;
+        for (const pageSize of [1, 2, 3, 4, 6]) {
+          const ids: string[] = [];
+          let cursor: string | undefined;
+          let hasMore = true;
+          for (let page = 0; hasMore && page < 10; page++) {
+            em.clear();
+            execute.mockClear();
+            const result = await manager.find(
+              Connection,
+              {
+                ...(backward
+                  ? { last: pageSize, before: cursor }
+                  : { first: pageSize, after: cursor }),
+                orderBy: { field: "createdAt", direction },
+              },
+              { where: { scope: "A" } },
+            );
+            expect(execute).toHaveBeenCalledTimes(1);
+            const [sql] = execute.mock.calls[0] as [string];
+            if (cursor === undefined) {
+              expect(sql).not.toMatch(/"created_at"\s*[<>]=?\s*\?/);
+            } else {
+              expect(sql).toMatch(boundPattern);
+            }
+            expect(result.edges.length).toBeGreaterThan(0);
+            expect(result.edges.length).toBeLessThanOrEqual(pageSize);
+            for (const edge of result.edges) {
+              expect(
+                JSON.parse(Buffer.from(edge.cursor, "base64").toString()),
+              ).toEqual({
+                id: edge.node.id,
+                value: edge.node.createdAt.toISOString(),
+              });
+            }
+            expect(result.pageInfo.startCursor).toBe(result.edges[0]?.cursor);
+            expect(result.pageInfo.endCursor).toBe(result.edges.at(-1)?.cursor);
+
+            const pageIds = result.edges.map(({ node }) => node.id);
+            if (backward) {
+              ids.unshift(...pageIds);
+              expect(result.pageInfo.hasNextPage).toBe(cursor !== undefined);
+              hasMore = result.pageInfo.hasPreviousPage;
+            } else {
+              ids.push(...pageIds);
+              expect(result.pageInfo.hasPreviousPage).toBe(
+                cursor !== undefined,
+              );
+              hasMore = result.pageInfo.hasNextPage;
+            }
+            expect(hasMore).toBe(ids.length < expected.length);
+            cursor =
+              (backward
+                ? result.pageInfo.startCursor
+                : result.pageInfo.endCursor) ?? undefined;
+          }
+          expect(hasMore).toBe(false);
+          expect(ids).toEqual(expected);
+        }
+      }
+    }
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it("verifies generalized root-field cursor bounds against PostgreSQL with fast-check across ties and nulls", async () => {
+  const em = orm.em.fork();
+  const { Connection } = new ConnectionBuilder(IndexedRecord)
+    .addField({ field: "title", type: "string", sortable: true })
+    .addField({
+      field: "created_at",
+      replacement: "createdAt",
+      type: "date",
+      sortable: true,
+    })
+    .addField({
+      field: "updated_at",
+      replacement: "updatedAt",
+      type: "date",
+      sortable: true,
+    })
+    .addField({
+      field: "last_used_at",
+      replacement: "lastUsedAt",
+      type: "date",
+      sortable: true,
+    })
+    .build();
+  const manager = new ConnectionManager(em);
+  const conn = em.getConnection();
+  const execute = vi.spyOn(conn, "execute");
+  const timestamps = [
+    new Date("2026-01-01T00:00:01.000Z"),
+    new Date("2026-01-01T00:00:02.000Z"),
+    new Date("2026-01-01T00:00:03.000Z"),
+  ];
+  const titles = ["Alpha", "Beta", "Gamma"];
+  const sortSpecs = [
+    { field: "createdAt", column: "created_at", nullable: false },
+    { field: "updatedAt", column: "updated_at", nullable: false },
+    { field: "title", column: "title", nullable: false },
+    { field: "lastUsedAt", column: "last_used_at", nullable: true },
+  ] as const;
+
+  try {
+    await fc.assert(
+      fc.property(
+        fc.constantFrom(...sortSpecs),
+        fc.constantFrom(OrderDirection.ASC, OrderDirection.DESC),
+        fc.boolean(),
+        fc.integer({ min: 1, max: 4 }),
+        fc.array(fc.constantFrom(0, 1, 2, null), {
+          minLength: 1,
+          maxLength: 7,
+        }),
+        async (spec, direction, backward, pageSize, slots) => {
+          await conn.execute('truncate table "indexed_record"');
+          const scopedRows = slots.map((slot, index) => {
+            const nonNullSlot = slot ?? index % 3;
+            return {
+              id: fixtureId(index + 1),
+              scope: "A",
+              title: titles[nonNullSlot],
+              createdAt: timestamps[nonNullSlot],
+              updatedAt: timestamps[(nonNullSlot + 1) % 3],
+              lastUsedAt: slot === null ? null : timestamps[slot],
+            };
+          });
+          await em.insertMany(IndexedRecord, [
+            ...scopedRows,
+            {
+              id: fixtureId(99),
+              scope: "B",
+              title: titles[1],
+              createdAt: timestamps[1],
+              updatedAt: timestamps[1],
+              lastUsedAt: null,
+            },
+          ]);
+
+          const ascending = direction === OrderDirection.ASC;
+          const expectedIds = [...scopedRows]
+            .sort((a, b) => {
+              const va = a[spec.field];
+              const vb = b[spec.field];
+              const rawA = va instanceof Date ? va.getTime() : va;
+              const rawB = vb instanceof Date ? vb.getTime() : vb;
+              if (rawA !== rawB) {
+                if (rawA === null) {
+                  return ascending ? 1 : -1;
+                }
+                if (rawB === null) {
+                  return ascending ? -1 : 1;
+                }
+                return (rawA < rawB ? -1 : 1) * (ascending ? 1 : -1);
+              }
+              return (a.id < b.id ? -1 : 1) * (ascending ? 1 : -1);
+            })
+            .map((row) => row.id);
+
+          const sqlAscending = ascending !== backward;
+          const collected: string[] = [];
+          let cursor: string | undefined;
+          let lastCursorValue: unknown;
+          const maxSteps = Math.ceil(expectedIds.length / pageSize) + 1;
+
+          for (let step = 0; step < maxSteps; step++) {
+            em.clear();
+            execute.mockClear();
+            const result = await manager.find(
+              Connection,
+              {
+                ...(backward
+                  ? { last: pageSize, before: cursor }
+                  : { first: pageSize, after: cursor }),
+                orderBy: { field: spec.field, direction },
+              },
+              { where: { scope: "A" } },
+            );
+            expect(execute).toHaveBeenCalledTimes(1);
+            const [sql] = execute.mock.calls[0] as [string];
+
+            if (cursor !== undefined) {
+              const expectRangeBound =
+                lastCursorValue !== null && (!spec.nullable || !sqlAscending);
+              const boundRegex = new RegExp(
+                `"${spec.column}"\\s*${sqlAscending ? ">=" : "<="}\\s*\\?`,
+              );
+              if (expectRangeBound) {
+                expect(sql).toMatch(boundRegex);
+                expect(sql).not.toMatch(
+                  new RegExp(`"${spec.column}"\\s+is\\s+null`, "i"),
+                );
+              } else if (lastCursorValue !== null) {
+                expect(sql).not.toMatch(boundRegex);
+                expect(sql).toMatch(
+                  new RegExp(`"${spec.column}"\\s+is\\s+null`, "i"),
+                );
+              }
+            }
+
+            const pageIds = result.edges.map(({ node }) => node.id);
+            if (backward) {
+              collected.unshift(...pageIds);
+              expect(result.pageInfo.hasNextPage).toBe(cursor !== undefined);
+            } else {
+              collected.push(...pageIds);
+              expect(result.pageInfo.hasPreviousPage).toBe(
+                cursor !== undefined,
+              );
+            }
+
+            const hasMore = backward
+              ? result.pageInfo.hasPreviousPage
+              : result.pageInfo.hasNextPage;
+            expect(hasMore).toBe(collected.length < expectedIds.length);
+            if (!hasMore) {
+              break;
+            }
+            const boundaryEdge = backward
+              ? result.edges[0]
+              : result.edges.at(-1);
+            cursor = boundaryEdge?.cursor;
+            lastCursorValue = boundaryEdge?.node[spec.field] ?? null;
+          }
+
+          expect(collected).toEqual(expectedIds);
+        },
+      ),
+      {
+        numRuns: 24,
+        examples: [
+          [sortSpecs[2], OrderDirection.ASC, false, 2, [0, 1, 1, 2]],
+          [sortSpecs[1], OrderDirection.DESC, true, 2, [0, 0, 1, 2]],
+          [sortSpecs[3], OrderDirection.DESC, false, 2, [null, 2, 1, 1, 0]],
+          [sortSpecs[3], OrderDirection.ASC, false, 2, [0, 1, 1, null, null]],
+        ],
+      },
+    );
+  } finally {
+    vi.restoreAllMocks();
   }
 });
