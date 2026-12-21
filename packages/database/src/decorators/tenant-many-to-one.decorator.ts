@@ -90,9 +90,7 @@ export function TenantManyToOne<Target extends BaseEntity>(
         ref: true,
         // Place the target primary key first for MikroORM scalar relation updates.
         joinColumns: [ownColumn, tenantFieldName],
-        columnTypes: ["uuid", "uuid"],
         referencedColumnNames: ["id", tenantFieldName],
-        ownColumns: [ownColumn],
         ...(nullable !== undefined ? { nullable } : {}),
         ...(normalizedDeleteRule !== undefined
           ? { deleteRule: normalizedDeleteRule }

@@ -52,8 +52,8 @@ export class FileLifecycleService {
     const upload = await this.fileStorageService.prepareUpload(
       source,
       em.isInTransaction(),
+      { id: file.id, date: new Date() },
     );
-    file.id = upload.id;
     file.filename ??= basename(upload.key);
     this.assignMetadata(file, upload);
     if (authorizeCreate) {

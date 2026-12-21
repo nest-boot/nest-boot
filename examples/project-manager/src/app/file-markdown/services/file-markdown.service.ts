@@ -2,6 +2,7 @@ import { LockMode } from '@mikro-orm/core';
 import { ConfigService } from '@nest-boot/config';
 import {
   FileService,
+  isPermanentFileKey,
   type WorkspaceFile,
   WorkspaceFileService,
 } from '@nest-boot/file';
@@ -11,8 +12,6 @@ import { chunk } from 'lodash-es';
 import { remark } from 'remark';
 import remarkGfm from 'remark-gfm';
 import { visit } from 'unist-util-visit';
-
-import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
 
 const markdown = remark().use(remarkGfm);
 const imageTypes = new Set([
@@ -76,7 +75,7 @@ export class FileMarkdownService {
   }
 
   private async resolveImages(urls: string[], forSave = false) {
-    const references = new Map<string, { id: string; key: string }>();
+    const references = new Map<string, string>();
     for (const url of urls) {
       if (url === this.fileService.missingFileUrl) {
         continue;
@@ -90,38 +89,33 @@ export class FileMarkdownService {
         }
         continue;
       }
-      const filename = key.slice(key.lastIndexOf('/') + 1);
-      const id = uuidIdSchema.safeParse(filename.split('.')[0]);
-      if (!id.success) {
+      if (!isPermanentFileKey(key)) {
         throw new BadRequestException('Invalid image file reference');
       }
-      references.set(url, { id: id.data.toLowerCase(), key });
+      references.set(url, key);
     }
-    const ids = [...new Set(Array.from(references.values(), ({ id }) => id))];
-    const byId = new Map<string, WorkspaceFile>();
-    // Lock in ID order across batches when synchronizing references.
-    for (const batch of chunk(ids.sort(), 100)) {
+    const keys = [...new Set(references.values())].sort();
+    const byKey = new Map<string, WorkspaceFile>();
+    // Use a stable batch order when locking shared files.
+    for (const batch of chunk(keys, 100)) {
       const page = await this.workspaceFileService.listWorkspaceFiles(
         {
           first: batch.length,
           orderBy: { field: 'id', direction: OrderDirection.ASC },
         },
-        { id: { $in: batch } },
+        { storageKey: { $in: batch } },
         forSave ? { lockMode: LockMode.PESSIMISTIC_READ } : undefined,
       );
       for (const { node } of page.edges) {
-        byId.set(node.id, node);
+        if (node.storageKey) {
+          byKey.set(node.storageKey, node);
+        }
       }
     }
     return new Map(
-      Array.from(references, ([url, { id, key }]) => {
-        const file = byId.get(id);
-        if (
-          file &&
-          (!file.mimeType ||
-            !imageTypes.has(file.mimeType) ||
-            key !== file.storageKey)
-        ) {
+      Array.from(references, ([url, key]) => {
+        const file = byKey.get(key);
+        if (file && (!file.mimeType || !imageTypes.has(file.mimeType))) {
           throw new BadRequestException(
             'Image file is unavailable in this workspace',
           );

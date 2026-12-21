@@ -11,7 +11,7 @@ import type { JsonValue } from "../types/json-value.type.js";
 })
 export class CustomField {
   @Field(() => ID, {
-    description: "UUID of the `CustomFieldDefinition` governing this field.",
+    description: "ID of the `CustomFieldDefinition` governing this field.",
   })
   definitionId!: string;
   @Field(() => String, {

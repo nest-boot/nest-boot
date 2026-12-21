@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { MikroORM, ref } from "@mikro-orm/pglite";
 import { AuthAbility, User, Workspace, WorkspaceMember } from "@nest-boot/auth";
 import { RequestContext } from "@nest-boot/request-context";
@@ -110,7 +112,7 @@ it("checks conditional create permissions against the inspected file before rese
             },
           ]),
         );
-        const inlineId = new WorkspaceFile().id;
+        const inlineId = randomUUID();
         const inlineKey = `files/2026/12/01/${inlineId}.txt`;
         prepare.mockResolvedValueOnce({
           ...upload,

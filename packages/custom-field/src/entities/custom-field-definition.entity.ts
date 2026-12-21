@@ -28,7 +28,7 @@ import type { CustomFieldValidations } from "../types/custom-field-validations.t
 @Index({ properties: ["id"], where: { deletedAt: { $ne: null } } })
 export class CustomFieldDefinition extends mixinWorkspace(BaseEntity) {
   @Field(() => ID, {
-    description: "The custom field definition's unique UUIDv7 identifier.",
+    description: "The custom field definition's unique identifier.",
   })
   declare id: Opt<string>;
   // The resolver exposes the enum generated for this application.

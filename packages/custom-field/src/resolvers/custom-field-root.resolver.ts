@@ -50,12 +50,12 @@ export class CustomFieldRootResolver {
   @Query(() => CustomFieldDefinition, {
     nullable: true,
     description:
-      "Finds an active custom field definition in the current workspace by UUID, or returns null if not found.",
+      "Finds an active custom field definition in the current workspace by ID, or returns null if not found.",
   })
   customFieldDefinition(
     @Args("id", {
       type: () => ID,
-      description: "The UUID of the custom field definition to fetch.",
+      description: "The ID of the custom field definition to fetch.",
     })
     id: string,
   ) {
@@ -99,7 +99,7 @@ export class CustomFieldRootResolver {
   updateCustomFieldDefinition(
     @Args("input", {
       description:
-        "The target definition UUID and partial metadata or role changes to apply.",
+        "The target definition ID and partial metadata or role changes to apply.",
     })
     input: UpdateCustomFieldDefinitionInput,
   ) {
@@ -108,12 +108,12 @@ export class CustomFieldRootResolver {
 
   @Mutation(() => ID, {
     description:
-      "Soft-deletes a custom field definition in the current workspace and returns its UUID.",
+      "Soft-deletes a custom field definition in the current workspace and returns its ID.",
   })
   deleteCustomFieldDefinition(
     @Args("id", {
       type: () => ID,
-      description: "The UUID of the custom field definition to delete.",
+      description: "The ID of the custom field definition to delete.",
     })
     id: string,
   ) {

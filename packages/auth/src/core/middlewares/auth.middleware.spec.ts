@@ -137,8 +137,6 @@ describe("AuthMiddleware", () => {
     for (const header of [
       [],
       ["00000000-0000-4000-8000-000000000101", "102"],
-      "9223372036854775808",
-      "invalid/slug",
     ]) {
       const invalid = {
         headers: {
@@ -764,6 +762,8 @@ describe("AuthMiddleware", () => {
       where: { id: "00000000-0000-4000-8000-000000000101" },
     },
     { selector: "acme", where: { slug: "acme" } },
+    { selector: "9223372036854775808", where: { id: "9223372036854775808" } },
+    { selector: "Case/Key", where: { id: "Case/Key" } },
   ])(
     "reads workspace $selector from the raw Cookie header",
     async ({ selector, where }) => {

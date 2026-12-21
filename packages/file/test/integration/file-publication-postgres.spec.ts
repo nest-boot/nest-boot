@@ -44,7 +44,11 @@ it
       await orm.schema.create();
       const workspace = em.create(Workspace, { name: "File publication" });
       await em.flush();
-      const file = new WorkspaceFile();
+      const file = em.create(
+        WorkspaceFile,
+        {},
+        { partial: true, persist: false },
+      );
       file.filename = "file.txt";
       const id = file.id;
       const key = `files/${id}.txt`;

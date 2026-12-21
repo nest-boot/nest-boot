@@ -37,7 +37,7 @@ export abstract class File extends BaseEntity {
   declare readonly kind: Opt<"user" | "workspace">;
 
   @Field(() => ID, {
-    description: "The file's unique UUIDv7 identifier.",
+    description: "The file's unique identifier.",
   })
   declare id: Opt<string>;
 

@@ -44,9 +44,7 @@ export class UserCustomViewService {
       this.customViewRegistryService.require("user", resourceType);
     }
     const user = this.user;
-    const view = await this.userCustomViewRepository.load(
-      this.customViewRegistryService.id(id),
-    );
+    const view = await this.userCustomViewRepository.load(id);
     if (
       view?.user.id !== user.id ||
       (resourceType !== undefined && view.resourceType !== resourceType)
@@ -82,7 +80,7 @@ export class UserCustomViewService {
 
   private async lock(id: string) {
     const view = await this.userCustomViewRepository.findOne(
-      { user: this.user.id, id: this.customViewRegistryService.id(id) },
+      { user: this.user.id, id },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );
     if (!view) {

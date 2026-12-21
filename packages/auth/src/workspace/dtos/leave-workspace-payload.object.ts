@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class LeaveWorkspacePayload {
   /** Identifier of the removed member, not the workspace. */
   @Field(() => ID, {
-    description: "UUID of the removed `WorkspaceMember` record.",
+    description: "ID of the removed `WorkspaceMember` record.",
   })
   memberId!: string;
 }

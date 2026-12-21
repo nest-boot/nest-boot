@@ -5,6 +5,8 @@ description: "将队列事件异步写入 PostgreSQL，通过 GraphQL 按用户�
 
 本例为已有的业务队列（参见[队列指南](/docs/queue)）接入历史查询。根模块启用 GraphQL 查询，业务模块指定公开哪些 Job，内部 `job` Worker 将状态快照写入数据库。
 
+`JobHistoryModule.forRoot({ primaryKey })` 配置历史记录主键。BullMQ 仍使用队列和 `jobId` 标识任务。 详见[主键配置](/docs/database)。
+
 ## 安装
 
 ```bash
@@ -98,7 +100,7 @@ query WorkspaceReports {
 }
 ```
 
-单条查询 `workspaceJob(id: …)` 使用列表返回的 `node.id`（历史记录的 UUID）。`add()` 返回的 BullMQ Job ID 只用于 Redis。
+单条查询 `workspaceJob(id: …)` 使用列表返回的 `node.id`（历史记录 ID）。`add()` 返回的 BullMQ Job ID 只用于 Redis。
 
 ## 查询权限
 
@@ -107,7 +109,7 @@ query WorkspaceReports {
 - **用户作用域（`userJob` / `userJobs`）**：要求已认证的 `User` 身份，仅匹配 `job.data.userId === currentUser.id` 的可见任务记录。
 - **工作区作用域（`workspaceJob` / `workspaceJobs`）**：要求当前请求处于有效且已授权的 `Workspace` 中，仅匹配 `job.data.workspaceId === currentWorkspace.id` 的可见任务记录。
 - **系统作用域（`systemJob` / `systemJobs`）**：要求已认证的平台管理员**用户会话**（通过 `AuthModule` 的 `features.user.adminRoles` 配置；API Key 凭证绝不继承管理员权限），且仅返回 `job.data.userId` 与 `job.data.workspaceId` 均不存在或为 `null` 的无归属系统任务。
-- **敏感字段脱敏**：公开的 GraphQL `Job` 类型仅暴露 `id`（UUIDv7）、`queue`、`name`、`status`、有限数值型 `progress`（`Float`；当进度为对象或非数值时返回 `null`）、`createdAt`、`startedAt` 和 `finishedAt`。原始 `data`、`returnValue`、`failedReason` 以及内部 BullMQ `jobId` 均不会暴露到 GraphQL Schema 中。
+- **敏感字段脱敏**：公开的 GraphQL `Job` 类型仅暴露 `id`（默认 UUIDv7）、`queue`、`name`、`status`、有限数值型 `progress`（`Float`；当进度为对象或非数值时返回 `null`）、`createdAt`、`startedAt` 和 `finishedAt`。原始 `data`、`returnValue`、`failedReason` 以及内部 BullMQ `jobId` 均不会暴露到 GraphQL Schema 中。
 
 列表支持游标分页，以及按 `queue`、`name`、`status`、`created_at` 筛选。默认按创建时间降序排列。
 

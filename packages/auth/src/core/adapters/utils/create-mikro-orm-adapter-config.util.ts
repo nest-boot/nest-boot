@@ -17,7 +17,7 @@ export function createMikroOrmAdapterConfig(
     supportsBooleans: true,
     supportsDates: true,
     supportsJSON: true,
-    // Auth IDs are strings, using UUIDv7.
+    // Auth exposes all primary keys as strings.
     supportsNumericIds: false,
     usePlural: false,
   } as const;

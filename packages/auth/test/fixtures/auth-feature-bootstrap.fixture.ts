@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
-import { DatabaseModule } from "@nest-boot/database";
+import { DatabaseModule, type EntityPrimaryKey } from "@nest-boot/database";
 import {
   Args,
   GraphQLModule,
@@ -59,6 +59,7 @@ class FeatureUserResolver {
 /**
  * Boots the actual module graph, checks optional schema/models, and exercises a session.
  * @param options - Feature configuration being tested.
+ * @param options.primaryKey - Optional key strategy.
  * @param options.features - Switches passed to root registration.
  * @param expected - Independently specified API and persistence expectations.
  * @param expected.admin - Whether administrative management APIs should exist.
@@ -66,7 +67,7 @@ class FeatureUserResolver {
  * @param expected.owners - Credential owner types expected in persistence.
  */
 export async function verifyAuthFeatures(
-  options: { features?: AuthFeatureOptions },
+  options: { features?: AuthFeatureOptions; primaryKey?: EntityPrimaryKey },
   expected: {
     admin: boolean;
     workspace: boolean;
@@ -105,6 +106,7 @@ export async function verifyAuthFeatures(
           ...options.features,
         },
         useFactory: () => ({
+          primaryKey: options.primaryKey,
           secret:
             "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_",
           baseURL: "http://localhost:3000",
@@ -287,6 +289,9 @@ export async function verifyAuthFeatures(
       .map((cookie) => cookie.split(";")[0])
       .join("; ");
     const body = (await signup.json()) as { user: { id: string } };
+    if (options.primaryKey?.type === "bigint") {
+      expect(body.user.id).toMatch(/^\d{16,}$/);
+    }
     const graphql = async (
       query: string,
       variables: Record<string, unknown> = {},

@@ -34,10 +34,10 @@ import { JobStatus } from "../enums/job-status.enum.js";
   where: `"data"->>'userId' is null and "data"->>'workspaceId' is null`,
 })
 export class Job extends BaseEntity {
-  /** Application-generated UUIDv7, stable across synchronization events. */
+  /** Application-generated ID, stable across synchronization events. */
   @Field(() => ID, {
     description:
-      "The job record's unique UUIDv7 identifier, stable across queue synchronization events.",
+      "The job record's unique identifier, stable across queue synchronization events.",
   })
   declare id: Opt<string>;
 

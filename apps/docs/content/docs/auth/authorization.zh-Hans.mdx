@@ -213,9 +213,9 @@ export function createClientAbility(rules: GraphQLAbilityRule[]): MongoAbility {
 | `mixinUser(BaseEntity)` + `@UserManyToOne(() => Target)`                       | `user: Opt<Ref<User>>` + `UNIQUE (user_id, id)`                                   | `app.auth.user.id`             | 不属于工作区的用户个人私有业务实体。                                     |
 | `mixinWorkspaceMember(BaseEntity)` + `@WorkspaceMemberManyToOne(() => Target)` | `workspaceMember: Opt<Ref<WorkspaceMember>>` + `UNIQUE (workspace_member_id, id)` | `app.auth.workspace_member.id` | 工作区内仅成员本人可见的私有实体（如个人草稿、视图偏好）。               |
 
-### 安全转换 `nullif(..., '')::uuid` 与叠加限制性策略（`restrictive`）
+### 会话变量类型与限制性策略
 
-由于 `createSessionContext()` 与 `AuthMiddleware` 会将未赋值的会话变量初始化为空字符串 `""`，在自定义 `@Entity({ policies })` SQL 表达式中**必须始终使用 `nullif(current_setting('...', true), '')::uuid`**，使空字符串安全求值为 `NULL`，避免触发 PostgreSQL `''::uuid` 类型转换错误。
+`createSessionContext()` 和 `AuthMiddleware` 使用空字符串表示未设置的变量。先用 `nullif` 将空字符串转为 `NULL`，再用 `primaryKeySql` 提供的目标主键类型转换。
 
 当工作区内的某张表需要更细粒度的行级可见性（例如公开任务与仅创建者本人可见的私有草稿）时，可在 `mixinWorkspace(BaseEntity)` 生成的宽松（Permissive）租户策略之上叠加 `type: "restrictive"` 限制性策略（与租户策略按 `AND` 求交集）：
 
@@ -227,7 +227,7 @@ import {
   WorkspaceManyToOne,
   WorkspaceMember,
 } from "@nest-boot/auth";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, primaryKeySql } from "@nest-boot/database";
 import { Field, ObjectType } from "@nest-boot/graphql";
 
 import { Project } from "@/app/project/entities/project.entity.js";
@@ -242,10 +242,16 @@ import { Project } from "@/app/project/entities/project.entity.js";
       type: "restrictive",
       command: "all",
       roles: ["authenticated"],
-      using: (columns) =>
-        `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
-      check: (columns) =>
-        `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => WorkspaceMember,
+        (columns, type) =>
+          `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,
+      ),
+      check: primaryKeySql(
+        () => WorkspaceMember,
+        (columns, type) =>
+          `not ${columns.isPrivateDraft} or ${columns.reporter} = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`,
+      ),
     },
   ],
 })

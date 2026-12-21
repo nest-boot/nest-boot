@@ -8,7 +8,7 @@ import { GraphQLJSONObject } from "graphql-type-json";
 })
 export class UpdateCustomFieldDefinitionInput {
   @Field(() => ID, {
-    description: "UUID of the custom field definition to update.",
+    description: "ID of the custom field definition to update.",
   })
   id!: string;
   @Field(() => String, {

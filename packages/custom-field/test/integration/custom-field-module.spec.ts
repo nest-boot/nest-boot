@@ -113,7 +113,7 @@ it("rejects different owner names with the same GraphQL enum value", async () =>
 });
 
 it("checks the owner instance and workspace when reading field values", async () => {
-  const workspace = new Workspace();
+  const workspace = Object.assign(new Workspace(), { id: "current" });
   const issue = Object.assign(new Issue(), {
     id: "allowed",
     workspace,
@@ -140,7 +140,9 @@ it("checks the owner instance and workspace when reading field values", async ()
         ability.update([{ action: "read", subject: Issue, fields: ["title"] }]);
         await expect(service.read(issue, ["size"])).resolves.toEqual([null]);
         ability.update([{ action: "read", subject: Issue }]);
-        Object.assign(issue, { workspace: new Workspace() });
+        Object.assign(issue, {
+          workspace: Object.assign(new Workspace(), { id: "other" }),
+        });
         await expect(service.read(issue, ["size"])).rejects.toMatchObject({
           status: 403,
         });

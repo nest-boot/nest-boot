@@ -18,14 +18,23 @@ import {
 import { compile, inspectGuardArgs, Issue } from "./custom-view.fixture.js";
 import { ViewGuard } from "./view-guard.fixture.js";
 
-it("binds shared views to the owning workspace member and enforces database visibility", async () => {
+it.each(["uuid", "bigint"])("scopes views by %s Auth IDs", async (type) => {
+  let id = 9007199254740992n;
   const viewReads: string[] = [];
-  const module = await compile(true, (sql) => {
-    if (/\bfrom\s+"workspace_custom_view"/i.test(sql)) {
-      viewReads.push(sql);
-    }
-    return sql;
-  });
+  const module = await compile(
+    true,
+    (sql) => {
+      if (/\bfrom\s+"workspace_custom_view"/i.test(sql)) {
+        viewReads.push(sql);
+      }
+      return sql;
+    },
+    [],
+    type === "bigint" ? { type, generate: () => String(++id) } : undefined,
+    type === "bigint"
+      ? { type: "text", generate: () => "View_" + String(++id) }
+      : undefined,
+  );
   const app = module.createNestApplication();
   app.useLogger(false);
   try {
@@ -129,6 +138,9 @@ it("binds shared views to the owning workspace member and enforces database visi
           resourceType: string;
         };
         expect(shared).toMatchObject({ shared: true, resourceType: "ISSUE" });
+        if (type === "bigint") {
+          expect(shared.id).toMatch(/^View_/);
+        }
         expect(shared.ownerId).toBe(alice.id);
         expect((await service.list("ISSUE", { first: 10 })).edges).toHaveLength(
           2,
@@ -137,8 +149,9 @@ it("binds shared views to the owning workspace member and enforces database visi
         viewReads.length = 0;
         const batch = await Promise.all([
           service.get(personal.id, "ISSUE"),
+          service.get(shared.id, "ISSUE"),
           service.get(shared.id.toUpperCase(), "ISSUE"),
-          service.get(alice.id, "ISSUE"),
+          service.get(crypto.randomUUID(), "ISSUE"),
           service.get(shared.id),
           service.get(retired.id, "ISSUE"),
         ]);
@@ -146,10 +159,11 @@ it("binds shared views to the owning workspace member and enforces database visi
           null,
           shared.id,
           null,
+          null,
           shared.id,
           null,
         ]);
-        expect(batch[1]).toBe(batch[3]);
+        expect(batch[1]).toBe(batch[4]);
         expect(viewReads).toHaveLength(1);
         const apply = (id: string, overrides: Record<string, unknown> = {}) =>
           graphql({
@@ -224,7 +238,11 @@ it("binds shared views to the owning workspace member and enforces database visi
         expect(
           await apply(shared.id, { query: "  ", filter: null, order: null }),
         ).toEqual(expectedPage([4, 3, 2, 1]));
-        for (const id of [personal.id, crypto.randomUUID(), "invalid"]) {
+        for (const id of [
+          personal.id,
+          crypto.randomUUID(),
+          ...(type === "bigint" ? [shared.id.toLowerCase()] : []),
+        ]) {
           expect((await apply(id, criteria)).errors?.[0]?.extensions).toEqual(
             invalidInput,
           );

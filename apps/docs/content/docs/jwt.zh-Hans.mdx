@@ -5,6 +5,8 @@ description: "基于数据库持久化密钥对、私钥落盘加密、自动无
 
 `@nest-boot/jwt` 提供基于非对称签名算法（`Ed25519`、`ES256`、`ES512`）的应用级 JWT 签发与验签能力，内置数据库密钥持久化、私钥落盘透明加密、零停机自动密钥轮换，以及公开的 `/.well-known/jwks.json` 发现端点。
 
+在 `JwtModule.forRoot` 中设置 `primaryKey` 可配置 `Jwk.id`。JWT 头和 JWKS 均以字符串 `kid` 表示这个 ID。 详见[主键配置](/docs/database)。
+
 ## 安装
 
 ```bash
@@ -100,7 +102,7 @@ export class ShareLinkTokenService {
   - 合并后的声明必须包含有效的签发者、受众、主体和时间戳。`exp` 必须晚于 `iat` 和当前时间，且与两者的时间差均不得超过 `gracePeriod`。
 - 受信任的签发者已提供完整声明时，可直接调用 `sign(payload, { type: "at+jwt" })`。请勿直接签发客户端提交的请求体。
 - **`verify(token, options)`**：
-  - 对照活跃期与宽限期内的 `Jwk` 记录，严格校验 UUID 格式的 `kid`、算法一致性（`key.publicKey.alg === alg`）、`iss`、`aud`、`typ`，以及必填声明 `exp` 与 `sub`。
+  - 对照活跃期与宽限期内的 `Jwk` 记录，严格校验 字符串类型的 `kid`、算法一致性（`key.publicKey.alg === alg`）、`iss`、`aud`、`typ`，以及必填声明 `exp` 与 `sub`。
   - 当令牌格式错误、已过期、密钥未知或已退役，或 `type`、`audience`、`issuer` 不匹配时，统一抛出 NestJS `UnauthorizedException("Invalid token")`（`HTTP 401`）。
 
 ## 公开 JWKS 端点与自动密钥轮换

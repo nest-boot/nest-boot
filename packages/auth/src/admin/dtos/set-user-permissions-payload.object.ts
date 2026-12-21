@@ -8,7 +8,7 @@ import { Field, ID, ObjectType } from "@nest-boot/graphql";
 export class SetUserPermissionsPayload {
   /** Identifier of the affected user. */
   @Field(() => ID, {
-    description: "UUID of the user account whose permissions were updated.",
+    description: "ID of the user account whose permissions were updated.",
   })
   id!: string;
 }

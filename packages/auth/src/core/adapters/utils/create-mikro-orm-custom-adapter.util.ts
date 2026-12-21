@@ -72,7 +72,9 @@ export function createMikroOrmCustomAdapter({
           ) {
             entityData.roles = [defaultUserRole];
           }
-          const entity = em.create(entityClass, entityData as any);
+          // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Better Auth selects the model at runtime on the active transaction manager.
+          const repository = em.getRepository(entityClass);
+          const entity = repository.create(entityData);
           await em.persist(entity).flush();
           return resolver.toAdapterRecord(model, entity) as any;
         }),

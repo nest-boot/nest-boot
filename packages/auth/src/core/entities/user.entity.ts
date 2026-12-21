@@ -38,9 +38,9 @@ import { UserRole } from "../enums/user-role.enum.js";
 })
 @Index({ properties: ["createdAt"] })
 export class User extends BaseEntity {
-  /** Primary key (UUID v7, auto-generated). */
+  /** Primary key (auto-generated). */
   @Field(() => ID, {
-    description: "The user's unique UUIDv7 identifier.",
+    description: "The user's unique identifier.",
   })
   declare id: Opt<string>;
 

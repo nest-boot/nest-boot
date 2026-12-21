@@ -6,6 +6,7 @@ import databaseEntityPropertyDatetimePrecision from "./database-entity-property-
 import databaseEntityPropertyDefiniteAssignment from "./database-entity-property-definite-assignment.js";
 import databaseEntityPropertyNoSpread from "./database-entity-property-no-spread.js";
 import databaseEntityPropertyOpt from "./database-entity-property-opt.js";
+import databaseNoEntityConstruction from "./database-no-entity-construction.js";
 import databaseNoRedundantModuleImport from "./database-no-redundant-module-import.js";
 import databaseNoRepositoryLookup from "./database-no-repository-lookup.js";
 import databaseNoSessionContextMutation from "./database-no-session-context-mutation.js";
@@ -34,6 +35,7 @@ export const rules: Record<
     databaseEntityPropertyDefiniteAssignment,
   "database-entity-property-no-spread": databaseEntityPropertyNoSpread,
   "database-entity-property-opt": databaseEntityPropertyOpt,
+  "database-no-entity-construction": databaseNoEntityConstruction,
   "database-no-redundant-module-import": databaseNoRedundantModuleImport,
   "database-no-repository-lookup": databaseNoRepositoryLookup,
   "database-no-session-context-mutation": databaseNoSessionContextMutation,

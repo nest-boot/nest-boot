@@ -3,12 +3,15 @@ import type { CustomFieldDefinition } from "../entities/custom-field-definition.
 import type { CustomFieldOwner } from "../interfaces/custom-field-owner.interface.js";
 
 export const describeCustomField = (
-  owner: CustomFieldOwner,
+  { customFields }: CustomFieldOwner,
   d: CustomFieldDefinition,
 ): CustomField => ({
   definitionId: d.id,
   key: d.key,
   type: d.type,
-  jsonValue: owner.customFields?.[d.id] ?? null,
+  jsonValue:
+    customFields && Object.hasOwn(customFields, d.id)
+      ? customFields[d.id]
+      : null,
   definition: d,
 });

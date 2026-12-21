@@ -120,9 +120,12 @@ it("creates user views without workspace support and emits only registered opera
         await expect(service.list("ISSUE", { first: 1 })).rejects.toThrow(
           /Unknown custom view resource/,
         );
-        await expect(service.get("invalid")).rejects.toThrow(
-          /Invalid custom view ID/,
-        );
+        const [valid, missing] = await Promise.all([
+          service.get(view.id),
+          service.get(crypto.randomUUID()),
+        ]);
+        expect(valid?.id).toBe(view.id);
+        expect(missing).toBeNull();
         await expect(
           service.update({
             id: view.id,

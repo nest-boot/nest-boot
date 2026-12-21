@@ -8,7 +8,7 @@ import {
 } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { ApiKey, authorize, getAuthAbility, User } from "@nest-boot/auth";
-import type { IdOrEntity } from "@nest-boot/database";
+import { type IdOrEntity, nullOnInvalidId } from "@nest-boot/database";
 import {
   type ConnectionArgsInterface,
   type ConnectionInterface,
@@ -44,6 +44,16 @@ interface ScopedFileConfig<TFile extends File> {
   scopeWhere: FilterQuery<File>;
 }
 
+/**
+ * Converts a rejected key literal into the same client error as a non-string ID.
+ * @param error - Error from a scoped file lookup.
+ * @throws {BadRequestException} The database cannot represent the supplied ID.
+ */
+function invalidFileId(error: unknown): never {
+  nullOnInvalidId(error);
+  throw new BadRequestException("Invalid file ID");
+}
+
 @Injectable()
 export class FileService {
   constructor(
@@ -54,6 +64,10 @@ export class FileService {
     private readonly fileStorageService: FileStorageService,
     private readonly em: EntityManager,
   ) {}
+
+  createDraft<TFile extends File>(type: Type<TFile>): TFile {
+    return this.fileRepository.createDraft(type);
+  }
 
   getFileUrl(key: string): string {
     return this.fileLinkService.getFileDownloadUrl(key);
@@ -152,10 +166,12 @@ export class FileService {
       $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere],
     };
     this.requireAuthenticatedManager();
-    const file = await this.fileRepository.findOne(where, {
-      filters: { activeFile: false },
-      refresh: true,
-    });
+    const file = await this.fileRepository
+      .findOne(where, {
+        filters: { activeFile: false },
+        refresh: true,
+      })
+      .catch(invalidFileId);
     return file instanceof config.subjectType ? file : null;
   }
 
@@ -180,7 +196,7 @@ export class FileService {
         mimeType: file.mimeType,
       },
     );
-    return `${url}#file=${file.id}`;
+    return `${url}#file=${encodeURIComponent(file.id)}`;
   }
 
   async importScopedFile<TFile extends File>(
@@ -314,9 +330,13 @@ export class FileService {
   }
 
   private fileWhere(fileIdOrEntity: IdOrEntity<File>) {
+    const id =
+      typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id;
+    if (typeof id !== "string") {
+      throw new BadRequestException("Invalid file ID");
+    }
     return {
-      id:
-        typeof fileIdOrEntity === "string" ? fileIdOrEntity : fileIdOrEntity.id,
+      id,
       status: { $ne: FileStatus.DELETING },
     };
   }
@@ -326,13 +346,15 @@ export class FileService {
     fileIdOrEntity: IdOrEntity<File>,
     action: "update" | "delete",
   ) {
-    const file = await this.fileRepository.findOne(
-      { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
-      {
-        filters: { activeFile: action === "update" },
-        lockMode: LockMode.PESSIMISTIC_WRITE,
-      },
-    );
+    const file = await this.fileRepository
+      .findOne(
+        { $and: [this.fileWhere(fileIdOrEntity), config.scopeWhere] },
+        {
+          filters: { activeFile: action === "update" },
+          lockMode: LockMode.PESSIMISTIC_WRITE,
+        },
+      )
+      .catch(invalidFileId);
     if (!(file instanceof config.subjectType)) {
       throw new NotFoundException("File not found");
     }

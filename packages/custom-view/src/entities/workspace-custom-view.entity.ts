@@ -6,13 +6,15 @@ import {
   Property,
 } from "@mikro-orm/decorators/legacy";
 import { mixinWorkspace, WorkspaceMember } from "@nest-boot/auth";
+import { primaryKeySql } from "@nest-boot/database";
 import { Field, ID, ObjectType } from "@nest-boot/graphql";
 
 import { CustomView } from "../interfaces/custom-view.interface.js";
 import { BaseCustomView } from "./base-custom-view.entity.js";
 
-const owned = ({ owner }: Record<string, string>) =>
-  `"${owner.replaceAll('"', '""')}" = nullif(current_setting('app.auth.workspace_member.id', true), '')::uuid`;
+const ownerPredicate = ({ owner }: Record<string, string>, type: string) =>
+  `"${owner.replaceAll('"', '""')}" = nullif(current_setting('app.auth.workspace_member.id', true), '')::${type}`;
+const owned = primaryKeySql(() => WorkspaceMember, ownerPredicate);
 
 @ObjectType({
   isAbstract: true,
@@ -27,8 +29,11 @@ const owned = ({ owner }: Record<string, string>) =>
       type: "restrictive",
       roles: ["authenticated"],
       command: "select",
-      using: (columns) =>
-        `"${columns.shared.replaceAll('"', '""')}" or (${owned(columns)})`,
+      using: primaryKeySql(
+        () => WorkspaceMember,
+        (columns, type) =>
+          `"${columns.shared.replaceAll('"', '""')}" or (${ownerPredicate(columns, type)})`,
+      ),
     },
     {
       name: "custom_view_owner_on_update",

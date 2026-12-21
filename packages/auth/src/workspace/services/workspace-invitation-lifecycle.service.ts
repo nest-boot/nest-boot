@@ -16,6 +16,7 @@ import {
 import { MODULE_OPTIONS_TOKEN } from "../../auth.constants.js";
 import { PreAuthorize } from "../../common/decorators/pre-authorize.decorator.js";
 import { authorize } from "../../common/utils/authorize.util.js";
+import { copyIdentity } from "../../common/utils/copy-identity.util.js";
 import { resolveAuthCatalog } from "../../common/utils/resolve-auth-catalog.util.js";
 import { runAuthQuery } from "../../common/utils/run-auth-query.util.js";
 import { User } from "../../core/entities/user.entity.js";
@@ -28,7 +29,7 @@ import { normalizeAuthRoles } from "../../core/utils/normalize-auth-roles.util.j
 import { DEFAULT_WORKSPACE_ROLE } from "../constants/workspace.constants.js";
 import type { Workspace } from "../entities/workspace.entity.js";
 import { WorkspaceInvitation } from "../entities/workspace-invitation.entity.js";
-import { WorkspaceMember } from "../entities/workspace-member.entity.js";
+import type { WorkspaceMember } from "../entities/workspace-member.entity.js";
 import type { AcceptWorkspaceInvitationResult } from "../interfaces/accept-workspace-invitation-result.interface.js";
 import type { CreateWorkspaceInvitationOptions } from "../interfaces/create-workspace-invitation-options.interface.js";
 import { WorkspaceRepository } from "../repositories/workspace.repository.js";
@@ -183,11 +184,8 @@ export class WorkspaceInvitationLifecycleService {
 
     if (sendWorkspaceInvitationEmail && inviterWorkspaceMember) {
       const callbackInviter = Object.assign(
-        new WorkspaceMember(),
-        inviterWorkspaceMember,
-        {
-          user: inviter,
-        },
+        copyIdentity(inviterWorkspaceMember),
+        { user: inviter },
       );
 
       try {

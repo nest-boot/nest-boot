@@ -82,7 +82,7 @@ export class UserApiKeyResolver {
   async updateUserApiKey(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the personal API key to update.",
+      description: "ID of the personal API key to update.",
     })
     id: string,
     @Args("input", {
@@ -105,7 +105,7 @@ export class UserApiKeyResolver {
   revokeUserApiKey(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the personal API key to revoke.",
+      description: "ID of the personal API key to revoke.",
     })
     id: string,
   ) {
@@ -121,13 +121,13 @@ export class UserApiKeyResolver {
   @ResolveField(() => UserApiKey, {
     nullable: true,
     description:
-      "Finds a personal API key owned by this user by UUID, or returns null if not found.",
+      "Finds a personal API key owned by this user by ID, or returns null if not found.",
   })
   async apiKey(
     @Parent() user: User,
     @Args("id", {
       type: () => ID,
-      description: "UUID of the personal API key to fetch.",
+      description: "ID of the personal API key to fetch.",
     })
     id: string,
   ): Promise<UserApiKey | null> {

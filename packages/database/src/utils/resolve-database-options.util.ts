@@ -11,6 +11,7 @@ import type { DatabaseModuleOptions } from "../types/database-module-options.typ
 import { getDatabaseConfig } from "./get-database-config.util.js";
 import { hasExplicitConnectionTarget } from "./has-explicit-connection-target.util.js";
 import { loadDefaultConfig } from "./load-default-config.util.js";
+import { primaryKeyDiscovery } from "./primary-key-discovery.util.js";
 import { registerRepositoryBinding } from "./register-repository-binding.util.js";
 
 /**
@@ -101,15 +102,23 @@ export async function resolveDatabaseOptions(
     },
   };
 
+  const configureKey = primaryKeyDiscovery(features);
   const bindings = registry.getRepositoryBindings();
   const hooks = features.flatMap(({ discovery }) =>
-    discovery?.afterDiscovered ? [discovery] : [],
+    discovery?.onMetadata || discovery?.afterDiscovered ? [discovery] : [],
   );
   const logDiscovery = useDatabaseLogger && resolvedOptions.debug;
-  if (hooks.length > 0 || bindings.size > 0 || logDiscovery) {
+  if (configureKey || hooks.length > 0 || bindings.size > 0 || logDiscovery) {
     const rootDiscovery = resolvedOptions.discovery;
     resolvedOptions.discovery = {
       ...rootDiscovery,
+      async onMetadata(meta, platform) {
+        configureKey?.(meta);
+        for (const hook of hooks) {
+          await hook.onMetadata?.(meta, platform);
+        }
+        await rootDiscovery?.onMetadata?.call(this, meta, platform);
+      },
       async afterDiscovered(metadata, platform) {
         for (const [entity, repository] of bindings) {
           const meta = metadata.has(entity) ? metadata.find(entity) : undefined;

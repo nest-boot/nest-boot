@@ -3,10 +3,11 @@ import "reflect-metadata";
 import {
   EntityCaseNamingStrategy,
   EntityManager,
+  type Opt,
   t,
   wrap,
 } from "@mikro-orm/core";
-import { Entity, Property } from "@mikro-orm/decorators/legacy";
+import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
 import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 import { NotFoundException } from "@nestjs/common";
@@ -17,6 +18,12 @@ import { TestEntity } from "../entities/test.entity.js";
 
 const SHARED_UUID = "01945000-0000-7000-8000-000000000001";
 const MISSING_UUID = "01945000-0000-7000-8000-000000000404";
+
+@Entity()
+class TextKeyEntity extends BaseEntity {
+  @PrimaryKey({ type: t.string })
+  declare id: Opt<string>;
+}
 
 @Entity({ schema: "*" })
 class ScopedTenantEntity extends BaseEntity {
@@ -39,17 +46,19 @@ describe("EntityRepository request context integration", () => {
       },
       dbName: "memory://",
       entityRepository: EntityRepository,
-      entities: [TestEntity],
+      entities: [TestEntity, TextKeyEntity],
     });
     await orm.schema.create();
-    ids = await Promise.all(
-      Array.from({ length: 4 }, () => orm.em.insert(new TestEntity())),
-    );
-    orm.em.clear();
     // eslint-disable-next-line nest-boot/database-no-repository-lookup -- Direct ORM repository lookup in standalone E2E fixture without Nest container.
     repository = orm.em.getRepository<TestEntity, EntityRepository<TestEntity>>(
       TestEntity,
     );
+    ids = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        repository.insert(repository.create({}, { persist: false })),
+      ),
+    );
+    orm.em.clear();
   });
 
   afterAll(async () => {
@@ -201,23 +210,16 @@ describe("EntityRepository request context integration", () => {
     }
   });
 
-  it("matches uppercase UUID inputs on cold identity map in PostgreSQL/PGlite", async () => {
-    await RequestContext.run(
-      async (ctx) => {
-        const em = orm.em.fork({ useContext: true });
-        ctx.set(EntityManager, em);
+  it("loads distinct case-sensitive text keys from a cold identity map", async () => {
+    const em = orm.em.fork();
+    const repo = new EntityRepository(em, TextKeyEntity);
+    const keys = ["Order_AbC", "order_abc", "9007199254740993"];
+    await em.persist(keys.map((id) => repo.create({ id }))).flush();
+    em.clear();
 
-        const created = em.create(TestEntity, { label: "upper-uuid-test" });
-        await em.persist(created).flush();
-        const canonicalId = created.id;
-        em.clear();
-
-        const loaded = await repository.loadOrFail(canonicalId.toUpperCase());
-        expect(loaded.id).toBe(canonicalId);
-        expect(loaded.label).toBe("upper-uuid-test");
-      },
-      { type: "test" },
-    );
+    const loaded = await Promise.all(keys.map((id) => repo.loadOrFail(id)));
+    expect(loaded.map(({ id }) => id)).toEqual(keys);
+    await expect(repo.load("ORDER_ABC")).resolves.toBeNull();
   });
 
   it("isolates batched load lookups across schemas on PGlite", async () => {

@@ -11,7 +11,7 @@ description: Set up persisted job history and scoped GraphQL progress queries in
 
 Registered queues already feed the writer. Import `JobHistoryModule.forFeature([ExportJob])` where the job is provided to expose its exact Redis queue and job name, including retained records. Include the verified `workspaceId` or `userId` in the payload and Zod schema.
 
-Start both consumers with `nb queue start --queue exports --queue job`. Use the history UUID from `workspaceJobs` or `userJobs` for detail queries. The BullMQ ID identifies the Redis job. GraphQL returns status and finite numeric progress while keeping payloads, results and errors private.
+Start both consumers with `nb queue start --queue exports --queue job`. Use the history ID from `workspaceJobs` or `userJobs` for detail queries. The BullMQ ID identifies the Redis job. GraphQL returns status and finite numeric progress while keeping payloads, results and errors private.
 
 ## Diagnose missing history
 

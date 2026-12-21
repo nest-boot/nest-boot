@@ -71,12 +71,12 @@ export class WorkspaceInvitationResolver {
   @Query(() => WorkspaceInvitation, {
     nullable: true,
     description:
-      "Finds a workspace invitation visible to the caller by UUID, or returns null if not found.",
+      "Finds a workspace invitation visible to the caller by ID, or returns null if not found.",
   })
   async workspaceInvitation(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace invitation to fetch.",
+      description: "ID of the workspace invitation to fetch.",
     })
     id: string,
   ): Promise<WorkspaceInvitation | null> {
@@ -124,7 +124,7 @@ export class WorkspaceInvitationResolver {
   async acceptWorkspaceInvitation(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the pending workspace invitation to accept.",
+      description: "ID of the pending workspace invitation to accept.",
     })
     id: string,
     @AuthUser() user: User,
@@ -154,7 +154,7 @@ export class WorkspaceInvitationResolver {
   async rejectWorkspaceInvitation(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the pending workspace invitation to reject.",
+      description: "ID of the pending workspace invitation to reject.",
     })
     id: string,
     @AuthUser() user: User,
@@ -176,7 +176,7 @@ export class WorkspaceInvitationResolver {
   async cancelWorkspaceInvitation(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the pending workspace invitation to cancel.",
+      description: "ID of the pending workspace invitation to cancel.",
     })
     id: string,
   ): Promise<CancelWorkspaceInvitationPayload> {

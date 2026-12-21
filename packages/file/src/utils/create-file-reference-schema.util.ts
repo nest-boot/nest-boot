@@ -6,6 +6,7 @@ import {
   Utils,
 } from "@mikro-orm/core";
 import { User, Workspace } from "@nest-boot/auth";
+import { primaryKeySql } from "@nest-boot/database";
 
 import { FileReference } from "../entities/file-reference.entity.js";
 import type { FileMappingOptions } from "../interfaces/file-mapping-options.interface.js";
@@ -95,28 +96,31 @@ export function createFileReferenceSchema(
     });
   }
 
-  const rlsPredicate = (columns: Record<keyof FileReference, string>) => {
-    const clauses: string[] = [];
-    const userColumn = user ? columns.user.replaceAll('"', '""') : undefined;
-    const workspaceColumn = workspace
-      ? columns.workspace.replaceAll('"', '""')
-      : undefined;
-    if (userColumn) {
-      clauses.push(
-        workspaceColumn
-          ? `("${userColumn}" = nullif(current_setting('app.auth.user.id', true), '')::uuid and "${workspaceColumn}" is null)`
-          : `"${userColumn}" = nullif(current_setting('app.auth.user.id', true), '')::uuid`,
-      );
-    }
-    if (workspaceColumn) {
-      clauses.push(
-        userColumn
-          ? `("${workspaceColumn}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid and "${userColumn}" is null)`
-          : `"${workspaceColumn}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
-      );
-    }
-    return clauses.length > 1 ? `(${clauses.join(" or ")})` : clauses[0];
-  };
+  const rlsPredicate = primaryKeySql(
+    () => User,
+    (columns, type) => {
+      const clauses: string[] = [];
+      const userColumn = user ? columns.user.replaceAll('"', '""') : undefined;
+      const workspaceColumn = workspace
+        ? columns.workspace.replaceAll('"', '""')
+        : undefined;
+      if (userColumn) {
+        clauses.push(
+          workspaceColumn
+            ? `("${userColumn}" = nullif(current_setting('app.auth.user.id', true), '')::${type} and "${workspaceColumn}" is null)`
+            : `"${userColumn}" = nullif(current_setting('app.auth.user.id', true), '')::${type}`,
+        );
+      }
+      if (workspaceColumn) {
+        clauses.push(
+          userColumn
+            ? `("${workspaceColumn}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type} and "${userColumn}" is null)`
+            : `"${workspaceColumn}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+        );
+      }
+      return clauses.length > 1 ? `(${clauses.join(" or ")})` : clauses[0];
+    },
+  );
 
   reference.meta.policies.unshift({
     command: "all",

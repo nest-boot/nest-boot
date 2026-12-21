@@ -2,6 +2,7 @@ import { EntityManager, LockMode, MikroORM, Raw } from "@mikro-orm/core";
 import { RequestContext } from "@nest-boot/request-context";
 import type { BetterAuthOptions } from "better-auth";
 
+import { mockRepositoryCreation } from "../../../../test/fixtures/mock-repository-creation.fixture.js";
 import { mockRlsContext } from "../../../../test/mock-rls-context.js";
 import { UserApiKey } from "../../../api-key/dtos/user-api-key.object.js";
 import { WorkspaceApiKey } from "../../../api-key/dtos/workspace-api-key.object.js";
@@ -76,7 +77,7 @@ function createOrm() {
     fork: vi.fn(),
     assign: vi.fn(),
     count: vi.fn(),
-    create: vi.fn((_entity, data) => ({ ...data })),
+    ...mockRepositoryCreation(),
     findAll: vi.fn(),
     findOne: vi.fn(),
     flush,
@@ -733,7 +734,7 @@ describe("Better Auth field mapping", () => {
           const em = {
             getContext: vi.fn().mockReturnThis(),
             getSessionContext: vi.fn(),
-            create: vi.fn(() => persisted),
+            ...mockRepositoryCreation(() => persisted),
             findOne: vi.fn().mockResolvedValue(persisted),
             findAll: vi.fn().mockResolvedValue([persisted]),
             assign: vi.fn(),
@@ -813,7 +814,7 @@ describe("Better Auth field mapping", () => {
       const em = {
         getContext: vi.fn().mockReturnThis(),
         getSessionContext: vi.fn(),
-        create: vi.fn((_entity, data) => ({ ...data })),
+        ...mockRepositoryCreation(),
         findOne: vi.fn().mockResolvedValue(persistedUser),
         flush,
         getMetadata: vi.fn(() => ({

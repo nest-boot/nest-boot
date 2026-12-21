@@ -159,12 +159,12 @@ export class WorkspaceResolver {
   @Query(() => Workspace, {
     nullable: true,
     description:
-      "Finds any workspace across the platform by UUID, or returns null if not found. Requires platform `workspace:read-any` permission.",
+      "Finds any workspace across the platform by ID, or returns null if not found. Requires platform `workspace:read-any` permission.",
   })
   platformWorkspace(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace to fetch.",
+      description: "ID of the workspace to fetch.",
     })
     id: string,
   ) {
@@ -179,12 +179,12 @@ export class WorkspaceResolver {
    */
   @Mutation(() => Workspace, {
     description:
-      "Administratively updates any workspace across the platform by UUID. Requires platform `workspace:update-any` permission.",
+      "Administratively updates any workspace across the platform by ID. Requires platform `workspace:update-any` permission.",
   })
   updatePlatformWorkspace(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace to update.",
+      description: "ID of the workspace to update.",
     })
     id: string,
     @Args("input", {
@@ -202,12 +202,12 @@ export class WorkspaceResolver {
    */
   @Mutation(() => Workspace, {
     description:
-      "Administratively deletes any workspace across the platform by UUID. Requires platform `workspace:delete-any` permission.",
+      "Administratively deletes any workspace across the platform by ID. Requires platform `workspace:delete-any` permission.",
   })
   deletePlatformWorkspace(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace to permanently delete.",
+      description: "ID of the workspace to permanently delete.",
     })
     id: string,
   ) {
@@ -265,7 +265,7 @@ export class WorkspaceResolver {
       type: () => ID,
       nullable: true,
       description:
-        "UUID of the workspace to fetch. Mutually exclusive with `slug`.",
+        "ID of the workspace to fetch. Mutually exclusive with `slug`.",
     })
     id: string | null,
     @Args("slug", {
@@ -342,7 +342,7 @@ export class WorkspaceResolver {
   async updateWorkspace(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace to update.",
+      description: "ID of the workspace to update.",
     })
     id: string,
     @Args("input", {
@@ -366,7 +366,7 @@ export class WorkspaceResolver {
   async deleteWorkspace(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the workspace to delete.",
+      description: "ID of the workspace to delete.",
     })
     id: string,
   ): Promise<DeleteWorkspacePayload> {

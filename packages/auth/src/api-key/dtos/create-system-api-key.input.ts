@@ -12,11 +12,11 @@ import { SystemApiKeyPermission } from "../enums/system-api-key-permission.enum.
 })
 export class CreateSystemApiKeyInput {
   /** Existing system account; omission creates one atomically with the key. */
-  @ZodField((z) => z.string().min(1).nullish())
+  @ZodField((z) => z.string().nullish())
   @Field(() => ID, {
     nullable: true,
     description:
-      "UUID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically.",
+      "ID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically.",
   })
   systemAccountId?: string | null;
 

@@ -1,6 +1,7 @@
 import { EntityManager, QueryOrder, ValidationError } from "@mikro-orm/core";
 import type { SqlEntityManager } from "@mikro-orm/sql";
 import { NotFoundException } from "@nestjs/common";
+import * as fc from "fast-check";
 
 import { BaseEntity } from "../entities/base.entity.js";
 import { EntityRepository } from "./entity.repository.js";
@@ -26,15 +27,12 @@ class LegacyRecord {
 
 /**
  * Returns a TestEntity instance configured for unit tests.
- * @param id - UUID identifier of the record to construct.
+ * @param id - String identifier of the record to construct.
  * @param data - Additional fields to assign.
  * @returns Constructed TestEntity instance.
  */
 function createEntity(id: string, data: Partial<TestEntity> = {}) {
-  return Object.assign(new TestEntity(), {
-    id,
-    ...data,
-  });
+  return Object.assign(new TestEntity(), { id }, data);
 }
 
 /**
@@ -172,45 +170,93 @@ describe("EntityRepository", () => {
     );
   });
 
-  it("returns null from load and throws NotFoundException from loadOrFail on non-UUID strings without querying", async () => {
+  it("rejects a secondary lookup without field metadata", async () => {
+    const { em } = createEntityManager();
+    await expect(
+      new EntityRepository(em, TestEntity).loadBy("name", "A"),
+    ).rejects.toThrow(/mapped scalar property/);
+  });
+
+  it("rejects non-string IDs without querying", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     const repository = new EntityRepository(em, TestEntity);
 
-    await expect(repository.load("not-a-uuid")).resolves.toBeNull();
+    await expect(repository.load(42 as never)).resolves.toBeNull();
+    await expect(
+      repository.load(createEntity(42 as never)),
+    ).resolves.toBeNull();
     await expect(repository.load(null as never)).resolves.toBeNull();
     await expect(repository.load(undefined as never)).resolves.toBeNull();
-    await expect(repository.loadOrFail("not-a-uuid")).rejects.toThrow(
+    await expect(repository.loadOrFail(42 as never)).rejects.toThrow(
       new NotFoundException("TestEntity not found"),
     );
     expect(mocks.find).not.toHaveBeenCalled();
     expect(mocks.findOne).not.toHaveBeenCalled();
   });
 
-  it("batches concurrent load calls, normalizes UUID casing, and deduplicates repeated IDs", async () => {
-    const { em, mocks } = createEntityManager(["id"]);
-    mocks.find.mockImplementation((_entityClass, where) =>
-      where.id.$in.map((id: string) => createEntity(id)),
+  it("matches batched IDs by exact string equality independently of result order", async () => {
+    const keys = fc.array(
+      fc.oneof(
+        fc.string({ unit: "binary", maxLength: 24 }),
+        fc.bigInt().map(String),
+      ),
+      { minLength: 1, maxLength: 12 },
     );
+    await fc.assert(
+      fc.property(keys, async (ids) => {
+        const { em, mocks } = createEntityManager(["id"]);
+        const repository = new EntityRepository(em, TestEntity);
+        const requested = [
+          ...ids,
+          ...ids.map((id) => id.toUpperCase()),
+          ...ids,
+        ];
+        const unique = [...new Set(requested)];
+        const rows = unique
+          .filter((_, index) => index % 3 !== 2)
+          .map((id) => createEntity(id))
+          .reverse();
+        mocks.find.mockResolvedValue(rows);
+        const results = await Promise.all(
+          requested.map((id, index) =>
+            index % 2 === 0 ? repository.load(id) : repository.loadBy("id", id),
+          ),
+        );
+        expect(results).toEqual(
+          requested.map((id) => rows.find((row) => row.id === id) ?? null),
+        );
+        expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
+          TestEntity,
+          { id: { $in: unique } },
+          { limit: unique.length },
+        );
+      }),
+    );
+  });
+
+  it("shares exact string IDs across load and loadBy, deduplicating only exact matches", async () => {
+    const { em, mocks } = createEntityManager(["id"]);
+    const upper = createEntity("AbC");
+    const lower = createEntity("abc");
+    const decimal = createEntity("9007199254740993");
+    const empty = createEntity("");
+    mocks.find.mockResolvedValue([lower, empty, upper, decimal]);
     const repository = new EntityRepository(em, TestEntity);
 
     const results = await Promise.all([
-      repository.load(ID_1),
-      repository.load(ID_2),
-      repository.loadBy("id", ID_1.toUpperCase()),
-      repository.loadByOrFail("id", ID_3),
+      repository.load(upper.id),
+      repository.load(lower.id),
+      repository.loadBy("id", upper.id),
+      repository.loadByOrFail("id", decimal.id),
+      repository.load(empty.id),
     ]);
 
-    expect(results).toEqual([
-      createEntity(ID_1),
-      createEntity(ID_2),
-      createEntity(ID_1),
-      createEntity(ID_3),
-    ]);
+    expect(results).toEqual([upper, lower, upper, decimal, empty]);
     expect(mocks.find).toHaveBeenCalledTimes(1);
     expect(mocks.find).toHaveBeenCalledWith(
       TestEntity,
-      { id: { $in: [ID_1, ID_2, ID_3] } },
-      { limit: 3 },
+      { id: { $in: [upper.id, lower.id, decimal.id, empty.id] } },
+      { limit: 4 },
     );
   });
 
@@ -274,26 +320,25 @@ describe("EntityRepository", () => {
 
   it("accepts BaseEntity instances and rejects mismatched entity classes in load", async () => {
     const { em, mocks } = createEntityManager(["id"]);
-    const entity = createEntity(ID_3, { name: "resolved" });
+    const entity = createEntity("Order_AbC", { name: "resolved" });
     mocks.find.mockResolvedValue([entity]);
     const repository = new EntityRepository(em, TestEntity);
 
-    await expect(repository.load(createEntity(ID_3))).resolves.toBe(entity);
-    await expect(
-      repository.load(createEntity(ID_3.toUpperCase())),
-    ).resolves.toBe(entity);
+    await expect(repository.load(createEntity(entity.id))).resolves.toBe(
+      entity,
+    );
 
     const wrongEntity = Object.assign(new OtherEntity(), { id: ID_1 });
     await expect(repository.load(wrongEntity)).rejects.toThrow(ValidationError);
   });
 
-  it("starts UUID reads immediately when the identity map is disabled", async () => {
+  it("starts ID reads immediately when the identity map is disabled", async () => {
     const { em, mocks } = createEntityManager(["id"]);
     mocks.config.get.mockImplementation((key) => key === "disableIdentityMap");
     const entity = createEntity(ID_1, { name: "direct" });
     mocks.find.mockResolvedValue([entity]);
     const repository = new EntityRepository(em, TestEntity);
-    const read = repository.load(ID_1.toUpperCase());
+    const read = repository.load(ID_1);
     expect(mocks.find).toHaveBeenCalledExactlyOnceWith(
       TestEntity,
       { id: { $in: [ID_1] } },
@@ -360,16 +405,17 @@ describe("EntityRepository", () => {
 
   it("iterates entities in chunks by ascending id and validates cursor presence before callback", async () => {
     const { em, mocks } = createEntityManager(["id"]);
-    const firstChunk = [createEntity(ID_1), createEntity(ID_2)];
-    const secondChunk = [createEntity(ID_3)];
+    const firstChunk = [createEntity("")];
+    const secondChunk = [createEntity("Z")];
     mocks.find
       .mockResolvedValueOnce(firstChunk)
-      .mockResolvedValueOnce(secondChunk);
+      .mockResolvedValueOnce(secondChunk)
+      .mockResolvedValueOnce([]);
     const callback = vi.fn();
     const repository = new EntityRepository(em, TestEntity);
 
     await expect(
-      repository.chunkById({ name: "active" }, { limit: 2 }, callback),
+      repository.chunkById({ name: "active" }, { limit: 1 }, callback),
     ).resolves.toBe(repository);
 
     expect(callback).toHaveBeenNthCalledWith(1, firstChunk);
@@ -378,21 +424,23 @@ describe("EntityRepository", () => {
       2,
       TestEntity,
       {
-        $and: [{ name: "active" }, { id: { $gt: ID_2 } }],
+        $and: [{ name: "active" }, { id: { $gt: "" } }],
       },
       {
-        limit: 2,
+        limit: 1,
         orderBy: { id: QueryOrder.ASC },
       },
     );
 
     const uninvokedCallback = vi.fn();
-    mocks.find.mockResolvedValueOnce([{ name: "missing-id" }]);
-    await expect(
-      repository.chunkById({}, { limit: 1 }, uninvokedCallback),
-    ).rejects.toThrow(
-      'chunkById requires a string "id" primary key on TestEntity.',
-    );
+    for (const last of [{ name: "missing-id" }, { id: 7 }, undefined]) {
+      mocks.find.mockResolvedValueOnce([last]);
+      await expect(
+        repository.chunkById({}, { limit: 1 }, uninvokedCallback),
+      ).rejects.toThrow(
+        'chunkById requires a string "id" primary key on TestEntity.',
+      );
+    }
     expect(uninvokedCallback).not.toHaveBeenCalled();
   });
 

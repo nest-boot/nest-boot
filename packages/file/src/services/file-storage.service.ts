@@ -87,7 +87,7 @@ export class FileStorageService {
    * @param source - Signed temporary URL, external URL, or server-side upload.
    * @param inTransaction - Only already-staged URLs can be promoted in an owner transaction.
    * @param destination - Stable identity of an already accepted import.
-   * @param destination.id - File UUID used in the permanent key.
+   * @param destination.id - File ID used in the permanent key.
    * @param destination.date - Creation date used for the permanent key prefix across retries.
    * @returns The destination metadata and a conditional copy to run after recording it.
    */

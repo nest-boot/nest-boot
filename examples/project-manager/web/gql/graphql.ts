@@ -297,7 +297,7 @@ export type CreateSystemApiKeyInput = {
   permissions?: Array<SystemApiKeyPermission> | null | undefined;
   /** Optional public prefix (`^[a-z][a-z0-9_-]*$`, 1–32 chars) prepended to the token. Defaults to `sys_` unless configured otherwise. */
   prefix?: string | null | undefined;
-  /** UUID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically. */
+  /** ID of an existing `SystemAccount` to own the key. Omit or pass null to create a new system account atomically. */
   systemAccountId?: string | number | null | undefined;
 };
 
@@ -331,7 +331,7 @@ export type CreateUserInput = {
 export type CreateWorkspaceApiKeyInput = {
   /** Optional UTC expiration timestamp for the API key. Omit or pass null for no expiration. */
   expiresAt?: string | null | undefined;
-  /** UUID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically. */
+  /** ID of an existing `WorkspaceMember` to own the key. Omit or pass null to create a `SERVICE_ACCOUNT` member atomically. */
   memberId?: string | number | null | undefined;
   /** Human-readable display name for the API key. */
   name: string;
@@ -421,7 +421,7 @@ export const CustomFieldType = {
 export type CustomFieldType = typeof CustomFieldType[keyof typeof CustomFieldType];
 /** A single custom field value assignment identified by `definitionId` or `key`. */
 export type CustomFieldValueInput = {
-  /** UUID of the target `CustomFieldDefinition`. Provide either `definitionId` or `key`. */
+  /** ID of the target `CustomFieldDefinition`. Provide either `definitionId` or `key`. */
   definitionId?: string | number | null | undefined;
   /** Machine-readable `key` of the target `CustomFieldDefinition`. Provide either `key` or `definitionId`. */
   key?: string | null | undefined;

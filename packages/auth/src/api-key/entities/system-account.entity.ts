@@ -32,7 +32,7 @@ import { User } from "../../core/entities/user.entity.js";
 export class SystemAccount extends BaseEntity {
   /** Stable identity identifier. */
   @Field(() => ID, {
-    description: "The system account's unique UUIDv7 identifier.",
+    description: "The system account's unique identifier.",
   })
   declare id: Opt<string>;
 
@@ -76,7 +76,7 @@ export class SystemAccount extends BaseEntity {
   @Field(() => ID, {
     nullable: true,
     description:
-      "UUID of the platform administrator who created this system account, or null if deleted or unavailable.",
+      "ID of the platform administrator who created this system account, or null if deleted or unavailable.",
   })
   get createdById(): string | null {
     return this.createdBy?.id ?? null;

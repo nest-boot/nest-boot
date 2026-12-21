@@ -2,7 +2,6 @@ import { authorize } from "@nest-boot/auth";
 import { parseConnectionQuery } from "@nest-boot/graphql-connection";
 import { BadRequestException, Injectable } from "@nestjs/common";
 import { DiscoveryService } from "@nestjs/core";
-import { z } from "zod";
 
 import { CUSTOM_VIEW_FEATURE_RESOURCES } from "../custom-view.constants.js";
 import type { CustomViewDefinition } from "../dtos/custom-view-definition.input.js";
@@ -36,13 +35,6 @@ export class CustomViewRegistryService {
 
   registeredResources() {
     return this.resources.values();
-  }
-
-  id(value: string) {
-    if (!z.uuid().safeParse(value).success) {
-      throw new BadRequestException("Invalid custom view ID");
-    }
-    return value;
   }
 
   private name(value: string) {

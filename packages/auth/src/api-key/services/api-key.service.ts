@@ -9,11 +9,11 @@ import {
 } from "@nestjs/common";
 
 import { authorize } from "../../common/utils/authorize.util.js";
+import { copyIdentity } from "../../common/utils/copy-identity.util.js";
 import { omitCredentials } from "../../common/utils/omit-credentials.util.js";
 import { User } from "../../core/entities/user.entity.js";
 import { AuthContextService } from "../../core/services/auth-context.service.js";
 import { WorkspaceMember } from "../../workspace/entities/workspace-member.entity.js";
-import { ApiKey } from "../entities/api-key.entity.js";
 import type { CreateApiKeyOptions } from "../interfaces/create-api-key-options.interface.js";
 import type { UpdateApiKeyOptions } from "../interfaces/update-api-key-options.interface.js";
 import { ApiKeyRepository } from "../repositories/api-key.repository.js";
@@ -117,7 +117,7 @@ export class ApiKeyService {
       ...(input.expiresAt !== undefined && { expiresAt: input.expiresAt }),
       ...(permissions !== undefined && { permissions }),
     };
-    const updated = Object.assign(new ApiKey(), apiKey, data);
+    const updated = Object.assign(copyIdentity(apiKey), data);
     authorize("write", updated);
     for (const field of Object.keys(data)) {
       authorize("write", updated, field);
@@ -128,7 +128,8 @@ export class ApiKeyService {
     if (Object.keys(data).length) {
       // Native writes have no ORM snapshot, so maintain derived name tokens explicitly.
       if (input.name !== undefined) {
-        updated.searchableName = onFullTextCreate<ApiKey>("name")(updated);
+        updated.searchableName =
+          onFullTextCreate<ApiKeyRecord>("name")(updated);
       }
       const lastModifiedAt = new Date();
       const resolvedActor = this.resolveActor(apiKey.ownerType, actor);
@@ -211,7 +212,7 @@ export class ApiKeyService {
               ? ref(User, resolvedActor.user)
               : null,
           };
-    const candidate = Object.assign(new ApiKey(), apiKey, {
+    const candidate: Key = Object.assign(copyIdentity(apiKey), {
       revokedAt,
       lastModifiedAt: revokedAt,
       ...actorRefs,
@@ -252,7 +253,7 @@ export class ApiKeyService {
       candidate.revokedByUser = persisted.revokedByUser ?? null;
       candidate.revokedByWorkspaceMember =
         persisted.revokedByWorkspaceMember ?? null;
-      (candidate as ApiKey).lastModifiedAt = persisted.lastModifiedAt ?? null;
+      candidate.lastModifiedAt = persisted.lastModifiedAt ?? null;
       candidate.lastModifiedByUser = persisted.lastModifiedByUser ?? null;
       candidate.lastModifiedByWorkspaceMember =
         persisted.lastModifiedByWorkspaceMember ?? null;

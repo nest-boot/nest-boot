@@ -59,7 +59,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Reads one task belonging to the current user.
-   * @param id - Persisted Job UUID.
+   * @param id - Persisted Job ID.
    * @returns Matching record in the authorized scope, or null.
    */
   async getUserJob(id: string): Promise<JobEntity | null> {
@@ -79,7 +79,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Reads one task in the authenticated, selected workspace.
-   * @param id - Persisted Job UUID.
+   * @param id - Persisted Job ID.
    * @returns Matching record in the authorized scope, or null.
    */
   async getWorkspaceJob(id: string): Promise<JobEntity | null> {
@@ -99,7 +99,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Reads an unowned task after checking the current administrator session.
-   * @param id - Persisted Job UUID.
+   * @param id - Persisted Job ID.
    * @returns Matching record in the authorized scope, or null.
    */
   async getSystemJob(id: string): Promise<JobEntity | null> {
@@ -160,11 +160,7 @@ export class JobService implements OnModuleInit, OnModuleDestroy {
     id: string,
     where: FilterQuery<JobEntity>,
   ): Promise<JobEntity | null> {
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-        id,
-      )
-    ) {
+    if (typeof id !== "string") {
       return null;
     }
     return await this.jobRepository.findOne(

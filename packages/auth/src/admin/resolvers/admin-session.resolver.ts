@@ -31,12 +31,12 @@ export class AdminSessionResolver {
   async revokeSession(
     @Args("userId", {
       type: () => ID,
-      description: "UUID of the user who owns the session.",
+      description: "ID of the user who owns the session.",
     })
     userId: string,
     @Args("id", {
       type: () => ID,
-      description: "UUID of the session to revoke.",
+      description: "ID of the session to revoke.",
     })
     id: string,
   ): Promise<boolean> {
@@ -55,7 +55,7 @@ export class AdminSessionResolver {
   async revokeUserSessions(
     @Args("userId", {
       type: () => ID,
-      description: "UUID of the user whose sessions should be revoked.",
+      description: "ID of the user whose sessions should be revoked.",
     })
     userId: string,
   ): Promise<boolean> {
@@ -75,7 +75,7 @@ export class AdminSessionResolver {
   async impersonateUser(
     @Args("id", {
       type: () => ID,
-      description: "UUID of the user account to impersonate.",
+      description: "ID of the user account to impersonate.",
     })
     id: string,
   ): Promise<User> {

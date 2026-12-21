@@ -36,6 +36,7 @@
     "test:integration": "vitest run --project integration",
     "test:e2e": "vitest run --project e2e",
     "test:cov": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "test:watch": "vitest",
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
@@ -78,6 +79,7 @@
     "@types/supertest": "^7.2.1",
     "@vitest/coverage-v8": "catalog:dev",
     "eslint": "^9.39.3",
+    "fast-check": "^5.0.1",
     "express": "^5.3.0",
     "graphql": "catalog:dev",
     "reflect-metadata": "^0.2.2",

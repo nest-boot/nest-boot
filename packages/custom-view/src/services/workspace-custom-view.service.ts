@@ -58,9 +58,7 @@ export class WorkspaceCustomViewService {
       this.customViewRegistryService.require("workspace", resourceType);
     }
     const { workspace, owner } = this.membership;
-    const view = await this.workspaceCustomViewRepository.load(
-      this.customViewRegistryService.id(id),
-    );
+    const view = await this.workspaceCustomViewRepository.load(id);
     if (
       view?.workspace.id !== workspace.id ||
       (!view.shared && view.owner.id !== owner.id) ||
@@ -111,7 +109,7 @@ export class WorkspaceCustomViewService {
       {
         workspace: workspace.id,
         owner: owner.id,
-        id: this.customViewRegistryService.id(id),
+        id,
       },
       { lockMode: LockMode.PESSIMISTIC_WRITE },
     );

@@ -7,7 +7,7 @@ import {
   Property,
   Unique,
 } from "@mikro-orm/decorators/legacy";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, primaryKeySql } from "@nest-boot/database";
 import { Field, ID, ObjectType } from "@nest-boot/graphql";
 
 import { User } from "../../core/entities/user.entity.js";
@@ -27,18 +27,27 @@ import { Workspace } from "./workspace.entity.js";
     {
       command: "all",
       roles: ["authenticated"],
-      using: ({ workspace }) =>
-        `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
-      check: ({ workspace }) =>
-        `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::uuid`,
+      using: primaryKeySql(
+        () => Workspace,
+        ({ workspace }, type) =>
+          `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+      ),
+      check: primaryKeySql(
+        () => Workspace,
+        ({ workspace }, type) =>
+          `"${workspace}" = nullif(current_setting('app.auth.workspace.id', true), '')::${type}`,
+      ),
     },
     {
       name: "workspace_invitation_recipient_select_policy",
       command: "select",
       roles: ["authenticated"],
       // Recipients need not be workspace members; this policy grants reads only, not writes.
-      using: ({ email }) =>
-        `"${email}" = (select lower("recipient"."email") from "user" as "recipient" where "recipient"."id" = nullif(current_setting('app.auth.user.id', true), '')::uuid)`,
+      using: primaryKeySql(
+        () => User,
+        ({ email }, type) =>
+          `"${email}" = (select lower("recipient"."email") from "user" as "recipient" where "recipient"."id" = nullif(current_setting('app.auth.user.id', true), '')::${type})`,
+      ),
     },
   ],
 })
@@ -51,9 +60,9 @@ import { Workspace } from "./workspace.entity.js";
   where: { status: "pending" },
 })
 export class WorkspaceInvitation extends BaseEntity {
-  /** Primary key (UUID v7, auto-generated). */
+  /** Primary key (auto-generated). */
   @Field(() => ID, {
-    description: "The workspace invitation's unique UUIDv7 identifier.",
+    description: "The workspace invitation's unique identifier.",
   })
   declare id: Opt<string>;
 
@@ -125,7 +134,7 @@ export class WorkspaceInvitation extends BaseEntity {
    * @returns Identifier of the associated workspace.
    */
   @Field(() => ID, {
-    description: "UUID of the workspace to which the recipient was invited.",
+    description: "ID of the workspace to which the recipient was invited.",
   })
   get workspaceId(): Opt<string> {
     return this.workspace.id;
