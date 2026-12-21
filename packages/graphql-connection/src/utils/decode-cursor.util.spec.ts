@@ -13,15 +13,72 @@ describe("pagination cursors", () => {
     (key) => {
       const position = { id: key };
       expect(decodeCursor(encodeCursor(position))).toEqual(position);
+      expect(decodeCursor(encodeCursor(position), { field: "id" })).toEqual(
+        position,
+      );
       const sorted = { id: key, value: createdAt };
-      expect(decodeCursor(encodeCursor(sorted), "createdAt")).toEqual(sorted);
-      expect(decodeCursor(encodeCursor(sorted), "title")).toEqual(sorted);
+      expect(
+        decodeCursor(encodeCursor(sorted), {
+          field: "createdAt",
+          type: "date",
+          nonNullable: true,
+        }),
+      ).toEqual(sorted);
+      expect(
+        decodeCursor(encodeCursor(sorted), {
+          field: "title",
+          type: "string",
+        }),
+      ).toEqual(sorted);
     },
   );
 
-  it("round-trips nullable custom sort values", () => {
-    const position = { id, value: null };
-    expect(decodeCursor(encodeCursor(position), "title")).toEqual(position);
+  it("round-trips nullable and untyped custom sort values while enforcing nonNullable", () => {
+    const nullPosition = { id, value: null };
+    expect(
+      decodeCursor(encodeCursor(nullPosition), {
+        field: "title",
+        type: "string",
+        nonNullable: false,
+      }),
+    ).toEqual(nullPosition);
+    expect(() =>
+      decodeCursor(encodeCursor(nullPosition), {
+        field: "title",
+        type: "string",
+        nonNullable: true,
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        name: "GraphQLError",
+        message:
+          "Invalid pagination cursor for this order. Start from the first page.",
+        extensions: { code: "BAD_USER_INPUT" },
+      }),
+    );
+
+    for (const value of ["text", 42, false, null]) {
+      expect(
+        decodeCursor(encodeCursor({ id, value }), { field: "custom" }),
+      ).toEqual({ id, value });
+    }
+  });
+
+  it("accepts ISO UTC, offset, local datetime, and calendar date strings for date fields", () => {
+    for (const value of [
+      "2026-11-29T00:00:00.000Z",
+      "2026-11-29T08:00:00+08:00",
+      "2026-11-29T00:00:00",
+      "2026-11-29",
+    ]) {
+      expect(
+        decodeCursor(encodeCursor({ id, value }), {
+          field: "updatedAt",
+          type: "date",
+          nonNullable: true,
+        }),
+      ).toEqual({ id, value });
+    }
   });
 
   it("serializes id first even when the caller supplies value first", () => {
@@ -29,7 +86,13 @@ describe("pagination cursors", () => {
     expect(Buffer.from(cursor, "base64").toString()).toBe(
       JSON.stringify({ id, value: createdAt }),
     );
-    expect(decodeCursor(cursor, "createdAt")).toEqual({ id, value: createdAt });
+    expect(
+      decodeCursor(cursor, {
+        field: "createdAt",
+        type: "date",
+        nonNullable: true,
+      }),
+    ).toEqual({ id, value: createdAt });
   });
 
   it.each([
@@ -41,7 +104,7 @@ describe("pagination cursors", () => {
       "base64",
     ),
   ])("rejects malformed or incomplete custom boundaries", (encoded) => {
-    expect(() => decodeCursor(encoded, "title")).toThrow(
+    expect(() => decodeCursor(encoded, { field: "title" })).toThrow(
       expect.objectContaining({
         name: "GraphQLError",
         message: expect.stringContaining("Invalid pagination cursor"),
@@ -49,38 +112,136 @@ describe("pagination cursors", () => {
       }),
     );
   });
+
+  it.each([
+    [{}, { id: 42 }],
+    [{}, { id: "A", value: "" }],
+    [{ field: "id" }, { id: "A", value: "" }],
+    [
+      { field: "createdAt", type: "date", nonNullable: true },
+      { id: "A", value: "not a date" },
+    ],
+    [
+      { field: "updatedAt", type: "date", nonNullable: true },
+      { id: "A", value: "2026-02-30" },
+    ],
+    [
+      { field: "updatedAt", type: "date", nonNullable: true },
+      { id: "A", value: "1" },
+    ],
+    [
+      { field: "updatedAt", type: "date", nonNullable: true },
+      { id: "A", value: null },
+    ],
+    [
+      { field: "createdAt", type: "date", nonNullable: true },
+      { id: null, value: "2026-01-01" },
+    ],
+    [
+      { field: "title", type: "string", nonNullable: false },
+      { id: "A", value: 42 },
+    ],
+    [
+      { field: "title", type: "string", nonNullable: false },
+      { id: "A", value: false },
+    ],
+    [
+      { field: "number", type: "number", nonNullable: true },
+      { id: "A", value: "42" },
+    ],
+    [
+      { field: "number", type: "number", nonNullable: true },
+      { id: "A", value: false },
+    ],
+    [
+      { field: "number", type: "number", nonNullable: true },
+      { id: "A", value: null },
+    ],
+    [
+      { field: "enabled", type: "boolean", nonNullable: true },
+      { id: "A", value: "true" },
+    ],
+    [
+      { field: "enabled", type: "boolean", nonNullable: true },
+      { id: "A", value: 1 },
+    ],
+    [
+      { field: "enabled", type: "boolean", nonNullable: true },
+      { id: "A", value: null },
+    ],
+    [{ field: "title" }, { id: ["a"], value: 0 }],
+  ] as const)(
+    "rejects mismatched cursor payload %o for options %o",
+    (options, payload) => {
+      const encoded = Buffer.from(JSON.stringify(payload)).toString("base64");
+      expect(() => decodeCursor(encoded, options)).toThrow(
+        "Invalid pagination cursor for this order. Start from the first page.",
+      );
+    },
+  );
 });
 
-it("preserves the exact string key across every cursor shape", async () => {
+it("preserves exact string keys and enforces scalar type and nullability contracts with fast-check", async () => {
   const identifier = fc.oneof(
     fc.string({ unit: "binary", maxLength: 64 }),
     fc.bigInt().map(String),
     fc.uuid().map((id) => id.toUpperCase()),
   );
   await fc.assert(
-    fc.property(identifier, (id) => {
-      const plain = { id };
-      const dated = { id, value: "2026-01-01T00:00:00Z" };
-      const custom = { id, value: false };
-      expect(decodeCursor(encodeCursor(plain))).toStrictEqual(plain);
-      expect(decodeCursor(encodeCursor(plain), "id")).toStrictEqual(plain);
-      expect(decodeCursor(encodeCursor(dated), "createdAt")).toStrictEqual(
-        dated,
-      );
-      expect(decodeCursor(encodeCursor(custom), "title")).toStrictEqual(custom);
-    }),
-  );
-});
+    fc.property(
+      identifier,
+      fc.string({ maxLength: 32 }),
+      fc.double({ noNaN: true, noDefaultInfinity: true }),
+      fc.boolean(),
+      (id, strVal, rawNumVal, boolVal) => {
+        const numVal = Object.is(rawNumVal, -0) ? 0 : rawNumVal;
+        const plain = { id };
+        const dated = { id, value: "2026-01-01T00:00:00Z" };
+        const strCursor = { id, value: strVal };
+        const numCursor = { id, value: numVal };
+        const boolCursor = { id, value: boolVal };
+        const nullCursor = { id, value: null };
 
-it.each([
-  ["id", { id: 42 }],
-  ["id", { id: "A", value: "" }],
-  ["createdAt", { id: "A", value: "not a date" }],
-  ["createdAt", { id: null, value: "2026-01-01" }],
-  ["title", { id: ["a"], value: 0 }],
-] as const)("rejects malformed %s cursor payloads", (field, payload) => {
-  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64");
-  expect(() => decodeCursor(encoded, field)).toThrow(
-    "Invalid pagination cursor for this order. Start from the first page.",
+        expect(decodeCursor(encodeCursor(plain))).toStrictEqual(plain);
+        expect(
+          decodeCursor(encodeCursor(plain), { field: "id" }),
+        ).toStrictEqual(plain);
+        expect(
+          decodeCursor(encodeCursor(dated), {
+            field: "updatedAt",
+            type: "date",
+            nonNullable: true,
+          }),
+        ).toStrictEqual(dated);
+        expect(
+          decodeCursor(encodeCursor(strCursor), {
+            field: "title",
+            type: "string",
+            nonNullable: true,
+          }),
+        ).toStrictEqual(strCursor);
+        expect(
+          decodeCursor(encodeCursor(numCursor), {
+            field: "priority",
+            type: "number",
+            nonNullable: true,
+          }),
+        ).toStrictEqual(numCursor);
+        expect(
+          decodeCursor(encodeCursor(boolCursor), {
+            field: "enabled",
+            type: "boolean",
+            nonNullable: true,
+          }),
+        ).toStrictEqual(boolCursor);
+        expect(
+          decodeCursor(encodeCursor(nullCursor), {
+            field: "priority",
+            type: "number",
+            nonNullable: false,
+          }),
+        ).toStrictEqual(nullCursor);
+      },
+    ),
   );
 });
