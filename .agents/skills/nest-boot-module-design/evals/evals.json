@@ -22,7 +22,7 @@
         "Explains that utils/*.util.ts must remain pure and stateless rather than holding EntityManager or Repository procedural scripts",
         "Recommends splitting cohesive business workflows/transactions/authorization into focused @Injectable() services under services/",
         "Recommends moving single-entity raw SQL or CTE queries onto OrderRepository (extending EntityRepository<Order>) while keeping standard ORM calls in their owning Services",
-        "Places unit tests beside each service as *.service.spec.ts and database/HTTP E2E tests under test/e2e/*.spec.ts"
+        "Places unit tests beside each service as *.service.spec.ts, in-process container/PGlite suites under test/integration/*.spec.ts, and transport/real-service E2E tests under test/e2e/*.spec.ts"
       ]
     },
     {

@@ -1,21 +1,28 @@
 import type { Ref } from "@mikro-orm/core";
 import { Entity } from "@mikro-orm/decorators/legacy";
-import { MikroORM } from "@mikro-orm/pglite";
+import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { mixinWorkspace, Workspace, WorkspaceManyToOne } from "@nest-boot/auth";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, DatabaseModule } from "@nest-boot/database";
+import { QueueManager } from "@nest-boot/queue";
+import { RequestContext } from "@nest-boot/request-context";
+import { ScheduleRegistry } from "@nest-boot/schedule";
+import { ModuleRef } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
 import * as fc from "fast-check";
 
 import {
-  createFileMapping,
   File,
+  FileModule,
   FileStatus,
   mixinWorkspaceFile,
   WorkspaceFile,
 } from "../../src/index.js";
-import type { ImportFileJob } from "../../src/jobs/import-file.job.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 @Entity()
 class Page extends mixinWorkspace(BaseEntity) {}
@@ -25,27 +32,56 @@ class PageFile extends mixinWorkspaceFile(BaseEntity) {
   page!: Ref<Page>;
 }
 
-it("keeps detached files and owner timestamps intact, and retries explicit deletions", async () => {
-  const orm = await MikroORM.init({
-    dbName: "memory://",
-    ...createFileMapping([PageFile], { user: false }),
-  });
+/**
+ * Compiles and initializes a Nest testing module with {@link PageFile} registered.
+ * @returns Initialized Nest testing module.
+ */
+async function createPageFilesApp() {
+  const app = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        entities: [Page],
+      }),
+      FileModule.forRoot({ s3: { bucket: "test" } }),
+      FileModule.forFeature([PageFile]),
+    ],
+  })
+    .overrideProvider(QueueManager)
+    .useValue({ getQueues: () => [], waitForStop: () => Promise.resolve() })
+    .overrideProvider(ScheduleRegistry)
+    .useValue({ get: () => undefined })
+    .compile();
   try {
+    await app.init();
+    return app;
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
+
+it("keeps detached files and owner timestamps intact, and retries explicit deletions", async () => {
+  const app = await createPageFilesApp();
+  try {
+    const orm = app.get(MikroORM);
     const em = orm.em.fork();
     await em.execute("create role authenticated nologin");
     await em.execute("create role anonymous nologin");
     await orm.schema.create();
-    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
+    const storage = app.get(FileStorageService);
     const remove = vi
       .spyOn(storage, "deleteObject")
       .mockResolvedValue(undefined);
-    const worker = orm.em.fork({ useContext: true });
-    const lifecycle = new FileLifecycleService(
-      worker,
-      testRepositories(worker).file,
-      storage,
-      {} as ImportFileJob,
-    );
+    const lifecycle = app.get(FileLifecycleService);
+    const moduleRef = app.get(ModuleRef);
+    const purge = () =>
+      RequestContext.run(() => lifecycle.purgeDeletedFiles(), {
+        type: "queue",
+        moduleRef,
+      });
+
     const workspace = em.create(Workspace, { name: "Files" });
     const page = em.create(Page, { workspace });
     const other = em.create(Page, { workspace });
@@ -72,7 +108,7 @@ it("keeps detached files and owner timestamps intact, and retries explicit delet
     expect(await changedAt()).toBe(before);
     await em.remove(links).flush();
     expect(await changedAt()).toBe(before);
-    await lifecycle.purgeDeletedFiles();
+    await purge();
     expect(remove).not.toHaveBeenCalled();
     await expect(
       em.transactional(async (tx) => {
@@ -81,7 +117,7 @@ it("keeps detached files and owner timestamps intact, and retries explicit delet
         throw new Error("rollback");
       }),
     ).rejects.toThrow("rollback");
-    await lifecycle.purgeDeletedFiles();
+    await purge();
     expect(remove).not.toHaveBeenCalled();
     expect(await em.count(PageFile)).toBe(1);
     await em.nativeDelete(Page, other.id);
@@ -89,11 +125,11 @@ it("keeps detached files and owner timestamps intact, and retries explicit delet
     expect(await em.count(File)).toBe(3);
     const finalLink = em.create(PageFile, { workspace, page, file: shared });
     await em.flush();
-    await lifecycle.purgeDeletedFiles();
+    await purge();
     expect(remove).not.toHaveBeenCalled();
     expect(await em.count(PageFile)).toBe(1);
     await em.remove(finalLink).flush();
-    await lifecycle.purgeDeletedFiles();
+    await purge();
     expect(remove).not.toHaveBeenCalled();
     expect(
       await em.fork().findOneOrFail(File, shared.id, { populate: ["used"] }),
@@ -109,12 +145,12 @@ it("keeps detached files and owner timestamps intact, and retries explicit delet
       { status: FileStatus.DELETING },
     );
     remove.mockRejectedValueOnce(new Error("S3 unavailable"));
-    await expect(lifecycle.purgeDeletedFiles()).rejects.toThrow(/clean up/);
+    await expect(purge()).rejects.toThrow(/clean up/);
     expect(
       (await em.fork().findOneOrFail(File, shared.id, { filters: false }))
         .status,
     ).toBe(FileStatus.DELETING);
-    await lifecycle.purgeDeletedFiles();
+    await purge();
     expect(remove.mock.calls).toEqual([["shared"], ["shared"]]);
     expect(await em.count(File, {}, { filters: false })).toBe(2);
 
@@ -125,37 +161,36 @@ it("keeps detached files and owner timestamps intact, and retries explicit delet
     );
     await em.flush();
     remove.mockClear();
-    await lifecycle.purgeDeletedFiles();
+    await purge();
     expect(remove.mock.calls.map(([key]) => key).sort()).toEqual(
       batch.map((file) => file.storageKey).sort(),
     );
     expect(await em.fork().count(File, {}, { filters: false })).toBe(2);
   } finally {
-    await orm.close(true);
+    await app.close();
   }
 });
 
 it("keeps all ready files across mixed ORM writes, detachments and owner deletions", async () => {
-  const orm = await MikroORM.init({
-    dbName: "memory://",
-    ...createFileMapping([PageFile], { user: false }),
-  });
+  const app = await createPageFilesApp();
   try {
+    const orm = app.get(MikroORM);
     const em = orm.em.fork();
     await em.execute("create role authenticated nologin");
     await em.execute("create role anonymous nologin");
     await orm.schema.create();
-    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
+    const storage = app.get(FileStorageService);
     const remove = vi
       .spyOn(storage, "deleteObject")
       .mockResolvedValue(undefined);
-    const worker = orm.em.fork({ useContext: true });
-    const lifecycle = new FileLifecycleService(
-      worker,
-      testRepositories(worker).file,
-      storage,
-      {} as ImportFileJob,
-    );
+    const lifecycle = app.get(FileLifecycleService);
+    const moduleRef = app.get(ModuleRef);
+    const purge = () =>
+      RequestContext.run(() => lifecycle.purgeDeletedFiles(), {
+        type: "queue",
+        moduleRef,
+      });
+
     const scenario = fc.record({
       refs: fc.uniqueArray(fc.integer({ min: 0, max: 3 })),
       action: fc.constantFrom("keep", "remove", "native", "detach"),
@@ -192,7 +227,7 @@ it("keeps all ready files across mixed ORM writes, detachments and owner deletio
               await tx.remove(links).flush();
             }
           }
-          await lifecycle.purgeDeletedFiles();
+          await purge();
           expect(remove).not.toHaveBeenCalled();
           expect(await em.count(PageFile, { workspace: workspace.id })).toBe(
             steps.reduce(
@@ -213,6 +248,6 @@ it("keeps all ready files across mixed ORM writes, detachments and owner deletio
       { numRuns: 15 },
     );
   } finally {
-    await orm.close(true);
+    await app.close();
   }
 });

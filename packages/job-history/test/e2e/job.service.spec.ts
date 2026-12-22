@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { JobEntity, JobHistoryModule } from "../../src/index.js";
 import { JobQueue } from "../../src/queues/job.queue.js";
-import { MockAuthModule, mockAuthService } from "../auth.fixture.js";
+import { MockAuthModule } from "../auth.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 it("forwards new events in producer-only applications without replaying retained history", async () => {
@@ -38,7 +38,6 @@ it("forwards new events in producer-only applications without replaying retained
     })
       .overrideModule(AuthModule)
       .useModule(MockAuthModule)
-      .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
       .overrideProvider(JobQueue)

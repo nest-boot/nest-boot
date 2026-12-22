@@ -1,5 +1,6 @@
 import {
   EntityManager,
+  MikroORM,
   type Ref,
   t,
   UnderscoreNamingStrategy,
@@ -10,18 +11,28 @@ import {
   ManyToOne,
   Property,
 } from "@mikro-orm/decorators/legacy";
-import { MikroORM } from "@mikro-orm/pglite";
+import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import {
   AuthAbility,
+  AuthModule,
   entities,
   Workspace,
   workspaceEntities,
   WorkspaceMember,
+  WorkspaceMemberService,
+  WorkspaceRole,
 } from "@nest-boot/auth";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, DatabaseModule } from "@nest-boot/database";
+import { GraphQLModule } from "@nest-boot/graphql";
 import { ConnectionManager } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
+import { ScheduleModule } from "@nest-boot/schedule";
+import { Module } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
+import { Test, type TestingModule } from "@nestjs/testing";
 
+import { CUSTOM_FIELD_OWNERS } from "../../src/custom-field.constants.js";
+import { CustomFieldModule } from "../../src/custom-field.module.js";
 import { CustomFieldDefinition } from "../../src/entities/custom-field-definition.entity.js";
 import { CustomFieldType } from "../../src/enums/custom-field-type.enum.js";
 import { CustomFieldDefinitionRepository } from "../../src/repositories/custom-field-definition.repository.js";
@@ -47,44 +58,116 @@ class WorkspaceItem extends mixinCustomFields(BaseEntity) {
   workspace!: Ref<Workspace>;
 }
 
-let orm: MikroORM;
-beforeAll(async () => {
-  orm = await MikroORM.init({
-    dbName: "memory://",
-    context: () =>
-      RequestContext.isActive() ? RequestContext.get(EntityManager) : undefined,
-    metadataCache: { enabled: false },
-    namingStrategy: class extends UnderscoreNamingStrategy {
-      override propertyToColumnName(name: string, object?: boolean) {
-        return name === "customFields"
-          ? "field_values"
-          : super.propertyToColumnName(name, object);
-      }
+const roles = new Set(["owner", "admin", "member"]);
+
+@Module({})
+class MockScheduleModule {}
+
+@Module({
+  imports: [
+    GraphQLModule.forFeature({
+      enums: [
+        {
+          type: WorkspaceRole,
+          values: {
+            OWNER: { value: "owner" },
+            ADMIN: { value: "admin" },
+            MEMBER: { value: "member" },
+          },
+        },
+      ],
+    }),
+  ],
+  providers: [
+    {
+      provide: WorkspaceMemberService,
+      useValue: { isRoleDefined: (role: string) => roles.has(role) },
     },
-    entities: [
-      ...entities,
-      ...workspaceEntities,
-      Issue,
-      WorkspaceItem,
-      CustomFieldDefinition,
+  ],
+  exports: [WorkspaceMemberService],
+})
+class MockAuthModule {}
+
+let app: TestingModule | undefined;
+let orm: PgliteORM;
+let moduleRef: ModuleRef;
+let service: CustomFieldService;
+let retentionService: CustomFieldRetentionService;
+let scheduler: CustomFieldRetentionScheduler;
+let definitionRepository: CustomFieldDefinitionRepository;
+let connectionManager: ConnectionManager;
+let owners: Map<string, CustomFieldOwnerClass>;
+
+beforeAll(async () => {
+  const compiled = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        metadataCache: { enabled: false },
+        namingStrategy: class extends UnderscoreNamingStrategy {
+          override propertyToColumnName(name: string, object?: boolean) {
+            return name === "customFields"
+              ? "field_values"
+              : super.propertyToColumnName(name, object);
+          }
+        },
+        entities: [...entities, ...workspaceEntities, Issue, WorkspaceItem],
+      }),
+      GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+      CustomFieldModule.forFeature([Issue, WorkspaceItem]),
     ],
-  });
-  await orm.em.execute("create role authenticated");
-  await orm.em.execute("create role anonymous");
-  await orm.schema.create();
+  })
+    .overrideModule(AuthModule)
+    .useModule(MockAuthModule)
+    .overrideModule(ScheduleModule)
+    .useModule(MockScheduleModule)
+    .compile();
+
+  try {
+    await compiled.init();
+    orm = compiled.get<PgliteORM>(MikroORM);
+    moduleRef = compiled.get(ModuleRef);
+    service = compiled.get(CustomFieldService);
+    retentionService = compiled.get(CustomFieldRetentionService);
+    scheduler = compiled.get(CustomFieldRetentionScheduler);
+    definitionRepository = compiled.get(CustomFieldDefinitionRepository);
+    connectionManager = compiled.get(ConnectionManager);
+    expect(definitionRepository).toBeInstanceOf(
+      CustomFieldDefinitionRepository,
+    );
+    expect(connectionManager).toBeInstanceOf(ConnectionManager);
+    owners =
+      compiled.get<Map<string, CustomFieldOwnerClass>>(CUSTOM_FIELD_OWNERS);
+    await orm.em.execute("create role authenticated");
+    await orm.em.execute("create role anonymous");
+    await orm.schema.create();
+    app = compiled;
+  } catch (error) {
+    await compiled.close();
+    throw error;
+  }
 });
 afterAll(async () => {
-  await orm?.close(true);
+  await app?.close();
 });
 
 /** @returns Isolated fixture state and its bound RequestContext. */
 async function createFixture() {
+  owners.clear();
+  owners.set("Issue", Issue);
+  owners.set("WorkspaceItem", WorkspaceItem);
+  roles.clear();
+  roles.add("owner");
+  roles.add("admin");
+  roles.add("member");
+
   const em = orm.em.fork();
   const workspace = em.create(Workspace, { name: "Test workspace" });
   const issue = em.create(Issue, { workspace });
   await em.flush();
   const ability = new AuthAbility([{ action: "manage", subject: "all" }]);
-  const requestContext = new RequestContext({ type: "test" });
+  const requestContext = new RequestContext({ type: "test", moduleRef });
   requestContext.set(EntityManager, em);
   requestContext.set(Workspace, workspace);
   requestContext.set(AuthAbility, ability);
@@ -102,15 +185,6 @@ async function createFixture() {
       requestContext.delete(WorkspaceMember);
     }
   };
-  const owners = new Map<string, CustomFieldOwnerClass>([["Issue", Issue]]);
-  const roles = new Set(["owner", "admin", "member"]);
-  const service = new CustomFieldService(
-    new CustomFieldDefinitionRepository(orm.em, CustomFieldDefinition),
-    new ConnectionManager(em),
-    orm.em,
-    { isRoleDefined: (role) => roles.has(role) },
-    owners,
-  );
   const definitionInput = {
     ownerType: "Issue",
     key: "estimate",
@@ -129,6 +203,10 @@ async function createFixture() {
       roles,
       ability,
       service,
+      retentionService,
+      scheduler,
+      definitionRepository,
+      connectionManager,
       definitionInput,
     },
   };
@@ -145,7 +223,10 @@ async function withFixture<T>(
   ) => Promise<T>,
 ): Promise<T> {
   const { requestContext, ctx } = await createFixture();
-  return await RequestContext.run(() => callback(ctx), requestContext);
+  return await RequestContext.run(() => {
+    requestContext.set(EntityManager, ctx.em);
+    return callback(ctx);
+  }, requestContext);
 }
 
 it("pages definitions in position and ID order and combines key filters with search", async () => {
@@ -319,7 +400,15 @@ it("creates, patches, renames and clears a persisted custom field", async () => 
 
 it("hides a deleted definition immediately and purges its values in batches", async () => {
   await withFixture(
-    async ({ em, workspace, issue, service, definitionInput, owners }) => {
+    async ({
+      em,
+      workspace,
+      issue,
+      service,
+      scheduler,
+      definitionInput,
+      owners,
+    }) => {
       // This older task belongs to an owner missing from the worker's registry.
       const pending = em.create(CustomFieldDefinition, {
         key: "pending",
@@ -389,13 +478,6 @@ it("hides a deleted definition immediately and purges its values in batches", as
         ]);
         tx.persist(newIssue);
       });
-      const scheduler = new CustomFieldRetentionScheduler(
-        new CustomFieldRetentionService(
-          new CustomFieldDefinitionRepository(orm.em, CustomFieldDefinition),
-          em,
-          owners,
-        ),
-      );
       owners.clear();
       await scheduler.purgeDeletedFieldValues();
       expect(
@@ -449,7 +531,7 @@ it("hides a deleted definition immediately and purges its values in batches", as
 });
 
 it("only updates the selected workspace when owners share a local ID", async () => {
-  await withFixture(async ({ em, workspace, owners }) => {
+  await withFixture(async ({ em, workspace, owners, retentionService }) => {
     owners.set("WorkspaceItem", WorkspaceItem);
     const otherWorkspace = em.create(Workspace, { name: "Other workspace" });
     const deletion = em.create(CustomFieldDefinition, {
@@ -472,11 +554,7 @@ it("only updates the selected workspace when owners share a local ID", async () 
     });
     await em.flush();
 
-    await new CustomFieldRetentionService(
-      new CustomFieldDefinitionRepository(orm.em, CustomFieldDefinition),
-      em,
-      owners,
-    ).purgeDeletedFieldValues();
+    await retentionService.purgeDeletedFieldValues();
 
     const clean = em.fork();
     expect(

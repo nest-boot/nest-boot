@@ -1,38 +1,68 @@
-import { MikroORM } from "@mikro-orm/postgresql";
+import { MikroORM, PostgreSqlDriver } from "@mikro-orm/postgresql";
+import { DatabaseModule } from "@nest-boot/database";
 import { type JobExecution } from "@nest-boot/queue";
+import { Test, type TestingModule } from "@nestjs/testing";
 
 import { JobEntity, JobStatus } from "../../src/index.js";
 import type { SyncJob } from "../../src/jobs/sync.job.js";
 import { CleanupProcessor } from "../../src/processors/cleanup.processor.js";
 import { SyncProcessor } from "../../src/processors/sync.processor.js";
+import { JobRepository } from "../../src/repositories/job.repository.js";
 import { JobHistoryService } from "../../src/services/job-history.service.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 import { createPostgresFixture } from "../postgres.fixture.js";
 
 describe("Job history persistence in PostgreSQL", () => {
-  let fixture: Awaited<ReturnType<typeof createPostgresFixture>>;
+  let fixture: Awaited<ReturnType<typeof createPostgresFixture>> | undefined;
+  let moduleRef: TestingModule | undefined;
   let orm: MikroORM;
   let processor: SyncProcessor;
   let cleanup: CleanupProcessor;
   beforeAll(async () => {
     fixture = await createPostgresFixture();
-    orm = await MikroORM.init({
-      clientUrl: fixture.connection.connectionString,
-      schema: fixture.connection.schema,
-      entities: [JobEntity],
-    });
-    await orm.schema.create();
-    const history = new JobHistoryService(orm.em, testRepositories(orm.em).job);
-    processor = new SyncProcessor(history);
-    cleanup = new CleanupProcessor(history);
+    try {
+      moduleRef = await Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            driver: PostgreSqlDriver,
+            clientUrl: fixture.connection.connectionString,
+            schema: fixture.connection.schema,
+            entities: [JobEntity],
+            healthCheck: false,
+          }),
+        ],
+        providers: [
+          JobRepository,
+          JobHistoryService,
+          SyncProcessor,
+          CleanupProcessor,
+        ],
+      }).compile();
+      await moduleRef.init();
+      orm = moduleRef.get(MikroORM);
+      await orm.schema.create();
+      processor = moduleRef.get(SyncProcessor);
+      cleanup = moduleRef.get(CleanupProcessor);
+    } catch (error) {
+      try {
+        await moduleRef?.close();
+      } finally {
+        moduleRef = undefined;
+        await fixture.close();
+        fixture = undefined;
+      }
+      throw error;
+    }
   });
   afterEach(async () => {
     vi.restoreAllMocks();
     await orm.em.fork().nativeDelete(JobEntity, {});
   });
   afterAll(async () => {
-    await orm?.close();
-    await fixture?.close();
+    try {
+      await moduleRef?.close();
+    } finally {
+      await fixture?.close();
+    }
   });
   /**
    * Applies one snapshot through the persistence processor.
@@ -154,6 +184,7 @@ describe("Job history persistence in PostgreSQL", () => {
     expect(await orm.em.fork().count(JobEntity, { jobId: "race" })).toBe(1);
   });
   it("requires an explicit ID for plain SQL inserts", async () => {
+    assert(fixture);
     await expect(
       fixture.pool.query(
         `insert into "${fixture.connection.schema}".job (queue, job_id, name, status, created_at) values ('reports', 'sql', 'sql', 'waiting', to_timestamp(0)) returning id`,

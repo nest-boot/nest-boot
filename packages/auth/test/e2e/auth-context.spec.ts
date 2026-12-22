@@ -1,69 +1,44 @@
 import { EntityManager, ref } from "@mikro-orm/core";
-import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 import { BadRequestException } from "@nestjs/common";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
-import { ApiKeyService } from "../../src/api-key/services/api-key.service.js";
 import { UserApiKeyService } from "../../src/api-key/services/user-api-key.service.js";
 import type { ApiKeyRecord } from "../../src/api-key/types/api-key-record.type.js";
 import { omitCredentials } from "../../src/common/utils/omit-credentials.util.js";
 import { User } from "../../src/core/entities/user.entity.js";
 import { AuthContextService } from "../../src/core/services/auth-context.service.js";
-import { entities, workspaceEntities } from "../../src/index.js";
+import {
+  type AuthRlsFixture,
+  createAuthRlsFixture,
+} from "../fixtures/auth-rls.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 const options = withAuthTestFeatures({
   features: { workspace: { enabled: true } },
 });
 
 describe("Auth request identity and persistence boundaries", () => {
-  let orm: MikroORM;
+  let fixture: AuthRlsFixture;
   let manager: AuthContextService;
   let keys: UserApiKeyService;
+
   beforeAll(async () => {
-    orm = await MikroORM.init({
-      dbName: "memory://",
-      entities: [...entities, ...workspaceEntities],
-      metadataCache: { enabled: false },
-      context: () =>
-        RequestContext.isActive()
-          ? RequestContext.get(EntityManager)
-          : undefined,
+    fixture = await createAuthRlsFixture({
+      authOptions: options,
+      seedBoundaryWorkspace: false,
     });
-    await orm.em.execute("create role authenticated nologin noinherit");
-    await orm.em.execute("create role anonymous nologin noinherit");
-    await orm.em.execute("grant anonymous, authenticated to current_user");
-    await orm.em.execute(
-      "grant usage on schema public to anonymous, authenticated",
-    );
-    await orm.em.execute(
-      "alter default privileges in schema public grant all on tables to anonymous, authenticated",
-    );
-    await orm.schema.create();
-    manager = new AuthContextService(
-      testRepositories(orm.em).workspace,
-      testRepositories(orm.em).session,
-      testRepositories(orm.em).user,
-      testRepositories(orm.em).workspaceMember,
-      orm.em,
-      options,
-    );
-    keys = new UserApiKeyService(
-      testRepositories(orm.em).userApiKey,
-      orm.em,
-      options,
-      new ApiKeyService(testRepositories(orm.em).apiKey, orm.em, manager),
-    );
+    manager = fixture.module.get(AuthContextService);
+    keys = fixture.module.get(UserApiKeyService);
   });
+
   afterAll(async () => {
-    await orm?.close(true);
+    await fixture?.close();
   });
 
   /**
-   *
+   * Executes assertions inside an authenticated request context backed by Nest DI.
    * @param run - Assertions to execute inside the authenticated request.
    */
   async function inRequest(
@@ -73,7 +48,7 @@ describe("Auth request identity and persistence boundaries", () => {
       user: User;
     }) => Promise<void>,
   ) {
-    const em = orm.em.fork();
+    const em = fixture.orm.em.fork();
     const user = em.create(User, {
       name: "Transaction actor",
       email: `${crypto.randomUUID()}@example.test`,
@@ -91,9 +66,9 @@ describe("Auth request identity and persistence boundaries", () => {
       async () => {
         RequestContext.set(EntityManager, em);
         manager.initialize({ user, apiKey: omitCredentials(key, ["key"]) });
-        await run({ em: orm.em.getContext(), key, user });
+        await run({ em: fixture.orm.em.getContext(), key, user });
       },
-      { type: "test" },
+      { type: "test", moduleRef: fixture.moduleRef },
     );
   }
 
@@ -103,7 +78,7 @@ describe("Auth request identity and persistence boundaries", () => {
    * @returns Credential reloaded through the base database role.
    */
   async function readStoredKey(id: string): Promise<ApiKey> {
-    const admin = orm.em.fork({ session: {} });
+    const admin = fixture.orm.em.fork({ session: {} });
     return await admin.findOneOrFail(ApiKey, id);
   }
 
@@ -235,8 +210,8 @@ describe("Auth request identity and persistence boundaries", () => {
     const firstCleared = new Promise<void>((resolve) => {
       markFirstCleared = resolve;
     });
-    const first = orm.em.fork({ useContext: true });
-    const second = orm.em.fork({ useContext: true });
+    const first = fixture.orm.em.fork({ useContext: true });
+    const second = fixture.orm.em.fork({ useContext: true });
     await Promise.all([
       RequestContext.run(
         async () => {
@@ -250,7 +225,7 @@ describe("Auth request identity and persistence boundaries", () => {
           markFirstCleared();
           expect(first.getSessionContext()?.role).toBe("anonymous");
         },
-        { type: "test" },
+        { type: "test", moduleRef: fixture.moduleRef },
       ),
       RequestContext.run(
         async () => {
@@ -266,7 +241,7 @@ describe("Auth request identity and persistence boundaries", () => {
             second.getSessionContext()?.variables?.["app.auth.user.id"],
           ).toBe("second");
         },
-        { type: "test" },
+        { type: "test", moduleRef: fixture.moduleRef },
       ),
     ]);
   });
