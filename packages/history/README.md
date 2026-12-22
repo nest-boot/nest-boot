@@ -36,7 +36,7 @@ Pass `{ include: ["title", "priority"] }` or `{ exclude: ["position"] }` as the 
 
 ## Who changed the record and when
 
-Use `createdAt` for the snapshot time and `id` to break ties. Snapshots use UUIDv7 by default. To customize IDs, register the history class with a `primaryKey` strategy in `DatabaseModule.forFeature`. Use increasing IDs to preserve insertion order when timestamps match.
+Order snapshots by `createdAt`, then by UUIDv7 `id` to break ties. Configure custom keys only on the source entity. The `source` reference preserves its key type.
 
 Declare `actor` on the concrete history entity to choose the member model and session default. This example uses Nest Boot workspace authentication.
 

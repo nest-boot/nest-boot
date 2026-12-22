@@ -1,6 +1,7 @@
 import type { Constructor } from "@mikro-orm/core";
 import { type BaseEntity, DatabaseModule } from "@nest-boot/database";
 import { type DynamicModule, Module } from "@nestjs/common";
+import { v7 } from "uuid";
 
 import { HistoryCoreModule } from "./history-core.module.js";
 import { HistorySubscriber } from "./subscribers/history.subscriber.js";
@@ -19,6 +20,7 @@ export class HistoryModule {
   ): DynamicModule {
     const database = DatabaseModule.forFeature({
       entities: [...entities],
+      primaryKey: { type: "uuid", generate: v7 },
       discovery: {
         afterDiscovered(metadata) {
           // MikroORM does not inherit readonly from abstract base classes.
