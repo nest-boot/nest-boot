@@ -342,7 +342,6 @@ describe('Agent tools (e2e)', () => {
     expect(read.available).not.toContain('archive_project');
     expect(read.available).not.toContain('update_project');
     expect(read.available).not.toContain('create_issue_status');
-    expect(read.available).not.toContain('set_project_labels');
     expect(read.outputs).toEqual([
       {
         issues: [
@@ -401,8 +400,11 @@ describe('Agent tools (e2e)', () => {
     const projectLabels = await runTools(
       [
         {
-          name: 'set_project_labels',
-          arguments: { projectId: home.projectId, labelIds: [delivery.id] },
+          name: 'update_project',
+          arguments: {
+            id: home.projectId,
+            input: { labelIdsToAdd: [delivery.id] },
+          },
         },
         {
           name: 'list_project_labels',
@@ -414,7 +416,7 @@ describe('Agent tools (e2e)', () => {
       writer.apiKey,
     );
     expect(projectLabels.outputs).toEqual([
-      [delivery],
+      expect.objectContaining({ id: home.projectId }),
       { labels: [delivery], nextCursor: null },
       {
         projects: [expect.objectContaining({ id: home.projectId })],
@@ -455,13 +457,13 @@ describe('Agent tools (e2e)', () => {
     const labelId = createDiscussion.outputs?.[2].id as string;
     const labelAssignment = await runTools([
       {
-        name: 'set_issue_labels',
-        arguments: { issueId: home.issueId, labelIds: [labelId] },
+        name: 'update_issue',
+        arguments: { id: home.issueId, input: { labelIdsToAdd: [labelId] } },
       },
       { name: 'list_labels', arguments: { issueId: home.issueId } },
     ]);
     expect(labelAssignment.outputs).toEqual([
-      [expect.objectContaining({ id: labelId })],
+      expect.objectContaining({ id: home.issueId }),
       { labels: [expect.objectContaining({ id: labelId })], nextCursor: null },
     ]);
     const fileId = randomUUID();
@@ -497,7 +499,7 @@ describe('Agent tools (e2e)', () => {
     for (const name of [
       'create_comment',
       'create_label',
-      'set_issue_labels',
+      'update_issue',
       'create_file',
       'delete_file',
     ]) {

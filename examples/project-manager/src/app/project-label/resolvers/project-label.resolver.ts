@@ -3,12 +3,10 @@ import { Args, ID, Mutation, Query, Resolver } from '@nest-boot/graphql';
 
 import { UuidIdPipe } from '@/app/common/pipes/uuid-id-pipe.js';
 import { mixinAuditResolver } from '@/app/common/utils/mixin-audit-resolver.util.js';
-import { Project } from '@/app/project/entities/project.entity.js';
 
 import { CreateProjectLabelInput } from '../dtos/create-project-label.input.js';
 import { ProjectLabelConnection } from '../dtos/project-label.connection.js';
 import { ProjectLabelConnectionArgs } from '../dtos/project-label-connection.args.js';
-import { SetProjectLabelsInput } from '../dtos/set-project-labels.input.js';
 import { UpdateProjectLabelInput } from '../dtos/update-project-label.input.js';
 import { ProjectLabel } from '../entities/project-label.entity.js';
 import { ProjectLabelService } from '../services/project-label.service.js';
@@ -106,21 +104,5 @@ export class ProjectLabelResolver extends mixinAuditResolver() {
     id: string,
   ) {
     return await this.projectLabelService.delete(workspace, id);
-  }
-
-  @PreAuthorize('update', Project)
-  @PreAuthorize('read', ProjectLabel)
-  @Mutation(() => [ProjectLabel], {
-    description:
-      'Replaces the full set of labels assigned to an active project and returns the resulting labels.',
-  })
-  async setProjectLabels(
-    @AuthWorkspace() workspace: Workspace | null,
-    @Args('input', {
-      description: 'The target project UUID and replacement label UUIDs.',
-    })
-    input: SetProjectLabelsInput,
-  ) {
-    return await this.projectLabelService.setProjectLabels(workspace, input);
   }
 }

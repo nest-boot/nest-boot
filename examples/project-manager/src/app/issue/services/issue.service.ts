@@ -28,8 +28,8 @@ import {
 import { getAuditActor } from '@/app/common/utils/get-audit-actor.util.js';
 import { requireWorkspace } from '@/app/common/utils/require-workspace.util.js';
 import { retryOnDeadlock } from '@/app/common/utils/retry-on-deadlock.util.js';
-import { trashVisibility } from '@/app/common/utils/trash-visibility.util.js';
 import { FileMarkdownService } from '@/app/file-markdown/services/file-markdown.service.js';
+import { IssueLabelService } from '@/app/issue-label/services/issue-label.service.js';
 import type { IssueStatus } from '@/app/issue-status/entities/issue-status.entity.js';
 import { IssueStatusType } from '@/app/issue-status/enums/issue-status-type.enum.js';
 import { IssueStatusService } from '@/app/issue-status/services/issue-status.service.js';
@@ -46,9 +46,9 @@ import { IssueRelationType } from '../enums/issue-relation-type.enum.js';
 import { IssueRepository } from '../repositories/issue.repository.js';
 import { IssueRelationRepository } from '../repositories/issue-relation.repository.js';
 import { IssueSequenceRepository } from '../repositories/issue-sequence.repository.js';
+import { issuesWhere } from '../utils/issues-where.util.js';
 import { prepareIssueArgs } from '../utils/prepare-issue-args.util.js';
 import { resolveIssueLifecycleTimestamps } from '../utils/resolve-issue-lifecycle-timestamps.util.js';
-import { triageVisibility } from '../utils/triage-visibility.util.js';
 import { CycleService } from './cycle.service.js';
 import { IssueOrderService } from './issue-order.service.js';
 
@@ -61,6 +61,7 @@ export class IssueService {
     private readonly issueRelationRepository: IssueRelationRepository,
     private readonly issueSequenceRepository: IssueSequenceRepository,
     private readonly issueOrderService: IssueOrderService,
+    private readonly issueLabelService: IssueLabelService,
     private readonly customFieldService: CustomFieldService,
     private readonly cm: ConnectionManager,
     private readonly fileMarkdownService: FileMarkdownService,
@@ -72,17 +73,14 @@ export class IssueService {
   @PreAuthorize('read', Issue)
   async listIssues(workspace: Workspace | null, args: IssueConnectionArgs) {
     const prepared = prepareIssueArgs(args);
-    return await this.findIssuePage(
-      this.issuesWhere(workspace, prepared),
-      prepared,
-    );
+    return await this.findIssuePage(issuesWhere(workspace, prepared), prepared);
   }
 
   @PreAuthorize('read', Issue)
   async countIssues(workspace: Workspace | null, args: IssueCountArgs) {
     const prepared = prepareIssueArgs(args);
     return await this.cm.count(IssueConnection, prepared, {
-      where: this.issuesWhere(workspace, prepared),
+      where: issuesWhere(workspace, prepared),
     });
   }
 
@@ -97,7 +95,7 @@ export class IssueService {
     return await this.findIssuePage(
       {
         $and: [
-          this.issuesWhere(workspace, prepared),
+          issuesWhere(workspace, prepared),
           { project: { id: project.id, workspace: workspaceId } },
         ],
       },
@@ -116,7 +114,7 @@ export class IssueService {
     return await this.findIssuePage(
       {
         $and: [
-          this.issuesWhere(workspace, prepared),
+          issuesWhere(workspace, prepared),
           { status: { id: status.id, workspace: workspaceId } },
         ],
       },
@@ -135,7 +133,7 @@ export class IssueService {
     return await this.findIssuePage(
       {
         $and: [
-          this.issuesWhere(workspace, prepared),
+          issuesWhere(workspace, prepared),
           { parent: { id: parent.id, workspace: workspaceId } },
         ],
       },
@@ -170,6 +168,7 @@ export class IssueService {
             assigneeId,
             description,
             customFields,
+            labelIdsToAdd,
             ...fields
           } = input;
           const status = await this.issueStatusService.resolveForCreation(
@@ -225,6 +224,7 @@ export class IssueService {
             issue,
             customFields ?? [],
           );
+          await this.issueLabelService.applyChanges(issue, labelIdsToAdd);
           em.persist(issue);
           if (content.fileIds.length) {
             await this.fileMarkdownService.sync(issue, content.fileIds);
@@ -270,6 +270,8 @@ export class IssueService {
             assigneeId,
             description,
             customFields,
+            labelIdsToAdd,
+            labelIdsToRemove,
             ...fields
           } = input;
           const nextStatus =
@@ -304,6 +306,11 @@ export class IssueService {
             assigneeId === (issue.assignee?.id ?? null)
               ? issue.assignee
               : await this.findAssignee(current.id, assigneeId);
+          await this.issueLabelService.applyChanges(
+            issue,
+            labelIdsToAdd,
+            labelIdsToRemove,
+          );
           if (customFields?.length) {
             await this.customFieldService.applyValueChanges(
               issue,
@@ -386,21 +393,6 @@ export class IssueService {
       throw new ConflictException('Restore this issue before editing it');
     }
     return issue;
-  }
-
-  private issuesWhere(
-    workspace: Workspace | null,
-    args: IssueCountArgs,
-  ): FilterQuery<Issue> {
-    const { id } = requireWorkspace(workspace);
-    return {
-      $and: [
-        { workspace: id },
-        args.triage
-          ? triageVisibility(args.triage)
-          : trashVisibility(args.includeTrashed, args.includeArchived),
-      ],
-    };
   }
 
   private async findIssuePage(

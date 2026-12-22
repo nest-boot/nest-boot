@@ -9,6 +9,7 @@ import { ScheduleModule } from '@nest-boot/schedule';
 import { Module } from '@nestjs/common';
 
 import { FileMarkdownModule } from '@/app/file-markdown/file-markdown.module.js';
+import { ProjectLabelModule } from '@/app/project-label/project-label.module.js';
 import { ProjectStatusModule } from '@/app/project-status/project-status.module.js';
 
 import { ProjectConnection } from './dtos/project.connection.js';
@@ -28,11 +29,13 @@ import { CountProjectsTool } from './tools/count-projects.tool.js';
 import { CreateProjectTool } from './tools/create-project.tool.js';
 import { DeleteProjectTool } from './tools/delete-project.tool.js';
 import { GetProjectTool } from './tools/get-project.tool.js';
+import { ListProjectLabelsTool } from './tools/list-project-labels.tool.js';
 import { ListProjectsTool } from './tools/list-projects.tool.js';
 import { UnarchiveProjectTool } from './tools/unarchive-project.tool.js';
 import { UpdateProjectTool } from './tools/update-project.tool.js';
 
 const tools = [
+  ListProjectLabelsTool,
   ArchiveProjectTool,
   CountProjectsTool,
   CreateProjectTool,
@@ -50,6 +53,7 @@ const tools = [
     CustomFieldModule.forFeature([Project]),
     CustomViewModule.forFeature([ProjectConnection]),
     FileModule.forFeature([ProjectDescriptionFile]),
+    ProjectLabelModule,
     FileMarkdownModule,
     AuthModule,
     GraphQLConnectionModule,

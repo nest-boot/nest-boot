@@ -7,8 +7,8 @@ import { createWorkspaceAuthHelpers } from '../workspace-auth.fixture.js';
 const createLabel = `mutation ($name: String!) {
   createProjectLabel(input: { name: $name, color: "#5e6ad2" }) { id name }
 }`;
-const setLabels = `mutation ($projectId: ID!, $labelIds: [String!]!) {
-  setProjectLabels(input: { projectId: $projectId, labelIds: $labelIds }) { id }
+const addLabels = `mutation ($projectId: ID!, $labelIdsToAdd: [ID!]!) {
+  updateProject(id:$projectId,input: { labelIdsToAdd: $labelIdsToAdd }) { labels(first:10){edges {node {id}}} }
 }`;
 
 const listProjects = `query ($filter: ProjectFilter) {
@@ -43,15 +43,17 @@ describe('Project labels (e2e)', () => {
     expectNoGraphQLErrors(seeded);
     const { platform, other, issueLabel } = seeded.body.data;
 
-    const assigned = await gql(setLabels, {
+    const assigned = await gql(addLabels, {
       ...scope,
-      variables: { projectId: platform.id, labelIds: [labelId, labelId] },
+      variables: { projectId: platform.id, labelIdsToAdd: [labelId, labelId] },
     });
     expectNoGraphQLErrors(assigned);
-    expect(assigned.body.data.setProjectLabels).toEqual([{ id: labelId }]);
-    const invalid = await gql(setLabels, {
+    expect(assigned.body.data.updateProject.labels.edges).toEqual([
+      { node: { id: labelId } },
+    ]);
+    const invalid = await gql(addLabels, {
       ...scope,
-      variables: { projectId: platform.id, labelIds: [issueLabel.id] },
+      variables: { projectId: platform.id, labelIdsToAdd: [issueLabel.id] },
     });
     expect(invalid.body.errors[0].extensions.code).toBe('BAD_REQUEST');
 
@@ -109,6 +111,38 @@ describe('Project labels (e2e)', () => {
     ]);
   });
 
+  it('can create with labels, add without replacing, and remove one label', async () => {
+    const owner = await createAuthenticatedUser('Incremental labels');
+    const workspace = await createWorkspace(owner, 'Incremental labels');
+    const scope = { cookies: owner.cookies, workspaceId: workspace.id };
+    const ids: string[] = [];
+    for (const name of ['First', 'Second']) {
+      const result = await gql(createLabel, { ...scope, variables: { name } });
+      expectNoGraphQLErrors(result);
+      ids.push(result.body.data.createProjectLabel.id);
+    }
+    const result = await gql(
+      'mutation ($id: ID!){createProject(input:{name:"Both",labelIdsToAdd:[$id]}){id}}',
+      { ...scope, variables: { id: ids[0] } },
+    );
+    expectNoGraphQLErrors(result);
+    const projectId = result.body.data.createProject.id;
+    const added = await gql(addLabels, {
+      ...scope,
+      variables: { projectId, labelIdsToAdd: [ids[1]] },
+    });
+    expectNoGraphQLErrors(added);
+    expect(added.body.data.updateProject.labels.edges).toHaveLength(2);
+    const removed = await gql(
+      'mutation ($id:ID!, $label:ID!){ updateProject(id:$id,input:{labelIdsToRemove:[$label]}){labels(first:10){edges{node{id}}}}}',
+      { ...scope, variables: { id: projectId, label: ids[0] } },
+    );
+    expectNoGraphQLErrors(removed);
+    expect(removed.body.data.updateProject.labels.edges).toEqual([
+      { node: { id: ids[1] } },
+    ]);
+  });
+
   it('rejects cross-workspace assignments and changes to archived projects', async () => {
     const owner = await createAuthenticatedUser('Project label isolation');
     const workspace = await createWorkspace(owner, 'Project label home');
@@ -136,9 +170,9 @@ describe('Project labels (e2e)', () => {
     );
     expectNoGraphQLErrors(result);
     const projectId = result.body.data.createProject.id;
-    const crossWorkspace = await gql(setLabels, {
+    const crossWorkspace = await gql(addLabels, {
       ...scope,
-      variables: { projectId, labelIds: [foreignLabelId] },
+      variables: { projectId, labelIdsToAdd: [foreignLabelId] },
     });
     expect(crossWorkspace.body.errors[0].extensions.code).toBe('BAD_REQUEST');
 
@@ -147,9 +181,9 @@ describe('Project labels (e2e)', () => {
       { ...scope, variables: { id: projectId } },
     );
     expectNoGraphQLErrors(archive);
-    const archived = await gql(setLabels, {
+    const archived = await gql(addLabels, {
       ...scope,
-      variables: { projectId, labelIds: [labelId] },
+      variables: { projectId, labelIdsToAdd: [labelId] },
     });
     expect(archived.body.errors[0].extensions.code).toBe('CONFLICT');
   });

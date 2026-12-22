@@ -197,6 +197,16 @@ export default createRule<
             continue;
           }
 
+          if (
+            typeInfo.isArray &&
+            !typeInfo.isCustomType &&
+            (typeInfo.typeName === "String" || typeInfo.typeName === "Float") &&
+            member.key.type === AST_NODE_TYPES.Identifier &&
+            /IdsTo[A-Z]/.test(member.key.name)
+          ) {
+            typeInfo.typeName = "ID";
+          }
+
           if (!fieldDecorator) {
             if (
               member.accessibility === "private" ||

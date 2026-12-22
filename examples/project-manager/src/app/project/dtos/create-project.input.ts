@@ -71,7 +71,6 @@ export class CreateProjectInput extends mixinCustomFieldsInput() {
   @ZodField(uuidIdSchema.nullish())
   leaderId?: string | null;
 
-  // eslint-disable-next-line nest-boot/graphql-field-config-from-types -- This list contains GraphQL IDs even though the field ends in a verb.
   @Field(() => [ID], {
     nullable: true,
     description:
@@ -79,4 +78,12 @@ export class CreateProjectInput extends mixinCustomFieldsInput() {
   })
   @ZodField(uuidIdSchema.array().max(100).optional())
   memberIdsToAdd?: string[];
+
+  @Field(() => [ID], {
+    nullable: true,
+    description:
+      'Workspace project label IDs to add. Up to 100 labels can be assigned.',
+  })
+  @ZodField(uuidIdSchema.array().max(100).optional())
+  labelIdsToAdd?: string[];
 }

@@ -387,10 +387,10 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
     const labelId = label.body.data.createLabel.id as string;
     expectNoGraphQLErrors(
       await gql(
-        'mutation ($input: SetIssueLabelsInput!) { setIssueLabels(input: $input) { id } }',
+        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
         {
           ...scope,
-          variables: { input: { issueId, labelIds: [labelId] } },
+          variables: { id: issueId, input: { labelIdsToAdd: [labelId] } },
         },
       ),
     );
@@ -528,6 +528,20 @@ describe('Issue filtering, search, estimates, and issue statuses (e2e)', () => {
       name: 'Issue manager without label read',
       permissions: ['ISSUE__MANAGE'],
     });
+    for (const input of [
+      { labelIdsToAdd: [labelId] },
+      { labelIdsToRemove: [labelId] },
+    ]) {
+      const denied = await gql(
+        'mutation ($id: ID!, $input: UpdateIssueInput!) { updateIssue(id: $id, input: $input) { id } }',
+        {
+          workspaceId: home.id,
+          bearerToken: issueOnlyKey.apiKey,
+          variables: { id: issueId, input },
+        },
+      );
+      expect(denied.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
+    }
     for (const labelAttempt of [
       { filter: { label_id: labelId } },
       { query: `label_id:${labelId}` },

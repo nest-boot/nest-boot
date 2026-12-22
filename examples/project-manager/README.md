@@ -182,7 +182,10 @@ project permission. Project history records the leader. Membership links are sto
 ## Labels and comments
 
 Use `labels(first: ...)` and the label mutations to manage workspace labels.
-`setIssueLabels(input: { issueId, labelIds })` replaces an issue's label set.
+Pass `labelIdsToAdd` to `createIssue` or `createProject`. Both `updateIssue`
+and `updateProject` accept `labelIdsToAdd` and `labelIdsToRemove` in one transaction.
+Omitted or empty lists preserve existing assignments. Repeated IDs are ignored.
+Conflicting changes or more than 100 resulting labels fail the whole mutation.
 Use `issue.labels` and `issue.comments` to page through each relation.
 
 `createComment`, `updateComment`, and `deleteComment` manage issue comments.
@@ -640,8 +643,7 @@ archived selects the first active status in that category.
 `Project.startDate`, `Project.targetDate`, and `Issue.dueDate` use the GraphQL `Date` scalar. It accepts and returns `YYYY-MM-DD` strings, which are stored in PostgreSQL `date` columns. The example client uses the workspace time zone to choose today's date and flag overdue items.
 
 Project labels are defined at the workspace level. Use `projectLabels` to list
-them, `Project.labels` to read assignments, and `setProjectLabels` to replace a
-project's assigned set. `label_id` filters both project lists and counts.
+them and `Project.labels` to read assignments. `label_id` filters both project lists and counts.
 Deleting a project label removes its assignments.
 
 Start with an empty PostgreSQL database. This example uses a fresh schema baseline. The CLI applies two migrations in order.

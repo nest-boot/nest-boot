@@ -93,4 +93,12 @@ export class CreateIssueInput extends mixinCustomFieldsInput() {
   })
   @ZodField((z) => z.number().int().min(1).max(100).nullish())
   estimate?: number | null;
+
+  @Field(() => [ID], {
+    nullable: true,
+    description:
+      'Workspace issue label IDs to add. Up to 100 labels can be assigned.',
+  })
+  @ZodField(uuidIdSchema.array().max(100).optional())
+  labelIdsToAdd?: string[];
 }
