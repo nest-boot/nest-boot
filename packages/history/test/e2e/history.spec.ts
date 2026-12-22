@@ -79,6 +79,7 @@ describe("HistoryModule", () => {
   let app: TestingModule;
   let orm: MikroORM<PgliteDriver>;
   beforeAll(async () => {
+    let nextId = 9007199254740993n;
     app = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
@@ -88,6 +89,14 @@ describe("HistoryModule", () => {
         }),
         HistoryModule.forFeature([IssueHistory]),
         HistoryModule.forFeature([MemberHistory, TitleHistory]),
+        DatabaseModule.forFeature({
+          entities: [MemberHistory],
+          primaryKey: { type: "bigint", generate: () => String(nextId++) },
+        }),
+        DatabaseModule.forFeature({
+          entities: [TitleHistory],
+          primaryKey: { type: "text", generate: () => `title-${nextId++}` },
+        }),
       ],
     }).compile();
     await app.init();
@@ -134,6 +143,10 @@ describe("HistoryModule", () => {
     });
     await em.flush();
     expect(await em.count(MemberHistory, { source: member })).toBe(1);
+    const snapshot = await em.findOneOrFail(MemberHistory, { source: member });
+    expect(BigInt(snapshot.id)).toBeGreaterThan(
+      BigInt(Number.MAX_SAFE_INTEGER),
+    );
     issue.priority = 2;
     issue.secret = "edited";
     await em.flush();
@@ -165,6 +178,10 @@ describe("HistoryModule", () => {
       { orderBy: { createdAt: "asc", id: "asc" } },
     );
     expect(titles.map((row) => row.title)).toEqual(["First", "Updated"]);
+    expect(titles.map((row) => row.id)).toEqual([
+      expect.stringMatching(/^title-\d+$/),
+      expect.stringMatching(/^title-\d+$/),
+    ]);
     expect(titles[0]).not.toHaveProperty("priority");
     expect(snapshots[0].source.id).toBe(issue.id);
     expect(snapshots[0].workspace.id).toBe(workspace.id);

@@ -36,7 +36,7 @@ Pass `{ include: ["title", "priority"] }` or `{ exclude: ["position"] }` as the 
 
 ## Who changed the record and when
 
-Use the snapshot’s inherited `createdAt` to display when the database inserted the history row. The UUIDv7 `id` breaks ties when timestamps match.
+Use `createdAt` for the snapshot time and `id` to break ties. Snapshots use UUIDv7 by default. To customize IDs, register the history class with a `primaryKey` strategy in `DatabaseModule.forFeature`. Use increasing IDs to preserve insertion order when timestamps match.
 
 Declare `actor` on the concrete history entity to choose the member model and session default. This example uses Nest Boot workspace authentication.
 
