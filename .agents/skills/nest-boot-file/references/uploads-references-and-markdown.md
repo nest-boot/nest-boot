@@ -63,7 +63,7 @@ When embedding uploaded workspace images in Markdown (`Issue.description`, `Proj
    - Call `createTemporaryFileUploads(input: [{ name, mimeType, fileSize }])`.
    - `POST` multipart fields + `file` to the returned S3 `url`.
    - Call `createWorkspaceFile(input: { originalSource: resourceUrl, filename })` and poll `currentWorkspace { file(id) { status url } }` until `status === "READY"`.
-   - Insert the returned signed `url` (which includes `#file=<encoded-id>`) into the Markdown editor.
+   - Insert the returned signed `url` (which includes `#file=<file-id>`) into the Markdown editor.
 
 2. **Server write (the example calls `persist` and `sync` in one transaction)**
    - Parse GFM Markdown (`remark` + `remark-gfm`), reject unpromoted `tmp/` URLs (`fileService.isTemporaryFile(url)`), and extract managed file IDs.

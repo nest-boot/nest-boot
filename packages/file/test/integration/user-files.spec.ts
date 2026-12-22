@@ -250,6 +250,22 @@ it("isolates user files from other users and from workspace files even when both
         ).resolves.toEqual([null, null]);
         expect(sign).not.toHaveBeenCalled();
 
+        await requestEm.transactional(async () => {
+          const settled = await Promise.allSettled([
+            userFiles.signUserFileUrl(aliceFile.id.toUpperCase()),
+            userFiles.signUserFileUrl("not-a-uuid"),
+          ]);
+          expect(settled[0]).toEqual({
+            status: "fulfilled",
+            value: `/signed-user#file=${aliceFile.id}`,
+          });
+          expect(settled[1]).toMatchObject({
+            status: "rejected",
+            reason: { message: "Invalid file ID" },
+          });
+        });
+        sign.mockClear();
+
         const missingKey = em.create(UserFile, {
           user: alice,
           filename: "missing.png",

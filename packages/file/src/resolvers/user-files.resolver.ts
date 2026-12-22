@@ -1,5 +1,6 @@
 import { User } from "@nest-boot/auth";
 import { Args, ID, Parent, ResolveField, Resolver } from "@nest-boot/graphql";
+import { ParseUUIDPipe } from "@nestjs/common";
 
 import { UserFileConnection } from "../dtos/user-file.connection.js";
 import { UserFileConnectionArgs } from "../dtos/user-file-connection.args.js";
@@ -17,10 +18,14 @@ export class UserFilesResolver {
   })
   async file(
     @Parent() user: User,
-    @Args("id", {
-      type: () => ID,
-      description: "The ID of the user file to fetch.",
-    })
+    @Args(
+      "id",
+      {
+        type: () => ID,
+        description: "The ID of the user file to fetch.",
+      },
+      new ParseUUIDPipe(),
+    )
     id: string,
   ) {
     return await this.userFileService.getUserFile(id, user);

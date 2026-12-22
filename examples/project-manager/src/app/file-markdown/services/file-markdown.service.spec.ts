@@ -180,22 +180,12 @@ it('propagates lookup errors instead of replacing images', async () => {
 });
 
 it.each(['9007199254740993', 'Case/Sensitive'])(
-  'preserves file ID %s from the matching storage key',
+  'rejects non-UUID id-encoded permanent storage key for %s',
   async (id) => {
     const key = `files/2026/11/26/id-${Buffer.from(id).toString('base64url')}.png`;
-    vi.mocked(workspaceFiles.listWorkspaceFiles).mockResolvedValueOnce({
-      edges: [
-        { node: Object.assign({}, file, { storageKey: key, id }), cursor: id },
-      ],
-      pageInfo: {
-        hasNextPage: false,
-        hasPreviousPage: false,
-        startCursor: id,
-        endCursor: id,
-      },
-    });
-    const saved = await service.persist(`![Image](/files/${key})`);
-    expect(saved.fileIds).toEqual([id]);
+    await expect(service.persist(`![Image](/files/${key})`)).rejects.toThrow(
+      'Invalid image file reference',
+    );
   },
 );
 

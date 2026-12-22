@@ -8,10 +8,12 @@ import { toZodSchema } from '@nest-boot/validator';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 
+import { uuidIdSchema } from '@/app/common/schemas/uuid-id.schema.js';
+
 import { fileToolResultSchema } from '../schemas/file-tool-result.schema.js';
 
 const inputSchema = z.strictObject({
-  id: z.string(),
+  id: uuidIdSchema,
   input: toZodSchema(UpdateWorkspaceFileInput).strict(),
 });
 

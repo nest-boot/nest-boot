@@ -175,7 +175,7 @@ export class OrderModule {}
 
 使用 `orderRepository.create(data)` 可以立即取得 ID。MikroORM 通过仓库所属连接的 `onCreate` 生成主键，并保留显式传入的 ID。只创建草稿时使用 `orderRepository.create(data, { persist: false })`。直接 `new Order()` 后，`id` 仍为 `undefined`，执行 `em.persist(order)` 和 `await em.flush()` 后才会生成。原生 `insert` 跳过该钩子，请显式提供 ID 或先用仓库创建草稿。推荐 ESLint 规则 `nest-boot/database-no-entity-construction` 会在应用代码中报告直接构造实体的用法。
 
-`AuthModule`、`CustomFieldModule`、`CustomViewModule`、`FileModule`、`JobHistoryModule` 和 `JwtModule` 可以分别在 `forRoot` 或 `forRootAsync` 的工厂中配置 `primaryKey`。各模块独立选择，无需替换内置类。
+`AuthModule`、`CustomFieldModule`、`CustomViewModule`、`JobHistoryModule` 和 `JwtModule` 可以分别在 `forRoot` 或 `forRootAsync` 的工厂中配置 `primaryKey`。各模块独立选择，无需替换内置类。
 
 应用按字符串原样传递 ID。请使用数据库返回的规范形式，尤其是区分大小写的文本键。数据库仍会拒绝无法写入目标列的值。切换已有表的主键类型时，需要显式迁移数据、外键及其他引用。
 

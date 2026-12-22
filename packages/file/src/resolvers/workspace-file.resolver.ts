@@ -14,6 +14,7 @@ import {
   ResolveField,
   Resolver,
 } from "@nest-boot/graphql";
+import { ParseUUIDPipe } from "@nestjs/common";
 
 import { WorkspaceFile } from "../entities/workspace-file.entity.js";
 import { FileStatus } from "../enums/file-status.enum.js";
@@ -67,10 +68,14 @@ export class WorkspaceFileResolver {
       "Updates the display filename or alternative text of a workspace-owned file.",
   })
   async updateWorkspaceFile(
-    @Args("id", {
-      type: () => ID,
-      description: "The ID of the workspace file to update.",
-    })
+    @Args(
+      "id",
+      {
+        type: () => ID,
+        description: "The ID of the workspace file to update.",
+      },
+      new ParseUUIDPipe(),
+    )
     id: string,
     @Args("input", {
       description:
@@ -86,10 +91,14 @@ export class WorkspaceFileResolver {
       "Marks an unreferenced workspace-owned file for deletion and background storage cleanup, returning its ID.",
   })
   async deleteWorkspaceFile(
-    @Args("id", {
-      type: () => ID,
-      description: "The ID of the workspace file to delete.",
-    })
+    @Args(
+      "id",
+      {
+        type: () => ID,
+        description: "The ID of the workspace file to delete.",
+      },
+      new ParseUUIDPipe(),
+    )
     id: string,
   ) {
     return await this.workspaceFileService.deleteWorkspaceFile(id);

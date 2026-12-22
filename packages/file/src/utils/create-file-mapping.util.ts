@@ -1,4 +1,5 @@
 import type { MetadataStorage, Platform } from "@mikro-orm/core";
+import { BaseEntity } from "@nest-boot/database";
 
 import { File } from "../entities/file.entity.js";
 import { UserFile } from "../entities/user-file.entity.js";
@@ -27,6 +28,19 @@ export function createFileMapping(
     entities: [file, ...references, ...subtypes],
     discovery: {
       afterDiscovered(storage: MetadataStorage, platform: Platform) {
+        const defaultOnCreate =
+          storage.find(BaseEntity)?.properties.id.onCreate;
+        for (const target of [File, ...subtypes]) {
+          const id = storage.get<File>(target).properties.id;
+          if (
+            id.columnTypes[0] !== "uuid" ||
+            (defaultOnCreate && id.onCreate !== defaultOnCreate)
+          ) {
+            throw new TypeError(
+              `${target.name} always uses UUIDv7 primary keys and cannot be configured with primaryKey`,
+            );
+          }
+        }
         const root = storage.get(File);
         configureFileMapping(storage, platform, references);
         for (const subtype of subtypes) {

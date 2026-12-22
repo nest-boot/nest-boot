@@ -1,52 +1,49 @@
-import * as fc from "fast-check";
-
-import { fileKeySegment } from "./file-key-segment.util.js";
 import { isPermanentFileKey } from "./is-permanent-file-key.util.js";
 
-it("keeps UUID paths stable and encodes other IDs into distinct safe segments", () => {
-  const uuid = "019b7cd3-9dad-71d1-80b4-00c04fd430c8";
-  expect(fileKeySegment(uuid)).toBe(uuid);
-  expect(fileKeySegment("prefix-" + uuid)).toMatch(/^id-/);
-  expect(fileKeySegment(uuid + "-suffix")).toMatch(/^id-/);
-  const ids = [
-    "",
-    uuid,
-    "prefix-" + uuid,
-    uuid + "-suffix",
-    "9007199254740993",
-    "../A:1?x#y",
-    "../a:1?x#y",
-  ];
-  const segments = ids.map(fileKeySegment);
-  expect(new Set(segments).size).toBe(ids.length);
-  for (const segment of segments) {
-    expect(segment).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(isPermanentFileKey(`files/2026/12/21/${segment}.png`)).toBe(true);
-  }
-  expect(isPermanentFileKey("files/2026/12/21/../A.png")).toBe(false);
-});
-
-it("round-trips arbitrary text IDs through one permanent storage segment", async () => {
-  await fc.assert(
-    fc.property(fc.string({ unit: "binary", maxLength: 64 }), (id) => {
-      const segment = fileKeySegment(id);
-      expect(segment).toMatch(/^id-[A-Za-z0-9_-]*$/);
-      expect(Buffer.from(segment.slice(3), "base64url").toString()).toBe(id);
-      expect(isPermanentFileKey(`files/2026/12/20/${segment}.txt`)).toBe(true);
-    }),
-  );
-});
+it.each([
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/01/05/6636648d-0c03-405c-9ca4-bdef0dd88af9.report.txt",
+  "files/1999/09/30/abcdef01-2345-7678-a9ab-cdef01234567.tar.gz",
+  "files/2026/12/21/00000000-0000-4000-b000-000000000000.webp",
+])(
+  "accepts valid lowercase UUIDv4 and UUIDv7 permanent storage path %s",
+  (path) => {
+    expect(isPermanentFileKey(path)).toBe(true);
+  },
+);
 
 it.each([
-  "other/files/2026/12/20/id-a.txt",
-  "tmp/2026/12/20/id-a.txt",
-  "files/2026/12/20/id-a",
-  "files/2026/12/20/id-a.",
-  "files/2026/12/20/id-a.txt/b",
-  "files/2026/12/20/id-a.txt\\b",
-  "files/2026/12/20/Aid-a.txt",
-  "files/2026/12/20/id-..txt/..",
+  "other/files/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png/extra",
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png\\extra",
+  "tmp/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/26/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/20265/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/1/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/123/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/2/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/210/019b7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019B7CD3-9DAD-71D1-80B4-00C04FD430C8.png",
+  "files/2026/12/21/019b7cd3-9dad-11d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-51d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d1-70b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d1-c0b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd30-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9da-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad0-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d10-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b40-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c.png",
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c80.png",
+  "files/2026/12/21/019g7cd3-9dad-71d1-80b4-00c04fd430c8.png",
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8",
+  "files/2026/12/21/019b7cd3-9dad-71d1-80b4-00c04fd430c8.",
+  "files/2026/12/21/id-OTAwNzE5OTI1NDc0MDk5Mw.png",
+  "files/2026/12/21/../A.png",
   "files/2026/12/20/123.txt",
-])("rejects invalid storage paths %s", (path) => {
+])("rejects invalid permanent storage path %s", (path) => {
   expect(isPermanentFileKey(path)).toBe(false);
 });
