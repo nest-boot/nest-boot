@@ -22,8 +22,9 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
 }) => {
   const email = uniqueSeed("mcp") + "@example.com";
   await registerUserByApi(page.request, { name: "MCP user", email });
-  async function createWorkspaceWithStatus(name: string) {
+  async function createWorkspaceWithIssue(name: string) {
     const workspace = await createWorkspaceByApi(page, name);
+    const headers = { "x-workspace": workspace.id };
     const { selectedWorkspace } = await graphqlRequest<{
       selectedWorkspace: {
         issueStatuses: { edges: Array<{ node: { id: string } }> };
@@ -32,12 +33,21 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
       page.request,
       "query { selectedWorkspace { issueStatuses(first: 1) { edges { node { id } } } } }",
       {},
-      { "x-workspace": workspace.id },
+      headers,
     );
-    return selectedWorkspace.issueStatuses.edges[0].node.id;
+    const statusId = selectedWorkspace.issueStatuses.edges[0].node.id;
+    const { createIssue } = await graphqlRequest<{
+      createIssue: { id: string };
+    }>(
+      page.request,
+      "mutation ($input: CreateIssueInput!) { createIssue(input: $input) { id } }",
+      { input: { title: name, statusId } },
+      headers,
+    );
+    return createIssue.id;
   }
-  const statusId = await createWorkspaceWithStatus("MCP workspace");
-  const otherStatusId = await createWorkspaceWithStatus("Other workspace");
+  const issueId = await createWorkspaceWithIssue("MCP workspace");
+  const otherIssueId = await createWorkspaceWithIssue("Other workspace");
   await page.context().clearCookies();
 
   const endpoint = new URL(
@@ -93,16 +103,17 @@ test("MCP uses CIMD and PKCE to read only the authorized workspace", async ({
     await client.connect(createTransport());
     const { tools } = await client.listTools();
     const names = tools.map((tool) => tool.name);
-    expect(names).toContain("list_issue_statuses");
+    expect(names).toContain("list_issues");
+    expect(names).not.toContain("list_issue_statuses");
     expect(names).not.toContain("create_issue");
     const result = await client.callTool({
-      name: "list_issue_statuses",
+      name: "list_issues",
       arguments: {},
     });
     expect(result.isError).toBeFalsy();
     const content = JSON.stringify(result.content);
-    expect(content).toContain(statusId);
-    expect(content).not.toContain(otherStatusId);
+    expect(content).toContain(issueId);
+    expect(content).not.toContain(otherIssueId);
   } finally {
     await client.close();
   }
