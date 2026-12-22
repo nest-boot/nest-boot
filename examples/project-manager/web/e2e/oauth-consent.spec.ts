@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
+import permissions from "../../locales/en/permission.json" with { type: "json" };
 import { registerUserByApi, testPassword } from "./utils/auth";
 import { uniqueSeed } from "./utils/unique";
 import { createWorkspaceByApi } from "./utils/workspace";
@@ -86,7 +87,10 @@ test("login preselects the requested scopes and requires more than offline acces
   await signIn({ scope });
   await expect(page.getByRole("checkbox")).toHaveCount(2);
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(2);
-  const view = page.getByRole("checkbox", { name: /^View/ });
+  const view = page.getByRole("checkbox", {
+    name: permissions.issue__read.description,
+    exact: true,
+  });
   await view.uncheck();
   await expect(allow).toBeDisabled();
   await view.check();
@@ -101,7 +105,12 @@ test("prompt=login grants only the scopes selected after reauthentication", asyn
 }) => {
   const { signIn, approve } = await prepareConsent(page, request);
   await signIn({ scope: all, prompt: "login consent" });
-  await page.getByRole("checkbox", { name: /^Create/ }).uncheck();
+  await page
+    .getByRole("checkbox", {
+      name: permissions.issue__write.description,
+      exact: true,
+    })
+    .uncheck();
   await page.getByRole("checkbox", { name: /offline/ }).uncheck();
   const grant = await approve();
   expect(grant.scope).toBe(read);
@@ -119,7 +128,7 @@ test("max_age=0 requires a new sign-in before consent", async ({
   expect(grant.refresh_token).toBeTruthy();
 });
 
-for (const resource of ["issue", "project"]) {
+for (const resource of ["issue", "project"] as const) {
   test(`allows ${resource} access without granting access to previous descriptions`, async ({
     page,
     request,
@@ -128,7 +137,10 @@ for (const resource of ["issue", "project"]) {
     await page.context().clearCookies();
     await signIn({ scope: `${resource}:read ${resource}-history:read` });
     await page
-      .getByRole("checkbox", { name: /previous descriptions/ })
+      .getByRole("checkbox", {
+        name: permissions[`${resource}_history__read`].description,
+        exact: true,
+      })
       .uncheck();
     const grant = await approve();
     expect(grant.scope).toBe(`${resource}:read`);
