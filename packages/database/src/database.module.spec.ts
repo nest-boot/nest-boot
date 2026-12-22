@@ -324,15 +324,23 @@ describe("DatabaseModule", () => {
         },
       ],
     }).compile();
-    const result = await RequestContext.run((ctx) => ctx.get(EntityManager), {
-      moduleRef: moduleRef.get(ModuleRef),
-      type: "test",
-    });
-    expect(fork).toHaveBeenCalledWith({ useContext: true });
-    expect(result).toBe(forkedEm);
+    let closed = false;
+    try {
+      const result = await RequestContext.run((ctx) => ctx.get(EntityManager), {
+        moduleRef: moduleRef.get(ModuleRef),
+        type: "test",
+      });
+      expect(fork).toHaveBeenCalledWith({ useContext: true });
+      expect(result).toBe(forkedEm);
 
-    await moduleRef.close();
-    expect(close).toHaveBeenCalledOnce();
+      await moduleRef.close();
+      closed = true;
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      if (!closed) {
+        await moduleRef.close();
+      }
+    }
   });
 
   it("keeps the session factory out of upstream ORM options", async () => {

@@ -1,44 +1,73 @@
-import type { EntityManager } from "@mikro-orm/core";
-import { UserService, WorkspaceService } from "@nest-boot/auth";
-import { Module } from "@nestjs/common";
+import { EntityManager } from "@mikro-orm/core";
+import {
+  AuthGuard,
+  type AuthModuleOptions,
+  UserRepository,
+  UserService,
+  WorkspaceMemberRepository,
+  WorkspaceRepository,
+  WorkspaceService,
+} from "@nest-boot/auth";
+import { type DynamicModule, Module, type Provider } from "@nestjs/common";
+import {
+  PARAMTYPES_METADATA,
+  SELF_DECLARED_DEPS_METADATA,
+} from "@nestjs/common/constants.js";
 
-import { testRepositories } from "./fixtures/repositories.fixture.js";
+const authOptionsToken = (
+  Reflect.getMetadata(SELF_DECLARED_DEPS_METADATA, UserService) as
+    | { index: number; param: symbol }[]
+    | undefined
+)?.find(({ index }) => index === 2)?.param;
 
-/** Empty module replacing AuthModule when tests supply mock auth services. */
-@Module({})
-export class MockAuthModule {}
+const authContextToken = (
+  Reflect.getMetadata(PARAMTYPES_METADATA, WorkspaceService) as
+    | unknown[]
+    | undefined
+)?.[4] as symbol | undefined;
 
 /**
- * Creates real authorization helpers without starting authentication persistence.
- * @param em - Entity manager used by the subject under test.
- * @returns Auth services using the default role and permission catalog.
+ * Builds DI providers for `AuthGuard`, `UserService`, and `WorkspaceService` without Better Auth persistence.
+ * @param options - Auth module options controlling admin roles and workspace enablement.
+ * @returns Module-scoped providers for test containers.
  */
-export function createAuthServices(em: EntityManager = {} as EntityManager) {
-  const options = { features: { workspace: { enabled: true } } };
-  return {
-    users: new UserService(testRepositories(em).user, em, options),
-    workspaces: new WorkspaceService(
-      testRepositories(em).workspace,
-      testRepositories(em).workspaceMember,
-      em,
-      options,
-      {} as ConstructorParameters<typeof WorkspaceService>[4],
-    ),
-  };
+function createAuthProviders(
+  options: AuthModuleOptions = { features: { workspace: { enabled: true } } },
+): Provider[] {
+  const workspaceEnabled = options.features?.workspace?.enabled === true;
+  return [
+    { provide: EntityManager, useValue: {} },
+    { provide: UserRepository, useValue: {} },
+    { provide: WorkspaceRepository, useValue: {} },
+    { provide: WorkspaceMemberRepository, useValue: {} },
+    ...(authOptionsToken
+      ? [{ provide: authOptionsToken, useValue: options }]
+      : []),
+    ...(authContextToken ? [{ provide: authContextToken, useValue: {} }] : []),
+    AuthGuard,
+    UserService,
+    ...(workspaceEnabled
+      ? [WorkspaceService]
+      : [{ provide: WorkspaceService, useValue: null }]),
+  ];
 }
 
-/**
- * Supplies auth domain services to queue-only integration applications.
- * @param token - Missing dependency from the test module.
- * @returns Actual auth helper, or undefined for unrelated dependencies.
- */
-export function mockAuthService(token: unknown) {
-  const auth = createAuthServices();
-  if (token === UserService) {
-    return auth.users;
+/** Test module providing real AuthGuard, UserService, and WorkspaceService via Nest DI. */
+@Module({
+  providers: createAuthProviders(),
+  exports: [AuthGuard, UserService, WorkspaceService],
+})
+export class MockAuthModule {
+  /**
+   * Configures Auth DI services with explicit role or workspace options.
+   * @param options - Auth module options for the test container.
+   * @returns Dynamic module exporting AuthGuard, UserService, and WorkspaceService.
+   */
+  static forRoot(options?: AuthModuleOptions): DynamicModule {
+    return {
+      module: MockAuthModule,
+      providers: createAuthProviders(options),
+      exports: [AuthGuard, UserService, WorkspaceService],
+    };
   }
-  if (token === WorkspaceService) {
-    return auth.workspaces;
-  }
-  return undefined;
 }

@@ -10,7 +10,7 @@ import { Resolver, Subscription } from "@nest-boot/graphql";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { WorkspaceCustomView } from "../../src/index.js";
-import { compile, Issue } from "./custom-view.fixture.js";
+import { createCustomViewApp, Issue } from "./custom-view.fixture.js";
 
 it("reads the current saved filter and sharing state for every subscription event", async () => {
   let workspace: Workspace;
@@ -42,8 +42,7 @@ it("reads the current saved filter and sharing state for every subscription even
     }
   }
 
-  const module = await compile(true, undefined, [Feed]);
-  const app = module.createNestApplication({ logger: false });
+  const app = await createCustomViewApp(true, undefined, [Feed]);
   try {
     await app.listen(0, "127.0.0.1");
     const orm = app.get(MikroORM);

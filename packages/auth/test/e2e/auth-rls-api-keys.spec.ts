@@ -2,14 +2,16 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
 import { EntityManager, ref } from "@mikro-orm/core";
-import type { MikroORM } from "@mikro-orm/pglite";
 import { CountPrecision } from "@nest-boot/graphql-connection";
 import { RequestContext } from "@nest-boot/request-context";
+import { ModuleRef } from "@nestjs/core";
+import type { TestingModule } from "@nestjs/testing";
 
 import { ApiKey } from "../../src/api-key/entities/api-key.entity.js";
 import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import { WorkspaceApiKey } from "../../src/api-key/entities/workspace-api-key.entity.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import {
   type AuthModuleOptions,
   can,
@@ -17,33 +19,26 @@ import {
   Workspace,
   WorkspaceApiKeyService,
   WorkspaceMember,
+  WorkspaceMemberService,
   WorkspaceMemberType,
-  WorkspaceService,
 } from "../../src/index.js";
 import { WorkspaceResolver } from "../../src/workspace/resolvers/workspace.resolver.js";
-import {
-  createTestApiKeyService,
-  createTestAuthContext,
-  stageIdentity,
-} from "../fixtures/auth-context.fixture.js";
+import { stageIdentity } from "../fixtures/auth-context.fixture.js";
 import {
   AUTH_RLS_BOUNDARY_WORKSPACE_ID,
-  createAuthRlsOrm,
+  type AuthRlsFixture,
+  createAuthRlsFixture,
 } from "../fixtures/auth-rls.fixture.js";
-import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-import {
-  createTestWorkspaceInvitationService,
-  createTestWorkspaceMemberService,
-} from "../fixtures/management-services.fixture.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 describe("Auth services and native API-key RLS boundaries", () => {
-  let orm: MikroORM;
+  let fixture: AuthRlsFixture;
+
   beforeAll(async () => {
-    orm = await createAuthRlsOrm();
+    fixture = await createAuthRlsFixture();
   });
+
   afterAll(async () => {
-    await orm?.close();
+    await fixture?.close();
   });
 
   it.each([
@@ -52,6 +47,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
   ] as const)(
     "filters member pages and counts by %s under RLS",
     async (permission, type) => {
+      const { orm, module, moduleRef } = fixture;
       const admin = orm.em.fork();
       const workspace = admin.create(Workspace, {
         name: "WorkspaceMember type permissions",
@@ -87,36 +83,14 @@ describe("Auth services and native API-key RLS boundaries", () => {
           },
         },
       });
-      const options = withAuthTestFeatures({
-        features: { workspace: { enabled: true } },
-      });
-      const authContext = createTestAuthContext(em, options);
-      const service = createTestWorkspaceMemberService(
-        em,
-        options,
-        authContext,
-      );
-      const resolver = new WorkspaceResolver(
-        new WorkspaceService(
-          testRepositories(em).workspace,
-          testRepositories(em).workspaceMember,
-          em,
-          options,
-          authContext,
-        ),
-        service,
-        createTestWorkspaceInvitationService(em, options),
-      );
+      const authContext = module.get(AuthContextService);
+      const service = module.get(WorkspaceMemberService);
+      const resolver = module.get(WorkspaceResolver);
       await RequestContext.run(
         async () => {
           RequestContext.set(EntityManager, em);
           stageIdentity({ user, workspace, member: actor });
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures({
-              features: { workspace: { enabled: true } },
-            }),
-          ).refresh();
+          authContext.refresh();
           const page = await service.getWorkspaceMemberConnectionByWorkspace(
             workspace,
             {
@@ -146,7 +120,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
             resolver.membersCount(workspace, { filter }),
           ).resolves.toEqual({ count: 0, precision: CountPrecision.EXACT });
         },
-        { type: "test" },
+        { type: "test", moduleRef },
       );
       await admin.nativeDelete(Workspace, workspace.id);
       await admin.nativeDelete(User, user.id);
@@ -160,6 +134,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
   ])(
     "creates a service account before issuing its key with role $role and grants $permissions",
     async ({ permissions, role }) => {
+      const { orm } = fixture;
       const admin = orm.em.fork();
       const user = admin.create(User, {
         name: "Key issuer",
@@ -177,7 +152,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
         roles: ["owner"],
       });
       await admin.persist(actor).flush();
-      const options: AuthModuleOptions =
+      const customOptions: AuthModuleOptions | undefined =
         role === "automation"
           ? {
               features: {
@@ -188,7 +163,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
                 },
               },
             }
-          : { features: { workspace: { enabled: true } } };
+          : undefined;
       const em = orm.em.fork({
         session: {
           role: "authenticated",
@@ -199,136 +174,128 @@ describe("Auth services and native API-key RLS boundaries", () => {
           },
         },
       });
-      await RequestContext.run(
-        async () => {
-          RequestContext.set(EntityManager, em);
-          stageIdentity({ user, workspace, member: actor });
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures(options),
-          ).refresh();
-          const members = createTestWorkspaceMemberService(
-            em,
-            options,
-            createTestAuthContext(em, options),
-          );
-          const serviceAccount = await members.addWorkspaceServiceAccount(
-            workspace,
-            "Deploy",
-            {
-              permissions,
-              ...(permissions.length ? { roles: [] } : {}),
-            },
-          );
-          const service = new WorkspaceApiKeyService(
-            testRepositories(em).workspaceApiKey,
-            testRepositories(em).workspaceMember,
-            em,
-            withAuthTestFeatures(options),
-            createTestApiKeyService(em, withAuthTestFeatures(options)),
-            createTestWorkspaceMemberService(
-              em,
-              withAuthTestFeatures(options),
-              createTestAuthContext(em, withAuthTestFeatures(options)),
-            ),
-          );
-          const created = await service.createWorkspaceApiKey(workspace, {
-            name: "Deploy",
-            member: serviceAccount,
-            permissions,
-          });
-          const owner = await admin.findOneOrFail(
-            WorkspaceMember,
-            created.entity.member.id,
-          );
-          expect(owner.type).toBe(WorkspaceMemberType.SERVICE_ACCOUNT);
-          expect(owner.name).toBe("Deploy");
-          expect(owner.user).toBeNull();
-          expect(owner.roles).toEqual(role ? [role] : []);
-          expect(owner.permissions).toEqual(permissions);
-          const persistedKey = await admin.findOneOrFail(
-            WorkspaceApiKey,
-            created.entity.id,
-            { exclude: ["key"] },
-          );
-          expect(persistedKey.permissions).toEqual(permissions);
-          stageIdentity({
-            user: null,
-            member: owner,
-            workspace,
-            apiKey: persistedKey,
-          });
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures(options),
-          ).refresh();
-          expect(can("read", Workspace)).toBe(permissions.length === 0);
-          expect(can("update", Workspace)).toBe(permissions.length > 0);
-          stageIdentity({
-            user,
-            member: actor,
-            workspace,
-            apiKey: null,
-          });
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures(options),
-          ).refresh();
-          const retainedAccount = await members.addWorkspaceServiceAccount(
-            workspace,
-            "Retained account",
-            {
-              permissions,
-              ...(permissions.length ? { roles: [] } : {}),
-            },
-          );
-          const transaction = em.transactional.bind(em);
-          vi.spyOn(em, "transactional").mockImplementation(
-            async (callback, transactionOptions) =>
-              await transaction(async (manager) => {
-                await callback(manager);
-                throw new Error("Commit failure");
-              }, transactionOptions),
-          );
-          stageIdentity({
-            user,
-            member: actor,
-            workspace,
-            apiKey: null,
-          });
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures(options),
-          ).refresh();
-          await expect(
-            service.createWorkspaceApiKey(workspace, {
-              name: "Rolled back",
-              member: retainedAccount,
-              permissions,
-            }),
-          ).rejects.toThrow("Commit failure");
-          expect(
-            await admin.count(WorkspaceMember, {
+      const runWithModule = async (activeModule: TestingModule) => {
+        const authContext = activeModule.get(AuthContextService);
+        const members = activeModule.get(WorkspaceMemberService);
+        const service = activeModule.get(WorkspaceApiKeyService);
+        const moduleEm = activeModule.get(EntityManager);
+        await RequestContext.run(
+          async () => {
+            RequestContext.set(EntityManager, em);
+            stageIdentity({ user, workspace, member: actor });
+            authContext.refresh();
+            const serviceAccount = await members.addWorkspaceServiceAccount(
               workspace,
-              name: "Retained account",
-            }),
-          ).toBe(1);
-          expect(
-            await admin.count(WorkspaceApiKey, {
-              name: "Rolled back",
-              member: retainedAccount,
-            }),
-          ).toBe(0);
-          vi.restoreAllMocks();
-        },
-        { type: "test" },
-      );
-      await admin.nativeDelete(Workspace, workspace.id);
-      await admin.nativeDelete(User, user.id);
+              "Deploy",
+              {
+                permissions,
+                ...(permissions.length ? { roles: [] } : {}),
+              },
+            );
+            const created = await service.createWorkspaceApiKey(workspace, {
+              name: "Deploy",
+              member: serviceAccount,
+              permissions,
+            });
+            const owner = await admin.findOneOrFail(
+              WorkspaceMember,
+              created.entity.member.id,
+            );
+            expect(owner.type).toBe(WorkspaceMemberType.SERVICE_ACCOUNT);
+            expect(owner.name).toBe("Deploy");
+            expect(owner.user).toBeNull();
+            expect(owner.roles).toEqual(role ? [role] : []);
+            expect(owner.permissions).toEqual(permissions);
+            const persistedKey = await admin.findOneOrFail(
+              WorkspaceApiKey,
+              created.entity.id,
+              { exclude: ["key"] },
+            );
+            expect(persistedKey.permissions).toEqual(permissions);
+            stageIdentity({
+              user: null,
+              member: owner,
+              workspace,
+              apiKey: persistedKey,
+            });
+            authContext.refresh();
+            expect(can("read", Workspace)).toBe(permissions.length === 0);
+            expect(can("update", Workspace)).toBe(permissions.length > 0);
+            stageIdentity({
+              user,
+              member: actor,
+              workspace,
+              apiKey: null,
+            });
+            authContext.refresh();
+            const retainedAccount = await members.addWorkspaceServiceAccount(
+              workspace,
+              "Retained account",
+              {
+                permissions,
+                ...(permissions.length ? { roles: [] } : {}),
+              },
+            );
+            const transaction = moduleEm.transactional.bind(moduleEm);
+            const txSpy = vi
+              .spyOn(moduleEm, "transactional")
+              .mockImplementation(
+                async (callback, transactionOptions) =>
+                  await transaction(async (manager) => {
+                    await callback(manager);
+                    throw new Error("Commit failure");
+                  }, transactionOptions),
+              );
+            try {
+              stageIdentity({
+                user,
+                member: actor,
+                workspace,
+                apiKey: null,
+              });
+              authContext.refresh();
+              await expect(
+                service.createWorkspaceApiKey(workspace, {
+                  name: "Rolled back",
+                  member: retainedAccount,
+                  permissions,
+                }),
+              ).rejects.toThrow("Commit failure");
+            } finally {
+              txSpy.mockRestore();
+            }
+            expect(
+              await admin.count(WorkspaceMember, {
+                workspace,
+                name: "Retained account",
+              }),
+            ).toBe(1);
+            expect(
+              await admin.count(WorkspaceApiKey, {
+                name: "Rolled back",
+                member: retainedAccount,
+              }),
+            ).toBe(0);
+          },
+          { type: "test", moduleRef: activeModule.get(ModuleRef) },
+        );
+      };
+
+      try {
+        if (customOptions) {
+          await fixture.withModule(customOptions, runWithModule);
+        } else {
+          await runWithModule(fixture.module);
+        }
+      } finally {
+        await admin.nativeDelete(Workspace, workspace.id);
+        await admin.nativeDelete(User, user.id);
+      }
     },
   );
 
   it("excludes inherited keys from restricted credential pagination and mutation under RLS", async () => {
+    const { orm, module, moduleRef } = fixture;
     const admin = orm.em.fork();
     const user = admin.create(User, {
       name: "Key issuer",
@@ -368,6 +335,8 @@ describe("Auth services and native API-key RLS boundaries", () => {
         },
       },
     });
+    const authContext = module.get(AuthContextService);
+    const service = module.get(WorkspaceApiKeyService);
     await RequestContext.run(
       async () => {
         RequestContext.set(EntityManager, em);
@@ -377,34 +346,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
           workspace,
           apiKey: limited,
         });
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
-        ).refresh();
-        const service = new WorkspaceApiKeyService(
-          testRepositories(em).workspaceApiKey,
-          testRepositories(em).workspaceMember,
-          em,
-          withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
-          createTestApiKeyService(
-            em,
-            withAuthTestFeatures({
-              features: { workspace: { enabled: true } },
-            }),
-          ),
-          createTestWorkspaceMemberService(
-            em,
-            withAuthTestFeatures({
-              features: { workspace: { enabled: true } },
-            }),
-            createTestAuthContext(
-              em,
-              withAuthTestFeatures({
-                features: { workspace: { enabled: true } },
-              }),
-            ),
-          ),
-        );
+        authContext.refresh();
         const page = await service.getWorkspaceApiKeyConnection(workspace, {
           first: 10,
         });
@@ -422,22 +364,20 @@ describe("Auth services and native API-key RLS boundaries", () => {
           service.revokeWorkspaceApiKey(inherited.id),
         ).rejects.toThrow("Unrestricted API keys");
         stageIdentity({ apiKey: inherited });
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
-        ).refresh();
+        authContext.refresh();
         const fullPage = await service.getWorkspaceApiKeyConnection(workspace, {
           first: 10,
         });
         expect(fullPage.edges.length).toBe(2);
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
     await admin.nativeDelete(Workspace, workspace.id);
     await admin.nativeDelete(User, user.id);
   });
 
   it("persists member permissions across isolated auth forks without flushing unrelated changes", async () => {
+    const { orm, module, moduleRef } = fixture;
     const admin = orm.em.fork();
     const workspace = await admin.findOneOrFail(
       Workspace,
@@ -464,56 +404,50 @@ describe("Auth services and native API-key RLS boundaries", () => {
       },
     };
     const scoped = orm.em.fork({ session });
-    const service = createTestWorkspaceMemberService(
-      scoped,
-      { features: { workspace: { enabled: true } } },
-      createTestAuthContext(scoped, {
-        features: { workspace: { enabled: true } },
-      }),
-    );
-    const context = new RequestContext({ type: "test" });
-    context.set(EntityManager, scoped);
-    context.set(SELECTED_WORKSPACE, workspace);
-    context.set(User, user);
-    context.set(
-      WorkspaceMember,
-      Object.assign(new WorkspaceMember(), {
-        workspace,
-        user,
-        roles: ["owner"],
-      }),
-    );
+    const authContext = module.get(AuthContextService);
+    const service = module.get(WorkspaceMemberService);
 
-    await RequestContext.run(async () => {
-      createTestAuthContext(
-        undefined,
-        withAuthTestFeatures({ features: { workspace: { enabled: true } } }),
-      ).refresh();
-      const pendingWorkspace = await scoped.findOneOrFail(
-        Workspace,
-        workspace.id,
-      );
-      pendingWorkspace.name = "Unrelated pending change";
-      for (const permissions of [
-        ["workspace:update"],
-        ["workspace-member:write"],
-        [],
-      ]) {
-        const detached = await service.getWorkspaceMember(member.id);
-        assert(detached);
-        const updated = await service.setWorkspaceMemberPermissions(
-          detached,
-          permissions,
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(EntityManager, scoped);
+        RequestContext.set(SELECTED_WORKSPACE, workspace);
+        RequestContext.set(User, user);
+        RequestContext.set(
+          WorkspaceMember,
+          Object.assign(new WorkspaceMember(), {
+            workspace,
+            user,
+            roles: ["owner"],
+          }),
         );
-        expect(updated.permissions).toEqual(permissions);
-        const persisted = await orm.em
-          .fork()
-          .findOneOrFail(WorkspaceMember, member.id);
-        expect(persisted.permissions).toEqual(permissions);
-      }
-      expect(RequestContext.get(EntityManager)).toBe(scoped);
-      expect(scoped.getSessionContext()).toEqual(session);
-    }, context);
+        authContext.refresh();
+        const pendingWorkspace = await scoped.findOneOrFail(
+          Workspace,
+          workspace.id,
+        );
+        pendingWorkspace.name = "Unrelated pending change";
+        for (const permissions of [
+          ["workspace:update"],
+          ["workspace-member:write"],
+          [],
+        ]) {
+          const detached = await service.getWorkspaceMember(member.id);
+          assert(detached);
+          const updated = await service.setWorkspaceMemberPermissions(
+            detached,
+            permissions,
+          );
+          expect(updated.permissions).toEqual(permissions);
+          const persisted = await orm.em
+            .fork()
+            .findOneOrFail(WorkspaceMember, member.id);
+          expect(persisted.permissions).toEqual(permissions);
+        }
+        expect(RequestContext.get(EntityManager)).toBe(scoped);
+        expect(scoped.getSessionContext()).toEqual(session);
+      },
+      { type: "test", moduleRef },
+    );
     expect(
       (await orm.em.fork().findOneOrFail(Workspace, workspace.id)).name,
     ).toBe(originalName);
@@ -527,7 +461,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
     let keys: ApiKey[];
 
     const scoped = (variables?: Record<string, string>, role = probeRole) =>
-      orm.em.fork({
+      fixture.orm.em.fork({
         session: {
           role,
           variables: {
@@ -554,7 +488,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
       );
 
     beforeAll(async () => {
-      const admin = orm.em.fork();
+      const admin = fixture.orm.em.fork();
       const user = admin.create(User, {
         id: userId,
         name: "API-key owner",
@@ -620,7 +554,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
     });
 
     afterAll(async () => {
-      const admin = orm.em.fork();
+      const admin = fixture.orm.em.fork();
       await admin.execute(
         `revoke all on api_key from ${probeRole}, ${anonymousProbeRole}`,
       );
@@ -637,7 +571,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
       "combines %s-key RLS with required ownership columns and cascading owner foreign keys",
       async (kind) => {
         const table = "api_key";
-        const em = orm.em.fork();
+        const em = fixture.orm.em.fork();
         expect(
           await em.execute(
             "select relrowsecurity from pg_class where oid = ?::regclass",
@@ -691,7 +625,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
     );
 
     it("cascades member-key deletion when a member or workspace is deleted under RLS", async () => {
-      const em = orm.em.fork();
+      const em = fixture.orm.em.fork();
       const workspace = em.create(Workspace, {
         name: "Cascade workspace",
         slug: "cascade-workspace",
@@ -717,7 +651,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
         key: randomUUID(),
       });
       await em.persist([removedKey, survivingKey]).flush();
-      const rlsWorkspace = orm.em.fork({
+      const rlsWorkspace = fixture.orm.em.fork({
         session: {
           role: "authenticated",
           variables: {
@@ -832,7 +766,7 @@ describe("Auth services and native API-key RLS boundaries", () => {
           ).toBeInstanceOf(kind === "user" ? User : WorkspaceMember);
           expect(await em.nativeDelete<ApiKey>(ApiKey, id)).toBe(1);
         } finally {
-          await orm.em.fork().nativeDelete<ApiKey>(ApiKey, id);
+          await fixture.orm.em.fork().nativeDelete<ApiKey>(ApiKey, id);
         }
       },
     );

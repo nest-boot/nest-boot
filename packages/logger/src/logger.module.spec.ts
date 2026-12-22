@@ -93,11 +93,12 @@ describe("LoggerModule", () => {
     const app = await Test.createTestingModule({
       imports: [LoggerModule],
     }).compile();
-    await app.init();
-    const moduleRef = app.get(ModuleRef);
     const readLogger = (ctx: RequestContext) => ctx.get(PINO_LOGGER);
-    const job = { id: "job-id", type: "job", moduleRef };
+    let job!: { id: string; type: string; moduleRef: ModuleRef };
     try {
+      await app.init();
+      const moduleRef = app.get(ModuleRef);
+      job = { id: "job-id", type: "job", moduleRef };
       const req = {};
       const res = {};
       const http = new RequestContext({

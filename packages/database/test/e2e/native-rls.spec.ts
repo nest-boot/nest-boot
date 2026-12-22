@@ -16,8 +16,8 @@ describe("native RLS with PGlite", () => {
   const reader = `nb_reader_${suffix}`;
   const anonymous = `nb_anonymous_${suffix}`;
   const table = `nb_rls_${suffix}`;
-  let module: TestingModule;
-  let orm: MikroORM<PgliteDriver>;
+  let module: TestingModule | undefined;
+  let orm: MikroORM<PgliteDriver> | undefined;
 
   @Entity({
     tableName: table,
@@ -64,32 +64,52 @@ describe("native RLS with PGlite", () => {
         }),
       ],
     }).compile();
-    await module.init();
-    orm = module.get(MikroORM);
-    const connection = orm.em.getConnection();
-    await connection.execute(`create role "${reader}" nologin`);
-    await connection.execute(`create role "${anonymous}" nologin`);
-    await connection.execute(
-      `grant "${reader}", "${anonymous}" to current_user`,
-    );
-    await orm.schema.create();
-    await connection.execute(
-      `grant select, insert, update, delete on "${table}" to "${reader}", "${anonymous}"`,
-    );
-    await orm.em.fork().insertMany(Record, [
-      { id: 1, workspace: "one", value: "One" },
-      { id: 2, workspace: "two", value: "Two" },
-    ]);
+    try {
+      await module.init();
+      const resolvedOrm = module.get(MikroORM<PgliteDriver>);
+      orm = resolvedOrm;
+      const connection = resolvedOrm.em.getConnection();
+      await connection.execute(`create role "${reader}" nologin`);
+      await connection.execute(`create role "${anonymous}" nologin`);
+      await connection.execute(
+        `grant "${reader}", "${anonymous}" to current_user`,
+      );
+      await resolvedOrm.schema.create();
+      await connection.execute(
+        `grant select, insert, update, delete on "${table}" to "${reader}", "${anonymous}"`,
+      );
+      await resolvedOrm.em.fork().insertMany(Record, [
+        { id: 1, workspace: "one", value: "One" },
+        { id: 2, workspace: "two", value: "Two" },
+      ]);
+    } catch (error) {
+      try {
+        if (orm) {
+          const connection = orm.em.getConnection();
+          await connection.execute(`drop table if exists "${table}" cascade`);
+          await connection.execute(`drop role if exists "${reader}"`);
+          await connection.execute(`drop role if exists "${anonymous}"`);
+        }
+      } finally {
+        orm = undefined;
+        await module.close();
+        module = undefined;
+      }
+      throw error;
+    }
   });
 
   afterAll(async () => {
-    if (orm) {
-      const connection = orm.em.getConnection();
-      await connection.execute(`drop table if exists "${table}" cascade`);
-      await connection.execute(`drop role if exists "${reader}"`);
-      await connection.execute(`drop role if exists "${anonymous}"`);
+    try {
+      if (orm) {
+        const connection = orm.em.getConnection();
+        await connection.execute(`drop table if exists "${table}" cascade`);
+        await connection.execute(`drop role if exists "${reader}"`);
+        await connection.execute(`drop role if exists "${anonymous}"`);
+      }
+    } finally {
+      await module?.close();
     }
-    await module?.close();
   });
 
   /**
@@ -100,15 +120,18 @@ describe("native RLS with PGlite", () => {
    */
   async function request<T>(
     workspace: string,
-    callback: (em: typeof orm.em) => Promise<T>,
+    callback: (em: NonNullable<typeof orm>["em"]) => Promise<T>,
   ) {
+    assert(module);
+    const activeOrm = orm;
+    assert(activeOrm);
     const context = new RequestContext({
       type: "test",
       moduleRef: module.get(ModuleRef),
     });
     context.set("workspace", workspace);
     return await RequestContext.run(
-      () => callback(orm.em.getContext()),
+      () => callback(activeOrm.em.getContext()),
       context,
     );
   }
@@ -220,10 +243,12 @@ describe("native RLS with PGlite", () => {
   });
 
   it("introspects native policies without schema drift", async () => {
+    assert(orm);
     expect(await orm.schema.getUpdateSchemaSQL({ wrap: false })).toBe("");
   });
 
   it("detects policy-only changes through the native schema generator", async () => {
+    assert(orm);
     const metadata = orm.getMetadata(Record);
     const original = metadata.policies[0].check;
     metadata.policies[0].check = "false";

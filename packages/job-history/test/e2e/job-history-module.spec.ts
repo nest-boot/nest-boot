@@ -29,10 +29,7 @@ import { JobHistoryModule } from "../../src/job-history.module.js";
 import { SyncProcessor } from "../../src/processors/sync.processor.js";
 import { JobResolver } from "../../src/resolvers/job.resolver.js";
 import { JobService } from "../../src/services/job.service.js";
-import { mockAuthService } from "../auth.fixture.js";
-
-@Module({})
-class MockInfrastructureModule {}
+import { MockAuthModule } from "../auth.fixture.js";
 
 const mockOrm = {
   em: {
@@ -78,8 +75,7 @@ it("shares job services across static and feature imports without mounting a res
     .overrideProvider(MikroORM)
     .useValue(mockOrm)
     .overrideModule(AuthModule)
-    .useModule(MockInfrastructureModule)
-    .useMocker(mockAuthService)
+    .useModule(MockAuthModule)
     .compile();
   try {
     expect(ref.get(JobHistoryModule, { each: true })).toHaveLength(1);
@@ -100,8 +96,7 @@ it("requires an existing job provider for each feature registration", async () =
     .overrideProvider(MikroORM)
     .useValue(mockOrm)
     .overrideModule(AuthModule)
-    .useModule(MockInfrastructureModule)
-    .useMocker(mockAuthService)
+    .useModule(MockAuthModule)
     .compile();
   try {
     await expect(ref.init()).rejects.toThrow(/MissingJob/);
@@ -113,24 +108,23 @@ it("requires an existing job provider for each feature registration", async () =
 it.each([true, false])(
   "registers the module with workspace enabled: %s",
   async (workspaceEnabled) => {
-    const module = await Test.createTestingModule({
+    const builder = Test.createTestingModule({
       imports: [
         GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
         JobHistoryModule.forRoot(),
         JobHistoryModule,
       ],
-      providers: workspaceEnabled
-        ? []
-        : [{ provide: WorkspaceService, useValue: null }],
     })
       .overrideProvider(MikroORM)
       .useValue(mockOrm)
       .overrideModule(AuthModule)
-      .useModule(MockInfrastructureModule)
+      .useModule(MockAuthModule)
       .overrideGuard(AuthGuard)
-      .useValue({ canActivate: () => true })
-      .useMocker(mockAuthService)
-      .compile();
+      .useValue({ canActivate: () => true });
+    if (!workspaceEnabled) {
+      builder.overrideProvider(WorkspaceService).useValue(null);
+    }
+    const module = await builder.compile();
     const app = module.createNestApplication();
     app.useLogger(false);
     try {
@@ -293,10 +287,9 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
     .overrideProvider(MikroORM)
     .useValue(mockOrm)
     .overrideModule(AuthModule)
-    .useModule(MockInfrastructureModule)
+    .useModule(MockAuthModule)
     .overrideGuard(AuthGuard)
     .useValue({ canActivate: () => true })
-    .useMocker(mockAuthService)
     .compile();
   const decoratedApp = decoratedModule.createNestApplication();
   decoratedApp.useLogger(false);
@@ -346,7 +339,7 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
     .overrideProvider(MikroORM)
     .useValue(mockOrm)
     .overrideModule(AuthModule)
-    .useModule(MockInfrastructureModule)
+    .useModule(MockAuthModule)
     .overrideGuard(AuthGuard)
     .useValue({ canActivate: () => true })
     .overrideGuard(UnconstructedDynamicQueueGuard)
@@ -356,7 +349,6 @@ it("supports forRoot and forRootAsync custom decorators and dynamic guard overri
         return true;
       },
     })
-    .useMocker(mockAuthService)
     .compile();
   const overriddenDynamicGuardApp =
     overriddenDynamicGuardModule.createNestApplication();

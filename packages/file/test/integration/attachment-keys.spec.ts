@@ -143,8 +143,9 @@ it("keeps native owner keys and cascades only the matching owner on hard delete"
       DatabaseModule.forFeature({ entities: [Invoice, AttachmentOwner] }),
     ],
   }).compile();
-  const orm = app.get<PgliteORM>(MikroORM);
   try {
+    await app.init();
+    const orm = app.get<PgliteORM>(MikroORM);
     const em = orm.em.fork();
     await em.execute("create role authenticated nologin");
     await em.execute("create role anonymous nologin");

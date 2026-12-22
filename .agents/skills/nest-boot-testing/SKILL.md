@@ -1,6 +1,6 @@
 ---
 name: nest-boot-testing
-description: Plan, write, reorganize, or debug Nest Boot v8 package tests with Vitest, @nestjs/testing, and fast-check. Use for regression reproduction, test placement, module wiring, cross-application isolation, property testing, mutation testing, real-service E2E, and flaky lifecycle tests. Use nest-boot-module-design for scaffolding a package and nest-boot-graphql for designing GraphQL operations.
+description: Plan, write, reorganize, or debug Nest Boot v8 application and package tests with Vitest, @nestjs/testing, and fast-check. Use whenever adding or updating unit, PGlite integration, or real-service E2E suites (including tests for newly scaffolded or refactored modules), reproducing regressions, testing module wiring and cross-application isolation, or running property and mutation tests. Pair with nest-boot-module-design for directory/build scaffolding and nest-boot-graphql for GraphQL schema design.
 ---
 
 # Nest Boot testing
@@ -13,15 +13,17 @@ Use the [bug fix workflow](../nest-boot-bugfix/SKILL.md) to verify the failure b
 
 ## Choose a test boundary
 
-- Use compile-time tests for public signature acceptance and rejection. Run package `typecheck`.
-- Use Vitest unit tests for transformations, rules and calculations. Use `it.each` for named scenarios with the same assertion.
-- Exercise module wiring in process. Use E2E when the claim depends on transport, process startup or a backend. Verify the intended cases actually ran.
+- Use co-located compile-time `*.spec-d.ts` tests for public signature acceptance and rejection. Run package `typecheck`.
+- Use co-located Vitest unit `src/**/*.spec.ts` tests for pure transformations, rules, calculations and isolated collaborators without real I/O. Use `it.each` for named scenarios with the same assertion.
+- Exercise module wiring, GraphQL schema generation and in-memory PGlite (`driver: PgliteDriver, dbName: "memory://"`) persistence in process under `test/integration/*.spec.ts`. Use `test/e2e/*.spec.ts` when the claim depends on HTTP/SSE transport, CLI process startup or external PostgreSQL, Redis or S3 services. Verify the intended cases actually ran.
 
 ## Use @nestjs/testing for container behavior
 
-Create a graph with `Test.createTestingModule`. Override unrelated dependencies before `compile()`. Keep the providers, guards and registration under test real.
+Create multi-provider, persistence and GraphQL suites in `test/integration` and `test/e2e` with `Test.createTestingModule` instead of manually `new`-ing `@Injectable()` services, repositories, resolvers or `Object.create(*.prototype)` stubs—manual graphs bypass `*Module.forRoot`, `@Repository` entity discovery, `DiscoveryService` scanning and SDL checks. Override unrelated external boundaries before `compile()`, keeping the providers, guards and registration under test real.
 
-Await `moduleRef.init()` for lifecycle hooks or create a Nest app and await `app.init()` for transport tests. Close the owner in awaited teardown, including on initialization failure. Restore clocks, mocks and service state.
+For PGlite-only integration suites on modules importing `QueueModule` or `ScheduleModule` without a live Redis server, override `QueueManager` and `ScheduleRegistry` (whose `OnApplicationBootstrap` hooks connect to Redis) rather than replacing `@Job` providers with plain objects—`QueueManager.onModuleInit` checks `instanceof` on `@Processor` job classes, so keep `@Job` real and `vi.spyOn(job, "enqueue")`. When testing under a forked RLS `EntityManager` (`em.fork({ session })`), call `RequestContext.set(EntityManager, scopedEm)` inside the `RequestContext.run(..., { type: "test", moduleRef })` callback (after the `"database"` context middleware runs) so injected services and contextual repositories use the scoped session.
+
+Await `moduleRef.init()` for lifecycle hooks or create a Nest app and await `app.init()` for transport tests. Close the owner in awaited `try ... finally` or `afterEach` / `afterAll` teardown, including on initialization failure. Restore clocks, mocks and service state.
 
 For isolation, start two containers with conflicting settings in the same process. Check both positive and negative membership in each after the second startup. Reverse the order if registration order matters. For cancellation, coordinate on an event or deferred promise and verify resource release as well as the response.
 

@@ -1,41 +1,65 @@
 import { randomUUID } from "node:crypto";
 
-import { MikroORM } from "@mikro-orm/pglite";
+import { EntityManager } from "@mikro-orm/core";
+import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { AuthAbility, User, UserService, Workspace } from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
+import { QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
+import { ScheduleRegistry } from "@nest-boot/schedule";
+import { ModuleRef } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
 
 import {
-  createFileMapping,
   File,
-  FileService,
+  FileModule,
   FileStatus,
   UserFile,
+  UserFileModule,
   UserFileResolver,
   UserFileService,
   UserFilesResolver,
   WorkspaceFile,
+  WorkspaceFileModule,
   WorkspaceFileService,
 } from "../../src/index.js";
 import { ImportFileJob } from "../../src/jobs/import-file.job.js";
 import { FileRetentionScheduler } from "../../src/schedulers/file-retention.scheduler.js";
-import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 it("isolates user files from other users and from workspace files even when both session variables are set", async () => {
   const fileReads: string[] = [];
-  const orm = await MikroORM.init({
-    onQuery(sql) {
-      if (/^select .* from "file" /i.test(sql)) {
-        fileReads.push(sql);
-      }
-      return sql;
-    },
-    dbName: "memory://",
-    ...createFileMapping(),
-  });
+  const app = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        entities: [],
+        onQuery(sql) {
+          if (/^select .* from "file" /i.test(sql)) {
+            fileReads.push(sql);
+          }
+          return sql;
+        },
+      }),
+      FileModule.forRoot({ s3: { bucket: "test" } }),
+      UserFileModule,
+      WorkspaceFileModule,
+    ],
+  })
+    .overrideProvider(QueueManager)
+    .useValue({ getQueues: () => [], waitForStop: () => Promise.resolve() })
+    .overrideProvider(ScheduleRegistry)
+    .useValue({ get: () => undefined })
+    .compile();
   try {
+    await app.init();
+    const orm = app.get(MikroORM);
     const em = orm.em.fork();
     await em.execute("create role authenticated nologin");
     await em.execute("create role anonymous nologin");
@@ -77,28 +101,15 @@ it("isolates user files from other users and from workspace files even when both
     });
     await em.flush();
 
-    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
-    const links = new FileLinkService(
-      storage,
-      {
-        sign: vi.fn(),
-        verify: vi.fn(),
-      },
-      {},
-    );
+    const storage = app.get(FileStorageService);
+    const links = app.get(FileLinkService);
     const sign = vi
       .spyOn(links, "createFileDownloadUrl")
       .mockResolvedValue("/signed-user");
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
-    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
+    const queue = app.get(ImportFileJob);
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const jobEm = orm.em.fork({ useContext: true });
-    const imports = new FileLifecycleService(
-      jobEm,
-      testRepositories(jobEm).file,
-      storage,
-      queue,
-    );
 
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
@@ -113,27 +124,18 @@ it("isolates user files from other users and from workspace files even when both
         },
       },
     });
-    const repositories = testRepositories(requestEm);
-    const baseFiles = new FileService(
-      repositories.file,
-      links,
-      imports,
-      storage,
-      requestEm,
-    );
-    const userFiles = new UserFileService(baseFiles, repositories.userFile);
-    const workspaceFiles = new WorkspaceFileService(
-      baseFiles,
-      repositories.workspaceFile,
-    );
-    const userService = {
-      getUser: vi.fn().mockResolvedValue(alice),
-    } as unknown as UserService;
-    const resolver = new UserFileResolver(userFiles, userService);
-    const ownerResolver = new UserFilesResolver(userFiles);
+    const userFiles = app.get(UserFileService);
+    const workspaceFiles = app.get(WorkspaceFileService);
+    const userService = app.get(UserService);
+    vi.spyOn(userService, "getUser").mockResolvedValue(alice);
+    const resolver = app.get(UserFileResolver);
+    const ownerResolver = app.get(UserFilesResolver);
+    const scheduler = app.get(FileRetentionScheduler);
+    const moduleRef = app.get(ModuleRef);
 
     await RequestContext.run(
       async () => {
+        RequestContext.set(EntityManager, requestEm);
         RequestContext.set(
           AuthAbility,
           new AuthAbility([{ action: "manage", subject: UserFile }]),
@@ -147,15 +149,9 @@ it("isolates user files from other users and from workspace files even when both
           }),
         ).rejects.toThrow("An authenticated user is required");
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
-    await expect(
-      userFiles.uploadUserFile(alice, {
-        filename: "",
-        data: "note",
-        contentType: "text/plain",
-      }),
-    ).rejects.toThrow("Invalid filename");
+
     vi.spyOn(storage, "prepareUpload").mockImplementation(async () => {
       const id = randomUUID();
       return {
@@ -166,15 +162,29 @@ it("isolates user files from other users and from workspace files even when both
         copy: () => Promise.resolve(),
       };
     });
-    const uploaded = await userFiles.uploadUserFile(alice, {
-      filename: "Direct upload.txt",
-      data: "note",
-      contentType: "text/plain",
-    });
+    const uploaded = await RequestContext.run(
+      async () => {
+        await expect(
+          userFiles.uploadUserFile(alice, {
+            filename: "",
+            data: "note",
+            contentType: "text/plain",
+          }),
+        ).rejects.toThrow("Invalid filename");
+        return await userFiles.uploadUserFile(alice, {
+          filename: "Direct upload.txt",
+          data: "note",
+          contentType: "text/plain",
+        });
+      },
+      { type: "queue", moduleRef },
+    );
     expect(uploaded.userId).toBe(alice.id);
     expect(uploaded.status).toBe(FileStatus.READY);
+
     await RequestContext.run(
       async () => {
+        RequestContext.set(EntityManager, requestEm);
         RequestContext.set(
           AuthAbility,
           new AuthAbility([{ action: "manage", subject: UserFile }]),
@@ -183,11 +193,12 @@ it("isolates user files from other users and from workspace files even when both
           "Unauthorized",
         );
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
 
     await RequestContext.run(
       async () => {
+        RequestContext.set(EntityManager, requestEm);
         RequestContext.set(User, alice);
         // Grant manage on UserFile ONLY (not WorkspaceFile) to verify zero subject leakage.
         RequestContext.set(
@@ -374,7 +385,13 @@ it("isolates user files from other users and from workspace files even when both
         expect(await userFiles.deleteUserFile(imported.id)).toBe(imported.id);
         expect(await userFiles.deleteUserFile(queued.id)).toBe(queued.id);
         expect(await ownerResolver.file(alice, aliceFile.id)).toBeNull();
-        await new FileRetentionScheduler(imports).purgeDeletedFiles();
+        await RequestContext.run(
+          () => {
+            RequestContext.set(EntityManager, jobEm);
+            return scheduler.purgeDeletedFiles();
+          },
+          { type: "queue", parent: null, moduleRef },
+        );
         expect(remove).toHaveBeenCalledWith("files/avatar.png");
         expect(
           await em.count(File, { id: bobFile.id }, { filters: false }),
@@ -383,9 +400,9 @@ it("isolates user files from other users and from workspace files even when both
           await em.count(File, { id: workspaceFile.id }, { filters: false }),
         ).toBe(1);
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
   } finally {
-    await orm.close();
+    await app.close();
   }
 });

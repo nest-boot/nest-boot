@@ -4,15 +4,18 @@ import {
   t,
 } from "@mikro-orm/core";
 import { Entity, PrimaryKey, Property } from "@mikro-orm/decorators/legacy";
-import { MikroORM } from "@mikro-orm/pglite";
 import { RequestContext } from "@nest-boot/request-context";
 
 import { runAuthQuery } from "../../src/common/utils/run-auth-query.util.js";
 import { SELECTED_WORKSPACE } from "../../src/core/constants/auth.constants.js";
 import { Session } from "../../src/core/entities/session.entity.js";
 import { User } from "../../src/core/entities/user.entity.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import { Workspace } from "../../src/workspace/entities/workspace.entity.js";
-import { createTestAuthContext } from "../fixtures/auth-context.fixture.js";
+import {
+  type AuthRlsFixture,
+  createAuthRlsFixture,
+} from "../fixtures/auth-rls.fixture.js";
 
 @Entity({
   policies: [
@@ -38,39 +41,34 @@ class AuthRecord {
 }
 
 describe("runAuthQuery with native RLS", () => {
-  let orm: MikroORM;
+  let fixture: AuthRlsFixture;
+  let authContext: AuthContextService;
   const session: SessionContext = {
     role: "auth_query_reader",
     variables: { "app.auth.workspace.id": "one" },
   };
 
   beforeAll(async () => {
-    orm = await MikroORM.init({
-      dbName: "memory://",
-      entities: [AuthRecord],
-      context: () =>
-        RequestContext.isActive()
-          ? RequestContext.get(CoreEntityManager)
-          : undefined,
+    fixture = await createAuthRlsFixture({
+      extraEntities: [AuthRecord],
+      extraRoles: ["auth_query_reader"],
+      seedBoundaryWorkspace: false,
     });
-    await orm.em
-      .getConnection()
-      .execute("create role auth_query_reader nologin");
-    await orm.schema.create();
-    await orm.em
+    await fixture.orm.em
       .getConnection()
       .execute(
         "grant select, insert, update, delete on auth_record to auth_query_reader",
       );
-    await orm.em
+    await fixture.orm.em
       .getConnection()
       .execute(
         "grant usage, select on all sequences in schema public to auth_query_reader",
       );
+    authContext = fixture.module.get(AuthContextService);
   });
 
   beforeEach(async () => {
-    const em = orm.em.fork();
+    const em = fixture.orm.em.fork();
     await em.nativeDelete(AuthRecord, {});
     await em.insertMany(AuthRecord, [
       { id: 1, workspace: "one", name: "One" },
@@ -79,7 +77,7 @@ describe("runAuthQuery with native RLS", () => {
   });
 
   afterAll(async () => {
-    await orm?.close();
+    await fixture?.close();
   });
 
   /**
@@ -87,11 +85,17 @@ describe("runAuthQuery with native RLS", () => {
    * @param callback - Work to execute in the supplied context.
    * @returns Callback result within the test request context.
    */
-  async function inRequest<T>(callback: (em: typeof orm.em) => Promise<T>) {
-    const em = orm.em.fork({ session });
-    const ctx = new RequestContext({ type: "test" });
-    ctx.set(CoreEntityManager, em);
-    return await RequestContext.run(() => callback(em), ctx);
+  async function inRequest<T>(
+    callback: (em: typeof fixture.orm.em) => Promise<T>,
+  ) {
+    const em = fixture.orm.em.fork({ session });
+    return await RequestContext.run(
+      async () => {
+        RequestContext.set(CoreEntityManager, em);
+        return await callback(em);
+      },
+      { type: "test", moduleRef: fixture.moduleRef },
+    );
   }
 
   it("uses an isolated auth fork and restores the scoped manager afterward", async () => {
@@ -114,7 +118,7 @@ describe("runAuthQuery with native RLS", () => {
       em.create(AuthRecord, { id: 3, workspace: "two", name: "Pending" });
       await runAuthQuery(em, (authEm) => authEm.flush());
       expect(
-        await orm.em
+        await fixture.orm.em
           .getConnection()
           .execute("select id from auth_record order by id"),
       ).toEqual([{ id: 1 }, { id: 2 }]);
@@ -135,7 +139,7 @@ describe("runAuthQuery with native RLS", () => {
         RequestContext.set(SELECTED_WORKSPACE, workspace);
         const operation = runAuthQuery(em, async (authEm) => {
           await authEm.getConnection().execute("select 1");
-          createTestAuthContext(authEm, {}).clear();
+          authContext.clear();
           if (failure) {
             throw new Error("Persistence failed");
           }
@@ -177,9 +181,9 @@ describe("runAuthQuery with native RLS", () => {
       record.name = "Changed";
       await runAuthQuery(em, (authEm) => authEm.persist(record).flush());
     });
-    expect((await orm.em.fork().findOneOrFail(AuthRecord, 1)).name).toBe(
-      "Changed",
-    );
+    expect(
+      (await fixture.orm.em.fork().findOneOrFail(AuthRecord, 1)).name,
+    ).toBe("Changed");
   });
 
   it("rejects bypassing an active scoped transaction without invoking the callback", async () => {
@@ -196,7 +200,7 @@ describe("runAuthQuery with native RLS", () => {
   });
 
   it("reuses an unscoped transaction and preserves rollback", async () => {
-    const em = orm.em.fork();
+    const em = fixture.orm.em.fork();
     await expect(
       em.transactional(async (tx) => {
         await runAuthQuery(tx, async (authEm) => {
@@ -206,13 +210,15 @@ describe("runAuthQuery with native RLS", () => {
         throw new Error("rollback");
       }),
     ).rejects.toThrow("rollback");
-    expect(await orm.em.fork().count(AuthRecord)).toBe(2);
+    expect(await fixture.orm.em.fork().count(AuthRecord)).toBe(2);
   });
 
   it("works outside RequestContext, including a global manager", async () => {
     expect(RequestContext.isActive()).toBe(false);
-    expect(await runAuthQuery(orm.em, (em) => em.count(AuthRecord))).toBe(2);
-    const scoped = orm.em.fork({ session });
+    expect(
+      await runAuthQuery(fixture.orm.em, (em) => em.count(AuthRecord)),
+    ).toBe(2);
+    const scoped = fixture.orm.em.fork({ session });
     expect(await runAuthQuery(scoped, (em) => em.count(AuthRecord))).toBe(2);
     expect(scoped.getSessionContext()).toEqual(session);
     expect(RequestContext.isActive()).toBe(false);

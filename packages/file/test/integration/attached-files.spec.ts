@@ -41,15 +41,20 @@ beforeAll(async () => {
     dbName: "memory://",
     ...createFileMapping([ProductCover, ProductImage], { user: false }),
   });
-  const em = orm.em.fork();
-  await em.execute("create role authenticated nologin");
-  await em.execute("create role anonymous nologin");
-  await orm.schema.create();
-  expect(await orm.schema.getUpdateSchemaSQL({ wrap: false })).toBe("");
+  try {
+    const em = orm.em.fork();
+    await em.execute("create role authenticated nologin");
+    await em.execute("create role anonymous nologin");
+    await orm.schema.create();
+    expect(await orm.schema.getUpdateSchemaSQL({ wrap: false })).toBe("");
+  } catch (error) {
+    await orm.close(true);
+    throw error;
+  }
 });
 
 afterAll(async () => {
-  await orm.close(true);
+  await (orm as MikroORM | undefined)?.close(true);
 });
 
 it("uses one BaseEntity key per link and stores position only for collections", async () => {

@@ -3,11 +3,14 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { MikroORM } from "@mikro-orm/pglite";
 import { IS_PUBLIC_KEY, Public } from "@nest-boot/common";
 import { JwtService } from "@nest-boot/jwt";
+import { QueueManager } from "@nest-boot/queue";
+import { ScheduleRegistry } from "@nest-boot/schedule";
 import {
   type CanActivate,
   Controller,
   type ExecutionContext,
   Get,
+  type INestApplication,
   Inject,
   Injectable,
   Module,
@@ -17,7 +20,7 @@ import {
   VersioningType,
 } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModuleBuilder } from "@nestjs/testing";
 import type { Observable } from "rxjs";
 
 import { FileModule } from "../../src/index.js";
@@ -102,12 +105,32 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/**
+ * Disables Redis-backed queue and schedule bootstrap for in-memory HTTP redirect tests.
+ * @param builder - Nest testing module builder.
+ * @returns Compiled testing module.
+ */
+function compileWithoutRedis(builder: TestingModuleBuilder) {
+  return builder
+    .overrideProvider(QueueManager)
+    .useValue({ getQueues: () => [], waitForStop: () => Promise.resolve() })
+    .overrideProvider(ScheduleRegistry)
+    .useValue({ get: () => undefined })
+    .compile();
+}
+
 it("signs and redirects a file link with the JWT module imported by FileModule", async () => {
-  const module = await Test.createTestingModule({
-    imports: [FileTestModule, FileModule.forRoot({ s3: { bucket: "files" } })],
-  }).compile();
-  const app = module.createNestApplication();
+  const module = await compileWithoutRedis(
+    Test.createTestingModule({
+      imports: [
+        FileTestModule,
+        FileModule.forRoot({ s3: { bucket: "files" } }),
+      ],
+    }),
+  );
+  let app: INestApplication | undefined;
   try {
+    app = module.createNestApplication();
     await app.listen(0, "127.0.0.1");
     const orm = app.get(MikroORM);
     await orm.em.execute("create role authenticated nologin");
@@ -127,7 +150,7 @@ it("signs and redirects a file link with the JWT module imported by FileModule",
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(target);
   } finally {
-    await app.close();
+    await (app?.close() ?? module.close());
   }
 });
 
@@ -146,11 +169,14 @@ it("leaves the download path free when only the static module is imported", asyn
   @Module({ controllers: [CustomDownloadController] })
   class CustomDownloadModule {}
 
-  const module = await Test.createTestingModule({
-    imports: [FileTestModule, FileModule, CustomDownloadModule],
-  }).compile();
-  const app = module.createNestApplication();
+  const module = await compileWithoutRedis(
+    Test.createTestingModule({
+      imports: [FileTestModule, FileModule, CustomDownloadModule],
+    }),
+  );
+  let app: INestApplication | undefined;
   try {
+    app = module.createNestApplication();
     await app.listen(0, "127.0.0.1");
     const response = await fetch(`${await app.getUrl()}/files/files/file.txt`);
     expect(response.status).toBe(200);
@@ -162,8 +188,11 @@ it("leaves the download path free when only the static module is imported", asyn
       links.createFileDownloadUrl(key, { subject: "user:42" }),
     ).rejects.toThrow("Storage downloads are disabled");
   } finally {
-    await app.close();
-    vi.unstubAllEnvs();
+    try {
+      await (app?.close() ?? module.close());
+    } finally {
+      vi.unstubAllEnvs();
+    }
   }
 });
 
@@ -243,16 +272,18 @@ it.each([
         useFactory: () => runtimeOptions,
       }),
     }[registration];
-    const module = await Test.createTestingModule({
-      imports: [FileTestModule, registeredModule],
-      controllers: [ProtectedController],
-      providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
-    })
-      .overrideProvider(JwtService)
-      .useValue(jwt)
-      .compile();
-    const app = module.createNestApplication();
+    const module = await compileWithoutRedis(
+      Test.createTestingModule({
+        imports: [FileTestModule, registeredModule],
+        controllers: [ProtectedController],
+        providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
+      })
+        .overrideProvider(JwtService)
+        .useValue(jwt),
+    );
+    let app: INestApplication | undefined;
     try {
+      app = module.createNestApplication();
       const links = app.get(FileLinkService);
       app.enableVersioning({
         type: VersioningType.URI,
@@ -404,8 +435,11 @@ it.each([
         }),
       ).rejects.toThrow("Invalid storage download key");
     } finally {
-      await app.close();
-      vi.unstubAllEnvs();
+      try {
+        await (app?.close() ?? module.close());
+      } finally {
+        vi.unstubAllEnvs();
+      }
     }
   },
 );

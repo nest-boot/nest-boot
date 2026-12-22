@@ -22,15 +22,16 @@ import {
   DatabaseModule,
   getResourceOwnerType,
 } from "@nest-boot/database";
+import { QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
-import { Test } from "@nestjs/testing";
+import { ScheduleRegistry } from "@nest-boot/schedule";
+import { ModuleRef } from "@nestjs/core";
+import { Test, type TestingModuleBuilder } from "@nestjs/testing";
 
 import {
-  createFileMapping,
   createFileSchema,
   File,
   FileModule,
-  FileService,
   FileStatus,
   mixinUserFile,
   mixinWorkspaceFile,
@@ -40,11 +41,34 @@ import {
   WorkspaceFileModule,
   WorkspaceFileService,
 } from "../../src/index.js";
-import { ImportFileJob } from "../../src/jobs/import-file.job.js";
+import { FileRepository } from "../../src/repositories/file.repository.js";
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
-import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/**
+ * Compiles and initializes a Nest testing module with Redis queue/schedule bootstrap disabled.
+ * @param builder - Nest testing module builder.
+ * @returns Initialized Nest testing module.
+ */
+async function initApp(builder: TestingModuleBuilder) {
+  const app = await builder
+    .overrideProvider(QueueManager)
+    .useValue({ getQueues: () => [], waitForStop: () => Promise.resolve() })
+    .overrideProvider(ScheduleRegistry)
+    .useValue({ get: () => undefined })
+    .compile();
+  try {
+    await app.init();
+    return app;
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
 
 @Entity()
 class Document extends mixinWorkspace(BaseEntity) {}
@@ -69,24 +93,26 @@ class ProfileFile extends mixinUserFile(BaseEntity) {}
 class SpaceFile extends mixinWorkspaceFile(BaseEntity) {}
 
 it("registers user and workspace files, cascades references, and purges only orphaned or deleting files", async () => {
-  const app = await Test.createTestingModule({
-    imports: [
-      DatabaseModule.forRoot({
-        driver: PgliteDriver,
-        dbName: "memory://",
-        entities: [Document, PersonalNote],
-      }),
-      FileModule.forRootAsync({
-        useFactory: () => ({ s3: { bucket: "test" } }),
-      }),
-      FileModule.forFeature([
-        DocumentFile,
-        PersonalNoteFile,
-        ProfileFile,
-        SpaceFile,
-      ]),
-    ],
-  }).compile();
+  const app = await initApp(
+    Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [Document, PersonalNote],
+        }),
+        FileModule.forRootAsync({
+          useFactory: () => ({ s3: { bucket: "test" } }),
+        }),
+        FileModule.forFeature([
+          DocumentFile,
+          PersonalNoteFile,
+          ProfileFile,
+          SpaceFile,
+        ]),
+      ],
+    }),
+  );
   try {
     const orm = app.get(MikroORM);
     await orm.em.execute("create role authenticated nologin");
@@ -94,14 +120,12 @@ it("registers user and workspace files, cascades references, and purges only orp
     await orm.schema.create();
     const em = orm.em.fork();
     const files = app.get(FileLifecycleService);
+    const moduleRef = app.get(ModuleRef);
     const purge = () =>
-      RequestContext.run(
-        (ctx) => {
-          ctx.set(EntityManager, orm.em.fork({ useContext: true }));
-          return files.purgeDeletedFiles();
-        },
-        { type: "queue" },
-      );
+      RequestContext.run(() => files.purgeDeletedFiles(), {
+        type: "queue",
+        moduleRef,
+      });
 
     expect(getResourceOwnerType(UserFile)).toBe(User);
     expect(getResourceOwnerType(WorkspaceFile)).toBe(Workspace);
@@ -266,13 +290,22 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     }
   }
 
-  const mapping = createFileMapping([MeetingAsset, DraftAsset]);
-  const orm = await MikroORM.init({
-    dbName: "memory://",
-    ...mapping,
-    namingStrategy: StorageNamingStrategy,
-  });
+  const app = await initApp(
+    Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [MeetingNote, UserDraft],
+          namingStrategy: StorageNamingStrategy,
+        }),
+        FileModule.forRoot({ s3: { bucket: "test" } }),
+        FileModule.forFeature([MeetingAsset, DraftAsset]),
+      ],
+    }),
+  );
   try {
+    const orm = app.get(MikroORM);
     const em = orm.em.fork();
     await em.execute("create role authenticated nologin");
     await em.execute("create role anonymous nologin");
@@ -403,7 +436,6 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
     });
     await expect(attach(draft, file)).rejects.toMatchObject({ code: "23503" });
 
-    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
     const requestEm = em.fork({
       useContext: true,
       session: {
@@ -414,27 +446,14 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
         },
       },
     });
-    const repositories = testRepositories(requestEm);
-    const baseFiles = new FileService(
-      repositories.file,
-      new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
-      new FileLifecycleService(
-        requestEm,
-        testRepositories(orm.em).file,
-        storage,
-        Object.create(ImportFileJob.prototype) as ImportFileJob,
-      ),
-      storage,
-      requestEm,
-    );
-    const workspaceFiles = new WorkspaceFileService(
-      baseFiles,
-      repositories.workspaceFile,
-    );
-    const userFiles = new UserFileService(baseFiles, repositories.userFile);
+    const workspaceFiles = app.get(WorkspaceFileService);
+    const userFiles = app.get(UserFileService);
+    const fileRepository = app.get(FileRepository);
+    const moduleRef = app.get(ModuleRef);
 
     await RequestContext.run(
       async () => {
+        RequestContext.set(EntityManager, requestEm);
         RequestContext.set(User, user);
         RequestContext.set(
           AuthAbility,
@@ -483,24 +502,29 @@ it("uses discovered owner, file and reference mappings for foreign keys, usage a
           ).edges.map(({ node }) => node.id),
         ).toEqual([personalFile.id]);
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
-    expect(await testRepositories(em).file.loadUsed(file.id)).toBe(true);
-    expect(await testRepositories(em).file.loadUsed(personalFile.id)).toBe(
-      true,
-    );
+
+    const loadUsed = (id: string) =>
+      RequestContext.run(
+        () => {
+          RequestContext.set(EntityManager, em.fork({ useContext: true }));
+          return fileRepository.loadUsed(id);
+        },
+        { type: "test", moduleRef },
+      );
+    expect(await loadUsed(file.id)).toBe(true);
+    expect(await loadUsed(personalFile.id)).toBe(true);
 
     const deleting = em.fork();
     await deleting.remove(deleting.getReference(MeetingNote, note.id)).flush();
     expect(await em.count(DraftAsset)).toBe(1);
     await em.nativeDelete(UserDraft, draft.id);
     expect(await em.count(DraftAsset)).toBe(0);
-    expect(await testRepositories(em).file.loadUsed(file.id)).toBe(false);
-    expect(await testRepositories(em).file.loadUsed(personalFile.id)).toBe(
-      false,
-    );
+    expect(await loadUsed(file.id)).toBe(false);
+    expect(await loadUsed(personalFile.id)).toBe(false);
   } finally {
-    await orm.close();
+    await app.close();
   }
 });
 
@@ -513,12 +537,21 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     @UserManyToOne(() => UserBookmark, { deleteRule: "cascade" })
     bookmark!: Ref<UserBookmark>;
   }
-  const mapping = createFileMapping([BookmarkFile], { workspace: false });
-  const orm = await MikroORM.init({
-    dbName: "memory://",
-    ...mapping,
-  });
+  const app = await initApp(
+    Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [UserBookmark],
+        }),
+        FileModule.forRoot({ s3: { bucket: "test" } }),
+        FileModule.forFeature([BookmarkFile]),
+      ],
+    }),
+  );
   try {
+    const orm = app.get(MikroORM);
     expect(orm.getMetadata().has(Workspace)).toBe(false);
     await orm.em.execute("create role authenticated nologin");
     await orm.em.execute("create role anonymous nologin");
@@ -541,46 +574,63 @@ it("supports user-only schema mapping without registering Workspace or Workspace
     await em.persist([user, file, bookmark]).flush();
     const link = em.create(BookmarkFile, { user, bookmark, file });
     await em.flush();
-    expect(await testRepositories(em).file.loadUsed(file.id)).toBe(true);
+
+    const fileRepository = app.get(FileRepository);
+    const lifecycle = app.get(FileLifecycleService);
+    const moduleRef = app.get(ModuleRef);
+    const loadUsed = (id: string) =>
+      RequestContext.run(
+        () => {
+          RequestContext.set(EntityManager, em.fork({ useContext: true }));
+          return fileRepository.loadUsed(id);
+        },
+        { type: "test", moduleRef },
+      );
+
+    expect(await loadUsed(file.id)).toBe(true);
     em.remove(link);
     await em.flush();
-    expect(await testRepositories(em).file.loadUsed(file.id)).toBe(false);
+    expect(await loadUsed(file.id)).toBe(false);
 
-    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
-    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
-    const jobEm = orm.em.fork({ useContext: true });
-    const lifecycle = new FileLifecycleService(
-      jobEm,
-      testRepositories(jobEm).file,
-      storage,
-      queue,
+    await RequestContext.run(
+      async () => {
+        await lifecycle.reconcileImports();
+        await lifecycle.processImport(file.id, true);
+        await lifecycle.purgeDeletedFiles();
+      },
+      { type: "queue", moduleRef },
     );
-    await lifecycle.reconcileImports();
-    await lifecycle.processImport(file.id, true);
-    await lifecycle.purgeDeletedFiles();
   } finally {
-    await orm.close();
+    await app.close();
   }
 
-  const unmappedOrm = await MikroORM.init({
-    driver: PgliteDriver,
-    dbName: "memory://",
-    entities: [UserBookmark],
-  });
+  const unmappedApp = await initApp(
+    Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [UserBookmark],
+        }),
+        FileModule.forRoot({ s3: { bucket: "test" } }),
+      ],
+    }),
+  );
   try {
-    const storage = FileStorageService.fromOptions({ s3: { bucket: "test" } });
-    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
-    const lifecycle = new FileLifecycleService(
-      unmappedOrm.em.fork(),
-      testRepositories(unmappedOrm.em).file,
-      storage,
-      queue,
+    const lifecycle = unmappedApp.get(FileLifecycleService);
+    await RequestContext.run(
+      async () => {
+        await lifecycle.reconcileImports();
+        await lifecycle.processImport(
+          "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
+          true,
+        );
+        await lifecycle.purgeDeletedFiles();
+      },
+      { type: "queue", moduleRef: unmappedApp.get(ModuleRef) },
     );
-    await lifecycle.reconcileImports();
-    await lifecycle.processImport("019b7cd3-9dad-71d1-80b4-00c04fd430c8", true);
-    await lifecycle.purgeDeletedFiles();
   } finally {
-    await unmappedOrm.close();
+    await unmappedApp.close();
   }
 });
 
@@ -598,12 +648,22 @@ it("classifies user owners with nullable workspace relations consistently across
     })
     note!: Ref<UserNoteWithOptionalWorkspace>;
   }
-  const mapping = createFileMapping([NoteFile]);
-  const orm = await MikroORM.init({
-    dbName: "memory://",
-    ...mapping,
-  });
+  const app = await initApp(
+    Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [UserNoteWithOptionalWorkspace],
+        }),
+        FileModule.forRoot({ s3: { bucket: "test" } }),
+        FileModule.forFeature([NoteFile]),
+        WorkspaceFileModule,
+      ],
+    }),
+  );
   try {
+    const orm = app.get(MikroORM);
     await orm.em.execute("create role authenticated nologin");
     await orm.em.execute("create role anonymous nologin");
     await orm.schema.create();
@@ -640,24 +700,33 @@ it("classifies user owners with nullable workspace relations consistently across
       .transactional(async (tx) => {
         tx.create(NoteFile, { user, note, file: userFile });
       });
-    expect(await testRepositories(em).file.loadUsed(userFile.id)).toBe(true);
+    const used = await RequestContext.run(
+      () => {
+        RequestContext.set(EntityManager, em.fork({ useContext: true }));
+        return app.get(FileRepository).loadUsed(userFile.id);
+      },
+      { type: "test", moduleRef: app.get(ModuleRef) },
+    );
+    expect(used).toBe(true);
   } finally {
-    await orm.close();
+    await app.close();
   }
 });
 
 it("keeps the permanent key when promotion fails and rejects unstaged inputs inside an owner transaction", async () => {
-  const app = await Test.createTestingModule({
-    imports: [
-      DatabaseModule.forRoot({
-        driver: PgliteDriver,
-        dbName: "memory://",
-        entities: [],
-      }),
-      FileModule.forRoot({ s3: { bucket: "test" } }),
-      WorkspaceFileModule,
-    ],
-  }).compile();
+  const app = await initApp(
+    Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [],
+        }),
+        FileModule.forRoot({ s3: { bucket: "test" } }),
+        WorkspaceFileModule,
+      ],
+    }),
+  );
   try {
     const orm = app.get(MikroORM);
     await orm.em.execute("create role authenticated nologin");
@@ -668,50 +737,55 @@ it("keeps the permanent key when promotion fails and rejects unstaged inputs ins
     const storage = app.get(FileStorageService);
     const workspace = em.create(Workspace, { name: "Uploads" });
     await em.flush();
-    const file = em.create(
-      WorkspaceFile,
-      {},
-      { partial: true, persist: false },
+    await RequestContext.run(
+      async () => {
+        const file = em.create(
+          WorkspaceFile,
+          {},
+          { partial: true, persist: false },
+        );
+        await expect(
+          files.createReadyFile(em, file, {
+            data: "bytes",
+            options: { contentType: "text/plain" },
+          }),
+        ).rejects.toThrow(
+          "Exactly one user or workspace owner is required to create a file",
+        );
+        file.workspace = ref(workspace);
+        await em.transactional(async (tx) => {
+          await expect(
+            files.createReadyFile(tx, file, {
+              data: Readable.from(["bytes"]),
+              options: { contentType: "text/plain" },
+            }),
+          ).rejects.toThrow("before opening a database transaction");
+        });
+        const destination =
+          "files/2026/12/02/019b7cd3-9dad-71d1-80b4-00c04fd430c8.txt";
+        vi.spyOn(storage, "prepareUpload").mockResolvedValueOnce({
+          id: "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
+          key: destination,
+          size: 5,
+          contentType: "text/plain",
+          copy: () => Promise.reject(new Error("S3 copy failed")),
+        });
+        await expect(
+          files.createReadyFile(em, file, {
+            data: "bytes",
+            options: { contentType: "text/plain" },
+          }),
+        ).rejects.toThrow("S3 copy failed");
+        expect(await em.count(File)).toBe(0);
+        const pending = await em.findOneOrFail(
+          File,
+          { storageKey: destination },
+          { filters: false },
+        );
+        expect(pending.status).toBe(FileStatus.PENDING);
+      },
+      { type: "queue", moduleRef: app.get(ModuleRef) },
     );
-    await expect(
-      files.createReadyFile(em, file, {
-        data: "bytes",
-        options: { contentType: "text/plain" },
-      }),
-    ).rejects.toThrow(
-      "Exactly one user or workspace owner is required to create a file",
-    );
-    file.workspace = ref(workspace);
-    await em.transactional(async (tx) => {
-      await expect(
-        files.createReadyFile(tx, file, {
-          data: Readable.from(["bytes"]),
-          options: { contentType: "text/plain" },
-        }),
-      ).rejects.toThrow("before opening a database transaction");
-    });
-    const destination =
-      "files/2026/12/02/019b7cd3-9dad-71d1-80b4-00c04fd430c8.txt";
-    vi.spyOn(storage, "prepareUpload").mockResolvedValueOnce({
-      id: "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
-      key: destination,
-      size: 5,
-      contentType: "text/plain",
-      copy: () => Promise.reject(new Error("S3 copy failed")),
-    });
-    await expect(
-      files.createReadyFile(em, file, {
-        data: "bytes",
-        options: { contentType: "text/plain" },
-      }),
-    ).rejects.toThrow("S3 copy failed");
-    expect(await em.count(File)).toBe(0);
-    const pending = await em.findOneOrFail(
-      File,
-      { storageKey: destination },
-      { filters: false },
-    );
-    expect(pending.status).toBe(FileStatus.PENDING);
   } finally {
     await app.close();
   }

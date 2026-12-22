@@ -52,8 +52,8 @@ afterEach(() => {
 
 it("starts an issuer with no resources and rejects unregistered targets", async () => {
   const app = await createApp();
-  app.setGlobalPrefix("v1");
   try {
+    app.setGlobalPrefix("v1");
     await app.listen(0, "127.0.0.1");
     const origin = await app.getUrl();
     const issuer = await fetch(

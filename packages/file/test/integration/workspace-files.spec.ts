@@ -1,15 +1,21 @@
 import { randomUUID } from "node:crypto";
 
-import { MikroORM, ref } from "@mikro-orm/pglite";
+import { EntityManager, ref } from "@mikro-orm/core";
+import { MikroORM, PgliteDriver } from "@mikro-orm/pglite";
 import { AuthAbility, User, Workspace, WorkspaceMember } from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
+import { QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
+import { ScheduleRegistry } from "@nest-boot/schedule";
+import { ModuleRef } from "@nestjs/core";
+import { Test } from "@nestjs/testing";
 
 import {
-  createFileMapping,
   File,
-  FileService,
+  FileModule,
   FileStatus,
   WorkspaceFile,
+  WorkspaceFileModule,
   WorkspaceFileResolver,
   WorkspaceFileService,
   WorkspaceFilesResolver,
@@ -19,31 +25,60 @@ import { FileRetentionScheduler } from "../../src/schedulers/file-retention.sche
 import { FileLifecycleService } from "../../src/services/file-lifecycle.service.js";
 import { FileLinkService } from "../../src/services/file-link.service.js";
 import { FileStorageService } from "../../src/services/file-storage.service.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/**
+ * Compiles a Nest testing module with in-memory PGlite and workspace file providers.
+ * @returns Initialized Nest testing module.
+ */
+async function createWorkspaceFilesApp() {
+  const app = await Test.createTestingModule({
+    imports: [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        entities: [],
+      }),
+      FileModule.forRoot({ s3: { bucket: "test" } }),
+      WorkspaceFileModule,
+    ],
+  })
+    .overrideProvider(QueueManager)
+    .useValue({ getQueues: () => [], waitForStop: () => Promise.resolve() })
+    .overrideProvider(ScheduleRegistry)
+    .useValue({ get: () => undefined })
+    .compile();
+  try {
+    await app.init();
+    return app;
+  } catch (error) {
+    await app.close();
+    throw error;
+  }
+}
 
 it("checks conditional create permissions against the inspected file before reserving or copying it", async () => {
-  const mapping = createFileMapping();
-  const orm = await MikroORM.init({ dbName: "memory://", ...mapping });
+  const app = await createWorkspaceFilesApp();
   try {
+    const orm = app.get(MikroORM);
     const em = orm.em.fork();
     await em.execute("create role authenticated nologin");
     await em.execute("create role anonymous nologin");
     await orm.schema.create();
     const workspace = em.create(Workspace, { name: "Documents" });
     await em.flush();
-    const storage = FileStorageService.fromOptions({
-      s3: { bucket: "test" },
-    });
 
-    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
+    const storage = app.get(FileStorageService);
+    const queue = app.get(ImportFileJob);
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
+    const imports = app.get(FileLifecycleService);
+    const service = app.get(WorkspaceFileService);
+    const moduleRef = app.get(ModuleRef);
     const jobEm = orm.em.fork({ useContext: true });
-    const imports = new FileLifecycleService(
-      jobEm,
-      testRepositories(jobEm).file,
-      storage,
-      queue,
-    );
+
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
@@ -54,18 +89,6 @@ it("checks conditional create permissions against the inspected file before rese
         variables: { "app.auth.workspace.id": workspace.id },
       },
     });
-    const repositories = testRepositories(requestEm);
-    const baseFiles = new FileService(
-      repositories.file,
-      new FileLinkService(storage, { sign: vi.fn(), verify: vi.fn() }, {}),
-      imports,
-      storage,
-      requestEm,
-    );
-    const service = new WorkspaceFileService(
-      baseFiles,
-      repositories.workspaceFile,
-    );
     const copy = vi.fn(() => Promise.resolve());
     const upload = {
       id: "019b7cd3-9dad-71d1-80b4-00c04fd430c8",
@@ -79,6 +102,7 @@ it("checks conditional create permissions against the inspected file before rese
       .mockResolvedValue(upload);
     await RequestContext.run(
       async () => {
+        RequestContext.set(EntityManager, requestEm);
         RequestContext.set(User, new User());
         RequestContext.set(
           AuthAbility,
@@ -138,25 +162,29 @@ it("checks conditional create permissions against the inspected file before rese
         expect(file.status).toBe(FileStatus.PENDING);
         expect(copy).not.toHaveBeenCalled();
         expect(queue.enqueue).toHaveBeenCalledWith(file.id);
-        await imports.processImport(file.id, true);
+        await RequestContext.run(
+          () => {
+            RequestContext.set(EntityManager, jobEm);
+            return imports.processImport(file.id, true);
+          },
+          { type: "queue", parent: null, moduleRef },
+        );
         expect((await em.fork().findOneOrFail(File, file.id)).status).toBe(
           FileStatus.READY,
         );
         expect(copy).toHaveBeenCalledOnce();
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
   } finally {
-    await orm.close();
+    await app.close();
   }
 });
 
 it("isolates file queries, edits and signed links across workspaces until retention deletes the object", async () => {
-  const orm = await MikroORM.init({
-    dbName: "memory://",
-    ...createFileMapping(),
-  });
+  const app = await createWorkspaceFilesApp();
   try {
+    const orm = app.get(MikroORM);
     const em = orm.em.fork();
     await em.execute("create role authenticated nologin");
     await em.execute("create role anonymous nologin");
@@ -172,30 +200,17 @@ it("isolates file queries, edits and signed links across workspaces until retent
       status: FileStatus.READY,
     });
     await em.flush();
-    const storage = FileStorageService.fromOptions({
-      s3: { bucket: "test" },
-    });
-    const links = new FileLinkService(
-      storage,
-      {
-        sign: vi.fn(),
-        verify: vi.fn(),
-      },
-      {},
-    );
+
+    const storage = app.get(FileStorageService);
+    const links = app.get(FileLinkService);
     const sign = vi
       .spyOn(links, "createFileDownloadUrl")
       .mockResolvedValue("/signed");
     const remove = vi.spyOn(storage, "deleteObject").mockResolvedValue();
-    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
+    const queue = app.get(ImportFileJob);
     vi.spyOn(queue, "enqueue").mockResolvedValue(undefined as never);
     const jobEm = orm.em.fork({ useContext: true });
-    const imports = new FileLifecycleService(
-      jobEm,
-      testRepositories(jobEm).file,
-      storage,
-      queue,
-    );
+
     await em.execute(
       "grant select, insert, update on all tables in schema public to authenticated",
     );
@@ -212,22 +227,15 @@ it("isolates file queries, edits and signed links across workspaces until retent
         variables: { "app.auth.workspace.id": target?.id ?? "" },
       });
     };
-    const repositories = testRepositories(requestEm);
-    const baseFiles = new FileService(
-      repositories.file,
-      links,
-      imports,
-      storage,
-      requestEm,
-    );
-    const files = new WorkspaceFileService(
-      baseFiles,
-      repositories.workspaceFile,
-    );
-    const resolver = new WorkspaceFileResolver(files);
-    const ownerResolver = new WorkspaceFilesResolver(files);
+    const files = app.get(WorkspaceFileService);
+    const resolver = app.get(WorkspaceFileResolver);
+    const ownerResolver = app.get(WorkspaceFilesResolver);
+    const scheduler = app.get(FileRetentionScheduler);
+    const moduleRef = app.get(ModuleRef);
+
     await RequestContext.run(
       async () => {
+        RequestContext.set(EntityManager, requestEm);
         const user = new User();
         RequestContext.set(User, user);
         const manageFiles = new AuthAbility([
@@ -392,185 +400,191 @@ it("isolates file queries, edits and signed links across workspaces until retent
         expect(await ownerResolver.file(workspace, file.id)).toBeNull();
         expect(await files.getWorkspaceFile(file)).toBeNull();
         expect(remove).not.toHaveBeenCalled();
-        await new FileRetentionScheduler(imports).purgeDeletedFiles();
+        await RequestContext.run(
+          () => {
+            RequestContext.set(EntityManager, jobEm);
+            return scheduler.purgeDeletedFiles();
+          },
+          { type: "queue", parent: null, moduleRef },
+        );
         expect(remove).toHaveBeenCalledWith(file.storageKey);
         expect(await em.count(File, {}, { filters: false })).toBe(0);
       },
-      { type: "test" },
+      { type: "test", moduleRef },
     );
   } finally {
-    await orm.close();
+    await app.close();
   }
 });
 
 it("recovers a missed dispatch, retries transient failures, and never republishes a deleted file", async () => {
-  const orm = await MikroORM.init({
-    dbName: "memory://",
-    ...createFileMapping(),
-  });
+  const app = await createWorkspaceFilesApp();
   try {
+    const orm = app.get(MikroORM);
     const em = orm.em.fork();
     await em.execute("create role authenticated nologin");
     await em.execute("create role anonymous nologin");
     await orm.schema.create();
     const workspace = em.create(Workspace, { name: "Imports" });
     await em.flush();
-    const storage = FileStorageService.fromOptions({
-      s3: { bucket: "test" },
-    });
-    const queue = Object.create(ImportFileJob.prototype) as ImportFileJob;
+
+    const storage = app.get(FileStorageService);
+    const queue = app.get(ImportFileJob);
     const enqueue = vi
       .spyOn(queue, "enqueue")
       .mockRejectedValueOnce(new Error("Redis unavailable"));
     const jobEm = orm.em.fork({ useContext: true });
-    const imports = new FileLifecycleService(
-      jobEm,
-      testRepositories(jobEm).file,
-      storage,
-      queue,
-    );
-    const ability = new AuthAbility([
-      { action: "manage", subject: WorkspaceFile },
-    ]);
-    const newFile = () =>
-      em.create(
-        WorkspaceFile,
-        { workspace, filename: "photo.png", status: FileStatus.PENDING },
-        { persist: false },
-      );
-    const url = "https://example.com/photo.png";
-    const file = await imports.submitImport(
-      em,
-      newFile(),
-      url,
-      ability,
-      WorkspaceFile,
-    );
-    expect(file.status).toBe(FileStatus.PENDING);
-    const read = (id: string) =>
-      em.fork().findOneOrFail(File, id, { filters: false });
-    expect((await read(file.id)).originalSource).toBe(url);
-    const copy = vi.fn(() => Promise.resolve());
-    const upload = {
-      id: file.id,
-      key: "files/photo.png",
-      contentType: "image/png",
-      size: 24,
-      copy,
-    };
-    const prepare = vi.spyOn(storage, "prepareUpload");
-    // Advancing the clock lets the outbox scan pick up the committed but undispatched row.
-    vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
-    enqueue.mockResolvedValue({ getState: async () => "waiting" } as Awaited<
-      ReturnType<ImportFileJob["enqueue"]>
-    >);
-    const scheduler = new FileRetentionScheduler(imports);
-    await scheduler.dispatchFileImports();
-    expect(enqueue).toHaveBeenNthCalledWith(2, file.id);
-    // The worker should receive the source and creation date in the conditional update.
-    const execute = vi.spyOn(jobEm.getConnection(), "execute");
-    prepare.mockRejectedValueOnce(new Error("Temporary network error"));
-    await expect(imports.processImport(file.id, false)).rejects.toThrow(
-      "File import attempt failed",
-    );
-    expect.soft(execute).toHaveBeenCalledTimes(1);
-    execute.mockRestore();
-    expect(prepare).toHaveBeenCalledWith({ url }, false, {
-      id: file.id,
-      date: expect.any(Date),
-    });
-    prepare.mockResolvedValue(upload);
-    copy.mockRejectedValueOnce(new Error("S3 unavailable"));
-    await expect(imports.processImport(file.id, false)).rejects.toThrow(
-      "File import attempt failed",
-    );
-    expect(await read(file.id)).toMatchObject({
-      status: FileStatus.PROCESSING,
-      storageKey: upload.key,
-      originalSource: url,
-    });
-    await imports.processImport(file.id, true);
-    await imports.processImport(file.id, true);
-    expect(copy).toHaveBeenCalledTimes(2);
-    expect(await read(file.id)).toMatchObject({
-      status: FileStatus.READY,
-      originalSource: null,
-    });
+    const imports = app.get(FileLifecycleService);
+    const scheduler = app.get(FileRetentionScheduler);
+    const moduleRef = app.get(ModuleRef);
 
-    const failed = await imports.submitImport(
-      em,
-      newFile(),
-      url,
-      ability,
-      WorkspaceFile,
-    );
-    prepare.mockRejectedValueOnce(new Error("Remote server unavailable"));
-    await expect(imports.processImport(failed.id, true)).rejects.toThrow(
-      "File import failed",
-    );
-    expect(await read(failed.id)).toMatchObject({
-      status: FileStatus.FAILED,
-      originalSource: null,
-    });
-    const deleting = await imports.submitImport(
-      em,
-      newFile(),
-      url,
-      ability,
-      WorkspaceFile,
-    );
-    prepare.mockImplementationOnce(async () => {
-      await em
-        .fork()
-        .nativeUpdate(
-          File,
-          { id: deleting.id },
-          { status: FileStatus.DELETING, originalSource: null },
-          { filters: false },
+    await RequestContext.run(
+      async () => {
+        RequestContext.set(EntityManager, jobEm);
+        const ability = new AuthAbility([
+          { action: "manage", subject: WorkspaceFile },
+        ]);
+        const newFile = () =>
+          em.create(
+            WorkspaceFile,
+            { workspace, filename: "photo.png", status: FileStatus.PENDING },
+            { persist: false },
+          );
+        const url = "https://example.com/photo.png";
+        const file = await imports.submitImport(
+          em,
+          newFile(),
+          url,
+          ability,
+          WorkspaceFile,
         );
-      return upload;
-    });
-    await imports.processImport(deleting.id, true);
-    expect(copy).toHaveBeenCalledTimes(2);
-    expect((await read(deleting.id)).status).toBe(FileStatus.DELETING);
+        expect(file.status).toBe(FileStatus.PENDING);
+        const read = (id: string) =>
+          em.fork().findOneOrFail(File, id, { filters: false });
+        expect((await read(file.id)).originalSource).toBe(url);
+        const copy = vi.fn(() => Promise.resolve());
+        const upload = {
+          id: file.id,
+          key: "files/photo.png",
+          contentType: "image/png",
+          size: 24,
+          copy,
+        };
+        const prepare = vi.spyOn(storage, "prepareUpload");
+        // Advancing the clock lets the outbox scan pick up the committed but undispatched row.
+        vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
+        enqueue.mockResolvedValue({
+          getState: async () => "waiting",
+        } as Awaited<ReturnType<ImportFileJob["enqueue"]>>);
+        await scheduler.dispatchFileImports();
+        expect(enqueue).toHaveBeenNthCalledWith(2, file.id);
+        // The worker should receive the source and creation date in the conditional update.
+        const execute = vi.spyOn(jobEm.getConnection(), "execute");
+        prepare.mockRejectedValueOnce(new Error("Temporary network error"));
+        await expect(imports.processImport(file.id, false)).rejects.toThrow(
+          "File import attempt failed",
+        );
+        expect.soft(execute).toHaveBeenCalledTimes(1);
+        execute.mockRestore();
+        expect(prepare).toHaveBeenCalledWith({ url }, false, {
+          id: file.id,
+          date: expect.any(Date),
+        });
+        prepare.mockResolvedValue(upload);
+        copy.mockRejectedValueOnce(new Error("S3 unavailable"));
+        await expect(imports.processImport(file.id, false)).rejects.toThrow(
+          "File import attempt failed",
+        );
+        expect(await read(file.id)).toMatchObject({
+          status: FileStatus.PROCESSING,
+          storageKey: upload.key,
+          originalSource: url,
+        });
+        await imports.processImport(file.id, true);
+        await imports.processImport(file.id, true);
+        expect(copy).toHaveBeenCalledTimes(2);
+        expect(await read(file.id)).toMatchObject({
+          status: FileStatus.READY,
+          originalSource: null,
+        });
 
-    const interrupted = await imports.submitImport(
-      em,
-      newFile(),
-      url,
-      ability,
-      WorkspaceFile,
-    );
-    // A retry can start while reconciliation is reading the previous job's state.
-    enqueue.mockResolvedValueOnce({
-      getState: async () => {
-        await em.fork().nativeUpdate(
-          File,
-          { id: interrupted.id },
-          {
-            status: FileStatus.PROCESSING,
+        const failed = await imports.submitImport(
+          em,
+          newFile(),
+          url,
+          ability,
+          WorkspaceFile,
+        );
+        prepare.mockRejectedValueOnce(new Error("Remote server unavailable"));
+        await expect(imports.processImport(failed.id, true)).rejects.toThrow(
+          "File import failed",
+        );
+        expect(await read(failed.id)).toMatchObject({
+          status: FileStatus.FAILED,
+          originalSource: null,
+        });
+        const deleting = await imports.submitImport(
+          em,
+          newFile(),
+          url,
+          ability,
+          WorkspaceFile,
+        );
+        prepare.mockImplementationOnce(async () => {
+          await em
+            .fork()
+            .nativeUpdate(
+              File,
+              { id: deleting.id },
+              { status: FileStatus.DELETING, originalSource: null },
+              { filters: false },
+            );
+          return upload;
+        });
+        await imports.processImport(deleting.id, true);
+        expect(copy).toHaveBeenCalledTimes(2);
+        expect((await read(deleting.id)).status).toBe(FileStatus.DELETING);
+
+        const interrupted = await imports.submitImport(
+          em,
+          newFile(),
+          url,
+          ability,
+          WorkspaceFile,
+        );
+        // A retry can start while reconciliation is reading the previous job's state.
+        enqueue.mockResolvedValueOnce({
+          getState: async () => {
+            await em.fork().nativeUpdate(
+              File,
+              { id: interrupted.id },
+              {
+                status: FileStatus.PROCESSING,
+              },
+              { filters: false },
+            );
+            return "failed";
           },
-          { filters: false },
-        );
-        return "failed";
+        } as Awaited<ReturnType<ImportFileJob["enqueue"]>>);
+        vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
+        await scheduler.dispatchFileImports();
+        expect.soft(await read(interrupted.id)).toMatchObject({
+          status: FileStatus.PROCESSING,
+          originalSource: url,
+        });
+        enqueue.mockResolvedValueOnce({
+          getState: async () => "failed",
+        } as Awaited<ReturnType<ImportFileJob["enqueue"]>>);
+        vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
+        await scheduler.dispatchFileImports();
+        expect(await read(interrupted.id)).toMatchObject({
+          status: FileStatus.FAILED,
+          originalSource: null,
+        });
       },
-    } as Awaited<ReturnType<ImportFileJob["enqueue"]>>);
-    vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
-    await scheduler.dispatchFileImports();
-    expect.soft(await read(interrupted.id)).toMatchObject({
-      status: FileStatus.PROCESSING,
-      originalSource: url,
-    });
-    enqueue.mockResolvedValueOnce({ getState: async () => "failed" } as Awaited<
-      ReturnType<ImportFileJob["enqueue"]>
-    >);
-    vi.spyOn(Date, "now").mockReturnValueOnce(Date.now() + 120_000);
-    await scheduler.dispatchFileImports();
-    expect(await read(interrupted.id)).toMatchObject({
-      status: FileStatus.FAILED,
-      originalSource: null,
-    });
+      { type: "test", moduleRef },
+    );
   } finally {
-    await orm.close();
+    await app.close();
   }
 });
