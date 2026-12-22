@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 
-import { signInAsE2eAdministrator } from "./utils/auth";
-import { createWorkspaceByApi } from "./utils/workspace";
+import { registerUserByApi, signInAsE2eAdministrator } from "./utils/auth";
+import { graphqlRequest } from "./utils/graphql";
+import { uniqueSeed } from "./utils/unique";
+import {
+  addWorkspaceMemberByApi,
+  createWorkspaceByApi,
+} from "./utils/workspace";
 
 test("plans workspace cycles, assigns issues and filters the issue list", async ({
   page,
@@ -35,4 +40,40 @@ test("plans workspace cycles, assigns issues and filters the issue list", async 
   await expect(issue).toBeVisible();
   await page.getByRole("button", { name: /Cycle 2 Upcoming/ }).click();
   await expect(page.getByText(/No issues in this cycle/)).toBeVisible();
+});
+
+test("cycle setup follows the cycle grant independently of workspace updates", async ({
+  page,
+  browser,
+}) => {
+  const seed = uniqueSeed("cycle-grant");
+  const owner = await browser.newPage();
+  try {
+    await signInAsE2eAdministrator(owner);
+    const workspace = await createWorkspaceByApi(owner, seed);
+    const email = `${seed}@example.com`;
+    await registerUserByApi(page.request, { email, name: "Cycle planner" });
+    const id = await addWorkspaceMemberByApi(owner, workspace.id, email);
+    const openWithGrant = async (permission: string) => {
+      await graphqlRequest(
+        owner.request,
+        "mutation ($id: ID!, $input: WorkspaceMemberPermissionsSetInput!) { workspaceMemberPermissionsSet(id: $id, input: $input) { id } }",
+        { id, input: { permissions: [permission] } },
+        { "x-workspace": workspace.id },
+      );
+      await page.goto(`/workspaces/${workspace.slug}/cycles`);
+    };
+    await openWithGrant("WORKSPACE__UPDATE");
+    await expect(
+      page.getByText(
+        "You need permission to configure cycles to enable them here.",
+      ),
+    ).toBeVisible();
+    await openWithGrant("CYCLE__WRITE");
+    await expect(
+      page.getByRole("button", { name: "Enable cycles" }),
+    ).toBeEnabled();
+  } finally {
+    await owner.close();
+  }
 });

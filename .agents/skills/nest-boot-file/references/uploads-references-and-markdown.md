@@ -6,11 +6,11 @@ Grant CASL abilities on `UserFile` and/or `WorkspaceFile` inside `AuthModule`'s 
 
 ```ts
 // In buildAbility:
-if (workspace && permissions.includes("project-management:read")) {
+if (workspace && workspacePermissions.includes("workspace-file:read")) {
   builder.can("read", WorkspaceFile);
 }
-if (workspace && permissions.includes("project-management:write")) {
-  builder.can(["create", "update", "delete"], WorkspaceFile);
+if (workspace && workspacePermissions.includes("workspace-file:write")) {
+  builder.can(["read", "write", "create", "update", "delete"], WorkspaceFile);
 }
 ```
 

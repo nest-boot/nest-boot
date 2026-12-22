@@ -17,6 +17,7 @@ import { ProjectLabel } from '@/app/project-label/entities/project-label.entity.
 import { ProjectStatus } from '@/app/project-status/entities/project-status.entity.js';
 
 import {
+  managedResources,
   type projectManagementPermissions,
   readableResources,
   writableResources,
@@ -51,29 +52,10 @@ export function createAuthOptions(
       if (!workspace) {
         return;
       }
-      // Platform metadata access must never grant tenant business privileges.
-      if (workspacePermissions.includes('workspace:update')) {
-        for (const resource of [
-          'issue-status',
-          'project-status',
-          'cycle',
-        ] as const) {
-          if (workspacePermissions.includes(`${resource}:read`)) {
-            builder.can('write', subjects[resource]);
-          }
+      for (const resource of managedResources) {
+        if (workspacePermissions.includes(`${resource}:manage`)) {
+          builder.can('manage', subjects[resource]);
         }
-        for (const resource of ['comment', 'agent-skill'] as const) {
-          if (workspacePermissions.includes(`${resource}:write`)) {
-            builder.can('manage', subjects[resource]);
-          }
-        }
-      }
-      if (workspacePermissions.includes('issue:manage')) {
-        builder.can('manage', Issue);
-      }
-      if (workspacePermissions.includes('project:manage')) {
-        builder.can('manage', Project);
-        builder.can('read', [ProjectLabel, ProjectStatus]);
       }
       for (const resource of readableResources) {
         if (workspacePermissions.includes(`${resource}:read`)) {
@@ -83,7 +65,7 @@ export function createAuthOptions(
       for (const resource of writableResources) {
         if (workspacePermissions.includes(`${resource}:write`)) {
           builder.can(
-            ['read', 'create', 'update', 'delete'],
+            ['read', 'write', 'create', 'update', 'delete'],
             subjects[resource],
           );
         }

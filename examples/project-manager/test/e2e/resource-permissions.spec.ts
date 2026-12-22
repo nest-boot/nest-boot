@@ -10,6 +10,7 @@ describe('Workspace resource permissions (e2e)', () => {
     createAuthenticatedUser,
     createWorkspace,
     addWorkspaceMember,
+    setWorkspaceMemberRoles,
     workspaceIssueStatuses,
     createWorkspaceApiKey,
   } = createWorkspaceAuthHelpers(ctx);
@@ -18,7 +19,7 @@ describe('Workspace resource permissions (e2e)', () => {
     const owner = await createAuthenticatedUser('Workspace owner');
     const editor = await createAuthenticatedUser('Workspace editor');
     const workspace = await createWorkspace(owner, 'Resource permissions');
-    await addWorkspaceMember(owner, workspace.id, editor.email);
+    const member = await addWorkspaceMember(owner, workspace.id, editor.email);
     const scope = { workspaceId: workspace.id, cookies: editor.cookies };
     const project = await ctx.gql(
       'mutation { projectCreate(input: { name: "Launch" }) { id status { id } } }',
@@ -82,5 +83,67 @@ describe('Workspace resource permissions (e2e)', () => {
       restricted,
     );
     expect(denied.body.errors?.[0]?.extensions.code).toBe('FORBIDDEN');
+
+    const purge =
+      'mutation ($id: ID!) { issueDelete(id: $id, permanentlyDelete: true) }';
+    const editorOptions = { ...scope, variables: { id: issue.id } };
+    const asMember = await ctx.gql(purge, editorOptions);
+    expect(asMember.body.errors?.[0]?.extensions.code).toBe('FORBIDDEN');
+    await setWorkspaceMemberRoles(owner, workspace.id, member.id, ['ADMIN']);
+    const asWriter = await ctx.gql(purge, restricted);
+    expect(asWriter.body.errors?.[0]?.extensions.code).toBe('FORBIDDEN');
+    const asAdmin = await ctx.gql(purge, editorOptions);
+    expectNoGraphQLErrors(asAdmin);
+    expect(asAdmin.body.data.issueDelete).toBe(issue.id);
+  });
+
+  it('allows each write grant to read and change only its resource', async () => {
+    const owner = await createAuthenticatedUser('Configuration owner');
+    const workspace = await createWorkspace(owner, 'Configuration');
+    const other = await createWorkspace(owner, 'Other workspace');
+    const startDate = new Date().toISOString().slice(0, 10);
+    const operations = [
+      {
+        permission: 'ISSUE_STATUS__WRITE',
+        read: '{ selectedWorkspace { issueStatuses(first: 1) { edges { node { id } } } } }',
+        write:
+          'mutation { issueStatusCreate(input: { type: TRIAGE, name: "Intake" }) { id } }',
+      },
+      {
+        permission: 'PROJECT_STATUS__WRITE',
+        read: '{ selectedWorkspace { projectStatuses(first: 1) { edges { node { id } } } } }',
+        write:
+          'mutation { projectStatusCreate(input: { type: PLANNED, name: "Ready" }) { id } }',
+      },
+      {
+        permission: 'CYCLE__WRITE',
+        read: '{ cycles(first: 1) { edges { node { id } } } }',
+        write: `mutation { cyclesEnable(input: { startDate: "${startDate}", durationWeeks: 2 }) { id } }`,
+      },
+    ];
+    for (const permission of [
+      'WORKSPACE__UPDATE',
+      ...operations.map((op) => op.permission),
+    ]) {
+      const key = await createWorkspaceApiKey(owner, workspace.id, {
+        name: permission,
+        permissions: [permission],
+      });
+      const options = { workspaceId: workspace.id, bearerToken: key.apiKey };
+      for (const operation of operations) {
+        if (permission === operation.permission) {
+          expectNoGraphQLErrors(await ctx.gql(operation.write, options));
+          expectNoGraphQLErrors(await ctx.gql(operation.read, options));
+          const outside = await ctx.gql(operation.write, {
+            ...options,
+            workspaceId: other.id,
+          });
+          expect(outside.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
+        } else {
+          const denied = await ctx.gql(operation.write, options);
+          expect(denied.body.errors?.[0].extensions.code).toBe('FORBIDDEN');
+        }
+      }
+    }
   });
 });

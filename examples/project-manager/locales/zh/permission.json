@@ -28,9 +28,17 @@
     "name": "查看迭代",
     "description": "查看工作区迭代计划和事项分配"
   },
+  "cycle__write": {
+    "name": "配置迭代",
+    "description": "查看并启用工作区迭代计划"
+  },
   "issue_status__read": {
     "name": "查看议题状态",
     "description": "查看议题状态"
+  },
+  "issue_status__write": {
+    "name": "编辑议题状态",
+    "description": "查看、创建、编辑和排序议题状态，包括分诊状态"
   },
   "project__read": {
     "name": "查看项目",
@@ -56,6 +64,10 @@
     "name": "查看项目状态",
     "description": "查看项目状态"
   },
+  "project_status__write": {
+    "name": "编辑项目状态",
+    "description": "查看、创建、编辑、排序、归档和恢复项目状态"
+  },
   "comment__read": {
     "name": "查看评论",
     "description": "查看议题评论"
@@ -64,6 +76,10 @@
     "name": "编辑评论",
     "description": "查看评论，创建、编辑和删除自己的评论"
   },
+  "comment__manage": {
+    "name": "管理评论",
+    "description": "管理自己的评论并删除其他成员的评论"
+  },
   "agent_skill__read": {
     "name": "查看 Agent 技能",
     "description": "查看个人和共享的 Agent 技能"
@@ -71,6 +87,10 @@
   "agent_skill__write": {
     "name": "编辑 Agent 技能",
     "description": "查看个人和共享的 Agent 技能，创建、编辑和删除个人 Agent 技能"
+  },
+  "agent_skill__manage": {
+    "name": "管理 Agent 技能",
+    "description": "管理本人的个人技能和工作区共享技能，并调整共享范围"
   },
   "workspace_file__read": {
     "name": "查看工作区文件",

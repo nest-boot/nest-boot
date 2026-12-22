@@ -14,7 +14,7 @@
   "weeks": "Weeks per cycle",
   "enable": "Enable cycles",
   "enable_failed": "Could not enable cycles. Choose a start date within the next 365 days or refresh the page.",
-  "disabled": "A workspace administrator can enable cycles here.",
+  "disabled": "You need permission to configure cycles to enable them here.",
   "read_denied": "You don’t have permission to view cycles.",
   "loading": "Loading cycles…",
   "load_earlier": "Load earlier cycles",

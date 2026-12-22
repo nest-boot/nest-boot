@@ -51,7 +51,7 @@ export class AgentSkillCreateInput {
   @Field(() => Boolean, {
     defaultValue: false,
     description:
-      'Whether to share the skill across the entire workspace (`true`, requires workspace update permission) instead of keeping it personal to the current member (`false`, default).',
+      'Whether to share the skill across the entire workspace (`true`, requires `agent-skill:manage`) instead of keeping it personal to the current member (`false`, default).',
   })
   @ZodField((z) => z.boolean())
   shared = false;

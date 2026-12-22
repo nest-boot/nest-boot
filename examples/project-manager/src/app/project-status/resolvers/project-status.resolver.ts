@@ -16,7 +16,7 @@ export class ProjectStatusResolver {
   @PreAuthorize('write', ProjectStatus)
   @Mutation(() => ProjectStatus, {
     description:
-      'Creates a new project status in the current workspace. Requires workspace update permission.',
+      'Creates a new project status in the current workspace. Requires `project-status:write`.',
   })
   async projectStatusCreate(
     @AuthWorkspace() workspace: Workspace | null,
@@ -29,7 +29,7 @@ export class ProjectStatusResolver {
   @PreAuthorize('write', ProjectStatus)
   @Mutation(() => ProjectStatus, {
     description:
-      'Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission.',
+      'Updates a project status’s name, color, description, or indefinite flag. Requires `project-status:write`.',
   })
   async projectStatusUpdate(
     @AuthWorkspace() workspace: Workspace | null,
@@ -53,7 +53,7 @@ export class ProjectStatusResolver {
   @PreAuthorize('write', ProjectStatus)
   @Mutation(() => ProjectStatus, {
     description:
-      'Reorders a project status relative to another project status in the same `type` category. Requires workspace update permission.',
+      'Reorders a project status relative to another project status in the same `type` category. Requires `project-status:write`.',
   })
   async projectStatusMove(
     @AuthWorkspace() workspace: Workspace | null,

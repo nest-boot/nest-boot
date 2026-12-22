@@ -317,7 +317,7 @@ input AgentSkillCreateInput {
   name: String!
 
   """
-  Whether to share the skill across the entire workspace (`true`, requires workspace update permission) instead of keeping it personal to the current member (`false`, default).
+  Whether to share the skill across the entire workspace (`true`, requires `agent-skill:manage`) instead of keeping it personal to the current member (`false`, default).
   """
   shared: Boolean! = false
 
@@ -385,7 +385,7 @@ input AgentSkillUpdateInput {
   name: String
 
   """
-  Updated visibility scope: `true` converts the skill to workspace-shared (requires workspace update permission), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope.
+  Updated visibility scope: `true` converts the skill to workspace-shared (requires `agent-skill:manage`), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope.
   """
   shared: Boolean
 
@@ -2875,7 +2875,7 @@ type Mutation {
   ): AgentSkill!
 
   """
-  Permanently deletes an AI assistant skill by UUID and returns its UUID. Deleting a workspace-shared skill requires workspace update permission.
+  Permanently deletes an AI assistant skill by UUID and returns its UUID. Deleting a workspace-shared skill requires `agent-skill:manage`.
   """
   agentSkillDelete(
     """The UUID of the agent skill to delete."""
@@ -2883,7 +2883,7 @@ type Mutation {
   ): ID!
 
   """
-  Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires workspace update permission.
+  Updates an existing AI assistant skill by UUID. Updating a workspace-shared skill requires `agent-skill:manage`.
   """
   agentSkillUpdate(
     """The UUID of the agent skill to update."""
@@ -2949,7 +2949,7 @@ type Mutation {
   ): Comment!
 
   """
-  Permanently deletes a comment on an active issue and returns its UUID. Authors need `comment:write`. Deleting another member’s comment requires workspace update permission.
+  Permanently deletes a comment on an active issue and returns its UUID. Authors need `comment:write`. Deleting another member’s comment requires `comment:manage`.
   """
   commentDelete(
     """The UUID of the comment to delete."""
@@ -3072,7 +3072,7 @@ type Mutation {
   ): CustomFieldDefinition!
 
   """
-  Starts recurring cycles in the current workspace and returns cycle one. Requires workspace update and cycle read permissions.
+  Starts recurring cycles in the current workspace and returns cycle one. Requires `cycle:write`.
   """
   cyclesEnable(
     """First day and length of the recurring cycles."""
@@ -3163,7 +3163,7 @@ type Mutation {
   ): IssueRelation!
 
   """
-  Creates a new issue status in the current workspace. Requires workspace update permission.
+  Creates a new issue status in the current workspace. Requires `issue-status:write`.
   """
   issueStatusCreate(
     """The issue status details to create."""
@@ -3171,7 +3171,7 @@ type Mutation {
   ): IssueStatus!
 
   """
-  Reorders an issue status relative to another issue status in the same `type` category. Requires workspace update permission.
+  Reorders an issue status relative to another issue status in the same `type` category. Requires `issue-status:write`.
   """
   issueStatusMove(
     """The UUID of the issue status to move."""
@@ -3182,7 +3182,7 @@ type Mutation {
   ): IssueStatus!
 
   """
-  Updates an issue status’s name, color, or description. Requires workspace update permission.
+  Updates an issue status’s name, color, or description. Requires `issue-status:write`.
   """
   issueStatusUpdate(
     """The UUID of the issue status to update."""
@@ -3319,7 +3319,7 @@ type Mutation {
   ): ProjectStatus!
 
   """
-  Creates a new project status in the current workspace. Requires workspace update permission.
+  Creates a new project status in the current workspace. Requires `project-status:write`.
   """
   projectStatusCreate(
     """The project status details to create."""
@@ -3327,7 +3327,7 @@ type Mutation {
   ): ProjectStatus!
 
   """
-  Reorders a project status relative to another project status in the same `type` category. Requires workspace update permission.
+  Reorders a project status relative to another project status in the same `type` category. Requires `project-status:write`.
   """
   projectStatusMove(
     """The UUID of the project status to move."""
@@ -3346,7 +3346,7 @@ type Mutation {
   ): ProjectStatus!
 
   """
-  Updates a project status’s name, color, description, or indefinite flag. Requires workspace update permission.
+  Updates a project status’s name, color, description, or indefinite flag. Requires `project-status:write`.
   """
   projectStatusUpdate(
     """The UUID of the project status to update."""
@@ -3957,11 +3957,17 @@ enum Permission {
   """Allows updating any workspace across the platform."""
   ADMIN__WORKSPACE__UPDATE
 
+  """Grants the `agent-skill:manage` permission."""
+  AGENT_SKILL__MANAGE
+
   """Grants the `agent-skill:read` permission."""
   AGENT_SKILL__READ
 
   """Grants the `agent-skill:write` permission."""
   AGENT_SKILL__WRITE
+
+  """Grants the `comment:manage` permission."""
+  COMMENT__MANAGE
 
   """Grants the `comment:read` permission."""
   COMMENT__READ
@@ -3971,6 +3977,9 @@ enum Permission {
 
   """Grants the `cycle:read` permission."""
   CYCLE__READ
+
+  """Grants the `cycle:write` permission."""
+  CYCLE__WRITE
 
   """Grants the `issue-history:read` permission."""
   ISSUE_HISTORY__READ
@@ -3983,6 +3992,9 @@ enum Permission {
 
   """Grants the `issue-status:read` permission."""
   ISSUE_STATUS__READ
+
+  """Grants the `issue-status:write` permission."""
+  ISSUE_STATUS__WRITE
 
   """Grants the `issue:manage` permission."""
   ISSUE__MANAGE
@@ -4004,6 +4016,9 @@ enum Permission {
 
   """Grants the `project-status:read` permission."""
   PROJECT_STATUS__READ
+
+  """Grants the `project-status:write` permission."""
+  PROJECT_STATUS__WRITE
 
   """Grants the `project:manage` permission."""
   PROJECT__MANAGE

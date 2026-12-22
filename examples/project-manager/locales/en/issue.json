@@ -136,7 +136,7 @@
   },
   "triage": {
     "description": "Review incoming issues before moving them to the backlog.",
-    "setup": "A workspace admin can enable triage here or add a Triage status in Issue statuses.",
+    "setup": "Anyone with permission to edit issue statuses can enable triage here or add a Triage status in Issue statuses.",
     "enable": "Enable triage",
     "ready": "Ready",
     "snoozed": "Snoozed",

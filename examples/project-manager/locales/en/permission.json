@@ -28,9 +28,17 @@
     "name": "View Cycles",
     "description": "View the workspace cycle schedule and issue assignments"
   },
+  "cycle__write": {
+    "name": "Configure Cycles",
+    "description": "View and enable the workspace cycle schedule"
+  },
   "issue_status__read": {
     "name": "View Issue Statuses",
     "description": "View issue statuses"
+  },
+  "issue_status__write": {
+    "name": "Edit Issue Statuses",
+    "description": "View, create, edit, and reorder issue statuses, including Triage"
   },
   "project__read": {
     "name": "View Projects",
@@ -56,6 +64,10 @@
     "name": "View Project Statuses",
     "description": "View project statuses"
   },
+  "project_status__write": {
+    "name": "Edit Project Statuses",
+    "description": "View, create, edit, reorder, archive, and restore project statuses"
+  },
   "comment__read": {
     "name": "View Comments",
     "description": "View issue comments"
@@ -64,6 +76,10 @@
     "name": "Edit Comments",
     "description": "View comments and create, edit, or delete your own comments"
   },
+  "comment__manage": {
+    "name": "Manage Comments",
+    "description": "Manage your own comments and delete other members’ comments"
+  },
   "agent_skill__read": {
     "name": "View Agent Skills",
     "description": "View personal and shared agent skills"
@@ -71,6 +87,10 @@
   "agent_skill__write": {
     "name": "Edit Agent Skills",
     "description": "View personal and shared agent skills. Create, edit, and delete your personal agent skills."
+  },
+  "agent_skill__manage": {
+    "name": "Manage Agent Skills",
+    "description": "Manage personal and shared agent skills and change their visibility"
   },
   "workspace_file__read": {
     "name": "View Workspace Files",

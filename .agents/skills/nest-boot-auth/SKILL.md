@@ -17,6 +17,7 @@ Set `primaryKey` in the root options or async factory to share one key strategy 
 
 - `@SelectedWorkspace()` reflects the requested ID or slug. The `x-workspace` header takes precedence over the cookie. Use `@AuthWorkspace()` for authorization after membership or system access has been verified.
 - Display and search the member's workspace-specific `name` and `email`. The linked user profile is private to the user and callers with global `admin.user:read`.
+- Give business resources their own grants in `workspacePermissions`. Map `:write` to read and write on the same resource. For example, gate cycle setup on `cycle:write` and keep workspace metadata edits separate.
 - Build CASL rules synchronously from effective permissions after role expansion and key restrictions. In the service, use `@PreAuthorize` for a class check, then `authorize("update", issue)` on the loaded instance **before writing**. Use `authorizeUnrestricted` for operations requiring unconditional access across the type.
 - Establish identity before opening a transaction. Apply [RLS policies and scoped foreign keys](../nest-boot-row-level-security/SKILL.md) for row isolation.
 

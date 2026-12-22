@@ -92,21 +92,18 @@ export class AppModule {}
 在 [`AuthModule`](/docs/auth/authorization) 的 `buildAbility` 工厂中为 `WorkspaceFile`（及按需使用的 `UserFile`）授予 CASL 权限：
 
 ```typescript title="src/app/common/utils/register-file-abilities.util.ts"
-import type { AbilityBuilder } from "@casl/ability";
-import { type AuthAbility, type Workspace } from "@nest-boot/auth";
+import type { BuildAbilityContext } from "@nest-boot/auth";
 import { WorkspaceFile } from "@nest-boot/file";
 
-export function registerFileAbilities(
-  builder: AbilityBuilder<AuthAbility>,
-  workspace: Workspace | null,
-  canWrite: boolean,
-): void {
-  if (!workspace) {
-    return;
+export function registerFileAbilities({
+  builder,
+  workspacePermissions,
+}: BuildAbilityContext): void {
+  if (workspacePermissions.includes("workspace-file:read")) {
+    builder.can("read", WorkspaceFile);
   }
-  builder.can("read", WorkspaceFile);
-  if (canWrite) {
-    builder.can(["create", "update", "delete"], WorkspaceFile);
+  if (workspacePermissions.includes("workspace-file:write")) {
+    builder.can(["read", "write", "create", "update", "delete"], WorkspaceFile);
   }
 }
 ```

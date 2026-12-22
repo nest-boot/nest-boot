@@ -14,7 +14,7 @@ export class AgentSkillUpdateInput extends ZodPartialType(
   @Field(() => Boolean, {
     nullable: true,
     description:
-      'Updated visibility scope: `true` converts the skill to workspace-shared (requires workspace update permission), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope.',
+      'Updated visibility scope: `true` converts the skill to workspace-shared (requires `agent-skill:manage`), `false` converts it to a personal skill owned by the current member, and omitting it keeps the current scope.',
   })
   @ZodField((z) => z.boolean().optional())
   shared?: boolean;

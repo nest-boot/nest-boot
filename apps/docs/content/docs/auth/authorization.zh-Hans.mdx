@@ -26,6 +26,8 @@ description: "结合 CASL buildAbility、@GuardAuthorize、@PreAuthorize、命�
 
 `workspace:update` 和 `admin.workspace:update` 都映射到 CASL 的 `update`。前者带当前工作区的 ID 条件，后者允许跨工作区操作。类型级 `can("update", Workspace)` 无法区分这两种范围。跨区时先检查有效的平台权限，再对目标实例和修改字段授权。在 `buildAbility` 中用 `workspacePermissions` 判断租户内的业务权限。平台修改工作区资料的权限不代表成员身份。
 
+项目管理示例按业务资源授权。每项业务 `:write` 在 CASL 中包含同资源的 `:read`。例如只授予 `cycle:write` 的密钥可以查看并启用迭代。修改议题状态和项目状态分别需要 `issue-status:write` 和 `project-status:write`。工作区 `admin` 和 `owner` 默认拥有这三项写权限，`member` 默认只能读取这三类资源。
+
 ```ts title="src/app/common/utils/build-app-ability.util.ts"
 import type { BuildAbilityContext } from "@nest-boot/auth";
 
