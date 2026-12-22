@@ -11,16 +11,14 @@ import {
   UserCustomViewService,
   WorkspaceCustomView,
 } from "../../src/index.js";
-import { compile, Note } from "./custom-view.fixture.js";
+import { createCustomViewApp, Note } from "./custom-view.fixture.js";
 
 it("creates user views without workspace support and emits only registered operations", async () => {
-  const app = (await compile(false)).createNestApplication();
-  app.useLogger(false);
+  const app = await createCustomViewApp(false);
   try {
     const orm = app.get(MikroORM);
     expect(orm.getMetadata().has(UserCustomView)).toBe(true);
     expect(orm.getMetadata().has(WorkspaceCustomView)).toBe(false);
-    await app.init();
     const executable = app.get(GraphQLSchemaHost).schema;
     const execute = (
       source: string,

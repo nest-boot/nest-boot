@@ -11,10 +11,9 @@ import {
   Resolver,
   Subscription,
 } from "@nest-boot/graphql";
-import type { Type } from "@nestjs/common";
+import type { INestApplication, Type } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { onTestFinished } from "vitest";
 
 import { MemoryGraphQLRateLimitDriver } from "../../src/drivers/index.js";
 import { GraphQLRateLimitModule } from "../../src/graphql-rate-limit.module.js";
@@ -23,7 +22,7 @@ import { sseEvents } from "../sse-events.fixture.js";
 const start = async (resolver: Type, limit = true) => {
   const driver = new MemoryGraphQLRateLimitDriver();
   const adjust = vi.spyOn(driver, "adjust");
-  const module = await Test.createTestingModule({
+  const moduleRef = await Test.createTestingModule({
     imports: [
       GraphQLModule.forRoot({ autoSchemaFile: true, debug: false }),
       ...(limit
@@ -32,10 +31,20 @@ const start = async (resolver: Type, limit = true) => {
     ],
     providers: [resolver],
   }).compile();
-  const app = module.createNestApplication({ logger: false });
-  onTestFinished(() => app.close());
-  await app.init();
-  return { adjust, http: request(app.getHttpServer()) };
+  let app: INestApplication | undefined;
+  try {
+    const createdApp = moduleRef.createNestApplication({ logger: false });
+    app = createdApp;
+    await createdApp.init();
+    return {
+      adjust,
+      close: () => createdApp.close(),
+      http: request(createdApp.getHttpServer()),
+    };
+  } catch (error) {
+    await (app ?? moduleRef).close();
+    throw error;
+  }
 };
 
 it.each([true, false])(
@@ -70,23 +79,27 @@ it.each([true, false])(
       }
     }
 
-    const { adjust, http } = await start(Queries, limit);
-    const response = await http
-      .post("/graphql")
-      .send({ query: "{ slow { value } fail }" });
-    slow.resolve(new Result());
-    await setImmediate();
-    expect(response.body).toMatchObject({
-      data: null,
-      errors: [{ path: ["fail"] }],
-    });
-    expect(child).not.toHaveBeenCalled();
-    if (limit) {
+    const { adjust, close, http } = await start(Queries, limit);
+    try {
+      const response = await http
+        .post("/graphql")
+        .send({ query: "{ slow { value } fail }" });
+      slow.resolve(new Result());
+      await setImmediate();
       expect(response.body).toMatchObject({
-        extensions: { cost: { requestedQueryCost: 4, actualQueryCost: 4 } },
+        data: null,
+        errors: [{ path: ["fail"] }],
       });
-      expect(cost).toHaveBeenCalledOnce();
-      expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-4]);
+      expect(child).not.toHaveBeenCalled();
+      if (limit) {
+        expect(response.body).toMatchObject({
+          extensions: { cost: { requestedQueryCost: 4, actualQueryCost: 4 } },
+        });
+        expect(cost).toHaveBeenCalledOnce();
+        expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-4]);
+      }
+    } finally {
+      await close();
     }
   },
 );
@@ -135,19 +148,23 @@ it("does not resolve or charge late children from a failed event during the next
     }
   }
 
-  const { adjust, http } = await start(Changes);
-  const response = await http
-    .post("/graphql")
-    .set("Accept", "text/event-stream")
-    .send({ query: "subscription { changes { check nested { value } } }" });
-  const cost = { requestedQueryCost: 4, actualQueryCost: 4 };
-  expect(sseEvents(response.text)).toMatchObject([
-    { errors: [{ path: ["changes", "check"] }], extensions: { cost } },
-    {
-      data: { changes: { check: 1, nested: { value: 2 } } },
-      extensions: { cost },
-    },
-  ]);
-  expect(lateValue).not.toHaveBeenCalled();
-  expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-4, -4]);
+  const { adjust, close, http } = await start(Changes);
+  try {
+    const response = await http
+      .post("/graphql")
+      .set("Accept", "text/event-stream")
+      .send({ query: "subscription { changes { check nested { value } } }" });
+    const cost = { requestedQueryCost: 4, actualQueryCost: 4 };
+    expect(sseEvents(response.text)).toMatchObject([
+      { errors: [{ path: ["changes", "check"] }], extensions: { cost } },
+      {
+        data: { changes: { check: 1, nested: { value: 2 } } },
+        extensions: { cost },
+      },
+    ]);
+    expect(lateValue).not.toHaveBeenCalled();
+    expect(adjust.mock.calls.map(([input]) => input.points)).toEqual([-4, -4]);
+  } finally {
+    await close();
+  }
 });

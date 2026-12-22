@@ -105,7 +105,7 @@ export function apiKeyTest(
 }
 
 /**
- * Returns test service and its mocked dependencies.
+ * Returns test service and its mocked dependencies for synchronous unit tests.
  * @param configuration - Authentication configuration used by the fixture.
  * @returns Test service and its mocked dependencies.
  */

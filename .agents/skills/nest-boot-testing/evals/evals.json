@@ -43,6 +43,17 @@
         "Distinguishes observable survivors from equivalent changes and invalid runs.",
         "Restores the original implementation, runs the focused suite again and leaves no mutant behind."
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "新写了一个引入 DatabaseModule、QueueModule、ScheduleModule 和 GraphQLModule 的模块，想在无 Redis 的内存 PGlite 下写集成测试验证 RLS 和任务入队，直接手写 new Service(em, repo) 还是用 TestingModule？怎么写才不会在启动时卡在 Redis 连接？",
+      "expected_output": "Wire the real module graph with Test.createTestingModule and PgliteDriver, override QueueManager and ScheduleRegistry while keeping @Job providers real, bind RLS forks on RequestContext, and close the container in finally.",
+      "files": [],
+      "expectations": [
+        "Selects nest-boot-testing and places the in-process PGlite suite under test/integration/*.spec.ts using Test.createTestingModule instead of manual new Service/Repository construction.",
+        "Overrides QueueManager and ScheduleRegistry to avoid Redis bootstrap hangs while keeping the @Job provider real for instanceof checks and spying on enqueue.",
+        "Binds RLS-scoped EntityManager forks onto RequestContext with moduleRef and closes the TestingModule in awaited teardown."
+      ]
     }
   ]
 }

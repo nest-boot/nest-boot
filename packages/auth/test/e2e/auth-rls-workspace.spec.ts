@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { EntityManager } from "@mikro-orm/core";
-import type { MikroORM } from "@mikro-orm/pglite";
 import { REQUEST, RequestContext } from "@nest-boot/request-context";
 import type { Request } from "express";
 
 import { ApiKeyAuthenticationService } from "../../src/api-key/services/api-key-authentication.service.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import {
   AuthMiddleware,
   Session,
@@ -13,26 +13,26 @@ import {
   User,
   Workspace,
   WorkspaceInvitation,
+  WorkspaceInvitationService,
   WorkspaceMember,
   WorkspaceMemberStatus,
   WorkspaceService,
 } from "../../src/index.js";
+import { stageIdentity } from "../fixtures/auth-context.fixture.js";
 import {
-  createTestAuthContext,
-  stageIdentity,
-} from "../fixtures/auth-context.fixture.js";
-import { createAuthRlsOrm } from "../fixtures/auth-rls.fixture.js";
-import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-import { createTestWorkspaceInvitationService } from "../fixtures/management-services.fixture.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
+  type AuthRlsFixture,
+  createAuthRlsFixture,
+} from "../fixtures/auth-rls.fixture.js";
 
 describe("Auth services and native workspace RLS boundaries", () => {
-  let orm: MikroORM;
+  let fixture: AuthRlsFixture;
+
   beforeAll(async () => {
-    orm = await createAuthRlsOrm();
+    fixture = await createAuthRlsFixture();
   });
+
   afterAll(async () => {
-    await orm?.close();
+    await fixture?.close();
   });
 
   describe("workspace policy boundaries", () => {
@@ -49,7 +49,7 @@ describe("Auth services and native workspace RLS boundaries", () => {
       userId = user.id,
       role = "authenticated",
     ) =>
-      orm.em.fork({
+      fixture.orm.em.fork({
         session: {
           role,
           variables: {
@@ -59,20 +59,9 @@ describe("Auth services and native workspace RLS boundaries", () => {
           },
         },
       });
-    const options = { features: { workspace: { enabled: true } } };
-    const workspaceServiceFor = (em: EntityManager) =>
-      new WorkspaceService(
-        testRepositories(em).workspace,
-        testRepositories(em).workspaceMember,
-        em,
-        options,
-        createTestAuthContext(em, options),
-      );
-    const invitationServiceFor = (em: EntityManager) =>
-      createTestWorkspaceInvitationService(em, options);
 
     beforeAll(async () => {
-      const admin = orm.em.fork();
+      const admin = fixture.orm.em.fork();
       user = admin.create(User, {
         name: "Policy user",
         email: "policy-user@example.test",
@@ -224,10 +213,11 @@ describe("Auth services and native workspace RLS boundaries", () => {
           foreignWorkspaceInvitation.id,
         ),
       ).toBe(0);
+      const service = fixture.module.get(WorkspaceInvitationService);
       await RequestContext.run(
         async () => {
           stageIdentity({ user });
-          const service = invitationServiceFor(em);
+          RequestContext.set(EntityManager, em);
           expect(
             (
               await service.getWorkspaceInvitation(
@@ -235,16 +225,18 @@ describe("Auth services and native workspace RLS boundaries", () => {
               )
             )?.id,
           ).toBe(foreignWorkspaceInvitation.id);
+          RequestContext.set(EntityManager, scoped("", ""));
           expect(
-            await invitationServiceFor(scoped("", "")).getWorkspaceInvitation(
-              foreignWorkspaceInvitation.id,
-            ),
+            await service.getWorkspaceInvitation(foreignWorkspaceInvitation.id),
           ).toBeNull();
+          RequestContext.set(
+            EntityManager,
+            scoped("", "00000000-0000-4000-8000-000999999999"),
+          );
           expect(
-            await invitationServiceFor(
-              scoped("", "00000000-0000-4000-8000-000999999999"),
-            ).getWorkspaceInvitation(foreignWorkspaceInvitation.id),
+            await service.getWorkspaceInvitation(foreignWorkspaceInvitation.id),
           ).toBeNull();
+          RequestContext.set(EntityManager, em);
           expect(
             (
               await service.getWorkspaceInvitationConnectionByUser(user, {
@@ -253,16 +245,21 @@ describe("Auth services and native workspace RLS boundaries", () => {
             ).edges.map(({ node }) => node.id),
           ).toContain(foreignWorkspaceInvitation.id);
           // Even an authorized service caller cannot override the database identity.
-          const hidden = await invitationServiceFor(
+          RequestContext.set(
+            EntityManager,
             scoped("", "00000000-0000-4000-8000-000999999999"),
-          ).getWorkspaceInvitationConnectionByUser(user, { first: 20 });
+          );
+          const hidden = await service.getWorkspaceInvitationConnectionByUser(
+            user,
+            { first: 20 },
+          );
           expect(hidden.edges).toEqual([]);
           expect(hidden.edges.length).toBe(0);
           expect(
             em.getSessionContext()?.variables?.["app.auth.workspace.id"],
           ).toBe("");
         },
-        { type: "test" },
+        { type: "test", moduleRef: fixture.moduleRef },
       );
     });
 
@@ -270,25 +267,23 @@ describe("Auth services and native workspace RLS boundaries", () => {
       const em = scoped("");
       const pendingUser = await em.findOneOrFail(User, user.id);
       pendingUser.name = "Unrelated pending change";
-      const context = new RequestContext({ type: "test" });
-      context.set(EntityManager, em);
-      const workspace = await RequestContext.run(async () => {
-        stageIdentity({ user: pendingUser });
-        createTestAuthContext(
-          undefined,
-          withAuthTestFeatures(options),
-        ).refresh();
-        const result = await workspaceServiceFor(em).createWorkspace(
-          pendingUser,
-          {
+      const authContext = fixture.module.get(AuthContextService);
+      const workspaceService = fixture.module.get(WorkspaceService);
+      const workspace = await RequestContext.run(
+        async () => {
+          RequestContext.set(EntityManager, em);
+          stageIdentity({ user: pendingUser });
+          authContext.refresh();
+          const result = await workspaceService.createWorkspace(pendingUser, {
             name: "Created via service",
             slug: "created-via-service",
-          },
-        );
-        expect(RequestContext.get(EntityManager)).toBe(em);
-        return result;
-      }, context);
-      const admin = orm.em.fork();
+          });
+          expect(RequestContext.get(EntityManager)).toBe(em);
+          return result;
+        },
+        { type: "test", moduleRef: fixture.moduleRef },
+      );
+      const admin = fixture.orm.em.fork();
       const owner = await admin.findOneOrFail(WorkspaceMember, {
         user: user.id,
         workspace: workspace.id,
@@ -311,23 +306,23 @@ describe("Auth services and native workspace RLS boundaries", () => {
         name: "Missing",
         email: "missing@example.test",
       });
+      const authContext = fixture.module.get(AuthContextService);
+      const workspaceService = fixture.module.get(WorkspaceService);
       await RequestContext.run(
         async () => {
+          RequestContext.set(EntityManager, em);
           stageIdentity({ user: missingUser });
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures(options),
-          ).refresh();
+          authContext.refresh();
           await expect(
-            workspaceServiceFor(em).createWorkspace(missingUser, {
+            workspaceService.createWorkspace(missingUser, {
               name,
               slug: "must-roll-back",
             }),
           ).rejects.toThrow(/foreign key/i);
         },
-        { type: "test" },
+        { type: "test", moduleRef: fixture.moduleRef },
       );
-      expect(await orm.em.fork().count(Workspace, { name })).toBe(0);
+      expect(await fixture.orm.em.fork().count(Workspace, { name })).toBe(0);
     });
 
     it("requires the authorized service to create workspaces", async () => {
@@ -365,7 +360,7 @@ describe("Auth services and native workspace RLS boundaries", () => {
     it.each(accessMatrix)(
       "$identity accessing $table in a $scope workspace respects read/write boundaries",
       async ({ identity, scope, table }) => {
-        const admin = orm.em.fork();
+        const admin = fixture.orm.em.fork();
         const targetWorkspace = admin.create(Workspace, {
           name: "Matrix target",
           slug: `matrix-${crypto.randomUUID().slice(0, 8)}`,
@@ -474,7 +469,7 @@ describe("Auth services and native workspace RLS boundaries", () => {
     );
 
     it("does not activate a deleted workspace on a new authenticated request", async () => {
-      const admin = orm.em.fork();
+      const admin = fixture.orm.em.fork();
       const workspace = admin.create(Workspace, {
         name: "Deleted before authentication",
         slug: "deleted-before-authentication",
@@ -486,42 +481,52 @@ describe("Auth services and native workspace RLS boundaries", () => {
       });
       await admin.persist([workspace, member]).flush();
       await admin.nativeDelete(Workspace, workspace.id);
-      const em = scoped(workspace.id, user.id, "anonymous");
-      const middleware = new AuthMiddleware(
-        withAuthTestFeatures({}),
-        {
-          getCurrentAuthenticatedSession: vi
-            .fn()
-            .mockResolvedValue({ user, session: new Session() }),
-        } as unknown as SessionService,
-        { validate: vi.fn() } as unknown as ApiKeyAuthenticationService,
-        createTestAuthContext(em, withAuthTestFeatures({})),
+      const initialEm = scoped(workspace.id, user.id, "anonymous");
+      const middleware = fixture.module.get(AuthMiddleware);
+      const sessionSpy = vi
+        .spyOn(
+          fixture.module.get(SessionService),
+          "getCurrentAuthenticatedSession",
+        )
+        .mockResolvedValue({ user, session: new Session() });
+      const keySpy = vi.spyOn(
+        fixture.module.get(ApiKeyAuthenticationService),
+        "validate",
       );
       const request = {
         headers: { "x-workspace": workspace.id },
       } as unknown as Request;
-      const context = new RequestContext({ type: "http" });
-      context.set(REQUEST, request);
-      await RequestContext.run(async () => {
-        const next = vi.fn();
-        await middleware.use(request, {} as never, next);
-        expect(next).toHaveBeenCalledExactlyOnceWith();
-        expect(RequestContext.get(Workspace)).toBeUndefined();
-        expect(
-          em.getSessionContext()?.variables?.["app.auth.workspace.id"],
-        ).toBe("");
-        await expect(
-          em.insert(WorkspaceMember, {
-            id: randomUUID(),
-            workspace: workspace.id,
-            name: "WorkspaceMember profile",
-          }),
-        ).rejects.toThrow(/row.level security/i);
-      }, context);
+      try {
+        await RequestContext.run(
+          async () => {
+            RequestContext.set(EntityManager, initialEm);
+            RequestContext.set(REQUEST, request);
+            const next = vi.fn();
+            await middleware.use(request, {} as never, next);
+            expect(next).toHaveBeenCalledExactlyOnceWith();
+            expect(RequestContext.get(Workspace)).toBeUndefined();
+            const em = RequestContext.getOrThrow(EntityManager);
+            expect(
+              em.getSessionContext()?.variables?.["app.auth.workspace.id"],
+            ).toBe("");
+            await expect(
+              em.insert(WorkspaceMember, {
+                id: randomUUID(),
+                workspace: workspace.id,
+                name: "WorkspaceMember profile",
+              }),
+            ).rejects.toThrow(/row.level security/i);
+          },
+          { type: "http", moduleRef: fixture.moduleRef },
+        );
+      } finally {
+        sessionSpy.mockRestore();
+        keySpy.mockRestore();
+      }
     });
 
     it("permanently deletes through the authorized service with scoped RLS and foreign-key cascades", async () => {
-      const admin = orm.em.fork();
+      const admin = fixture.orm.em.fork();
       const workspace = admin.create(Workspace, {
         name: "Permanent deletion",
         slug: "permanent-deletion",
@@ -540,16 +545,16 @@ describe("Auth services and native workspace RLS boundaries", () => {
       });
       await admin.persist([workspace, owner, invitation]).flush();
       const em = scoped(workspace.id);
+      const authContext = fixture.module.get(AuthContextService);
+      const workspaceService = fixture.module.get(WorkspaceService);
       const result = await RequestContext.run(
         async () => {
+          RequestContext.set(EntityManager, em);
           stageIdentity({ user, workspace, member: owner });
-          createTestAuthContext(
-            undefined,
-            withAuthTestFeatures(options),
-          ).refresh();
-          return await workspaceServiceFor(em).deleteWorkspace(workspace);
+          authContext.refresh();
+          return await workspaceService.deleteWorkspace(workspace);
         },
-        { type: "test" },
+        { type: "test", moduleRef: fixture.moduleRef },
       );
       expect(result.id).toBe(workspace.id);
       expect(await admin.count(Workspace, workspace.id)).toBe(0);
@@ -566,6 +571,7 @@ describe("Auth services and native workspace RLS boundaries", () => {
   });
 
   it("requires user-backed members with independent workspace-visible profiles", async () => {
+    const { orm } = fixture;
     const admin = orm.em.fork();
     const user = admin.create(User, {
       name: "Private user",

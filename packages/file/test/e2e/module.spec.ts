@@ -26,7 +26,7 @@ import {
 } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import { type INestApplication, Module } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 import { z } from "zod";
 
 import { STORAGE_TOKEN_META_KEY } from "../../src/file.constants.js";
@@ -125,6 +125,7 @@ class FeatureModule {}
 class AppModule {}
 
 describeIfS3Configured("FileModule - e2e", () => {
+  let moduleRef: TestingModule | undefined;
   let app: INestApplication;
   let storage: FileStorageService;
   let files: WorkspaceFileService;
@@ -163,45 +164,57 @@ describeIfS3Configured("FileModule - e2e", () => {
   beforeAll(async () => {
     await ensureBucketExists(client, getSetupBucket());
 
-    const module = await Test.createTestingModule({
+    moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
 
-    app = module.createNestApplication();
-    await app.init();
-    storage = app.get(FileStorageService);
-    files = app.get(WorkspaceFileService);
-    const orm = app.get(MikroORM);
-    await orm.em.execute("create role authenticated nologin");
-    await orm.em.execute("create role anonymous nologin");
-    await orm.schema.create();
-    await orm.em.execute(
-      "grant select, insert, update on all tables in schema public to authenticated",
-    );
-    em = orm.em.fork();
-    workspace = em.create(Workspace, { name: "Uploads" });
-    await em.flush();
-    await app.get(QueueManager).start(["server-upload", "file"]);
+    try {
+      app = moduleRef.createNestApplication();
+      await app.init();
+      storage = app.get(FileStorageService);
+      files = app.get(WorkspaceFileService);
+      const orm = app.get(MikroORM);
+      await orm.em.execute("create role authenticated nologin");
+      await orm.em.execute("create role anonymous nologin");
+      await orm.schema.create();
+      await orm.em.execute(
+        "grant select, insert, update on all tables in schema public to authenticated",
+      );
+      em = orm.em.fork();
+      workspace = em.create(Workspace, { name: "Uploads" });
+      await em.flush();
+      await app.get(QueueManager).start(["server-upload", "file"]);
+    } catch (error) {
+      const closing = (app as INestApplication | undefined) ?? moduleRef;
+      moduleRef = undefined;
+      await closing?.close();
+      throw error;
+    }
   });
 
   afterAll(async () => {
-    const { Contents } = await client.send(
-      new ListObjectsV2Command({
-        Bucket: getSetupBucket(),
-        Prefix: `${testRoot}/`,
-      }),
-    );
-    const keys = (Contents ?? []).flatMap(({ Key }) => (Key ? [{ Key }] : []));
-    if (keys.length) {
-      await client.send(
-        new DeleteObjectsCommand({
+    try {
+      const { Contents } = await client.send(
+        new ListObjectsV2Command({
           Bucket: getSetupBucket(),
-          Delete: { Objects: keys },
+          Prefix: `${testRoot}/`,
         }),
       );
+      const keys = (Contents ?? []).flatMap(({ Key }) =>
+        Key ? [{ Key }] : [],
+      );
+      if (keys.length) {
+        await client.send(
+          new DeleteObjectsCommand({
+            Bucket: getSetupBucket(),
+            Delete: { Objects: keys },
+          }),
+        );
+      }
+    } finally {
+      client.destroy();
+      await ((app as INestApplication | undefined) ?? moduleRef)?.close();
     }
-    client.destroy();
-    await app.close();
   }, 60_000);
 
   it("uploads from an application queue through WorkspaceFileService without an Auth request", async () => {

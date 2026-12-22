@@ -1,21 +1,31 @@
 import { EventEmitter } from "node:events";
 
-import type { EntityManager } from "@mikro-orm/core";
+import { EntityManager } from "@mikro-orm/core";
 import { User } from "@nest-boot/auth";
 import { OrderDirection } from "@nest-boot/graphql-connection";
-import type { BaseQueue, QueueManager } from "@nest-boot/queue";
+import { type BaseQueue, QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import { Logger } from "@nestjs/common";
+import { Test, type TestingModule } from "@nestjs/testing";
 import type { Job as BullmqJob } from "bullmq";
 
-import { createAuthServices } from "../../test/auth.fixture.js";
-import { testRepositories } from "../../test/fixtures/repositories.fixture.js";
+import { MockAuthModule } from "../../test/auth.fixture.js";
 import { CleanupJob } from "../jobs/cleanup.job.js";
 import { SyncJob } from "../jobs/sync.job.js";
+import { JobRepository } from "../repositories/job.repository.js";
 import { JobService } from "./job.service.js";
-import type { JobVisibilityService } from "./job-visibility.service.js";
+import { JobVisibilityService } from "./job-visibility.service.js";
 
-afterEach(() => vi.restoreAllMocks());
+const modules = new Set<TestingModule>();
+
+afterEach(async () => {
+  vi.restoreAllMocks();
+  const active = [...modules];
+  modules.clear();
+  await Promise.all(
+    active.map((moduleRef) => moduleRef.close().catch(() => undefined)),
+  );
+});
 
 /**
  * Creates a queue identity without opening Redis connections.
@@ -37,7 +47,7 @@ function source(name: string) {
  * @param workspaceEnabled - Whether Auth provides workspace services.
  * @returns Service and snapshot submission mock.
  */
-function createService(
+async function createService(
   sources: ReturnType<typeof source>[],
   workspaceEnabled = true,
 ) {
@@ -52,30 +62,43 @@ function createService(
       .fn<(...args: unknown[]) => Promise<void>>()
       .mockResolvedValue(undefined),
   };
-  const auth = createAuthServices();
-  const service = new JobService(
-    testRepositories({}).job,
-    {} as EntityManager,
-    Object.assign(new SyncJob(), { queue: internal, add }),
-    Object.assign(new CleanupJob(), { upsertJobScheduler }),
-    manager as unknown as QueueManager,
-    auth.users,
-    workspaceEnabled ? auth.workspaces : null,
-    { pairs: [] } as unknown as JobVisibilityService,
-  );
+  const moduleRef = await Test.createTestingModule({
+    imports: [
+      MockAuthModule.forRoot({
+        features: { workspace: { enabled: workspaceEnabled } },
+      }),
+    ],
+    providers: [
+      JobService,
+      { provide: JobRepository, useValue: {} },
+      { provide: EntityManager, useValue: {} },
+      {
+        provide: SyncJob,
+        useValue: Object.assign(new SyncJob(), { queue: internal, add }),
+      },
+      {
+        provide: CleanupJob,
+        useValue: Object.assign(new CleanupJob(), { upsertJobScheduler }),
+      },
+      { provide: QueueManager, useValue: manager },
+      { provide: JobVisibilityService, useValue: { pairs: [] } },
+    ],
+  }).compile();
+  modules.add(moduleRef);
   return {
     add,
     upsertJobScheduler,
-    service,
+    service: moduleRef.get(JobService),
     manager,
     internal,
+    moduleRef,
   };
 }
 
 it("subscribes to existing business readers and skips its own queue", async () => {
   const email = source("email");
   const reports = source("reports");
-  const { service, internal, upsertJobScheduler } = createService([
+  const { service, internal, upsertJobScheduler } = await createService([
     email,
     reports,
   ]);
@@ -110,7 +133,7 @@ it.each([
   "preserves $event metadata when the original Redis job is gone",
   async ({ event, args, expected }) => {
     const email = source("email");
-    const { service, add } = createService([email]);
+    const { service, add } = await createService([email]);
     await service.onModuleInit();
     try {
       email.queueEvents.emit(event, { jobId: "42", ...args }, "2000-3");
@@ -150,7 +173,7 @@ it.each(["waiting", "progress"])(
       finishedOn: undefined,
       getState: () => Promise.resolve("active"),
     } as unknown as BullmqJob);
-    const { service, add } = createService([email]);
+    const { service, add } = await createService([email]);
     await service.onModuleInit();
     try {
       email.queueEvents.emit(event, { jobId: "42", data: 80 }, "2000-3");
@@ -186,7 +209,7 @@ it("logs a failed snapshot submission and continues forwarding later events", as
     .spyOn(Logger.prototype, "error")
     .mockImplementation(() => undefined);
   const email = source("email");
-  const { service, add } = createService([email]);
+  const { service, add } = await createService([email]);
   add.mockRejectedValueOnce(new Error("Redis submission failed"));
   await service.onModuleInit();
   try {
@@ -209,7 +232,7 @@ it("logs a failed snapshot submission and continues forwarding later events", as
 
 it("drains source Workers and pending events before stopping the Job Worker", async () => {
   const email = source("email");
-  const { service, add, manager } = createService([email]);
+  const { service, add, manager } = await createService([email]);
   let finishSubmission!: () => void;
   add.mockReturnValue(
     new Promise<void>((resolve) => {
@@ -244,7 +267,7 @@ it("drains source Workers and pending events before stopping the Job Worker", as
 
 it("detaches history listeners and stops the Job Worker even if a source Worker fails to close", async () => {
   const email = source("email");
-  const { service, manager } = createService([email]);
+  const { service, manager } = await createService([email]);
   await service.onModuleInit();
   const failure = new Error("Worker shutdown failed");
   manager.stop.mockRejectedValueOnce(failure);
@@ -256,7 +279,7 @@ it("detaches history listeners and stops the Job Worker even if a source Worker 
 });
 
 it("rejects unsupported ordering from direct service callers", async () => {
-  const { service } = createService([]);
+  const { service } = await createService([]);
   const context = new RequestContext({ type: "http" });
   context.set(User, Object.assign(new User(), { id: "alice" }));
   await expect(
@@ -272,7 +295,7 @@ it("rejects unsupported ordering from direct service callers", async () => {
 });
 
 it("denies system job reads to an administrator without a session", async () => {
-  const { service } = createService([]);
+  const { service } = await createService([]);
   const context = new RequestContext({ type: "http" });
   context.set(
     User,
@@ -289,7 +312,7 @@ it("denies system job reads to an administrator without a session", async () => 
 });
 
 it("denies workspace queries when Auth workspace services are disabled", async () => {
-  const { service } = createService([], false);
+  const { service } = await createService([], false);
   await expect(service.getWorkspaceJob("ignored")).rejects.toThrow(
     "An authorized current workspace is required.",
   );

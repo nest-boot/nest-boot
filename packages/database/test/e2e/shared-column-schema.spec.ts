@@ -91,89 +91,94 @@ describe.each([
           }),
         ],
       }).compile();
-      const orm = app.get<SqlORM>(MikroORM);
       try {
-        await orm.em.execute(`do $$ begin create role authenticated nologin;
+        const orm = app.get<SqlORM>(MikroORM);
+        try {
+          await orm.em.execute(`do $$ begin create role authenticated nologin;
           exception when duplicate_object or unique_violation then null; end $$;`);
-        await orm.schema.create();
-        expect(
-          await orm.em.execute(
-            "select pg_get_serial_sequence(?, 'id') as sequence",
-            [schema + ".organization"],
-          ),
-        ).toEqual([{ sequence: null }]);
-        expect(orm.schema instanceof PgliteSchemaGenerator).toBe(
-          driver !== PostgreSqlDriver,
-        );
-        const table = orm.schema.getTargetSchema().getTable(schema + ".task");
-        assert.isDefined(table);
-        expect(table.getColumn("org_id")).toMatchObject({
-          comment: "Organization",
-          default: expect.stringContaining("::bigint"),
-          nullable: false,
-        });
-        expect(table.getColumn("department_id")).toMatchObject({
-          comment: "Department",
-          nullable: false,
-        });
-        expect(table.getColumn("backup_id")).toMatchObject({
-          comment: "Backup",
-          nullable: true,
-        });
-        expect(table.getColumn("external_org_id")?.comment).toBe(
-          "Independent key",
-        );
-        expect(
-          await orm.em.execute(
-            `select attname, col_description(attrelid, attnum) as description, atthasdef
+          await orm.schema.create();
+          expect(
+            await orm.em.execute(
+              "select pg_get_serial_sequence(?, 'id') as sequence",
+              [schema + ".organization"],
+            ),
+          ).toEqual([{ sequence: null }]);
+          expect(orm.schema instanceof PgliteSchemaGenerator).toBe(
+            driver !== PostgreSqlDriver,
+          );
+          const table = orm.schema.getTargetSchema().getTable(schema + ".task");
+          assert.isDefined(table);
+          expect(table.getColumn("org_id")).toMatchObject({
+            comment: "Organization",
+            default: expect.stringContaining("::bigint"),
+            nullable: false,
+          });
+          expect(table.getColumn("department_id")).toMatchObject({
+            comment: "Department",
+            nullable: false,
+          });
+          expect(table.getColumn("backup_id")).toMatchObject({
+            comment: "Backup",
+            nullable: true,
+          });
+          expect(table.getColumn("external_org_id")?.comment).toBe(
+            "Independent key",
+          );
+          expect(
+            await orm.em.execute(
+              `select attname, col_description(attrelid, attnum) as description, atthasdef
            from pg_attribute where attrelid = ?::regclass and attname in ('org_id', 'department_id', 'backup_id')
            order by attname`,
-            [schema + ".task"],
-          ),
-        ).toEqual([
-          { attname: "backup_id", description: "Backup", atthasdef: false },
-          {
-            attname: "department_id",
-            description: "Department",
-            atthasdef: false,
-          },
-          { attname: "org_id", description: "Organization", atthasdef: true },
-        ]);
-        expect(
-          await orm.schema.getUpdateSchemaSQL({ schema, wrap: false }),
-        ).toBe("");
-        expect(
-          await orm.em.execute(
-            "select trigger_name from information_schema.triggers where trigger_schema = ? and trigger_name = 'set_org'",
-            [schema],
-          ),
-        ).toEqual([]);
+              [schema + ".task"],
+            ),
+          ).toEqual([
+            { attname: "backup_id", description: "Backup", atthasdef: false },
+            {
+              attname: "department_id",
+              description: "Department",
+              atthasdef: false,
+            },
+            { attname: "org_id", description: "Organization", atthasdef: true },
+          ]);
+          expect(
+            await orm.schema.getUpdateSchemaSQL({ schema, wrap: false }),
+          ).toBe("");
+          expect(
+            await orm.em.execute(
+              "select trigger_name from information_schema.triggers where trigger_schema = ? and trigger_name = 'set_org'",
+              [schema],
+            ),
+          ).toEqual([]);
 
-        const em = orm.em.fork();
-        const org = em.create(Organization, {});
-        const department = em.create(Department, { org });
-        await em.flush();
-        await em.execute(`grant usage on schema "${schema}" to authenticated`);
-        await em.execute(
-          `grant select, insert on "${schema}".task to authenticated`,
-        );
-        const scoped = em.fork({
-          session: {
-            role: "authenticated",
-            variables: { "app.tenant.id": org.id },
-          },
-        });
-        const task = scoped.create(Task, { department: department.id });
-        await scoped.flush();
-        expect(task.org.id).toBe(org.id);
-        await expect(
-          scoped.execute(
-            `insert into "${schema}".task (id, org_id, department_id) values (?, null, ?)`,
-            [randomUUID(), department.id],
-          ),
-        ).rejects.toMatchObject({ code: "42501" });
+          const em = orm.em.fork();
+          const org = em.create(Organization, {});
+          const department = em.create(Department, { org });
+          await em.flush();
+          await em.execute(
+            `grant usage on schema "${schema}" to authenticated`,
+          );
+          await em.execute(
+            `grant select, insert on "${schema}".task to authenticated`,
+          );
+          const scoped = em.fork({
+            session: {
+              role: "authenticated",
+              variables: { "app.tenant.id": org.id },
+            },
+          });
+          const task = scoped.create(Task, { department: department.id });
+          await scoped.flush();
+          expect(task.org.id).toBe(org.id);
+          await expect(
+            scoped.execute(
+              `insert into "${schema}".task (id, org_id, department_id) values (?, null, ?)`,
+              [randomUUID(), department.id],
+            ),
+          ).rejects.toMatchObject({ code: "42501" });
+        } finally {
+          await orm.em.execute(`drop schema if exists "${schema}" cascade`);
+        }
       } finally {
-        await orm.em.execute(`drop schema if exists "${schema}" cascade`);
         await app.close();
       }
     },

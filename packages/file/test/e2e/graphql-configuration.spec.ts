@@ -14,16 +14,19 @@ import {
   Query,
   Resolver,
 } from "@nest-boot/graphql";
+import { QueueManager } from "@nest-boot/queue";
+import { ScheduleRegistry } from "@nest-boot/schedule";
 import {
   type CanActivate,
   type ExecutionContext,
   ForbiddenException,
+  type INestApplication,
   Injectable,
   Module,
   SetMetadata,
 } from "@nestjs/common";
 import { APP_GUARD, Reflector } from "@nestjs/core";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModuleBuilder } from "@nestjs/testing";
 import { isEnumType } from "graphql";
 import request from "supertest";
 
@@ -78,6 +81,20 @@ class HealthQueryResolver {
   }
 }
 
+/**
+ * Disables Redis-backed queue and schedule bootstrap for in-memory GraphQL tests.
+ * @param builder - Nest testing module builder.
+ * @returns Compiled testing module.
+ */
+function compileWithoutRedis(builder: TestingModuleBuilder) {
+  return builder
+    .overrideProvider(QueueManager)
+    .useValue({ getQueues: () => [], waitForStop: () => Promise.resolve() })
+    .overrideProvider(ScheduleRegistry)
+    .useValue({ get: () => undefined })
+    .compile();
+}
+
 describe("FileModule GraphQL registration", () => {
   it("registers file attachments without injecting fields into domain objects", async () => {
     @Entity()
@@ -108,27 +125,29 @@ describe("FileModule GraphQL registration", () => {
       }
     }
 
-    const module = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        AuthModule.forRoot({ features: { workspace: { enabled: true } } }),
-        FileModule.forRoot(testStorage),
-        DatabaseModule.forFeature({
-          entities: [InternalNote, PublicNote, PersonalDraft],
-        }),
-        FileModule.forFeature([PublicNoteCover, PersonalDraftFile]),
-        GraphQLModule.forRoot({
-          autoSchemaFile: true,
-          graphiql: false,
-        }),
-      ],
-      providers: [NoteResolver],
-    })
-      .overrideProvider(AuthGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
-    const app = module.createNestApplication();
+    const module = await compileWithoutRedis(
+      Test.createTestingModule({
+        imports: [
+          FileTestModule,
+          AuthModule.forRoot({ features: { workspace: { enabled: true } } }),
+          FileModule.forRoot(testStorage),
+          DatabaseModule.forFeature({
+            entities: [InternalNote, PublicNote, PersonalDraft],
+          }),
+          FileModule.forFeature([PublicNoteCover, PersonalDraftFile]),
+          GraphQLModule.forRoot({
+            autoSchemaFile: true,
+            graphiql: false,
+          }),
+        ],
+        providers: [NoteResolver],
+      })
+        .overrideProvider(AuthGuard)
+        .useValue({ canActivate: () => true }),
+    );
+    let app: INestApplication | undefined;
     try {
+      app = module.createNestApplication();
       await app.init();
       expect(module.get(FileRepository)).toBeInstanceOf(FileRepository);
       expect(module.get(UserFileRepository)).toBeInstanceOf(UserFileRepository);
@@ -190,7 +209,7 @@ describe("FileModule GraphQL registration", () => {
         expect.arrayContaining([{ name: "file" }, { name: "files" }]),
       );
     } finally {
-      await app.close();
+      await (app?.close() ?? module.close());
     }
   });
 
@@ -200,32 +219,35 @@ describe("FileModule GraphQL registration", () => {
 
     @Entity()
     class StorageNoteFile extends mixinUserFile(BaseEntity) {}
-    const directRef = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        AuthModule.forRoot(),
-        FileModule.forRoot({
-          s3: {
-            accessKeyId: "access-key",
-            bucket: "test-bucket",
-            endpointUrl: "http://localhost:9000",
-            forcePathStyle: true,
-            region: "us-east-1",
-            secretAccessKey: "secret-key",
-          },
-        }),
-        DatabaseModule.forFeature({ entities: [StorageNote] }),
-        FileModule.forFeature([StorageNoteFile]),
-        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
-      ],
-      providers: [
-        HealthQueryResolver,
-        { provide: APP_GUARD, useClass: UploadMetaGuard },
-      ],
-    }).compile();
-    const directApp = directRef.createNestApplication();
-    directApp.useLogger(false);
+    const directRef = await compileWithoutRedis(
+      Test.createTestingModule({
+        imports: [
+          FileTestModule,
+          AuthModule.forRoot(),
+          FileModule.forRoot({
+            s3: {
+              accessKeyId: "access-key",
+              bucket: "test-bucket",
+              endpointUrl: "http://localhost:9000",
+              forcePathStyle: true,
+              region: "us-east-1",
+              secretAccessKey: "secret-key",
+            },
+          }),
+          DatabaseModule.forFeature({ entities: [StorageNote] }),
+          FileModule.forFeature([StorageNoteFile]),
+          GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+        ],
+        providers: [
+          HealthQueryResolver,
+          { provide: APP_GUARD, useClass: UploadMetaGuard },
+        ],
+      }),
+    );
+    let directApp: INestApplication | undefined;
     try {
+      directApp = directRef.createNestApplication();
+      directApp.useLogger(false);
       await directApp.init();
       expect(directRef.get(FileStorageService)).toBeInstanceOf(
         FileStorageService,
@@ -254,7 +276,7 @@ describe("FileModule GraphQL registration", () => {
         .expect(200);
       expect(blocked.body.errors?.[0]?.message).toBe("Upload guard blocked");
     } finally {
-      await directApp.close();
+      await (directApp?.close() ?? directRef.close());
     }
   });
 
@@ -286,21 +308,24 @@ describe("FileModule GraphQL registration", () => {
       }
     }
 
-    const scopedRef = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        AuthModule.forRoot(),
-        FileModule.forRoot(testStorage),
-        DatabaseModule.forFeature({
-          entities: [DisabledWorkspaceNote, EnabledUserNote],
-        }),
-        FileModule.forFeature([EnabledUserNoteFile]),
-        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
-      ],
-      providers: [MixedScopeResolver],
-    }).compile();
-    const scopedApp = scopedRef.createNestApplication();
+    const scopedRef = await compileWithoutRedis(
+      Test.createTestingModule({
+        imports: [
+          FileTestModule,
+          AuthModule.forRoot(),
+          FileModule.forRoot(testStorage),
+          DatabaseModule.forFeature({
+            entities: [DisabledWorkspaceNote, EnabledUserNote],
+          }),
+          FileModule.forFeature([EnabledUserNoteFile]),
+          GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+        ],
+        providers: [MixedScopeResolver],
+      }),
+    );
+    let scopedApp: INestApplication | undefined;
     try {
+      scopedApp = scopedRef.createNestApplication();
       await scopedApp.init();
       expect(scopedRef.get(UserFileRepository)).toBeInstanceOf(
         UserFileRepository,
@@ -330,26 +355,29 @@ describe("FileModule GraphQL registration", () => {
       expect(userNoteFields.files).toBeUndefined();
       expect(workspaceNoteFields.files).toBeUndefined();
     } finally {
-      await scopedApp.close();
+      await (scopedApp?.close() ?? scopedRef.close());
     }
   });
 
   it("mounts temporary upload without enabling user or workspace file GraphQL APIs", async () => {
-    const standaloneRef = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        AuthModule.forRoot(),
-        FileModule.forRoot({
-          ...testStorage,
-          fileRedirectController: undefined,
-          temporaryFileUploadResolver: undefined,
-        }),
-        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
-      ],
-      providers: [HealthQueryResolver],
-    }).compile();
-    const standaloneApp = standaloneRef.createNestApplication();
+    const standaloneRef = await compileWithoutRedis(
+      Test.createTestingModule({
+        imports: [
+          FileTestModule,
+          AuthModule.forRoot(),
+          FileModule.forRoot({
+            ...testStorage,
+            fileRedirectController: undefined,
+            temporaryFileUploadResolver: undefined,
+          }),
+          GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
+        ],
+        providers: [HealthQueryResolver],
+      }),
+    );
+    let standaloneApp: INestApplication | undefined;
     try {
+      standaloneApp = standaloneRef.createNestApplication();
       await standaloneApp.init();
       const schema = standaloneRef.get(GraphQLSchemaHost).schema;
       expect(
@@ -365,7 +393,7 @@ describe("FileModule GraphQL registration", () => {
       expect(schema.getType("UserFile")).toBeUndefined();
       expect(schema.getType("WorkspaceFile")).toBeUndefined();
     } finally {
-      await standaloneApp.close();
+      await (standaloneApp?.close() ?? standaloneRef.close());
     }
   });
 
@@ -395,21 +423,24 @@ describe("FileModule GraphQL registration", () => {
     })
     class UploadModule {}
 
-    const decoratedRef = await Test.createTestingModule({
-      imports: [
-        FileTestModule,
-        AuthModule.forRoot(),
-        UploadModule,
-        GraphQLModule.forRoot({
-          autoSchemaFile: true,
-          graphiql: false,
-        }),
-      ],
-      providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],
-    }).compile();
-    const decoratedApp = decoratedRef.createNestApplication();
-    decoratedApp.useLogger(false);
+    const decoratedRef = await compileWithoutRedis(
+      Test.createTestingModule({
+        imports: [
+          FileTestModule,
+          AuthModule.forRoot(),
+          UploadModule,
+          GraphQLModule.forRoot({
+            autoSchemaFile: true,
+            graphiql: false,
+          }),
+        ],
+        providers: [{ provide: APP_GUARD, useClass: UploadMetaGuard }],
+      }),
+    );
+    let decoratedApp: INestApplication | undefined;
     try {
+      decoratedApp = decoratedRef.createNestApplication();
+      decoratedApp.useLogger(false);
       await decoratedApp.init();
       const allowed = await request(decoratedApp.getHttpServer())
         .post("/graphql")
@@ -455,7 +486,7 @@ describe("FileModule GraphQL registration", () => {
         ]),
       );
     } finally {
-      await decoratedApp.close();
+      await (decoratedApp?.close() ?? decoratedRef.close());
     }
   });
 });

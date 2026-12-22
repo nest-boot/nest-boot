@@ -14,14 +14,14 @@ import { WorkspaceMemberMutationService } from "../../src/workspace/services/wor
 import { testRepositories } from "./repositories.fixture.js";
 
 /**
- *
- * @param em - Manager for the test session.
+ * Constructs AdminUserService with mocked repositories for synchronous unit tests.
+ * @param em - Mock manager for the unit test session.
  * @param options - Authentication feature configuration.
  * @param hash - Credential hasher.
  * @param deletion - User deletion collaborator.
  * @param context - Current authentication context.
  * @param sessions - Optional session service.
- * @returns The service with its persistence dependencies.
+ * @returns The service with its mocked persistence dependencies.
  */
 export function createTestAdminUserService(
   em: EntityManager,
@@ -56,11 +56,11 @@ export function createTestAdminUserService(
   );
 }
 /**
- *
- * @param em - Manager for the test session.
+ * Constructs WorkspaceMemberService with mocked repositories for synchronous unit tests.
+ * @param em - Mock manager for the unit test session.
  * @param options - Authentication feature configuration.
  * @param context - Current authentication context.
- * @returns The service with its persistence dependencies.
+ * @returns The service with its mocked persistence dependencies.
  */
 export function createTestWorkspaceMemberService(
   em: EntityManager,
@@ -84,10 +84,10 @@ export function createTestWorkspaceMemberService(
   );
 }
 /**
- *
- * @param em - Manager for the test session.
+ * Constructs WorkspaceInvitationService with mocked repositories for synchronous unit tests.
+ * @param em - Mock manager for the unit test session.
  * @param options - Authentication feature configuration.
- * @returns The service with its persistence dependencies.
+ * @returns The service with its mocked persistence dependencies.
  */
 export function createTestWorkspaceInvitationService(
   em: EntityManager,

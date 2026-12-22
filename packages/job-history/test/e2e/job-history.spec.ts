@@ -26,7 +26,7 @@ import { CleanupJob } from "../../src/jobs/cleanup.job.js";
 import { SyncJob } from "../../src/jobs/sync.job.js";
 import { SyncProcessor } from "../../src/processors/sync.processor.js";
 import { JobQueue } from "../../src/queues/job.queue.js";
-import { MockAuthModule, mockAuthService } from "../auth.fixture.js";
+import { MockAuthModule } from "../auth.fixture.js";
 import { createRedisFixture } from "../redis.fixture.js";
 
 @Queue("reports")
@@ -80,7 +80,6 @@ describe("Redis QueueEvents and Job history", () => {
     })
       .overrideModule(AuthModule)
       .useModule(MockAuthModule)
-      .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
       .overrideProvider(JobQueue)
@@ -108,7 +107,6 @@ describe("Redis QueueEvents and Job history", () => {
     })
       .overrideModule(AuthModule)
       .useModule(MockAuthModule)
-      .useMocker(mockAuthService)
       .overrideGuard(AuthGuard)
       .useValue({ canActivate: () => true })
       .overrideProvider(JobQueue)

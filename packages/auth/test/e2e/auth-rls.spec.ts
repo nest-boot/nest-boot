@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import { EntityManager } from "@mikro-orm/core";
-import type { MikroORM } from "@mikro-orm/pglite";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
+import type { MikroORM as PgliteORM } from "@mikro-orm/pglite";
 import { REQUEST, RequestContext, RESPONSE } from "@nest-boot/request-context";
 import { ForbiddenException } from "@nestjs/common";
+import { ModuleRef } from "@nestjs/core";
+import type { betterAuth } from "better-auth";
 import type { Request } from "express";
 
-import { createConfigStub } from "../../../config/test/fixtures/create-config-stub.mjs";
+import { AdminUserService } from "../../src/admin/services/admin-user.service.js";
 import { UserApiKey } from "../../src/api-key/entities/user-api-key.entity.js";
 import { mikroOrmAdapter } from "../../src/core/adapters/utils/mikro-orm-adapter.util.js";
-import { UserDeletionService } from "../../src/core/services/user-deletion.service.js";
-import { createAuthInstance } from "../../src/core/utils/create-auth-instance.util.js";
-import { resolveAuthModuleOptions } from "../../src/core/utils/resolve-auth-module-options.util.js";
+import { AUTH_TOKEN } from "../../src/core/constants/auth.constants.js";
+import { AuthContextService } from "../../src/core/services/auth-context.service.js";
 import {
   Account,
   AuthMiddleware,
@@ -26,22 +27,22 @@ import {
   Workspace,
   WorkspaceService,
 } from "../../src/index.js";
+import { stageIdentity } from "../fixtures/auth-context.fixture.js";
 import {
-  createTestAuthContext,
-  stageIdentity,
-} from "../fixtures/auth-context.fixture.js";
-import { createAuthRlsOrm } from "../fixtures/auth-rls.fixture.js";
+  type AuthRlsFixture,
+  createAuthRlsFixture,
+} from "../fixtures/auth-rls.fixture.js";
 import { withAuthTestFeatures } from "../fixtures/enabled-auth-features.fixture.js";
-import { createTestAdminUserService } from "../fixtures/management-services.fixture.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 describe("Auth services and native RLS boundaries", () => {
-  let orm: MikroORM;
+  let fixture: AuthRlsFixture;
+
   beforeAll(async () => {
-    orm = await createAuthRlsOrm();
+    fixture = await createAuthRlsFixture();
   });
+
   afterAll(async () => {
-    await orm?.close();
+    await fixture?.close();
   });
 
   it("binds self-service to a newly signed-in session instead of stale request cookies", async () => {
@@ -59,161 +60,155 @@ describe("Auth services and native RLS boundaries", () => {
         },
       },
     });
-    const admin = orm.em.fork();
-    const backend = createAuthInstance(
-      resolveAuthModuleOptions(options, createConfigStub({})),
-      orm,
-      { sendMail: vi.fn() } as never,
-      {} as never,
-      new UserDeletionService(testRepositories(admin).user, admin),
-      createTestAuthContext(orm.em, options),
-    );
-    const firstEmail = `${randomUUID()}@example.test`;
-    const secondEmail = `${randomUUID()}@example.test`;
-    const first = await backend.api.signUpEmail({
-      body: {
-        email: firstEmail,
-        name: "First user",
-        password: "first-password",
-      },
-      returnHeaders: true,
-    });
-    const second = await backend.api.signUpEmail({
-      body: {
-        email: secondEmail,
-        name: "Second user",
-        password: "second-password",
-      },
-    });
-    assert(first.response.token);
-    const cookie = first.headers
-      .getSetCookie()
-      .map((value) => value.split(";")[0])
-      .concat([
-        "better-auth.session_data.0=stale",
-        "better-auth.session_data.1=stale",
-      ])
-      .join("; ");
-    const firstUser = await admin.findOneOrFail(User, first.response.user.id);
-    const firstSession = await admin.findOneOrFail(Session, {
-      token: first.response.token,
-    });
-    const em = orm.em.fork();
-    const authContext = createTestAuthContext(em, options);
-    const sessions = new SessionService(
-      testRepositories(em).session,
-      testRepositories(em).user,
-      backend,
-      em,
-      authContext,
-    );
-    const middleware = new AuthMiddleware(
-      options,
-      sessions,
-      {} as never,
-      authContext,
-    );
-    const service = new AuthService(
-      backend,
-      authContext,
-      {} as never,
-      sessions,
-    );
-    const request = {
-      headers: {
-        cookie,
-        origin: options.baseURL,
-        authorization: "Bearer unrelated-api-key",
-      },
-    };
-    const publishedIdentities: (string | null)[] = [];
-    const publishedCookies: string[] = [];
-    const context = new RequestContext({ type: "http" });
-    context.set(REQUEST, request);
-    context.set(RESPONSE, {
-      appendHeader: (_name: string, value: string) => {
-        publishedIdentities.push(RequestContext.get(User)?.id ?? null);
-        publishedCookies.push(value);
-      },
-    });
-    try {
-      await RequestContext.run(async () => {
-        RequestContext.set(EntityManager, em);
-        await middleware.use(request as Request, {} as never, (error) => {
-          if (error) {
-            throw error;
-          }
-        });
-        expect(RequestContext.get(User)?.id).toBe(firstUser.id);
-        const signedIn = await service.signInEntity({
+    const admin = fixture.orm.em.fork();
+    await fixture.withModule(options, async (childModule) => {
+      const backend =
+        childModule.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
+      const sessions = childModule.get(SessionService);
+      const middleware = childModule.get(AuthMiddleware);
+      const service = childModule.get(AuthService);
+      const childOrm = childModule.get(MikroORM);
+
+      const firstEmail = `${randomUUID()}@example.test`;
+      const secondEmail = `${randomUUID()}@example.test`;
+      const first = await backend.api.signUpEmail({
+        body: {
+          email: firstEmail,
+          name: "First user",
+          password: "first-password",
+        },
+        returnHeaders: true,
+      });
+      const second = await backend.api.signUpEmail({
+        body: {
           email: secondEmail,
+          name: "Second user",
           password: "second-password",
-        });
-        expect(signedIn.user.id).toBe(second.user.id);
-        expect(publishedIdentities.length).toBeGreaterThan(0);
-        expect(publishedIdentities.every((id) => id === second.user.id)).toBe(
-          true,
+        },
+      });
+      assert(first.response.token);
+      const cookie = first.headers
+        .getSetCookie()
+        .map((value) => value.split(";")[0])
+        .concat([
+          "better-auth.session_data.0=stale",
+          "better-auth.session_data.1=stale",
+        ])
+        .join("; ");
+      const firstUser = await admin.findOneOrFail(User, first.response.user.id);
+      const firstSession = await admin.findOneOrFail(Session, {
+        token: first.response.token,
+      });
+      const em = childOrm.em.fork();
+      const request = {
+        headers: {
+          cookie,
+          origin: options.baseURL,
+          authorization: "Bearer unrelated-api-key",
+        },
+      };
+      const publishedIdentities: (string | null)[] = [];
+      const publishedCookies: string[] = [];
+      try {
+        await RequestContext.run(
+          async () => {
+            RequestContext.set(EntityManager, em);
+            RequestContext.set(REQUEST, request);
+            RequestContext.set(RESPONSE, {
+              appendHeader: (_name: string, value: string) => {
+                publishedIdentities.push(RequestContext.get(User)?.id ?? null);
+                publishedCookies.push(value);
+              },
+            });
+            await middleware.use(request as Request, {} as never, (error) => {
+              if (error) {
+                throw error;
+              }
+            });
+            expect(RequestContext.get(User)?.id).toBe(firstUser.id);
+            const signedIn = await service.signInEntity({
+              email: secondEmail,
+              password: "second-password",
+            });
+            expect(signedIn.user.id).toBe(second.user.id);
+            expect(publishedIdentities.length).toBeGreaterThan(0);
+            expect(
+              publishedIdentities.every((id) => id === second.user.id),
+            ).toBe(true);
+            const projected = await backend.api.getSession({
+              headers: await sessions.getCurrentSessionHeaders(),
+              returnHeaders: true,
+            });
+            expect(projected.response?.user.id).toBe(second.user.id);
+            await expect(
+              service.verifyCurrentUserPassword("second-password"),
+            ).resolves.toBe(true);
+            publishedCookies.length = 0;
+            await expect(
+              service.updateCurrentUser({ name: "Updated second user" }),
+            ).resolves.toBe(true);
+            expect(publishedCookies).toEqual(
+              expect.arrayContaining([
+                expect.stringMatching(
+                  /^better-auth\.session_data\.0=;.*Max-Age=0/,
+                ),
+                expect.stringMatching(
+                  /^better-auth\.session_data\.1=;.*Max-Age=0/,
+                ),
+              ]),
+            );
+            expect(
+              (
+                await admin.findOneOrFail(User, second.user.id, {
+                  refresh: true,
+                })
+              ).name,
+            ).toBe("Updated second user");
+            expect(
+              (await admin.findOneOrFail(User, firstUser.id, { refresh: true }))
+                .name,
+            ).toBe("First user");
+            const listed = await sessions.listCurrentUserSessions();
+            expect(listed.length).toBeGreaterThan(0);
+            expect(
+              listed.every((session) => session.user.id === second.user.id),
+            ).toBe(true);
+            await expect(sessions.revokeCurrentUserSessions()).resolves.toBe(
+              true,
+            );
+            expect(RequestContext.get(Session)).toBeUndefined();
+            expect(await admin.count(Session, { id: firstSession.id })).toBe(1);
+            expect(await admin.count(Session, { user: second.user.id })).toBe(
+              0,
+            );
+            stageIdentity({
+              user: signedIn.user,
+              session: null,
+              apiKey: Object.assign(new UserApiKey(), {
+                user: signedIn.user,
+                permissions: [],
+              }),
+            });
+            await expect(
+              service.updateCurrentUser({
+                name: "Must not change the cookie owner",
+              }),
+            ).rejects.toThrow(ForbiddenException);
+            await expect(sessions.listCurrentUserSessions()).rejects.toThrow(
+              ForbiddenException,
+            );
+            expect(
+              (await admin.findOneOrFail(User, firstUser.id, { refresh: true }))
+                .name,
+            ).toBe("First user");
+            expect(request.headers.cookie).toBe(cookie);
+          },
+          { type: "http", moduleRef: childModule.get(ModuleRef) },
         );
-        const projected = await backend.api.getSession({
-          headers: await sessions.getCurrentSessionHeaders(),
-          returnHeaders: true,
-        });
-        expect(projected.response?.user.id).toBe(second.user.id);
-        await expect(
-          service.verifyCurrentUserPassword("second-password"),
-        ).resolves.toBe(true);
-        publishedCookies.length = 0;
-        await expect(
-          service.updateCurrentUser({ name: "Updated second user" }),
-        ).resolves.toBe(true);
-        expect(publishedCookies).toEqual(
-          expect.arrayContaining([
-            expect.stringMatching(/^better-auth\.session_data\.0=;.*Max-Age=0/),
-            expect.stringMatching(/^better-auth\.session_data\.1=;.*Max-Age=0/),
-          ]),
-        );
-        expect(
-          (await admin.findOneOrFail(User, second.user.id, { refresh: true }))
-            .name,
-        ).toBe("Updated second user");
-        expect(
-          (await admin.findOneOrFail(User, firstUser.id, { refresh: true }))
-            .name,
-        ).toBe("First user");
-        const listed = await sessions.listCurrentUserSessions();
-        expect(listed.length).toBeGreaterThan(0);
-        expect(
-          listed.every((session) => session.user.id === second.user.id),
-        ).toBe(true);
-        await expect(sessions.revokeCurrentUserSessions()).resolves.toBe(true);
-        expect(RequestContext.get(Session)).toBeUndefined();
-        expect(await admin.count(Session, { id: firstSession.id })).toBe(1);
-        expect(await admin.count(Session, { user: second.user.id })).toBe(0);
-        stageIdentity({
-          user: signedIn.user,
-          session: null,
-          apiKey: Object.assign(new UserApiKey(), {
-            user: signedIn.user,
-            permissions: [],
-          }),
-        });
-        await expect(
-          service.updateCurrentUser({
-            name: "Must not change the cookie owner",
-          }),
-        ).rejects.toThrow(ForbiddenException);
-        await expect(sessions.listCurrentUserSessions()).rejects.toThrow(
-          ForbiddenException,
-        );
-        expect(
-          (await admin.findOneOrFail(User, firstUser.id, { refresh: true }))
-            .name,
-        ).toBe("First user");
-        expect(request.headers.cookie).toBe(cookie);
-      }, context);
-    } finally {
-      await admin.nativeDelete(User, { id: [firstUser.id, second.user.id] });
-    }
+      } finally {
+        await admin.nativeDelete(User, { id: [firstUser.id, second.user.id] });
+      }
+    });
   });
 
   it.each([false, true])(
@@ -239,93 +234,75 @@ describe("Auth services and native RLS boundaries", () => {
           },
         },
       };
-      const admin = orm.em.fork();
-      const backend = createAuthInstance(
-        resolveAuthModuleOptions(options, createConfigStub({})),
-        orm,
-        { sendMail: vi.fn() } as never,
-        {} as never,
-        new UserDeletionService(testRepositories(admin).user, admin),
-        createTestAuthContext(orm.em, options),
-      );
-      const email = `${randomUUID()}@example.test`;
-      const signedUp = await backend.api.signUpEmail({
-        body: { name: "Reset actor", email, password: "old-password" },
-      });
-      try {
-        const user = await admin.findOneOrFail(User, signedUp.user.id);
-        const session = await admin.findOneOrFail(Session, {
-          token: signedUp.token,
+      const admin = fixture.orm.em.fork();
+      await fixture.withModule(options, async (childModule) => {
+        const backend =
+          childModule.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
+        const authContext = childModule.get(AuthContextService);
+        const service = childModule.get(AuthService);
+        const workspaces = childModule.get(WorkspaceService);
+        const childOrm = childModule.get(MikroORM);
+
+        const email = `${randomUUID()}@example.test`;
+        const signedUp = await backend.api.signUpEmail({
+          body: { name: "Reset actor", email, password: "old-password" },
         });
-        await backend.api.requestPasswordReset({ body: { email } });
-        expect(resetToken).not.toBe("");
-        const em = orm.em.fork({
-          session: {
-            role: "authenticated",
-            variables: { "app.auth.user.id": user.id },
-          },
-        });
-        const sessions = new SessionService(
-          testRepositories(em).session,
-          testRepositories(em).user,
-          backend,
-          em,
-          createTestAuthContext(em, {}),
-        );
-        const service = new AuthService(
-          backend,
-          createTestAuthContext(em, withAuthTestFeatures(options)),
-          {} as never,
-          sessions,
-        );
-        await RequestContext.run(
-          async () => {
-            stageIdentity({ user, session });
-            createTestAuthContext(
-              undefined,
-              withAuthTestFeatures(options),
-            ).refresh();
-            await expect(
-              service.resetPassword({
-                token: resetToken,
-                newPassword: "new-password",
-              }),
-            ).resolves.toBe(true);
-            expect(await admin.count(Session, { user })).toBe(revoke ? 0 : 1);
-            expect(RequestContext.get(Session)).toBe(
-              revoke ? undefined : session,
-            );
-            expect(RequestContext.get(User)).toBe(revoke ? undefined : user);
-            if (revoke) {
-              expect(() => can("create", Workspace)).toThrow(
-                ForbiddenException,
-              );
-            } else {
-              expect(can("create", Workspace)).toBe(true);
-            }
-            expect(em.getSessionContext()?.role).toBe(
-              revoke ? "anonymous" : "authenticated",
-            );
-            if (revoke) {
+        try {
+          const user = await admin.findOneOrFail(User, signedUp.user.id);
+          const session = await admin.findOneOrFail(Session, {
+            token: signedUp.token,
+          });
+          await backend.api.requestPasswordReset({ body: { email } });
+          expect(resetToken).not.toBe("");
+          const em = childOrm.em.fork({
+            useContext: true,
+            session: {
+              role: "authenticated",
+              variables: { "app.auth.user.id": user.id },
+            },
+          });
+          await RequestContext.run(
+            async () => {
+              RequestContext.set(EntityManager, em);
+              stageIdentity({ user, session });
+              authContext.refresh();
               await expect(
-                new WorkspaceService(
-                  testRepositories(em).workspace,
-                  testRepositories(em).workspaceMember,
-                  em,
-                  options,
-                  createTestAuthContext(em, options),
-                ).createWorkspace(user, {
-                  name: "Denied after reset",
-                  slug: "denied-after-reset",
+                service.resetPassword({
+                  token: resetToken,
+                  newPassword: "new-password",
                 }),
-              ).rejects.toThrow(ForbiddenException);
-            }
-          },
-          { type: "test" },
-        );
-      } finally {
-        await admin.nativeDelete(User, signedUp.user.id);
-      }
+              ).resolves.toBe(true);
+              expect(await admin.count(Session, { user })).toBe(revoke ? 0 : 1);
+              expect(RequestContext.get(Session)).toBe(
+                revoke ? undefined : session,
+              );
+              expect(RequestContext.get(User)).toBe(revoke ? undefined : user);
+              if (revoke) {
+                expect(() => can("create", Workspace)).toThrow(
+                  ForbiddenException,
+                );
+              } else {
+                expect(can("create", Workspace)).toBe(true);
+              }
+              expect(
+                RequestContext.getOrThrow(EntityManager).getSessionContext()
+                  ?.role,
+              ).toBe(revoke ? "anonymous" : "authenticated");
+              if (revoke) {
+                await expect(
+                  workspaces.createWorkspace(user, {
+                    name: "Denied after reset",
+                    slug: "denied-after-reset",
+                  }),
+                ).rejects.toThrow(ForbiddenException);
+              }
+            },
+            { type: "test", moduleRef: childModule.get(ModuleRef) },
+          );
+        } finally {
+          await admin.nativeDelete(User, signedUp.user.id);
+        }
+      });
     },
   );
 
@@ -355,102 +332,84 @@ describe("Auth services and native RLS boundaries", () => {
           },
         },
       };
-      const admin = orm.em.fork();
-      const em = orm.em.fork({ session: { role: "anonymous" } });
-      const backend = createAuthInstance(
-        resolveAuthModuleOptions(options, createConfigStub({})),
-        { em } as MikroORM,
-        { sendMail: vi.fn() } as never,
-        {} as never,
-        new UserDeletionService(testRepositories(admin).user, admin),
-        createTestAuthContext(em, options),
-      );
-      const registered = await backend.api.signUpEmail({
-        body: {
-          email: `${randomUUID()}@example.test`,
-          name: "Deletion actor",
-          password: "old-password",
-        },
-        returnHeaders: true,
-      });
-      const signup = registered.response;
-      const cookie = registered.headers
-        .getSetCookie()
-        .map((value) => value.split(";")[0])
-        .join("; ");
-      try {
-        const user = await admin.findOneOrFail(User, signup.user.id);
-        const session = await admin.findOneOrFail(Session, {
-          token: signup.token,
-        });
-        // eslint-disable-next-line nest-boot/database-no-session-context-mutation -- Simulate sign-in on the standalone manager used by the deletion hooks.
-        em.setSessionContext({
-          role: "authenticated",
-          variables: { "app.auth.user.id": user.id },
-        });
-        const sessions = new SessionService(
-          testRepositories(em).session,
-          testRepositories(em).user,
-          backend,
-          em,
-          createTestAuthContext(em, {}),
-        );
-        const service = new AuthService(
-          backend,
-          createTestAuthContext(em, withAuthTestFeatures(options)),
-          {} as never,
-          sessions,
-        );
-        await RequestContext.run(
-          async () => {
-            RequestContext.set(REQUEST, { headers: { cookie } });
-            stageIdentity({ user, session });
-            createTestAuthContext(
-              undefined,
-              withAuthTestFeatures(options),
-            ).refresh();
-            await expect(
-              service.deleteCurrentUser({ password: "old-password" }),
-            ).rejects.toThrow(hookError.message);
-            const deleted = phase === "after";
-            expect(await admin.count(User, user.id)).toBe(deleted ? 0 : 1);
-            expect(await admin.count(Session, { user: user.id })).toBe(
-              deleted ? 0 : 1,
-            );
-            expect(RequestContext.get(User)).toBe(deleted ? undefined : user);
-            expect(RequestContext.get(Session)).toBe(
-              deleted ? undefined : session,
-            );
-            if (deleted) {
-              expect(() => can("create", Workspace)).toThrow(
-                ForbiddenException,
-              );
-            } else {
-              expect(can("create", Workspace)).toBe(true);
-            }
-            expect(em.getSessionContext()?.role).toBe(
-              deleted ? "anonymous" : "authenticated",
-            );
-            if (deleted) {
-              await expect(
-                new WorkspaceService(
-                  testRepositories(em).workspace,
-                  testRepositories(em).workspaceMember,
-                  em,
-                  options,
-                  createTestAuthContext(em, options),
-                ).createWorkspace(user, {
-                  name: "Denied after deletion",
-                  slug: "denied-after-deletion",
-                }),
-              ).rejects.toThrow(ForbiddenException);
-            }
+      const admin = fixture.orm.em.fork();
+      await fixture.withModule(options, async (childModule) => {
+        const backend =
+          childModule.get<ReturnType<typeof betterAuth>>(AUTH_TOKEN);
+        const authContext = childModule.get(AuthContextService);
+        const service = childModule.get(AuthService);
+        const workspaces = childModule.get(WorkspaceService);
+        const childOrm = childModule.get(MikroORM);
+
+        const registered = await backend.api.signUpEmail({
+          body: {
+            email: `${randomUUID()}@example.test`,
+            name: "Deletion actor",
+            password: "old-password",
           },
-          { type: "http" },
-        );
-      } finally {
-        await admin.nativeDelete(User, signup.user.id);
-      }
+          returnHeaders: true,
+        });
+        const signup = registered.response;
+        const cookie = registered.headers
+          .getSetCookie()
+          .map((value) => value.split(";")[0])
+          .join("; ");
+        try {
+          const user = await admin.findOneOrFail(User, signup.user.id);
+          const session = await admin.findOneOrFail(Session, {
+            token: signup.token,
+          });
+          const em = childOrm.em.fork({
+            useContext: true,
+            session: {
+              role: "authenticated",
+              variables: { "app.auth.user.id": user.id },
+            },
+          });
+          await RequestContext.run(
+            async () => {
+              RequestContext.set(EntityManager, em);
+              RequestContext.set(REQUEST, { headers: { cookie } });
+              stageIdentity({ user, session });
+              authContext.refresh();
+              await expect(
+                service.deleteCurrentUser({ password: "old-password" }),
+              ).rejects.toThrow(hookError.message);
+              const deleted = phase === "after";
+              expect(await admin.count(User, user.id)).toBe(deleted ? 0 : 1);
+              expect(await admin.count(Session, { user: user.id })).toBe(
+                deleted ? 0 : 1,
+              );
+              expect(RequestContext.get(User)).toBe(deleted ? undefined : user);
+              expect(RequestContext.get(Session)).toBe(
+                deleted ? undefined : session,
+              );
+              if (deleted) {
+                expect(() => can("create", Workspace)).toThrow(
+                  ForbiddenException,
+                );
+              } else {
+                expect(can("create", Workspace)).toBe(true);
+              }
+              expect(
+                RequestContext.getOrThrow(EntityManager).getSessionContext()
+                  ?.role,
+              ).toBe(deleted ? "anonymous" : "authenticated");
+              if (deleted) {
+                await expect(
+                  workspaces.createWorkspace(user, {
+                    name: "Denied after deletion",
+                    slug: "denied-after-deletion",
+                  }),
+                ).rejects.toThrow(ForbiddenException);
+              }
+            },
+            { type: "http", moduleRef: childModule.get(ModuleRef) },
+          );
+        } finally {
+          await admin.nativeDelete(User, signup.user.id);
+        }
+      });
     },
   );
 
@@ -463,22 +422,10 @@ describe("Auth services and native RLS boundaries", () => {
   ] as const)(
     "rejects %s inside a real transaction without an RLS session",
     async (operation) => {
-      await orm.em.fork().transactional(async (em) => {
+      const service = fixture.module.get(AuthService);
+      const adminUsers = fixture.module.get(AdminUserService);
+      await fixture.orm.em.fork().transactional(async (em) => {
         expect(em.getSessionContext()).toBeUndefined();
-        const authContext = createTestAuthContext(em, withAuthTestFeatures({}));
-        const service = new AuthService(
-          {},
-          authContext,
-          {} as never,
-          {} as never,
-        );
-        const adminUsers = createTestAdminUserService(
-          em,
-          withAuthTestFeatures({}),
-          {} as never,
-          {} as never,
-          authContext,
-        );
         const invoke = () =>
           operation === "sign-in"
             ? service.signInEntity({
@@ -506,6 +453,7 @@ describe("Auth services and native RLS boundaries", () => {
   );
 
   it("protects all auth tables with RLS and denies request access to verification tokens", async () => {
+    const { orm } = fixture;
     expect(
       await orm.em.execute(
         "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('mikro_orm_migrations', 'job') and not relrowsecurity",
@@ -545,7 +493,7 @@ describe("Auth services and native RLS boundaries", () => {
   });
 
   it("returns scalar Better Auth userId values without initializing user relations", async () => {
-    const admin = orm.em.fork();
+    const admin = fixture.orm.em.fork();
     const user = admin.create(User, {
       name: "Adapter owner",
       email: `${randomUUID()}@example.com`,
@@ -564,9 +512,9 @@ describe("Auth services and native RLS boundaries", () => {
     });
     await admin.persist([account, session]).flush();
     try {
-      const reader = orm.em.fork();
+      const reader = fixture.orm.em.fork();
       const adapter = mikroOrmAdapter({
-        orm: { em: reader } as MikroORM,
+        orm: { em: reader } as PgliteORM,
       })({});
       for (const model of ["account", "session"] as const) {
         const entity =
@@ -589,6 +537,7 @@ describe("Auth services and native RLS boundaries", () => {
   });
 
   it("delegates Session reads to Services while retaining Account ownership RLS", async () => {
+    const { orm } = fixture;
     const admin = orm.em.fork();
     const users = ["RLS self", "RLS foreign", "RLS administrator"].map(
       (name, index) =>

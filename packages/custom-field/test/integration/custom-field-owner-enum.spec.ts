@@ -87,10 +87,10 @@ class IssueModule {
 class ProjectModule {}
 
 describe("custom field owner registration", () => {
-  let app: INestApplication;
+  let app: INestApplication | undefined;
   let schema: GraphQLSchema;
   let service: CustomFieldService;
-  let directory: string;
+  let directory: string | undefined;
   let path: string;
   const query =
     'mutation ($owner: CustomFieldOwnerType!) { createCustomFieldDefinition(input: {ownerType: $owner, key: "size", name: "Size", type: TEXT}) { ownerType readRoles writeRoles } }';
@@ -103,10 +103,17 @@ describe("custom field owner registration", () => {
       IssueModule,
       ProjectModule,
     ]);
-    app = module.createNestApplication();
-    await app.init();
-    schema = app.get(GraphQLSchemaHost).schema;
-    service = app.get(IssueModule).customFieldService;
+    let createdApp: INestApplication | undefined;
+    try {
+      createdApp = module.createNestApplication();
+      await createdApp.init();
+      schema = createdApp.get(GraphQLSchemaHost).schema;
+      service = createdApp.get(IssueModule).customFieldService;
+      app = createdApp;
+    } catch (error) {
+      await (createdApp ?? module).close();
+      throw error;
+    }
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -116,7 +123,9 @@ describe("custom field owner registration", () => {
     try {
       await app?.close();
     } finally {
-      await rm(directory, { recursive: true, force: true });
+      if (directory) {
+        await rm(directory, { recursive: true, force: true });
+      }
     }
   });
 
@@ -131,7 +140,7 @@ describe("custom field owner registration", () => {
     expect(await readFile(path, "utf8")).toContain(printType(type));
   });
   it("maps the owner to the injected service and hides retired roles", async () => {
-    expect(service).toBe(app.get(CustomFieldService));
+    expect(service).toBe(app?.get(CustomFieldService));
     const create = vi.spyOn(service, "createDefinition").mockResolvedValue(
       Object.assign(new CustomFieldDefinition(), {
         ownerType: "Issue",
@@ -260,14 +269,14 @@ describe("custom field owner registration", () => {
   });
   it("isolates owner types across live applications", async () => {
     class Task extends Owner {}
-    const next = (
-      await compileCustomFieldModule([
-        GraphQLModule.forRoot({ autoSchemaFile: true }),
-        IssueModule,
-        CustomFieldModule.forFeature([Task]),
-      ])
-    ).createNestApplication();
+    const nextModule = await compileCustomFieldModule([
+      GraphQLModule.forRoot({ autoSchemaFile: true }),
+      IssueModule,
+      CustomFieldModule.forFeature([Task]),
+    ]);
+    let next: INestApplication | undefined;
     try {
+      next = nextModule.createNestApplication();
       await next.init();
       const nextSchema = next.get(GraphQLSchemaHost).schema;
       const type = nextSchema.getType("CustomFieldOwnerType");
@@ -285,7 +294,7 @@ describe("custom field owner registration", () => {
         "PROJECT",
       ]);
     } finally {
-      await next.close();
+      await (next ?? nextModule).close();
     }
   });
 });

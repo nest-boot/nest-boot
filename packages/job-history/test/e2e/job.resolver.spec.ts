@@ -1,27 +1,28 @@
 import { EntityManager } from "@mikro-orm/core";
-import { MikroORM } from "@mikro-orm/postgresql";
+import { MikroORM, PostgreSqlDriver } from "@mikro-orm/postgresql";
 import {
   ApiKey,
   AuthAbility,
-  AuthGuard,
   type AuthModuleOptions,
   SELECTED_WORKSPACE,
   Session,
   User,
   UserApiKey,
-  UserService,
   Workspace,
   WorkspaceMember,
   WorkspaceMemberStatus,
-  WorkspaceService,
 } from "@nest-boot/auth";
+import { DatabaseModule } from "@nest-boot/database";
 import { GraphQLModule } from "@nest-boot/graphql";
-import { CountPrecision, OrderDirection } from "@nest-boot/graphql-connection";
-import type { QueueManager } from "@nest-boot/queue";
+import {
+  CountPrecision,
+  GraphQLConnectionModule,
+  OrderDirection,
+} from "@nest-boot/graphql-connection";
+import { QueueManager } from "@nest-boot/queue";
 import { RequestContext } from "@nest-boot/request-context";
 import type { INestApplication } from "@nestjs/common";
-import { Reflector } from "@nestjs/core";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 import type { NextFunction, Request, Response } from "express";
 import request from "supertest";
 
@@ -31,8 +32,11 @@ import {
   JobService,
   JobStatus,
 } from "../../src/index.js";
-import type { JobVisibilityService } from "../../src/services/job-visibility.service.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
+import { CleanupJob } from "../../src/jobs/cleanup.job.js";
+import { SyncJob } from "../../src/jobs/sync.job.js";
+import { JobRepository } from "../../src/repositories/job.repository.js";
+import { JobVisibilityService } from "../../src/services/job-visibility.service.js";
+import { MockAuthModule } from "../auth.fixture.js";
 import { createPostgresFixture } from "../postgres.fixture.js";
 
 const id = (value: number) =>
@@ -50,9 +54,10 @@ const authOptions: AuthModuleOptions = {
 };
 
 describe("scoped Job GraphQL API", () => {
-  let app: INestApplication;
+  let app: INestApplication | undefined;
+  let moduleRef: TestingModule | undefined;
   let orm: MikroORM;
-  let database: Awaited<ReturnType<typeof createPostgresFixture>>;
+  let database: Awaited<ReturnType<typeof createPostgresFixture>> | undefined;
   let jobs: JobService;
   const visibility = {
     pairs: ["reports", "exports", "schedule", "maintenance"].map((queue) => ({
@@ -63,174 +68,209 @@ describe("scoped Job GraphQL API", () => {
 
   beforeAll(async () => {
     database = await createPostgresFixture("public");
-    orm = await MikroORM.init({
-      clientUrl: database.connection.connectionString,
-      schema: database.connection.schema,
-      entities: [JobEntity],
-      context: () =>
-        RequestContext.isActive()
-          ? RequestContext.get(EntityManager)
-          : undefined,
-    });
-    await orm.schema.create();
-    const fixtures = [
-      { data: { userId: "101", workspaceId: "202" }, day: 1, queue: "reports" },
-      { data: { userId: "102", workspaceId: "201" }, day: 2, queue: "exports" },
-      { data: { userId: "101", workspaceId: "201" }, day: 2, queue: "reports" },
-      { data: { userId: "102", workspaceId: "202" }, day: 4, queue: "reports" },
-      {
-        data: { userId: "101", workspaceId: "201" },
-        day: 5,
-        queue: "schedule",
-      },
-      { data: { userId: "101" }, day: 2, queue: "reports" },
-      { data: { workspaceId: "201" }, day: 6, queue: "reports" },
-      { data: {}, day: 8, queue: "maintenance" },
-      {
-        data: { userId: null, workspaceId: null },
-        day: 8,
-        queue: "maintenance",
-      },
-      { data: { userId: "", workspaceId: "" }, day: 10, queue: "maintenance" },
-      { data: { userId: "101", workspaceId: "201" }, day: 11, queue: "hidden" },
-      { data: {}, day: 12, queue: "hidden" },
-      {
-        data: { userId: "101", workspaceId: "201" },
-        day: 13,
-        queue: "unregistered",
-      },
-      {
-        data: { userId: "101", workspaceId: "201" },
-        day: 14,
-        queue: "reports",
-        name: "private-job",
-      },
-      { data: {}, day: 15, queue: "maintenance", name: "private-job" },
-    ];
-    for (const [index, fixture] of fixtures.entries()) {
-      await orm.em.execute(
-        "insert into job (id, queue, job_id, name, status, data, progress, return_value, failed_reason, created_at) values (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?)",
-        [
-          id(index + 1),
-          fixture.queue,
-          String(index + 1),
-          fixture.name ?? "generate-report",
-          JobStatus.COMPLETED,
-          JSON.stringify(fixture.data),
-          JSON.stringify(index === 0 ? { secret: "progress" } : 20),
-          JSON.stringify({ secret: "result" }),
-          "private error",
-          new Date(Date.UTC(2026, 0, fixture.day)),
+    try {
+      moduleRef = await Test.createTestingModule({
+        imports: [
+          DatabaseModule.forRoot({
+            driver: PostgreSqlDriver,
+            clientUrl: database.connection.connectionString,
+            schema: database.connection.schema,
+            entities: [JobEntity],
+            healthCheck: false,
+          }),
+          MockAuthModule.forRoot(authOptions),
+          GraphQLConnectionModule,
+          GraphQLModule.forFeature({
+            enums: [JobStatus, CountPrecision, OrderDirection],
+          }),
+          GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
         ],
-      );
-    }
-    const users = new UserService(
-      testRepositories(orm.em).user,
-      orm.em,
-      authOptions,
-    );
-    const workspaces = new WorkspaceService(
-      testRepositories(orm.em).workspace,
-      testRepositories(orm.em).workspaceMember,
-      orm.em,
-      authOptions,
-      {} as ConstructorParameters<typeof WorkspaceService>[4],
-    );
-    jobs = new JobService(
-      testRepositories(orm.em).job,
-      orm.em,
-      { queue: { on: vi.fn() } } as unknown as ConstructorParameters<
-        typeof JobService
-      >[2],
-      {} as ConstructorParameters<typeof JobService>[3],
-      {} as QueueManager,
-      users,
-      workspaces,
-      visibility as JobVisibilityService,
-    );
-    vi.spyOn(jobs, "onModuleInit").mockResolvedValue(undefined);
-    vi.spyOn(jobs, "onModuleDestroy").mockResolvedValue(undefined);
-    const module = await Test.createTestingModule({
-      imports: [
-        GraphQLModule.forFeature({
-          enums: [JobStatus, CountPrecision, OrderDirection],
-        }),
-        GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
-      ],
-      providers: [JobResolver, { provide: JobService, useValue: jobs }],
-    })
-      .overrideGuard(AuthGuard)
-      .useFactory({
-        factory: (reflector: Reflector) => new AuthGuard(reflector),
-        inject: [Reflector],
-      })
-      .compile();
-    app = module.createNestApplication();
-    app.useLogger(false);
-    app.use((req: Request, _res: Response, next: NextFunction) => {
-      const context = new RequestContext({ type: "http" });
-      context.set(EntityManager, orm.em.fork());
-      let ability = new AuthAbility([]);
-      if (req.header("x-test-authenticated") === "true") {
-        const userId = req.header("x-test-user") ?? "101";
-        const workspaceId = req.header("x-test-workspace") ?? "201";
-        const user = Object.assign(new User(), {
-          id: userId,
-          roles: [req.header("x-test-role") ?? "user"],
-        });
-        if (userId) {
-          context.set(User, user);
-        }
-        if (workspaceId) {
-          const workspace = Object.assign(new Workspace(), { id: workspaceId });
-          context.set(SELECTED_WORKSPACE, workspace);
-          if (req.header("x-test-member") !== "false") {
-            const status =
-              req.header("x-test-member-status") === "DISABLED"
-                ? WorkspaceMemberStatus.DISABLED
-                : WorkspaceMemberStatus.ACTIVE;
-            context.set(
-              WorkspaceMember,
-              Object.assign(new WorkspaceMember(), {
-                id: "301",
-                user,
-                workspace,
-                status,
-              }),
-            );
-            if (status === WorkspaceMemberStatus.ACTIVE) {
-              context.set(Workspace, workspace);
-              ability = new AuthAbility([
-                { action: "read", subject: Workspace },
-              ]);
+        providers: [
+          JobRepository,
+          JobService,
+          JobResolver,
+          {
+            provide: SyncJob,
+            useValue: {
+              queue: { name: "job", on: vi.fn() },
+              add: vi.fn().mockResolvedValue(undefined),
+            },
+          },
+          {
+            provide: CleanupJob,
+            useValue: {
+              upsertJobScheduler: vi.fn().mockResolvedValue(undefined),
+            },
+          },
+          {
+            provide: QueueManager,
+            useValue: {
+              getQueues: () => [],
+              stop: vi.fn().mockResolvedValue(undefined),
+            },
+          },
+          { provide: JobVisibilityService, useValue: visibility },
+        ],
+      }).compile();
+      orm = moduleRef.get(MikroORM);
+      await orm.schema.create();
+      const fixtures = [
+        {
+          data: { userId: "101", workspaceId: "202" },
+          day: 1,
+          queue: "reports",
+        },
+        {
+          data: { userId: "102", workspaceId: "201" },
+          day: 2,
+          queue: "exports",
+        },
+        {
+          data: { userId: "101", workspaceId: "201" },
+          day: 2,
+          queue: "reports",
+        },
+        {
+          data: { userId: "102", workspaceId: "202" },
+          day: 4,
+          queue: "reports",
+        },
+        {
+          data: { userId: "101", workspaceId: "201" },
+          day: 5,
+          queue: "schedule",
+        },
+        { data: { userId: "101" }, day: 2, queue: "reports" },
+        { data: { workspaceId: "201" }, day: 6, queue: "reports" },
+        { data: {}, day: 8, queue: "maintenance" },
+        {
+          data: { userId: null, workspaceId: null },
+          day: 8,
+          queue: "maintenance",
+        },
+        {
+          data: { userId: "", workspaceId: "" },
+          day: 10,
+          queue: "maintenance",
+        },
+        {
+          data: { userId: "101", workspaceId: "201" },
+          day: 11,
+          queue: "hidden",
+        },
+        { data: {}, day: 12, queue: "hidden" },
+        {
+          data: { userId: "101", workspaceId: "201" },
+          day: 13,
+          queue: "unregistered",
+        },
+        {
+          data: { userId: "101", workspaceId: "201" },
+          day: 14,
+          queue: "reports",
+          name: "private-job",
+        },
+        { data: {}, day: 15, queue: "maintenance", name: "private-job" },
+      ];
+      for (const [index, fixture] of fixtures.entries()) {
+        await orm.em.execute(
+          "insert into job (id, queue, job_id, name, status, data, progress, return_value, failed_reason, created_at) values (?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?)",
+          [
+            id(index + 1),
+            fixture.queue,
+            String(index + 1),
+            fixture.name ?? "generate-report",
+            JobStatus.COMPLETED,
+            JSON.stringify(fixture.data),
+            JSON.stringify(index === 0 ? { secret: "progress" } : 20),
+            JSON.stringify({ secret: "result" }),
+            "private error",
+            new Date(Date.UTC(2026, 0, fixture.day)),
+          ],
+        );
+      }
+      jobs = moduleRef.get(JobService);
+      app = moduleRef.createNestApplication();
+      app.useLogger(false);
+      app.use((req: Request, _res: Response, next: NextFunction) => {
+        const context = new RequestContext({ type: "http" });
+        context.set(EntityManager, orm.em.fork());
+        let ability = new AuthAbility([]);
+        if (req.header("x-test-authenticated") === "true") {
+          const userId = req.header("x-test-user") ?? "101";
+          const workspaceId = req.header("x-test-workspace") ?? "201";
+          const user = Object.assign(new User(), {
+            id: userId,
+            roles: [req.header("x-test-role") ?? "user"],
+          });
+          if (userId) {
+            context.set(User, user);
+          }
+          if (workspaceId) {
+            const workspace = Object.assign(new Workspace(), {
+              id: workspaceId,
+            });
+            context.set(SELECTED_WORKSPACE, workspace);
+            if (req.header("x-test-member") !== "false") {
+              const status =
+                req.header("x-test-member-status") === "DISABLED"
+                  ? WorkspaceMemberStatus.DISABLED
+                  : WorkspaceMemberStatus.ACTIVE;
+              context.set(
+                WorkspaceMember,
+                Object.assign(new WorkspaceMember(), {
+                  id: "301",
+                  user,
+                  workspace,
+                  status,
+                }),
+              );
+              if (status === WorkspaceMemberStatus.ACTIVE) {
+                context.set(Workspace, workspace);
+                ability = new AuthAbility([
+                  { action: "read", subject: Workspace },
+                ]);
+              }
             }
           }
+          if (req.header("x-test-api-key") === "true") {
+            context.set(
+              ApiKey,
+              Object.assign(new UserApiKey(), {
+                id: "401",
+                user,
+                permissions: [],
+              }),
+            );
+          } else {
+            context.set(Session, new Session());
+          }
         }
-        if (req.header("x-test-api-key") === "true") {
-          context.set(
-            ApiKey,
-            Object.assign(new UserApiKey(), {
-              id: "401",
-              user,
-              permissions: [],
-            }),
-          );
-        } else {
-          context.set(Session, new Session());
-        }
+        context.set(AuthAbility, ability);
+        void RequestContext.run(() => {
+          next();
+        }, context);
+      });
+      await app.listen(0, "127.0.0.1");
+    } catch (error) {
+      try {
+        await (app ?? moduleRef)?.close();
+      } finally {
+        app = undefined;
+        moduleRef = undefined;
+        await database.close();
+        database = undefined;
       }
-      context.set(AuthAbility, ability);
-      void RequestContext.run(() => {
-        next();
-      }, context);
-    });
-    await app.listen(0, "127.0.0.1");
+      throw error;
+    }
   });
 
   afterAll(async () => {
-    await app?.close();
-    await orm?.close();
-    await database?.close();
+    try {
+      await (app ?? moduleRef)?.close();
+    } finally {
+      await database?.close();
+    }
   });
 
   /**
@@ -245,6 +285,7 @@ describe("scoped Job GraphQL API", () => {
     variables: Record<string, unknown> = {},
     authenticated = true,
   ) {
+    assert(app);
     return request(app.getHttpServer())
       .post("/graphql")
       .set("x-test-authenticated", String(authenticated))

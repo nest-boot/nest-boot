@@ -1,6 +1,6 @@
-import { EntitySchema, MikroORM } from "@mikro-orm/core";
+import { EntityManager, EntitySchema, MikroORM } from "@mikro-orm/core";
 import { PgliteDriver } from "@mikro-orm/pglite";
-import { BaseEntity } from "@nest-boot/database";
+import { BaseEntity, DatabaseModule } from "@nest-boot/database";
 import {
   Args,
   Field,
@@ -17,6 +17,7 @@ import {
   GraphQLRateLimitModule,
   MemoryGraphQLRateLimitDriver,
 } from "@nest-boot/graphql-rate-limit";
+import { RequestContext } from "@nest-boot/request-context";
 import type { DynamicModule, INestApplication } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 
@@ -27,8 +28,7 @@ import {
   type ConnectionResult,
   Count,
   type CountArgsInterface,
-  CountPrecision,
-  OrderDirection,
+  GraphQLConnectionModule,
 } from "../../src/index.js";
 import { fixtureId } from "../fixture-id.js";
 
@@ -177,26 +177,42 @@ class CostBookResolver {
 }
 
 describe("Connection cost over GraphQL HTTP", () => {
-  let orm: MikroORM<PgliteDriver>;
+  let orm: MikroORM<PgliteDriver> | undefined;
+  let sharedOrmProxy: MikroORM;
   let app: INestApplication | undefined;
 
   beforeAll(async () => {
-    orm = await MikroORM.init({
+    const initialized = await MikroORM.init({
       driver: PgliteDriver,
       entities: [BookSchema],
       dbName: "memory://",
+      driverOptions: { destroy: false },
+      allowGlobalContext: true,
+      context: () =>
+        RequestContext.isActive()
+          ? RequestContext.get(EntityManager)
+          : undefined,
     });
-    await orm.schema.create();
-    await orm.em.fork().insertMany(CostBook, [
+    await initialized.schema.create();
+    await initialized.em.fork().insertMany(CostBook, [
       { id: fixtureId(1), name: "alpha" },
       { id: fixtureId(2), name: "alpha" },
       { id: fixtureId(3), name: "beta" },
     ]);
+    orm = initialized;
+    sharedOrmProxy = Object.assign(
+      Object.create(Object.getPrototypeOf(initialized) as object) as MikroORM,
+      initialized,
+      { close: () => Promise.resolve() },
+    );
   });
 
   afterEach(async () => {
-    await app?.close();
-    app = undefined;
+    try {
+      await app?.close();
+    } finally {
+      app = undefined;
+    }
   });
 
   afterAll(async () => {
@@ -506,10 +522,13 @@ describe("Connection cost over GraphQL HTTP", () => {
    * @returns The GraphQL HTTP endpoint.
    */
   async function startApp(rateLimit?: DynamicModule): Promise<string> {
-    const imports = [
-      GraphQLModule.forFeature({
-        enums: [CountPrecision, OrderDirection],
+    const imports: (DynamicModule | typeof GraphQLConnectionModule)[] = [
+      DatabaseModule.forRoot({
+        driver: PgliteDriver,
+        dbName: "memory://",
+        healthCheck: false,
       }),
+      GraphQLConnectionModule,
       GraphQLModule.forRoot({ autoSchemaFile: true, graphiql: false }),
     ];
     if (rateLimit) {
@@ -517,19 +536,22 @@ describe("Connection cost over GraphQL HTTP", () => {
     }
     const moduleRef = await Test.createTestingModule({
       imports,
-      providers: [
-        BookResolver,
-        CostBookResolver,
-        BookPageResolver,
-        {
-          provide: ConnectionManager,
-          useValue: new ConnectionManager(orm.em.fork()),
-        },
-      ],
-    }).compile();
-    app = moduleRef.createNestApplication({ logger: false });
-    await app.listen(0, "127.0.0.1");
-    return `${await app.getUrl()}/graphql`;
+      providers: [BookResolver, CostBookResolver, BookPageResolver],
+    })
+      .overrideProvider(MikroORM)
+      .useValue(sharedOrmProxy)
+      .compile();
+    expect(moduleRef.get(ConnectionManager)).toBeInstanceOf(ConnectionManager);
+    let createdApp: INestApplication | undefined;
+    try {
+      createdApp = moduleRef.createNestApplication({ logger: false });
+      await createdApp.listen(0, "127.0.0.1");
+      app = createdApp;
+      return `${await createdApp.getUrl()}/graphql`;
+    } catch (error) {
+      await (createdApp ?? moduleRef).close();
+      throw error;
+    }
   }
 
   /**

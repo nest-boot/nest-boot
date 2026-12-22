@@ -1,4 +1,4 @@
-import { MikroORM } from "@mikro-orm/core";
+import { EntityManager, MikroORM } from "@mikro-orm/core";
 import { type MikroORM as PgliteORM, PgliteDriver } from "@mikro-orm/pglite";
 import { IS_PUBLIC_KEY, Public } from "@nest-boot/common";
 import { ConfigService } from "@nest-boot/config";
@@ -27,7 +27,7 @@ import {
   VersioningType,
 } from "@nestjs/common";
 import { APP_GUARD, HttpAdapterHost, Reflector } from "@nestjs/core";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModule } from "@nestjs/testing";
 import { decodeJwt, decodeProtectedHeader } from "jose";
 import { type Observable } from "rxjs";
 
@@ -38,8 +38,6 @@ import type { JwtModuleOptions } from "../../src/interfaces/jwt-module-options.i
 import { JwtModule } from "../../src/jwt.module.js";
 import { JwkRepository } from "../../src/repositories/jwk.repository.js";
 import { JwtService } from "../../src/services/jwt.service.js";
-import { resolveJwtOptions } from "../../src/utils/resolve-jwt-options.util.js";
-import { testRepositories } from "../fixtures/repositories.fixture.js";
 
 class CustomJwksException extends Error {}
 
@@ -141,7 +139,7 @@ function forgeTokenHeader(header: Record<string, unknown>): string {
 describe("standalone JWT module", () => {
   let sharedOrm: PgliteORM;
   let sharedOrmProxy: MikroORM;
-  let app: INestApplication;
+  let app: INestApplication | undefined;
   const secret =
     "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_";
 
@@ -151,8 +149,14 @@ describe("standalone JWT module", () => {
       dbName: "memory://",
       driverOptions: { destroy: false },
       entities: [Jwk],
+      entityRepository: JwkRepository,
     });
-    await sharedOrm.schema.create();
+    try {
+      await sharedOrm.schema.create();
+    } catch (error) {
+      await sharedOrm.close(true);
+      throw error;
+    }
     sharedOrmProxy = Object.assign(
       Object.create(Object.getPrototypeOf(sharedOrm) as object) as MikroORM,
       sharedOrm,
@@ -163,6 +167,15 @@ describe("standalone JWT module", () => {
   afterAll(async () => {
     await sharedOrm?.close(true);
   });
+
+  /**
+   * Returns the active test Nest application instance.
+   * @returns Active Nest application.
+   */
+  function currentApp(): INestApplication {
+    assert(app);
+    return app;
+  }
 
   beforeEach(async () => {
     (CryptService as unknown as { _instance: undefined })._instance = undefined;
@@ -176,7 +189,11 @@ describe("standalone JWT module", () => {
 
   afterEach(async () => {
     vi.unstubAllEnvs();
-    await app?.close();
+    try {
+      await app?.close();
+    } finally {
+      app = undefined;
+    }
   });
 
   it("auto-registers Jwk via DatabaseModule.forFeature and requires CryptModule secret on bare import", async () => {
@@ -194,8 +211,6 @@ describe("standalone JWT module", () => {
           JwtModule,
         ],
       })
-        .overrideProvider(JwkRepository)
-        .useValue(testRepositories(sharedOrm.em).jwk)
         .overrideProvider(MikroORM)
         .useValue(sharedOrmProxy)
         .compile(),
@@ -203,7 +218,7 @@ describe("standalone JWT module", () => {
 
     vi.stubEnv("CRYPT_SECRET", secret);
 
-    const module = await Test.createTestingModule({
+    const moduleRef = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
           driver: PgliteDriver,
@@ -216,53 +231,58 @@ describe("standalone JWT module", () => {
       providers: [{ provide: APP_GUARD, useClass: PublicAwareGlobalGuard }],
     }).compile();
 
-    app = module.createNestApplication();
-    app.useLogger(false);
-    app.enableVersioning({
-      type: VersioningType.URI,
-      defaultVersion: "1",
-    });
-    const jwt = app.get(JwtService);
-    const crypt = app.get(CryptService);
-    app.setGlobalPrefix("api");
-    await app.listen(0, "127.0.0.1");
-    const url = await app.getUrl();
+    let standaloneApp: INestApplication | undefined;
+    try {
+      standaloneApp = moduleRef.createNestApplication();
+      standaloneApp.useLogger(false);
+      standaloneApp.enableVersioning({
+        type: VersioningType.URI,
+        defaultVersion: "1",
+      });
+      const jwt = standaloneApp.get(JwtService);
+      const crypt = standaloneApp.get(CryptService);
+      standaloneApp.setGlobalPrefix("api");
+      await standaloneApp.listen(0, "127.0.0.1");
+      const url = await standaloneApp.getUrl();
 
-    const orm = app.get<PgliteORM>(MikroORM);
-    await orm.schema.create();
+      const orm = standaloneApp.get<PgliteORM>(MikroORM);
+      await orm.schema.create();
 
-    expect((await fetch(`${url}/api/v1/protected`)).status).toBe(401);
+      expect((await fetch(`${url}/api/v1/protected`)).status).toBe(401);
 
-    const scope = { type: "access+jwt", audience: "api" };
-    const token = await jwt.sign(
-      {},
-      { ...scope, subject: "user:1", expiresIn: 60 },
-    );
-    await expect(jwt.verify(token, scope)).resolves.toMatchObject({
-      iss: "http://app.example",
-      sub: "user:1",
-    });
+      const scope = { type: "access+jwt", audience: "api" };
+      const token = await jwt.sign(
+        {},
+        { ...scope, subject: "user:1", expiresIn: 60 },
+      );
+      await expect(jwt.verify(token, scope)).resolves.toMatchObject({
+        iss: "http://app.example",
+        sub: "user:1",
+      });
 
-    const [storedKey] = await orm.em.fork().find(Jwk, {});
-    expect(storedKey.privateKey).toBeUndefined();
-    const [populatedKey] = await orm.em
-      .fork()
-      .find(Jwk, {}, { populate: ["privateKey"] });
-    expect(populatedKey.privateKey).toContain("BEGIN PRIVATE KEY");
+      const [storedKey] = await orm.em.fork().find(Jwk, {});
+      expect(storedKey.privateKey).toBeUndefined();
+      const [populatedKey] = await orm.em
+        .fork()
+        .find(Jwk, {}, { populate: ["privateKey"] });
+      expect(populatedKey.privateKey).toContain("BEGIN PRIVATE KEY");
 
-    const [rawRow] = await orm.em
-      .getConnection()
-      .execute<{ private_key: string }[]>('select private_key from "jwk"');
-    await expect(crypt.decrypt(rawRow.private_key)).rejects.toThrow();
-    await expect(
-      crypt.decrypt(rawRow.private_key, { context: "jwt" }),
-    ).resolves.toContain("BEGIN PRIVATE KEY");
+      const [rawRow] = await orm.em
+        .getConnection()
+        .execute<{ private_key: string }[]>('select private_key from "jwk"');
+      await expect(crypt.decrypt(rawRow.private_key)).rejects.toThrow();
+      await expect(
+        crypt.decrypt(rawRow.private_key, { context: "jwt" }),
+      ).resolves.toContain("BEGIN PRIVATE KEY");
 
-    const jwksResponse = await fetch(`${url}/.well-known/jwks.json`);
-    expect(jwksResponse.status).toBe(404);
-    const jwksBody = await jwt.getJwks();
-    expect(jwksBody.keys).toHaveLength(1);
-    expect(jwksBody.keys[0]?.kid).toBe(decodeProtectedHeader(token).kid);
+      const jwksResponse = await fetch(`${url}/.well-known/jwks.json`);
+      expect(jwksResponse.status).toBe(404);
+      const jwksBody = await jwt.getJwks();
+      expect(jwksBody.keys).toHaveLength(1);
+      expect(jwksBody.keys[0]?.kid).toBe(decodeProtectedHeader(token).kid);
+    } finally {
+      await (standaloneApp ?? moduleRef).close();
+    }
   });
 
   it("supports APP_SECRET fallback with JwtModule.forRoot({}) and overrides defaults when static JwtModule coexists", async () => {
@@ -274,7 +294,7 @@ describe("standalone JWT module", () => {
     })
     class ConsumerModule {}
 
-    const module = await Test.createTestingModule({
+    const moduleRef = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
           driver: PgliteDriver,
@@ -289,26 +309,34 @@ describe("standalone JWT module", () => {
         }),
       ],
     })
-      .overrideProvider(JwkRepository)
-      .useValue(testRepositories(sharedOrm.em).jwk)
       .overrideProvider(MikroORM)
       .useValue(sharedOrmProxy)
       .compile();
 
-    app = module.createNestApplication();
-    app.useLogger(false);
-    await app.listen(0, "127.0.0.1");
-    const url = await app.getUrl();
+    let overrideApp: INestApplication | undefined;
+    try {
+      overrideApp = moduleRef.createNestApplication();
+      overrideApp.useLogger(false);
+      await overrideApp.listen(0, "127.0.0.1");
+      const url = await overrideApp.getUrl();
 
-    const jwt = app.get(JwtService);
+      const jwt = overrideApp.get(JwtService);
 
-    const token = await jwt.sign(
-      {},
-      { type: "access+jwt", audience: "api", subject: "user:1", expiresIn: 60 },
-    );
-    expect(decodeJwt(token).iss).toBe("http://override.example");
-    expect((await fetch(`${url}/custom/jwks.json`)).status).toBe(200);
-    expect((await fetch(`${url}/.well-known/jwks.json`)).status).toBe(404);
+      const token = await jwt.sign(
+        {},
+        {
+          type: "access+jwt",
+          audience: "api",
+          subject: "user:1",
+          expiresIn: 60,
+        },
+      );
+      expect(decodeJwt(token).iss).toBe("http://override.example");
+      expect((await fetch(`${url}/custom/jwks.json`)).status).toBe(200);
+      expect((await fetch(`${url}/.well-known/jwks.json`)).status).toBe(404);
+    } finally {
+      await (overrideApp ?? moduleRef).close();
+    }
   });
 
   it.each([false, true])(
@@ -390,7 +418,7 @@ describe("standalone JWT module", () => {
         true,
       );
 
-      expect(pipeJwtService).toBe(app.get(JwtService));
+      expect(pipeJwtService).toBe(currentApp().get(JwtService));
 
       const okResponse = await fetch(`${url}${path}`);
       expect(okResponse.status).toBe(200);
@@ -412,7 +440,7 @@ describe("standalone JWT module", () => {
 
   it("uses 30-day Ed25519 rotation by default and handles PGlite transactions safely", async () => {
     const url = await createApp({ issuer: "http://auth.example" });
-    const signer = app.get(JwtService);
+    const signer = currentApp().get(JwtService);
     const scope = { type: "download+jwt", audience: "files" };
     const claims = {
       ...scope,
@@ -474,7 +502,7 @@ describe("standalone JWT module", () => {
 
   it("inserts only the signing key and rolls it back with the caller's transaction", async () => {
     await createApp({ issuer: "http://auth.example" });
-    const signer = app.get(JwtService);
+    const signer = currentApp().get(JwtService);
     const claims = {
       type: "download+jwt",
       audience: "files",
@@ -504,41 +532,32 @@ describe("standalone JWT module", () => {
       gracePeriod: 20,
     };
     const url = await createApp(rotatedOptions);
-    const configService = app.get(ConfigService);
-
-    const longGraceSigner = new JwtService(
-      testRepositories(sharedOrm.em).jwk,
-      sharedOrm.em,
-      resolveJwtOptions(
-        {
-          alg: "ES256",
-          rotationInterval: 10,
-          gracePeriod: 50,
-        },
-        configService,
-      ),
-    );
-    const firstSigner = app.get(JwtService);
-    const nextAlgOptions: JwtModuleOptions = {
-      ...rotatedOptions,
-      alg: "ES512",
-    };
-    const secondSigner = new JwtService(
-      testRepositories(sharedOrm.em).jwk,
-      sharedOrm.em,
-      resolveJwtOptions(nextAlgOptions, configService),
-    );
-    const thirdSigner = new JwtService(
-      testRepositories(sharedOrm.em).jwk,
-      sharedOrm.em,
-      resolveJwtOptions(nextAlgOptions, configService),
-    );
+    const containers: TestingModule[] = [];
     const scope = { type: "test+jwt", audience: "test" };
     const claims = { ...scope, subject: "user:1", expiresIn: 20 };
     const otherType = { ...claims, type: "other+jwt" };
 
-    vi.useFakeTimers({ toFake: ["Date"] });
     try {
+      const longGraceContainer = await createJwtContainer({
+        alg: "ES256",
+        rotationInterval: 10,
+        gracePeriod: 50,
+      });
+      containers.push(longGraceContainer);
+      const longGraceSigner = longGraceContainer.get(JwtService);
+      const firstSigner = currentApp().get(JwtService);
+      const nextAlgOptions: JwtModuleOptions = {
+        ...rotatedOptions,
+        alg: "ES512",
+      };
+      const secondContainer = await createJwtContainer(nextAlgOptions);
+      containers.push(secondContainer);
+      const secondSigner = secondContainer.get(JwtService);
+      const thirdContainer = await createJwtContainer(nextAlgOptions);
+      containers.push(thirdContainer);
+      const thirdSigner = thirdContainer.get(JwtService);
+
+      vi.useFakeTimers({ toFake: ["Date"] });
       const start = Date.now();
       const initial = await fetch(`${url}/.well-known/jwks.json`);
       expect(initial.status).toBe(200);
@@ -590,29 +609,19 @@ describe("standalone JWT module", () => {
       expect(firstKey.expiresAt.getTime()).toBe(start + 10_000);
       expect(await sharedOrm.em.fork().count(Jwk)).toBe(1);
 
-      const explicit = new JwtService(
-        testRepositories(sharedOrm.em).jwk,
-        sharedOrm.em,
-        resolveJwtOptions(
-          {
-            ...rotatedOptions,
-            issuer: "https://explicit.example",
-          },
-          configService,
-        ),
-      );
+      const explicitContainer = await createJwtContainer({
+        ...rotatedOptions,
+        issuer: "https://explicit.example",
+      });
+      containers.push(explicitContainer);
+      const explicit = explicitContainer.get(JwtService);
       expect(decodeJwt(await explicit.sign({}, claims)).iss).toBe(
         "https://explicit.example",
       );
-      const emptyConfig = createConfigStub({});
-      expect(
-        () =>
-          new JwtService(
-            testRepositories(sharedOrm.em).jwk,
-            sharedOrm.em,
-            resolveJwtOptions(rotatedOptions, emptyConfig),
-          ),
-      ).toThrow("JWT issuer is required. Set issuer or APP_URL.");
+      const emptyConfig = createConfigStub({ CRYPT_SECRET: secret });
+      await expect(
+        createJwtContainer(rotatedOptions, emptyConfig),
+      ).rejects.toThrow("JWT issuer is required. Set issuer or APP_URL.");
 
       // Simulate clock advancing past key expiry while loading the selected key so sign() re-acquires a fresh ES512 key.
       vi.setSystemTime(start + 9_000);
@@ -696,12 +705,13 @@ describe("standalone JWT module", () => {
       expect(await sharedOrm.em.fork().count(Jwk)).toBe(2);
     } finally {
       vi.useRealTimers();
+      await Promise.all(containers.map((container) => container.close()));
     }
   });
 
   it("applies signing options before payload claims and defaults only missing values", async () => {
     await createApp({ issuer: "https://app.example", gracePeriod: 120 });
-    const signer = app.get(JwtService);
+    const signer = currentApp().get(JwtService);
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const now = Math.floor(Date.now() / 1000);
@@ -746,7 +756,7 @@ describe("standalone JWT module", () => {
 
   it("preserves a protocol issuer's claims and enforces key retention", async () => {
     await createApp({ issuer: "https://app.example", gracePeriod: 120 });
-    const signer = app.get(JwtService);
+    const signer = currentApp().get(JwtService);
     const now = Math.floor(Date.now() / 1000);
     const claims = {
       iss: "https://auth.example/api/auth",
@@ -793,7 +803,7 @@ describe("standalone JWT module", () => {
 
   it("validates untrusted headers, runtime scopes, and active RLS transactions", async () => {
     await createApp({ issuer: "http://auth.example" });
-    const jwt = app.get(JwtService);
+    const jwt = currentApp().get(JwtService);
     const scope = { type: "test+jwt", audience: "test" };
 
     const validToken = await jwt.sign(
@@ -835,20 +845,63 @@ describe("standalone JWT module", () => {
       useContext: true,
       session: { variables: { "app.tenant_id": "t1" } },
     });
-    const rlsJwt = new JwtService(
-      testRepositories(rlsFork).jwk,
-      rlsFork,
-      resolveJwtOptions(
-        {
-          issuer: "http://auth.example",
-        },
-        app.get(ConfigService),
-      ),
-    );
-    await rlsFork.transactional(async () => {
-      expect((await rlsJwt.getJwks()).keys).toHaveLength(1);
-    });
+    const rlsContainer = await Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [],
+          healthCheck: false,
+        }),
+        CryptModule,
+        JwtModule.forRoot({ issuer: "http://auth.example" }),
+      ],
+    })
+      .overrideProvider(MikroORM)
+      .useValue(sharedOrmProxy)
+      .overrideProvider(EntityManager)
+      .useValue(rlsFork)
+      .compile();
+    try {
+      const rlsJwt = rlsContainer.get(JwtService);
+      await rlsFork.transactional(async () => {
+        expect((await rlsJwt.getJwks()).keys).toHaveLength(1);
+      });
+    } finally {
+      await rlsContainer.close();
+    }
   });
+
+  /**
+   * Compiles an isolated JWT container backed by the shared PGlite ORM.
+   * @param options - JWT module configuration for this container.
+   * @param configOverride - Optional ConfigService stub.
+   * @returns Compiled Nest testing module.
+   */
+  async function createJwtContainer(
+    options: JwtModuleOptions = {},
+    configOverride?: ConfigService,
+  ): Promise<TestingModule> {
+    vi.stubEnv("CRYPT_SECRET", secret);
+    const builder = Test.createTestingModule({
+      imports: [
+        DatabaseModule.forRoot({
+          driver: PgliteDriver,
+          dbName: "memory://",
+          entities: [],
+          healthCheck: false,
+        }),
+        CryptModule,
+        JwtModule.forRoot(options),
+      ],
+    })
+      .overrideProvider(MikroORM)
+      .useValue(sharedOrmProxy);
+    if (configOverride) {
+      builder.overrideProvider(ConfigService).useValue(configOverride);
+    }
+    return await builder.compile();
+  }
 
   /**
    * Starts a Nest application using the shared PGlite ORM, crypt, and JWT modules.
@@ -884,7 +937,7 @@ describe("standalone JWT module", () => {
     })
     class ReexportedJwtModule {}
 
-    const module = await Test.createTestingModule({
+    const moduleRef = await Test.createTestingModule({
       imports: [
         DatabaseModule.forRoot({
           driver: PgliteDriver,
@@ -904,18 +957,23 @@ describe("standalone JWT module", () => {
           }
         : {}),
     })
-      .overrideProvider(JwkRepository)
-      .useValue(testRepositories(sharedOrm.em).jwk)
       .overrideProvider(MikroORM)
       .useValue(sharedOrmProxy)
       .compile();
-    app = module.createNestApplication();
-    app.useLogger(false);
-    await beforePrefix?.(app);
-    if (prefix) {
-      app.setGlobalPrefix(prefix, { exclude });
+    let createdApp: INestApplication | undefined;
+    try {
+      createdApp = moduleRef.createNestApplication();
+      createdApp.useLogger(false);
+      await beforePrefix?.(createdApp);
+      if (prefix) {
+        createdApp.setGlobalPrefix(prefix, { exclude });
+      }
+      await createdApp.listen(0, "127.0.0.1");
+      app = createdApp;
+      return await createdApp.getUrl();
+    } catch (error) {
+      await (createdApp ?? moduleRef).close();
+      throw error;
     }
-    await app.listen(0, "127.0.0.1");
-    return await app.getUrl();
   }
 });
